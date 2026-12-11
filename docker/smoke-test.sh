@@ -32,7 +32,8 @@ BASE="http://127.0.0.1:$PORT" PAYWARR_FRESH=1 node "$(dirname "$0")/smoke-test.c
 
 test "$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' sh tinker --execute='
 $readerRole = \App\Models\Role::create(["name" => "Subscription reader", "permissions" => ["admin.services.viewAny"]]);
-foreach (["reader" => $readerRole->id, "customer" => null] as $account => $roleId) {
+$overviewRole = \App\Models\Role::create(["name" => "Overview reader", "permissions" => ["admin.widgets.overview", "admin.services.viewAny"]]);
+foreach (["reader" => $readerRole->id, "overview" => $overviewRole->id, "customer" => null] as $account => $roleId) {
     \App\Models\User::create([
         "first_name" => ucfirst($account), "last_name" => "Smoke",
         "email" => $account . "@example.com", "password" => \Illuminate\Support\Facades\Hash::make("Smoke-pass-12345"),
