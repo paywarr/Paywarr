@@ -25,21 +25,28 @@ async function status(page, path) {
   return (await page.request.get(base + path, { maxRedirects: 0 })).status();
 }
 
+async function submitAndWait(page, action) {
+  // Wait for this submission rather than an already-idle page or a fixed sleep.
+  const [response] = await Promise.all([
+    page.waitForResponse(r => r.request().method() === 'POST' && /\/(?:paymenter|livewire)\/update\/?$/.test(new URL(r.url()).pathname)),
+    action(),
+  ]);
+  assert.equal(response.status(), 200, 'Livewire authentication action responds');
+  await response.finished();
+  await page.waitForLoadState('networkidle');
+}
+
 async function login(page, email, password, remember = false) {
   await page.goto(base + '/login', { waitUntil: 'networkidle' });
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);
   if (remember) await page.locator('input[name=remember]').check();
-  await page.locator('form button[type=submit]').click();
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(500);
+  await submitAndWait(page, () => page.locator('form button[type=submit]').click());
 }
 
 async function logout(page) {
   await page.goto(base + '/', { waitUntil: 'networkidle' });
-  await page.evaluate(() => document.querySelector('button[wire\\:click="logout"]').click());
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(500);
+  await submitAndWait(page, () => page.evaluate(() => document.querySelector('button[wire\\:click="logout"]').click()));
 }
 
 async function cookie(context, name) {
@@ -58,7 +65,8 @@ async function check(name, fn, browser) {
     await fn(page, context);
     results.push('ok    ' + name);
   } catch (e) {
-    results.push('FAIL  ' + name + '\n      ' + (e && e.message ? e.message.split('\n')[0] : e));
+    results.push('FAIL  ' + name + '\n      ' + (e && e.message ? e.message : e));
+    console.error(results[results.length - 1]);
   } finally {
     await context.close();
   }
@@ -231,10 +239,13 @@ async function check(name, fn, browser) {
       if (phase === 'all') {
         const context = await browser.newContext();
         const page = await context.newPage();
-        await login(page, ...ADMIN);
-        assert.equal(await whoami(page), ids.admin);
-        await context.storageState({ path: state });
-        await context.close();
+        try {
+          await login(page, ...ADMIN);
+          assert.equal(await whoami(page), ids.admin, 'restart fixture: signed in as the admin before saving session');
+          await context.storageState({ path: state });
+        } finally {
+          await context.close();
+        }
       } else {
         await check('after a container restart the admin is still signed in as the admin', async page => {
           assert.equal(await status(page, '/admin'), 200);
@@ -250,8 +261,8 @@ async function check(name, fn, browser) {
     }
   } finally {
     await browser.close();
+    console.log(results.join('\n'));
   }
-  console.log(results.join('\n'));
   if (results.some(r => r.startsWith('FAIL'))) process.exitCode = 1;
 })().catch(error => {
   console.error(error);
