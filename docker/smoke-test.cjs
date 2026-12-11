@@ -103,7 +103,7 @@ const { chromium } = require('playwright');
         await page.waitForURL('**/admin/servers/create');
         await prompt.waitFor({ state: 'detached' });
         await page.getByText('Connection type*', { exact: true }).waitFor();
-        const serverField = page.getByRole('combobox', { name: 'Server*', exact: true });
+        const serverField = page.getByRole('combobox', { name: /^Server\s*\*?$/ });
         await serverField.click();
         const dropdownId = await serverField.getAttribute('aria-controls');
         const serverOptions = page.locator(`#${dropdownId}`).getByRole('option');
