@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/channel-build.yml'
       - 'tools/channel-tag.sh'
+      - 'tools/channel-current-head.sh'
       - 'tests/channel-tag-test.sh'
   push:
     tags: ['dev-*', 'beta-v*']
@@ -33,8 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           test "$GITHUB_REF_TYPE" = tag
-          git fetch origin develop:refs/remotes/origin/develop
-          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/develop)"
+          bash tools/channel-current-head.sh "$(git rev-parse HEAD)"
           source_version="$(grep -oP "version: '\\K[^']+" extensions/Servers/Paywarr/Paywarr.php)"
           bash tools/channel-tag.sh "$GITHUB_REF_NAME" "$(git rev-parse HEAD)" "$source_version" >> "$GITHUB_OUTPUT"
           # The rollback test must actually support MariaDB before publication.
@@ -97,6 +97,7 @@ jobs:
           set -euo pipefail
           [[ "$CHANNEL" = dev || "$CHANNEL" = beta ]]
           [[ "$IMAGE_TAG" = "$VERSION" && "$IMAGE_TAG" != stable && "$IMAGE_TAG" != latest ]]
+          bash tools/channel-current-head.sh "$GITHUB_SHA"
           ref="$IMAGE:$IMAGE_TAG"
           # Never treat a generic network/auth failure as proof that a tag is absent.
           if output="$(docker manifest inspect "$ref" 2>&1)"; then
@@ -117,6 +118,8 @@ jobs:
           DOCKER_CONFIG="$anon" docker pull "$IMAGE@$digest"
           local_id="$(docker image inspect paywarr:channel-candidate --format '{{.Id}}')"
           test "$(docker image inspect "$IMAGE@$digest" --format '{{.Id}}')" = "$local_id"
+          # A concurrent merge during the immutable push must not advance the alias.
+          bash tools/channel-current-head.sh "$GITHUB_SHA"
           docker tag paywarr:channel-candidate "$IMAGE:$CHANNEL"
           aliaslog="$(docker push "$IMAGE:$CHANNEL")"
           printf '%s\n' "$aliaslog"
