@@ -90,6 +90,13 @@ class PaywarrStats extends Extension
                 'description' => 'Silo -> Admin -> API Keys (starts with "sa_"). Full access gives posters and genres; a key with only admin:monitor:read gives the rest. Leave empty to use the key of Paywarr\'s Silo server.',
             ],
             [
+                'name' => 'silo_live_server',
+                'label' => 'Native Silo server name for live playback',
+                'type' => 'text',
+                'required' => false,
+                'description' => 'For multiple Silo servers, enter the unique server name shared by Paywarr and Tracearr for the native endpoint. Other servers use Tracearr. Leave blank for a single Silo server.',
+            ],
+            [
                 'name' => 'remind_inactive_days',
                 'label' => 'Remind customers who watched nothing for (days)',
                 'type' => 'number',
@@ -352,6 +359,7 @@ class PaywarrStats extends Extension
             $this->siloDirect() ? $this->silo() : null,
             (string) (config('app.timezone') ?: 'UTC'),
             $this->configured('silo') ? $this->silo() : null,
+            $this->configured('silo') ? trim((string) $this->config('silo_live_server')) : '',
         ))->gather($this->customerIndex());
         $overview['business'] = $this->business($overview);
         Cache::put('paywarr-stats:admin:v2', $overview, self::ADMIN_CACHE_SECONDS);
@@ -546,6 +554,13 @@ class PaywarrStats extends Extension
                 // Tracearr (3.3+) names Silo users by username, Silo itself by ID: both find them.
                 if ($account['type'] === 'silo') {
                     $index['silo|' . strtolower($account['username'])] = $index[$key];
+                    if ($account['server'] !== '') {
+                        foreach (['id' => $account['id'], 'name' => strtolower($account['username'])] as $kind => $value) {
+                            if ($value !== '') {
+                                $index[PlaybackCheck::siloKey($account['server'], $kind, $value)] = $customer;
+                            }
+                        }
+                    }
                 }
             }
         }

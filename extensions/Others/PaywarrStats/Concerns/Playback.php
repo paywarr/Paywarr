@@ -49,10 +49,11 @@ trait Playback
         $missing = [];
         $failure = null;
         $nativeSilo = $this->configured('silo');
+        $mapping = $nativeSilo ? trim((string) $this->config('silo_live_server')) : '';
         if ($this->watchConfigured()) {
             try {
                 foreach ($this->client()->streams() as $raw) {
-                    if ($nativeSilo && strtolower((string) ($raw['server_type'] ?? '')) === 'silo') {
+                    if ($nativeSilo && PlaybackCheck::nativeCovers($raw, $mapping)) {
                         continue;
                     }
                     $show = (string) ($raw['show_title'] ?? '');
@@ -79,7 +80,7 @@ trait Playback
                         'type' => 'silo',
                         'user_id' => (string) ($session['user_id'] ?? ''),
                         'username' => (string) ($session['username'] ?? ''),
-                        'server' => 'Silo',
+                        'server' => $mapping !== '' ? $mapping : 'Silo',
                         'title' => $series !== '' ? $series : (string) ($session['media_title'] ?? ''),
                         'sub' => $series !== '' ? (isset($session['season_number'], $session['episode_number']) ? sprintf('S%02dE%02d · ', $session['season_number'], $session['episode_number']) : '') . ((string) ($session['episode_name'] ?? '') ?: (string) ($session['media_title'] ?? '')) : '',
                         'device' => trim((string) ($session['client_label'] ?? '')) ?: trim((string) ($session['client_name'] ?? '')) ?: trim((string) ($session['device_platform'] ?? '')),
@@ -96,7 +97,7 @@ trait Playback
         }
         $mine = [];
         foreach ($streams as $stream) {
-            if (PlaybackCheck::mine($stream, $accounts)) {
+            if (PlaybackCheck::mine($stream, $accounts, $mapping !== '')) {
                 // Only what the page shows; the user's ID and name stay here.
                 $mine[] = array_diff_key($stream, ['user_id' => 1, 'username' => 1]) + ['advice' => PlaybackCheck::advice($stream, fn (string $text, array $replace = []) => self::t($text, $replace))];
             }

@@ -958,6 +958,32 @@ test('overview: who streams right now, as the customers behind the users', funct
 });
 
 
+test('Silo live: mapped native server and another Tracearr server with the same account', function () {
+    overviewFixture();
+    foreach ([0 => 'North', 1 => 'South'] as $i => $name) {
+        \App\Models\Service::$rows[$i]->properties = new \App\Models\PropertyList(['wizarr_users:1' => '7:mette:silo', 'wizarr_server:1' => $name]);
+    }
+    $servers = state()['servers'];
+    $streams = [];
+    foreach (['North', 'South'] as $name) {
+        $row = ['server_type' => 'silo', 'server_name' => $name, 'server_id' => strtolower($name)];
+        $servers[] = $row + ['status' => 'up'];
+        $streams[] = $row + ['username' => 'mette', 'media_title' => "Tracearr $name"];
+    }
+    stub('/_test/set', ['servers' => $servers, 'streams' => $streams]);
+    $ext = overviewStats(['silo_live_server' => 'North']);
+    $mine = fn ($name) => array_column($ext->playbackFor([['type' => 'silo', 'username' => 'mette', 'id' => '7', 'server' => $name]])['streams'], 'title');
+    same(['Tracearr South'], $mine('South'), 'never match native by ID across servers');
+    same(['Glass Harbor'], $mine('North'), 'suppress only the native duplicate');
+    same([], $mine(''), 'no attribution without server identity');
+    $overview = $ext->overview();
+    $live = array_column($overview['streams'], null, 'title');
+    same('mette@example.com', $live['Glass Harbor']['customer']['email'], 'mapped native owner');
+    same('ole@example.com', $live['Tracearr South']['customer']['email'], 'other server owner');
+    same(3, count($overview['streams']), 'two native and one Tracearr');
+    same('North', $live['Glass Harbor']['server'], 'native server label');
+});
+
 test('Silo live: a customer on page two sees only their own session', function () {
     overviewFixture();
     $silo = state()['silo'];

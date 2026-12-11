@@ -10,6 +10,20 @@ namespace Paymenter\Extensions\Others\PaywarrStats;
  */
 final class PlaybackCheck
 {
+    public static function siloKey(string $server, string $kind, string $value): string
+    {
+        return 'live-silo:' . rawurlencode(strtolower(trim($server))) . ':' . $kind . ':' . $value;
+    }
+
+    /** With no explicit mapping, preserve single-server duplicate suppression. */
+    public static function nativeCovers(array $stream, string $mapping): bool
+    {
+        $server = trim((string) ($stream['server_name'] ?? ''));
+
+        return strtolower((string) ($stream['server_type'] ?? '')) === 'silo'
+            && ($mapping === '' || $server === '' || strcasecmp($server, $mapping) === 0);
+    }
+
     /**
      * Whether a stream is one of these accounts' (mediaAccounts()). Silo by
      * its account ID; others by server type and username, and by the server's
@@ -18,10 +32,15 @@ final class PlaybackCheck
      *
      * @param  array{type: string, username: string, server: string, user_id?: string}  $stream
      */
-    public static function mine(array $stream, array $accounts): bool
+    public static function mine(array $stream, array $accounts, bool $requireSiloServer = false): bool
     {
         $type = strtolower((string) ($stream['type'] ?? ''));
         foreach ($accounts as $account) {
+            if ($type === 'silo' && $requireSiloServer
+                && (($account['type'] ?? '') !== 'silo' || trim($stream['server']) === ''
+                    || strcasecmp(trim((string) ($account['server'] ?? '')), trim($stream['server'])) !== 0)) {
+                continue;
+            }
             if ($type === 'silo' && isset($stream['user_id'])) {
                 if (($account['type'] ?? '') === 'silo' && (string) ($account['id'] ?? '') !== '' && (string) $account['id'] === (string) $stream['user_id']) {
                     return true;
