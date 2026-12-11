@@ -1131,6 +1131,7 @@ test('navigation: child links own their SPA flag and mobile menu controls are tr
     $nav = file_get_contents($root . '/views/components/navigation/index.blade.php');
     ok(str_contains($nav, ':spa="$child[\'spa\'] ?? true"'), 'honour the child setting even if the parent has none');
     ok(str_contains($nav, 'x-bind:aria-expanded="slideOverOpen"'), 'announce the menu state');
+    ok(str_contains($nav, "addNamespace('paywarr-theme', base_path('themes/paywarr/lang'))"), 'Paymenter 1.5.9 needs the translation namespace even outside the home page');
     foreach (['toggle_menu', 'open_user_menu'] as $label) {
         ok(str_contains($nav, "paywarr-theme::home.$label"), 'use translated control label');
         foreach (['en', 'da'] as $locale) {
