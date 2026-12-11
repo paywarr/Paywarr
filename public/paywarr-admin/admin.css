@@ -545,3 +545,16 @@ html.dark .fi-sidebar-item.fi-active .fi-sidebar-item-label{color:#c5dcff!import
   .fi-ta-row.wa-check-row{display:grid;grid-template-columns:1fr auto;align-items:center}
   .wa-check-row .fi-ta-cell-what{grid-column:1/-1;grid-row:2;min-width:0;overflow-wrap:anywhere;padding-top:0}
 }
+
+/* Resource lists retain Filament's table controls and narrow into stacked records. */
+.wa-catalog-row .fi-ta-cell-name{overflow-wrap:anywhere}
+@media(max-width:700px){
+  .fi-ta-table:has(.wa-catalog-row),.fi-ta-table:has(.wa-catalog-row) tbody{display:block;width:100%}
+  .fi-ta-table:has(.wa-catalog-row) thead{display:flex;flex-wrap:wrap}
+  .fi-ta-table:has(.wa-catalog-row) thead tr{display:flex;flex-wrap:wrap;align-items:center}
+  .fi-ta-table:has(.wa-catalog-row) th{padding:.5rem}
+  .fi-ta-row.wa-catalog-row{display:flex;align-items:center;gap:.45rem;flex-wrap:wrap;padding:.9rem}
+  .wa-catalog-row .fi-ta-cell{padding:0;min-width:0}
+  .wa-catalog-row .fi-ta-cell-name{flex:1 1 77%;max-width:100%}
+  .wa-catalog-row .fi-ta-cell:last-child{margin-inline-start:auto}
+}
