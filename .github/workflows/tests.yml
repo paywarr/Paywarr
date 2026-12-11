@@ -43,6 +43,9 @@ jobs:
       - name: install.sh on a made-up Paymenter folder
         run: bash tests/install-test.sh
 
+      - name: CI image pull retry contract
+        run: bash tests/ci-pull-test.sh
+
       - name: Scripts parse
         run: |
           bash -n install.sh
