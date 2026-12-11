@@ -72,14 +72,18 @@ class Overview extends BaseWidget
 
     protected function getStats(): array
     {
-        $revenue = InvoiceTransaction::query()
+        $can = static function (string $resource): bool {
+            $class = 'App\\Admin\\Resources\\' . $resource;
+            return class_exists($class) && $class::canAccess() && $class::canViewAny();
+        };
+        $revenue = $can('InvoiceResource') ? InvoiceTransaction::query()
             ->where('invoice_transactions.status', InvoiceTransactionStatus::Succeeded)
             ->where('is_credit_transaction', false)
             ->where('invoice_transactions.created_at', '>=', now()->subDays(30))
             ->join('invoices', 'invoices.id', '=', 'invoice_transactions.invoice_id')
             ->selectRaw('invoices.currency_code, SUM(invoice_transactions.amount) as total')
             ->groupBy('invoices.currency_code')->pluck('total', 'currency_code')
-            ->map(fn ($amount, $currency) => number_format((float) $amount, 2) . ' ' . $currency)->implode(' / ');
+            ->map(fn ($amount, $currency) => number_format((float) $amount, 2) . ' ' . $currency)->implode(' / ') : '—';
         $revenue = $revenue ?: '0';
 
         $stats = [
@@ -87,19 +91,19 @@ class Overview extends BaseWidget
                 ->description('Successful payments · last 30 days')
                 ->descriptionIcon('heroicon-m-banknotes')
                 ->color('info'),
-            Stat::make('Active services', Service::query()->where('status', 'active')->count())
+            Stat::make('Active services', $can('ServiceResource') ? Service::query()->where('status', 'active')->count() : '—')
                 ->description('Currently active subscriptions')
                 ->descriptionIcon('heroicon-m-check-circle')
                 ->color('success'),
-            Stat::make('Open tickets', Ticket::query()->where('status', '!=', 'closed')->count())
+            Stat::make('Open tickets', $can('TicketResource') ? Ticket::query()->where('status', '!=', 'closed')->count() : '—')
                 ->description('Unresolved support requests')
                 ->descriptionIcon('heroicon-m-chat-bubble-left-right')
                 ->color('warning'),
-            Stat::make('Pending invoices', Invoice::query()->where('status', 'pending')->count())
+            Stat::make('Pending invoices', $can('InvoiceResource') ? Invoice::query()->where('status', 'pending')->count() : '—')
                 ->description('Awaiting payment')->descriptionIcon('heroicon-m-document-text')->color('warning'),
-            Stat::make('New orders', Order::query()->where('created_at', '>=', now()->subDays(30))->count())
+            Stat::make('New orders', $can('OrderResource') ? Order::query()->where('created_at', '>=', now()->subDays(30))->count() : '—')
                 ->description('Orders · last 30 days')->descriptionIcon('heroicon-m-shopping-bag')->color('info'),
-            Stat::make('Registered users', User::query()->count())
+            Stat::make('Registered users', $can('UserResource') ? User::query()->count() : '—')
                 ->description('Registered user accounts')->descriptionIcon('heroicon-m-users')->color('gray'),
         ];
         foreach (['InvoiceResource', 'ServiceResource', 'TicketResource', 'InvoiceResource', 'OrderResource', 'UserResource'] as $index => $resource) {
