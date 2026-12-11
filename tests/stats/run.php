@@ -1005,6 +1005,28 @@ test('playback check: only the customer\'s own streams, never a namesake on anot
     same('no_access', $ext->playbackFor([])['state'], 'no user yet');
 });
 
+
+test('playback check: unidentified stream server or type does not prove account ownership', function () {
+    $accounts = [['type' => 'jellyfin', 'username' => 'anna', 'id' => '7', 'server' => 'Home Jellyfin']];
+    $match = fn (array $stream) => \Paymenter\Extensions\Others\PaywarrStats\PlaybackCheck::mine($stream, $accounts);
+    same(true, $match(['type' => 'jellyfin', 'username' => 'anna', 'server' => 'Home Jellyfin']), 'matching server and type');
+    same(false, $match(['type' => 'jellyfin', 'username' => 'anna', 'server' => '']), 'unknown server cannot prove ownership');
+    same(false, $match(['type' => '', 'username' => 'anna', 'server' => 'Home Jellyfin']), 'unknown type cannot prove ownership');
+});
+test('stats: global history honours a small maximum and does not fetch another page', function () {
+    $plays = [];
+    for ($i = 0; $i < 120; $i++) {
+        $plays[] = ['media_title' => "Film $i", 'started_at' => '2026-10-10T20:00:00Z'];
+    }
+    stub('/_test/set', ['all_history' => $plays]);
+    stub('/_test/clear-requests');
+    $client = new TracearrClient($GLOBALS['STUB'], 'trr_pub_test');
+    same(['Film 0', 'Film 1', 'Film 2'], array_column($client->history(strtotime('2026-10-01 UTC'), 3), 'media_title'), 'hard result cap');
+    $calls = array_values(array_filter(state()['requests'], fn ($r) => $r['path'] === '/history'));
+    same(1, count($calls), 'one request');
+    same(3, (int) $calls[0]['query']['pageSize'], 'request only remaining rows');
+});
+
 test('playback check: why it is converted, in plain words, and what to do', function () {
     $t = fn (string $text, array $replace = []) => strtr($text, array_combine(array_map(fn ($k) => ':' . $k, array_keys($replace)), array_values($replace)) ?: []);
     $advice = \Paymenter\Extensions\Others\PaywarrStats\PlaybackCheck::advice(['playback' => 'transcode', 'speed' => 0.7,
