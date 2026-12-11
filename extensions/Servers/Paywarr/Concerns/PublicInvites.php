@@ -136,6 +136,24 @@ trait PublicInvites
         return $this->propertyValue($user, self::PUBLIC_INVITE_CLAIM_PREFIX . $code);
     }
 
+    public static function inviteGuidance(string $state, string $provider): string
+    {
+        return match ($state) {
+            'revoked' => self::t('The sender withdrew this invitation. Ask them for a new link.'),
+            'expired' => self::t('This invitation has expired. Ask the sender for a fresh invitation.'),
+            'full' => self::t('All places have been claimed. Contact the sender for another invitation.'),
+            'claimed' => self::t('You already claimed this invitation. Check your subscriptions or contact support.'),
+            'active' => match ($provider) {
+                'plex' => self::t('Use your Plex email and accept the library invitation in Plex.'),
+                'jellyfin' => self::t('Create your Jellyfin user from your subscription, then sign in to the Jellyfin app.'),
+                'emby' => self::t('Create your Emby user from your subscription, then sign in to the Emby app.'),
+                'silo' => self::t('Follow the link in your subscription to finish setting up Silo.'),
+                default => self::t('Open your subscription for setup instructions.'),
+            },
+            default => self::t('This invitation is no longer available.'),
+        };
+    }
+
     public function publicInvitePage(string $code)
     {
         $code = strtoupper($code);
@@ -147,13 +165,22 @@ trait PublicInvites
         $invite = self::storeGet(self::PUBLIC_INVITE_PREFIX . $code);
         abort_unless(is_array($invite), 404);
         $product = Product::find($invite['product']);
-        $available = $claimId === null && self::publicInviteState($invite) === 'active'
+        $state = $claimId === null ? self::publicInviteState($invite) : 'claimed';
+        $available = $state === 'active'
             && $this->publicInvitePlan($product, (int) $invite['server']) !== null;
+
+        $provider = '';
+        if ($available && $product?->server) {
+            $connection = new static(self::serverSettings($product->server));
+            $provider = $connection->isSilo() ? 'silo' : (string) $connection->config('media_type');
+        }
+        $guidance = self::inviteGuidance(!$available && $state === 'active' ? 'unavailable' : $state, $provider);
 
         return response()->view('layouts.app', [
             'title' => self::t('Shared invitation'),
             'slot' => new HtmlString(view('wizarr::client.public-invite', [
                 'code' => $code, 'product' => $product?->name, 'available' => $available,
+                'guidance' => $guidance, 'account' => $user->email,
                 'server' => $product?->server?->name, 'error' => session('public_invite_error'),
             ])->render()),
         ])->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');

@@ -165,7 +165,7 @@ trait Join
             $title = self::t('This link does not open here');
             $body = '<p>' . e(self::t('The link is used, expired, or for another account. Sign in with the mail address the link was sent to.')) . '</p>';
 
-            return response(view('layouts.app', ['slot' => new HtmlString($this->pageFrame($title, $body, '', '')), 'title' => $title]), 404);
+            return $this->joinResponse($title, $body, '', 404);
         }
         $target['code'] = $code;
         $e = fn ($v) => e((string) $v);
@@ -204,7 +204,7 @@ trait Join
                 $body .= '<a class="font-semibold" href="https://app.plex.tv/">' . $e(self::t('Open Plex')) . '</a>';
             }
 
-            return view('layouts.app', ['slot' => new HtmlString($this->pageFrame($title, $body, '', $error)), 'title' => $title]);
+            return $this->joinResponse($title, $body, $error);
         }
         if ($done !== null) {
             $body = '<p style="padding:1rem 1.2rem;border-radius:.9rem;background:rgba(34,197,94,.12);margin-bottom:1rem">'
@@ -228,6 +228,14 @@ trait Join
         }
         $title = $reset ? self::t('A new password') : self::t('Create your user');
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame($title, $body, '', $error)), 'title' => $title]);
+        return $this->joinResponse($title, $body, $error);
+    }
+
+    private function joinResponse(string $title, string $body, string $error, int $status = 200)
+    {
+        return response()->view('layouts.app', [
+            'slot' => new HtmlString($this->pageFrame($title, $body, '', $error)),
+            'title' => $title,
+        ], $status)->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
     }
 }
