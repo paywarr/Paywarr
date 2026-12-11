@@ -36,7 +36,7 @@
                                 @foreach ($nav['children'] as $child)
                                 <x-navigation.link
                                     :href="$child['url']"
-                                    :spa="isset($child['spa']) ? $nav['spa'] : true">
+                                    :spa="$child['spa'] ?? true">
                                     {{ $child['name'] }}
                                 </x-navigation.link>
                                 @endforeach
@@ -107,7 +107,9 @@
                 <button
                     @click="slideOverOpen = !slideOverOpen"
                     class="relative w-10 h-10 flex lg:hidden items-center justify-center rounded-lg hover:bg-neutral transition"
-                    aria-label="Toggle Menu">
+                    type="button"
+                    x-bind:aria-expanded="slideOverOpen"
+                    aria-label="{{ __('paywarr-theme::home.toggle_menu') }}">
 
                     <span
                         x-show="!slideOverOpen"
@@ -166,7 +168,7 @@
                                 x-cloak
                                 class="relative">
 
-                                <button @click="userPanelOpen = true" aria-label="Open user menu" class="flex gap-4 items-center justify-start">
+                                <button @click="userPanelOpen = true" type="button" x-bind:aria-expanded="userPanelOpen" aria-label="{{ __('paywarr-theme::home.open_user_menu') }}" class="flex gap-4 items-center justify-start">
                                     <img src="{{ auth()->user()->avatar }}" class="size-10 rounded-full border border-neutral bg-background" alt="avatar" />
                                     <div class="flex flex-col items-start gap-0.5">
                                         <span class="font-bold text-md">{{ auth()->user()->name }}</span>
