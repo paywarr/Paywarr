@@ -48,9 +48,13 @@ trait Playback
         $streams = [];
         $missing = [];
         $failure = null;
+        $nativeSilo = $this->configured('silo');
         if ($this->watchConfigured()) {
             try {
                 foreach ($this->client()->streams() as $raw) {
+                    if ($nativeSilo && strtolower((string) ($raw['server_type'] ?? '')) === 'silo') {
+                        continue;
+                    }
                     $show = (string) ($raw['show_title'] ?? '');
                     $streams[] = AdminOverview::tracearrPlayback($raw) + [
                         'type' => strtolower((string) ($raw['server_type'] ?? '')),
@@ -67,7 +71,7 @@ trait Playback
                 $missing[] = $this->client()->name();
             }
         }
-        if ($this->siloDirect()) {
+        if ($nativeSilo) {
             try {
                 foreach ($this->silo()->sessions() as $session) {
                     $series = (string) ($session['series_name'] ?? '');

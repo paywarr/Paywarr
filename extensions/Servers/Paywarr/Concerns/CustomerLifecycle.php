@@ -150,6 +150,9 @@ trait CustomerLifecycle
             if (($settings['refund_action'] ?? 'suspend') === 'nothing') {
                 continue;
             }
+            if (in_array($service->id, $suspended, true)) {
+                continue;
+            }
             $suspend($service);
             $suspended[] = $service->id;
         }

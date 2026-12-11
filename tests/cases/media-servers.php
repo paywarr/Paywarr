@@ -343,6 +343,17 @@ test('a longer outage fails the suspension loudly instead of pretending it worke
 });
 
 /* ---------- Silo, directly, without Wizarr ---------- */
+
+test('Silo: a configured access group reaches the ordinary account invitation', function () {
+    $client = new \Paymenter\Extensions\Servers\Wizarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
+    $client->createInvitation(['duration' => 'unlimited', 'library_ids' => ['1'], 'access_group_id' => '7']);
+    $posts = array_values(array_filter(siloState()['requests'], fn ($r) => $r['method'] === 'POST' && $r['path'] === '/api/v2/admin/invitations'));
+    same(1, count($posts), 'one invitation only');
+    same('7', $posts[0]['body']['access_group_id'] ?? null, 'the selected access group');
+    same('user', $posts[0]['body']['role'], 'never create an administrator');
+    same(['1'], $posts[0]['body']['library_ids'], 'existing library selection unchanged');
+});
+
 test('Silo: testConfig checks the key, and explains a key with only admin:users', function () {
     same(true, silo()->testConfig(), 'full key');
     ok(str_contains((string) silo(['api_key' => 'sa_wrong'])->testConfig(), 'rejected the API key'), 'wrong key');

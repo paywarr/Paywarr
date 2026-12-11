@@ -30,7 +30,7 @@ ARG PAYWARR_VERSION=dev
 ARG EXTRAS=none
 LABEL org.opencontainers.image.title="Paywarr" \
       org.opencontainers.image.description="Paymenter with Paywarr, Paywarr Stats, Paywarr Seasons, Paywarr Theme and Paywarr Admin Theme: subscriptions for Jellyfin, Emby, Plex and Silo" \
-      org.opencontainers.image.source="https://github.com/Lolles1911/paywarr" \
+      org.opencontainers.image.source="https://github.com/paywarr/Paywarr" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${PAYWARR_VERSION}"
 

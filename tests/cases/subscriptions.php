@@ -485,6 +485,15 @@ test('a marker that does not match the status is dropped, not acted on', functio
 });
 
 /* ---------- refunds ---------- */
+
+test('refund: duplicate invoice items for one service schedule only one suspension', function () {
+    $service = wizarrService(141);
+    $suspended = [];
+    $result = ext()->afterRefund(refundedInvoice([$service, $service], [transaction(99, 99)]), function ($s) use (&$suspended) { $suspended[] = $s->id; });
+    same([141], $result, 'one service reported');
+    same([141], $suspended, 'one suspension scheduled');
+});
+
 test('refund: an invoice refunded in full suspends the access it paid for', function () {
     $service = wizarrService(41);
     $suspended = [];

@@ -52,6 +52,14 @@ const { chromium } = require('playwright');
       if (!await page.locator('link[rel=stylesheet][href*="/paywarr/assets/v2-"]').count()) errors.push(`${path}: the V2 stylesheet is not loaded`);
       for (const p of await purple(page)) errors.push(`${path}: violet/pink colour ${p}`);
     }
+    // Mobile layout: authenticated pages must remain within the viewport.
+    await page.setViewportSize({ width: 320, height: 800 });
+    await signIn(page, 'customer@example.com');
+    for (const path of ['/dashboard', '/services', '/invoices', '/account']) {
+      const r = await page.goto(base + path, { waitUntil: 'networkidle' });
+      if (r?.status() !== 200 || new URL(page.url()).pathname !== path) errors.push(`${path}: mobile page unavailable`);
+      if (await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) errors.push(`${path}: mobile viewport overflows at 320px`);
+    }
     const accent = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim());
     if (accent !== '213 85% 65%') errors.push(`The default accent is "${accent}", not the blue default`);
     for (const [path, status] of assets) if (status !== 200) errors.push(`${status} ${path}`);
@@ -103,8 +111,17 @@ const { chromium } = require('playwright');
         await page.waitForURL('**/admin/servers/create');
         await prompt.waitFor({ state: 'detached' });
         await page.getByText('Connection type*', { exact: true }).waitFor();
-        const serverField = page.getByRole('combobox', { name: /^Server\s*\*?$/ });
-        await serverField.click();
+        // Filament versions differ in whether the accessible name includes the required marker.
+        // Fall back only to the actual extension field, never to an unrelated combobox.
+        const byName = page.getByRole('combobox', { name: /^Server\s*\*?$/ });
+        const byId = page.locator('[id="data.extension"]').filter({ visible: true });
+        const serverField = byName.or(byId).first();
+        try {
+          await serverField.click({ timeout: 10000 });
+        } catch (error) {
+          console.error('Server select diagnostics:', await page.locator('form').evaluateAll(forms => forms.flatMap(form => [...form.querySelectorAll('select, [role="combobox"], [aria-controls], [id$=".extension"]')].map(el => ({ tag: el.tagName, id: el.id, role: el.getAttribute('role'), ariaLabel: el.getAttribute('aria-label'), labelledBy: el.getAttribute('aria-labelledby'), controls: el.getAttribute('aria-controls'), visible: !!el.getClientRects().length })))));
+          throw error;
+        }
         const dropdownId = await serverField.getAttribute('aria-controls');
         const serverOptions = page.locator(`#${dropdownId}`).getByRole('option');
         await serverOptions.getByText('Paywarr', { exact: true }).waitFor();
@@ -180,8 +197,34 @@ const { chromium } = require('playwright');
       await reader.getByText('Shared invitation links', { exact: true }).count()) {
       errors.push('View Services must not expose shared links or invite management');
     }
+    const overviewReader = await browser.newPage();
+    await signIn(overviewReader, 'overview@example.com');
+    const overview = await overviewReader.goto(base + '/admin', { waitUntil: 'networkidle' });
+    if (overview?.status() !== 200 || new URL(overviewReader.url()).pathname !== '/admin') {
+      errors.push('Overview-only staff must be able to access the dashboard');
+    } else {
+      const widget = overviewReader.locator('.wa-v10').first();
+      await widget.waitFor({ timeout: 15000 });
+      for (const label of ['Revenue', 'Pending invoices', 'Open tickets', 'New orders', 'Registered users']) {
+        const metric = widget.locator('.wa-metric').filter({ has: overviewReader.getByText(label, { exact: true }) });
+        if (await metric.count() && !['—', ''].includes((await metric.locator('strong').innerText()).trim())) {
+          errors.push(`Overview staff without resource permission sees ${label}`);
+        }
+      }
+    }
+    await overviewReader.close();
+    const guest = await browser.newPage();
+    for (const path of ['/paywarr/requests', '/paywarr/requests/direct', '/wizarr/requests', '/wizarr/requests/direct']) {
+      const response = await guest.request.get(base + path, { maxRedirects: 0 });
+      if (![301, 302, 303, 307, 308, 401, 403].includes(response.status())) errors.push(`Guest must be refused ${path}: ${response.status()}`);
+    }
+    await guest.close();
     const customer = await browser.newPage();
     await signIn(customer, 'customer@example.com');
+    for (const path of ['/paywarr/requests', '/paywarr/requests/direct', '/wizarr/requests', '/wizarr/requests/direct']) {
+      const response = await customer.request.get(base + path);
+      if (response.status() !== 404) errors.push(`Customer without a request subscription must receive 404 for ${path}: ${response.status()}`);
+    }
     const forbidden = await customer.goto(base + '/admin/paywarr-invitations');
     if (forbidden?.status() !== 403) errors.push('Customer accounts must be denied access to admin invitations');
   }
