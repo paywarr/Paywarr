@@ -594,6 +594,8 @@ test('backup: malformed settings are rejected before changing any stored data', 
         ok($threw, 'invalid settings must be rejected');
         same(['news_day' => '1', 'discord_bot_token' => 'enc:mine'], $W::storeGet('settings'), 'existing settings and secret preserved');
         same([['id' => 'original']], $W::storeGet('campaigns'), 'no partial restore');
+        same(1, $W::restoreBackup(['paywarr' => '2.28.0', 'data' => ['settings' => ['news_day' => '6', 'discord_bot_token' => 'enc:foreign']]]), 'valid settings restore');
+        same(['news_day' => '6', 'discord_bot_token' => 'enc:mine'], $W::storeGet('settings'), 'imported secret cannot override current secret');
     } finally {
         \App\Models\Property::$rows = $keep;
         $W::forgetGlobalSettings();
