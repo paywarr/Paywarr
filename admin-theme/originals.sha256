@@ -7,3 +7,6 @@ f19a9bcec23db023c8d315e75b9866da9a005ea6430c46a77d93f5d8ea29611a  app/Admin/Reso
 153d5cc0ce1cc3fe9012657a3b3c1c04121d5a5a4bf4c2a2a78a57b30b3fa376  app/Admin/Resources/UserResource/Pages/ListUsers.php
 eccf613551e3ce76ee56f3afcc927e5bcc79d71b48d4a9b4ae7c3f523b8c114b,861875fe31be9a1a3ee39c57268b035d3b9dc09cb1392904380e6316f765a903  app/Admin/Widgets/Overview.php
 -  resources/views/admin/widgets/paywarr-overview.blade.php
+-  app/Admin/Support/PaywarrCatalog.php
+e5deaf84462839159c10ac84dec5351c665063d297d6749a8a550ad9cb8a288e  app/Admin/Resources/ServerResource/Pages/ListServers.php
+8c9fd2a7fbfc6113006b65212a88524ec548341d569fb563bbc61059bf9ff38d  app/Admin/Resources/ExtensionResource/Pages/ListExtensions.php
