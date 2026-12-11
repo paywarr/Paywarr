@@ -2,6 +2,8 @@ name: Develop candidate
 
 # Build only; registry publishing is deliberately a separate migration gate.
 on:
+  push:
+    branches: [develop]
   workflow_dispatch:
 
 permissions:
