@@ -44,19 +44,14 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/Dockerfile
-          platforms: linux/amd64
-          load: true
-          push: false
-          tags: paywarr:develop-candidate
-          labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
-          build-args: |
-            PAYWARR_VERSION=dev.${{ github.sha }}
+      - name: Build local AMD64 candidate
+        run: |
+          set -euo pipefail
+          docker buildx build --builder default --load --platform linux/amd64 \
+            --file docker/Dockerfile --tag paywarr:develop-candidate \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --build-arg "PAYWARR_VERSION=dev.$GITHUB_SHA" .
+
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -64,7 +59,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install --no-save --no-package-lock playwright@1.49.1
-          npx playwright install --with-deps chromium
+          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
           bash docker/smoke-test.sh paywarr:develop-candidate
           bash docker/auth-test.sh paywarr:develop-candidate sqlite
           bash docker/auth-test.sh paywarr:develop-candidate mariadb
@@ -73,13 +68,17 @@ jobs:
           BASELINE: ghcr.io/lolles1911/paywarr:v2.28.0
         run: |
           set -euo pipefail
-          docker pull "$BASELINE"
+          source tools/ci-pull-image.sh
+          ci_pull_image "$BASELINE"
           digest="$(docker image inspect "$BASELINE" --format '{{index .RepoDigests 0}}')"
           test -n "$digest"
           echo "Baseline: $digest" >> "$GITHUB_STEP_SUMMARY"
           bash docker/upgrade-test.sh "$digest" paywarr:develop-candidate
       - name: Block fixable critical vulnerabilities
         run: |
+          set -euo pipefail
+          source tools/ci-pull-image.sh
+          ci_pull_image aquasec/trivy:0.58.1
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 paywarr:develop-candidate
       - name: Verify and record candidate identity (not published)
         run: |
