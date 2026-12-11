@@ -254,7 +254,7 @@ class AdminOverview
         $series = (string) ($session['series_name'] ?? '');
         $episode = (string) ($session['episode_name'] ?? '') ?: (string) ($session['media_title'] ?? '');
         $duration = (float) ($session['file_duration'] ?? 0);
-
+        $item = (string) ($session['media_item_id'] ?? $session['content_id'] ?? '');
 
         return self::siloPlayback($session) + [
             'customer' => $this->who($customers['silo|' . ($session['user_id'] ?? '')] ?? null, (string) ($session['username'] ?? '')),
@@ -264,7 +264,7 @@ class AdminOverview
             'device' => trim((string) ($session['client_label'] ?? '')) ?: trim((string) ($session['client_name'] ?? '')) ?: trim((string) ($session['device_platform'] ?? '')),
             'paused' => !empty($session['is_paused']),
             'progress' => $duration > 0 ? (int) round(100 * min(1, (float) ($session['position_seconds'] ?? 0) / $duration)) : null,
-            'poster_path' => ($session['content_id'] ?? '') !== '' ? 'silo:' . $session['content_id'] : '',
+            'poster_path' => $item !== '' ? 'silo:' . $item : '',
         ];
     }
 
