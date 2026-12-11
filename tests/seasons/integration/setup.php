@@ -8,6 +8,17 @@ use App\Models\Product;
 use App\Models\Server;
 use App\Models\Service;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+// The queue/scheduler may briefly hold the SQLite write lock at container startup.
+// Bound the wait on this fixture connection only; do not retry partial fixtures
+// or suppress database failures, and leave the concurrency tests unchanged.
+if (DB::connection()->getDriverName() === 'sqlite') {
+    DB::connection()->getPdo()->exec('PRAGMA busy_timeout = 10000');
+    if ((int) DB::connection()->getPdo()->query('PRAGMA busy_timeout')->fetchColumn() !== 10000) {
+        throw new RuntimeException('SQLite fixture busy timeout not configured');
+    }
+}
 
 $seasons = Extension::updateOrCreate(['extension' => 'PaywarrSeasons', 'type' => 'other'], ['enabled' => true, 'name' => 'PaywarrSeasons']);
 $seasons->settings()->updateOrCreate(['key' => 'calendar'], ['value' => '1']);
