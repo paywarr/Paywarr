@@ -15,14 +15,14 @@ use Throwable;
 trait Updates
 {
     public const UPDATE_SOURCES = [
-        'paywarr' => ['name' => 'Paywarr', 'repo' => 'Lolles1911/Paywarr', 'file' => 'extensions/Servers/Paywarr/Paywarr.php', 'folder' => '/opt/paywarr',
+        'paywarr' => ['name' => 'Paywarr', 'repo' => 'paywarr/Paywarr', 'file' => 'extensions/Servers/Paywarr/Paywarr.php', 'folder' => '/opt/paywarr',
             'class' => \Paymenter\Extensions\Servers\Wizarr\Wizarr::class],
     ];
 
     /** The version in an extension's PHP file ("version: '1.2.3'"). */
     public static function versionIn(string $php): ?string
     {
-        return preg_match("/version:\\s*'(\\d+\\.\\d+\\.\\d+)'/", $php, $m) ? $m[1] : null;
+        return preg_match("/version:\\s*'(\\d+\\.\\d+\\.\\d+(?:-beta\\.[1-9][0-9]*)?)'/", $php, $m) ? $m[1] : null;
     }
 
     /** The changelog's sections newer than $installed, as [version => markdown]. */
@@ -31,7 +31,9 @@ trait Updates
         $sections = [];
         $parts = preg_split('/^## /m', $changelog);
         foreach (array_slice($parts, 1) as $part) {
-            if (preg_match('/^(\d+\.\d+\.\d+)/', $part, $m) && version_compare($m[1], $installed, '>')) {
+            if (preg_match('/^(\d+\.\d+\.\d+(?:-beta\.[1-9][0-9]*)?)(?=\s|$)/', $part, $m)
+                && (!str_contains($m[1], '-beta.') || str_contains($installed, '-beta.'))
+                && version_compare($m[1], $installed, '>')) {
                 $sections[$m[1]] = trim(preg_replace('/^[^\n]*\n/', '', $part, 1));
             }
         }
