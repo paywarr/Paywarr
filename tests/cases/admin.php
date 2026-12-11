@@ -969,3 +969,10 @@ test('Docker: the health check reads the front page (500 is unhealthy, maintenan
     ok(str_contains($script, '200 | 503) exit 0'), 'only 200 and 503 are healthy');
     ok(!str_contains($script, '/status'), 'no fallback to /status');
 });
+
+test('checks: an unconfigured connection identifies the server and opens its settings', function () {
+    $inventory = ext()->adminInventory([(object) ['id' => 17, 'name' => 'Media', 'settings' => []]], []);
+    $row = ext()->adminHealth($inventory, [], [], [])[0];
+    same('Server "Media" needs a connection', $row['what'], 'no empty address or false outage');
+    same('server:17', $row['where'], 'go directly to the affected server');
+});

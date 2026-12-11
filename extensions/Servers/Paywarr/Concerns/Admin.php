@@ -1019,6 +1019,13 @@ trait Admin
             foreach ($backend['paymenter'] as $id => $name) {
                 $byServer[$id] = $backend;
             }
+            if (!$backend['ok'] && trim((string) $backend['host']) === '' && $backend['paymenter']) {
+                foreach ($backend['paymenter'] as $id => $name) {
+                    $add('error', 'Server "' . $name . '" needs a connection', $backend['error'], 'server:' . $id);
+                }
+
+                continue;
+            }
             $label = (['silo' => 'Silo', 'own' => 'The media server'][$backend['kind']] ?? 'The media connection') . ' at ' . $backend['host'];
             if (!$backend['ok']) {
                 $add('error', $label . ' does not answer', $backend['error'], 'page:paywarr-status');
