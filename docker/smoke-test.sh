@@ -77,6 +77,12 @@ for _ in 1 2 3 4 5; do
 done
 [ "$moved" = yes ] || { echo "The theme's settings did not move to the Paywarr theme."; exit 1; }
 
+# An already configured Paywarr theme keeps its own values on a repeated migration.
+artisan tinker --execute='foreach (["theme" => "default", "paywarr_missing_theme" => "wafflehub", "theme_wafflehub_hero_title" => "Old headline must not replace new"] as $k => $v) { \App\Models\Setting::updateOrCreate(["key" => $k, "settingable_type" => null], ["value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+artisan paywarr:theme-check
+state="$(artisan tinker --execute='echo \App\Models\Setting::whereNull("settingable_type")->where("key", "theme_paywarr_hero_title")->value("value");')"
+[ "$state" = "Moved headline" ] || { echo "Repeated theme migration replaced the configured value."; exit 1; }
+
 # Old default colours (violet and pink) stored by an earlier Save are removed; a colour someone chose stays.
 artisan tinker --execute='foreach (["theme_paywarr_night-primary" => "hsl(266, 85%, 72%)", "theme_paywarr_night-secondary" => "hsl(325,80%,70%)", "theme_paywarr_night-muted" => "hsl(10, 20%, 50%)"] as $k => $v) { \App\Models\Setting::updateOrCreate(["key" => $k, "settingable_type" => null], ["value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 artisan paywarr:theme-check
