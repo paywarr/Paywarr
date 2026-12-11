@@ -135,6 +135,8 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     }
     same([], array_values(array_diff($files, $listed)), 'pages missing from the menu');
     same('Paywarr: Customers', $M::groupOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrCustomers'), 'a group');
+    same('Adgang', $M::menuLabel('Access', 'da'), 'Danish access hub');
+    same('Custom', $M::menuLabel('Custom', 'da'), 'unknown labels survive');
     same('Paywarr: Setup and status', $M::groupOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrStatus'), 'another');
     same(['Customers', 'Viewing', 'Mail and offers', 'Setup and status'], array_keys($M::GROUPS), 'four groups, in this order');
     same('Paywarr: Viewing', $M::groupOf('Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\StatsServers'), 'Paywarr Stats\' pages, once');
