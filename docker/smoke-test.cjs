@@ -114,7 +114,7 @@ const { chromium } = require('playwright');
         // Filament versions differ in whether the accessible name includes the required marker.
         // Fall back only to the actual extension field, never to an unrelated combobox.
         const byName = page.getByRole('combobox', { name: /^Server\s*\*?$/ });
-        const byId = page.locator('[id="data.extension"]').filter({ visible: true });
+        const byId = page.locator('button[id="form.extension"], [id="data.extension"]').filter({ visible: true });
         const serverField = byName.or(byId).first();
         try {
           await serverField.click({ timeout: 10000 });
