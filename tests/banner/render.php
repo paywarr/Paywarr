@@ -29,6 +29,9 @@ $themes = [
 
 $extension = new Paymenter\Extensions\Servers\Wizarr\Wizarr([]);
 
+$choice = (new ReflectionMethod($extension, 'mailChoiceHtml'))->invoke($extension, '/paywarr/mail-list');
+file_put_contents("$out/mail.html", '<!doctype html><meta charset="utf-8"><body>' . $choice . '</body>');
+
 foreach ($themes as $name => $vars) {
     foreach (['preparing', 'ready', 'trial_over', 'trial'] as $state) {
         $banner = $extension->bannerHtml([

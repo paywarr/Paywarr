@@ -11,6 +11,29 @@ const check = (cond, what) => { console.log((cond ? '  ok    ' : '  FAIL  ') + w
   const browser = await chromium.launch();
   const out = process.argv[2];
 
+  // Only a matching response confirms a mail preference. Errors must leave a retry.
+  {
+    const page = await browser.newPage({ viewport: { width: 320, height: 320 } });
+    let calls = 0;
+    await page.route('**/paywarr/mail-list', r => {
+      calls++;
+      if (calls === 1) return r.fulfill({ status: 419, body: 'Expired' });
+      if (calls === 2) return r.fulfill({ json: { on: true } });
+      return r.fulfill({ json: { on: false } });
+    });
+    await page.goto(base + '/mail.html');
+    const decline = page.locator('[data-on="0"]');
+    for (let i = 0; i < 2; i++) {
+      await decline.click({ timeout: 2000 });
+      await page.locator('#paywarr-ask [role=alert]').waitFor({ state: 'visible', timeout: 2000 });
+      check(await decline.isEnabled() && !(await page.getByText('Thank you!').isVisible()), 'failed preference can be retried');
+    }
+    await decline.click();
+    await page.getByText('Thank you!').waitFor({ timeout: 2000 });
+    check(calls === 3, 'only a confirmed preference is acknowledged');
+    await page.close();
+  }
+
   // 1. Just paid: "being prepared" turns into "ready" by itself, then stops asking.
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
