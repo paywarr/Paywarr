@@ -1,5 +1,7 @@
 <nav class="hub-topnav w-full px-4 lg:px-8 bg-background-secondary border-b border-neutral md:h-16 flex md:flex-row flex-col justify-between fixed top-0 z-20">
     @php
+        // Paymenter 1.5.9 does not register theme translations on its own.
+        app('translator')->addNamespace('paywarr-theme', base_path('themes/paywarr/lang'));
         $dashboardUrls = collect(\App\Classes\Navigation::getDashboardLinks())->filter(fn ($link) => empty($link['children']) && !empty($link['url']))->pluck('url')->map(fn ($url) => rtrim($url, '/'))->all();
     @endphp
     <div
