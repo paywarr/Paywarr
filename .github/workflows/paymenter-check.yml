@@ -25,7 +25,7 @@ permissions:
   issues: write
 
 concurrency:
-  group: paymenter-check
+  group: paymenter-check-${{ github.event_name == 'pull_request' && github.ref || 'scheduled-and-main' }}
   cancel-in-progress: false
 
 jobs:
@@ -83,9 +83,9 @@ jobs:
         id: smoke
         if: steps.which.outputs.skip == 'false'
         run: |
-          set -o pipefail
+          set -euo pipefail
           npm install --no-save --no-package-lock playwright@1.49.1 >/dev/null
-          npx playwright install --with-deps chromium >/dev/null
+          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright >/dev/null
           bash docker/smoke-test.sh paywarr:check 2>&1 | tee smoke.log
           bash docker/auth-test.sh paywarr:check sqlite 2>&1 | tee -a smoke.log
           bash docker/auth-test.sh paywarr:check mariadb 2>&1 | tee -a smoke.log

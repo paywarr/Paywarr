@@ -37,7 +37,7 @@ jobs:
         working-directory: tests/banner
         run: |
           npm install --no-save --no-package-lock playwright@1.49.1
-          npx playwright install --with-deps chromium
+          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
           bash run.sh
 
       - name: install.sh on a made-up Paymenter folder
@@ -81,6 +81,7 @@ jobs:
   seasons-integration:
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         db: [mariadb, sqlite]
     steps:
@@ -94,7 +95,7 @@ jobs:
         working-directory: tests/seasons/integration
         run: |
           npm install --no-save --no-package-lock playwright@1.49.1
-          npx playwright install --with-deps chromium
+          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
 
       - name: Christmas calendar in Paymenter (${{ matrix.db }})
         env:
@@ -112,7 +113,7 @@ jobs:
       - name: Playwright
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.49.1
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" "$RUNNER_TEMP/pw/node_modules/.bin/playwright"
 
       - name: Paywarr Stats in Paymenter
         env:
