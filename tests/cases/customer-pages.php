@@ -362,7 +362,7 @@ test('waiting list: in order, once per address; free seats mail the next, held 4
     same(2, $W::joinWaitlist(7, 'b@example.com', null, $now + 10), 'second');
     same(1, $W::joinWaitlist(7, 'a@example.com', null, $now + 20), 'the same address keeps its place');
     $all = $W::waitlist();
-    $ids = array_keys($all);
+    $ids = array_map('strval', array_keys($all));
     same(['mail' => [], 'drop' => []], $W::waitlistDue($all, [7 => 0], $now), 'full: nobody');
     same(['mail' => [$ids[0]], 'drop' => []], $W::waitlistDue($all, [7 => 1], $now), 'one seat: the first');
     $all[$ids[0]]['mailed'] = $now;
@@ -370,6 +370,17 @@ test('waiting list: in order, once per address; free seats mail the next, held 4
     same(['mail' => [$ids[1]], 'drop' => [$ids[0]]], $W::waitlistDue($all, [7 => 1], $now + 49 * 3600), 'after 48 hours: the next');
     \App\Models\Property::$rows = $keep;
 });
+
+test('waiting list: decimal-looking hexadecimal IDs remain strings even when PHP casts keys', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $now = 1_800_000_000;
+    $all = [
+        '1234567890' => ['id' => '1234567890', 'product' => 7, 'at' => $now - 49 * 3600, 'mailed' => $now - 49 * 3600],
+        '3869273994' => ['id' => '3869273994', 'product' => 7, 'at' => $now - 3600, 'mailed' => null],
+    ];
+    same(['mail' => ['3869273994'], 'drop' => ['1234567890']], $W::waitlistDue($all, [7 => 1], $now), 'opaque IDs are strings, independent of array key coercion');
+});
+
 test('my devices: streams now and devices in 30 days for the customer\'s own users only', function () {
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
     $accounts = ['jellyfin|anna' => true];
