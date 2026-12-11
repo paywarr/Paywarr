@@ -15,3 +15,11 @@ test('shared invitations explain terminal states and the next provider step', fu
     ok(str_contains($view, '@csrf') && str_contains($view, '@if($available)'), 'claim is conditional and protected');
     ok(!str_contains($view, '{{ $code }}'), 'code is never printed as text');
 });
+
+test('invite handlers keep raw exceptions out of application logs', function () {
+    foreach (['Join', 'PublicInvites'] as $name) {
+        $source = file_get_contents(dirname(__DIR__, 2) . '/extensions/Servers/Paywarr/Concerns/' . $name . '.php');
+        ok(!str_contains($source, 'report($') && !preg_match('/Log::.*getMessage/', $source), 'avoid logging links in ' . $name);
+        ok(str_contains($source, 'no-referrer') && str_contains($source, 'private, no-store'), 'private page');
+    }
+});

@@ -197,7 +197,7 @@ trait PublicInvites
         } catch (DisplayException $e) {
             $error = $e->getMessage();
         } catch (Throwable $e) {
-            report($e);
+            \Illuminate\Support\Facades\Log::warning('Paywarr: invitation claim failed: ' . $e::class);
             $error = self::t('The invitation could not be claimed. Try again shortly.');
         }
 
