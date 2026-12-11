@@ -76,12 +76,27 @@ final class PaywarrMenu
 
     public const PREFIX = 'Paywarr: ';
 
+    public static function menuLabel(string $label, ?string $locale = null): string
+    {
+        $locale ??= function_exists('app') ? (string) app()->getLocale() : 'en';
+        if ($locale !== 'da') {
+            return $label;
+        }
+
+        return [
+            'Customers' => 'Kunder', 'Viewing' => 'Afspilning', 'Access' => 'Adgang',
+            'Mail and offers' => 'Beskeder og tilbud', 'Mail' => 'Beskeder', 'Offers' => 'Tilbud',
+            'Events' => 'Begivenheder', 'Setup and status' => 'Opsætning og status',
+            'Setup' => 'Opsætning', 'Maintenance' => 'Vedligeholdelse',
+        ][$label] ?? $label;
+    }
+
     /** The sidebar group of a page, e.g. "Paywarr: Customers". */
     public static function groupOf(string $page): ?string
     {
         foreach (self::GROUPS as $group => [, $pages]) {
             if (in_array($page, $pages, true)) {
-                return self::PREFIX . $group;
+                return self::PREFIX . self::menuLabel($group);
             }
         }
 
@@ -146,7 +161,7 @@ final class PaywarrMenu
             }
         }
 
-        return [$item->label($hub)->icon(self::HUBS[$hub][0])->activeIcon(null)
+        return [$item->label(self::menuLabel($hub))->icon(self::HUBS[$hub][0])->activeIcon(null)
             ->isActiveWhen(fn (): bool => self::isOpen($shown))
             ->badge($total > 0 ? (string) $total : null, color: is_string($color) ? $color : null)
             ->badgeTooltip($tips ? implode(' · ', $tips) : null)];
@@ -272,7 +287,7 @@ final class PaywarrMenu
                 }
             }
             if ($links) {
-                $groups[] = ['title' => $title, 'description' => $description, 'links' => $links];
+                $groups[] = ['title' => self::menuLabel($title), 'description' => $description, 'links' => $links];
             }
         }
         if ($groups === []) {
@@ -280,8 +295,14 @@ final class PaywarrMenu
         }
 
         return new HtmlString(Blade::render(<<<'BLADE'
-            <div style="display:grid;gap:1.5rem;margin-top:1.5rem">
+            <nav aria-label="Paywarr" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem">
                 @foreach ($groups as $group)
+                    <a href="#pw-group-{{ $loop->index }}" style="display:inline-flex;align-items:center;min-height:44px;padding:.5rem .85rem;border:1px solid currentColor;border-radius:2rem;font-weight:600">{{ $group['title'] }} ↓</a>
+                @endforeach
+            </nav>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),1fr));gap:1rem;margin-top:1rem">
+                @foreach ($groups as $group)
+                    <div id="pw-group-{{ $loop->index }}" tabindex="-1" style="scroll-margin-top:6rem;min-width:0">
                     <x-filament::section :heading="'Paywarr: ' . $group['title']" :description="$group['description']" compact>
                         <div style="display:flex;flex-wrap:wrap;gap:.5rem">
                             @foreach ($group['links'] as $link)
@@ -289,6 +310,7 @@ final class PaywarrMenu
                             @endforeach
                         </div>
                     </x-filament::section>
+                    </div>
                 @endforeach
             </div>
             BLADE, ['groups' => $groups]));
