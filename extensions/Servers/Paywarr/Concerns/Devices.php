@@ -25,23 +25,45 @@ trait Devices
             ->with(['product.server', 'product.settings', 'properties', 'user'])->get()->all();
     }
 
-    /** "type|username" => service, for the customer's users. */
+    /** Tracearr accounts are scoped to each grant. Single-server Tautulli omits server names in history. */
     private function deviceAccounts(array $services): array
     {
         $accounts = [];
+        $tautulli = $this->playSourceKind() === 'tautulli';
         foreach ($services as $service) {
-            foreach ($this->streamAccounts(ExtensionHelper::getServiceProperties($service)) as $account) {
-                $accounts[$account] = $service;
+            $properties = ExtensionHelper::getServiceProperties($service);
+            foreach ($properties as $key => $value) {
+                if ($key !== self::PROP_USERS && !str_starts_with((string) $key, self::PROP_USERS . ':')) {
+                    continue;
+                }
+                $suffix = substr((string) $key, strlen(self::PROP_USERS));
+                $server = strtolower(trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')));
+                foreach ($this->streamAccounts([$key => $value]) as $account) {
+                    if ($tautulli && str_starts_with($account, 'plex|')) {
+                        $accounts[$account] = true;
+                    } elseif (!$tautulli && $server !== '') {
+                        $accounts[$account][$server] = true;
+                    }
+                }
             }
         }
 
         return $accounts;
     }
 
+    private static function ownsDeviceRow(array $accounts, array $row, string $username): bool
+    {
+        $type = strtolower((string) ($row['server_type'] ?? ''));
+        $servers = $accounts[$type . '|' . strtolower($username)] ?? [];
+        $name = strtolower(trim((string) ($row['server_name'] ?? '')));
+
+        return $type !== '' && $username !== '' && ($servers === true || ($name !== '' && isset($servers[$name])));
+    }
+
     /** Streams now on these accounts. */
     public static function streamsFor(array $streams, array $accounts): array
     {
-        return array_values(array_filter($streams, fn ($s) => isset($accounts[strtolower((string) ($s['server_type'] ?? '')) . '|' . strtolower((string) ($s['username'] ?? ''))])));
+        return array_values(array_filter($streams, fn ($s) => self::ownsDeviceRow($accounts, $s, (string) ($s['username'] ?? ''))));
     }
 
     /** Devices in the plays of these accounts: [device, player, platform, server, last, plays], newest first. */
@@ -49,8 +71,7 @@ trait Devices
     {
         $devices = [];
         foreach ($history as $row) {
-            $account = strtolower((string) ($row['server_type'] ?? '')) . '|' . strtolower((string) ($row['user']['username'] ?? ''));
-            if (!isset($accounts[$account])) {
+            if (!self::ownsDeviceRow($accounts, $row, (string) ($row['user']['username'] ?? ''))) {
                 continue;
             }
             $device = trim((string) ($row['device'] ?? '')) ?: trim((string) ($row['platform'] ?? '')) ?: '?';

@@ -1140,3 +1140,18 @@ test('navigation: child links own their SPA flag and mobile menu controls are tr
         }
     }
 });
+
+test('my devices: isolate same-name streams and history by the recorded grant server', function () {
+    $ext = ext([]);
+    $service = service(42, 'anna@example.com');
+    $service->loadedProperties = ['wizarr_users:1' => '42:anna:jellyfin', 'wizarr_server:1' => 'North',
+        'wizarr_users:2' => '43:bob:jellyfin', 'wizarr_server:2' => 'South'];
+    $accounts = (new ReflectionMethod($ext, 'deviceAccounts'))->invoke($ext, [$service]);
+    $rows = [];
+    foreach (['north', 'South', ''] as $name) {
+        $rows[] = ['server_type' => 'jellyfin', 'server_name' => $name, 'id' => $name, 'username' => 'Anna',
+            'user' => ['username' => 'Anna'], 'device' => $name, 'started_at' => '2026-11-20T20:00:00Z'];
+    }
+    same(['north'], array_column($ext::streamsFor($rows, $accounts), 'id'), 'only the owned session can be stopped');
+    same(['north'], array_column($ext::devicesFrom($rows, $accounts), 'device'), 'only the owned history');
+});
