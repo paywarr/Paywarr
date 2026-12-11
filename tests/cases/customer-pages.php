@@ -570,6 +570,18 @@ test('updates: the version in a file, and the changelog sections newer than what
     $log = "# Changelog\n\n## 1.38.0 (2026-11-26)\n\n- New A\n\n## 1.37.2 (2026-11-25)\n\n- Fix B\n\n## 1.37.1 (2026-11-25)\n\n- C\n";
     same(['1.38.0' => '- New A', '1.37.2' => '- Fix B'], $W::newerSections($log, '1.37.1'), 'only what is newer');
 });
+
+test('updates: preserve prerelease versions and stable channel boundaries', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    same('3.0.0-beta.1', $W::versionIn("version: '3.0.0-beta.1',"), 'beta version is not a stable version');
+    same(null, $W::versionIn("version: '3.0.0-beta.0',"), 'invalid beta version rejected');
+    same(null, $W::versionIn("version: '3.0.0-beta.1-extra',"), 'unknown suffix rejected');
+    $log = "# Changelog\n\n## 3.0.0-beta.2 (2026-12-11)\n\n- Beta fix\n\n## 3.0.0-beta.1\n\n- First beta\n\n## 2.28.0\n\n- Stable\n";
+    same(['3.0.0-beta.2' => '- Beta fix'], $W::newerSections($log, '3.0.0-beta.1'), 'full beta version ordering');
+    same([], $W::newerSections($log, '2.28.0'), 'stable never advertises an unreleased beta');
+    same('paywarr/Paywarr', $W::UPDATE_SOURCES['paywarr']['repo'], 'canonical organization repository');
+});
+
 test('backup: everything Paywarr keeps, without secrets; restoring keeps the keys you have', function () {
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
     $backup = $W::backupData(['campaigns' => '[{"id":"a"}]', 'settings' => json_encode(['news_day' => '5', 'discord_bot_token' => 'enc:x'])], '1.38.0');
