@@ -325,6 +325,8 @@ same('12 of 1', PaywarrSeasons::t(':n2 of :n', ['n' => 1, 'n2' => 12]), 'the lon
 $t = 1_800_000_000;
 $card = fn (string $id, int $from, int $to, string $where = 'both') => ['id' => $id, 'title' => 'Card ' . $id, 'starts' => $t + $from, 'ends' => $t + $to, 'where' => $where];
 same(['planned', 'running', 'running', 'over'], array_map(fn ($at) => Events::state(['starts' => $t, 'ends' => $t + 10], $at), [$t - 1, $t, $t + 9, $t + 10]), 'a period runs from its start up to its end');
+same('2024-12-01 10:00', Events::nextYear(Events::time('2023-12-01 10:00')), 'calendar copy keeps December after leap day');
+same(['running' => 1, 'planned' => 1, 'over' => 1], Events::scheduleCounts([['starts' => 1, 'ends' => 3], ['starts' => 3, 'ends' => 4], ['starts' => 1, 'ends' => 2]], 2), 'schedule summary uses exclusive ends');
 same(null, Events::card([], $t, 'shop'), 'no cards: none');
 same('b', Events::card([$card('a', -100, 100), $card('b', -10, 100)], $t, 'shop')['id'], 'overlapping: the one that started last shows');
 same('a', Events::card([$card('a', -100, 100), $card('b', -10, 100, 'dashboard')], $t, 'shop')['id'], 'a dashboard card is not in the shop');

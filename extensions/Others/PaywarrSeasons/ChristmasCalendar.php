@@ -806,10 +806,10 @@ class ChristmasCalendar
 .xc-won p{margin:.3rem 0 0;font-size:.8rem;color:#c3cbc7;line-height:1.4}
 .xc-won .xc-got{color:var(--xc-dim)}
 .xc-code{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem;margin-top:.35rem}
-.xc-copy{font-size:.72rem;font-weight:700;padding:.2rem .55rem;border-radius:.4rem;border:1px solid var(--xc-line);background:rgba(255,255,255,.06);color:#fff;cursor:pointer}
+.xc-copy{min-height:44px;font-size:.85rem;font-weight:700;padding:.2rem .55rem;border-radius:.4rem;border:1px solid var(--xc-line);background:rgba(255,255,255,.06);color:#fff;cursor:pointer}
 .xc-copy:focus-visible,.xc-jump a:focus-visible{outline:3px solid #facc15;outline-offset:2px}
 .xc-copied{font-size:.72rem;color:#86efac}
-.xc-jump{margin:1rem 0 0}.xc-jump a{font-weight:800;color:#facc15;text-decoration:underline}
+.xc-jump{margin:1rem 0 0}.xc-jump a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:.6rem 1rem;border-radius:.8rem;font-weight:800;color:#291d00;background:#facc15;text-decoration:none}
 .xc-door{scroll-margin-top:6rem}
 .xc-won code{display:inline-block;padding:.15rem .45rem;border-radius:.35rem;background:rgba(0,0,0,.35);font-weight:700;user-select:all}
 .xc-tag{flex:none;font-size:.62rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:.15rem .5rem;border-radius:999px;color:var(--xc-r);border:1px solid color-mix(in srgb,var(--xc-r) 60%,transparent)}
