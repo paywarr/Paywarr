@@ -40,6 +40,16 @@ final class Events
         return $now < (int) ($item['starts'] ?? 0) ? 'planned' : (self::running($item, $now) ? 'running' : 'over');
     }
 
+    public static function scheduleCounts(array $items, int $now): array
+    {
+        $counts = ['running' => 0, 'planned' => 0, 'over' => 0];
+        foreach ($items as $item) {
+            $counts[self::state($item, $now)]++;
+        }
+
+        return $counts;
+    }
+
     /** Of the items running now, the one that started last (the most particular one wins); null: none. */
     public static function current(array $items, int $now, ?callable $filter = null): ?array
     {
@@ -199,6 +209,14 @@ final class Events
         } catch (Throwable $e) {
             return null;
         }
+    }
+
+    /** Keep the local wall clock across leap years and daylight saving changes. */
+    public static function nextYear(int $time): string
+    {
+        $date = (new DateTimeImmutable('@' . $time))->setTimezone(PaywarrSeasons::zone());
+
+        return $date->modify('+1 year')->format('Y-m-d H:i');
     }
 
     /** A timestamp for the admin form and texts, in the shop's time zone. */

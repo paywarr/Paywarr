@@ -108,11 +108,17 @@ abstract class EventListPage extends Page implements HasTable
 
     public function table(Table $table): Table
     {
+        $now = time();
+        $items = EventStore::all(static::kind());
+        $counts = Events::scheduleCounts($items, $now);
+
         return $table
-            ->records(function () {
+            ->heading(sprintf('%d running · %d planned · %d ended', $counts['running'], $counts['planned'], $counts['over']))
+            ->description('Schedule · ' . Events::local($now, 'e') . ' · ' . Events::local($now))
+            ->records(function () use ($items, $now) {
                 $rows = [];
-                foreach (array_reverse(EventStore::all(static::kind())) as $item) {
-                    $rows[$item['id']] = $item + ['state' => Events::state($item, time())];
+                foreach (array_reverse($items) as $item) {
+                    $rows[$item['id']] = $item + ['state' => Events::state($item, $now)];
                 }
 
                 return $rows;
@@ -122,10 +128,10 @@ abstract class EventListPage extends Page implements HasTable
             ->emptyStateDescription('"New ' . static::noun() . '" at the top makes one.')
             ->columns([
                 ...$this->columns(),
-                TextColumn::make('starts')->label('When')
+                TextColumn::make('starts')->label('When')->wrap()
                     ->formatStateUsing(fn ($state, array $record) => Events::local((int) $state, 'M j, Y H:i') . ' – ' . Events::local((int) $record['ends'], 'M j, Y H:i')),
                 TextColumn::make('state')->label('State')->badge()
-                    ->formatStateUsing(fn (string $state) => match ($state) { 'running' => 'Showing now', 'planned' => 'Planned', default => 'Over' })
+                    ->formatStateUsing(fn (string $state) => match ($state) { 'running' => 'Running', 'planned' => 'Planned', default => 'Over' })
                     ->color(fn (string $state) => match ($state) { 'running' => 'success', 'planned' => 'info', default => 'gray' }),
             ])
             ->recordActions([
@@ -140,7 +146,7 @@ abstract class EventListPage extends Page implements HasTable
                     }),
                 Action::make('copy')->label('Copy')->icon('ri-file-copy-line')->color('gray')
                     ->visible(fn () => self::canEdit())
-                    ->fillForm(fn (array $record) => ['starts' => Events::local((int) $record['starts'] + 365 * 86400), 'ends' => Events::local((int) $record['ends'] + 365 * 86400)])
+                    ->fillForm(fn (array $record) => ['starts' => Events::nextYear((int) $record['starts']), 'ends' => Events::nextYear((int) $record['ends'])])
                     ->schema([
                         DateTimePicker::make('starts')->label('Starts')->seconds(false)->required()->helperText('A copy with the same contents, for another time (next year by default).'),
                         DateTimePicker::make('ends')->label('Ends')->seconds(false)->required()->after('starts'),
