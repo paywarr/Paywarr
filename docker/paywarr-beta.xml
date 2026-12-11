@@ -1,0 +1,27 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>Paywarr-Beta</Name>
+  <Repository>ghcr.io/paywarr/paywarr:beta</Repository>
+  <Registry>https://github.com/paywarr/Paywarr/pkgs/container/paywarr</Registry>
+  <Network>bridge</Network>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://github.com/paywarr/Paywarr/issues</Support>
+  <Project>https://github.com/paywarr/Paywarr</Project>
+  <Overview>BETA TEST ONLY. Use isolated test accounts, a separate database and appdata. Never share a database or APP_KEY with the stable installation. Paymenter with Paywarr, Paywarr Stats, Paywarr Seasons, Paywarr Theme and Paywarr Admin Theme. Connect directly to Plex, Jellyfin, Emby or Silo and manage media invitations and subscription access. Uses built-in SQLite or your MariaDB. After the first start, run paywarr-admin in the container console, then choose Add a media server on the admin dashboard.</Overview>
+  <Category>MediaServer:Other Tools:</Category>
+  <WebUI>http://[IP]:[PORT:80]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/paywarr/Paywarr/main/assets/logo.png</Icon>
+  <ExtraParams>--restart unless-stopped</ExtraParams>
+  <Config Name="Web port" Target="80" Default="8096" Mode="tcp" Description="The port Paymenter answers on. Put a reverse proxy with https in front of it." Type="Port" Display="always" Required="true" Mask="false">8096</Config>
+  <Config Name="Address (APP_URL)" Target="APP_URL" Default="" Mode="" Description="The https address your customers open, e.g. https://shop.example.com. Used the first time (after that it is a setting in Paymenter)." Type="Variable" Display="always" Required="true" Mask="false"></Config>
+  <Config Name="Shop name" Target="SITE_NAME" Default="Paywarr Beta" Mode="" Description="The shop's name, the first time." Type="Variable" Display="always" Required="false" Mask="false">Paywarr Beta</Config>
+  <Config Name="Settings and key" Target="/app/var" Default="/mnt/user/appdata/paywarr-beta/var" Mode="rw" Description="The key (APP_KEY), and the SQLite database when no MariaDB is set. Back it up." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/paywarr-beta/var</Config>
+  <Config Name="Uploads" Target="/app/storage/app/public" Default="/mnt/user/appdata/paywarr-beta/public" Mode="rw" Description="Logos and files uploaded in Paymenter." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/paywarr-beta/public</Config>
+  <Config Name="Logs" Target="/app/storage/logs" Default="/mnt/user/appdata/paywarr-beta/logs" Mode="rw" Description="" Type="Path" Display="advanced" Required="false" Mask="false">/mnt/user/appdata/paywarr-beta/logs</Config>
+  <Config Name="MariaDB host (empty: SQLite)" Target="DB_HOST" Default="" Mode="" Description="Optional: the MariaDB/MySQL container's name or IP. Empty: a SQLite database in Settings and key." Type="Variable" Display="always" Required="false" Mask="false"></Config>
+  <Config Name="MariaDB port" Target="DB_PORT" Default="3306" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">3306</Config>
+  <Config Name="MariaDB database" Target="DB_DATABASE" Default="paywarr_beta" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">paywarr_beta</Config>
+  <Config Name="MariaDB user" Target="DB_USERNAME" Default="paywarr_beta" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="false">paywarr_beta</Config>
+  <Config Name="MariaDB password" Target="DB_PASSWORD" Default="" Mode="" Description="" Type="Variable" Display="advanced" Required="false" Mask="true"></Config>
+</Container>

@@ -1,0 +1,17 @@
+name: Beta template
+on:
+  pull_request:
+    paths: ['docker/paywarr-beta.xml', 'tests/beta-template.php', '.github/workflows/beta-template.yml']
+permissions:
+  contents: read
+jobs:
+  template:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: simplexml
+          coverage: none
+      - run: php tests/beta-template.php
