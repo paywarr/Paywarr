@@ -1,0 +1,61 @@
+name: Develop candidate
+
+# Build only; registry publishing is deliberately a separate migration gate.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: develop-candidate
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Require develop
+        run: test "$GITHUB_REF" = refs/heads/develop
+
+  tests:
+    needs: guard
+    uses: ./.github/workflows/tests.yml
+
+  candidate:
+    needs: tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: paywarr:develop-candidate
+          build-args: |
+            PAYWARR_VERSION=dev.${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Fresh install and authentication checks
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+          bash docker/smoke-test.sh paywarr:develop-candidate
+          bash docker/auth-test.sh paywarr:develop-candidate sqlite
+          bash docker/auth-test.sh paywarr:develop-candidate mariadb
+      - name: Block fixable critical vulnerabilities
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 paywarr:develop-candidate
+      - name: Record candidate identity (not published)
+        run: |
+          docker image inspect paywarr:develop-candidate --format '{{.Id}} {{index .Config.Labels "org.opencontainers.image.version"}}' >> "$GITHUB_STEP_SUMMARY"
