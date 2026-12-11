@@ -215,7 +215,13 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(403, {"title": "permission_denied", "status": 403})
             return self.send_json(200, {"items": silo.get("accounts", []), "page": {"has_more": False}})
         if method == "GET" and path == "/api/v2/admin/sessions":
-            return self.send_json(200, {"items": silo.get("sessions", []), "page": {"has_more": False}})
+            if "session_response" in silo:
+                return self.send_json(200, silo["session_response"])
+            start = int(query.get("cursor", "0"))
+            end = start + int(query.get("limit", 50))
+            rows = silo.get("sessions", [])
+            more = end < len(rows)
+            return self.send_json(200, {"items": rows[start:end], "page": {"has_more": more, **({"next_cursor": str(end)} if more else {})}})
         if method == "GET" and path == "/api/v2/admin/stats/top-activity":
             days, limit = int(query.get("days", 7)), int(query.get("limit", 10))
             if not (1 <= days <= 30 and 1 <= limit <= 25):
