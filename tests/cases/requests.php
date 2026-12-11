@@ -698,6 +698,7 @@ test('Requests tab (Silo): read with the key, and "Request in Silo" opens the ti
     same([['Heat', 'available'], ['The Matrix', 'none']], array_map(fn ($i) => [$i['title'], $i['state']], $data['rows'][0]['items']), 'states');
 
     $html = ext()->requestsHtml($data + ['libraries' => []], '/paywarr/requests', 'TOKEN');
+    ok(str_contains($html, "aria-busy") && str_contains($html, "pageshow"), "submission feedback resets on back");
     ok(str_contains($html, 'href="https://watch.example.com/title/movie/603"') && str_contains($html, 'Request in Silo'), 'a movie opens in Silo');
     ok(!str_contains($html, 'href="https://watch.example.com/title/movie/949"'), 'not one that is available');
     ok(!str_contains($html, 'name="tmdb"'), 'no request form on Silo');

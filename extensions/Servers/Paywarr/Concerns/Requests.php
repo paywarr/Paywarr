@@ -577,6 +577,24 @@ trait Requests
         $history = $this->requestHistory($data['mine'] ?? [], $data['history_filter'] ?? null);
         $cover = $data['results'][array_key_first($data['results'])]['poster'] ?? $data['rows'][0]['items'][0]['poster'] ?? null;
         $html = '<div id="paywarr-requests" class="container mt-14"><style>' . $this->requestsCss() . $this->requestWorkspaceCss() . '</style>'
+            . <<<'HTML'
+            <script>
+            (() => {
+                const root = document.currentScript.parentElement;
+                root.addEventListener('submit', event => {
+                    const form = event.target;
+                    if (form.hasAttribute('aria-busy')) {
+                        event.preventDefault();
+                        return;
+                    }
+                    if (!event.defaultPrevented) form.setAttribute('aria-busy', 'true');
+                });
+                window.addEventListener('pageshow', () => {
+                    root.querySelectorAll('form[aria-busy]').forEach(form => form.removeAttribute('aria-busy'));
+                });
+            })();
+            </script>
+            HTML
             . '<header class="pr-head pr-hero">'
             . ($cover ? '<img class="pr-hero-art" alt="" referrerpolicy="no-referrer" src="' . $e($cover) . '">' : '')
             . '<div><h1>' . $e(self::t('Requests')) . '</h1><p class="pr-muted">' . $e(self::t('Find a movie or show and ask for it to be added.')) . '</p></div>'
@@ -599,7 +617,7 @@ trait Requests
             }
         }
         if (!$data['ready']) {
-            return $html . '<p class="pr-card">' . $e(self::t('Your requests are being set up. Once you have created your user, they are ready within a few minutes.')) . '</p></div>';
+            return $html . '<p class="pr-card" role="status">' . $e(self::t('Your requests are being set up. Once you have created your user, they are ready within a few minutes.')) . '</p></div>';
         }
         $html .= '<nav class="pr-views" aria-label="' . $e(self::t('Request views')) . '">';
         foreach (['browse' => self::t('Find titles'), 'mine' => self::t('My requests')] as $key => $label) {
@@ -611,7 +629,7 @@ trait Requests
         if ($combined) {
             $accountCards .= '<div class="pr-grid pr-account-grid">';
             foreach ($data['accounts'] as $key => $account) {
-                $accountCards .= '<section class="pr-card"><h2><a href="' . $e($url(['library' => $key, 'view' => $view === 'mine' ? 'mine' : null, 'q' => $data['query']])) . '">' . $e($account['label']) . '</a></h2>';
+                $accountCards .= '<section class="pr-card"><h2><a href="' . $e($url(['library' => $key, 'view' => $view === 'mine' ? 'mine' : null, 'q' => $data['query']])) . '">' . $e($account['label']) . ' →</a></h2>';
                 if (!$account['ready']) {
                     $accountCards .= '<p class="pr-muted">' . $e(self::t('Requests are being set up.')) . '</p>';
                 } elseif ($account['errors']) {
