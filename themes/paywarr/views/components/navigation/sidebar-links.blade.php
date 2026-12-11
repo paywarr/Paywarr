@@ -116,13 +116,4 @@
 
         </div>
     </div>
-    @auth
-    <a class="hub-side-profile" href="{{ route('account') }}" wire:navigate>
-        <img class="hub-avatar" src="{{ auth()->user()->avatar }}" alt="" />
-        <div>
-            <strong>{{ auth()->user()->name }}</strong>
-            <small>{{ app()->getLocale() === 'da' ? 'Kontoindstillinger' : 'Account settings' }}</small>
-        </div>
-    </a>
-    @endauth
 </div>
