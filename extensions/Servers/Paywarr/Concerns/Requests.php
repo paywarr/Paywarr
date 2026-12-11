@@ -254,6 +254,14 @@ trait Requests
                 'label' => (string) ($source['service']->product->server->name ?? ($source['kind'] === 'silo' ? 'Silo' : ($source['service']->product->name ?? 'Seerr')))];
         }
 
+        // Separate pending grants can share a display name before either has a remote ID.
+        $counts = array_count_values(array_column($sources, 'label'));
+        foreach ($sources as $index => $source) {
+            if ($counts[$source['label']] > 1) {
+                $sources[$index]['label'] .= ' #' . $source['key'];
+            }
+        }
+
         return $sources;
     }
 
