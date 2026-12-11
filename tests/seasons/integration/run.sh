@@ -84,8 +84,12 @@ renews="$(jq -r '.expires[0]' <<<"$first")"
 
 echo "Opening a door ($DB)"
 at=$(( $(date +%s) + 6 ))
-for _ in 1 2 3 4 5 6; do it open.php IT_USER="$user" IT_DOOR=1 IT_AT="$at" > "$WORK/open.$RANDOM" & done
-wait
+pids=()
+for i in 1 2 3 4 5 6; do
+  it open.php IT_USER="$user" IT_DOOR=1 IT_AT="$at" > "$WORK/open.$i" &
+  pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid" || fail "calendar open worker $pid failed"; done
 results="$(cat "$WORK"/open.* | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
 [ "$results" = " 1 opened; 5 refused:opened;" ] || fail "six opens at once: $results"
 now="$(state)"
@@ -119,8 +123,12 @@ clear_pending
 pass "a line made outside a transaction is left alone"
 
 at=$(( $(date +%s) + 6 ))
-for i in 0 1; do it invoice.php IT_SERVICE="$(jq -r ".services[$i]" <<<"$ids")" IT_AT="$at" IT_HOLD=2 > "$WORK/renew.$i" & done
-wait
+pids=()
+for i in 0 1; do
+  it invoice.php IT_SERVICE="$(jq -r ".services[$i]" <<<"$ids")" IT_AT="$at" IT_HOLD=2 > "$WORK/renew.$i" &
+  pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid" || fail "renewal worker $pid failed"; done
 now="$(state)"
 discounted="$(jq '[.pending_lines[] | select(.price == 90)] | length' <<<"$now")"
 [ "$discounted" = 1 ] || fail "two renewals at once should discount exactly one: $(cat "$WORK"/renew.*) $now"
@@ -162,8 +170,14 @@ ev="$(it events.php IT_STEP=setup)"
 vote="$(jq -r .vote <<<"$ev" 2>/dev/null)"
 [ -n "$vote" ] && [ "$vote" != null ] || fail "events setup: $ev"
 at=$(( $(date +%s) + 6 ))
-for o in 0 2 1 0 2; do it events.php IT_STEP=vote IT_USER="$user" IT_VOTE="$vote" IT_OPTION="$o" IT_AT="$at" > "$WORK/vote.$RANDOM" & done
-wait
+pids=()
+i=0
+for o in 0 2 1 0 2; do
+  it events.php IT_STEP=vote IT_USER="$user" IT_VOTE="$vote" IT_OPTION="$o" IT_AT="$at" > "$WORK/vote.$i" &
+  pids+=("$!")
+  i=$((i + 1))
+done
+for pid in "${pids[@]}"; do wait "$pid" || fail "vote worker $pid failed"; done
 results="$(cat "$WORK"/vote.* | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
 [ "$results" = " 1 voted; 4 voted_before;" ] || fail "five votes at once by one customer: $results"
 [ "$(it events.php IT_STEP=counts IT_VOTE="$vote" | jq 'add')" = 1 ] || fail "one vote should be counted"
