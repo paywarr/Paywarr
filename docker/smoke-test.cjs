@@ -111,8 +111,17 @@ const { chromium } = require('playwright');
         await page.waitForURL('**/admin/servers/create');
         await prompt.waitFor({ state: 'detached' });
         await page.getByText('Connection type*', { exact: true }).waitFor();
-        const serverField = page.getByRole('combobox', { name: 'Server*', exact: true });
-        await serverField.click();
+        // Filament versions differ in whether the accessible name includes the required marker.
+        // Fall back only to the actual extension field, never to an unrelated combobox.
+        const byName = page.getByRole('combobox', { name: /^Server\s*\*?$/ });
+        const byId = page.locator('button[id="form.extension"], [id="data.extension"]').filter({ visible: true });
+        const serverField = byName.or(byId).first();
+        try {
+          await serverField.click({ timeout: 10000 });
+        } catch (error) {
+          console.error('Server select diagnostics:', await page.locator('form').evaluateAll(forms => forms.flatMap(form => [...form.querySelectorAll('select, [role="combobox"], [aria-controls], [id$=".extension"]')].map(el => ({ tag: el.tagName, id: el.id, role: el.getAttribute('role'), ariaLabel: el.getAttribute('aria-label'), labelledBy: el.getAttribute('aria-labelledby'), controls: el.getAttribute('aria-controls'), visible: !!el.getClientRects().length })))));
+          throw error;
+        }
         const dropdownId = await serverField.getAttribute('aria-controls');
         const serverOptions = page.locator(`#${dropdownId}`).getByRole('option');
         await serverOptions.getByText('Paywarr', { exact: true }).waitFor();

@@ -11,7 +11,16 @@ IMAGE="$1"
 NAME="paywarr-smoke-$$"
 PORT="${PORT:-8899}"
 DATA="$(mktemp -d)"
-cleanup() { docker logs "$NAME" > "$DATA/container.log" 2>&1 || true; docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+cleanup() {
+  local status=$?
+  docker logs "$NAME" > "$DATA/container.log" 2>&1 || true
+  if [ "$status" -ne 0 ]; then
+    echo "Smoke container diagnostics (test data only):"
+    tail -n 80 "$DATA/container.log" || true
+    docker exec "$NAME" sh -c 'for f in /app/storage/logs/*.log; do [ -f "$f" ] && tail -n 100 "$f"; done' || true
+  fi
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+}
 trap cleanup EXIT
 
 docker run -d --name "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="http://127.0.0.1:$PORT" -e SITE_NAME=Smoke \

@@ -213,7 +213,7 @@ test('admin theme: Paymenter files are only replaced where they are Paymenter\'s
     foreach ($lines as $line) {
         [$hash, $path] = preg_split('/\s+/', $line, 2);
         $listed[] = $path;
-        ok($hash === '-' || preg_match('/^[0-9a-f]{64}$/', $hash) === 1, $path . ': a checksum or "-"');
+        ok($hash === '-' || preg_match('/^[0-9a-f]{64}(,[0-9a-f]{64})*$/', $hash) === 1, $path . ': a checksum or "-"');
         ok(str_contains((string) file_get_contents($root . '/admin-theme/overrides/' . $path), 'Paywarr Admin Theme'), $path . ': marked as the theme\'s');
     }
     $files = [];
