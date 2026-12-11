@@ -1,0 +1,47 @@
+name: Paymenter 1.6.1 reproduction
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - 'admin-theme/**'
+      - 'tools/paywarr-admin-theme.sh'
+      - 'docker/**'
+      - '.github/workflows/paymenter-161-reproduction.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  reproduce:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        paymenter: [v1.5.9, v1.6.1]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@v3
+      - name: Build unchanged compatibility guard
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          load: true
+          push: false
+          tags: paywarr:compat-repro
+          build-args: |
+            PAYMENTER_VERSION=${{ matrix.paymenter }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Smoke and auth regression checks
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+          bash docker/smoke-test.sh paywarr:compat-repro
+          bash docker/auth-test.sh paywarr:compat-repro sqlite
+          bash docker/auth-test.sh paywarr:compat-repro mariadb
