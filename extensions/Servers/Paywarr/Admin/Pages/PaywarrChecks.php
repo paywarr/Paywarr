@@ -69,6 +69,7 @@ class PaywarrChecks extends Page implements HasTable
         return $table
             ->records(fn () => self::rows())
             ->paginated(false)
+            ->recordClasses('wa-check-row')
             ->columns([
                 TextColumn::make('level')->label('')->badge()
                     ->formatStateUsing(fn (string $state) => $state === 'error' ? 'Fix' : 'Look')
