@@ -44,6 +44,8 @@ chmod -R a+rX "$WORK" "$HERE"
 docker network create "$NAME" >/dev/null
 db=()
 if [ "$DB" = mariadb ]; then
+  source "$ROOT/tools/ci-pull-image.sh"
+  ci_pull_image mariadb:11.4
   docker run -d --name "$NAME-db" --network "$NAME" -e MARIADB_ROOT_PASSWORD=root-pass-it -e MARIADB_DATABASE=paymenter \
     -e MARIADB_USER=paymenter -e MARIADB_PASSWORD=paymenter-pass-it mariadb:11.4 >/dev/null
   for _ in $(seq 1 60); do
