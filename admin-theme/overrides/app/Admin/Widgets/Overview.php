@@ -76,13 +76,17 @@ class Overview extends BaseWidget
             $class = 'App\\Admin\\Resources\\' . $resource;
             return class_exists($class) && $class::canAccess() && $class::canViewAny();
         };
+        // Paymenter 1.5.9 has no refunded_amount column; 1.6.1 does.
+        $amount = $can('InvoiceResource') && \Illuminate\Support\Facades\Schema::hasColumn('invoice_transactions', 'refunded_amount')
+            ? 'invoice_transactions.amount - COALESCE(invoice_transactions.refunded_amount, 0)'
+            : 'invoice_transactions.amount';
         $revenue = $can('InvoiceResource') ? InvoiceTransaction::query()
             ->where('invoice_transactions.status', InvoiceTransactionStatus::Succeeded)
             ->where('is_credit_transaction', false)
             ->where('invoice_transactions.created_at', '>=', now()->subDays(30))
             ->whereIn('invoice_transactions.invoice_id', \App\Admin\Resources\InvoiceResource::getEloquentQuery()->select('invoices.id'))
             ->join('invoices', 'invoices.id', '=', 'invoice_transactions.invoice_id')
-            ->selectRaw('invoices.currency_code, SUM(invoice_transactions.amount) as total')
+            ->selectRaw('invoices.currency_code, SUM(' . $amount . ') as total')
             ->groupBy('invoices.currency_code')->pluck('total', 'currency_code')
             ->map(fn ($amount, $currency) => number_format((float) $amount, 2) . ' ' . $currency)->implode(' / ') : '—';
         $revenue = $revenue ?: '0';
