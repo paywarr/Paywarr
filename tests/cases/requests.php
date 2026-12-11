@@ -836,3 +836,16 @@ test('extra requests: only on top of a package with a limit, refused at checkout
     $limited->status = 'active';
     same(2, silo()->topUpTarget($topUp, [$unlimited, $topUp, $limited])->id, 'the one with a limit');
 });
+
+test('requests: distinguish repeated library labels without combining pending grants', function () {
+    $one = reportCustomer('yes', 21);
+    $two = reportCustomer('yes', 22);
+    foreach ([$one, $two] as $service) {
+        $service->product->server->name = 'Media';
+    }
+    $user = (object) ['id' => 1];
+    $sources = ext()->requestsSources($user, [$one, $two]);
+    same(['Media #21', 'Media #22'], array_column($sources, 'label'), 'different destination labels');
+    same(['21', '22'], array_column($sources, 'key'), 'same routing keys');
+    same(['Media'], array_column(ext()->requestsSources($user, [$one]), 'label'), 'unique name unchanged');
+});
