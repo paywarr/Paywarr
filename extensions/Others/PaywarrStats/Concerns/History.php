@@ -189,6 +189,9 @@ trait History
                 . implode('', array_map(fn ($server) => $option($server, $server, $f['server']), $view['servers'])) . '</select></label>' : '')
             . '<button type="submit" class="ps-button">' . $e(self::t('Show')) . '</button></form>';
 
+        if ($view['total'] === 0 && $history['missing']) {
+            return $html . '</div>';
+        }
         if ($view['total'] === 0) {
             $html .= '<p class="ps-card ps-note ps-gap">' . $e(self::t($history['plays'] ? 'No plays match these filters.' : 'Nothing watched yet. Your statistics appear here once you start watching.')) . '</p>';
         } else {
