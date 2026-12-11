@@ -71,7 +71,12 @@ const pass = (what) => console.log(`  ok    ${what}`);
     // What's new (Paywarr): the dashboard says there is news; after looking it is no longer new.
     const news = page.locator('.pw-dash-action', { hasText: 'since your last visit' });
     await news.waitFor();
-    await Promise.all([page.waitForURL(/\/paywarr\/whats-new$/), news.getByRole('link', { name: "See what's new" }).click()]);
+    const newsLink = news.getByRole('link', { name: "See what's new" });
+    assert.equal(new URL(await newsLink.getAttribute('href'), base).pathname, '/paywarr/whats-new', 'news link destination');
+    await Promise.all([
+      page.waitForURL(url => url.pathname === '/paywarr/whats-new', { waitUntil: 'domcontentloaded' }),
+      newsLink.click(),
+    ]);
     const item = page.locator('.pw-news-item').first();
     assert.equal((await item.locator('h2').innerText()).trim(), 'New guide <for Apple TV>', 'the title as text');
     assert.equal(await page.locator('.pw-news-item.pw-news-new').count(), 1, 'marked new');
