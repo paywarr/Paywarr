@@ -20,6 +20,11 @@ final class PaywarrCatalog
         return ['jellyfin' => 'Jellyfin', 'emby' => 'Emby', 'silo' => 'Silo', 'plex' => 'Plex'][$type] ?? null;
     }
 
+    public static function writeSetting(string $extension, array $settings, string $key): bool
+    {
+        return array_key_exists($key, $settings) || ($extension !== 'Wizarr' && self::module($extension) === null);
+    }
+
     public static function module(string $extension, bool $da = false): ?array
     {
         return match ($extension) {

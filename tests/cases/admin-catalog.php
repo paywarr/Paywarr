@@ -13,3 +13,13 @@ test('catalog: classify server types without assuming connectivity or disclosing
     same('Paywarr Stats', PaywarrCatalog::module('PaywarrStats')[0], 'friendly name');
     same(null, PaywarrCatalog::module('Hosting'), 'third-party module untouched');
 });
+
+test('catalog: omitted bundled settings survive; explicitly submitted values remain editable', function () {
+    require_once dirname(__DIR__, 2) . '/admin-theme/overrides/app/Admin/Support/PaywarrCatalog.php';
+    foreach (['Wizarr', 'PaywarrStats', 'PaywarrSeasons'] as $name) {
+        same(false, PaywarrCatalog::writeSetting($name, [], 'token'), 'missing key');
+        same(true, PaywarrCatalog::writeSetting($name, ['enabled' => false], 'enabled'), 'explicit false');
+        same(true, PaywarrCatalog::writeSetting($name, ['token' => null], 'token'), 'explicit clear');
+    }
+    same(true, PaywarrCatalog::writeSetting('Hosting', [], 'token'), 'upstream behavior');
+});
