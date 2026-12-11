@@ -22,6 +22,8 @@ trap cleanup EXIT
 
 args=(-e APP_URL="$BASE" -e SITE_NAME='Auth test' -e PAYWARR_TEST_WHOAMI=1 -p "127.0.0.1:$PORT:80")
 if [ "$DB" = mariadb ]; then
+  source "$(dirname "$0")/../tools/ci-pull-image.sh"
+  ci_pull_image mariadb:lts
   docker network create "$NET" >/dev/null
   docker run -d --name "$NAME-db" --network "$NET" -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=paymenter \
     -e MARIADB_USER=paymenter -e MARIADB_PASSWORD=secret mariadb:lts >/dev/null
