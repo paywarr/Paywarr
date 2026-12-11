@@ -13,7 +13,13 @@ NAME="paywarr-auth-$$"
 NET="$NAME-net"
 STATE="$(mktemp)"
 cleanup() {
+  local rc=$?
   docker logs "$NAME" > "${LOG:-/dev/null}" 2>&1 || true
+  if (( rc != 0 )); then
+    echo "Auth test failed; container diagnostics (disposable test data only):" >&2
+    docker logs --tail 60 "$NAME" >&2 2>&1 || true
+    docker exec "$NAME" sh -c 'for f in /app/storage/logs/*.log; do [ ! -f "$f" ] || tail -n 50 "$f"; done' >&2 || true
+  fi
   docker rm -f -v "$NAME" "$NAME-db" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
   rm -f "$STATE"

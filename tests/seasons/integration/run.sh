@@ -27,7 +27,13 @@ PORT="${PORT:-8897}"
 BASE="http://127.0.0.1:$PORT"
 WORK="$(mktemp -d)"
 cleanup() {
+  local rc=$?
   docker logs "$NAME" > "${LOG:-/dev/null}" 2>&1 || true
+  if (( rc != 0 )); then
+    echo "Seasons test failed; container diagnostics (disposable test data only):" >&2
+    docker logs --tail 60 "$NAME" >&2 2>&1 || true
+    docker exec "$NAME" sh -c 'for f in /app/storage/logs/*.log; do [ ! -f "$f" ] || tail -n 50 "$f"; done' >&2 || true
+  fi
   docker rm -f -v "$NAME" "$NAME-db" >/dev/null 2>&1 || true
   docker network rm "$NAME" >/dev/null 2>&1 || true
   rm -rf "$WORK"
@@ -71,7 +77,13 @@ it() {
   local out
   out="$(docker exec "${env[@]}" -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/$0\";"' "$file" 2>&1)" \
     || { tail -n 15 <<<"$out" >&2; fail "$file stopped (above)"; }
-  tail -n1 <<<"$out"
+  local last
+  last="$(tail -n1 <<<"$out")"
+  # PsySH can return zero even when an evaluated expression throws.
+  if [[ "$file" = setup.php || "$file" = state.php ]]; then
+    jq -e 'type == "object"' <<<"$last" >/dev/null || { printf '%s\n' "$out" >&2; fail "$file did not return a JSON object"; }
+  fi
+  printf '%s\n' "$last"
 }
 artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' artisan "$@"; }
 state() { it state.php IT_USER="$user"; }
