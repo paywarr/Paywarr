@@ -77,7 +77,7 @@ class Overview extends BaseWidget
             ->where('is_credit_transaction', false)
             ->where('invoice_transactions.created_at', '>=', now()->subDays(30))
             ->join('invoices', 'invoices.id', '=', 'invoice_transactions.invoice_id')
-            ->selectRaw('invoices.currency_code, SUM(invoice_transactions.amount) as total')
+            ->selectRaw('invoices.currency_code, SUM(invoice_transactions.amount - COALESCE(invoice_transactions.refunded_amount, 0)) as total')
             ->groupBy('invoices.currency_code')->pluck('total', 'currency_code')
             ->map(fn ($amount, $currency) => number_format((float) $amount, 2) . ' ' . $currency)->implode(' / ');
         $revenue = $revenue ?: '0';
