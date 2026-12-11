@@ -1065,6 +1065,8 @@ test('dashboard: what needs doing, most urgent first, only the customer\'s own',
         $svc(4, 'active', '2026-12-01 09:00:00', [$prop('trial_ends_at', date(DATE_ATOM, $now + 10 * 86400))]),
         $svc(5, 'active', '2026-12-01 09:00:00', [$prop('trial_ends_at', date(DATE_ATOM, $now + 86400)), $prop('trial_converted_to', '9')]),
     ];
+    same("Expired", Wizarr::subscriptionState("active", $now - 1, $now), "never promise a past renewal");
+    same("Pending", Wizarr::subscriptionState("pending", null, $now), "pending is not active");
     $actions = $W::dashboardActions(null, $services, $invoices, $now);
     same(['danger', 'warning', 'warning', 'warning', 'party'], array_column($actions, 3), 'overdue invoice, waiting invoice, paused, trial ending, anniversary');
     ok(str_contains($actions[0][1], 'overdue') && $actions[0][2][1] === '/invoices/7', 'the overdue invoice with its own link');

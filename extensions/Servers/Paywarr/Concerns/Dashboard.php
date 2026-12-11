@@ -28,6 +28,8 @@ trait Dashboard
         . '.wh-v2 .pw-dash-watch-card{background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,hsl(var(--color-primary)) 18%,hsl(var(--color-background-secondary))),hsl(var(--color-background-secondary)) 70%)}'
         . '.wh-v2 .pw-dash-shortcuts a{border:1px solid hsl(var(--color-neutral));transition:transform .15s,border-color .15s}'
         . '.wh-v2 .pw-dash-shortcuts a:hover,.wh-v2 .pw-dash-shortcuts a:focus-visible{border-color:hsl(var(--color-primary)/.6);transform:translateY(-2px)}'
+        . '.pw-period{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.45rem;padding:.85rem 0;border-top:1px solid hsl(var(--color-neutral));overflow-wrap:anywhere}'
+        . '.pw-period span{font-size:.875rem;padding:.3rem .65rem;background:hsl(var(--color-primary)/.13);border-radius:.7rem}.pw-period:focus-visible{outline:2px solid currentColor}.pw-period:hover strong{text-decoration:underline}'
         . '.pw-dash-watch:hover{filter:brightness(1.08)}'
         . '@media (prefers-reduced-motion:reduce){.wh-v2 .pw-dash-shortcuts a{transition:none}.wh-v2 .pw-dash-shortcuts a:hover{transform:none}}</style>';
 
@@ -71,9 +73,9 @@ trait Dashboard
     }
 
     /** The customer's Paywarr subscriptions (active and paused), oldest first. */
-    private function dashboardServices($user): iterable
+    private function dashboardServices($user, bool $includePending = false): iterable
     {
-        return Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])
+        return Service::where('user_id', $user->id)->whereIn('status', $includePending ? ['active', 'suspended', 'pending'] : ['active', 'suspended'])
             ->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
             ->with(['product.server.settings', 'product.settings', 'properties', 'configs.configOption', 'configs.configValue'])->orderBy('id')->get();
     }
@@ -82,7 +84,7 @@ trait Dashboard
     {
         $now ??= time();
         $e = fn ($v) => e((string) $v);
-        $services = $this->dashboardServices($user);
+        $services = $this->dashboardServices($user, true);
         $subscribed = count($services) > 0;
 
         $actions = self::dashboardActions($user, $services, $this->dashboardInvoices($user), $now);
@@ -198,6 +200,9 @@ trait Dashboard
         }
         $first = null;
         foreach ($services as $service) {
+            if ($service->status === 'pending') {
+                continue;
+            }
             $name = (string) ($service->product->name ?? '');
             $created = strtotime((string) ($service->created_at ?? '')) ?: null;
             if ($created !== null && ($first === null || $created < $first)) {
@@ -282,6 +287,17 @@ trait Dashboard
         return $html . '</div>';
     }
 
+    public static function subscriptionState(string $status, ?int $expires, int $now): string
+    {
+        return match ($status) {
+            'pending' => self::t('Pending'),
+            'suspended' => self::t('Paused or suspended'),
+            'active' => !$expires ? self::t('Active') : ($expires <= $now ? self::t('Expired')
+                : self::t('Current period ends :date', ['date' => date(self::t('M j, Y'), $expires)])),
+            default => self::t('Unavailable'),
+        };
+    }
+
     /** Watch: big buttons per media server, users still to create, and when each subscription renews. */
     private function dashboardWatchCard($user, iterable $services, int $now): string
     {
@@ -312,9 +328,9 @@ trait Dashboard
         $rows = '';
         foreach ($services as $service) {
             $expires = $this->timestampOf($service->expires_at ?? null);
-            $rows .= '<a href="' . $e(self::serviceUrl($service)) . '" style="display:flex;justify-content:space-between;gap:1rem;padding:.5rem 0;border-top:1px solid rgba(127,127,127,.2)">'
-                . '<span style="font-weight:600">' . $e($service->product->name ?? '') . '</span><span style="opacity:.75;text-align:right">'
-                . $e($service->status === 'suspended' ? self::t('Paused or suspended') : ($expires ? self::t('Renews :date', ['date' => date(self::t('M j, Y'), $expires)]) : self::t('Active'))) . '</span></a>';
+            $rows .= '<a class="pw-period" href="' . $e(self::serviceUrl($service)) . '">'
+                . '<strong>' . $e($service->product->name ?? '') . ' #' . (int) $service->id . '</strong>'
+                . '<span>' . $e(self::subscriptionState($service->status, $expires, $now)) . '</span></a>';
         }
 
         return $this->hubCard('🎬', self::t('Watch'), $body . '<div style="margin-top:.8rem">' . $rows . '</div>', null, 2, '', 'pw-dash-watch-card');
