@@ -97,6 +97,25 @@ const check = (cond, what) => { console.log((cond ? '  ok    ' : '  FAIL  ') + w
     await page.close();
   }
 
+  // Large text and a short viewport must leave the dismiss control reachable.
+  for (const mode of ['light', 'dark']) {
+    for (const width of [320, 375, 768, 1440]) {
+      const page = await browser.newPage({ viewport: { width, height: width < 400 ? 320 : 800 } });
+      await page.route('**/paywarr/status', r => r.fulfill({ json: { state: 'ready', key: 'service-7', inviteUrl: 'https://invite.example.com/j/AB12CD' } }));
+      await page.goto(`${base}/${mode}-ready.html`);
+      await page.addStyleTag({ content: 'html { font-size: 150% }' });
+      await page.keyboard.press('Tab');
+      const close = page.locator('[data-close]');
+      const box = await close.boundingBox();
+      check(box && box.y >= 0 && box.x >= 0 && box.x + box.width <= width &&
+        await close.evaluate(el => el === document.activeElement), `${mode} ${width}px dismiss in view and focused`);
+      await page.screenshot({ path: `${out}/banner-${mode}-${width}.png` });
+      await page.keyboard.press('Enter');
+      check(!(await close.isVisible()), `${mode} ${width}px dismiss with Enter`);
+      await page.close();
+    }
+  }
+
   // Screenshots for the person: ready + preparing, dark + light, and on a phone.
   for (const [mode, st] of [['dark', 'ready'], ['default', 'ready'], ['dark', 'preparing']]) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });

@@ -1113,3 +1113,17 @@ test('front page: each subscription\'s servers, screens, trial, requests and the
     ok(str_contains($home, "prefers-reduced-motion: reduce"), 'nothing moves for visitors who asked for less motion');
     ok(!str_contains($home, '<details') && !preg_match('/->collaps/', $home), 'the questions are all open');
 });
+
+test('navigation: child links own their SPA flag and mobile menu controls are translated', function () {
+    $root = dirname(__DIR__, 2) . '/themes/paywarr';
+    $nav = file_get_contents($root . '/views/components/navigation/index.blade.php');
+    ok(str_contains($nav, ':spa="$child[\'spa\'] ?? true"'), 'honour the child setting even if the parent has none');
+    ok(str_contains($nav, 'x-bind:aria-expanded="slideOverOpen"'), 'announce the menu state');
+    foreach (['toggle_menu', 'open_user_menu'] as $label) {
+        ok(str_contains($nav, "paywarr-theme::home.$label"), 'use translated control label');
+        foreach (['en', 'da'] as $locale) {
+            $messages = require "$root/lang/$locale/home.php";
+            ok(!empty($messages[$label]), "label for $locale");
+        }
+    }
+});
