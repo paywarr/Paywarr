@@ -40,3 +40,7 @@ For a fresh beta, start with empty isolated volumes. To test an upgrade, stop th
 
 ## Release status
 Pending final exact-commit CI, both DB upgrade/rollback, isolated integration validation, registry visibility, digest verification and owner approval. AMD64 only until ARM64 is validated. Existing stable/latest and legacy package remain unchanged.
+
+## Separate developer container
+
+The development template `docker/paywarr-dev.xml` targets `ghcr.io/paywarr/paywarr:dev` with container Paywarr-Dev, port 8097, and /mnt/user/appdata/paywarr-dev/{var,public,logs}. Optional MariaDB uses database and user paywarr_dev. Do not repurpose the old Paywarr template or use stable or beta appdata. The image must be published and anonymously pullable before installation; until then this is only a staged template.

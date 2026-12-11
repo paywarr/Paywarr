@@ -958,6 +958,45 @@ test('overview: who streams right now, as the customers behind the users', funct
 });
 
 
+test('Silo live: a customer on page two sees only their own session', function () {
+    overviewFixture();
+    $silo = state()['silo'];
+    [$own, $other] = $silo['sessions'];
+    $silo['sessions'] = [];
+    foreach (range(1, 200) as $id) {
+        $silo['sessions'][] = ['session_id' => "other-$id"] + $other;
+    }
+    $silo['sessions'][] = $own;
+    $silo['sessions'][] = $own;
+    $silo['sessions'][] = ['session_id' => 'unknown', 'user_id' => ''] + $own;
+    stub('/_test/set', ['silo' => $silo]);
+    $ext = overviewStats();
+    $playback = $ext->playbackFor([['type' => 'silo', 'username' => 'mette', 'id' => '7', 'server' => 'Silo']]);
+    same(['Glass Harbor'], array_column($playback['streams'], 'title'), 'one owned session across pages');
+});
+
+test('Silo live: use the API v2 media item for the poster', function () {
+    overviewFixture();
+    $silo = state()['silo'];
+    unset($silo['sessions'][0]['content_id']);
+    $silo['sessions'][0]['media_item_id'] = '123';
+    stub('/_test/set', ['silo' => $silo]);
+    $overview = overviewStats()->overview();
+    $rows = array_column($overview['streams'], null, 'title');
+    same('silo:123', $overview['posters'][$rows['Glass Harbor']['poster'] - 1] ?? null, 'native poster');
+});
+
+test('Silo live: invalid page or cyclic cursor reports provider failure', function () {
+    foreach ([[], ['items' => [], 'page' => ['has_more' => true, 'next_cursor' => '1']]] as $response) {
+        overviewFixture();
+        $silo = state()['silo'];
+        $silo['session_response'] = $response;
+        stub('/_test/set', ['silo' => $silo]);
+        $result = overviewStats()->playbackFor([['type' => 'silo', 'id' => '7']]);
+        same(['Silo'], $result['missing'], 'partial outage alongside Tracearr');
+    }
+});
+
 test('Silo live: native sessions take precedence even when Tracearr monitors Silo', function () {
     overviewFixture();
     $servers = state()['servers'];

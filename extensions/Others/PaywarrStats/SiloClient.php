@@ -88,7 +88,32 @@ class SiloClient
     /** Every playback going on right now, all accounts (admin:monitor:read). */
     public function sessions(): array
     {
-        return $this->call('/api/v2/admin/sessions', ['limit' => 200])['items'] ?? [];
+        $sessions = [];
+        $seen = [];
+        $query = ['limit' => 200];
+        do {
+            $page = $this->call('/api/v2/admin/sessions', $query);
+            if (!is_array($page['items'] ?? null) || !array_is_list($page['items'])
+                || (array_key_exists('page', $page) && !is_bool($page['page']['has_more'] ?? null))) {
+                throw new TracearrException('Invalid Silo session page.');
+            }
+            foreach ($page['items'] as $session) {
+                $id = $session['session_id'] ?? null;
+                if (!is_string($id) || $id === '') {
+                    throw new TracearrException('Missing Silo session ID.');
+                }
+                $sessions[$id] ??= $session;
+            }
+            if (empty($page['page']['has_more'])) {
+                return array_values($sessions);
+            }
+            $cursor = $page['page']['next_cursor'] ?? null;
+            if (!is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 49) {
+                throw new TracearrException('Could not complete Silo session pagination.');
+            }
+            $seen[$cursor] = true;
+            $query['cursor'] = $cursor;
+        } while (true);
     }
 
     /** The most played titles and the most active profiles over the last $days days (1 to 30). */

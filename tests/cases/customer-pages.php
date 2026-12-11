@@ -570,6 +570,18 @@ test('updates: the version in a file, and the changelog sections newer than what
     $log = "# Changelog\n\n## 1.38.0 (2026-11-26)\n\n- New A\n\n## 1.37.2 (2026-11-25)\n\n- Fix B\n\n## 1.37.1 (2026-11-25)\n\n- C\n";
     same(['1.38.0' => '- New A', '1.37.2' => '- Fix B'], $W::newerSections($log, '1.37.1'), 'only what is newer');
 });
+
+test('updates: preserve prerelease versions and stable channel boundaries', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    same('3.0.0-beta.1', $W::versionIn("version: '3.0.0-beta.1',"), 'beta version is not a stable version');
+    same(null, $W::versionIn("version: '3.0.0-beta.0',"), 'invalid beta version rejected');
+    same(null, $W::versionIn("version: '3.0.0-beta.1-extra',"), 'unknown suffix rejected');
+    $log = "# Changelog\n\n## 3.0.0-beta.2 (2026-12-11)\n\n- Beta fix\n\n## 3.0.0-beta.1\n\n- First beta\n\n## 2.28.0\n\n- Stable\n";
+    same(['3.0.0-beta.2' => '- Beta fix'], $W::newerSections($log, '3.0.0-beta.1'), 'full beta version ordering');
+    same([], $W::newerSections($log, '2.28.0'), 'stable never advertises an unreleased beta');
+    same('paywarr/Paywarr', $W::UPDATE_SOURCES['paywarr']['repo'], 'canonical organization repository');
+});
+
 test('backup: everything Paywarr keeps, without secrets; restoring keeps the keys you have', function () {
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
     $backup = $W::backupData(['campaigns' => '[{"id":"a"}]', 'settings' => json_encode(['news_day' => '5', 'discord_bot_token' => 'enc:x'])], '1.38.0');
@@ -1112,4 +1124,18 @@ test('front page: each subscription\'s servers, screens, trial, requests and the
     ok(str_contains($home, "->where('hidden', false)"), 'hidden products stay hidden');
     ok(str_contains($home, "prefers-reduced-motion: reduce"), 'nothing moves for visitors who asked for less motion');
     ok(!str_contains($home, '<details') && !preg_match('/->collaps/', $home), 'the questions are all open');
+});
+
+test('navigation: child links own their SPA flag and mobile menu controls are translated', function () {
+    $root = dirname(__DIR__, 2) . '/themes/paywarr';
+    $nav = file_get_contents($root . '/views/components/navigation/index.blade.php');
+    ok(str_contains($nav, ':spa="$child[\'spa\'] ?? true"'), 'honour the child setting even if the parent has none');
+    ok(str_contains($nav, 'x-bind:aria-expanded="slideOverOpen"'), 'announce the menu state');
+    foreach (['toggle_menu', 'open_user_menu'] as $label) {
+        ok(str_contains($nav, "paywarr-theme::home.$label"), 'use translated control label');
+        foreach (['en', 'da'] as $locale) {
+            $messages = require "$root/lang/$locale/home.php";
+            ok(!empty($messages[$label]), "label for $locale");
+        }
+    }
 });

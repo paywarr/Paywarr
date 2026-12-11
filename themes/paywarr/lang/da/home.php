@@ -3,6 +3,8 @@
 // Forsidens tekster. Bruges, når det tilsvarende felt under Admin → Settings →
 // Theme er tomt. :name er butikkens navn (Admin → Settings → General).
 return [
+    'toggle_menu' => 'Vis eller skjul menuen',
+    'open_user_menu' => 'Åbn brugermenuen',
     'badge' => 'Film og serier – samlet ét sted',
     'title' => 'Velkommen til :name',
     'text' => 'Vælg et abonnement, og du får en personlig invitation på mail med det samme. Opret din bruger, og se med på tv, mobil og computer.',

@@ -20,6 +20,7 @@ $out = $argv[1] ?? __DIR__ . '/out';
 @mkdir($out, 0777, true);
 
 $themes = [
+    'light' => '--color-primary:220 85% 38%;--color-on-primary:0 0% 100%;--color-neutral:220 10% 85%;--color-base:220 20% 12%;--color-muted:220 10% 36%;--color-background:220 15% 96%;--color-background-secondary:0 0% 100%;',
     // Paymenter's default theme, dark mode defaults.
     'default' => '--color-primary:229 100% 64%;--color-neutral:0 0% 17%;--color-base:100 100% 100%;--color-muted:220 0% 53%;--color-background:240 18% 9%;--color-background-secondary:240 13% 11%;',
     // A custom theme with a warm dark palette and --color-on-primary.

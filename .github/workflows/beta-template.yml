@@ -1,7 +1,7 @@
 name: Beta template
 on:
   pull_request:
-    paths: ['docker/paywarr-beta.xml', 'tests/beta-template.php', '.github/workflows/beta-template.yml']
+    paths: ['docker/paywarr-beta.xml', 'docker/paywarr-dev.xml', 'tests/beta-template.php', '.github/workflows/beta-template.yml']
 permissions:
   contents: read
 jobs:

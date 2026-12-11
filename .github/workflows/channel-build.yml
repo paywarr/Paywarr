@@ -1,0 +1,126 @@
+name: Dev and beta channel
+# Tags are explicit owner-controlled publication actions. The legacy v* release
+# workflow is never triggered by these tags. No publishing from branches or PRs.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/channel-build.yml'
+      - 'tools/channel-tag.sh'
+      - 'tests/channel-tag-test.sh'
+  push:
+    tags: ['dev-*', 'beta-v*']
+permissions:
+  contents: read
+concurrency:
+  group: channel-release
+  cancel-in-progress: false
+jobs:
+  policy:
+    runs-on: ubuntu-24.04
+    outputs:
+      channel: ${{ steps.tag.outputs.channel }}
+      version: ${{ steps.tag.outputs.version }}
+      image_tag: ${{ steps.tag.outputs.image_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash tests/channel-tag-test.sh
+      - name: Require exact current develop commit and matching extension version
+        if: github.event_name == 'push'
+        id: tag
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF_TYPE" = tag
+          git fetch origin develop:refs/remotes/origin/develop
+          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/develop)"
+          source_version="$(grep -oP "version: '\\K[^']+" extensions/Servers/Paywarr/Paywarr.php)"
+          bash tools/channel-tag.sh "$GITHUB_REF_NAME" "$(git rev-parse HEAD)" "$source_version" >> "$GITHUB_OUTPUT"
+          # The rollback test must actually support MariaDB before publication.
+          grep -q 'mariadb-dump' docker/upgrade-test.sh
+  tests:
+    if: github.event_name == 'push'
+    needs: policy
+    uses: ./.github/workflows/tests.yml
+  image:
+    if: github.event_name == 'push'
+    needs: [policy, tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/paywarr/paywarr
+      VERSION: ${{ needs.policy.outputs.version }}
+      CHANNEL: ${{ needs.policy.outputs.channel }}
+      IMAGE_TAG: ${{ needs.policy.outputs.image_tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and verify exact candidate
+        run: |
+          set -euo pipefail
+          docker buildx build --builder default --load --platform linux/amd64 \
+            --file docker/Dockerfile --tag paywarr:channel-candidate \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --build-arg "PAYWARR_VERSION=$VERSION" .
+          npm install --no-save --no-package-lock playwright@1.49.1
+          bash tools/ci-install-chromium.sh npx playwright
+          bash docker/smoke-test.sh paywarr:channel-candidate
+          bash docker/auth-test.sh paywarr:channel-candidate sqlite
+          bash docker/auth-test.sh paywarr:channel-candidate mariadb
+          source tools/ci-pull-image.sh
+          ci_pull_image ghcr.io/lolles1911/paywarr:v2.28.0
+          baseline="$(docker image inspect ghcr.io/lolles1911/paywarr:v2.28.0 --format '{{index .RepoDigests 0}}')"
+          test -n "$baseline"
+          bash docker/upgrade-test.sh "$baseline" paywarr:channel-candidate sqlite
+          bash docker/upgrade-test.sh "$baseline" paywarr:channel-candidate mariadb
+          ci_pull_image aquasec/trivy:0.58.1
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 paywarr:channel-candidate
+          test "$(docker image inspect paywarr:channel-candidate --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
+          test "$(docker image inspect paywarr:channel-candidate --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+      - name: Registry login
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish immutable candidate, then verify anonymous pull before alias
+        run: |
+          set -euo pipefail
+          [[ "$CHANNEL" = dev || "$CHANNEL" = beta ]]
+          [[ "$IMAGE_TAG" = "$VERSION" && "$IMAGE_TAG" != stable && "$IMAGE_TAG" != latest ]]
+          ref="$IMAGE:$IMAGE_TAG"
+          # Never treat a generic network/auth failure as proof that a tag is absent.
+          if output="$(docker manifest inspect "$ref" 2>&1)"; then
+            echo "Version tag already exists; refusing to overwrite $ref." >&2
+            exit 1
+          elif ! grep -Eiq 'manifest unknown|name unknown|no such manifest' <<<"$output"; then
+            printf '%s\n' "$output" >&2
+            exit 1
+          fi
+          docker tag paywarr:channel-candidate "$ref"
+          pushlog="$(docker push "$ref")"
+          printf '%s\n' "$pushlog"
+          digest="$(sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' <<<"$pushlog" | tail -1)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          # Empty client configuration verifies the image is publicly pullable.
+          anon="$(mktemp -d)"
+          trap 'rm -rf "$anon"' EXIT
+          DOCKER_CONFIG="$anon" docker pull "$IMAGE@$digest"
+          local_id="$(docker image inspect paywarr:channel-candidate --format '{{.Id}}')"
+          test "$(docker image inspect "$IMAGE@$digest" --format '{{.Id}}')" = "$local_id"
+          docker tag paywarr:channel-candidate "$IMAGE:$CHANNEL"
+          aliaslog="$(docker push "$IMAGE:$CHANNEL")"
+          printf '%s\n' "$aliaslog"
+          grep -Fq "digest: $digest" <<<"$aliaslog"
+          DOCKER_CONFIG="$anon" docker pull "$IMAGE:$CHANNEL"
+          test "$(docker image inspect "$IMAGE:$CHANNEL" --format '{{.Id}}')" = "$local_id"
+          printf '%s\n' "Verified public AMD64 image: $IMAGE@$digest" "Channel: $CHANNEL" "Version: $VERSION" >> "$GITHUB_STEP_SUMMARY"

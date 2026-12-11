@@ -3,6 +3,8 @@
 // Front page texts. Used when the matching field under Admin → Settings →
 // Theme is empty. :name is the shop's name (Admin → Settings → General).
 return [
+    'toggle_menu' => 'Toggle menu',
+    'open_user_menu' => 'Open user menu',
     'badge' => 'Movies and shows, all in one place',
     'title' => 'Welcome to :name',
     'text' => 'Choose a subscription and your personal invitation arrives by email right away. Create your user and watch on TV, phone and computer.',

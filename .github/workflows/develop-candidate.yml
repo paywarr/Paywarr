@@ -63,7 +63,7 @@ jobs:
           bash docker/smoke-test.sh paywarr:develop-candidate
           bash docker/auth-test.sh paywarr:develop-candidate sqlite
           bash docker/auth-test.sh paywarr:develop-candidate mariadb
-      - name: Upgrade and rollback from released v2.28.0 (SQLite)
+      - name: Upgrade and rollback from released v2.28.0 (SQLite and MariaDB)
         env:
           BASELINE: ghcr.io/lolles1911/paywarr:v2.28.0
         run: |
@@ -73,7 +73,8 @@ jobs:
           digest="$(docker image inspect "$BASELINE" --format '{{index .RepoDigests 0}}')"
           test -n "$digest"
           echo "Baseline: $digest" >> "$GITHUB_STEP_SUMMARY"
-          bash docker/upgrade-test.sh "$digest" paywarr:develop-candidate
+          bash docker/upgrade-test.sh "$digest" paywarr:develop-candidate sqlite
+          bash docker/upgrade-test.sh "$digest" paywarr:develop-candidate mariadb
       - name: Block fixable critical vulnerabilities
         run: |
           set -euo pipefail
@@ -89,6 +90,6 @@ jobs:
           {
             echo "Commit: $GITHUB_SHA"
             docker image inspect "$image" --format 'Image ID: {{.Id}}'
-            echo "Fresh install, auth (SQLite/MariaDB), SQLite upgrade/rollback and critical vulnerability gate passed."
-            echo "Not published. Registry and MariaDB upgrade evidence still required for public beta."
+            echo "Fresh install, auth (SQLite/MariaDB), SQLite/MariaDB upgrade/rollback and critical vulnerability gate passed."
+            echo "Not published. Registry evidence still required for public beta."
           } | tee -a "$GITHUB_STEP_SUMMARY"
