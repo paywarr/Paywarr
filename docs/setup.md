@@ -42,7 +42,7 @@ Paywarr goes into.
 ### 2. Get the repo
 
 ```bash
-git clone https://github.com/Lolles1911/paywarr.git /opt/paywarr
+git clone https://github.com/paywarr/Paywarr.git /opt/paywarr
 ```
 
 ### 3. Install the extension

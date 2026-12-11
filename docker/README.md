@@ -6,7 +6,7 @@ Theme](../docs/theme.md)**. The web
 server, the queue and the scheduler all run inside it, and the database is
 built in (SQLite) unless you give it your MariaDB.
 
-The public image is `ghcr.io/lolles1911/paywarr:latest`. To stay on a specific
+The existing public image remains `ghcr.io/lolles1911/paywarr:latest`. To stay on a specific
 release, use its version tag, such as `ghcr.io/lolles1911/paywarr:v2.11.0`.
 
 ## Unraid
@@ -14,7 +14,7 @@ release, use its version tag, such as `ghcr.io/lolles1911/paywarr:v2.11.0`.
 1. **Add the template** (once). Open the **Terminal** (top right) and paste:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/Lolles1911/paywarr/main/docker/paywarr.xml \
+   curl -fsSL https://raw.githubusercontent.com/paywarr/Paywarr/main/docker/paywarr.xml \
      -o /boot/config/plugins/dockerMan/templates-user/my-Paywarr.xml
    ```
 

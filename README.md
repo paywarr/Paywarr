@@ -2,7 +2,7 @@
 
 # Paywarr
 
-[![Tests](https://github.com/Lolles1911/paywarr/actions/workflows/tests.yml/badge.svg)](https://github.com/Lolles1911/paywarr/actions/workflows/tests.yml)
+[![Tests](https://github.com/paywarr/Paywarr/actions/workflows/tests.yml/badge.svg)](https://github.com/paywarr/Paywarr/actions/workflows/tests.yml)
 
 **Subscriptions for your media server.** Paywarr is an extension for
 [Paymenter](https://paymenter.org): a customer pays, and gets an invitation to
@@ -36,7 +36,7 @@ for the shop’s address.
 1. Open the **Terminal** and add the template:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/Lolles1911/paywarr/main/docker/paywarr.xml \
+   curl -fsSL https://raw.githubusercontent.com/paywarr/Paywarr/main/docker/paywarr.xml \
      -o /boot/config/plugins/dockerMan/templates-user/my-Paywarr.xml
    ```
 
@@ -57,7 +57,7 @@ connection details. Then create a product. See the
 
 - **docker compose**: the image is `ghcr.io/lolles1911/paywarr` (Paymenter,
   Paywarr, Paywarr Stats, Paywarr Seasons, Paywarr Theme and Paywarr Admin Theme, SQLite built in) → [docker/README.md](docker/README.md)
-- **A Paymenter you already run**: `git clone https://github.com/Lolles1911/paywarr.git /opt/paywarr`
+- **A Paymenter you already run**: `git clone https://github.com/paywarr/Paywarr.git /opt/paywarr`
   and `bash /opt/paywarr/install.sh /opt/paymenter` → [Setting up Paywarr](docs/setup.md)
 
 ## What it looks like
@@ -123,7 +123,7 @@ The pictures are a demo shop with made-up customers.
 
 ## Updating
 
-Check **Paywarr → Updates** in admin or the [GitHub releases](https://github.com/Lolles1911/Paywarr/releases).
+Check **Paywarr → Updates** in admin or the [GitHub releases](https://github.com/paywarr/Paywarr/releases).
 On Unraid, use **Docker → Check for Updates → Apply Update**. With Compose,
 run `docker compose pull && docker compose up -d`. If v2.2.0 or earlier
 cannot show the latest version in admin, the Docker update still works.
