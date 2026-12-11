@@ -36,6 +36,9 @@ trait Backup
         if (!isset($backup['data']) || !is_array($backup['data']) || !array_key_exists('paywarr', $backup)) {
             throw new \App\Exceptions\DisplayException('This is not a Paywarr backup.');
         }
+        if (array_key_exists('settings', $backup['data']) && !is_array($backup['data']['settings'])) {
+            throw new \App\Exceptions\DisplayException('This backup contains invalid settings. Nothing was restored.');
+        }
         $count = 0;
         foreach ($backup['data'] as $key => $value) {
             if (!is_string($key) || !preg_match('/^[a-z0-9_:-]{1,100}$/i', $key)) {

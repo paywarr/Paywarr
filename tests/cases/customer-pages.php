@@ -589,6 +589,29 @@ test('backup: everything Paywarr keeps, without secrets; restoring keeps the key
     \App\Models\Property::$rows = $keep;
     $W::forgetGlobalSettings();
 });
+test('backup: malformed settings are rejected before changing any stored data', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $keep = \App\Models\Property::$rows;
+    try {
+        $W::storePut('settings', ['news_day' => '1', 'discord_bot_token' => 'enc:mine']);
+        $W::storePut('campaigns', [['id' => 'original']]);
+        $threw = false;
+        try {
+            $W::restoreBackup(['paywarr' => '2.28.0', 'data' => ['campaigns' => [['id' => 'changed']], 'settings' => 'invalid']]);
+        } catch (\App\Exceptions\DisplayException $e) {
+            $threw = true;
+        }
+        ok($threw, 'invalid settings must be rejected');
+        same(['news_day' => '1', 'discord_bot_token' => 'enc:mine'], $W::storeGet('settings'), 'existing settings and secret preserved');
+        same([['id' => 'original']], $W::storeGet('campaigns'), 'no partial restore');
+        same(1, $W::restoreBackup(['paywarr' => '2.28.0', 'data' => ['settings' => ['news_day' => '6', 'discord_bot_token' => 'enc:foreign']]]), 'valid settings restore');
+        same(['news_day' => '6', 'discord_bot_token' => 'enc:mine'], $W::storeGet('settings'), 'imported secret cannot override current secret');
+    } finally {
+        \App\Models\Property::$rows = $keep;
+        $W::forgetGlobalSettings();
+    }
+});
+
 test('silo through tracearr: silo users count once tracearr watches silo; posters and status follow', function () {
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
     $props = ['wizarr_users' => '7:Mette:silo,11:anna:jellyfin'];
