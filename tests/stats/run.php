@@ -1020,6 +1020,7 @@ test('Silo live: invalid page or cyclic cursor reports provider failure', functi
         stub('/_test/set', ['silo' => $silo]);
         $result = overviewStats()->playbackFor([['type' => 'silo', 'id' => '7']]);
         same(['Silo'], $result['missing'], 'partial outage alongside Tracearr');
+        ok(!str_contains(overviewStats()->playbackHtml($result), 'Nothing is playing'), 'missing provider cannot confirm idle playback');
     }
 });
 

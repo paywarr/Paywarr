@@ -123,6 +123,9 @@ trait Playback
         foreach ($check['missing'] as $source) {
             $html .= '<p class="ps-card ps-note">' . $e(self::t(':source can\'t be reached right now, so what plays there is missing here.', ['source' => $source])) . '</p>';
         }
+        if ($check['streams'] === [] && $check['missing']) {
+            return $html . '</div>';
+        }
         if ($check['streams'] === []) {
             return $html . '<p class="ps-card ps-note">' . $e(self::t('Nothing is playing on your user right now. Start something, wait a few seconds and press Check.')) . '</p></div>';
         }
