@@ -64,17 +64,20 @@ class TracearrClient implements PlaySource
      */
     public function history(int $since, int $max = 3000): array
     {
+        if ($max <= 0) {
+            return [];
+        }
         $plays = [];
         $cursor = null;
         do {
-            $page = $this->call('/history', array_filter(['pageSize' => 100, 'since' => gmdate('Y-m-d\TH:i:s\Z', $since), 'cursor' => $cursor]));
+            $page = $this->call('/history', array_filter(['pageSize' => min(100, $max - count($plays)), 'since' => gmdate('Y-m-d\TH:i:s\Z', $since), 'cursor' => $cursor]));
             foreach ($page['data'] ?? [] as $play) {
                 $plays[] = $play;
             }
             $cursor = $page['meta']['nextCursor'] ?? null;
         } while ($cursor !== null && count($plays) < $max);
 
-        return $plays;
+        return array_slice($plays, 0, $max);
     }
 
     /** Plays and watch time (last 7 days, last 30 days, all time) and top genres. */

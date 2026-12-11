@@ -351,6 +351,7 @@ class PaywarrStats extends Extension
             $this->watchConfigured() ? $this->client() : null,
             $this->siloDirect() ? $this->silo() : null,
             (string) (config('app.timezone') ?: 'UTC'),
+            $this->configured('silo') ? $this->silo() : null,
         ))->gather($this->customerIndex());
         $overview['business'] = $this->business($overview);
         Cache::put('paywarr-stats:admin:v2', $overview, self::ADMIN_CACHE_SECONDS);

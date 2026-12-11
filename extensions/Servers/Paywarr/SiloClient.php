@@ -151,6 +151,10 @@ class SiloClient implements MediaAccessClient
             $body['library_ids'] = array_map('strval', array_values($payload['library_ids']));
         }
 
+        if (isset($payload['access_group_id']) && trim((string) $payload['access_group_id']) !== '') {
+            $body['access_group_id'] = trim((string) $payload['access_group_id']);
+        }
+
         $answer = $this->request('post', '/api/v2/admin/invitations', $body, retry: false);
         $invitation = $answer['invitation'] ?? null;
         if (!is_array($invitation) || empty($invitation['id']) || empty($answer['claim_url'])) {

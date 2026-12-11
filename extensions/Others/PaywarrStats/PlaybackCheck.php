@@ -29,11 +29,11 @@ final class PlaybackCheck
 
                 continue;
             }
-            $sameType = ($account['type'] ?? '') === '' || $type === '' || ($account['type'] ?? '') === $type;
+            $sameType = $type !== '' && (($account['type'] ?? '') === '' || ($account['type'] ?? '') === $type);
             $sameName = (string) ($account['username'] ?? '') !== '' && strcasecmp((string) $account['username'], (string) ($stream['username'] ?? '')) === 0;
             $server = strtolower(trim((string) ($account['server'] ?? '')));
             $streamServer = strtolower(trim((string) ($stream['server'] ?? '')));
-            if ($sameType && $sameName && ($server === '' || $streamServer === '' || $server === $streamServer)) {
+            if ($sameType && $sameName && ($server === '' || $server === $streamServer)) {
                 return true;
             }
         }

@@ -4,21 +4,32 @@ name: Develop candidate
 on:
   push:
     branches: [develop]
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/develop-candidate.yml'
+      - 'docker/upgrade-test.sh'
+      - 'docker/upgrade-test.cjs'
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: develop-candidate
+  group: develop-candidate-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
   guard:
     runs-on: ubuntu-24.04
     steps:
-      - name: Require develop
-        run: test "$GITHUB_REF" = refs/heads/develop
+      - name: Require develop or a pull request targeting develop
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            test "$GITHUB_BASE_REF" = develop
+          else
+            test "$GITHUB_REF" = refs/heads/develop
+          fi
 
   tests:
     needs: guard
@@ -42,6 +53,8 @@ jobs:
           load: true
           push: false
           tags: paywarr:develop-candidate
+          labels: |
+            org.opencontainers.image.revision=${{ github.sha }}
           build-args: |
             PAYWARR_VERSION=dev.${{ github.sha }}
       - uses: actions/setup-node@v4
@@ -55,9 +68,28 @@ jobs:
           bash docker/smoke-test.sh paywarr:develop-candidate
           bash docker/auth-test.sh paywarr:develop-candidate sqlite
           bash docker/auth-test.sh paywarr:develop-candidate mariadb
+      - name: Upgrade and rollback from released v2.28.0 (SQLite)
+        env:
+          BASELINE: ghcr.io/lolles1911/paywarr:v2.28.0
+        run: |
+          set -euo pipefail
+          docker pull "$BASELINE"
+          digest="$(docker image inspect "$BASELINE" --format '{{index .RepoDigests 0}}')"
+          test -n "$digest"
+          echo "Baseline: $digest" >> "$GITHUB_STEP_SUMMARY"
+          bash docker/upgrade-test.sh "$digest" paywarr:develop-candidate
       - name: Block fixable critical vulnerabilities
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 paywarr:develop-candidate
-      - name: Record candidate identity (not published)
+      - name: Verify and record candidate identity (not published)
         run: |
-          docker image inspect paywarr:develop-candidate --format '{{.Id}} {{index .Config.Labels "org.opencontainers.image.version"}}' >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          image=paywarr:develop-candidate
+          test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "dev.$GITHUB_SHA"
+          test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+          {
+            echo "Commit: $GITHUB_SHA"
+            docker image inspect "$image" --format 'Image ID: {{.Id}}'
+            echo "Fresh install, auth (SQLite/MariaDB), SQLite upgrade/rollback and critical vulnerability gate passed."
+            echo "Not published. Registry and MariaDB upgrade evidence still required for public beta."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
