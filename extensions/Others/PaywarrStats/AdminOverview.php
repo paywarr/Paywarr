@@ -16,6 +16,7 @@ class AdminOverview
         private readonly ?PlaySource $tracearr,
         private readonly ?SiloClient $silo,
         private readonly string $timezone = 'UTC',
+        private readonly ?SiloClient $liveSilo = null,
     ) {}
 
     /**
@@ -55,15 +56,18 @@ class AdminOverview
             $servers[$name] ??= ['name' => $name, 'type' => $type, 'status' => 'unknown', 'historical' => false, 'streams' => 0, 'users' => null, 'customers' => 0, 'plays' => 0, 'watch_ms' => 0];
         };
 
-        if ($this->silo) {
+        $native = $this->liveSilo ?? $this->silo;
+        if ($native) {
             $server('Silo', 'silo');
-            $attempt('Silo', function () use (&$streams, &$servers, $customers) {
-                foreach ($this->silo->sessions() as $session) {
+            $attempt('Silo', function () use (&$streams, &$servers, $customers, $native) {
+                foreach ($native->sessions() as $session) {
                     $streams[] = $this->siloStream($session, $customers);
                     $servers['Silo']['streams']++;
                 }
                 $servers['Silo']['status'] = 'up';
             });
+        }
+        if ($this->silo) {
             $attempt('Silo', function () use (&$titles, &$people, &$servers, $customers) {
                 $top = $this->silo->topActivity(30);
                 foreach ($top['titles'] ?? [] as $title) {
@@ -100,7 +104,7 @@ class AdminOverview
 
         if ($this->tracearr) {
             $names = [];
-            $attempt($this->tracearr->name(), function () use (&$names, &$servers, $server) {
+            $attempt($this->tracearr->name(), function () use (&$names, &$servers, $server, $native) {
                 foreach ($this->tracearr->servers() as $row) {
                     $name = (string) ($row['server_name'] ?? '');
                     if ($name === '') {
@@ -108,12 +112,17 @@ class AdminOverview
                     }
                     $names[(string) ($row['server_id'] ?? '')] = $name;
                     $server($name, strtolower((string) ($row['server_type'] ?? '')));
-                    $servers[$name]['status'] = (string) ($row['status'] ?? 'unknown');
+                    if (!$native || $name !== 'Silo' || strtolower((string) ($row['server_type'] ?? '')) !== 'silo') {
+                        $servers[$name]['status'] = (string) ($row['status'] ?? 'unknown');
+                    }
                     $servers[$name]['historical'] = !empty($row['historical']);
                 }
             });
-            $attempt($this->tracearr->name(), function () use (&$streams, &$servers, $server, $customers) {
+            $attempt($this->tracearr->name(), function () use (&$streams, &$servers, $server, $customers, $native) {
                 foreach ($this->tracearr->streams() as $stream) {
+                    if ($native && strtolower((string) ($stream['server_type'] ?? '')) === 'silo') {
+                        continue;
+                    }
                     $streams[] = $this->tracearrStream($stream, $customers);
                     $name = (string) ($stream['server_name'] ?? '');
                     if ($name !== '') {

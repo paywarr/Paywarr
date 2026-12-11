@@ -957,6 +957,51 @@ test('overview: who streams right now, as the customers behind the users', funct
     ok(!in_array('http://evil.example.com/x', $overview['posters'], true), 'never an outside address');
 });
 
+
+test('Silo live: native sessions take precedence even when Tracearr monitors Silo', function () {
+    overviewFixture();
+    $servers = state()['servers'];
+    $servers[] = ['server_id' => 'silo-trace', 'server_name' => 'Silo', 'server_type' => 'silo', 'status' => 'up'];
+    $streams = state()['streams'];
+    $streams[] = ['server_type' => 'silo', 'server_name' => 'Silo', 'username' => 'mette', 'media_title' => 'Duplicate Tracearr session', 'state' => 'playing'];
+    stub('/_test/set', ['servers' => $servers, 'streams' => $streams]);
+    $ext = overviewStats();
+    ok($ext->tracearrHasSilo(), 'Tracearr monitors Silo');
+    $overview = $ext->overview();
+    $titles = array_column($overview['streams'], 'title');
+    ok(in_array('Glass Harbor', $titles, true) && in_array('Arrival Point', $titles, true), 'native Silo sessions in admin overview');
+    ok(!in_array('Duplicate Tracearr session', $titles, true), 'no duplicated Tracearr Silo stream');
+    ok(in_array('The Show', $titles, true), 'Jellyfin still via Tracearr');
+    $playback = $ext->playbackFor([['type' => 'silo', 'username' => 'mette', 'id' => '7', 'server' => 'Silo']]);
+    same(['Glass Harbor'], array_column($playback['streams'], 'title'), 'customer sees own native session by Silo account ID');
+    ok(in_array('silo:/api/v2/admin/sessions', array_column(state()['requests'], 'path'), true), 'native session endpoint queried');
+});
+
+test('Silo live: Tracearr-only installations keep their Silo sessions and other servers', function () {
+    overviewFixture();
+    $servers = state()['servers'];
+    $servers[] = ['server_id' => 'silo-trace', 'server_name' => 'Silo', 'server_type' => 'silo', 'status' => 'up'];
+    $streams = state()['streams'];
+    $streams[] = ['server_type' => 'silo', 'server_name' => 'Silo', 'username' => 'mette', 'media_title' => 'Silo via Tracearr', 'state' => 'playing'];
+    stub('/_test/set', ['servers' => $servers, 'streams' => $streams]);
+    $ext = stats(['silo_url' => '', 'silo_api_key' => '']);
+    ok($ext->tracearrHasSilo(), 'Tracearr supports Silo');
+    $titles = array_column($ext->overview()['streams'], 'title');
+    ok(in_array('Silo via Tracearr', $titles, true), 'Silo through Tracearr remains available');
+    ok(in_array('The Show', $titles, true), 'other Tracearr servers remain available');
+    $playback = $ext->playbackFor([['type' => 'silo', 'username' => 'mette', 'id' => '7', 'server' => 'Silo']]);
+    same(['Silo via Tracearr'], array_column($playback['streams'], 'title'), 'customer playback works without native Silo credentials');
+    ok(!in_array('silo:/api/v2/admin/sessions', array_column(state()['requests'], 'path'), true), 'no native request without configuration');
+});
+
+test('Silo live: native-only installations need no Tracearr connection', function () {
+    overviewFixture();
+    $ext = siloStats(['tracearr_url' => '', 'tracearr_api_key' => '', 'tautulli_url' => '', 'tautulli_api_key' => '']);
+    $titles = array_column($ext->overview()['streams'], 'title');
+    sort($titles);
+    same(['Arrival Point', 'Glass Harbor'], $titles, 'native live sessions independently');
+});
+
 test('overview: playback diagnostics use reported decisions, codecs and buffering signals', function () {
     overviewFixture();
     $streams = state()['streams'];
