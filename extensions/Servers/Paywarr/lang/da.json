@@ -1,4 +1,7 @@
 {
+    "Current period ends :date": "Nuværende periode slutter :date",
+    "Pending": "Afventer",
+    "Unavailable": "Ikke tilgængelig",
     "The sender withdrew this invitation. Ask them for a new link.": "Afsenderen har trukket invitationen tilbage. Bed om et nyt link.",
     "This invitation has expired. Ask the sender for a fresh invitation.": "Invitationen er udløbet. Bed afsenderen om en ny invitation.",
     "All places have been claimed. Contact the sender for another invitation.": "Alle pladser er taget. Kontakt afsenderen for at få en ny invitation.",
@@ -507,7 +510,6 @@
     "My :name": "Mit :name",
     "Your access is being prepared, or your user isn't created yet. Open your subscription to see how far it is.": "Din adgang bliver gjort klar, eller din bruger er ikke oprettet endnu. Åbn dit abonnement for at se, hvor langt det er.",
     "Paused or suspended": "På pause eller suspenderet",
-    "Renews :date": "Fornyes :date",
     "No subscription yet.": "Intet abonnement endnu.",
     "Give a friend a free week on our media server, once a month.": "Giv en ven en gratis uge på vores medieserver, én gang om måneden.",
     "My stats": "Min statistik",
