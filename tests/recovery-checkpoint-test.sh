@@ -19,7 +19,7 @@ case "$1 $2" in
       *) exit 1 ;;
     esac ;;
   'image inspect')
-    case "$4" in
+    case "$5" in
       '{{range .RepoDigests}}{{println .}}{{end}}') echo "ghcr.io/paywarr/paywarr@sha256:$(printf 'b%.0s' {1..64})" ;;
       '{{.Id}}') echo "sha256:$(printf 'a%.0s' {1..64})" ;;
       *) exit 1 ;;
