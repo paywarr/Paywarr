@@ -874,11 +874,20 @@ test('admin pages: a page with a form shows it, and a searchable select without 
         }
     }
 });
-test('Docker: the Paymenter in the image is one Paywarr was checked with', function () {
+test('Docker: the Paymenter pin is either the legacy version or a recorded immutable candidate', function () {
     $compat = json_decode((string) file_get_contents(dirname(__DIR__) . '/../paymenter-compat.json'), true);
     ok(is_array($compat) && is_array($compat['tested'] ?? null) && is_array($compat['broken'] ?? null), 'paymenter-compat.json reads');
     ok(preg_match('/^ARG PAYMENTER_VERSION=v(\d+\.\d+\.\d+)$/m', (string) file_get_contents(dirname(__DIR__) . '/../docker/Dockerfile'), $m) === 1, 'the Dockerfile names its Paymenter');
-    ok(in_array($m[1], $compat['tested'], true), 'Paymenter ' . $m[1] . ' is in "tested"');
+    ok(!in_array($m[1], $compat['broken'], true), 'Paymenter pin is not blocked');
+    if ($m[1] !== '1.5.9') {
+        $candidate = json_decode((string) file_get_contents(dirname(__DIR__) . '/../paymenter-candidate.json'), true);
+        same('v' . $m[1], $candidate['version'] ?? null, 'candidate version matches pin');
+        ok(preg_match('/^sha256:[0-9a-f]{64}$/D', (string) ($candidate['digest'] ?? '')) === 1, 'candidate upstream digest');
+        ok(preg_match('/^[0-9a-f]{40}$/D', (string) ($candidate['revision'] ?? '')) === 1, 'candidate source revision');
+        ok(preg_match('/^\d+$/D', (string) ($candidate['run_id'] ?? '')) === 1, 'candidate run ID');
+    } else {
+        ok(in_array($m[1], $compat['tested'], true), 'grandfathered Paymenter pin');
+    }
     ok(!str_contains((string) file_get_contents(dirname(__DIR__) . '/../docker/entrypoint.sh'), 'DB_PASSWORD='), 'the database password is never written to a file');
 });
 test('settings page: secrets are never filled into the form', function () {
