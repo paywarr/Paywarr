@@ -685,6 +685,25 @@ test('Plex replacement library mapping never guesses from reused IDs or duplicat
     same([], \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::libraries([], $new)['matched'], 'no old inventory means no automatic matches');
 });
 
+test('Plex replacement: only complete unique mappings are suggested and explicit target choices are validated', function () {
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $plan = ['matched' => [1 => 8, 2 => 9], 'review' => [3 => 'missing']];
+    same([8, 9], $P::suggestSelection([1, 2], $plan), 'complete mapping');
+    same([], $P::suggestSelection([1, 3], $plan), 'partial mapping never preselected');
+    same([], $P::suggestSelection([], $plan), 'all/default needs explicit review');
+    $new = [['id' => 8, 'name' => 'Movies'], ['id' => 9, 'name' => 'TV']];
+    same([8, 9], $P::reviewSelection(['9', '8', '8'], $new), 'canonical reviewed selection');
+    foreach ([[], [1], ['8abc']] as $bad) {
+        $refused = false;
+        try {
+            $P::reviewSelection($bad, $new);
+        } catch (\InvalidArgumentException) {
+            $refused = true;
+        }
+        ok($refused, 'invalid or empty selection is not treated as all libraries');
+    }
+});
+
 test('own Plex: friends shared outside Paywarr are taken in, can be linked, paused and removed', function () {
     \App\Models\Property::$rows = [];
     $config = ['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];
