@@ -30,6 +30,35 @@ final class PlexMigration
         return $out;
     }
 
+    /** Saved Plex connections, including those changed manually before a plan existed. */
+    public static function unpreparedOptions(): array
+    {
+        $prepared = self::options();
+        $out = [];
+        foreach (Server::query()->where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            $config = Wizarr::serverSettings($server);
+            if (($config['connection_type'] ?? $config['media_type'] ?? '') !== 'plex') {
+                continue;
+            }
+            $id = (int) $server->id;
+            $plan = PlexReplacementPlan::staged($id);
+            if (!isset($prepared[$id . ':' . ($plan['id'] ?? '')])) {
+                $out[$id] = (string) $server->name;
+            }
+        }
+
+        return $out;
+    }
+
+    public static function prepare(int $serverId, string $oldHost): void
+    {
+        if (!isset(self::unpreparedOptions()[$serverId])) {
+            throw new DisplayException('Choose an unprepared saved Plex connection.');
+        }
+        $server = Server::query()->with('settings')->findOrFail($serverId);
+        (new Wizarr(Wizarr::serverSettings($server)))->adminPreparePlexReplacement($serverId, $oldHost);
+    }
+
     private static function ids(mixed $raw): array
     {
         if (is_string($raw)) {
