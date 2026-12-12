@@ -70,6 +70,19 @@ counts() {
   artisan tinker --execute='echo implode(",", [\App\Models\User::count(), \App\Models\Role::count(), \App\Models\Order::count(), \App\Models\Service::count(), \App\Models\Invoice::count()]);'
 }
 
+# Verify populated business records, not only table counts. A synthetic account
+# and a server with no provider credentials are used; no actual media access.
+business_snapshot() {
+  artisan tinker --execute='
+$u = \App\Models\User::where("email", "upgrade-business@example.com")->firstOrFail();
+$s = \App\Models\Service::where("user_id", $u->id)->sole();
+$i = \App\Models\Invoice::where("user_id", $u->id)->sole();
+$item = $i->items()->sole();
+$p = $s->properties()->whereIn("key", ["wizarr_users:1", "wizarr_user_ids:1", "wizarr_servers"])->orderBy("key")->pluck("value", "key")->all();
+if (count($p) !== 3 || (int) $item->reference_id !== (int) $s->id || $item->reference_type !== \App\Models\Service::class) { throw new RuntimeException("Incomplete business fixture"); }
+echo json_encode(["user" => $u->id, "service" => $s->id, "status" => $s->status, "price" => (string) $s->price, "expires" => (string) $s->expires_at, "product" => $s->product_id, "plan" => $s->plan_id, "invoice" => $i->id, "invoice_status" => $i->status, "item" => $item->id, "item_price" => (string) $item->price, "item_reference" => $item->reference_id, "grants" => $p], JSON_THROW_ON_ERROR);'
+}
+
 verify() {
   local phase=$1
   curl --noproxy '*' -fsS "$BASE/" > "$WORK/home.html"
@@ -82,6 +95,7 @@ verify() {
   test "$(artisan tinker --execute='echo \App\Models\User::where("first_name", "Pair")->orderBy("id")->pluck("email")->implode(",");')" = "$expected"
   # Users, roles, orders, services and invoices: as many as before.
   test "$(counts)" = "$(cat "$WORK/counts")"
+  test "$(business_snapshot)" = "$(cat "$WORK/business.json")"
   BASE="$BASE" node "$(dirname "$0")/upgrade-test.cjs"
   echo "$phase: admin login (as the admin), decryption key, upload, custom theme and existing accounts verified."
 }
@@ -109,6 +123,34 @@ artisan tinker --execute='
 foreach (["pair@example.com", config("database.default") === "sqlite" ? "Pair@Example.com" : "pair2@example.com"] as $e) { \Illuminate\Support\Facades\DB::table("users")->insert(["first_name" => "Pair", "last_name" => "X", "email" => $e, "password" => \Illuminate\Support\Facades\Hash::make("Pair-pass-12345"), "created_at" => now(), "updated_at" => now()]); }
 \App\Models\Role::create(["name" => "Upgrade reader", "permissions" => ["admin.services.viewAny"]]);
 \Illuminate\Support\Facades\Cache::forget("settings");'
+# Use the same Paymenter model shape as the disposable Seasons fixtures.
+# Suppress model events: this is a backup test, not a payment or provisioning test.
+artisan tinker --execute='
+\Illuminate\Database\Eloquent\Model::withoutEvents(function () {
+    \Illuminate\Support\Facades\DB::transaction(function () {
+        $u = \App\Models\User::create(["first_name" => "Upgrade", "last_name" => "Business", "email" => "upgrade-business@example.com", "password" => bcrypt("Upgrade-test-only-123"), "email_verified_at" => now()]);
+        $server = \App\Models\Server::create(["name" => "Upgrade fixture (not connected)", "extension" => "Wizarr", "type" => "server", "enabled" => false]);
+        $category = \App\Models\Category::create(["name" => "Upgrade fixture", "slug" => "upgrade-fixture"]);
+        $product = \App\Models\Product::create(["name" => "Upgrade monthly", "slug" => "upgrade-monthly", "category_id" => $category->id, "server_id" => $server->id]);
+        $plan = $product->plans()->create(["name" => "Monthly", "type" => "recurring", "billing_period" => 1, "billing_unit" => "month"]);
+        $s = \App\Models\Service::create(["user_id" => $u->id, "product_id" => $product->id, "plan_id" => $plan->id, "status" => "active", "price" => 100, "quantity" => 1, "currency_code" => "USD", "expires_at" => now()->addDays(90)]);
+        foreach (["wizarr_users:1" => "42:upgrade-fixture:jellyfin", "wizarr_user_ids:1" => "42:fixture-user-id", "wizarr_servers" => "1"] as $key => $value) {
+            $s->properties()->updateOrCreate(["key" => $key], ["name" => "Upgrade fixture", "value" => $value]);
+        }
+        $i = \App\Models\Invoice::create(["user_id" => $u->id, "currency_code" => "USD", "status" => "paid", "due_at" => now()->subMonth()]);
+        $i->items()->create(["reference_type" => \App\Models\Service::class, "reference_id" => $s->id, "price" => 100, "quantity" => 1, "description" => "Synthetic upgrade fixture"]);
+    });
+});
+echo "business-fixture-ready";' > "$WORK/seed-result"
+grep -Fxq 'business-fixture-ready' "$WORK/seed-result"
+business_snapshot > "$WORK/business.json"
+python3 - "$WORK/business.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    data = json.load(f)
+assert data["status"] == "active" and data["invoice_status"] == "paid"
+assert len(data["grants"]) == 3
+PY
 counts > "$WORK/counts"
 verify Baseline
 
@@ -134,7 +176,11 @@ for _ in $(seq 1 60); do
 done
 verify Restart
 # Deliberate post-backup change must not survive rollback.
-artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "upgrade_fixture"], ["value" => \Illuminate\Support\Facades\Crypt::encryptString("post-backup-change")]);'
+artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "upgrade_fixture"], ["value" => \Illuminate\Support\Facades\Crypt::encryptString("post-backup-change")]); \App\Models\Service::where("user_id", \App\Models\User::where("email", "upgrade-business@example.com")->sole()->id)->sole()->properties()->where("key", "wizarr_users:1")->update(["value" => "post-backup-change"]);'
+if test "$(business_snapshot)" = "$(cat "$WORK/business.json")"; then
+  echo "Business mutation failed; rollback test would not prove restoration." >&2
+  exit 1
+fi
 docker stop "$NAME" >/dev/null
 docker rm -v "$NAME" >/dev/null
 
