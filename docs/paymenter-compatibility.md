@@ -4,23 +4,45 @@ The Dockerfile pins the current Paymenter base. A newer upstream release is a **
 
 ## Daily discovery
 
-The Paymenter check workflow is scheduled daily at 06:17 UTC after it reaches the default branch. Scheduled and manual runs check the exact develop revision, look for stable upstream tags, and never select a prerelease or downgrade. A new candidate is built locally on a disposable runner. The workflow tests fresh installation, browser and authentication flows, extension scenarios, PHPStan against the proposed base, Seasons (SQLite and MariaDB), Stats, upgrade and backup restoration from the pinned base on both databases, and critical fixable vulnerabilities. CI on a PR changing the pinned base repeats the candidate-specific gates.
+The Paymenter check is scheduled at 06:17 UTC once the workflow is on the default branch. Scheduled and manual runs check the exact develop revision and stable upstream tags. Prereleases and downgrades are rejected. A new candidate is resolved to a registry digest, built locally and tested: fresh install, browser/authentication, extension regression scenarios, PHPStan against the exact upstream image, Seasons (SQLite and MariaDB), Stats, upgrade and restoration from the pinned base on both databases, and critical fixable vulnerabilities. An upgrade PR changing the pin repeats these candidate-specific gates.
 
-A passing or failing discovery run creates or updates a GitHub compatibility review issue with its source revision, version and run link. It has no package-write permission, does not update paymenter-compat.json, does not change the Dockerfile and cannot approve stable. Failed, skipped and cancelled checks are not approval.
+A separate reporting job updates a GitHub compatibility review issue and writes version-specific evidence to `compatibility-status/paymenter-status.json`. This branch is informational and is never a release source. Failed or cancelled checks do not approve anything. The discovery job has no registry write permissions and cannot change the approved base.
 
-## Promotion
+## Automated candidate PR
 
-1. Review the exact candidate evidence. For failure, investigate on a separate compatibility branch and repeat all gates. Never change the published image just to make discovery green.
-2. Open a separate develop PR changing the pinned base; review and merge only after its current tests pass. The ordinary develop publisher builds the tested commit. Test Dev on a disposable or backed-up installation.
-3. Promote to Beta only through the explicit release process after Dev validation.
-4. Approve a Stable release separately. The legacy stable builder reads paymenter-compat.json on main, so adding an upstream version to its tested list is a separate release decision, not a discovery result.
+After candidate gates pass and the exact tested develop revision is still current, a separate credentialed job can create one PR from `compat/paymenter-<version>-<source>` to develop. It changes only the Dockerfile pin and immutable evidence in `paymenter-candidate.json`; it does not execute the tested source, force-push, merge, or edit the stable approval list.
 
-The new workflow must reach the default branch before the daily schedule replaces the legacy weekly check. Until then the existing main workflow remains in force. Do not mark the new schedule as active prematurely.
+Repository setup: add the secret `PAYWARR_COMPAT_PR_TOKEN`, using a repository-scoped GitHub App installation token mechanism or a fine-grained PAT restricted to Paywarr with Contents and Pull requests write permissions. A PAT must not be used by test jobs. The built-in GITHUB_TOKEN does not reliably trigger new PR workflows; use an authorized credential and confirm the resulting PR starts CI. Without the secret the job records the setup requirement and stops without changing releases. Keep review and required CI enabled on develop. Verify scheduled execution on main before relying on automation.
 
-## Recovery
+## Channel gates
 
-Record the current image digest and take a verified database and volume backup before an upgrade. If a missed regression appears, stop rollout; restore the old image **and** pre-upgrade data if schema migrations require it. Never assume a downgrade is safe without restoring data. Test restoration on SQLite and MariaDB.
+1. Review the candidate evidence and merge its develop PR only after fresh CI succeeds. Dev's publisher uses the candidate's immutable upstream reference. Test Dev on a separate installation.
+2. Beta remains explicitly tagged and must pass the release gates; no automatic beta promotion.
+3. Stable uses the exact Paymenter pin and candidate record in the selected Paywarr release tag, **not** the highest version in a global compatibility list. Its separate approval list on main (`paymenter-compat.json`, tested/broken) must explicitly allow the pin. The grandfathered v1.5.9 is the only version allowed without new immutable evidence. A failed gate blocks publication. Stable release approval remains a human decision.
+4. Review the actual published digest; passing compatibility is not proof that a channel has published an image. Legacy stable images remain untouched until the stable workflow changes reach main.
 
-## Remaining work
+The Compatibility Center under Admin → Updates reads the installed version, latest upstream version, stable review list and separate candidate evidence. A blocked candidate takes precedence over a previously listed version. It links the exact CI run and does not advertise an untested upgrade as safe.
 
-Automatic candidate PR creation (requires trusted workflow credentials and CI-trigger verification), a machine-readable compatibility history and Admin Updates UI, immutable upstream image identity/promotion across channels, stable release policy migration and live external integration/payment sandbox verification. The existing test suite reduces risk but cannot guarantee every external integration works.
+## Backup and rollback
+
+Use a separate test installation for Dev and Beta. Before updating a production Docker installation, stop Paywarr and all application writers; record configuration and mounts separately. Keep the known-good image locally and its immutable registry digest. For MariaDB/MySQL, obtain a complete offline-consistent database dump while writers remain stopped.
+
+The local checkpoint helper requires Bash, Docker, jq, tar and sha256sum. Run on a trusted host; archives contain the encryption key and potentially sensitive customer data. It refuses a running container, missing data, extra custom mounts and existing destinations. Back up additional mounts/configuration separately if you use them; the helper deliberately refuses incomplete coverage. It does not stop or start a container or automatically import a database.
+
+```bash
+# SQLite (container already stopped)
+bash docker/recovery-checkpoint.sh capture paywarr /mnt/backup/paywarr-before-upgrade
+
+# MariaDB: pass an existing complete dump
+bash docker/recovery-checkpoint.sh capture paywarr /mnt/backup/paywarr-before-upgrade /mnt/backup/paymenter.sql
+
+# Verify integrity and prepare fresh recovery directories
+bash docker/recovery-checkpoint.sh verify /mnt/backup/paywarr-before-upgrade
+bash docker/recovery-checkpoint.sh extract /mnt/backup/paywarr-before-upgrade /mnt/backup/paywarr-restore
+```
+
+A successful checksum is not proof of database consistency. Test restore before rollout. In Unraid, use the digest from the extracted image.json as Repository, point appdata and uploads to fresh restored directories, and restore an external dump into a **separate** database before starting. Never point an older image at a migrated database. Verify login, encrypted keys, paid subscriptions, invoices, uploads and integrations before reopening traffic. Never automatically downgrade or delete data after a failed health check.
+
+## Verification limits
+
+The test suite reduces risk, not every possible real external integration failure. Live payment-provider and Plex sandbox checks, repository-secret configuration, the scheduled main rollout and the new recovery helper against real stopped containers must be verified before claiming full operational readiness.
