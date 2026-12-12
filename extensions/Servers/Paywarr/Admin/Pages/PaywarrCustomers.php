@@ -565,8 +565,8 @@ class PaywarrCustomers extends Page implements HasTable
                 BulkActionGroup::make([
                     BulkAction::make('bulkPlexRecovery')->label('Recover selected Plex subscriptions')->icon('ri-server-line')
                         ->requiresConfirmation()
-                        ->modalDescription('Creates invitations only for selected active subscriptions on one reviewed primary replacement. Customer overrides requiring review, additional servers and multiple seats are skipped. No emails or remote share revocations.')
-                        ->schema([Select::make('target')->label('Primary Plex replacement')->required()->options(fn () => $this->plexReplacementOptions())])
+                        ->modalDescription('Creates invitations only for selected active subscriptions on one reviewed Plex replacement. Primary customer overrides requiring review and multiple matching seats are skipped. Other servers remain untouched. No emails or remote share revocations.')
+                        ->schema([Select::make('target')->label('Plex replacement')->required()->options(fn () => $this->plexReplacementOptions())])
                         ->action(function (Collection $records, array $data) {
                             abort_unless(self::canChange(), 403);
                             $target = (string) ($data['target'] ?? '');
@@ -580,10 +580,16 @@ class PaywarrCustomers extends Page implements HasTable
                                 try {
                                     $result = DB::transaction(function () use ($record, $serverId, $planId) {
                                         $locked = Service::query()->with(['product.server.settings', 'product.settings', 'properties', 'user'])->lockForUpdate()->findOrFail($record->id);
-                                        if ((int) $locked->product->server_id !== (int) $serverId) {
-                                            throw new DisplayException('Different primary server.');
+                                        $ext = (new Wizarr([]))->forService($locked);
+                                        if ((int) $locked->product->server_id === (int) $serverId) {
+                                            return $ext->adminRecoverPlexDefault($locked, $planId);
                                         }
-                                        return (new Wizarr([]))->forService($locked)->adminRecoverPlexDefault($locked, $planId);
+                                        $matching = array_filter(array_keys($this->additionalPlexGrants($locked)), fn ($key) => str_ends_with($key, ':' . $planId) && (int) explode(':', $key, 2)[0] - 1000000000 === (int) $serverId);
+                                        if (count($matching) !== 1) {
+                                            throw new DisplayException('No unique additional grant for this replacement. Review individually.');
+                                        }
+                                        $grant = explode(':', reset($matching), 2)[0];
+                                        return $ext->adminRecoverPlexAccess($locked, $planId, [], $grant);
                                     });
                                     Wizarr::logAdmin($record->user, $record->id, $result, (string) Auth::user()?->email);
                                     $done[] = '#' . $record->id;
