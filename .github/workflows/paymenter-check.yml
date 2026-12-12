@@ -32,6 +32,7 @@ jobs:
       skip: ${{ steps.which.outputs.skip }}
       revision: ${{ steps.which.outputs.revision }}
       pinned: ${{ steps.which.outputs.pinned }}
+      digest: ${{ steps.base.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -64,15 +65,35 @@ jobs:
           fi
           printf 'revision=%s\npinned=%s\nbaseline=%s\n' "$(git rev-parse HEAD)" "$pinned" "$baseline" >> "$GITHUB_OUTPUT"
 
+      - name: Resolve immutable upstream image
+        if: steps.which.outputs.skip == 'false'
+        id: base
+        env:
+          VERSION: ${{ steps.which.outputs.version }}
+          PINNED: ${{ steps.which.outputs.pinned }}
+        run: |
+          set -euo pipefail
+          if [[ "$VERSION" = "$PINNED" ]]; then
+            ref="$(bash tools/paymenter-build-ref.sh "$VERSION" paymenter-compat.json paymenter-candidate.json dev)"
+          else
+            image="ghcr.io/paymenter/paymenter:$VERSION"
+            docker pull --platform linux/amd64 "$image"
+            digest="$(docker image inspect "$image" --format '{{range .RepoDigests}}{{println .}}{{end}}' | sed -n 's#^ghcr.io/paymenter/paymenter@##p' | sort -u)"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            ref="$image@$digest"
+          fi
+          printf 'ref=%s\ndigest=%s\n' "$ref" "$(if [[ "$ref" = *@* ]]; then echo "${ref##*@}"; fi)" >> "$GITHUB_OUTPUT"
+
       - name: Build isolated candidate
         if: steps.which.outputs.skip == 'false'
         env:
           PAYMENTER_VERSION: ${{ steps.which.outputs.version }}
+          PAYMENTER_BASE: ${{ steps.base.outputs.ref }}
         run: |
           set -euo pipefail
           docker buildx build --builder default --load --platform linux/amd64 \
             --file docker/Dockerfile --tag paywarr:check \
-            --build-arg "PAYMENTER_VERSION=$PAYMENTER_VERSION" .
+            --build-arg "PAYMENTER_VERSION=$PAYMENTER_VERSION" --build-arg "PAYMENTER_BASE=$PAYMENTER_BASE" .
           docker run --rm --entrypoint cat paywarr:check /app/paywarr-versions.txt | grep -Fx "paymenter=$PAYMENTER_VERSION"
 
       - uses: actions/setup-node@v4
@@ -105,7 +126,7 @@ jobs:
           bash tests/run.sh
           php tests/seasons/run.php
           bash tests/stats/run.sh
-          docker run --rm -v "$PWD:/src:ro" --entrypoint sh "ghcr.io/paymenter/paymenter:$PAYMENTER_VERSION" /src/tools/phpstan.sh --error-format=github
+          docker run --rm -v "$PWD:/src:ro" --entrypoint sh "$PAYMENTER_BASE" /src/tools/phpstan.sh --error-format=github
 
       - name: Real database integration tests on the candidate
         if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
@@ -119,11 +140,23 @@ jobs:
         if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
         env:
           PINNED: ${{ steps.which.outputs.baseline }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          if [[ "$GITHUB_EVENT_NAME" = pull_request ]]; then
+            git show "$BASE_SHA:paymenter-compat.json" > "$tmp/compat.json"
+            if git cat-file -e "$BASE_SHA:paymenter-candidate.json" 2>/dev/null; then
+              git show "$BASE_SHA:paymenter-candidate.json" > "$tmp/candidate.json"
+            fi
+            ref="$(bash tools/paymenter-build-ref.sh "$PINNED" "$tmp/compat.json" "$tmp/candidate.json" dev)"
+          else
+            ref="$(bash tools/paymenter-build-ref.sh "$PINNED" paymenter-compat.json paymenter-candidate.json dev)"
+          fi
           docker buildx build --builder default --load --platform linux/amd64 \
             --file docker/Dockerfile --tag paywarr:compat-baseline \
-            --build-arg "PAYMENTER_VERSION=$PINNED" .
+            --build-arg "PAYMENTER_VERSION=$PINNED" --build-arg "PAYMENTER_BASE=$ref" .
           source tools/ci-pull-image.sh
           ci_pull_image mariadb:11.4
           bash docker/upgrade-test.sh paywarr:compat-baseline paywarr:check sqlite
@@ -154,7 +187,7 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       issues: write
-      contents: read
+      contents: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
@@ -162,6 +195,7 @@ jobs:
       PINNED: ${{ needs.check.outputs.pinned }}
       REVISION: ${{ needs.check.outputs.revision }}
       RESULT: ${{ needs.check.result }}
+      DIGEST: ${{ needs.check.outputs.digest }}
       SKIP: ${{ needs.check.outputs.skip }}
     steps:
       - name: Report compatibility result without approval
@@ -180,7 +214,87 @@ jobs:
           printf '%s\n\nResult: %s\nPinned: %s\nDevelop revision: %s\nRun: %s\n\nNo registry or compatibility approval changes were made.\n' "$verdict" "$RESULT" "$PINNED" "$REVISION" "$run_url" > result.md
           existing="$(gh issue list --state open --search "\"$title\" in:title" --json number,title | jq -r --arg title "$title" '[.[] | select(.title == $title) | .number][0] // empty')"
           if [[ -n "$existing" ]]; then
-            gh issue comment "$existing" --body-file result.md
+            gh issue edit "$existing" --body-file result.md
           else
             gh issue create --title "$title" --body-file result.md
           fi
+
+      - name: Store public candidate evidence on isolated status branch
+        if: always() && needs.check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$REVISION" =~ ^[0-9a-f]{40}$ && "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]] || exit 0
+          [[ "$VERSION" != "$PINNED" ]] || exit 0
+          [[ "$RESULT" = success || "$RESULT" = failure || "$RESULT" = cancelled || "$RESULT" = skipped ]]
+          if [[ "$RESULT" = success ]]; then [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; fi
+          branch=compatibility-status
+          if ! gh api "repos/$GH_REPO/git/ref/heads/$branch" > branch.json 2>error.txt; then
+            grep -q 'HTTP 404' error.txt || { cat error.txt >&2; exit 1; }
+            gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$GITHUB_SHA" >/dev/null
+          fi
+          sha=''
+          if gh api "repos/$GH_REPO/contents/paymenter-status.json?ref=$branch" > previous.json 2>error.txt; then
+            sha="$(jq -er '.sha' previous.json)"
+            jq -r '.content' previous.json | base64 -d > history.json
+            jq -e '(.versions|type=="object")' history.json >/dev/null
+          else
+            grep -q 'HTTP 404' error.txt || { cat error.txt >&2; exit 1; }
+            printf '{"versions":{}}\n' > history.json
+          fi
+          jq --arg version "$VERSION" --arg revision "$REVISION" --arg result "$RESULT" --arg digest "$DIGEST" --arg run "$GITHUB_RUN_ID" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '.versions[$version] = {version:$version,revision:$revision,result:$result,digest:$digest,run_id:$run,checked_at:$at}' history.json > next.json
+          args=(-f branch="$branch" -f message="Record Paymenter $VERSION candidate result" -f content="$(base64 -w0 next.json)")
+          if [[ -n "$sha" ]]; then args+=(-f sha="$sha"); fi
+          gh api --method PUT "repos/$GH_REPO/contents/paymenter-status.json" "${args[@]}" >/dev/null
+
+  propose:
+    needs: [check, report]
+    if: needs.check.result == 'success' && needs.report.result == 'success' && needs.check.outputs.skip == 'false' && needs.check.outputs.version != needs.check.outputs.pinned && github.repository == 'paywarr/Paywarr' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      GH_TOKEN: ${{ secrets.PAYWARR_COMPAT_PR_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.check.outputs.version }}
+      PINNED: ${{ needs.check.outputs.pinned }}
+      REVISION: ${{ needs.check.outputs.revision }}
+      DIGEST: ${{ needs.check.outputs.digest }}
+    steps:
+      - name: Propose tested Paymenter pin (never merge)
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "Configure PAYWARR_COMPAT_PR_TOKEN (repository contents and pull requests write) to enable automated PR creation. No release changed." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ && "$PINNED" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$REVISION" =~ ^[0-9a-f]{40}$ && "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ && "$GITHUB_RUN_ID" =~ ^[0-9]+$ ]]
+          [[ "$VERSION" != "$PINNED" && "$(printf '%s\n' "$PINNED" "$VERSION" | sort -V | tail -n1)" = "$VERSION" ]]
+          tip="$(gh api "repos/$GH_REPO/git/ref/heads/develop" --jq .object.sha)"
+          [[ "$tip" = "$REVISION" ]] || { echo 'Develop changed; test the new tip before proposing.' >> "$GITHUB_STEP_SUMMARY"; exit 0; }
+          prefix="compat/paymenter-$VERSION-"
+          existing="$(gh pr list --repo "$GH_REPO" --base develop --state open --limit 100 --json headRefName,url | jq -r --arg prefix "$prefix" '[.[] | select(.headRefName|startswith($prefix)) | .url][0] // empty')"
+          if [[ -n "$existing" ]]; then echo "Existing compatibility PR: $existing" >> "$GITHUB_STEP_SUMMARY"; exit 0; fi
+          branch="$prefix${REVISION:0:12}"
+          # Construct only two known file changes using the Git API, without running
+          # any code from the tested branch in this credentialed job.
+          gh api "repos/$GH_REPO/contents/docker/Dockerfile?ref=$REVISION" --jq .content | base64 -d > Dockerfile
+          [[ "$(grep -c '^ARG PAYMENTER_VERSION=' Dockerfile)" = 1 ]]
+          [[ "$(sed -n 's/^ARG PAYMENTER_VERSION=//p' Dockerfile)" = "$PINNED" ]]
+          sed -i "s/^ARG PAYMENTER_VERSION=.*/ARG PAYMENTER_VERSION=$VERSION/" Dockerfile
+          jq -n --arg version "$VERSION" --arg digest "$DIGEST" --arg revision "$REVISION" --arg run_id "$GITHUB_RUN_ID" \
+            '{version:$version,digest:$digest,revision:$revision,run_id:$run_id}' > candidate.json
+          base_tree="$(gh api "repos/$GH_REPO/git/commits/$REVISION" --jq .tree.sha)"
+          jq -n --arg base "$base_tree" --rawfile docker Dockerfile --rawfile record candidate.json \
+            '{base_tree:$base,tree:[{path:"docker/Dockerfile",mode:"100644",type:"blob",content:$docker},{path:"paymenter-candidate.json",mode:"100644",type:"blob",content:$record}]}' > tree.json
+          tree="$(gh api "repos/$GH_REPO/git/trees" --input tree.json --jq .sha)"
+          jq -n --arg tree "$tree" --arg parent "$REVISION" --arg message "Propose Paymenter $VERSION (compatibility candidate)" \
+            '{tree:$tree,parents:[$parent],message:$message}' > commit.json
+          commit="$(gh api "repos/$GH_REPO/git/commits" --input commit.json --jq .sha)"
+          tip="$(gh api "repos/$GH_REPO/git/ref/heads/develop" --jq .object.sha)"
+          [[ "$tip" = "$REVISION" ]] || exit 1
+          # A new ref only; never force-push over a human's compatibility work.
+          gh api "repos/$GH_REPO/git/refs" -f ref="refs/heads/$branch" -f sha="$commit" >/dev/null
+          gh pr create --repo "$GH_REPO" --base develop --head "$branch" --title "Tested Paymenter candidate $VERSION" \
+            --body "Daily compatibility gates passed on $REVISION. Upstream: $DIGEST. Evidence: $GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID. This PR requires fresh CI and human review. No stable approval or automatic merge." >> "$GITHUB_STEP_SUMMARY"
