@@ -194,6 +194,27 @@ trait Admin
         return array_values(array_map(fn ($i) => (string) ($i['url'] ?? ''), $made));
     }
 
+    /** Prepare a migration from a verified saved connection and a local old inventory only. */
+    public function adminPreparePlexReplacement(int $serverId, string $oldHost): void
+    {
+        if ($this->config('media_type') !== 'plex') {
+            throw new DisplayException('The saved connection is not Plex.');
+        }
+        $client = $this->primaryClient();
+        if (!$client instanceof PlexAccessClient) {
+            throw new DisplayException('The saved connection could not be verified.');
+        }
+        $old = trim($oldHost) === '' ? [] : PlexReplacementPlan::snapshot($oldHost);
+        if (trim($oldHost) !== '' && !$old) {
+            throw new DisplayException('No old library inventory is recorded for that address. Leave it empty to require manual library review.');
+        }
+        $machine = (string) $client->status()['machine'];
+        $libraries = $client->libraries();
+        if (!PlexReplacementPlan::prepareSaved($serverId, (string) $this->config('host'), $machine, $libraries, $old)) {
+            throw new DisplayException('Same Plex machine or no verified libraries. A replacement could not be prepared.');
+        }
+    }
+
     /** Return a staged plan only if its saved connection still identifies the intended machine. */
     public function adminPlexReplacement(int $serverId): array
     {
