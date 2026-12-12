@@ -576,3 +576,10 @@ html.dark .fi-sidebar-item.fi-active .fi-sidebar-item-label{color:#c5dcff!import
   .wa-server-row .fi-ta-text{padding:0!important;min-width:0}
   .wa-server-row .fi-ta-cell:last-child :is(a,button){min-height:44px;display:inline-flex;align-items:center}
 }
+
+/* Reserve room for filter badges even when the search placeholder is long. */
+@media(max-width:640px){
+  .fi-ta-header-toolbar > div:has(> .fi-ta-search-field){display:flex;flex-wrap:wrap;min-width:0;max-width:100%;padding-inline-end:1.55rem}
+  .fi-ta-header-toolbar .fi-ta-search-field{min-width:0;flex:1 1 10rem;width:auto}
+  .fi-ta-header-toolbar .fi-ta-search-field .fi-input-wrp{min-width:0;width:100%}
+}
