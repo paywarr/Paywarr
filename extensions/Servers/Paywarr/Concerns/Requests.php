@@ -577,24 +577,7 @@ trait Requests
         $history = $this->requestHistory($data['mine'] ?? [], $data['history_filter'] ?? null);
         $cover = $data['results'][array_key_first($data['results'])]['poster'] ?? $data['rows'][0]['items'][0]['poster'] ?? null;
         $html = '<div id="paywarr-requests" class="container mt-14"><style>' . $this->requestsCss() . $this->requestWorkspaceCss() . '</style>'
-            . <<<'HTML'
-            <script>
-            (() => {
-                const root = document.currentScript.parentElement;
-                root.addEventListener('submit', event => {
-                    const form = event.target;
-                    if (form.hasAttribute('aria-busy')) {
-                        event.preventDefault();
-                        return;
-                    }
-                    if (!event.defaultPrevented) form.setAttribute('aria-busy', 'true');
-                });
-                window.addEventListener('pageshow', () => {
-                    root.querySelectorAll('form[aria-busy]').forEach(form => form.removeAttribute('aria-busy'));
-                });
-            })();
-            </script>
-            HTML
+            . '<script>' . file_get_contents(__DIR__ . '/../resources/views/client/submit.js') . '</script>'
             . '<header class="pr-head pr-hero">'
             . ($cover ? '<img class="pr-hero-art" alt="" referrerpolicy="no-referrer" src="' . $e($cover) . '">' : '')
             . '<div><h1>' . $e(self::t('Requests')) . '</h1><p class="pr-muted">' . $e(self::t('Find a movie or show and ask for it to be added.')) . '</p></div>'

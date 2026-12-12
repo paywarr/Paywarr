@@ -234,6 +234,7 @@ trait DirectRequests
         return view('layouts.app', [
             'title' => self::t('Requests'),
             'slot' => new HtmlString(view('wizarr::client.direct-requests', [
+                'submitScript' => file_get_contents(__DIR__ . '/../resources/views/client/submit.js'),
                 'sources' => $sources, 'serviceId' => $serviceId, 'types' => array_keys($providers),
                 'type' => $type, 'query' => $query, 'series' => $series, 'results' => $results,
                 'quota' => $quota, 'days' => $source['plan']['days'], 'view' => $view, 'pending' => $pending,
