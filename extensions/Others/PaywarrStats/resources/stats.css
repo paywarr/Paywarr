@@ -55,14 +55,11 @@
     background: hsl(var(--color-primary) / .16);
 }
 #paywarr-stats .ps-activity-chart {
-    display: grid;
-    grid-template-columns: repeat(var(--ps-days), minmax(0, 1fr));
-    align-items: end;
-    gap: clamp(.15rem, 1vw, .65rem);
-    height: clamp(6.5rem, 19vw, 11rem);
+    --ps-height: clamp(6.5rem, 19vw, 11rem);
+    padding-bottom: .5rem;
     border-bottom: 1px solid hsl(var(--color-neutral));
     background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px),
-        hsl(var(--color-neutral) / .6) calc(25% - 1px) 25%);
+        hsl(var(--color-neutral) / .6) calc(25% - 1px) 25%) top / 100% var(--ps-height) no-repeat;
 }
 #paywarr-stats .ps-activity-day {
     height: 100%;

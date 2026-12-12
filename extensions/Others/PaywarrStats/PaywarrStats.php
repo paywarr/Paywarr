@@ -350,7 +350,8 @@ class PaywarrStats extends Extension
     /** The overview, kept for a minute: "now playing" should be close to now. */
     public function overview(): array
     {
-        $cached = Cache::get('paywarr-stats:admin:v2');
+        $key = 'paywarr-stats:admin:v3:' . $this->viewingScope([]);
+        $cached = Cache::get($key);
         if (is_array($cached)) {
             return $cached;
         }
@@ -362,7 +363,7 @@ class PaywarrStats extends Extension
             $this->configured('silo') ? trim((string) $this->config('silo_live_server')) : '',
         ))->gather($this->customerIndex());
         $overview['business'] = $this->business($overview);
-        Cache::put('paywarr-stats:admin:v2', $overview, self::ADMIN_CACHE_SECONDS);
+        Cache::put($key, $overview, self::ADMIN_CACHE_SECONDS);
 
         return $overview;
     }
@@ -1759,14 +1760,16 @@ class PaywarrStats extends Extension
         if ($max === 1 && array_sum($daily) === 0) {
             return $html . '<p class="ps-note ps-muted">' . $e(self::t('No recorded watch time in this period.')) . '</p></section>';
         }
-        $html .= '<div class="ps-activity-chart" style="--ps-days:' . count($daily) . '" aria-hidden="true">';
+        $html .= '<div class="ps-activity-chart ps-picker" style="--ps-days:' . count($daily) . '" role="radiogroup" aria-label="' . $e(self::t('Viewing activity')) . '">';
         $table = '';
         foreach ($daily as $date => $milliseconds) {
             $dateLabel = date(self::t('M j, Y'), strtotime($date));
             $timeLabel = $this->duration($milliseconds);
             $height = $milliseconds > 0 ? max(2, (int) round(100 * $milliseconds / $max)) : 0;
-            $html .= '<div class="ps-activity-day" title="' . $e($dateLabel . ' · ' . $timeLabel)
-                . '"><span style="height:' . $height . '%"></span></div>';
+            $tip = $e($dateLabel . ' · ' . $timeLabel);
+            $html .= '<label class="ps-activity-day" title="' . $tip . '"><input type="radio" name="ps-time" aria-label="' . $tip . '"'
+                . ($date === array_key_last($daily) ? ' checked' : '') . '><span style="height:' . $height . '%"></span></label>'
+                . '<span class="ps-day-detail ps-small">' . $tip . '</span>';
             $table .= '<tr><th scope="row">' . $e($dateLabel) . '</th><td>' . $e($timeLabel) . '</td></tr>';
         }
         $dateStyle = self::t('M j');
@@ -2026,18 +2029,19 @@ class PaywarrStats extends Extension
                 $totals[$name] = ($totals[$name] ?? 0) + $n;
             }
         }
-        $html .= $section('when-you-watch', self::t('Plays per day')) . '<div class="ps-card ps-daily-card"><div class="ps-days" aria-hidden="true">';
+        $html .= $section('when-you-watch', self::t('Plays per day')) . '<div class="ps-card ps-daily-card"><div class="ps-days ps-picker" style="--ps-days:' . count($overview['days']) . '" role="radiogroup" aria-label="' . $e(self::t('Plays per day')) . '">';
         $dailyRows = '';
         foreach ($overview['days'] as $day => $perServer) {
             $sum = array_sum($perServer);
             $tip = date(self::t('M j, Y'), strtotime($day)) . ': ' . $sum . ($perServer ? ' (' . implode(', ', array_map(fn ($name, $n) => $n . ' ' . ($name !== '' ? $name : '?'), array_keys($perServer), $perServer)) . ')' : '');
             $breakdown = implode(', ', array_map(fn ($name, $n) => $n . ' ' . ($name !== '' ? $name : '?'), array_keys($perServer), $perServer));
             $dailyRows .= '<tr><th scope="row">' . $e(date(self::t('M j, Y'), strtotime($day))) . '</th><td>' . $sum . '</td><td>' . $e($breakdown ?: '—') . '</td></tr>';
-            $html .= '<div class="ps-col" title="' . $e($tip) . '"><span class="ps-tiny ps-n">' . ($sum > 0 ? $sum : '&nbsp;') . '</span><span class="ps-colbar ps-stack">';
+            $html .= '<label class="ps-col" title="' . $e($tip) . '"><input type="radio" name="ps-plays" aria-label="' . $e($tip) . '"'
+                . ($day === array_key_last($overview['days']) ? ' checked' : '') . '><span class="ps-tiny ps-n">' . ($sum > 0 ? $sum : '&nbsp;') . '</span><span class="ps-colbar ps-stack">';
             foreach ($perServer as $name => $n) {
                 $html .= '<span style="height:' . round(100 * $n / $max, 2) . '%;background:' . $colour((string) $name) . '"></span>';
             }
-            $html .= '</span></div>';
+            $html .= '</span></label><span class="ps-day-detail ps-small">' . $e($tip) . '</span>';
         }
         // Three dates under the bars, so they never run into each other on a phone.
         $dates = array_keys($overview['days']);
@@ -2111,7 +2115,7 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-stream{position:relative;padding-top:2.3rem}'
             . '#paywarr-stats .ps-server{position:absolute;top:.6rem;left:.8rem;right:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;font-weight:700;letter-spacing:.02em;color:hsl(var(--color-primary))}'
             . '#paywarr-stats .ps-server .ps-ico{width:1em;height:1em;margin-right:.3rem}'
-            . '#paywarr-stats .ps-days{display:flex;align-items:flex-end;gap:.25rem;height:9rem}'
+            . '#paywarr-stats .ps-days{--ps-height:9rem}'
             . '#paywarr-stats .ps-days .ps-col{min-width:0}#paywarr-stats .ps-days .ps-colbar{max-width:none}'
             . '#paywarr-stats .ps-daily-card{container-type:inline-size;min-width:0}#paywarr-stats .ps-days .ps-n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
             . '@media(max-width:1000px){#paywarr-stats .ps-days .ps-n{display:none}}@container(max-width:960px){#paywarr-stats .ps-days .ps-n{display:none}}'
@@ -2132,7 +2136,7 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-stack{display:flex;flex-direction:column-reverse;justify-content:flex-start;overflow:hidden}'
             . '#paywarr-stats .ps-stack>span{display:block;width:100%;flex:none}'
             . '#paywarr-stats .ps-stack>span{border-radius:0}#paywarr-stats .ps-n{font-weight:700;opacity:.75;line-height:1}'
-            . '#paywarr-stats .ps-legend{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;margin-top:.8rem}'
+            . '#paywarr-stats .ps-legend{overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;margin-top:.8rem}'
             . '#paywarr-stats .ps-sub{margin:1.2rem 0 .2rem;font-size:.95rem;font-weight:700}';
     }
 
@@ -2153,7 +2157,8 @@ class PaywarrStats extends Extension
 
     private function css(): string
     {
-        return '#paywarr-stats{max-width:68rem;margin-left:auto;margin-right:auto;padding:0 1rem 3rem;color:hsl(var(--color-base))}'
+        return file_get_contents(__DIR__ . '/resources/day-picker.css')
+            . '#paywarr-stats{max-width:68rem;margin-left:auto;margin-right:auto;padding:0 1rem 3rem;color:hsl(var(--color-base))}'
             . '#paywarr-stats *{box-sizing:border-box}'
             . '#paywarr-stats h1{font-size:1.9rem;font-weight:800;margin:0}'
             . '#paywarr-stats h2{font-size:1rem;font-weight:700;margin:0 0 .9rem}'

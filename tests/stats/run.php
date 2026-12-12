@@ -423,6 +423,7 @@ test('stats: when and where the customer watches, and streaks', function () {
     ok(str_contains(stats()->pageHtml($snapshot), '--ps-days:7'), 'shows seven dates by default');
     $month = stats()->pageHtml($snapshot, activityDays: 30);
     ok(str_contains($month, '--ps-days:30') && str_contains($month, 'View by date'), '30-day chart with a readable date table');
+    same(30, substr_count($month, 'name="ps-time"'), "each date selectable");
     same(0, stats()->insights([$play('2026-11-10 20:00:00', 5)], strtotime('2026-11-14 12:00:00'))['current_streak'], 'nothing since: no current streak');
     same(1, stats()->insights([$play('2026-11-13 20:00:00', 5)], strtotime('2026-11-14 12:00:00'))['current_streak'], 'yesterday still counts before today\'s first play');
 });
@@ -1310,13 +1311,45 @@ test('overview: one source down still shows the other, with the reason', functio
     same([], overviewStats(['silo_url' => '', 'tracearr_url' => ''])->overview()['streams'], 'nothing set up: an empty overview, no error');
 });
 
+test('Tracearr history: repeated page boundary is counted once per server', function () {
+    $client = new TracearrClient($GLOBALS['STUB'], 'trr_pub_test');
+    $rows = array_map(fn ($n) => ['server_id' => 'a', 'id' => "play-$n"], range(1, 100));
+    $rows[] = $rows[99];
+    $rows[] = ['server_id' => 'b', 'id' => 'play-100'];
+    stub('/_test/set', ['history' => ['u' => $rows]]);
+    same(101, count($client->userHistory('u')), 'keep the second server');
+    same([], $client->userHistory('u', 0), 'zero limit');
+});
+
+test('overview: repeated hourly buckets count once, separate hours and sessions survive', function () {
+    global $STUB;
+    overviewFixture();
+    $silo = state()['silo'];
+    $hour = gmdate('Y-m-d', time() - 86400);
+    $bucket = ['hour' => $hour . 'T10:00:00Z', 'direct' => 72, 'remux' => 1, 'transcode' => 2];
+    $silo['buckets'] = [$bucket, $bucket, ['hour' => $hour . 'T11:00:00Z', 'direct' => 1]];
+    $plays = [];
+    for ($i = 1; $i <= 76; $i++) {
+        $plays[] = siloPlay('7', 'same', 'Same', $hour . 'T11:00:00Z', ['session_id' => "session-$i"]);
+    }
+    $silo['history'] = ['7' => [...$plays, $plays[0]]];
+    stub('/_test/set', ['silo' => $silo]);
+    $client = new \Paymenter\Extensions\Others\PaywarrStats\SiloClient($STUB . '/silo', 'sa_full');
+    same(76, count($client->history('7')), 'same title and timestamp with distinct session IDs');
+    $overview = overviewStats()->overview();
+    same(76, array_column($overview['servers'], 'plays', 'name')['Silo'], '75 plus one, no repeated bucket');
+    same(30, substr_count(overviewStats()->adminHtml($overview), 'name="ps-plays"'), "each server day selectable");
+});
+
 test('overview: kept for a minute', function () {
     overviewFixture();
     overviewStats()->overview();
-    same(60, \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:admin:v2'], 'a minute');
+    $keys = array_filter(array_keys(\Illuminate\Support\Facades\Cache::$ttl), fn ($key) => str_starts_with($key, 'paywarr-stats:admin:v3:'));
+    same(60, \Illuminate\Support\Facades\Cache::$ttl[end($keys)] ?? null, 'a minute');
     stub('/_test/clear-requests');
     overviewStats()->overview();
     same([], state()['requests'], 'asked nothing the second time');
+    same([], overviewStats(['silo_url' => '', 'tracearr_url' => ''])->overview()['streams'], 'changed sources discard cached streams');
 });
 
 test('stats: boot adds "My stats" for subscribers and "Stats overview" for staff', function () {

@@ -86,9 +86,11 @@ class AdminOverview
                 }
             });
             $attempt('Silo', function () use (&$days, &$servers) {
+                $seen = [];
                 foreach ($this->silo->playsPerHour(720) as $bucket) {
                     $day = ($ts = strtotime((string) ($bucket['hour'] ?? ''))) ? date('Y-m-d', $ts) : null;
-                    if ($day !== null && isset($days[$day])) {
+                    if ($day !== null && isset($days[$day]) && !isset($seen[$ts])) {
+                        $seen[$ts] = true;
                         $count = (int) ($bucket['direct'] ?? 0) + (int) ($bucket['remux'] ?? 0) + (int) ($bucket['transcode'] ?? 0);
                         $days[$day]['Silo'] = ($days[$day]['Silo'] ?? 0) + $count;
                         $servers['Silo']['plays'] += $count;
