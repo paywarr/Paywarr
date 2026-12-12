@@ -7,7 +7,8 @@
 # added too, for an image of your own with more extensions or a theme.
 # .github/workflows/docker.yml builds and publishes the image on a release.
 ARG PAYMENTER_VERSION=v1.5.9
-FROM ghcr.io/paymenter/paymenter:${PAYMENTER_VERSION}
+ARG PAYMENTER_BASE=ghcr.io/paymenter/paymenter:${PAYMENTER_VERSION}
+FROM ${PAYMENTER_BASE}
 
 # Security fixes first: Alpine's packages, and the PHP packages in
 # docker/php-security-updates.txt within the versions Paymenter allows.
