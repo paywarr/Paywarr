@@ -704,6 +704,19 @@ test('Plex replacement: staged plans are bound to the target machine and product
     same([], $changed->adminPlexReplacement(7), 'different machine cannot reuse plan');
 });
 
+test('Plex replacement: additional library selections and approval are isolated by server', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $raw = ['21:101', '22:101', '22:202'];
+    same([101], $P::additionalSelection($raw, 21), 'only chosen server');
+    same(['22:101', '22:202', '21:202'], $P::replaceAdditionalSelection($raw, 21, [202]), 'other server unchanged');
+    $plan = ['id' => 'replacement', 'new' => [['id' => 101, 'name' => 'Movies'], ['id' => 202, 'name' => 'TV']]];
+    $P::rememberProduct(42, 'replacement', [101], [202], 21);
+    same([202], $P::approvedProduct(42, $plan, [202], 21), 'additional server approved');
+    same([], $P::approvedProduct(42, $plan, [202], 22), 'other server not approved');
+    same([], $P::approvedProduct(42, $plan, [202]), 'primary server not approved');
+});
+
 test('Plex replacement: only complete unique mappings are suggested and explicit target choices are validated', function () {
     $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
     $plan = ['matched' => [1 => 8, 2 => 9], 'review' => [3 => 'missing']];
