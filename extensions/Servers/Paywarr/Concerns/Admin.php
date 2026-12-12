@@ -355,6 +355,7 @@ trait Admin
             }
             $this->withGrant($grant, function () use ($service, $properties, $grant, &$missing) {
                 $view = $this->grantView($properties);
+                $this->assertPlexReplacementInvitation($service, (string) ($view[self::PROP_INVITE_CODE] ?? ''));
                 if (!$this->parseUsers((string) ($view[self::PROP_USERS] ?? ''))) {
                     return; // no user yet: the invitation it has stays
                 }
