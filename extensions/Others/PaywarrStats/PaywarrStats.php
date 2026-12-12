@@ -2026,10 +2026,13 @@ class PaywarrStats extends Extension
                 $totals[$name] = ($totals[$name] ?? 0) + $n;
             }
         }
-        $html .= $section('when-you-watch', self::t('Plays per day')) . '<div class="ps-card"><div class="ps-days">';
+        $html .= $section('when-you-watch', self::t('Plays per day')) . '<div class="ps-card ps-daily-card"><div class="ps-days" aria-hidden="true">';
+        $dailyRows = '';
         foreach ($overview['days'] as $day => $perServer) {
             $sum = array_sum($perServer);
             $tip = date(self::t('M j, Y'), strtotime($day)) . ': ' . $sum . ($perServer ? ' (' . implode(', ', array_map(fn ($name, $n) => $n . ' ' . ($name !== '' ? $name : '?'), array_keys($perServer), $perServer)) . ')' : '');
+            $breakdown = implode(', ', array_map(fn ($name, $n) => $n . ' ' . ($name !== '' ? $name : '?'), array_keys($perServer), $perServer));
+            $dailyRows .= '<tr><th scope="row">' . $e(date(self::t('M j, Y'), strtotime($day))) . '</th><td>' . $sum . '</td><td>' . $e($breakdown ?: '—') . '</td></tr>';
             $html .= '<div class="ps-col" title="' . $e($tip) . '"><span class="ps-tiny ps-n">' . ($sum > 0 ? $sum : '&nbsp;') . '</span><span class="ps-colbar ps-stack">';
             foreach ($perServer as $name => $n) {
                 $html .= '<span style="height:' . round(100 * $n / $max, 2) . '%;background:' . $colour((string) $name) . '"></span>';
@@ -2039,7 +2042,7 @@ class PaywarrStats extends Extension
         // Three dates under the bars, so they never run into each other on a phone.
         $dates = array_keys($overview['days']);
         $html .= '</div><div class="ps-axis ps-tiny">';
-        foreach ([$dates[0], $dates[intdiv(count($dates), 2)], end($dates)] as $day) {
+        foreach ($dates ? array_unique([$dates[0], $dates[intdiv(count($dates), 2)], end($dates)]) : [] as $day) {
             $html .= '<span>' . $e(date(self::t('j/n'), strtotime($day))) . '</span>';
         }
         $html .= '</div>';
@@ -2050,6 +2053,11 @@ class PaywarrStats extends Extension
                 $html .= '<span><span class="ps-dot" style="background:' . $colour((string) $name) . '"></span>' . $e(($name !== '' ? $name : '?') . ': ' . $n) . '</span>';
             }
             $html .= '</div>';
+        }
+        if ($dailyRows !== '') {
+            $html .= '<details class="ps-day-details"><summary>' . $e(self::t('View by date')) . '</summary><table><thead><tr><th scope="col">'
+                . $e(self::t('Date')) . '</th><th scope="col">' . $e(self::t('Plays')) . '</th><th scope="col">' . $e(self::t('Servers'))
+                . '</th></tr></thead><tbody>' . $dailyRows . '</tbody></table></details>';
         }
         $html .= '</div>';
 
@@ -2105,6 +2113,10 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-server .ps-ico{width:1em;height:1em;margin-right:.3rem}'
             . '#paywarr-stats .ps-days{display:flex;align-items:flex-end;gap:.25rem;height:9rem}'
             . '#paywarr-stats .ps-days .ps-col{min-width:0}#paywarr-stats .ps-days .ps-colbar{max-width:none}'
+            . '#paywarr-stats .ps-daily-card{container-type:inline-size;min-width:0}#paywarr-stats .ps-days .ps-n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+            . '@media(max-width:1000px){#paywarr-stats .ps-days .ps-n{display:none}}@container(max-width:960px){#paywarr-stats .ps-days .ps-n{display:none}}'
+            . '#paywarr-stats .ps-day-details{margin-top:1rem;border-top:1px solid hsl(var(--color-neutral));padding-top:.75rem}#paywarr-stats .ps-day-details summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:600}'
+            . '#paywarr-stats .ps-day-details table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.8rem}#paywarr-stats .ps-day-details :is(th,td){text-align:left;padding:.55rem .3rem;overflow-wrap:anywhere;border-bottom:1px solid hsl(var(--color-neutral))}#paywarr-stats .ps-day-details th:first-child{width:33%}#paywarr-stats .ps-day-details :is(th,td):nth-child(2){width:18%;text-align:right}'
             . '#paywarr-stats .ps-axis{display:flex;justify-content:space-between;margin-top:.5rem}'
             . '#paywarr-stats .ps-rank{position:absolute;top:.4rem;left:.4rem;min-width:1.6rem;height:1.6rem;padding:0 .35rem;display:flex;align-items:center;justify-content:center;border-radius:9999px;font-weight:800;font-size:.8rem;background:hsl(var(--color-primary));color:hsl(var(--color-background))}'
             . '#paywarr-stats .ps-table{padding:.4rem 1.3rem}'
