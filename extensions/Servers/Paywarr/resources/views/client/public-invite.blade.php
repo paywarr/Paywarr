@@ -13,6 +13,9 @@
 .pw-welcome p{font-size:.94rem;line-height:1.55;margin:.2rem 0 0;opacity:.88}
 .pw-welcome :is(button,a){display:block;text-align:center;padding:.85rem 1rem;margin-top:1rem;width:100%;border-radius:.85rem;font-weight:700}
 .pw-welcome button{background:hsl(var(--color-primary));color:hsl(var(--color-on-primary,0 0% 100%))}
+.pw-welcome form[aria-busy] button{cursor:progress;opacity:.8}
+.pw-welcome form[aria-busy] button::after{content:" …"}
+.pw-welcome [role=alert]{padding:.85rem;border-inline-start:3px solid currentColor;margin-bottom:1rem}
 .pw-welcome :focus-visible{outline:3px solid currentColor;outline-offset:4px}
 @media(prefers-reduced-motion:no-preference){.pw-welcome li[aria-current] span{animation:pw-arrive .4s ease-out}@keyframes pw-arrive{from{transform:translateY(.5rem);opacity:0}}}
 </style>
@@ -30,6 +33,10 @@
                 <li aria-current="step"><span>2</span><div><strong>{{ Wizarr::t('Claim access') }}</strong><p>{{ Wizarr::t('We will open your subscription while we prepare access.') }}</p></div></li>
                 <li><span>3</span><div><strong>{{ Wizarr::t('Finish setup') }}</strong><p>{{ $guidance }}</p></div></li>
             </ol>
+            <p>{{ app()->getLocale() === 'da' ? 'Udløber' : 'Expires' }}
+                <time datetime="{{ gmdate('c', $expires) }}">{{ gmdate('Y-m-d H:i', $expires) }} UTC</time>
+            </p>
+            <script>{!! $submitScript !!}</script>
             <form method="post" action="{{ route('extensions.wizarr.public-invite.submit', $code) }}">
                 @csrf
                 <button type="submit">{{ Wizarr::t('Claim access') }}</button>

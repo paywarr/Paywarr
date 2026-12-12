@@ -23,3 +23,14 @@ test('invite handlers keep raw exceptions out of application logs', function () 
         ok(str_contains($source, 'no-referrer') && str_contains($source, 'private, no-store'), 'private page');
     }
 });
+
+test('claim and direct request forms share navigation-safe submit feedback', function () {
+    $dir = dirname(__DIR__, 2) . '/extensions/Servers/Paywarr/resources/views/client/';
+    foreach (['public-invite', 'direct-requests'] as $name) {
+        $view = file_get_contents($dir . $name . '.blade.php');
+        ok(str_contains($view, 'submitScript') && str_contains($view, '@csrf'), 'protected ' . $name);
+    }
+    $script = file_get_contents($dir . 'submit.js');
+    ok(str_contains($script, 'pageshow') && str_contains($script, 'event.defaultPrevented'), 'back and cancelled submissions');
+    ok(str_contains(file_get_contents($dir . 'public-invite.blade.php'), '<time datetime='), 'explicit expiry');
+});

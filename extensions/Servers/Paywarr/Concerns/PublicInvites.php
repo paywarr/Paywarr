@@ -179,8 +179,9 @@ trait PublicInvites
         return response()->view('layouts.app', [
             'title' => self::t('Shared invitation'),
             'slot' => new HtmlString(view('wizarr::client.public-invite', [
+                'submitScript' => file_get_contents(__DIR__ . '/../resources/views/client/submit.js'),
                 'code' => $code, 'product' => $product?->name, 'available' => $available,
-                'guidance' => $guidance, 'account' => $user->email,
+                'expires' => (int) $invite['expires'], 'guidance' => $guidance, 'account' => $user->email,
                 'server' => $product?->server?->name, 'error' => session('public_invite_error'),
             ])->render()),
         ])->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');

@@ -5,6 +5,7 @@
 @endphp
 <div id="paywarr-requests" class="container mt-14">
     <style>{!! $css !!}</style>
+    <script>{!! $submitScript !!}</script>
     <header class="pr-head pr-hero">
         <div>
             <h1>{{ $t('Requests') }}</h1>
