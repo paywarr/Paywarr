@@ -36,6 +36,7 @@ use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
 use Paymenter\Extensions\Servers\Wizarr\DiscordException;
 use Paymenter\Extensions\Servers\Wizarr\OwnClient;
 use Paymenter\Extensions\Servers\Wizarr\PlexAccessClient;
+use Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan;
 use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
 use Paymenter\Extensions\Servers\Wizarr\SeerrException;
 use Paymenter\Extensions\Servers\Wizarr\ShopGate;
@@ -191,6 +192,78 @@ trait Admin
         Log::info('Paywarr: new invitation for service ' . $service->id . ' made in admin' . ($mail ? ' and mailed.' : '.'));
 
         return array_values(array_map(fn ($i) => (string) ($i['url'] ?? ''), $made));
+    }
+
+    /** Return a staged plan only if its saved connection still identifies the intended machine. */
+    public function adminPlexReplacement(int $serverId): array
+    {
+        if ($this->config('media_type') !== 'plex' || !PlexReplacementPlan::staged($serverId)) {
+            return [];
+        }
+        $client = $this->primaryClient();
+        if (!$client instanceof PlexAccessClient) {
+            return [];
+        }
+        $plan = PlexReplacementPlan::target($serverId, (string) $this->config('host'), $client->status()['machine']);
+        if (!$plan) {
+            return [];
+        }
+        $plan['new'] = $client->libraries();
+
+        return $plan;
+    }
+
+    /** Recover one primary Plex grant after explicit review; never modify a remote share here. */
+    public function adminRecoverPlexAccess(Service $service, string $planId, array $libraries): string
+    {
+        $properties = ExtensionHelper::getServiceProperties($service);
+        if ($service->status !== 'active' || !empty($properties[self::PROP_PAUSED]) || !empty($properties[self::PROP_TRIAL_ENDED])) {
+            throw new DisplayException('Only active, unpaused subscriptions are eligible for replacement.');
+        }
+        $serverId = (int) ($service->product->server_id ?? 0);
+        $plan = $this->adminPlexReplacement($serverId);
+        if (!$plan || !hash_equals((string) $plan['id'], $planId)) {
+            throw new DisplayException('The verified replacement changed. Reopen this action.');
+        }
+        $settings = ExtensionHelper::settingsToArray($service->product->settings);
+        $approved = PlexReplacementPlan::approvedProduct((int) $service->product->id, $plan, self::idList($settings['library_ids'] ?? null));
+        if (!$approved) {
+            throw new DisplayException('Review the product libraries for this replacement first.');
+        }
+        $selected = PlexReplacementPlan::reviewSelection($libraries, $plan['new']);
+        $grants = array_values(array_filter($this->grantKeys($properties), fn ($grant) => !$this->isAdditionalGrant($grant)));
+        if (count($grants) !== 1 || !in_array($grants[0], ['', '1'], true)) {
+            throw new DisplayException('Multiple seats or missing primary grant: review this subscription manually.');
+        }
+        $client = $this->primaryClient();
+        if (!$client instanceof PlexAccessClient) {
+            throw new DisplayException('The server is no longer Plex.');
+        }
+
+        return $this->withGrant($grants[0], function () use ($service, $properties, $settings, $selected, $plan, $client) {
+            $view = $this->grantView($properties);
+            $code = (string) ($view[self::PROP_INVITE_CODE] ?? '');
+            if ($client->invitationMachine($code) === $plan['machine']) {
+                $current = $this->findInvitation($properties);
+                if (in_array($current['status'] ?? '', ['pending', 'used'], true)) {
+                    return 'A replacement invitation already exists; use the existing link or review its accepted share.';
+                }
+            }
+            $known = array_column($this->parseUsers((string) ($view[self::PROP_USERS] ?? '')), 'username');
+            $known[] = (string) ($service->user->email ?? '');
+            if ($client->existingReplacementShare($known)) {
+                throw new DisplayException('A matching accepted Plex share already exists. Review and link it instead of creating another.');
+            }
+
+            return DB::transaction(function () use ($service, $settings, $selected) {
+                $this->adminSetLibraries($service, $selected);
+                // Old invitation and access remain untouched in the old machine's store.
+                $this->issueInvitation($service, $settings);
+                $this->forgetCustomerCaches($service);
+
+                return 'Replacement invitation created. Use the existing resend action to email it.';
+            });
+        });
     }
 
     /**
