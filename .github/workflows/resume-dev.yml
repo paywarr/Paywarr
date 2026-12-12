@@ -1,0 +1,53 @@
+name: Resume first verified dev alias
+on:
+  push:
+    branches: [codex/resume-dev-60d7e4f2996c]
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: channel-release
+  cancel-in-progress: false
+jobs:
+  verify-and-tag:
+    if: github.repository == 'paywarr/Paywarr'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      IMAGE: ghcr.io/paywarr/paywarr
+      VERSION: 2.28.0-dev.60d7e4f2996c
+      REV: 60d7e4f2996cfc329f30c73e03244146e261e49b
+      DIGEST: sha256:df592b845db3f8a1904a1395229bf48c4e2150f09b3e61a6d6c270052fc782e7
+    steps:
+      - name: Verify the original tag and publicly pull the validated artifact from run 48935988603
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api repos/paywarr/Paywarr/git/ref/tags/dev-60d7e4f2996c --jq .object.sha)" = "$REV"
+          export DOCKER_CONFIG="$(mktemp -d)"
+          docker pull "$IMAGE@$DIGEST"
+          docker pull "$IMAGE:$VERSION"
+          docker image inspect "$IMAGE:$VERSION" --format '{{json .RepoDigests}}' | jq -e --arg d "$IMAGE@$DIGEST" 'index($d) != null'
+          test "$(docker inspect "$IMAGE@$DIGEST" --format '{{.Architecture}}')" = amd64
+          test "$(docker inspect "$IMAGE@$DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$REV"
+          test "$(docker inspect "$IMAGE@$DIGEST" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
+      - name: Publish only dev if absent and verify anonymous resolution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          echo "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          if out="$(docker manifest inspect "$IMAGE:dev" 2>&1)"; then
+            docker pull "$IMAGE:dev"
+          else
+            grep -Eiq 'manifest unknown|no such manifest' <<<"$out" || { echo "$out"; exit 1; }
+            docker tag "$IMAGE@$DIGEST" "$IMAGE:dev"
+            docker push "$IMAGE:dev" | tee /tmp/dev-push.log
+            grep -F "digest: $DIGEST" /tmp/dev-push.log
+          fi
+          docker logout ghcr.io
+          export DOCKER_CONFIG="$(mktemp -d)"
+          docker pull "$IMAGE:dev" | tee /tmp/dev-pull.log
+          grep -F "Digest: $DIGEST" /tmp/dev-pull.log
