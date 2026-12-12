@@ -717,6 +717,49 @@ test('Plex replacement: additional library selections and approval are isolated 
     same([], $P::approvedProduct(42, $plan, [202]), 'primary server not approved');
 });
 
+test('Plex replacement: recovering an additional grant keeps the primary invitation and retries safely', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $base = $GLOBALS['STUB'];
+    $siloConfig = ['connection_type' => 'silo', 'host' => $base . '/silo', 'api_key' => 'sa_full', 'public_url' => 'https://silo.example.com'];
+    $plexConfig = ['connection_type' => 'plex', 'host' => $base . '/', 'api_key' => 'plex-token', 'public_url' => 'https://app.plex.tv'];
+    $silo = (object) ['id' => 20, 'name' => 'Silo', 'settings' => $siloConfig, 'extension' => 'Wizarr'];
+    $plex = (object) ['id' => 21, 'name' => 'Plex', 'settings' => $plexConfig, 'extension' => 'Wizarr'];
+    TestWizarr::$additionalServers = [$silo, $plex];
+    $settings = siloSettings(['additional_server_ids' => ['21'], 'additional_library_ids' => ['21:202']]);
+    $service = wizarrService(1, $siloConfig);
+    $service->product = (object) ['id' => 42, 'server_id' => 20, 'server' => $silo, 'settings' => $settings];
+    $ext = ext($siloConfig);
+    $ext->createServer($service, $settings, []);
+    $grant = '1000000021';
+    $before = props($service);
+    $oldCode = $before['wizarr_invite_code:' . $grant];
+    $oldPrimary = $before['wizarr_invite_code:1'];
+    stub('/_test/set', ['plex' => ['machine' => 'replacement-machine']]);
+    $new = [['id' => 101, 'name' => 'Movies'], ['id' => 202, 'name' => 'Shows']];
+    $P::stage(21, $base, $base, 'replacement-machine', $new);
+    $plan = $P::staged(21);
+    $P::rememberProduct(42, $plan['id'], [202], [202], 21);
+    $ext = ext($siloConfig);
+    $shares = array_column(state()['plex']['shares'], 'id');
+    $ext->adminRecoverPlexAccess($service, $plan['id'], [], $grant);
+    $after = props($service);
+    ok($after['wizarr_invite_code:' . $grant] !== $oldCode, 'replacement link created');
+    same($oldPrimary, $after['wizarr_invite_code:1'], 'primary link unchanged');
+    same('Invitation created', $ext->adminPlexRecoveryStatus($service, $grant, $plan['id']), 'local status recorded');
+    $ext->adminRecoverPlexAccess($service, $plan['id'], [], $grant);
+    same($after['wizarr_invite_code:' . $grant], props($service)['wizarr_invite_code:' . $grant], 'retry reuses link');
+    same($shares, array_column(state()['plex']['shares'], 'id'), 'old remote shares untouched');
+    $service->status = 'suspended';
+    $blocked = false;
+    try {
+        $ext->adminRecoverPlexAccess($service, $plan['id'], [], $grant);
+    } catch (DisplayException) {
+        $blocked = true;
+    }
+    ok($blocked, 'suspended subscription refused');
+});
+
 test('Plex replacement: only complete unique mappings are suggested and explicit target choices are validated', function () {
     $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
     $plan = ['matched' => [1 => 8, 2 => 9], 'review' => [3 => 'missing']];
