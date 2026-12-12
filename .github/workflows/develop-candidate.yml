@@ -49,10 +49,12 @@ jobs:
       - name: Build local AMD64 candidate
         run: |
           set -euo pipefail
+          paymenter="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
+          base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json paymenter-candidate.json dev)"
           docker buildx build --builder default --load --platform linux/amd64 \
             --file docker/Dockerfile --tag paywarr:develop-candidate \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --build-arg "PAYWARR_VERSION=dev.$GITHUB_SHA" .
+            --build-arg "PAYWARR_VERSION=dev.$GITHUB_SHA" --build-arg "PAYMENTER_BASE=$base" .
 
       - uses: actions/setup-node@v4
         with:
