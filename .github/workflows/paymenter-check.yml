@@ -121,6 +121,7 @@ jobs:
         if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
         env:
           PAYMENTER_VERSION: ${{ steps.which.outputs.version }}
+          PAYMENTER_BASE: ${{ steps.base.outputs.ref }}
         run: |
           set -euo pipefail
           bash tests/run.sh
