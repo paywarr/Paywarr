@@ -135,6 +135,11 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     }
     same([], array_values(array_diff($files, $listed)), 'pages missing from the menu');
     same('Paywarr: Customers', $M::groupOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrCustomers'), 'a group');
+    foreach ($M::GROUPS as $title => [$description]) {
+        same($description, $M::groupDescription($title, 'en'), 'preserve English group description');
+        $da = $M::groupDescription($title, 'da');
+        ok($da !== '' && $da !== $description, 'Danish group description for ' . $title);
+    }
     same('Adgang', $M::menuLabel('Access', 'da'), 'Danish access hub');
     same('Custom', $M::menuLabel('Custom', 'da'), 'unknown labels survive');
     same('Paywarr: Setup and status', $M::groupOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrStatus'), 'another');
@@ -1136,7 +1141,9 @@ test('navigation: child links own their SPA flag and mobile menu controls are tr
     ok(str_contains($nav, ':spa="$child[\'spa\'] ?? true"'), 'honour the child setting even if the parent has none');
     ok(str_contains($nav, 'x-bind:aria-expanded="slideOverOpen"'), 'announce the menu state');
     ok(str_contains($nav, "addNamespace('paywarr-theme', base_path('themes/paywarr/lang'))"), 'Paymenter 1.5.9 needs the translation namespace even outside the home page');
-    foreach (['toggle_menu', 'open_user_menu'] as $label) {
+    ok(str_contains($nav, '@resize.window') && str_contains($nav, 'x-on:livewire:navigating.window'), 'dismiss mobile overlays on desktop or navigation');
+    ok(str_contains($nav, 'max-height:100dvh;overflow-y:auto'), 'scroll account actions on short screens');
+    foreach (['toggle_menu', 'open_user_menu', 'back_to_menu'] as $label) {
         ok(str_contains($nav, "paywarr-theme::home.$label"), 'use translated control label');
         foreach (['en', 'da'] as $locale) {
             $messages = require "$root/lang/$locale/home.php";
