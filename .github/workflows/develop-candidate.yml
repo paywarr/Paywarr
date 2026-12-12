@@ -12,6 +12,9 @@ on:
       - 'docker/upgrade-test.cjs'
       - 'docker/auth-test.sh'
       - 'docker/auth-test.cjs'
+      - 'docker/smoke-test.sh'
+      - 'docker/smoke-test.cjs'
+      - 'extensions/Servers/Paywarr/**'
   workflow_dispatch:
 
 permissions:
