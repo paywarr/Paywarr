@@ -2,9 +2,8 @@ name: Docker
 
 # The public image ghcr.io/lolles1911/paywarr: Paymenter with Paywarr and
 # Paywarr Stats, both from this repository (docker/Dockerfile). Built on a
-# release, and once a day when a Paymenter that the weekly check
-# (paymenter-check.yml) passed is newer. Also once a week for the newest
-# security fixes (SECURITY_REFRESH). Run it by hand to build again.
+# release and on a daily check for security refreshes. The release tag pins
+# its Paymenter version; daily candidate tests cannot upgrade stable.
 # Every image is scanned (Trivy) and not published with a critical,
 # fixable vulnerability.
 on:
@@ -51,8 +50,18 @@ jobs:
           stats="$(sed -n "s/^ *version: '\([0-9.]*\)',$/v\1/p" <<<"$stats_file" | head -1)"
           bundled=true
           if [ -z "$stats" ]; then stats="$(newest Paywarr-stats)"; bundled=false; fi
-          # The newest Paymenter the weekly check passed (and that is not marked broken).
-          paymenter="v$(jq -r '.broken as $b | [.tested[] | select(. as $v | $b | index($v) | not)] | sort_by(split(".") | map(tonumber)) | last' paymenter-compat.json)"
+          # Stable uses the release's exact pin, not a global newest-tested version.
+          [[ "$paywarr" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/docker/Dockerfile?ref=$paywarr" > release.Dockerfile
+          paymenter="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' release.Dockerfile)"
+          # A new upstream needs evidence committed in this release, not develop.
+          if [[ "$paymenter" != v1.5.9 ]]; then
+            gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/paymenter-candidate.json?ref=$paywarr" > release-candidate.json
+          fi
+          base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json release-candidate.json stable)"
+          if [[ "$paymenter" != v1.5.9 ]]; then
+            grep -Fxq 'FROM ${PAYMENTER_BASE}' release.Dockerfile || { echo 'Release does not support immutable upstream reference.' >&2; exit 1; }
+          fi
           for v in "$paywarr" "$stats" "$paymenter"; do
             [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $v" >&2; exit 1; }
           done
@@ -62,7 +71,7 @@ jobs:
             echo "key=too-old" >> "$GITHUB_OUTPUT"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
           week="$(date -u +%G-W%V)"
-          { echo "paywarr=$paywarr"; echo "stats=$stats"; echo "paymenter=$paymenter"; echo "week=$week"; echo "bundled=$bundled"; echo "key=image-$paywarr-$stats-$paymenter-$week"; echo "skip=false"; } >> "$GITHUB_OUTPUT"
+          { echo "paywarr=$paywarr"; echo "stats=$stats"; echo "paymenter=$paymenter"; echo "base=$base"; echo "week=$week"; echo "bundled=$bundled"; echo "key=image-$paywarr-$stats-$paymenter-$week"; echo "skip=false"; } >> "$GITHUB_OUTPUT"
           echo "Paywarr $paywarr · Paywarr Stats $stats · Paymenter $paymenter" >> "$GITHUB_STEP_SUMMARY"
 
       # Once a day: only when one of them changed since the last image.
@@ -97,6 +106,7 @@ jobs:
           load: true
           build-args: |
             PAYMENTER_VERSION=${{ steps.parts.outputs.paymenter }}
+            PAYMENTER_BASE=${{ steps.parts.outputs.base }}
             PAYWARR_VERSION=${{ steps.parts.outputs.paywarr }}
             STATS_VERSION=${{ steps.parts.outputs.stats }}
             SECURITY_REFRESH=${{ steps.parts.outputs.week }}
@@ -133,8 +143,13 @@ jobs:
             bash src/docker/auth-test.sh paywarr:release-candidate sqlite
             bash src/docker/auth-test.sh paywarr:release-candidate mariadb
           fi
-          docker pull ghcr.io/lolles1911/paywarr:latest
-          bash docker/upgrade-test.sh ghcr.io/lolles1911/paywarr:latest paywarr:release-candidate
+          source tools/ci-pull-image.sh
+          ci_pull_image ghcr.io/lolles1911/paywarr:latest
+          baseline="$(docker image inspect ghcr.io/lolles1911/paywarr:latest --format '{{index .RepoDigests 0}}')"
+          test -n "$baseline"
+          ci_pull_image mariadb:11.4
+          bash docker/upgrade-test.sh "$baseline" paywarr:release-candidate sqlite
+          bash docker/upgrade-test.sh "$baseline" paywarr:release-candidate mariadb
 
       - uses: docker/login-action@v3
         if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
