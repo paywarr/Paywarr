@@ -126,8 +126,11 @@ trait CustomerLifecycle
      */
     public function afterRefund($transaction, ?callable $suspend = null): array
     {
-        if (!is_object($transaction) || !method_exists($transaction, 'wasChanged')
-            || !$transaction->wasChanged('refunded_amount') || !$this->isSuccessfulRefund($transaction)) {
+        if (!is_object($transaction) || !method_exists($transaction, 'wasChanged') || !$transaction->wasChanged('refunded_amount')) {
+            return [];
+        }
+        $status = $transaction->status instanceof \BackedEnum ? $transaction->status->value : $transaction->status;
+        if ($status !== 'succeeded' || !is_numeric($transaction->refunded_amount) || (float) $transaction->refunded_amount <= 0) {
             return [];
         }
         $invoice = $transaction->invoice;
@@ -150,14 +153,6 @@ trait CustomerLifecycle
         }
 
         return $suspended;
-    }
-
-    private function isSuccessfulRefund($transaction): bool
-    {
-        $status = $transaction->status instanceof \BackedEnum ? $transaction->status->value : $transaction->status;
-        $amount = $transaction->refunded_amount ?? 0;
-
-        return $status === 'succeeded' && is_numeric($amount) && (float) $amount > 0;
     }
 
     /** An older invoice must never revoke a later paid renewal of this service. */
