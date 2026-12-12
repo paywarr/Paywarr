@@ -191,6 +191,7 @@ final class PlexMigration
                 $messages = DB::transaction(function () use ($service, $ready, $serverId, $plan, $overrides) {
                     $locked = Service::query()->with(['product.server.settings', 'product.settings', 'properties', 'user'])
                         ->lockForUpdate()->findOrFail($service->id);
+                    self::livePlan($serverId, $plan);
                     $ext = (new Wizarr([]))->forService($locked);
                     $scopes = $ready[(int) $locked->product->id] ?? [];
                     $messages = [];
