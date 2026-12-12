@@ -109,6 +109,7 @@ class PaywarrCustomers extends Page implements HasTable
     {
         return [
             \Paymenter\Extensions\Servers\Wizarr\Admin\PlexMigrationAction::make(),
+            \Paymenter\Extensions\Servers\Wizarr\Admin\PlexMigrationAction::prepare(),
             Action::make('back')->label('All customers')->icon('ri-arrow-left-line')->color('gray')
                 ->visible(fn () => $this->customer !== null)->url(fn () => static::getUrl()),
             \Paymenter\Extensions\Servers\Wizarr\Admin\Csv::action('paywarr-customers', fn () => self::csvRows())->visible(fn () => $this->customer === null),
