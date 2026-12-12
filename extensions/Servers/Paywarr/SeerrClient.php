@@ -71,7 +71,12 @@ class SeerrClient
 
     public function permissions(int $id): int
     {
-        return (int) ($this->call('get', '/user/' . $id . '/settings/permissions')['permissions'] ?? 0);
+        $permissions = $this->call('get', '/user/' . $id . '/settings/permissions')['permissions'] ?? null;
+        if (!is_int($permissions) && !(is_string($permissions) && ctype_digit($permissions))) {
+            throw new SeerrException('Seerr did not return valid permissions.');
+        }
+
+        return (int) $permissions;
     }
 
     public function setPermissions(int $id, int $permissions): void
@@ -439,7 +444,7 @@ class SeerrClient
     {
         $url = rtrim($this->baseUrl, '/') . '/api/v1' . $path;
         try {
-            $request = Http::withHeaders(['X-Api-Key' => $this->apiKey, 'Accept' => 'application/json'] + ($asUser !== null ? ['X-API-User' => (string) $asUser] : []))->timeout($this->timeout);
+            $request = Http::withHeaders(['X-Api-Key' => $this->apiKey, 'Accept' => 'application/json'] + ($asUser !== null ? ['X-API-User' => (string) $asUser] : []))->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withOptions(['allow_redirects' => false]);
             $response = match ($method) {
                 'get' => $request->get($url),
                 'post' => $request->post($url, $data ?? []),
@@ -453,6 +458,10 @@ class SeerrClient
         $body = $response->json();
 
         if ($status >= 200 && $status < 300) {
+            if ($method === 'get' && !is_array($body)) {
+                throw new SeerrException('Seerr did not return JSON.', $status);
+            }
+
             return is_array($body) ? $body : [];
         }
         if ($status === 404 && $notFound) {

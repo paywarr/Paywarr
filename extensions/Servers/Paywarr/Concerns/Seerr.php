@@ -420,6 +420,32 @@ trait Seerr
             return;
         }
 
+        // A saved restore value can precede a failed write. Check the actual
+        // permissions on each suspended pass instead of a separate existence read.
+        if ($managed && $state === 'suspended' && ($pinned === '' || $pinned === $instance)
+            && in_array($instance, $this->seerrInstances(), true)) {
+            $seerr = $this->seerr($instance);
+            try {
+                $current = $seerr->permissions($managed);
+            } catch (SeerrException $e) {
+                if ($e->status !== 404 || $seerr->userExists($managed)) {
+                    throw $e;
+                }
+                $this->forgetSeerrAccount($service, $scope);
+
+                return;
+            }
+            if ($current !== 0) {
+                $saved = $properties[self::PROP_SEERR_SAVED_PERMISSIONS] ?? null;
+                if ($saved === null || $saved === '') {
+                    $this->setRequestAccountProperty($service, $scope, self::PROP_SEERR_SAVED_PERMISSIONS, 'Seerr permissions before suspension', (string) $current);
+                }
+                $seerr->setPermissions($managed, 0);
+            }
+
+            return;
+        }
+
         // That Seerr was removed from the settings, or the account in Seerr by hand.
         if ($managed && (!in_array($instance, $this->seerrInstances(), true) || !$this->seerr($instance)->userExists($managed))) {
             $managed = 0;
@@ -468,13 +494,7 @@ trait Seerr
         $seerr = $this->seerr($instance);
 
         $saved = $properties[self::PROP_SEERR_SAVED_PERMISSIONS] ?? null;
-        if ($state === 'suspended' && ($saved === null || $saved === '')) {
-            $current = $seerr->permissions($managed);
-            if ($current !== 0) {
-                $this->setRequestAccountProperty($service, $scope, self::PROP_SEERR_SAVED_PERMISSIONS, 'Seerr permissions before suspension', (string) $current);
-                $seerr->setPermissions($managed, 0);
-            }
-        } elseif ($state === 'active' && $saved !== null && $saved !== '') {
+        if ($state === 'active' && $saved !== null && $saved !== '') {
             $seerr->setPermissions($managed, (int) $saved);
             $this->setRequestAccountProperty($service, $scope, self::PROP_SEERR_SAVED_PERMISSIONS, '', null);
         }
@@ -595,7 +615,9 @@ trait Seerr
     {
         $url = trim((string) $this->config($this->seerrPrefix($n) . 'url'));
 
-        return Cache::remember('wizarr:seerr-media-type:' . md5($url), 3600, fn () => $this->seerr($n)->mediaServerType());
+        $key = trim((string) $this->config($this->seerrPrefix($n) . 'api_key'));
+
+        return Cache::remember('wizarr:seerr-media-type:' . hash('sha256', $url . "\0" . $key), 3600, fn () => $this->seerr($n)->mediaServerType());
     }
 
     /** Seerr must never break a payment: log it and let the hourly run try again. */

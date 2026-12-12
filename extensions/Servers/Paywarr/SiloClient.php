@@ -531,15 +531,26 @@ class SiloClient implements MediaAccessClient
     private function pages(string $path): array
     {
         $items = [];
+        $seen = [];
         $cursor = null;
         do {
             $query = ['limit' => self::PAGE] + ($cursor !== null ? ['cursor' => $cursor] : []);
             $page = $this->request('get', $path . '?' . http_build_query($query));
-            foreach ($page['items'] ?? [] as $item) {
+            if (!is_array($page['items'] ?? null) || !is_bool($page['page']['has_more'] ?? null)) {
+                throw new WizarrException('Invalid Silo collection page.');
+            }
+            foreach ($page['items'] as $item) {
                 $items[] = $item;
             }
-            $cursor = !empty($page['page']['has_more']) ? ($page['page']['next_cursor'] ?? null) : null;
-        } while ($cursor !== null && count($items) < 100000);
+            if (!$page['page']['has_more']) {
+                break;
+            }
+            $cursor = $page['page']['next_cursor'] ?? null;
+            if (!is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 499 || count($items) >= 100000) {
+                throw new WizarrException('Could not complete Silo pagination.');
+            }
+            $seen[$cursor] = true;
+        } while (true);
 
         return $items;
     }
@@ -557,7 +568,7 @@ class SiloClient implements MediaAccessClient
                 $pending = Http::withHeaders($headers + [
                     'Authorization' => 'Bearer ' . $this->apiKey,
                     'Accept' => 'application/json',
-                ])->timeout($this->timeout);
+                ])->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withOptions(['allow_redirects' => false]);
 
                 $response = match ($method) {
                     'get' => $pending->get($url),
@@ -594,7 +605,7 @@ class SiloClient implements MediaAccessClient
         if ($status === 403) {
             throw new WizarrException('Silo refused ' . strtoupper($method) . ' ' . $path . ' (403). The API key must belong to an admin account and have full access, not only the admin:users scope.', 403);
         }
-        if ($status >= 400) {
+        if ($status >= 300) {
             // Problem Details: title, detail, code.
             $detail = is_array($body) ? ($body['detail'] ?? $body['title'] ?? $body['message'] ?? null) : null;
             $detail = is_string($detail) && $detail !== '' ? $detail : substr((string) $response->body(), 0, 300);
