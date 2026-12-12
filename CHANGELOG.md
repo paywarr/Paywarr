@@ -9,7 +9,7 @@ What changed in each version of Paywarr. The official public version series star
 ### Highlights
 
 - Improved admin and customer navigation, mobile layouts, translations, and server/extension overviews.
-- Existing Plex server reconnect and reviewed replacement recovery: keep server records, review new library mappings, and recover eligible subscriptions individually or in selected batches.
+- Plex Migration Engine: retain the logical server, detect a changed physical Plex identity when prior inventory is known, preview and confirm product library mappings and eligible customer recovery in one operation. Manual preparation supports previously edited connections; ambiguous mappings, extra seats and existing accepted shares remain for review.
 - Native Silo live playback alongside Tracearr historical data, improved provider identity and scoped Stats caching, bounded provider requests and resilient synchronization.
 - Safer subscription lifecycle: stale/cancelled access jobs, refund ordering and ownership, failed provider writes, request accounting and retry safeguards.
 - Separate Dev/Beta publication gates, fresh installation, authentication, populated SQLite/MariaDB upgrade and rollback tests, and critical fixable vulnerability checks.
