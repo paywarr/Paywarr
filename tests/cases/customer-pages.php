@@ -1208,3 +1208,18 @@ test('switching: a failed finalization retains the move for a later retry', func
     same([1], ext()->finishSwitches([$service], $now + 8 * 86400 + 60), 'recovers next run');
     same(['4'], ext()->grantKeys($service->propertyArray()), 'target grant only');
 });
+
+
+test('updates: Docker version metadata identifies prerelease channel without treating main as its update feed', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    same('2.28.0-dev.60d7e4f2996c', $W::installedImageVersion("paywarr=2.28.0-dev.60d7e4f2996c\nstats=v1.2.3\n", '2.28.0'), 'published dev identity');
+    same('3.0.0-beta.1', $W::installedImageVersion("paywarr=3.0.0-beta.1\n", '2.28.0'), 'beta image identity');
+    same('2.28.0', $W::installedImageVersion("paywarr=v2.28.0\n", '2.28.0'), 'legacy stable');
+    same('2.28.0', $W::installedImageVersion("paywarr=main\n", '2.28.0'), 'unversioned legacy image falls back');
+    same('dev', $W::installedImageVersion("paywarr=dev\n", '2.28.0'), 'unversioned developer build is not stable');
+    same('dev', $W::updateChannel('dev.' . str_repeat('a', 40)), 'local CI candidate');
+    same('dev', $W::updateChannel('2.28.0-dev.60d7e4f2996c'), 'published dev');
+    same('beta', $W::updateChannel('3.0.0-beta.1'), 'beta');
+    same('stable', $W::updateChannel('2.28.0'), 'stable');
+    same([], $W::newerSections("## 3.0.0\n- stable\n", '2.28.0-dev.60d7e4f2996c'), 'dev does not advertise stable updates');
+});
