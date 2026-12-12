@@ -135,6 +135,25 @@ final class PlexReplacementPlan
         }
     }
 
+    /** Explicit fallback when the administrator already saved the new connection. */
+    public static function prepareSaved(int $serverId, string $host, string $machine, array $libraries, array $old): bool
+    {
+        if ($serverId <= 0 || $machine === '' || $libraries === []) {
+            return false;
+        }
+        $host = self::host($host);
+        $previous = self::staged($serverId);
+        if (($previous['host'] ?? null) === $host && ($previous['machine'] ?? null) === $machine) {
+            return true;
+        }
+        if (($old['machine'] ?? null) === $machine) {
+            return false;
+        }
+        self::stageFromInventory($serverId, $host, $machine, $libraries, $previous ? [] : $old);
+
+        return true;
+    }
+
     private static function stageFromInventory(int $serverId, string $host, string $machine, array $libraries, array $old): void
     {
         Wizarr::storePut('plex-replacement:' . $serverId, [
