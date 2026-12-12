@@ -11,25 +11,60 @@ const check = (cond, what) => { console.log((cond ? '  ok    ' : '  FAIL  ') + w
   const browser = await chromium.launch();
   const out = process.argv[2];
 
-  // Mobile server list: the actual admin CSS with a minimal Filament-shaped fixture.
-  // This checks layout geometry, not upstream Livewire or real server permissions.
+  // Mobile server list: emulate the real Filament wrappers (not just a bare button).
   for (const width of [320, 375, 390, 430]) {
     const page = await browser.newPage({ viewport: { width, height: 800 } });
-    await page.setContent('<html class="dark"><body><div class="fi-ta-ctn"><table class="fi-ta-table"><thead><tr><th><input type="checkbox" aria-label="Select all"></th><th><button>Name</button></th><th>Setup</th><th></th></tr></thead><tbody><tr class="fi-ta-row wa-catalog-row wa-server-row"><td class="fi-ta-cell"><input type="checkbox" aria-label="Select server"></td><td class="fi-ta-cell fi-ta-cell-name"><div class="fi-ta-text"><b>Jellyfin</b><div>Jellyfin · #2</div></div></td><td class="fi-ta-cell fi-ta-cell-setup"><div class="fi-ta-text">Not tested</div></td><td class="fi-ta-cell"><button>Edit</button></td></tr></tbody></table></div></body></html>');
-    await page.addStyleTag({ path: require('path').join(__dirname, '../../public/paywarr-admin/admin.css') });
-    const row = page.locator('.wa-server-row');
-    const name = await row.locator('.fi-ta-cell-name').boundingBox();
-    const status = await row.locator('.fi-ta-cell-setup').boundingBox();
-    const edit = await row.getByRole('button', {name:'Edit'}).boundingBox();
-    const box = await row.boundingBox();
-    console.log('Server geometry', width, JSON.stringify({name, status, edit, box}));
-    check(name && status && edit && box && Math.abs(name.x - status.x) <= 2 &&
-      Math.abs((edit.y + edit.height / 2) - (name.y + name.height / 2)) <= 2 && edit.y + edit.height <= status.y + 2 && edit.x >= name.x + name.width - 2 &&
-      box.height <= 120 && box.x + box.width <= width + 1,
-      'server name/status aligned, edit reachable and compact at ' + width + 'px');
-    check(await page.getByRole('checkbox', {name:'Select all'}).isVisible() &&
-      await page.getByRole('checkbox', {name:'Select server'}).isVisible() &&
-      await page.getByRole('button', {name:'Name'}).isVisible(), 'mobile selection and sorting retained at ' + width + 'px');
+    for (const dark of [true, false]) {
+      await page.setContent(`<html class="${dark ? 'dark' : ''}"><head><style>
+        body{margin:12px;font:14px system-ui} .fi-ta-table{width:100%;border-collapse:collapse}
+        .fi-ta-header-row{background:#202a3c} .fi-ta-header-cell{background:#101827;padding:8px}
+        .fi-ta-header-toolbar{display:flex;justify-content:flex-end}
+        .fi-ta-header-toolbar>div{display:flex;width:70%}
+        .fi-ta-search-field{width:100%}.fi-input-wrp{width:100%}
+        .fi-ta-actions{display:flex;flex-wrap:wrap;justify-content:flex-end}
+        .fi-link{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:64px}
+        .fi-link svg{width:16px;height:16px}.fi-link-label{white-space:nowrap}
+      </style></head><body><div class="fi-ta-ctn">
+      <div class="fi-ta-header-toolbar"><div><div class="fi-ta-search-field"><input class="fi-input-wrp" aria-label="Search servers"></div></div></div>
+      <table class="fi-ta-table"><thead><tr class="fi-ta-header-row"><th class="fi-ta-header-cell"><input type="checkbox" aria-label="Select all"></th><th class="fi-ta-header-cell"><button>Name</button></th><th class="fi-ta-header-cell">Setup</th><th class="fi-ta-header-cell"></th></tr></thead>
+      <tbody><tr class="fi-ta-row wa-catalog-row wa-server-row">
+      <td class="fi-ta-cell"><input type="checkbox" aria-label="Select server"></td>
+      <td class="fi-ta-cell fi-ta-cell-name"><div class="fi-ta-text"><b>Jellyfin</b><div>Jellyfin · #2</div></div></td>
+      <td class="fi-ta-cell fi-ta-cell-setup"><div class="fi-ta-text">Not tested</div></td>
+      <td class="fi-ta-cell"><div class="fi-ta-actions"><a class="fi-link" href="#edit"><svg aria-hidden="true" viewBox="0 0 16 16"><path d="M1 1L15 15"/></svg><span class="fi-link-label">Rediger</span></a></div></td>
+      </tr><tr class="fi-ta-row wa-catalog-row wa-server-row"><td class="fi-ta-cell fi-ta-cell-name"><b>Read-only server</b></td><td class="fi-ta-cell fi-ta-cell-setup">Not tested</td></tr></tbody></table></div></body></html>`);
+      await page.addStyleTag({ path: require('path').join(__dirname, '../../public/paywarr-admin/admin.css') });
+      const row = page.locator('.wa-server-row').first();
+      const name = await row.locator('.fi-ta-cell-name').boundingBox();
+      const status = await row.locator('.fi-ta-cell-setup').boundingBox();
+      const edit = await row.getByRole('link', {name:'Rediger'}).boundingBox();
+      const icon = await row.locator('.fi-link svg').boundingBox();
+      const label = await row.locator('.fi-link-label').boundingBox();
+      const box = await row.boundingBox();
+      const toolbar = await page.locator('.fi-ta-header-toolbar').boundingBox();
+      const search = await page.getByRole('textbox', {name:'Search servers'}).boundingBox();
+      const readOnly = page.locator('.wa-server-row').last();
+      const readOnlyName = await readOnly.locator('.fi-ta-cell-name').boundingBox();
+      const readOnlyStatus = await readOnly.locator('.fi-ta-cell-setup').boundingBox();
+      const context = width + 'px ' + (dark ? 'dark' : 'light');
+      check(name && status && edit && box && Math.abs(name.x - status.x) <= 2 &&
+        Math.abs((edit.y + edit.height / 2) - (name.y + name.height / 2)) <= 2 &&
+        edit.x >= name.x + name.width - 2 && edit.height >= 44 &&
+        box.height <= 120 && box.x + box.width <= width + 1,
+        'server name/status aligned, edit reachable and compact at ' + context);
+      check(icon && label && Math.abs(icon.y + icon.height/2 - label.y - label.height/2) <= 2 &&
+        icon.x + icon.width <= label.x + 1, 'edit icon and text stay on one line at ' + context);
+      check(search && toolbar && search.width >= toolbar.width - 40 &&
+        search.x >= toolbar.x && search.x + search.width <= toolbar.x + toolbar.width + 2,
+        'search fills toolbar without overflow at ' + context);
+      check(await page.locator('thead th').evaluateAll(cells => cells.every(cell => getComputedStyle(cell).backgroundColor === 'rgba(0, 0, 0, 0)')),
+        'header has one continuous background at ' + context);
+      check(readOnlyName && readOnlyStatus && Math.abs(readOnlyName.x - readOnlyStatus.x) <= 2 && readOnlyStatus.y >= readOnlyName.y,
+        'no-action record keeps status aligned at ' + context);
+      check(await page.getByRole('checkbox', {name:'Select all'}).isVisible() &&
+        await page.getByRole('checkbox', {name:'Select server'}).isVisible() &&
+        await page.getByRole('button', {name:'Name'}).isVisible(), 'mobile selection and sorting retained at ' + context);
+    }
     await page.close();
   }
 
