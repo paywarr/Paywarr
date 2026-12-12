@@ -547,7 +547,11 @@ test('outage: a source that is down shows its last numbers and says from when, t
     $kept = array_values(array_filter(\Illuminate\Support\Facades\Cache::$ttl, fn ($ttl, $key) => str_starts_with($key, 'paywarr-stats:last:'), ARRAY_FILTER_USE_BOTH));
     same([30 * 86400, 30 * 86400], $kept, 'each source\'s answer kept 30 days');
 
-    $down = siloStats(['tracearr_url' => 'http://127.0.0.1:1'])->statsFor($accounts);
+    $moved = siloStats(['tracearr_url' => 'http://127.0.0.1:1'])->statsFor($accounts);
+    same(null, $moved['missing'][0]['at'], 'a new endpoint cannot inherit old viewing data');
+    stub('/_test/set', ['key' => 'temporarily-offline']);
+    $down = siloStats()->statsFor($accounts);
+    stub('/_test/set', ['key' => 'trr_pub_test']);
     same('ok', $down['state'], 'still a page');
     same(['Tracearr'], array_column($down['missing'], 'source'), 'Tracearr is the one missing');
     ok(abs($down['missing'][0]['at'] - time()) < 60, 'with when its numbers are from');
@@ -587,7 +591,8 @@ test('outage: numbers with a source missing are kept 1 minute, so the page recov
     $forUser = fn (PaywarrStats $stats) => (new ReflectionMethod(PaywarrStats::class, 'statsForUser'))->invoke($stats, (object) ['id' => 1]);
     $forUser(stats());
     \Illuminate\Support\Facades\Cache::forget('paywarr-stats:v4:1');
-    $down = $forUser(stats(['tracearr_url' => 'http://127.0.0.1:1']));
+    stub('/_test/set', ['key' => 'temporarily-offline']);
+    $down = $forUser(stats());
     same(['ok', ['Tracearr'], 60], [$down['state'], array_column($down['missing'], 'source'), \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:v4:1']], 'kept 1 minute');
 });
 
@@ -823,6 +828,11 @@ test('stats: real numbers are kept 10 minutes, "nothing yet" only 1, so a first 
     stub('/_test/clear-requests');
     $forUser(1);
     same([], state()['requests'], 'a kept answer asks Tracearr nothing');
+    $history = fn () => (new ReflectionMethod(PaywarrStats::class, 'historyForUser'))->invoke(stats(), (object) ['id' => 1]);
+    ok(count($history()['plays']) > 0, 'history warmed');
+    \App\Models\Service::$rows = [];
+    same('no_access', $forUser(1)['state'], 'revoked grant invalidates stats and poster lookup');
+    same([], $history()['plays'], 'revoked grant invalidates history');
 });
 
 test('stats: genres without plays are left out', function () {

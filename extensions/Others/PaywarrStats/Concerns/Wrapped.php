@@ -38,7 +38,7 @@ trait Wrapped
         if (!$accounts) {
             return $this->summarizeYear([], $year);
         }
-        $key = 'paywarr-stats:year:' . $year . ':' . md5(json_encode($accounts));
+        $key = 'paywarr-stats:year:' . $year . ':' . $this->viewingScope($accounts);
 
         $cached = Cache::get($key);
         if (is_array($cached)) {

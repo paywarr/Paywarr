@@ -801,30 +801,37 @@ class PaywarrStats extends Extension
         return $list;
     }
 
+    /** Re-read local grants before serving any personal cache, including posters. */
+    private function currentMediaAccounts($user): array
+    {
+        return $this->mediaAccounts(array_map(fn ($service) => $this->propertiesOf($service), $this->servicesOf($user)));
+    }
+
+    /** Partition even last-known data when an endpoint or credential changes. */
+    private function viewingScope(array $accounts): string
+    {
+        $watch = $this->watchKind();
+        $provider = $watch === 'tautulli' ? self::paywarrTracearr() : [];
+
+        return hash('sha256', serialize([
+            $accounts, $watch, $provider['tautulli_url'] ?? null, $provider['tautulli_api_key'] ?? null,
+            $this->config('tracearr_url'), $this->config('tracearr_api_key'),
+            $this->config('silo_url'), $this->config('silo_api_key'), $this->config('silo_live_server'),
+        ]));
+    }
+
     private function statsForUser($user): array
     {
-        // The version: entries stored by an older version have another shape.
+        $accounts = $this->currentMediaAccounts($user);
+        $scope = $this->viewingScope($accounts);
         $key = 'paywarr-stats:v4:' . $user->id;
         $cached = Cache::get($key);
-        if (is_array($cached)) {
-            return $cached;
+        if (is_array($cached) && ($cached['scope'] ?? null) === $scope) {
+            return $cached['data'];
         }
-        $stats = (function () use ($user) {
-            $services = Service::where('user_id', $user->id)
-                ->whereIn('status', ['active', 'suspended'])
-                ->with(['properties', 'product.server'])
-                ->get();
-            $lists = [];
-            foreach ($services as $service) {
-                if ($service->product?->server?->extension === 'Wizarr') {
-                    $lists[] = $service->properties->pluck('value', 'key')->all();
-                }
-            }
-
-            return $this->statsFor($this->mediaAccounts($lists));
-        })();
+        $stats = $this->statsFor($accounts);
         // "Nothing yet" is asked again sooner, so a first play shows up soon; and a source that was down.
-        Cache::put($key, $stats, ($stats['state'] ?? '') === 'ok' && empty($stats['missing']) ? self::CACHE_SECONDS : self::EMPTY_CACHE_SECONDS);
+        Cache::put($key, ['scope' => $scope, 'data' => $stats], ($stats['state'] ?? '') === 'ok' && empty($stats['missing']) ? self::CACHE_SECONDS : self::EMPTY_CACHE_SECONDS);
 
         return $stats;
     }
@@ -1010,7 +1017,7 @@ class PaywarrStats extends Extension
         $missing = [];
         $failure = null;
         $read = function (string $source, callable $fetch) use (&$parts, &$missing, &$failure, $accounts): void {
-            $key = 'paywarr-stats:last:' . strtolower($source) . ':' . sha1((string) json_encode($accounts));
+            $key = 'paywarr-stats:last:' . strtolower($source) . ':' . $this->viewingScope($accounts);
             try {
                 $part = $fetch();
             } catch (Throwable $e) {
@@ -2280,7 +2287,7 @@ class PaywarrStats extends Extension
             return false;
         }
         try {
-            return (bool) \Illuminate\Support\Facades\Cache::remember('paywarr-stats:tracearr-silo', 3600, function () {
+            return (bool) \Illuminate\Support\Facades\Cache::remember('paywarr-stats:tracearr-silo:' . $this->viewingScope([]), 3600, function () {
                 foreach ($this->client()->servers() as $server) {
                     if (strtolower((string) ($server['server_type'] ?? $server['type'] ?? '')) === 'silo') {
                         return 1;
