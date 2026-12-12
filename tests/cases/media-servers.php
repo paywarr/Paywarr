@@ -1411,3 +1411,16 @@ test('Plex migration: a subsequent physical replacement never guesses mixed-gene
     $P::observe(7, 'http://third.example.test', 'machine-3', [['id' => 3, 'name' => 'Movies']]);
     same([], $P::staged(7)['old'], 'second replacement requires explicit review rather than assuming old selections were migrated');
 });
+
+
+test('Plex migration: explicit preparation works without old inventory and does not reset a reviewed plan', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $new = [['id' => 202, 'name' => 'Movies']];
+    same(false, $P::prepareSaved(7, 'http://new.example.test', 'machine-2', $new, ['machine' => 'machine-2', 'libraries' => $new]), 'known same machine is only reconnect');
+    same(true, $P::prepareSaved(7, 'http://new.example.test', 'machine-2', $new, []), 'administrator may stage a manually saved replacement');
+    $plan = $P::staged(7);
+    same([], $plan['mapping']['matched'], 'no old inventory means no automatic matches');
+    same(true, $P::prepareSaved(7, 'http://new.example.test', 'machine-2', $new, []), 'repeat preparation is safe');
+    same($plan['id'], $P::staged(7)['id'], 'reviewed plan remains intact');
+});
