@@ -371,6 +371,16 @@ namespace App\Models {
         {
             return new class
             {
+                private bool $paywarrOnly = false;
+
+                public function whereHas(string $relation, ?\Closure $callback = null): static
+                {
+                    if ($relation === 'product.server') {
+                        $this->paywarrOnly = true;
+                    }
+                    return $this;
+                }
+
                 public function with($relations): static
                 {
                     return $this;
@@ -378,7 +388,9 @@ namespace App\Models {
 
                 public function get(): array
                 {
-                    return Service::$all;
+                    return $this->paywarrOnly
+                        ? array_values(array_filter(Service::$all, fn ($service) => $service->product?->server?->extension === 'Wizarr'))
+                        : Service::$all;
                 }
             };
         }
