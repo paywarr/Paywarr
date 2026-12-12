@@ -1349,3 +1349,28 @@ test('Plex migration: ordinary address change on the same machine is not a repla
     $P::stage(7, 'http://old.example.test', 'http://new.example.test', 'machine-1', $old);
     same([], $P::staged(7), 'same machine has no replacement plan even if address changes');
 });
+
+
+test('Plex migration: logical server observation detects manual address and machine changes without losing old names', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $old = [['id' => 101, 'name' => 'Movies']];
+    $new = [['id' => 202, 'name' => 'Movies']];
+    $P::observe(7, 'http://old.example.test', 'machine-1', $old);
+    same([], $P::staged(7), 'initial observation is not a migration');
+    $P::observe(7, 'http://different-address.example.test', 'machine-1', $old);
+    same([], $P::staged(7), 'same machine is a reconnect');
+    $P::observe(7, 'http://new.example.test', 'machine-2', $new);
+    $plan = $P::staged(7);
+    same([101 => 202], $plan['mapping']['matched'], 'old inventory kept across manual host change');
+    $P::observe(7, 'http://new.example.test', 'machine-2', $new);
+    same($plan['id'], $P::staged(7)['id'], 'repeat observation does not reset approval');
+    same([], $P::staged(8), 'another logical server is unaffected');
+});
+
+test('Plex migration: missing prior inventory is not fabricated from the replacement', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P::observe(7, 'http://new.example.test', 'machine-2', [['id' => 202, 'name' => 'Movies']]);
+    same([], $P::staged(7), 'first observation cannot know the old server');
+});
