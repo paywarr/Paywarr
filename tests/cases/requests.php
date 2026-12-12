@@ -816,16 +816,16 @@ test('extra requests as a gift (Christmas calendar): added for the days given; n
     [$service, $account] = siloWithRequests('10/30', 1);
     $service->status = 'active';
     $now = time();
-    same(1, silo()->giftExtraRequests(7, 3, 5, [$service], $now)?->id, 'to the package');
+    same(1, silo()->giftExtraRequests(1, 3, 5, [$service], $now)?->id, 'to the package');
     same(13, siloLimit($account)[2], '10 + 3 in Silo');
     $list = json_decode($service->propertyArray()['extra_requests'], true);
     same([3, $now + 5 * 86400], [$list[0]['n'], $list[0]['until']], 'for 5 days');
-    silo()->giftExtraRequests(7, 2, 5, [$service], $now);
+    silo()->giftExtraRequests(1, 2, 5, [$service], $now);
     same(15, siloLimit($account)[2], 'a second gift adds up');
     [$unlimited] = siloWithRequests('unlimited', 2);
     $unlimited->status = 'active';
-    same(null, silo()->giftExtraRequests(7, 3, 5, [$unlimited]), 'unlimited: nothing to add to');
-    same(null, silo()->giftExtraRequests(7, 0, 5, [$service]), 'zero: nothing');
+    same(null, silo()->giftExtraRequests(1, 3, 5, [$unlimited]), 'unlimited: nothing to add to');
+    same(null, silo()->giftExtraRequests(1, 0, 5, [$service]), 'zero: nothing');
 });
 test('extra requests: only on top of a package with a limit, refused at checkout otherwise', function () {
     [$unlimited] = siloWithRequests('unlimited', 1);
@@ -849,4 +849,24 @@ test('requests: distinguish repeated library labels without combining pending gr
     same(['Media #21', 'Media #22'], array_column($sources, 'label'), 'different destination labels');
     same(['21', '22'], array_column($sources, 'key'), 'same routing keys');
     same(['Media'], array_column(ext()->requestsSources($user, [$one]), 'label'), 'unique name unchanged');
+});
+
+test('request extras: stale service ownership, expired periods and pinned retries fail closed', function () {
+    [$target] = siloWithRequests('10/30', 1);
+    $target->status = 'active';
+    $owner = (int) $target->user_id;
+    $now = time();
+    same(null, silo()->giftExtraRequests($owner + 1, 3, 5, [$target], $now), 'wrong owner');
+    $target->expires_at = date(DATE_ATOM, $now);
+    same(null, silo()->giftExtraRequests($owner, 3, 5, [$target], $now), 'expired at boundary');
+    $target->expires_at = null;
+    $top = topUpService(91);
+    silo()->applyTopUp($top, $top->product->settings, [$target]);
+    $target->user_id = $owner + 1;
+    [$other] = siloWithRequests('10/30', 2);
+    $other->status = 'active';
+    foreach ([[$target, $other], [$other]] as $choices) {
+        tellsCustomer(fn () => silo()->applyTopUp($top, $top->product->settings, $choices), 'You need one first', 'never redirect a pinned purchase');
+    }
+    ok(empty($other->propertyArray()['extra_requests']), 'no duplicate credit on a replacement');
 });

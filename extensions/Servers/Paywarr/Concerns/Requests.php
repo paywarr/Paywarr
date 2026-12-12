@@ -933,7 +933,7 @@ trait Requests
     {
         $services ??= Service::where('user_id', $topUp->user_id)->where('status', 'active')->with(['product.server', 'properties'])->get();
 
-        return $this->requestPackageTarget($services, (int) $topUp->id);
+        return $this->requestPackageTarget($services, (int) $topUp->user_id, time(), (int) $topUp->id);
     }
 
     /**
@@ -946,7 +946,7 @@ trait Requests
     {
         $now ??= time();
         $services ??= Service::where('user_id', $userId)->where('status', 'active')->with(['product.server', 'properties'])->get();
-        $target = $n > 0 ? $this->requestPackageTarget($services) : null;
+        $target = $n > 0 ? $this->requestPackageTarget($services, $userId, $now) : null;
         if ($target === null) {
             return null;
         }
@@ -962,10 +962,12 @@ trait Requests
     }
 
     /** The first active subscription whose request package has a limit (more can be added to it). */
-    private function requestPackageTarget(iterable $services, int $exceptId = 0): ?Service
+    private function requestPackageTarget(iterable $services, int $userId, int $now, int $exceptId = 0): ?Service
     {
         foreach ($services as $service) {
-            if ((int) $service->id === $exceptId || ($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {
+            if ($userId < 1 || (int) $service->user_id !== $userId
+                || ($service->expires_at !== null && strtotime((string) $service->expires_at) <= $now)
+                || (int) $service->id === $exceptId || ($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {
                 continue;
             }
             $ext = $this->forServiceServer($service);
@@ -999,11 +1001,12 @@ trait Requests
         if (!empty($mine[self::PROP_TOPUP_TARGET])) {
             foreach ($services ?? Service::where('id', (int) $mine[self::PROP_TOPUP_TARGET])->with(['product.server', 'properties'])->get() as $candidate) {
                 if ((int) $candidate->id === (int) $mine[self::PROP_TOPUP_TARGET]) {
-                    $target = $candidate;
+                    $target = $this->requestPackageTarget([$candidate], (int) $topUp->user_id, $now, (int) $topUp->id);
                 }
             }
+        } else {
+            $target = $this->topUpTarget($topUp, $services);
         }
-        $target ??= $this->topUpTarget($topUp, $services);
         if ($target === null) {
             throw new DisplayException(self::t('Extra requests add to a subscription with a request package. You need one first.'));
         }
