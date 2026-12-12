@@ -14,7 +14,7 @@ on:
     branches: [main]
     paths: ['docker/**', 'tools/**', 'extensions/Servers/Paywarr/Security/**', '.github/workflows/paymenter-check.yml']
   pull_request:
-    paths: ['docker/**', 'tools/**', 'tests/paymenter-compatibility-policy-test.sh', 'extensions/Servers/Paywarr/Security/**', '.github/workflows/paymenter-check.yml']
+    paths: ['docker/**', 'tools/**', 'paymenter-compat.json', 'paymenter-candidate.json', 'tests/paymenter-compatibility-policy-test.sh', 'extensions/Servers/Paywarr/Security/**', '.github/workflows/paymenter-check.yml']
 
 permissions:
   contents: read
@@ -184,7 +184,7 @@ jobs:
 
   report:
     needs: check
-    if: always() && github.repository == 'paywarr/Paywarr' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: always() && github.repository == 'paywarr/Paywarr' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       issues: write
