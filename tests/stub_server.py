@@ -379,6 +379,8 @@ class Handler(BaseHTTPRequestHandler):
             return {"days": days, "limit": limit, "used": used, "remaining": max(0, limit - used), "restricted": used >= limit}
 
         if method == "GET" and len(parts) == 3 and parts[0] == "user" and parts[2] == "quota":
+            if "quota_response" in st:
+                return self.send_json(200, st["quota_response"])
             u = find(int(parts[1]))
             return self.send_json(200, {"movie": quota_of(u, "movie"), "tv": quota_of(u, "tv")}) if u else self.send_json(404, {"message": "User not found."})
         if method == "GET" and path.startswith("/discover/"):
@@ -389,6 +391,8 @@ class Handler(BaseHTTPRequestHandler):
             hits = [with_state(r) for i in ids for r in SEERR_CATALOG if r["id"] == i]
             return self.send_json(200, {"page": 1, "totalPages": 1, "totalResults": len(hits), "results": hits})
         if method == "GET" and path == "/request":
+            if "history_response" in st:
+                return self.send_json(200, st["history_response"])
             q = parse_qs(self.path.partition("?")[2])
             by = int((q.get("requestedBy") or ["0"])[0])
             if by and acting != 1 and by != acting:
@@ -784,7 +788,7 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["discord"].update(body["discord"])
             if "plex" in body:
                 STATE["plex"].update(body["plex"])
-            for name in ("seerr", "seerr2", "seerr3"):
+            for name in ("seerr", "seerr2", "seerr3", "silo"):
                 if name in body:
                     STATE[name].update(body[name])
             return self.send_json(200, {"ok": True})

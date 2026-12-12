@@ -328,7 +328,15 @@ class SiloClient implements MediaAccessClient
     public function requestQuota(int $id): array
     {
         $usage = $this->request('get', '/api/v2/admin/request-users/' . $id . '/usage');
-        if (!empty($usage['unlimited'])) {
+        if (!is_bool($usage['unlimited'] ?? null) || !is_bool($usage['allowed'] ?? null)) {
+            throw new WizarrException('Silo returned incomplete request usage.');
+        }
+        foreach (['used', 'max_requests', 'remaining', 'window_days'] as $field) {
+            if (!$usage['unlimited'] && (!is_int($usage[$field] ?? null) || $usage[$field] < 0)) {
+                throw new WizarrException('Silo returned invalid request usage.');
+            }
+        }
+        if ($usage['unlimited']) {
             return ['unlimited' => true, 'parts' => [], 'allowed' => !empty($usage['allowed'])];
         }
 
@@ -376,8 +384,11 @@ class SiloClient implements MediaAccessClient
     {
         $answer = $this->request('get', '/api/v2/admin/requests?' . http_build_query(['requested_by_user_id' => $id, 'limit' => $count]));
         $mine = [];
-        foreach ($answer['items'] ?? [] as $request) {
-            if ((string) ($request['requested_by_user_id'] ?? $id) !== (string) $id) {
+        if (!is_array($answer['items'] ?? null)) {
+            throw new WizarrException('Silo returned incomplete request history.');
+        }
+        foreach ($answer['items'] as $request) {
+            if ((string) ($request['requested_by_user_id'] ?? '') !== (string) $id) {
                 continue; // only theirs, whatever the filter did
             }
             $mine[] = [
