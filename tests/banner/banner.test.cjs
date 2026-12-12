@@ -22,8 +22,9 @@ const check = (cond, what) => { console.log((cond ? '  ok    ' : '  FAIL  ') + w
     const status = await row.locator('.fi-ta-cell-setup').boundingBox();
     const edit = await row.getByRole('button', {name:'Edit'}).boundingBox();
     const box = await row.boundingBox();
+    console.log('Server geometry', width, JSON.stringify({name, status, edit, box}));
     check(name && status && edit && box && Math.abs(name.x - status.x) <= 2 &&
-      edit.y >= name.y - 2 && edit.y < status.y && edit.x >= name.x + name.width - 2 &&
+      Math.abs((edit.y + edit.height / 2) - (name.y + name.height / 2)) <= 2 && edit.y + edit.height <= status.y + 2 && edit.x >= name.x + name.width - 2 &&
       box.height <= 120 && box.x + box.width <= width + 1,
       'server name/status aligned, edit reachable and compact at ' + width + 'px');
     check(await page.getByRole('checkbox', {name:'Select all'}).isVisible() &&
