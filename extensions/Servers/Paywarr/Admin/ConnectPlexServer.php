@@ -54,7 +54,7 @@ final class ConnectPlexServer extends Action
             })
             ->steps([
                 Step::make('Sign in')->schema([
-                    Text::make('Replacing a server? The existing Paywarr record is kept. Plex shares and library selections are not migrated automatically. Review libraries and re-invite missing customers after saving.'),
+                    Text::make('Replacing a server? The existing Paywarr record is kept. After saving, open Migrate Plex server in Customers or Libraries per product. Review the proposed mappings and confirm once.'),
                     Text::make('Open Plex in a new tab and sign in with the account that owns your server. Return here once Plex approves the sign-in.'),
                     Actions::make([
                         Action::make('openPlex')->label('Open Plex sign-in')
