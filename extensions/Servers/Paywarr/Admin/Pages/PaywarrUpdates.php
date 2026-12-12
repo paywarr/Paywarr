@@ -72,9 +72,9 @@ class PaywarrUpdates extends Page
                 $changes .= '<h3 style="font-weight:700;margin:1rem 0 .3rem">' . e($version) . '</h3><div class="paywarr-md" style="opacity:.9">' . Str::markdown($markdown, ['html_input' => 'escape', 'allow_unsafe_links' => false]) . '</div>';
             }
             $sections[] = Section::make($row['name'])->columns(['default' => 1, 'lg' => 3])->schema([
-                TextEntry::make('i' . $row['name'])->label('Installed')->state($row['installed']),
+                TextEntry::make('i' . $row['name'])->label('Installed')->state($row['installed'])->helperText(ucfirst($row['channel'] ?? 'stable') . ' channel'),
                 TextEntry::make('l' . $row['name'])->label('Newest')->state($row['latest'] ?? '—')->badge()->color($newer ? 'success' : 'gray')
-                    ->helperText($row['error'] !== '' ? $row['error'] : ($newer ? 'A newer version is ready.' : 'Up to date.')),
+                    ->helperText($row['error'] !== '' ? $row['error'] : ($newer ? 'A newer source version is available.' : 'Up to date.')),
                 TextEntry::make('r' . $row['name'])->label('On GitHub')->state('github.com/' . $row['repo'])->url('https://github.com/' . $row['repo'], true),
                 Text::make(new HtmlString($changes !== '' ? '<style>.paywarr-md ul{list-style:disc;padding-left:1.3rem}.paywarr-md li{margin:.2rem 0}.paywarr-md code{font-size:.85em}</style>' . $changes : ''))->columnSpanFull(),
             ]);
@@ -85,7 +85,7 @@ class PaywarrUpdates extends Page
         $sections[] = $this->paymenterSection();
         if ($commands && Wizarr::inDocker()) {
             $sections[] = Section::make('Update the Docker image')->schema([Text::make(new HtmlString(
-                'A release gets a new image by itself, within a day. Back up, then apply it: in Unraid <strong>Docker → Check for Updates → apply update</strong>; '
+                'Check that an image for your configured channel has been published. Back up, then apply it: in Unraid <strong>Docker → Check for Updates → apply update</strong>; '
                 . 'with docker compose <code>docker compose pull &amp;&amp; docker compose up -d</code>.'))]);
         } elseif ($commands) {
             $commands[] = 'cd /opt/paymenter && sudo -u www-data XDG_CONFIG_HOME=/tmp php artisan optimize:clear';
