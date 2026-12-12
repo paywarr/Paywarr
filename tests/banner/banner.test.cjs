@@ -11,6 +11,27 @@ const check = (cond, what) => { console.log((cond ? '  ok    ' : '  FAIL  ') + w
   const browser = await chromium.launch();
   const out = process.argv[2];
 
+  // Mobile server list: the actual admin CSS with a minimal Filament-shaped fixture.
+  // This checks layout geometry, not upstream Livewire or real server permissions.
+  for (const width of [320, 375, 390, 430]) {
+    const page = await browser.newPage({ viewport: { width, height: 800 } });
+    await page.setContent('<html class="dark"><body><div class="fi-ta-ctn"><table class="fi-ta-table"><thead><tr><th><input type="checkbox" aria-label="Select all"></th><th><button>Name</button></th><th>Setup</th><th></th></tr></thead><tbody><tr class="fi-ta-row wa-catalog-row wa-server-row"><td class="fi-ta-cell"><input type="checkbox" aria-label="Select server"></td><td class="fi-ta-cell fi-ta-cell-name"><div class="fi-ta-text"><b>Jellyfin</b><div>Jellyfin · #2</div></div></td><td class="fi-ta-cell fi-ta-cell-setup"><div class="fi-ta-text">Not tested</div></td><td class="fi-ta-cell"><button>Edit</button></td></tr></tbody></table></div></body></html>');
+    await page.addStyleTag({ path: require('path').join(__dirname, '../../public/paywarr-admin/admin.css') });
+    const row = page.locator('.wa-server-row');
+    const name = await row.locator('.fi-ta-cell-name').boundingBox();
+    const status = await row.locator('.fi-ta-cell-setup').boundingBox();
+    const edit = await row.getByRole('button', {name:'Edit'}).boundingBox();
+    const box = await row.boundingBox();
+    check(name && status && edit && box && Math.abs(name.x - status.x) <= 2 &&
+      edit.y >= name.y - 2 && edit.y < status.y && edit.x >= name.x + name.width - 2 &&
+      box.height <= 120 && box.x + box.width <= width + 1,
+      'server name/status aligned, edit reachable and compact at ' + width + 'px');
+    check(await page.getByRole('checkbox', {name:'Select all'}).isVisible() &&
+      await page.getByRole('checkbox', {name:'Select server'}).isVisible() &&
+      await page.getByRole('button', {name:'Name'}).isVisible(), 'mobile selection and sorting retained at ' + width + 'px');
+    await page.close();
+  }
+
   // Only a matching response confirms a mail preference. Errors must leave a retry.
   {
     const page = await browser.newPage({ viewport: { width: 320, height: 320 } });
