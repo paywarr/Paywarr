@@ -576,7 +576,7 @@ html.dark .fi-sidebar-item.fi-active .fi-sidebar-item-label{color:#c5dcff!import
   .wa-server-row>.fi-ta-cell{width:auto;max-width:100%;min-width:0;padding:0!important;margin:0}
   .wa-server-row>.fi-ta-cell:has(input[type=checkbox]){grid-column:1;grid-row:1}
   .wa-server-row>.fi-ta-cell-name{grid-column:2;grid-row:1;overflow-wrap:anywhere;max-width:100%}
-  .wa-server-row>.fi-ta-cell-setup{grid-column:2/4;grid-row:2;justify-self:start;margin-inline-start:0}
+  .wa-server-row>.fi-ta-cell.fi-ta-cell-setup{grid-column:2/4;grid-row:2;justify-self:start;margin-inline-start:0}
   .wa-server-row>.fi-ta-cell:last-child:not(.fi-ta-cell-name,.fi-ta-cell-setup):not(:has(input[type=checkbox])){grid-column:3;grid-row:1;margin-inline-start:0;justify-self:end}
   .wa-server-row:not(:has(> .fi-ta-cell input[type=checkbox]))>.fi-ta-cell-name{grid-column:1/3}
   .wa-server-row:not(:has(> .fi-ta-cell input[type=checkbox]))>.fi-ta-cell-setup{grid-column:1/4}
