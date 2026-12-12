@@ -794,6 +794,7 @@ test('Plex replacement: bulk defaults require product approval and do not silent
     $ext->adminRecoverPlexDefault($service, $plan['id']);
     $new = grantProp($service, 'wizarr_invite_code');
     ok($new !== $old, 'new link on the replacement');
+    same('', (string) (props($service)[Wizarr::PROP_LIBRARIES] ?? ''), 'product inheritance is preserved');
     ok($ext->joinTarget($service->user_id, $new, [$service]) !== null, 'new invitation opens on the replacement');
     $ext->adminRecoverPlexDefault($service, $plan['id']);
     same($new, grantProp($service, 'wizarr_invite_code'), 'bulk retry does not replace link');
@@ -1373,4 +1374,40 @@ test('Plex migration: missing prior inventory is not fabricated from the replace
     $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
     $P::observe(7, 'http://new.example.test', 'machine-2', [['id' => 202, 'name' => 'Movies']]);
     same([], $P::staged(7), 'first observation cannot know the old server');
+});
+
+
+test('Plex migration: automatic override mapping is explicit and retry preserves inherited defaults', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $base = $GLOBALS['STUB'];
+    $config = ['connection_type' => 'plex', 'host' => $base, 'api_key' => 'plex-token', 'public_url' => 'https://app.plex.tv'];
+    $oldSettings = ownSettings(['library_ids' => ['101', '202']]);
+    $service = wizarrService(1, $config);
+    $service->product = (object) ['id' => 42, 'server_id' => 7, 'server' => (object) ['id' => 7, 'extension' => 'Wizarr', 'settings' => $config], 'settings' => $oldSettings];
+    $ext = ext($config);
+    $ext->createServer($service, $oldSettings, []);
+    $ext->adminSetLibraries($service, [101]);
+    $old = grantProp($service, 'wizarr_invite_code');
+    stub('/_test/set', ['plex' => ['machine' => 'replacement-machine']]);
+    $P::stage(7, $base, $base, 'replacement-machine', [['id' => 101, 'name' => 'Movies'], ['id' => 202, 'name' => 'Shows']]);
+    $plan = $P::staged(7);
+    $P::rememberProduct(42, $plan['id'], [101, 202], [101, 202]);
+    $ext = ext($config);
+    $ext->adminRecoverPlexDefault($service, $plan['id'], true);
+    same('101', (string) (props($service)[Wizarr::PROP_LIBRARIES] ?? ''), 'customer override remains restricted');
+    $new = grantProp($service, 'wizarr_invite_code');
+    ok($new !== $old, 'new replacement link');
+    $ext->adminRecoverPlexDefault($service, $plan['id'], true);
+    same($new, grantProp($service, 'wizarr_invite_code'), 'same link on retry');
+    same([], NotificationHelper::$sent, 'migration does not email unconfirmed invitations');
+});
+
+test('Plex migration: a subsequent physical replacement never guesses mixed-generation library IDs', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P::observe(7, 'http://old.example.test', 'machine-1', [['id' => 1, 'name' => 'Movies']]);
+    $P::observe(7, 'http://new.example.test', 'machine-2', [['id' => 2, 'name' => 'Movies']]);
+    $P::observe(7, 'http://third.example.test', 'machine-3', [['id' => 3, 'name' => 'Movies']]);
+    same([], $P::staged(7)['old'], 'second replacement requires explicit review rather than assuming old selections were migrated');
 });
