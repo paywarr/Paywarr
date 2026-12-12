@@ -50,6 +50,7 @@ jobs:
         run: |
           bash tests/paymenter-compatibility-policy-test.sh
           bash tests/recovery-checkpoint-test.sh
+          bash tests/public-stable-policy-test.sh
 
       - name: Scripts parse
         run: |
