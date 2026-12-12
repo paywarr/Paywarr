@@ -102,6 +102,39 @@ final class PlexReplacementPlan
         if (($old['machine'] ?? null) === $machine) {
             return; // ordinary credential refresh
         }
+        self::stageFromInventory($serverId, $host, $machine, $libraries, $old);
+    }
+
+    /** Observe the saved logical server, not a transient wizard form. */
+    public static function observe(int $serverId, string $host, string $machine, array $libraries, array $previousHostSnapshot = []): void
+    {
+        if ($serverId <= 0 || $machine === '' || $libraries === []) {
+            return;
+        }
+        $host = self::host($host);
+        $key = 'plex-logical-inventory:' . $serverId;
+        $old = Wizarr::storeGet($key, []);
+        $old = is_array($old) && !empty($old['machine']) ? $old : $previousHostSnapshot;
+        $plan = self::staged($serverId);
+        if (!empty($old['machine']) && $old['machine'] !== $machine) {
+            if (($plan['machine'] ?? null) !== $machine || ($plan['host'] ?? null) !== $host) {
+                self::stageFromInventory($serverId, $host, $machine, $libraries, $old);
+            }
+        } elseif (($plan['machine'] ?? null) === $machine && ($plan['host'] ?? null) !== $host
+            && ($old['host'] ?? null) === ($plan['host'] ?? null)) {
+            // Same physical machine on a different address: keep the original
+            // replacement identity and its product reviews.
+            $plan['host'] = $host;
+            Wizarr::storePut('plex-replacement:' . $serverId, $plan);
+        }
+        $current = ['host' => $host, 'machine' => $machine, 'libraries' => $libraries];
+        if ($old !== $current) {
+            Wizarr::storePut($key, $current);
+        }
+    }
+
+    private static function stageFromInventory(int $serverId, string $host, string $machine, array $libraries, array $old): void
+    {
         Wizarr::storePut('plex-replacement:' . $serverId, [
             'id' => bin2hex(random_bytes(16)), 'host' => $host, 'machine' => $machine,
             'old' => $old['libraries'] ?? [], 'new' => $libraries,
