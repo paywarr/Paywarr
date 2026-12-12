@@ -5,7 +5,7 @@ umask 077
 fail() { printf '%s\n' "$*" >&2; exit 1; }
 usage() { fail 'Usage: recovery-checkpoint.sh capture CONTAINER NEW_DIRECTORY [OFFLINE_MARIADB_DUMP] | verify DIRECTORY | extract DIRECTORY NEW_DIRECTORY'; }
 files() {
-  printf '%s\n' image.json var.tar uploads.tar
+  printf '%s\n' image.json image.tar var.tar uploads.tar
   if [[ "$(jq -er .database image.json)" = mariadb ]]; then printf '%s\n' database.sql; fi
 }
 validate() {
@@ -19,6 +19,7 @@ verify() (
     [[ -f "$part" && ! -L "$part" ]] || fail "Missing or unexpected checkpoint file: $part"
   done
   sha256sum "${parts[@]}" | cmp -s - SHA256SUMS || fail 'Checkpoint checksum mismatch.'
+  [[ -s image.tar ]] || fail 'Offline image archive missing.'
   tar -tf var.tar >/dev/null
   tar -tf uploads.tar >/dev/null
   if [[ "$(jq -r .database image.json)" = mariadb ]]; then [[ -s database.sql ]] || fail 'Database dump missing.'; fi
@@ -60,6 +61,8 @@ case "${1-}" in
     if [[ "$db" = sqlite ]]; then [[ -s "$destination/var/database.sqlite" ]] || fail 'SQLite database not captured.'; fi
     jq -n --arg ref "$ref" --arg id "$id" --arg db "$db" --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
       '{image:$ref,image_id:$id,database:$db,created_at:$at}' > "$destination/image.json"
+    docker image save -o "$destination/image.tar" "$id"
+    [[ -s "$destination/image.tar" ]] || fail 'Offline image archive missing.'
     tar -cf "$destination/var.tar" -C "$destination/var" .
     tar -cf "$destination/uploads.tar" -C "$destination/uploads" .
     rm -rf "$destination/var" "$destination/uploads"
