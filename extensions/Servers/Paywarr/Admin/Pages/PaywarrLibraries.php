@@ -10,6 +10,7 @@ use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -130,22 +131,25 @@ class PaywarrLibraries extends Page implements HasTable
                     ->visible(fn (Product $record) => (bool) Auth::user()?->hasPermission('admin.products.update') && $this->additionalReplacementOptions($record) !== [])
                     ->modalDescription('Choose one additional replacement server and explicitly confirm its libraries. The primary server and other additional selections are unchanged.')
                     ->schema(fn (Product $record) => [
-                        Select::make('server_id')->label('Replacement server')->required()->live()->options($this->additionalReplacementOptions($record)),
+                        Select::make('target')->label('Replacement server')->required()->live()->options($this->additionalReplacementOptions($record))
+                            ->afterStateUpdated(fn (Set $set) => $set('library_ids', [])),
                         CheckboxList::make('library_ids')->label('Verified replacement libraries')->required()->columns(2)
-                            ->options(fn (Get $get) => array_column($this->additionalReplacementPlan($record, (int) $get('server_id'))['new'] ?? [], 'name', 'id')),
+                            ->options(fn (Get $get) => array_column($this->additionalReplacementPlan($record, (string) $get('target'))['new'] ?? [], 'name', 'id')),
                     ])
                     ->action(function (Product $record, array $data) {
                         abort_unless(Auth::user()?->hasPermission('admin.products.update'), 403);
                         try {
                             DB::transaction(function () use ($record, $data) {
                                 $locked = Product::query()->with(['server.settings', 'settings'])->lockForUpdate()->findOrFail($record->id);
-                                $serverId = (int) ($data['server_id'] ?? 0);
-                                if (!isset($this->additionalReplacementOptions($locked)[$serverId])) {
+                                $target = (string) ($data['target'] ?? '');
+                                if (!isset($this->additionalReplacementOptions($locked)[$target])) {
                                     throw new \RuntimeException('The product no longer includes this replacement.');
                                 }
+                                [$serverId, $planId] = explode(':', $target, 2);
+                                $serverId = (int) $serverId;
                                 $server = Server::query()->with('settings')->findOrFail($serverId);
                                 $plan = (new Wizarr(Wizarr::serverSettings($server)))->adminPlexReplacement($serverId);
-                                if (!$plan) {
+                                if (!$plan || !hash_equals((string) $plan['id'], $planId)) {
                                     throw new \RuntimeException('The replacement changed.');
                                 }
                                 $ids = PlexReplacementPlan::reviewSelection($data['library_ids'] ?? [], $plan['new']);
@@ -178,16 +182,16 @@ class PaywarrLibraries extends Page implements HasTable
             $plan = PlexReplacementPlan::staged((int) $server->id);
             $config = Wizarr::serverSettings($server);
             if (($plan['host'] ?? null) === strtolower(rtrim(trim((string) ($config['host'] ?? '')), '/'))) {
-                $options[(int) $server->id] = (string) $server->name;
+                $options[$server->id . ':' . $plan['id']] = (string) $server->name;
             }
         }
 
         return $options;
     }
 
-    private function additionalReplacementPlan(Product $record, int $serverId): array
+    private function additionalReplacementPlan(Product $record, string $target): array
     {
-        return isset($this->additionalReplacementOptions($record)[$serverId]) ? PlexReplacementPlan::staged($serverId) : [];
+        return isset($this->additionalReplacementOptions($record)[$target]) ? PlexReplacementPlan::staged((int) explode(':', $target, 2)[0]) : [];
     }
 
     private function replacementPlan(Product $record): array
