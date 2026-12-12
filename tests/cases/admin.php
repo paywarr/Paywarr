@@ -976,3 +976,36 @@ test('checks: an unconfigured connection identifies the server and opens its set
     same('Server "Media" needs a connection', $row['what'], 'no empty address or false outage');
     same('server:17', $row['where'], 'go directly to the affected server');
 });
+
+
+test('alerts: failed delivery is retried and recovery is not forgotten before delivery', function () {
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $w = ext(['alert_webhook' => WEBHOOK]);
+    $sent = [];
+    $t = time();
+    $stuck = [waitingService(55, 3600)];
+    $w->reportHealth([], $stuck, recorder($sent, fail: true), $t);
+    ok($w->reportHealth([], $stuck, recorder($sent), $t + 3600) !== null, 'failed alert retried next hour');
+    same(null, $w->reportHealth([], $stuck, recorder($sent), $t + 7200), 'confirmed alert deduplicated');
+    $w->reportHealth([], [], recorder($sent, fail: true), $t + 10800);
+    same('**Paywarr: all good again.** The problems reported earlier are gone.', $w->reportHealth([], [], recorder($sent), $t + 14400), 'failed recovery retried');
+    same(null, $w->reportHealth([], [], recorder($sent), $t + 18000), 'confirmed recovery deduplicated');
+    same(4, count($sent), 'two attempts per notification');
+});
+
+test('page errors: failed notification and recovery are retried', function () {
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    $w = ext(['alert_webhook' => WEBHOOK]);
+    $t = time();
+    $sent = [];
+    for ($i = 0; $i < 5; $i++) {
+        $pe::record('GET', '/', 'error', $t);
+    }
+    $w->reportPageErrors(recorder($sent, fail: true), $t);
+    ok($w->reportPageErrors(recorder($sent), $t + 60) !== null, 'failed page alert retried');
+    same(null, $w->reportPageErrors(recorder($sent), $t + 120), 'confirmed alert deduplicated');
+    $w->reportPageErrors(recorder($sent, fail: true), $t + 1900);
+    ok(str_contains((string) $w->reportPageErrors(recorder($sent), $t + 1960), 'answer normally again'), 'failed recovery retried');
+    same(4, count($sent), 'two attempts per notification');
+});
