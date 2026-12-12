@@ -133,14 +133,17 @@ test('boot also works when the scheduler already exists', function () {
 test('the scheduled task runs the retry', function () {
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext()->boot();
-    $service = service();
+    $service = wizarrService(1);
     $service->status = 'active';
     $service->properties()->updateOrCreate(['key' => 'wizarr_pending'], ['name' => 'x', 'value' => 'suspend']);
-    Service::$all = [$service];
+    $other = wizarrService(2, [], 'Pterodactyl');
+    $other->properties()->updateOrCreate(['key' => 'wizarr_pending'], ['name' => 'x', 'value' => 'suspend']);
+    Service::$all = [$service, $other];
 
     $event = $app->make(\Illuminate\Console\Scheduling\Schedule::class)->events[0];
     ($event->callback)();
     ok(!isset($service->propertyArray()['wizarr_pending']), 'stale marker on an active service dropped by the scheduled run');
+    same('suspend', $other->propertyArray()['wizarr_pending'], 'other extension untouched');
     Service::$all = [];
 });
 test('boot: the shop gate is only switched on when asked for', function () {
