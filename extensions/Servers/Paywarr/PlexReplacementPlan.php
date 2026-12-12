@@ -37,6 +37,92 @@ final class PlexReplacementPlan
         return ['matched' => $matched, 'review' => $review];
     }
 
+    /** Return a suggestion only when every previously selected library has a unique match. */
+    public static function suggestSelection(array $ids, array $plan): array
+    {
+        $result = [];
+        foreach ($ids as $id) {
+            if (!isset($plan['matched'][(int) $id])) {
+                return [];
+            }
+            $result[] = (int) $plan['matched'][(int) $id];
+        }
+
+        return array_values(array_unique($result));
+    }
+
+    /** Empty means all in Plex's normal invitation API; never allow that implicitly here. */
+    public static function reviewSelection(array $ids, array $libraries): array
+    {
+        $available = array_map('intval', array_column($libraries, 'id'));
+        $result = [];
+        foreach ($ids as $id) {
+            if ((!is_int($id) && !is_string($id)) || !ctype_digit((string) $id) || !in_array((int) $id, $available, true)) {
+                throw new \InvalidArgumentException('Choose only libraries verified on the replacement server.');
+            }
+            $result[] = (int) $id;
+        }
+        if (!$result) {
+            throw new \InvalidArgumentException('Select at least one library explicitly.');
+        }
+        $result = array_values(array_unique($result));
+        sort($result);
+
+        return $result;
+    }
+
+    public static function stage(int $serverId, string $oldHost, string $newHost, string $machine, array $libraries): void
+    {
+        $old = self::snapshot($oldHost);
+        $host = self::host($newHost);
+        $previous = self::staged($serverId);
+        if (($previous['host'] ?? null) === $host && ($previous['machine'] ?? null) === $machine) {
+            return; // repeated sign-in does not discard reviewed progress
+        }
+        if ($host === self::host($oldHost) && ($old['machine'] ?? null) === $machine) {
+            return; // ordinary credential refresh
+        }
+        Wizarr::storePut('plex-replacement:' . $serverId, [
+            'id' => bin2hex(random_bytes(16)), 'host' => $host, 'machine' => $machine,
+            'old' => $old['libraries'] ?? [], 'new' => $libraries,
+            'mapping' => self::libraries($old['libraries'] ?? [], $libraries),
+            'created' => time(),
+        ]);
+    }
+
+    public static function staged(int $serverId): array
+    {
+        $value = Wizarr::storeGet('plex-replacement:' . $serverId, []);
+
+        return is_array($value) ? $value : [];
+    }
+
+    public static function target(int $serverId, string $host, string $machine): array
+    {
+        $plan = self::staged($serverId);
+
+        return ($plan['host'] ?? null) === self::host($host) && ($plan['machine'] ?? null) === $machine ? $plan : [];
+    }
+
+    public static function productReview(int $productId): array
+    {
+        $value = Wizarr::storeGet('plex-replacement-product:' . $productId, []);
+
+        return is_array($value) ? $value : [];
+    }
+
+    public static function rememberProduct(int $productId, string $planId, array $before, array $after): void
+    {
+        Wizarr::storePut('plex-replacement-product:' . $productId, [
+            'plan' => $planId, 'before' => $before, 'after' => $after, 'at' => time(),
+        ]);
+    }
+
+    private static function host(string $host): string
+    {
+        return strtolower(rtrim(trim($host), '/'));
+    }
+
     private static function key(string $host): string
     {
         return 'plex-library-inventory:' . hash('sha256', strtolower(rtrim(trim($host), '/')));
