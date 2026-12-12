@@ -296,17 +296,25 @@ class ChristmasCalendar
      */
     public static function subscription(User $user, ?array $rules = null): ?Service
     {
+        return self::eligibleServices($user, $rules ?? self::rules())[0] ?? null;
+    }
+
+    /** Use the same eligibility snapshot for the door and any request gift. */
+    private static function eligibleServices(User $user, array $rules, bool $lock = false): array
+    {
         if (!class_exists(Wizarr::class)) {
-            return null;
+            return [];
         }
-        $rules ??= self::rules();
         $wizarr = new Wizarr([]);
-        $services = Service::where('user_id', $user->id)->where('status', 'active')->whereNotNull('expires_at')
+        $services = Service::where('user_id', $user->id)->where('status', 'active')->where('expires_at', '>', now())
             ->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
             ->withCount(['invoices as paid_invoices' => fn ($q) => $q->where('status', 'paid')])
-            ->with('product.settings')->orderBy('expires_at')->get();
-        $found = null;
-        foreach ($services as $service) {
+            ->with(['product.settings', 'product.server'])->orderBy('expires_at')->orderBy('id');
+        if ($lock) {
+            $services->lockForUpdate();
+        }
+        $paid = $others = [];
+        foreach ($services->get() as $service) {
             $settings = \App\Helpers\ExtensionHelper::settingsToArray($service->product->settings ?? []);
             if ($wizarr->isTopUp($settings)) {
                 continue;
@@ -321,12 +329,13 @@ class ChristmasCalendar
                 continue;
             }
             if ($kind === 'paid') {
-                return $service;
+                $paid[] = $service;
+            } else {
+                $others[] = $service;
             }
-            $found ??= $service;
         }
 
-        return $found;
+        return array_merge($paid, $others);
     }
 
     /** Whether a customer may open doors: a subscription the rules allow, or everyone with an account. */
@@ -397,13 +406,14 @@ class ChristmasCalendar
                 throw new CalendarRefused('opened');
             }
             $rules = self::rules();
-            $service = self::subscription($user, $rules);
+            $eligible = self::eligibleServices($user, $rules, true);
+            $service = $eligible[0] ?? null;
             if ($service === null && !$rules['everyone']) {
                 throw new CalendarRefused('subscribers');
             }
             $door = Calendar::withPool(self::plan($year)[$day], $rules['pool']);
             $gift = Calendar::pick($door, $rules['off'], $service !== null, fn (int $min, int $max) => random_int($min, $max), $day === 24 && $rules['eve_rare']);
-            $got = self::give($user, $service, $gift, $now->getTimestamp());
+            $got = self::give($user, $service, $gift, $now->getTimestamp(), $eligible);
             if ($gift['type'] === 'note' && $door['type'] !== 'note') {
                 // Not the door's gift: say why, so its text promises nothing.
                 $got['text'] = in_array($door['type'], $rules['off'], true) || $door['type'] === 'surprise'
@@ -428,7 +438,7 @@ class ChristmasCalendar
      *
      * @return array{text: string, code?: string, service_id?: int}
      */
-    private static function give(User $user, ?Service $service, array $gift, int $now): array
+    private static function give(User $user, ?Service $service, array $gift, int $now, array $eligible): array
     {
         $amount = (int) $gift['amount'];
         if ($service === null && in_array($gift['type'], Calendar::NEEDS_SUBSCRIPTION, true)) {
@@ -438,13 +448,13 @@ class ChristmasCalendar
         switch ($gift['type']) {
             case 'requests':
                 $wizarr = new Wizarr([]);
-                if (method_exists($wizarr, 'giftExtraRequests') && ($target = $wizarr->giftExtraRequests($user->id, $amount, Calendar::REQUEST_DAYS, null, $now)) !== null) {
+                if (method_exists($wizarr, 'giftExtraRequests') && ($target = $wizarr->giftExtraRequests($user->id, $amount, Calendar::REQUEST_DAYS, $eligible, $now)) !== null) {
                     return ['service_id' => (int) $target->id, 'text' => PaywarrSeasons::t(':n free requests, to use within :days days.', ['n' => $amount, 'days' => Calendar::REQUEST_DAYS])];
                 }
                 // No request package with a limit: a day instead.
                 $service = self::giveDays($service, 1);
 
-                return ['text' => PaywarrSeasons::t('Your requests have no limit already, so you get a free day instead: your subscription now renews on :date.', ['date' => $date(strtotime((string) $service->expires_at))])];
+                return ['text' => PaywarrSeasons::t('No eligible limited request package was found. You get a free day instead: your subscription now renews on :date.', ['date' => $date(strtotime((string) $service->expires_at))])];
             case 'days':
                 $service = self::giveDays($service, $amount);
 

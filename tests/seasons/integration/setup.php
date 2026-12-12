@@ -36,4 +36,15 @@ foreach ([3, 20] as $days) {
     $paid->items()->create(['reference_type' => Service::class, 'reference_id' => $service->id, 'price' => 100, 'quantity' => 1, 'description' => 'Monthly']);
     $services[] = $service->id;
 }
+// Expiration can precede the suspension job. Never award to that row.
+DB::beginTransaction();
+try {
+    DB::table('services')->where('id', $services[0])->update(['expires_at' => now()->subMinute()]);
+    $target = \Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar::subscription($user);
+    if ((int) $target?->id !== (int) $services[1]) {
+        throw new RuntimeException('Calendar selected an expired subscription');
+    }
+} finally {
+    DB::rollBack();
+}
 echo json_encode(['user' => $user->id, 'services' => $services]), "\n";
