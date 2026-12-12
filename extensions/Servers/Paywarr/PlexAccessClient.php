@@ -163,6 +163,36 @@ class PlexAccessClient extends OwnClient
         return parent::createInvitation($payload);
     }
 
+    /** Identify a local invitation by its secret code, never by a reused numeric ID. */
+    public function invitationMachine(string $code): ?string
+    {
+        if ($code === '') {
+            return null;
+        }
+        foreach ($this->state()['invitations'] ?? [] as $invitation) {
+            if (hash_equals((string) $invitation['code'], $code)) {
+                return isset($invitation['machine']) ? (string) $invitation['machine'] : null;
+            }
+        }
+
+        return null;
+    }
+
+    /** Read actual accepted shares on the current machine, without adopting them. */
+    public function existingReplacementShare(array $accounts): bool
+    {
+        $accounts = array_map(fn ($value) => mb_strtolower(trim((string) $value)), $accounts);
+        foreach ($this->plex->shares($this->machine()) as $share) {
+            foreach ([$share['email'], $share['username']] as $account) {
+                if ($account !== '' && in_array(mb_strtolower($account), $accounts, true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     protected function invitationMetadata(): array
     {
         return ['machine' => $this->machine()];
