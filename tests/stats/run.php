@@ -1863,6 +1863,17 @@ function paywarrSettings(?array $settings): void
     (new ReflectionProperty(PaywarrStats::class, 'paywarrTracearr'))->setValue(null, null);
 }
 
+test('Tracearr: never mix a local URL or token with shop credentials', function () {
+    paywarrSettings(['tracearr_url' => 'https://shop.example', 'tracearr_api_key' => 'shop-key']);
+    try {
+        same(null, (new PaywarrStats(['tracearr_url' => 'https://local.example']))->config('tracearr_api_key'), 'no shop key to local server');
+        same(null, (new PaywarrStats(['tracearr_api_key' => 'local-key']))->config('tracearr_url'), 'no local key to shop server');
+        same('shop-key', (new PaywarrStats([]))->config('tracearr_api_key'), 'both empty inherit');
+    } finally {
+        paywarrSettings(null);
+    }
+});
+
 test('Tautulli: used when Paywarr\'s "Watch data from" says Tautulli and Paywarr Stats has no Tracearr of its own', function () {
     global $STUB;
     $now = time();

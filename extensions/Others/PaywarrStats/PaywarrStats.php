@@ -63,7 +63,7 @@ class PaywarrStats extends Extension
                 'type' => 'text',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:3000',
-                'description' => 'For Plex, Jellyfin and Emby. How Paymenter reaches Tracearr. Never shown to customers. Leave empty to use Paywarr\'s (Tracearr, or Tautulli when Paywarr -> Settings -> Connections -> Watch data says so), or if you only use Silo.',
+                'description' => 'For Plex, Jellyfin and Emby. How Paymenter reaches Tracearr. Never shown to customers. Leave both Tracearr fields empty to use Paywarr\'s (Tracearr, or Tautulli when Paywarr -> Settings -> Connections -> Watch data says so), or if you only use Silo.',
             ],
             [
                 'name' => 'tracearr_api_key',
@@ -79,7 +79,7 @@ class PaywarrStats extends Extension
                 'type' => 'text',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:8090',
-                'description' => 'For customers on Silo (a Silo server in Paywarr). Silo records plays itself, so no Tracearr is needed for them. Leave empty to use Paywarr\'s Silo server, or without Silo.',
+                'description' => 'For customers on Silo (a Silo server in Paywarr). Silo records plays itself, so no Tracearr is needed for them. Leave both Tracearr fields empty to use Paywarr\'s Silo server, or without Silo.',
             ],
             [
                 'name' => 'silo_api_key',
@@ -114,15 +114,31 @@ class PaywarrStats extends Extension
         ];
     }
 
+    private bool $loadedEmptySettings = false;
+
+    /** Paymenter otherwise reloads the extension and its settings on each empty lookup. */
+    private function localSetting($key)
+    {
+        if ($this->loadedEmptySettings && empty($this->config)) {
+            return null;
+        }
+        $value = parent::config($key);
+        $this->loadedEmptySettings = empty($this->config);
+
+        return $value;
+    }
+
     /** Tracearr's address and key: these settings, or else Paywarr's (on a Wizarr server). */
     public function config($key)
     {
-        $value = parent::config($key);
-        if (in_array($key, ['tracearr_url', 'tracearr_api_key'], true) && trim((string) $value) === '') {
+        $value = $this->localSetting($key);
+        if (in_array($key, ['tracearr_url', 'tracearr_api_key'], true)
+            && trim((string) $this->localSetting('tracearr_url')) === ''
+            && trim((string) $this->localSetting('tracearr_api_key')) === '') {
             return self::paywarrTracearr()[$key] ?? $value;
         }
         // Silo: its own address and key, else Paywarr's Silo server (both from the same place).
-        if (in_array($key, ['silo_url', 'silo_api_key'], true) && trim((string) parent::config('silo_url')) === '' && trim((string) parent::config('silo_api_key')) === '') {
+        if (in_array($key, ['silo_url', 'silo_api_key'], true) && trim((string) $this->localSetting('silo_url')) === '' && trim((string) $this->localSetting('silo_api_key')) === '') {
             return self::paywarrSilo()[$key] ?? $value;
         }
 
@@ -2255,7 +2271,7 @@ class PaywarrStats extends Extension
     /** 'tracearr', 'tautulli', or null when neither is set up. */
     private function watchKind(): ?string
     {
-        $own = trim((string) parent::config('tracearr_url')) !== '' && trim((string) parent::config('tracearr_api_key')) !== '';
+        $own = trim((string) $this->localSetting('tracearr_url')) !== '' && trim((string) $this->localSetting('tracearr_api_key')) !== '';
         $paywarr = self::paywarrTracearr();
         if (!$own && ($paywarr['play_source'] ?? '') === 'tautulli') {
             return trim((string) ($paywarr['tautulli_url'] ?? '')) !== '' && trim((string) ($paywarr['tautulli_api_key'] ?? '')) !== '' ? 'tautulli' : null;
