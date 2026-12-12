@@ -81,11 +81,7 @@ theme. It also restores the pre-upgrade backup with the previous image.
 
 ### Paymenter itself
 
-The image only moves to a new Paymenter after Paywarr was checked with it:
-every Monday GitHub builds the image on the newest Paymenter, starts it and
-clicks through Paymenter's and Paywarr's pages. Passed, the next image has it
-and **Paywarr → Updates** says "safe to update". Failed, the image stays on the
-Paymenter it has until Paywarr is fixed.
+The Compatibility Engine checks new stable Paymenter releases daily after its workflow reaches main. A passing candidate may be proposed in a separate develop PR, but never changes the stable approval list or automatically promotes a release. See **Paywarr → Updates** and [Paymenter compatibility protection](../docs/paymenter-compatibility.md).
 
 ## Moving a Paymenter you already have
 
@@ -153,7 +149,6 @@ build must not update it. An explicit matching `dev-<12-character SHA>` tag is
 still available as a manual fallback; immutable versions are never overwritten.
 
 The beta channel still requires an explicitly approved matching
-`beta-vX.Y.Z-beta.N` tag. The legacy stable/latest images and release workflows
-are unchanged. Use separate appdata and databases for test channels. No automatic
+`beta-vX.Y.Z-beta.N` tag. The legacy stable/latest images remain unchanged until the separate stable release policy is activated on main. Use separate appdata and databases for test channels. No automatic
 beta/stable promotion occurs after a develop merge. The separate Develop candidate
 workflow remains a build-only validation; it does not publish images.
