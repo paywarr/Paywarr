@@ -102,7 +102,9 @@ final class PlexReplacementPlan
         if (($old['machine'] ?? null) === $machine) {
             return; // ordinary credential refresh
         }
-        self::stageFromInventory($serverId, $host, $machine, $libraries, $old);
+        // A second replacement might contain a mix of reviewed and old IDs.
+        // Do not infer their source machine from numeric IDs.
+        self::stageFromInventory($serverId, $host, $machine, $libraries, $previous ? [] : $old);
     }
 
     /** Observe the saved logical server, not a transient wizard form. */
@@ -118,7 +120,7 @@ final class PlexReplacementPlan
         $plan = self::staged($serverId);
         if (!empty($old['machine']) && $old['machine'] !== $machine) {
             if (($plan['machine'] ?? null) !== $machine || ($plan['host'] ?? null) !== $host) {
-                self::stageFromInventory($serverId, $host, $machine, $libraries, $old);
+                self::stageFromInventory($serverId, $host, $machine, $libraries, $plan ? [] : $old);
             }
         } elseif (($plan['machine'] ?? null) === $machine && ($plan['host'] ?? null) !== $host
             && ($old['host'] ?? null) === ($plan['host'] ?? null)) {
