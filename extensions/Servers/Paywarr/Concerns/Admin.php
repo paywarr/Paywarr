@@ -284,12 +284,30 @@ trait Admin
                 }
                 // issueInvitation writes the new connection fingerprint for an additional grant.
                 // Old invitation and access remain untouched in the old machine's store.
-                $this->issueInvitation($service, $settings);
+                $invitation = $this->issueInvitation($service, $settings);
+                $this->setProperty($service, 'paywarr_plex_recovery:' . ($this->grant === '' ? 'primary' : $this->grant), 'Plex recovery status', json_encode(['plan' => $plan['id'], 'code_hash' => hash('sha256', (string) $invitation['code']), 'at' => time()], JSON_THROW_ON_ERROR));
                 $this->forgetCustomerCaches($service);
 
                 return 'Replacement invitation created. Use the existing resend action to email it.';
             });
         });
+    }
+
+    /** Stored migration progress; never implies the Plex user accepted a share. */
+    public function adminPlexRecoveryStatus(Service $service, string $grant, string $planId): string
+    {
+        $properties = ExtensionHelper::getServiceProperties($service);
+        if ($service->status !== 'active' || !empty($properties[self::PROP_PAUSED])) {
+            return 'Inactive';
+        }
+        $record = json_decode((string) ($properties['paywarr_plex_recovery:' . ($grant === '' ? 'primary' : $grant)] ?? ''), true);
+        $view = $this->withGrant($grant, fn () => $this->grantView($properties));
+        $code = (string) ($view[self::PROP_INVITE_CODE] ?? '');
+        if ($code !== '' && ($record['plan'] ?? null) === $planId && ($record['code_hash'] ?? null) === hash('sha256', $code)) {
+            return 'Invitation created';
+        }
+
+        return 'Review or recover';
     }
 
     /** Bulk recovery uses only reviewed defaults or explicitly reviewed customer overrides. */
