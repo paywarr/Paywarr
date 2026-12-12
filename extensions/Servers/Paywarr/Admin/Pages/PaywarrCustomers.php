@@ -5,6 +5,7 @@ namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
+use App\Models\Server;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -445,6 +446,26 @@ class PaywarrCustomers extends Page implements HasTable
                                 });
                             });
                         }),
+                    $this->action('recoverAdditionalPlex', 'Recover additional Plex access', 'ri-server-line', confirm: false)
+                        ->visible(fn (Service $record) => self::canChange() && $record->status === 'active' && $this->additionalPlexGrants($record) !== [])
+                        ->modalDescription('Choose a specific additional Plex grant. Its product library mapping must already be reviewed. Other grants remain unchanged.')
+                        ->schema(fn (Service $record) => [
+                            Select::make('target')->label('Replacement server and seat')->required()->options($this->additionalPlexGrants($record)),
+                        ])
+                        ->action(function (Service $record, array $data) {
+                            abort_unless(self::canChange(), 403);
+                            $this->run($record, function () use ($record, $data) {
+                                return DB::transaction(function () use ($record, $data) {
+                                    $locked = Service::query()->with(['product.server.settings', 'product.settings', 'properties', 'user'])->lockForUpdate()->findOrFail($record->id);
+                                    $target = (string) ($data['target'] ?? '');
+                                    if (!isset($this->additionalPlexGrants($locked)[$target])) {
+                                        throw new DisplayException('The replacement changed. Reopen this action.');
+                                    }
+                                    [$grant, $plan] = explode(':', $target, 2);
+                                    return (new Wizarr([]))->forService($locked)->adminRecoverPlexAccess($locked, $plan, [], $grant);
+                                });
+                            });
+                        }),
                     $this->action('reinvite', 'Re-invite missing users', 'ri-user-received-line', confirm: false)
                         ->modalDescription('For a new media server, or a user deleted there: where the customer\'s user no longer exists, they get a new invitation. A user that exists is left alone.')
                         ->schema([Toggle::make('mail')->label('Email the link to the customer')->default(true)])
@@ -536,6 +557,42 @@ class PaywarrCustomers extends Page implements HasTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('bulkPlexRecovery')->label('Recover selected Plex subscriptions')->icon('ri-server-line')
+                        ->requiresConfirmation()
+                        ->modalDescription('Creates invitations only for selected active subscriptions on one reviewed primary replacement. Customer overrides requiring review, additional servers and multiple seats are skipped. No emails or remote share revocations.')
+                        ->schema([Select::make('target')->label('Primary Plex replacement')->required()->options(fn () => $this->plexReplacementOptions())])
+                        ->action(function (Collection $records, array $data) {
+                            abort_unless(self::canChange(), 403);
+                            $target = (string) ($data['target'] ?? '');
+                            if (!isset($this->plexReplacementOptions()[$target])) {
+                                Notification::make()->title('Replacement changed')->warning()->send();
+                                return;
+                            }
+                            [$serverId, $planId] = explode(':', $target, 2);
+                            $done = $failed = [];
+                            foreach ($records as $record) {
+                                try {
+                                    $result = DB::transaction(function () use ($record, $serverId, $planId) {
+                                        $locked = Service::query()->with(['product.server.settings', 'product.settings', 'properties', 'user'])->lockForUpdate()->findOrFail($record->id);
+                                        if ((int) $locked->product->server_id !== (int) $serverId) {
+                                            throw new DisplayException('Different primary server.');
+                                        }
+                                        return (new Wizarr([]))->forService($locked)->adminRecoverPlexDefault($locked, $planId);
+                                    });
+                                    Wizarr::logAdmin($record->user, $record->id, $result, (string) Auth::user()?->email);
+                                    $done[] = '#' . $record->id;
+                                } catch (DisplayException | \InvalidArgumentException $e) {
+                                    $failed[] = '#' . $record->id . ': ' . $e->getMessage();
+                                } catch (Throwable) {
+                                    $failed[] = '#' . $record->id . ': recovery failed; verify the connection and retry.';
+                                }
+                            }
+                            $this->summaries = [];
+                            PaywarrInventory::forget();
+                            Cache::forget('paywarr:admin:problems');
+                            Notification::make()->title(count($done) . ' ready or already invited, ' . count($failed) . ' need review')
+                                ->body(implode("\n", $failed))->persistent()->{$failed ? 'warning' : 'success'}()->send();
+                        }),
                     $this->bulk('bulkSync', 'Sync now', 'ri-refresh-line', fn (Wizarr $wizarr, Service $service) => $wizarr->adminSync($service)),
                     $this->bulk('bulkNewLink', 'Allow a new link', 'ri-link', fn (Wizarr $wizarr, Service $service) => $wizarr->adminAllowNewLink($service)),
                     $this->bulk('bulkInvite', 'New invitation (mailed)', 'ri-mail-send-line', fn (Wizarr $wizarr, Service $service) => $wizarr->adminNewInvitation($service, true)),
@@ -608,6 +665,40 @@ class PaywarrCustomers extends Page implements HasTable
         unset($this->summaries[$record->id]);
         PaywarrInventory::forget();
         Cache::forget('paywarr:admin:problems');
+    }
+
+    private function plexReplacementOptions(): array
+    {
+        $options = [];
+        foreach (Server::query()->where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            $plan = PlexReplacementPlan::staged((int) $server->id);
+            $config = Wizarr::serverSettings($server);
+            if (($plan['host'] ?? null) === strtolower(rtrim(trim((string) ($config['host'] ?? '')), '/'))) {
+                $options[$server->id . ':' . $plan['id']] = (string) $server->name;
+            }
+        }
+
+        return $options;
+    }
+
+    private function additionalPlexGrants(Service $record): array
+    {
+        $options = [];
+        $servers = $this->plexReplacementOptions();
+        $ext = (new Wizarr([]))->forService($record);
+        foreach ($ext->grantKeys(ExtensionHelper::getServiceProperties($record)) as $grant) {
+            if ((int) $grant <= 1000000000) {
+                continue;
+            }
+            $serverId = (int) $grant - 1000000000;
+            foreach ($servers as $key => $label) {
+                if (str_starts_with($key, $serverId . ':')) {
+                    $options[$grant . ':' . explode(':', $key, 2)[1]] = $label . ' · seat ' . Wizarr::seatOf($grant);
+                }
+            }
+        }
+
+        return $options;
     }
 
     private function plexReplacementPlan(Service $record): array
