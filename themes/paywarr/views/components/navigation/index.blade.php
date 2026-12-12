@@ -1,3 +1,4 @@
+<style>html:has([data-paywarr-menu-open="true"]) { overflow: hidden; }</style>
 <nav class="hub-topnav w-full px-4 lg:px-8 bg-background-secondary border-b border-neutral md:h-16 flex md:flex-row flex-col justify-between fixed top-0 z-20">
     @php
         // Paymenter 1.5.9 does not register theme translations on its own.
@@ -5,11 +6,18 @@
         $dashboardUrls = collect(\App\Classes\Navigation::getDashboardLinks())->filter(fn ($link) => empty($link['children']) && !empty($link['url']))->pluck('url')->map(fn ($url) => rtrim($url, '/'))->all();
     @endphp
     <div
-        x-data="{ 
+        x-data="{
             slideOverOpen: false,
+            userPanelOpen: false,
+            closeMenu() {
+                this.userPanelOpen = false
+                this.slideOverOpen = false
+            },
             hasAside: !!document.getElementById('main-aside')
         }"
-        x-init="$watch('slideOverOpen', value => { document.documentElement.style.overflow = value ? 'hidden' : '' })"
+        @resize.window="if (slideOverOpen && !$refs.menuToggle.getClientRects().length) closeMenu()"
+        x-on:livewire:navigating.window="closeMenu()"
+        @keydown.escape.window="if (userPanelOpen) { userPanelOpen = false; $refs.accountToggle.focus() } else if (slideOverOpen) { closeMenu(); $refs.menuToggle.focus() }"
         class="relative z-50 w-full h-auto">
         <div
             class="flex flex-row items-center justify-between h-16"
@@ -107,7 +115,8 @@
                 </div>
                 @endif
                 <button
-                    @click="slideOverOpen = !slideOverOpen"
+                    x-ref="menuToggle"
+                    @click="slideOverOpen ? closeMenu() : slideOverOpen = true"
                     class="relative w-10 h-10 flex lg:hidden items-center justify-center rounded-lg hover:bg-neutral transition"
                     type="button"
                     x-bind:aria-expanded="slideOverOpen"
@@ -145,7 +154,7 @@
         <template x-teleport="body">
             <div
                 x-show="slideOverOpen"
-                @keydown.window.escape="slideOverOpen=false"
+                :data-paywarr-menu-open="slideOverOpen"
                 x-cloak
                 class="fixed left-0 right-0 top-16 w-full z-[99]"
                 style="height:calc(100dvh - 4rem);"
@@ -153,7 +162,7 @@
                 tabindex="-1">
                 <div
                     x-show="slideOverOpen"
-                    @click.away="slideOverOpen = false"
+                    @click.away="closeMenu()"
                     x-transition.opacity.duration.300ms
                     class="absolute inset-0 bg-background-secondary border-t border-neutral shadow-lg overflow-y-auto flex flex-col">
 
@@ -165,14 +174,12 @@
                             @if(auth()->check())
 
                             <div
-                                x-data="{ userPanelOpen: false }"
-                                @keydown.escape.window="userPanelOpen = false"
                                 x-cloak
                                 class="relative">
 
-                                <button @click="userPanelOpen = true" type="button" x-bind:aria-expanded="userPanelOpen" aria-label="{{ __('paywarr-theme::home.open_user_menu') }}" class="flex gap-4 items-center justify-start">
+                                <button x-ref="accountToggle" @click="userPanelOpen = true; $nextTick(() => $refs.accountSheet.focus())" style="max-width:100%;overflow-wrap:anywhere" type="button" x-bind:aria-expanded="userPanelOpen" aria-label="{{ __('paywarr-theme::home.open_user_menu') }}" class="flex gap-4 items-center justify-start">
                                     <img src="{{ auth()->user()->avatar }}" class="size-10 rounded-full border border-neutral bg-background" alt="avatar" />
-                                    <div class="flex flex-col items-start gap-0.5">
+                                    <div class="flex flex-col items-start gap-0.5" style="min-width:0">
                                         <span class="font-bold text-md">{{ auth()->user()->name }}</span>
                                         <span class="text-sm text-base/70">{{ auth()->user()->email }}</span>
                                     </div>
@@ -199,11 +206,15 @@
                                     x-transition:leave-start="translate-y-0 opacity-100"
                                     x-transition:leave-end="translate-y-full opacity-0"
                                     class="fixed bottom-0 left-0 right-0 z-50 mx-auto w-full"
-                                    style="pointer-events: auto"
+                                    x-ref="accountSheet"
+                                    role="dialog"
+                                    aria-label="{{ __('paywarr-theme::home.open_user_menu') }}"
+                                    style="pointer-events:auto;max-height:100dvh;overflow-y:auto;overscroll-behavior:contain;overflow-wrap:anywhere"
                                     @click.away="userPanelOpen = false"
                                     tabindex="-1"
                                     aria-modal="true">
                                     <div class="bg-background-secondary shadow-lg rounded-t-2xl border border-neutral p-6">
+                                        <button type="button" class="mb-4" style="min-height:44px" @click="userPanelOpen = false; $refs.accountToggle.focus()">{{ __('paywarr-theme::home.back_to_menu') }}</button>
                                         <div class="flex gap-4 items-center justify-start">
                                             <img src="{{ auth()->user()->avatar }}" class="size-12 rounded-full border border-neutral bg-background" alt="avatar" />
                                             <div class="flex flex-col gap-0.5">

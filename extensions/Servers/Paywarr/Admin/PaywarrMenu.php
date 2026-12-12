@@ -275,11 +275,28 @@ final class PaywarrMenu
         return false;
     }
 
+    public static function groupDescription(string $title, string $locale): string
+    {
+        $description = self::GROUPS[$title][0] ?? '';
+        if ($locale !== 'da') {
+            return $description;
+        }
+
+        return match ($title) {
+            'Customers' => 'Administrer adgang, send invitationer og gennemgå mediekonti.',
+            'Viewing' => 'Se afspilninger pr. kunde og server, ranglister og tendenser i Paywarr Stats.',
+            'Mail and offers' => 'Administrer automatiske mails, beskeder, tilbud, julekalender, begivenheder, afstemninger og feedback.',
+            'Setup and status' => 'Tilslut servere, vælg biblioteker og indstil anmodninger. Kontrollér forbindelser, kapacitet, downloads, opdateringer og sikkerhedskopier.',
+            default => $description,
+        };
+    }
+
     /** The groups as sections of links, for the admin dashboard. Always open. */
     public static function dashboardLinks(): HtmlString|string
     {
         $groups = [];
-        foreach (self::GROUPS as $title => [$description, $pages]) {
+        $locale = (string) app()->getLocale();
+        foreach (self::GROUPS as $title => [, $pages]) {
             $links = [];
             foreach ($pages as $page) {
                 if (($url = self::urlOf($page)) !== null) {
@@ -287,7 +304,7 @@ final class PaywarrMenu
                 }
             }
             if ($links) {
-                $groups[] = ['title' => self::menuLabel($title), 'description' => $description, 'links' => $links];
+                $groups[] = ['title' => self::menuLabel($title), 'description' => self::groupDescription($title, $locale), 'links' => $links];
             }
         }
         if ($groups === []) {
