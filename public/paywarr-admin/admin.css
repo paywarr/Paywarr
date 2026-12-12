@@ -558,3 +558,21 @@ html.dark .fi-sidebar-item.fi-active .fi-sidebar-item-label{color:#c5dcff!import
   .wa-catalog-row .fi-ta-cell-name{flex:1 1 77%;max-width:100%}
   .wa-catalog-row .fi-ta-cell:last-child{margin-inline-start:auto}
 }
+
+
+/* Server list: keep native table controls, but align compact mobile records. */
+@media(max-width:700px){
+  .fi-ta-table:has(.wa-server-row) thead{display:block;width:100%}
+  .fi-ta-table:has(.wa-server-row) thead tr{gap:.35rem;align-items:center}
+  .fi-ta-table:has(.wa-server-row) th{padding:.35rem .5rem}
+  .fi-ta-ctn:has(.wa-server-row) .fi-ta-header-toolbar{flex-wrap:wrap;gap:.5rem}
+  .fi-ta-ctn:has(.wa-server-row) .fi-ta-search-field{width:100%;max-width:none;min-width:0}
+  .fi-ta-row.wa-server-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;gap:.35rem .6rem;padding:.7rem;align-items:center}
+  .wa-server-row .fi-ta-cell{width:auto;max-width:100%;min-width:0;padding:0!important}
+  .wa-server-row .fi-ta-cell:has(input[type=checkbox]){grid-column:1;grid-row:1}
+  .wa-server-row .fi-ta-cell-name{grid-column:2;grid-row:1;overflow-wrap:anywhere}
+  .wa-server-row .fi-ta-cell-setup{grid-column:2/4;grid-row:2;justify-self:start}
+  .wa-server-row .fi-ta-cell:last-child{grid-column:3;grid-row:1;margin-inline-start:0;justify-self:end}
+  .wa-server-row .fi-ta-text{padding:0!important;min-width:0}
+  .wa-server-row .fi-ta-cell:last-child :is(a,button){min-height:44px;display:inline-flex;align-items:center}
+}
