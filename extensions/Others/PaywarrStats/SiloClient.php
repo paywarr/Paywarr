@@ -45,7 +45,12 @@ class SiloClient
      */
     public function history(string $accountId, int $max = 200, ?int $since = null): array
     {
+        if ($max <= 0) {
+            return [];
+        }
         $plays = [];
+        $sessions = [];
+        $pages = [];
         $cursor = null;
         do {
             $page = $this->call('/api/v2/admin/playback-history', array_filter([
@@ -53,13 +58,32 @@ class SiloClient
                 'limit' => min(200, $max - count($plays)),
                 'cursor' => $cursor,
             ]));
+            if (!is_array($page['items'] ?? null) || (!empty($page['page']['has_more']) && !isset($page['page']['next_cursor']))) {
+                throw new TracearrException('Invalid Silo history page.');
+            }
             foreach ($page['items'] ?? [] as $play) {
                 // Only this account's plays, whatever the filter did.
                 if ((string) ($play['user_id'] ?? '') === $accountId) {
+                    $id = $play['session_id'] ?? null;
+                    if (is_string($id) && $id !== '') {
+                        if (isset($sessions[$id])) {
+                            continue;
+                        }
+                        $sessions[$id] = true;
+                    }
                     $plays[] = $play;
+                    if (count($plays) >= $max) {
+                        return $plays;
+                    }
                 }
             }
             $cursor = !empty($page['page']['has_more']) ? ($page['page']['next_cursor'] ?? null) : null;
+            if ($cursor !== null) {
+                if (!is_string($cursor) || $cursor === '' || isset($pages[$cursor]) || count($pages) >= ceil($max / 200) + 10) {
+                    throw new TracearrException('Could not complete Silo history pagination.');
+                }
+                $pages[$cursor] = true;
+            }
             $last = end($page['items']) ?: [];
             if ($since !== null && ($ts = strtotime((string) ($last['started_at'] ?? ''))) !== false && $ts < $since) {
                 break;

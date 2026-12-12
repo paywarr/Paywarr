@@ -64,20 +64,7 @@ class TracearrClient implements PlaySource
      */
     public function history(int $since, int $max = 3000): array
     {
-        if ($max <= 0) {
-            return [];
-        }
-        $plays = [];
-        $cursor = null;
-        do {
-            $page = $this->call('/history', array_filter(['pageSize' => min(100, $max - count($plays)), 'since' => gmdate('Y-m-d\TH:i:s\Z', $since), 'cursor' => $cursor]));
-            foreach ($page['data'] ?? [] as $play) {
-                $plays[] = $play;
-            }
-            $cursor = $page['meta']['nextCursor'] ?? null;
-        } while ($cursor !== null && count($plays) < $max);
-
-        return array_slice($plays, 0, $max);
+        return $this->historyPages('/history', ['since' => gmdate('Y-m-d\TH:i:s\Z', $since)], $max);
     }
 
     /** Plays and watch time (last 7 days, last 30 days, all time) and top genres. */
@@ -89,15 +76,45 @@ class TracearrClient implements PlaySource
     /** The latest plays, newest first: up to $max, in pages of 100. */
     public function userHistory(string $id, int $max = 200): array
     {
+        return $this->historyPages('/users/' . rawurlencode($id) . '/history', [], $max);
+    }
+
+    private function historyPages(string $path, array $query, int $max): array
+    {
+        if ($max <= 0) {
+            return [];
+        }
         $plays = [];
-        $cursor = null;
+        $seen = [];
+        $pages = [];
         do {
-            $page = $this->call('/users/' . rawurlencode($id) . '/history', array_filter(['pageSize' => min(100, $max - count($plays)), 'cursor' => $cursor]));
+            $query['pageSize'] = min(100, $max - count($plays));
+            $page = $this->call($path, $query);
             foreach ($page['data'] ?? [] as $play) {
+                // Public v2's id identifies a playback chain, not a title.
+                $id = $play['id'] ?? null;
+                if (is_string($id) && $id !== '') {
+                    $key = ($play['server_id'] ?? '') . '|' . $id;
+                    if (isset($seen[$key])) {
+                        continue;
+                    }
+                    $seen[$key] = true;
+                }
                 $plays[] = $play;
+                if (count($plays) >= $max) {
+                    return $plays;
+                }
             }
             $cursor = $page['meta']['nextCursor'] ?? null;
-        } while ($cursor !== null && count($plays) < $max);
+            if ($cursor === null) {
+                break;
+            }
+            if (!is_string($cursor) || $cursor === '' || isset($pages[$cursor]) || count($pages) >= ceil($max / 100) + 10) {
+                throw new TracearrException('Could not complete Tracearr history pagination.');
+            }
+            $pages[$cursor] = true;
+            $query['cursor'] = $cursor;
+        } while (true);
 
         return $plays;
     }
