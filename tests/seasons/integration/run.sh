@@ -93,6 +93,8 @@ clear_pending() { artisan tinker --execute='\App\Models\Invoice::where("status",
 ids="$(it setup.php)"
 user="$(jq -r .user <<<"$ids")"
 [ "$user" -ge 1 ] 2>/dev/null || fail "setup: $ids"
+[ "$(it backup-restore.php)" = backup-rollback-ok ] || fail "Paywarr JSON restore did not roll back all writes"
+pass "Paywarr JSON restore: later write failure rolls back earlier changes"
 first="$(state)"
 renews="$(jq -r '.expires[0]' <<<"$first")"
 

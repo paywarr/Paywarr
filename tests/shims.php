@@ -93,11 +93,15 @@ namespace App\Models {
     /** Property::where(...)->where(...)->value('model_id') over Property::$rows. */
     class Property
     {
+        public static ?string $failWriteKey = null;
         /** @var array<int, array{key: string, value: string, model_type: string, model_id: int}> */
         public static array $rows = [];
 
         public static function updateOrCreate(array $match, array $values): void
         {
+            if (self::$failWriteKey !== null && ($match['key'] ?? null) === self::$failWriteKey) {
+                throw new \RuntimeException('simulated property write failure');
+            }
             foreach (self::$rows as $i => $row) {
                 if (!array_diff_assoc(array_map('strval', $match), array_map('strval', array_intersect_key($row, $match)))) {
                     self::$rows[$i] = $values + $row;
@@ -430,6 +434,20 @@ namespace App\Helpers {
 }
 
 namespace Illuminate\Support\Facades {
+    class DB
+    {
+        public static function transaction(callable $callback): mixed
+        {
+            $snapshot = \App\Models\Property::$rows;
+            try {
+                return $callback();
+            } catch (\Throwable $e) {
+                \App\Models\Property::$rows = $snapshot;
+                throw $e;
+            }
+        }
+    }
+
     class Log
     {
         public static array $warnings = [];

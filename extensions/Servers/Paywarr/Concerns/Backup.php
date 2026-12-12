@@ -39,18 +39,22 @@ trait Backup
         if (array_key_exists('settings', $backup['data']) && !is_array($backup['data']['settings'])) {
             throw new \App\Exceptions\DisplayException('This backup contains invalid settings. Nothing was restored.');
         }
-        $count = 0;
-        foreach ($backup['data'] as $key => $value) {
-            if (!is_string($key) || !preg_match('/^[a-z0-9_:-]{1,100}$/i', $key)) {
-                continue;
+        $count = \Illuminate\Support\Facades\DB::transaction(function () use ($backup): int {
+            $count = 0;
+            foreach ($backup['data'] as $key => $value) {
+                if (!is_string($key) || !preg_match('/^[a-z0-9_:-]{1,100}$/i', $key)) {
+                    continue;
+                }
+                if ($key === 'settings' && is_array($value)) {
+                    $current = self::storeGet('settings', []);
+                    $value = array_diff_key($value, array_flip(self::secretKeys())) + array_intersect_key(is_array($current) ? $current : [], array_flip(self::secretKeys()));
+                }
+                self::storePut($key, $value);
+                $count++;
             }
-            if ($key === 'settings' && is_array($value)) {
-                $current = self::storeGet('settings', []);
-                $value = array_diff_key($value, array_flip(self::secretKeys())) + array_intersect_key(is_array($current) ? $current : [], array_flip(self::secretKeys()));
-            }
-            self::storePut($key, $value);
-            $count++;
-        }
+
+            return $count;
+        });
         self::forgetGlobalSettings();
         \Illuminate\Support\Facades\Cache::forget('paywarr:settings-moved');
 
