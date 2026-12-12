@@ -573,6 +573,20 @@ test('updates: the version in a file, and the changelog sections newer than what
     same(['1.38.0' => '- New A', '1.37.2' => '- Fix B'], $W::newerSections($log, '1.37.1'), 'only what is newer');
 });
 
+test('updates: Paymenter compatibility evidence is not release approval', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $record = ['version' => 'v1.6.1', 'result' => 'success', 'revision' => str_repeat('a', 40), 'run_id' => '123', 'checked_at' => '2026-12-12T10:00:00Z'];
+    same('candidate_passed', $W::paymenterCompatibilityState('1.6.1', ['tested' => ['1.5.9']], $record), 'test success is not release approval');
+    same('release_approved', $W::paymenterCompatibilityState('1.6.1', ['tested' => ['1.5.9', '1.6.1']], $record), 'separate release approval');
+    $record['result'] = 'failure';
+    same('blocked', $W::paymenterCompatibilityState('1.6.1', ['tested' => ['1.6.1']], $record), 'failed candidate takes priority');
+    same('unchecked', $W::paymenterCompatibilityState('1.7.0', [], $record), 'different version never inherits result');
+    same('unknown', $W::paymenterCompatibilityState(null, [], $record), 'unknown upstream');
+    same('blocked', $W::paymenterCompatibilityState('1.6.1', ['broken' => ['1.6.1']], []), 'explicitly blocked version');
+    $record['revision'] = 'invalid';
+    same('unchecked', $W::paymenterCompatibilityState('1.6.1', [], $record), 'malformed evidence ignored');
+});
+
 test('updates: preserve prerelease versions and stable channel boundaries', function () {
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
     same('3.0.0-beta.1', $W::versionIn("version: '3.0.0-beta.1',"), 'beta version is not a stable version');
