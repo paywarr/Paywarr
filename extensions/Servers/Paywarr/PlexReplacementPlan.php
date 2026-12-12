@@ -51,6 +51,26 @@ final class PlexReplacementPlan
         return array_values(array_unique($result));
     }
 
+    /** Automatic migration is restricted to complete, unique matches in the live inventory.
+     * A reviewed selection is never mapped a second time (IDs may overlap).
+     */
+    public static function migrationSelection(array $current, array $plan, array $review): array
+    {
+        if (empty($plan['id'])) {
+            return [];
+        }
+        try {
+            if (($review['plan'] ?? null) === $plan['id']) {
+                $ids = self::reviewSelection($current, $plan['new']);
+                return $ids === ($review['after'] ?? []) ? $ids : [];
+            }
+
+            return self::reviewSelection(self::suggestSelection($current, self::libraries($plan['old'] ?? [], $plan['new'] ?? [])), $plan['new']);
+        } catch (\InvalidArgumentException) {
+            return [];
+        }
+    }
+
     /** Empty means all in Plex's normal invitation API; never allow that implicitly here. */
     public static function reviewSelection(array $ids, array $libraries): array
     {
@@ -79,7 +99,7 @@ final class PlexReplacementPlan
         if (($previous['host'] ?? null) === $host && ($previous['machine'] ?? null) === $machine) {
             return; // repeated sign-in does not discard reviewed progress
         }
-        if ($host === self::host($oldHost) && ($old['machine'] ?? null) === $machine) {
+        if (($old['machine'] ?? null) === $machine) {
             return; // ordinary credential refresh
         }
         Wizarr::storePut('plex-replacement:' . $serverId, [
