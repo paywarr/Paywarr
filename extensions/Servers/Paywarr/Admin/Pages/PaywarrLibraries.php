@@ -54,6 +54,11 @@ class PaywarrLibraries extends Page implements HasTable
         return 'Review the main media server and libraries for each product. Manage additional servers and their libraries in Edit product.';
     }
 
+    protected function getHeaderActions(): array
+    {
+        return [\Paymenter\Extensions\Servers\Wizarr\Admin\PlexMigrationAction::make()];
+    }
+
     public function content(Schema $schema): Schema
     {
         return $schema->components([EmbeddedTable::make()]);
