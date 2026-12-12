@@ -1159,3 +1159,23 @@ test('my devices: isolate same-name streams and history by the recorded grant se
     same(['north'], array_column($ext::streamsFor($rows, $accounts), 'id'), 'only the owned session can be stopped');
     same(['north'], array_column($ext::devicesFrom($rows, $accounts), 'device'), 'only the owned history');
 });
+
+
+test('backup: failure during a later write rolls back earlier data and preserves secrets', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $keep = \App\Models\Property::$rows;
+    try {
+        $W::storePut('settings', ['news_day' => '1', 'discord_bot_token' => 'enc:mine']);
+        $W::storePut('campaigns', [['id' => 'original']]);
+        \App\Models\Property::$failWriteKey = 'settings';
+        throws(fn () => $W::restoreBackup(['paywarr' => '2.28.0', 'data' => [
+            'campaigns' => [['id' => 'changed']], 'settings' => ['news_day' => '6'],
+        ]]), 'simulated property write failure', 'restore must fail');
+        same([['id' => 'original']], $W::storeGet('campaigns'), 'earlier write rolled back');
+        same(['news_day' => '1', 'discord_bot_token' => 'enc:mine'], $W::storeGet('settings'), 'existing secrets preserved');
+    } finally {
+        \App\Models\Property::$failWriteKey = null;
+        \App\Models\Property::$rows = $keep;
+        $W::forgetGlobalSettings();
+    }
+});
