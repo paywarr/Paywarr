@@ -105,21 +105,30 @@ class PaywarrUpdates extends Page
         $newer = $p['latest'] !== null && $p['installed'] !== '' && version_compare($p['latest'], $p['installed'], '>');
         [$color, $text] = match (true) {
             $p['error'] !== '' => ['gray', $p['error']],
-            !$newer => ['gray', 'Up to date.'],
-            $p['state'] === 'tested' => ['success', 'Paywarr was checked with ' . $p['latest'] . ': safe to update.'],
-            $p['state'] === 'broken' => ['danger', 'Paywarr does not work with ' . $p['latest'] . ' yet. Stay on ' . $p['installed'] . ' until a Paywarr update says so.'],
-            default => ['warning', 'Not checked with Paywarr yet. The weekly check (Mondays) tries it; wait for "safe to update" here.'],
+            $p['state'] === 'blocked' => ['danger', 'The compatibility gate blocked this version. Stay on the verified image.'],
+            !$newer => ['gray', 'No newer upstream version detected.'],
+            $p['state'] === 'release_approved' => ['success', 'Listed for release review. Verify that an image for your channel has actually been published.'],
+            $p['state'] === 'candidate_passed' => ['info', 'Candidate tests passed. Release approval is still required.'],
+            default => ['warning', 'No verified compatibility result yet. Keep the existing version.'],
         };
-        $how = !$newer || in_array($p['state'], ['broken', 'unknown'], true) ? '' : (Wizarr::inDocker()
-            ? 'Docker: the image moves to ' . e((string) $p['latest']) . ' by itself within a day of the check passing. Back up, then apply the update '
-                . '(Unraid: <strong>Check for Updates</strong>; docker compose: <code>docker compose pull &amp;&amp; docker compose up -d</code>).'
-            : 'Follow Paymenter\'s own update guide (paymenter.org → Docs → Updating), then run <code>bash install.sh</code> for Paywarr again.');
+        $how = Wizarr::inDocker()
+            ? 'Never update Paymenter inside the Paywarr container. Keep a pre-update database and appdata backup, record the current image digest, and update only to a verified published image for your channel.'
+            : 'Back up the database, encryption key and uploaded files. Follow the verified release instructions before updating Paymenter.';
+        $evidence = TextEntry::make('paymenterEvidence')->label('Latest candidate check (UTC)')
+            ->state($p['checked_at'] ?: 'Not recorded')->helperText($p['evidence_error']);
+        if ($p['run_id'] !== '') {
+            $evidence->url('https://github.com/paywarr/Paywarr/actions/runs/' . $p['run_id'], true);
+        }
 
-        return Section::make('Paymenter')->columns(['default' => 1, 'lg' => 3])->schema([
-            TextEntry::make('paymenterInstalled')->label('Installed')->state($p['installed'] !== '' ? $p['installed'] : '—'),
-            TextEntry::make('paymenterLatest')->label('Newest')->state($p['latest'] ?? '—')->badge()->color($color)->helperText($text),
-            TextEntry::make('paymenterTested')->label('Checked with Paywarr')->state($p['tested'] !== [] ? implode(', ', array_slice(array_reverse($p['tested']), 0, 5)) : '—'),
-            Text::make(new HtmlString($how))->columnSpanFull(),
-        ]);
+        return Section::make('Paymenter Compatibility Center')->description('Candidate tests and channel release approvals are separate. A passed test does not publish an image.')
+            ->columns(['default' => 1, 'lg' => 3])->schema([
+                TextEntry::make('paymenterInstalled')->label('Installed')->state($p['installed'] !== '' ? $p['installed'] : '—'),
+                TextEntry::make('paymenterLatest')->label('Latest upstream')->state($p['latest'] ?? '—')->badge()->color($color)->helperText($text),
+                TextEntry::make('paymenterTested')->label('Release review list')->state($p['tested'] !== [] ? implode(', ', array_slice(array_reverse($p['tested']), 0, 5)) : '—'),
+                $evidence,
+                TextEntry::make('paymenterPolicy')->label('Release protection')->state('Pinned version; separate approval'),
+                TextEntry::make('paymenterRecovery')->label('Recovery guide')->state('Backup and restore')->url('https://github.com/paywarr/Paywarr/blob/develop/docs/paymenter-compatibility.md', true),
+                Text::make($how)->columnSpanFull(),
+            ]);
     }
 }

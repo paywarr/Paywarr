@@ -46,6 +46,11 @@ jobs:
       - name: CI image pull retry contract
         run: bash tests/ci-pull-test.sh
 
+      - name: Paymenter compatibility and recovery contracts
+        run: |
+          bash tests/paymenter-compatibility-policy-test.sh
+          bash tests/recovery-checkpoint-test.sh
+
       - name: Scripts parse
         run: |
           bash -n install.sh
@@ -75,7 +80,8 @@ jobs:
           set -euo pipefail
           v="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
           [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          docker run --rm -v "$PWD:/src:ro" --entrypoint sh "ghcr.io/paymenter/paymenter:$v" /src/tools/phpstan.sh --error-format=github
+          base="$(bash tools/paymenter-build-ref.sh "$v" paymenter-compat.json paymenter-candidate.json dev)"
+          docker run --rm -v "$PWD:/src:ro" --entrypoint sh "$base" /src/tools/phpstan.sh --error-format=github
 
   # The Christmas calendar in a real Paymenter (the public image with this
   # checkout's Seasons and Paywarr), on MariaDB and on SQLite: doors opened at
