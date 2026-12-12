@@ -157,7 +157,7 @@ final class PlexMigration
         }
         $serverId = $preview['server'];
         $plan = self::livePlan($serverId, $preview['plan']);
-        $result = ['products' => 0, 'customers' => 0, 'already' => 0, 'review' => [], 'remaining' => 0];
+        $result = ['products' => 0, 'customers' => 0, 'review' => [], 'remaining' => 0];
         $ready = [];
         foreach ($preview['rows'] as $row) {
             $scope = $row['scope'];
@@ -212,9 +212,9 @@ final class PlexMigration
         }
         // Keep interactive requests bounded. Remaining subscriptions can be
         // handled with the existing selected-customer recovery action.
-        $services = Service::query()->where('status', 'active')->whereIn('product_id', array_keys($ready))
-            ->orderBy('id')->limit(51)->get(['id', 'product_id', 'user_id']);
-        $result['remaining'] = max(0, $services->count() - 50);
+        $eligible = Service::query()->where('status', 'active')->whereIn('product_id', array_keys($ready));
+        $result['remaining'] = max(0, (clone $eligible)->count() - 50);
+        $services = $eligible->orderBy('id')->limit(50)->get(['id', 'product_id', 'user_id']);
         foreach ($services->take(50) as $service) {
             try {
                 $messages = DB::transaction(function () use ($service, $ready, $serverId, $plan, $overrides) {
