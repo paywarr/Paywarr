@@ -3,6 +3,29 @@
 What changed in each version of Paywarr. Each section is also the text of its
 release on GitHub (`.github/release-notes.sh` puts it there).
 
+## 3.0.0-beta.1 (planned prerelease)
+
+**Testing only.** This is the first planned Paywarr 3.0 beta. Do not install on production or share stable appdata or databases. No stable/latest promotion is implied.
+
+### Highlights
+
+- Improved admin and customer navigation, mobile layouts, translations, and server/extension overviews.
+- Existing Plex server reconnect and reviewed replacement recovery: keep server records, review new library mappings, and recover eligible subscriptions individually or in selected batches.
+- Native Silo live playback alongside Tracearr historical data, improved provider identity and scoped Stats caching, bounded provider requests and resilient synchronization.
+- Safer subscription lifecycle: stale/cancelled access jobs, refund ordering and ownership, failed provider writes, request accounting and retry safeguards.
+- Separate Dev/Beta publication gates, fresh installation, authentication, populated SQLite/MariaDB upgrade and rollback tests, and critical fixable vulnerability checks.
+- Paymenter compatibility discovery and immutable candidate references; daily discovery and automated proposal require deployment and configuration on the default branch.
+
+### Installation and limitations
+
+- AMD64 Docker candidate; Paymenter 1.5.9 baseline. Do not interpret newer upstream smoke tests as stable approval.
+- Beta image (when published): ghcr.io/paywarr/paywarr:beta. Use isolated test accounts, a separate container, database and appdata.
+- Live media provider and payment sandbox checks and real host backup/recovery are required release gates. External refunds/disputes, ambiguous Plex migrations and provider-specific Silo quotas/limits have documented constraints.
+- Back up the database, APP_KEY, uploads and previous image. Restore matching pre-upgrade data before downgrading.
+- Report issues on GitHub with redacted logs. Use only content you may legally share and follow provider terms.
+
+See the README and release-readiness documentation. The planned version becomes a published prerelease only after explicit approval and successful exact-commit build/pull verification.
+
 ## 2.28.0 (2026-12-05)
 
 Paywarr Seasons 1.8.0: the computer can decide what is behind the Christmas
