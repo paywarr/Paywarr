@@ -775,6 +775,7 @@ test('Plex replacement: bulk defaults require product approval and do not silent
     $P::stage(7, $base, $base, 'replacement-machine', [['id' => 101, 'name' => 'Movies'], ['id' => 202, 'name' => 'Shows']]);
     $plan = $P::staged(7);
     $ext = ext($config);
+    same(null, $ext->joinTarget($service->user_id, $old, [$service]), 'old invitation cannot open on the replacement');
     foreach ([false, true] as $approved) {
         if ($approved) {
             $P::rememberProduct(42, $plan['id'], [202], [202]);
@@ -793,6 +794,7 @@ test('Plex replacement: bulk defaults require product approval and do not silent
     $ext->adminRecoverPlexDefault($service, $plan['id']);
     $new = grantProp($service, 'wizarr_invite_code');
     ok($new !== $old, 'new link on the replacement');
+    ok($ext->joinTarget($service->user_id, $new, [$service]) !== null, 'new invitation opens on the replacement');
     $ext->adminRecoverPlexDefault($service, $plan['id']);
     same($new, grantProp($service, 'wizarr_invite_code'), 'bulk retry does not replace link');
 });
