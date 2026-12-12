@@ -33,7 +33,7 @@ case "${1-}" in
     id="$(docker inspect --format '{{.Image}}' "$container")"
     [[ "$id" =~ ^sha256:[0-9a-f]{64}$ ]] || fail 'Cannot identify current image.'
     refs="$(docker image inspect "$id" --format '{{range .RepoDigests}}{{println .}}{{end}}')"
-    ref="$(grep -E '^ghcr\.io/(paywarr|lolles1911)/paywarr@sha256:[0-9a-f]{64}$' <<<"$refs" | sort -u | head -n1)"
+    ref="$(grep -E '^ghcr\.io/(paywarr|lolles1911)/paywarr@sha256:[0-9a-f]{64}$' <<<"$refs" | sort -u | sed -n '1p')"
     [[ -n "$ref" && "$(docker image inspect "$ref" --format '{{.Id}}')" = "$id" ]] || fail 'A verified registry digest is required.'
     mounts="$(docker inspect --format '{{range .Mounts}}{{println .Destination}}{{end}}' "$container")"
     for required in /app/var /app/storage/app/public; do
