@@ -621,7 +621,8 @@ trait Seerr
     {
         $services ??= Service::whereIn('status', ['active', 'suspended', 'cancelled'])
             ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
-            ->get();
+            ->with(['product.server.settings', 'product.settings', 'properties', 'configs.configOption', 'configs.configValue'])
+            ->lazyById(100);
         foreach ($services as $service) {
             $state = ['active' => 'active', 'suspended' => 'suspended', 'cancelled' => 'ended'][$service->status];
             // Each subscription with its own server's settings: Wizarr's Seerr, or Silo's requests.

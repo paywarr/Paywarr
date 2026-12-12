@@ -351,6 +351,11 @@ namespace App\Models {
                     return $this;
                 }
 
+                public function lazyById(int $size): iterable
+                {
+                    yield from Service::$all;
+                }
+
                 public function get(): array
                 {
                     return Service::$all;

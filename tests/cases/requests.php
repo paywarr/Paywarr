@@ -551,6 +551,10 @@ test('Direct Requests: active subscribers spend one credit per missing episode a
     $call = fn (string $name, ...$arguments) => (new ReflectionMethod(Wizarr::class, $name))->invoke($ext, ...$arguments);
     $sources = $call('directRequestSources', $sub->user);
     same([$sub->id], array_keys($sources), 'direct-only subscription appears');
+    $sub->expires_at = date(DATE_ATOM, time() - 1);
+    same([], $call('directRequestSources', $sub->user), 'expired before suspension job');
+    $sub->expires_at = null;
+    same(1893456000, $call('directRelease', 'movie', ['digitalRelease' => '', 'physicalRelease' => '2030-01-01T00:00:00Z']), 'empty digital date cannot mask a known physical release');
     same([], $ext->requestsSources($sub->user), 'direct package does not use native sources');
     same([], $call('directRequestSources', (object) ['id' => 7]), 'another customer cannot use the subscription');
     $sub->status = 'suspended';
