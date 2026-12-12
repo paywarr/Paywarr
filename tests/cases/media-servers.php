@@ -685,6 +685,25 @@ test('Plex replacement library mapping never guesses from reused IDs or duplicat
     same([], \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::libraries([], $new)['matched'], 'no old inventory means no automatic matches');
 });
 
+test('Plex replacement: staged plans are bound to the target machine and product approval', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $host = $GLOBALS['STUB'];
+    $ext = ext(['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $host]);
+    $new = [['id' => 101, 'name' => 'Movies'], ['id' => 202, 'name' => 'Shows']];
+    $P::stage(7, 'http://old.example.test', $host, 'machine-1', $new);
+    $plan = $ext->adminPlexReplacement(7);
+    same('machine-1', $plan['machine'], 'verified plan');
+    same([], $ext->adminPlexReplacement(8), 'another record is not a replacement');
+    $P::rememberProduct(42, $plan['id'], [9], [202]);
+    same([202], $P::approvedProduct(42, $plan, [202]), 'exact reviewed selection');
+    same([], $P::approvedProduct(42, $plan, [101]), 'later edit requires renewed review');
+    same([], $P::approvedProduct(43, $plan, [202]), 'other product not approved');
+    stub('/_test/set', ['plex' => ['machine' => 'replacement-machine']]);
+    $changed = ext(['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $host]);
+    same([], $changed->adminPlexReplacement(7), 'different machine cannot reuse plan');
+});
+
 test('Plex replacement: only complete unique mappings are suggested and explicit target choices are validated', function () {
     $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
     $plan = ['matched' => [1 => 8, 2 => 9], 'review' => [3 => 'missing']];
