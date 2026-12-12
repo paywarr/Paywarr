@@ -11,6 +11,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -32,6 +33,8 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan;
 use Livewire\Attributes\Url;
 use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
@@ -417,6 +420,31 @@ class PaywarrCustomers extends Page implements HasTable
 
                             return ($data['libraries'] ?? []) ? 'Own libraries saved for the next invitation.' : 'Back to the product\'s libraries.';
                         })),
+                    $this->action('recoverPlexReplacement', 'Recover Plex access', 'ri-server-line', confirm: false)
+                        ->visible(fn (Service $record) => self::canChange() && $record->status === 'active' && $this->plexReplacementPlan($record) !== [])
+                        ->modalDescription('Review this active subscription’s new Plex libraries. Creates a new invitation on the replacement server only; existing Plex shares and other grants are not removed. Send the link separately after checking the result.')
+                        ->fillForm(function (Service $record): array {
+                            $plan = $this->plexReplacementPlan($record);
+                            $override = $this->summary($record)['libraries'];
+                            $review = PlexReplacementPlan::productReview((int) $record->product->id);
+                            $selected = $override ? PlexReplacementPlan::suggestSelection($override, $plan['mapping'] ?? [])
+                                : (($review['plan'] ?? null) === ($plan['id'] ?? '') ? ($review['after'] ?? []) : []);
+                            return ['plan_id' => $plan['id'] ?? '', 'libraries' => array_map('strval', $selected)];
+                        })
+                        ->schema(fn (Service $record) => [
+                            Hidden::make('plan_id'),
+                            CheckboxList::make('libraries')->label('Explicit replacement libraries')->required()->columns(2)
+                                ->options(array_column($this->plexReplacementPlan($record)['new'] ?? [], 'name', 'id')),
+                        ])
+                        ->action(function (Service $record, array $data) {
+                            abort_unless(self::canChange(), 403);
+                            $this->run($record, function () use ($record, $data) {
+                                return DB::transaction(function () use ($record, $data) {
+                                    $locked = Service::query()->with(['product.server.settings', 'product.settings', 'properties', 'user'])->lockForUpdate()->findOrFail($record->id);
+                                    return (new Wizarr([]))->forService($locked)->adminRecoverPlexAccess($locked, (string) ($data['plan_id'] ?? ''), $data['libraries'] ?? []);
+                                });
+                            });
+                        }),
                     $this->action('reinvite', 'Re-invite missing users', 'ri-user-received-line', confirm: false)
                         ->modalDescription('For a new media server, or a user deleted there: where the customer\'s user no longer exists, they get a new invitation. A user that exists is left alone.')
                         ->schema([Toggle::make('mail')->label('Email the link to the customer')->default(true)])
@@ -580,6 +608,21 @@ class PaywarrCustomers extends Page implements HasTable
         unset($this->summaries[$record->id]);
         PaywarrInventory::forget();
         Cache::forget('paywarr:admin:problems');
+    }
+
+    private function plexReplacementPlan(Service $record): array
+    {
+        $server = $record->product?->server;
+        if (!$server) {
+            return [];
+        }
+        $config = Wizarr::serverSettings($server);
+        if (($config['connection_type'] ?? '') !== 'plex' && ($config['media_type'] ?? '') !== 'plex') {
+            return [];
+        }
+        $plan = PlexReplacementPlan::staged((int) $server->id);
+
+        return ($plan['host'] ?? null) === strtolower(rtrim(trim((string) ($config['host'] ?? '')), '/')) ? $plan : [];
     }
 
     private function note(Service $record): string
