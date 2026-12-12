@@ -17,6 +17,7 @@ use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Support\Facades\Crypt;
 use Paymenter\Extensions\Servers\Wizarr\PlexClient;
+use Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan;
 use Paymenter\Extensions\Servers\Wizarr\PlexServerCredential;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 use Throwable;
@@ -110,8 +111,14 @@ final class ConnectPlexServer extends Action
         }
         try {
             $token = Crypt::decryptString($flow['token']);
-            (new PlexClient($address, $token, Wizarr::plexClientId()))->test();
+            $client = new PlexClient($address, $token, Wizarr::plexClientId());
+            $info = $client->test();
+            $libraries = $client->shareLibraries($info['machine']);
+            if ($libraries === []) {
+                throw new \RuntimeException('No Plex libraries could be verified.');
+            }
             $credential = PlexServerCredential::seal($address, $token);
+            $review = $this->replacementSummary($info['machine'], $libraries);
         } catch (Throwable) {
             Notification::make()->title('The Plex connection could not be verified')->body('Choose another address or use a manual connection.')->danger()->send();
             throw new Halt();
@@ -122,7 +129,27 @@ final class ConnectPlexServer extends Action
             $set('settings.public_url', 'https://app.plex.tv/');
         }
         session()->forget(self::SESSION);
-        Notification::make()->title('Plex connection ready')->body('Save the server to finish setup.')->success()->send();
+        Notification::make()->title('Plex connection ready')->body('Save the server to finish setup. ' . $review)->success()->send();
+    }
+
+    private function replacementSummary(string $machine, array $libraries): string
+    {
+        $page = $this->getLivewire();
+        if (!$page instanceof EditServer) {
+            return count($libraries) . ' libraries verified.';
+        }
+        $old = Wizarr::serverSettings($page->getRecord());
+        $snapshot = PlexReplacementPlan::snapshot((string) ($old['host'] ?? ''));
+        if (($snapshot['machine'] ?? null) === $machine) {
+            return 'Same Plex machine; review the connection before saving.';
+        }
+        if (empty($snapshot['libraries'])) {
+            return count($libraries) . ' new libraries verified. No old inventory is available; manually review product and customer library selections before re-inviting.';
+        }
+        $plan = PlexReplacementPlan::libraries($snapshot['libraries'], $libraries);
+
+        return count($plan['matched']) . ' library name matches and ' . count($plan['review'])
+            . ' unmatched or ambiguous. These are suggestions only; review Libraries per product and customer overrides before re-inviting.';
     }
 
     private function authorizationContext(): ?string
