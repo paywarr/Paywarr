@@ -1711,19 +1711,55 @@ test('overview: more plays in 30 days than it reads is said', function () {
     same(null, siloStats()->overview()['incomplete'], 'not when all were read');
 });
 
+test('admin directory: bound repeated Tracearr and Silo cursors', function () {
+    global $STUB;
+    stub('/_test/set', ['repeat_cursor' => true, 'silo' => ['repeat_cursor' => true]]);
+    $silo = new \Paymenter\Extensions\Others\PaywarrStats\SiloClient($STUB . '/silo', 'sa_full');
+    $trace = new TracearrClient($STUB, 'trr_pub_test');
+    foreach ([fn () => $silo->accounts(), fn () => $trace->users()] as $load) {
+        stub('/_test/clear-requests');
+        try {
+            $load();
+            throw new RuntimeException('missed cursor cycle');
+        } catch (TracearrException $e) {
+            same(2, count(state()['requests']), 'stop on the first repeated cursor');
+        }
+    }
+});
+
+test('admin people: cache hits skip provider reads and outages recover sooner', function () {
+    overviewFixture();
+    $stats = siloStats();
+    $data = $stats->people();
+    ok(count($data['plays']) > 0, 'populated report');
+    stub('/_test/clear-requests');
+    same($data, $stats->people(), 'same snapshot');
+    same([], state()['requests'], 'no provider reads');
+    $changed = siloStats(['tracearr_api_key' => 'changed'])->people();
+    ok(!empty($changed['errors']), 'credential change bypasses cached report');
+    same(60, \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:people:v1'], 'retry after a minute');
+});
+
 test('admin data: a source that is down keeps its plays from the last time it answered, and says from when', function () {
     overviewFixture();
     $all = siloStats()->gatherPeople(\App\Models\Service::$rows, time());
     $count = fn (array $data, string $type) => count(array_filter($data['plays'], fn ($p) => ($p['server_type'] === 'silo') === ($type === 'silo')));
     ok($count($all, 'tracearr') > 0, 'Tracearr\'s plays read');
-    $down = siloStats(['tracearr_url' => 'http://127.0.0.1:1'])->gatherPeople(\App\Models\Service::$rows, time());
+    stub('/_test/set', ['history_down' => true]);
+    $down = siloStats()->gatherPeople(\App\Models\Service::$rows, time());
     same([$count($all, 'tracearr'), $count($all, 'silo')], [$count($down, 'tracearr'), $count($down, 'silo')], 'Tracearr\'s last plays and Silo\'s new ones');
     ok(str_contains($down['errors'][0] ?? '', 'Its plays are from ' . date('M j, ')), 'from when: ' . json_encode($down['errors']));
-    $siloDown = siloStats(['silo_url' => 'http://127.0.0.1:1'])->gatherPeople(\App\Models\Service::$rows, time());
+    stub('/_test/set', ['silo' => ['history_down' => true]]);
+    $siloDown = siloStats()->gatherPeople(\App\Models\Service::$rows, time());
     same($count($all, 'silo'), $count($siloDown, 'silo'), 'Silo the same way');
     // Older than the period: left out.
-    $later = siloStats(['tracearr_url' => 'http://127.0.0.1:1'])->gatherPeople(\App\Models\Service::$rows, time() + 61 * 86400);
+    $later = siloStats()->gatherPeople(\App\Models\Service::$rows, time() + 61 * 86400);
     same(0, $count($later, 'tracearr'), 'plays older than 60 days are not shown again');
+    $changed = siloStats(['tracearr_api_key' => 'rotated'])->gatherPeople(\App\Models\Service::$rows, time());
+    same([], $changed['plays'], 'no stale snapshot after credential change while both sources are down');
+    \App\Models\Service::$rows[0]->user_id = 'new-owner';
+    $changed = siloStats()->gatherPeople(\App\Models\Service::$rows, time());
+    same([], $changed['plays'], 'no stale attribution after transfer');
 });
 
 /* ---------- year in review ---------- */

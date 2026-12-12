@@ -96,15 +96,32 @@ class SiloClient
     /** Every account on Silo (id, username, role, enabled), in pages of up to 200. */
     public function accounts(int $max = 10000): array
     {
+        if ($max <= 0) {
+            return [];
+        }
         $accounts = [];
+        $seen = [];
         $cursor = null;
         do {
-            $page = $this->call('/api/v2/admin/users', array_filter(['limit' => 200, 'cursor' => $cursor]));
-            foreach ($page['items'] ?? [] as $account) {
-                $accounts[] = $account;
+            $page = $this->call('/api/v2/admin/users', array_filter(['limit' => 200, 'cursor' => $cursor], static fn ($value) => $value !== null));
+            if (!is_array($page['items'] ?? null) || !is_bool($page['page']['has_more'] ?? null)) {
+                throw new TracearrException('Invalid Silo account page.');
             }
-            $cursor = !empty($page['page']['has_more']) ? ($page['page']['next_cursor'] ?? null) : null;
-        } while ($cursor !== null && count($accounts) < $max);
+            foreach ($page['items'] as $account) {
+                $accounts[] = $account;
+                if (count($accounts) >= $max) {
+                    return $accounts;
+                }
+            }
+            if (!$page['page']['has_more']) {
+                break;
+            }
+            $cursor = $page['page']['next_cursor'] ?? null;
+            if (!is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= ceil($max / 200) + 10) {
+                throw new TracearrException('Could not complete Silo directory pagination.');
+            }
+            $seen[$cursor] = true;
+        } while (count($accounts) < $max);
 
         return $accounts;
     }
@@ -228,7 +245,7 @@ class SiloClient
         $url = rtrim($this->baseUrl, '/') . $path . ($query ? '?' . http_build_query($query) : '');
         try {
             $response = Http::withHeaders(['Authorization' => 'Bearer ' . $this->apiKey, 'Accept' => 'application/json'] + $headers)
-                ->timeout($this->timeout)
+                ->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withoutRedirecting()
                 ->get($url);
         } catch (Throwable $e) {
             throw new TracearrException('Could not reach Silo at ' . rtrim($this->baseUrl, '/') . ': ' . $e->getMessage());

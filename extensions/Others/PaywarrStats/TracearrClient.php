@@ -35,14 +35,25 @@ class TracearrClient implements PlaySource
     public function users(): array
     {
         $users = [];
+        $seen = [];
         $cursor = null;
         do {
-            $page = $this->call('/users', array_filter(['pageSize' => 100, 'cursor' => $cursor]));
-            foreach ($page['data'] ?? [] as $user) {
+            $page = $this->call('/users', array_filter(['pageSize' => 100, 'cursor' => $cursor], static fn ($value) => $value !== null));
+            if (!is_array($page['data'] ?? null)) {
+                throw new TracearrException('Invalid Tracearr user page.');
+            }
+            foreach ($page['data'] as $user) {
                 $users[] = $user;
             }
             $cursor = $page['meta']['nextCursor'] ?? null;
-        } while ($cursor !== null && count($users) < 10000);
+            if ($cursor === null) {
+                break;
+            }
+            if (!is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 110) {
+                throw new TracearrException('Could not complete Tracearr directory pagination.');
+            }
+            $seen[$cursor] = true;
+        } while (count($users) < 10000);
 
         return $users;
     }
@@ -90,7 +101,10 @@ class TracearrClient implements PlaySource
         do {
             $query['pageSize'] = min(100, $max - count($plays));
             $page = $this->call($path, $query);
-            foreach ($page['data'] ?? [] as $play) {
+            if (!is_array($page['data'] ?? null)) {
+                throw new TracearrException('Invalid Tracearr history page.');
+            }
+            foreach ($page['data'] as $play) {
                 // Public v2's id identifies a playback chain, not a title.
                 $id = $play['id'] ?? null;
                 if (is_string($id) && $id !== '') {
@@ -197,7 +211,7 @@ class TracearrClient implements PlaySource
         $url = rtrim($this->baseUrl, '/') . $base . $path;
         try {
             $response = Http::withHeaders(['Authorization' => 'Bearer ' . $this->apiKey, 'Accept' => 'application/json'])
-                ->timeout($this->timeout)
+                ->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withoutRedirecting()
                 ->get($url . ($query ? '?' . http_build_query($query) : ''));
         } catch (Throwable $e) {
             throw new TracearrException('Could not reach Tracearr at ' . $url . ': ' . $e->getMessage());
