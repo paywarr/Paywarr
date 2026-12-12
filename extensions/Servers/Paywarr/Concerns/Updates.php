@@ -35,6 +35,31 @@ trait Updates
         return $fallback;
     }
 
+    /** A Docker installation must have exactly one valid Paywarr version record.
+     * Missing or ambiguous metadata is not evidence that the image is stable.
+     * Null means a non-Docker installation, which uses extension metadata.
+     *
+     * @return array{version:string,channel:string}
+     */
+    public static function releaseIdentity(string $fallback, ?string $metadata): array
+    {
+        if ($metadata === null) {
+            return ['version' => $fallback, 'channel' => self::updateChannel($fallback)];
+        }
+
+        preg_match_all('/^paywarr=(.*)\r?$/m', $metadata, $records);
+        if (count($records[1]) !== 1) {
+            return ['version' => $fallback, 'channel' => 'unknown'];
+        }
+
+        $version = self::installedImageVersion($metadata, '');
+        if ($version === '') {
+            return ['version' => $fallback, 'channel' => 'unknown'];
+        }
+
+        return ['version' => $version, 'channel' => self::updateChannel($version)];
+    }
+
     public static function updateChannel(string $version): string
     {
         if (str_starts_with($version, 'dev') || str_contains($version, '-dev.')) {
@@ -67,10 +92,10 @@ trait Updates
     public static function updateStatus(bool $fresh = false): array
     {
         if ($fresh) {
-            Cache::forget('paywarr:updates:v2');
+            Cache::forget('paywarr:updates:v3');
         }
 
-        return Cache::remember('paywarr:updates:v2', 6 * 3600, function () {
+        return Cache::remember('paywarr:updates:v3', 6 * 3600, function () {
             $out = [];
             foreach (self::UPDATE_SOURCES as $key => $source) {
                 if (!class_exists($source['class'])) {
@@ -81,14 +106,15 @@ trait Updates
                 } catch (Throwable $e) {
                     continue;
                 }
-                if (self::inDocker()) {
-                    $installed = self::installedImageVersion((string) @file_get_contents('/app/paywarr-versions.txt'), $installed);
-                }
-                $channel = self::updateChannel($installed);
+                $identity = self::releaseIdentity($installed, self::inDocker() ? (string) @file_get_contents('/app/paywarr-versions.txt') : null);
+                $installed = $identity['version'];
+                $channel = $identity['channel'];
                 $row = ['channel' => $channel, 'name' => $source['name'], 'installed' => $installed, 'latest' => null, 'newer' => [], 'folder' => $source['folder'], 'repo' => $source['repo'], 'error' => ''];
                 if ($channel !== 'stable') {
                     // GitHub main is not proof of a published dev or beta image.
-                    $row['error'] = 'Check your configured Docker channel for updates. Published prerelease discovery is not available here.';
+                    $row['error'] = $channel === 'unknown'
+                        ? 'Docker image version could not be verified. Check the installed image and configured channel before updating.'
+                        : 'Check your configured Docker channel for updates. Published prerelease discovery is not available here.';
                     $out[$key] = $row;
                     continue;
                 }
