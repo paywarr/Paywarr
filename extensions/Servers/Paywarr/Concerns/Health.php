@@ -63,6 +63,7 @@ trait Health
      */
     public function retryPending(?iterable $services = null, ?callable $run = null): array
     {
+        $started = time();
         $services ??= Service::whereHas('properties', fn ($query) => $query->where('key', self::PROP_PENDING))->get();
         $run ??= fn (string $action, Service $service) => $action === 'suspend'
             ? ExtensionHelper::suspendServer($service)
@@ -99,6 +100,14 @@ trait Health
             }
         }
 
+        try {
+            Cache::put('paywarr:retry-pending:summary', [
+                'started_at' => $started, 'finished_at' => time(), 'retried' => $retried, 'failed' => $failed,
+            ], 7 * 86400);
+        } catch (Throwable) {
+            // Diagnostics must not interrupt the remaining hourly tasks.
+        }
+
         return ['retried' => $retried, 'failed' => $failed, 'errors' => $errors];
     }
 
@@ -108,6 +117,18 @@ trait Health
 
     /** The same alert is repeated once a day while it lasts, not every hour. */
     private const ALERT_REPEAT_SECONDS = 86400;
+
+    /** Last completed retry stage, not a guarantee of current queue health. */
+    public static function retryPendingSummary(): ?array
+    {
+        try {
+            $value = Cache::get('paywarr:retry-pending:summary');
+
+            return is_array($value) && isset($value['started_at'], $value['finished_at'], $value['retried'], $value['failed']) ? $value : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
 
     /**
      * What needs a person, from the hourly run. Empty when all is well.
