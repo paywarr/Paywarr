@@ -1,0 +1,202 @@
+<?php
+
+namespace Paymenter\Extensions\Servers\Wizarr\Admin;
+
+use App\Exceptions\DisplayException;
+use App\Helpers\ExtensionHelper;
+use App\Models\Product;
+use App\Models\Server;
+use App\Models\Service;
+use Illuminate\Support\Facades\DB;
+use Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan;
+use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+
+/** One logical server, one confirmed migration. No remote revocations. */
+final class PlexMigration
+{
+    public static function options(): array
+    {
+        $out = [];
+        foreach (Server::query()->where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            $plan = PlexReplacementPlan::staged((int) $server->id);
+            $config = Wizarr::serverSettings($server);
+            if (($config['connection_type'] ?? $config['media_type'] ?? '') === 'plex'
+                && ($plan['host'] ?? null) === strtolower(rtrim(trim((string) ($config['host'] ?? '')), '/'))
+                && !empty($plan['id'])) {
+                $out[$server->id . ':' . $plan['id']] = (string) $server->name;
+            }
+        }
+
+        return $out;
+    }
+
+    private static function ids(mixed $raw): array
+    {
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true) ?? preg_split('/[\s,;]+/', $raw);
+        }
+
+        return array_values(array_filter(array_map('intval', is_array($raw) ? $raw : [])));
+    }
+
+    /** Preview uses the staged inventory; execution verifies it against Plex. */
+    public static function preview(string $target): array
+    {
+        if (!isset(self::options()[$target])) {
+            throw new DisplayException('Save the replacement Plex connection first.');
+        }
+        [$id, $planId] = explode(':', $target, 2);
+        $serverId = (int) $id;
+        $plan = PlexReplacementPlan::staged($serverId);
+        if (($plan['id'] ?? null) !== $planId) {
+            throw new DisplayException('The replacement changed. Reopen this action.');
+        }
+        $rows = [];
+        $products = Product::query()->whereHas('server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->with(['settings'])->orderBy('id')->limit(501)->get();
+        if ($products->count() > 500) {
+            throw new DisplayException('Too many products for an interactive migration; use individual review.');
+        }
+        foreach ($products as $product) {
+            $settings = ExtensionHelper::settingsToArray($product->settings);
+            $primary = (int) $product->server_id === $serverId;
+            $additional = in_array($serverId, self::ids($settings['additional_server_ids'] ?? null), true);
+            foreach ([0 => $primary, $serverId => $additional] as $scope => $included) {
+                if (!$included) {
+                    continue;
+                }
+                $current = $scope === 0 ? self::ids($settings['library_ids'] ?? null)
+                    : PlexReplacementPlan::additionalSelection($settings['additional_library_ids'] ?? [], $serverId);
+                $review = PlexReplacementPlan::productReview((int) $product->id, $scope);
+                $rows[] = ['product' => (int) $product->id, 'name' => (string) $product->name, 'scope' => $scope,
+                    'before' => $current, 'after' => PlexReplacementPlan::migrationSelection($current, $plan, $review),
+                    'review' => $review];
+            }
+        }
+        $productIds = array_values(array_unique(array_column($rows, 'product')));
+        $active = Service::query()->where('status', 'active')->whereIn('product_id', $productIds)->count();
+        $hash = hash('sha256', json_encode([$target, $plan, $rows], JSON_THROW_ON_ERROR));
+
+        return ['server' => $serverId, 'plan' => $plan, 'rows' => $rows, 'active' => $active, 'hash' => $hash];
+    }
+
+    private static function inventory(array $libraries): array
+    {
+        $out = [];
+        foreach ($libraries as $library) {
+            $out[(int) $library['id']] = (string) $library['name'];
+        }
+        ksort($out);
+
+        return $out;
+    }
+
+    /** Compare staged and fresh inventory, including names, before any write. */
+    private static function livePlan(int $serverId, array $expected): array
+    {
+        $server = Server::query()->with('settings')->findOrFail($serverId);
+        $plan = (new Wizarr(Wizarr::serverSettings($server)))->adminPlexReplacement($serverId);
+        if (!$plan || ($plan['id'] ?? null) !== $expected['id']
+            || self::inventory($plan['new']) !== self::inventory($expected['new'])) {
+            throw new DisplayException('Plex identity or libraries changed. Review the replacement again before migrating.');
+        }
+
+        return $plan;
+    }
+
+    /** Each product/service has its own transaction so a retry never undoes unrelated work. */
+    public static function apply(string $target, string $hash, bool $products, bool $customers, bool $overrides, string $actor): array
+    {
+        $preview = self::preview($target);
+        if (!hash_equals($preview['hash'], $hash)) {
+            throw new DisplayException('Product selections changed. Reopen the migration preview.');
+        }
+        $serverId = $preview['server'];
+        $plan = self::livePlan($serverId, $preview['plan']);
+        $result = ['products' => 0, 'customers' => 0, 'already' => 0, 'review' => [], 'remaining' => 0];
+        $ready = [];
+        foreach ($preview['rows'] as $row) {
+            $scope = $row['scope'];
+            $productId = $row['product'];
+            try {
+                $approved = DB::transaction(function () use ($row, $scope, $productId, $serverId, $plan, $products) {
+                    $product = Product::query()->with('settings')->lockForUpdate()->findOrFail($productId);
+                    $settings = ExtensionHelper::settingsToArray($product->settings);
+                    if ($scope === 0 ? (int) $product->server_id !== $serverId
+                        : !in_array($serverId, self::ids($settings['additional_server_ids'] ?? null), true)) {
+                        return false;
+                    }
+                    $current = $scope === 0 ? self::ids($settings['library_ids'] ?? null)
+                        : PlexReplacementPlan::additionalSelection($settings['additional_library_ids'] ?? [], $serverId);
+                    $review = PlexReplacementPlan::productReview($productId, $scope);
+                    if ($current !== $row['before'] || $review !== $row['review']) {
+                        return false;
+                    }
+                    if (PlexReplacementPlan::approvedProduct($productId, $plan, $current, $scope)) {
+                        return true;
+                    }
+                    if (!$products || !$row['after'] || PlexReplacementPlan::migrationSelection($current, $plan, $review) !== $row['after']) {
+                        return false;
+                    }
+                    // Verify the exact plan is still current before modifying product settings.
+                    self::livePlan($serverId, $plan);
+                    $ids = $row['after'];
+                    if ($scope === 0) {
+                        $product->settings()->updateOrCreate(['key' => 'library_ids'], ['type' => 'string', 'value' => json_encode(array_map('strval', $ids))]);
+                    } else {
+                        $product->settings()->updateOrCreate(['key' => 'additional_library_ids'], ['type' => 'array',
+                            'value' => json_encode(PlexReplacementPlan::replaceAdditionalSelection($settings['additional_library_ids'] ?? [], $serverId, $ids))]);
+                    }
+                    PlexReplacementPlan::rememberProduct($productId, $plan['id'], $current, $ids, $scope);
+                    return true;
+                });
+                if ($approved) {
+                    $ready[$productId][$scope] = true;
+                    $result['products']++;
+                } else {
+                    $result['review'][] = 'Product #' . $productId . ($scope ? ' (additional)' : '') . ': review libraries.';
+                }
+            } catch (\Throwable) {
+                $result['review'][] = 'Product #' . $productId . ': could not verify or save libraries.';
+            }
+        }
+        if (!$customers || !$ready) {
+            return $result;
+        }
+        // Keep interactive requests bounded. Remaining subscriptions can be
+        // handled with the existing selected-customer recovery action.
+        $services = Service::query()->where('status', 'active')->whereIn('product_id', array_keys($ready))
+            ->orderBy('id')->limit(51)->get(['id', 'product_id']);
+        $result['remaining'] = max(0, $services->count() - 50);
+        foreach ($services->take(50) as $service) {
+            try {
+                $messages = DB::transaction(function () use ($service, $ready, $serverId, $plan, $overrides) {
+                    $locked = Service::query()->with(['product.server.settings', 'product.settings', 'properties', 'user'])
+                        ->lockForUpdate()->findOrFail($service->id);
+                    $ext = (new Wizarr([]))->forService($locked);
+                    $scopes = $ready[(int) $locked->product->id] ?? [];
+                    $messages = [];
+                    if (isset($scopes[0]) && (int) $locked->product->server_id === $serverId) {
+                        $messages[] = $ext->adminRecoverPlexDefault($locked, $plan['id'], $overrides);
+                    }
+                    if (isset($scopes[$serverId])) {
+                        $grant = (string) (1000000000 + $serverId);
+                        // Only the exact existing additional grant, never invent a seat.
+                        $messages[] = $ext->adminRecoverPlexAccess($locked, $plan['id'], [], $grant);
+                    }
+                    return $messages;
+                });
+                if ($messages) {
+                    Wizarr::logAdmin($service->user, $service->id, 'Plex replacement: ' . implode(' ', $messages), $actor);
+                    $result['customers']++;
+                }
+            } catch (DisplayException | \InvalidArgumentException $e) {
+                $result['review'][] = 'Subscription #' . $service->id . ': ' . $e->getMessage();
+            } catch (\Throwable) {
+                $result['review'][] = 'Subscription #' . $service->id . ': verify connection and retry.';
+            }
+        }
+
+        return $result;
+    }
+}
