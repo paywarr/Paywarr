@@ -118,6 +118,22 @@ final class PlexReplacementPlan
         ]);
     }
 
+    /** Approval belongs to this exact plan and unchanged explicit selection. */
+    public static function approvedProduct(int $productId, array $plan, array $current): array
+    {
+        $review = self::productReview($productId);
+        if (empty($plan['id']) || ($review['plan'] ?? null) !== $plan['id']) {
+            return [];
+        }
+        try {
+            $ids = self::reviewSelection($current, $plan['new']);
+        } catch (\InvalidArgumentException) {
+            return [];
+        }
+
+        return $ids === ($review['after'] ?? []) ? $ids : [];
+    }
+
     private static function host(string $host): string
     {
         return strtolower(rtrim(trim($host), '/'));
