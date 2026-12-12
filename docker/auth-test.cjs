@@ -25,42 +25,37 @@ async function status(page, path) {
   return (await page.request.get(base + path, { maxRedirects: 0 })).status();
 }
 
-async function submitAndWait(page, action) {
-  // The POST can finish while Livewire is still starting its redirect.
-  // Arm the main-frame navigation before clicking, including same-URL reloads.
-  const before = page.url();
-  const navigation = page.waitForEvent('framenavigated', {
+async function submitAndWait(page, action, navigates = true) {
+  // Register before the action: Livewire may reload the same URL on logout.
+  // Never read the response body after navigation: Chromium may discard it.
+  const navigation = navigates ? page.waitForEvent('framenavigated', {
     predicate: frame => frame === page.mainFrame(),
-  }).then(() => null, error => error);
-  const [response] = await Promise.all([
-    page.waitForResponse(r => r.request().method() === 'POST' && /\/(?:paymenter|livewire)\/update\/?$/.test(new URL(r.url()).pathname)),
-    action(),
-  ]);
-  assert.equal(response.status(), 200, 'Livewire authentication action responds');
-  const payload = await response.json();
-  const redirect = payload.components?.find(component => component.effects?.redirect)?.effects.redirect;
-  if (redirect) {
-    const target = new URL(redirect, before).href;
-    if (target === before) {
-      const error = await navigation;
-      if (error) throw error;
-    }
-    await page.waitForURL(target, { waitUntil: 'domcontentloaded' });
-  }
+  }) : Promise.resolve();
+  const response = page.waitForResponse(r => r.request().method() === 'POST' && /\/(?:paymenter|livewire)\/update\/?$/.test(new URL(r.url()).pathname));
+  const [posted] = await Promise.all([response, navigation, action()]);
+  assert.equal(posted.status(), 200, 'Livewire authentication action responds');
+  await page.waitForLoadState('domcontentloaded');
   await page.waitForLoadState('networkidle');
 }
 
-async function login(page, email, password, remember = false) {
+async function login(page, email, password, remember = false, accepted = true) {
   await page.goto(base + '/login', { waitUntil: 'networkidle' });
   await page.locator('input[type=email]').fill(email);
   await page.locator('input[type=password]').fill(password);
   if (remember) await page.locator('input[name=remember]').check();
-  await submitAndWait(page, () => page.locator('form button[type=submit]').click());
+  await submitAndWait(page, () => page.locator('form button[type=submit]').click({ noWaitAfter: true }), accepted);
+  if (accepted) {
+    await page.waitForURL(url => url.pathname !== '/login');
+  } else {
+    assert.equal(new URL(page.url()).pathname, '/login', 'rejected login stays on login');
+  }
 }
 
 async function logout(page) {
   await page.goto(base + '/', { waitUntil: 'networkidle' });
   await submitAndWait(page, () => page.evaluate(() => document.querySelector('button[wire\\:click="logout"]').click()));
+  await page.locator('button[wire\\:click="logout"]').waitFor({ state: 'detached' });
+  assert.equal(await whoami(page), null, 'logout completed');
 }
 
 async function cookie(context, name) {
@@ -158,7 +153,7 @@ async function check(name, fn, browser) {
         await login(page, 'dup@example.com', 'Dup-pass-12345');
         assert.equal(await whoami(page), ids.dupLower);
         await logout(page);
-        await login(page, 'DUP@EXAMPLE.COM', 'Dup-pass-12345');
+        await login(page, 'DUP@EXAMPLE.COM', 'Dup-pass-12345', false, false);
         assert.equal(await whoami(page), null, 'refused');
       }, browser);
 
