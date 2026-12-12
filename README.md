@@ -19,12 +19,22 @@ subscription ends.
 3. The customer creates their user and presses **Open Jellyfin** (or Plex,
    Emby, Silo) on their dashboard.
 4. If a payment is late, access pauses; when the subscription ends, access is
-   removed. You don't have to do anything.
+   removed. Failed operations are retried where safe and may require administrator review.
 
 > Made for sharing the costs of a server with family and friends, a club, or
 > content you have the rights to share. Paywarr only automates who has access;
 > what you offer, and to whom, is your responsibility. Check your media
 > server's terms too: Plex, for example, does not allow charging for access.
+
+## Release channels
+
+| Channel | Docker image | Status |
+|---|---|---|
+| Stable | `ghcr.io/lolles1911/paywarr:latest` | Existing published stable release; no automatic migration to the new registry |
+| Dev | `ghcr.io/paywarr/paywarr:dev` | AMD64, development/testing only; automatically built after green CI |
+| Beta | `ghcr.io/paywarr/paywarr:beta` | Planned opt-in prerelease; do not install until a beta release is announced |
+
+Use a separate container, database, appdata and test accounts for Dev/Beta. Never share stable data with a test channel. The current development baseline is Paymenter 1.5.9; passing smoke checks on a newer upstream version does not constitute release approval. See [release readiness and known limitations](docs/release-readiness.md).
 
 ## Install
 
@@ -32,6 +42,8 @@ You need a Jellyfin, Emby, Plex or Silo server and a reverse proxy with HTTPS
 for the shop’s address.
 
 ### Unraid
+
+The existing stable image can be installed manually using the template below. A Community Applications listing is being prepared; do not assume it is available until announced. The dedicated [Unraid template repository](https://github.com/paywarr/Paywarr-Unraid) will be the catalog source when published.
 
 1. Open the **Terminal** and add the template:
 
@@ -89,8 +101,9 @@ The pictures are a demo shop with made-up customers.
 - **Status**: a notice when a server is down, planned maintenance with
   reminders and a "We are back at …" page.
 - **Admin pages**: customers, users, invitations, messages, monthly reports,
-  checks and updates. With Tracearr (or Tautulli for Plex),
-  a limit on streams at once.
+  checks and updates. Stream-limit support depends on the provider and monitoring integration.
+- **Server maintenance**: reconnect an existing Plex server record and review library mappings and affected subscriptions before recovering access after a replacement. See [Plex replacement](docs/plex-replacement.md).
+- **Compatibility protection**: development-channel candidate gates, separate Paymenter approval, backup and recovery documentation. Daily discovery requires deployment of the new workflow to the default branch.
 - **[Paywarr Stats](docs/stats.md)**: My stats
   for customers, and an overview for you (in the Docker image already).
 - **[Paywarr Seasons](docs/seasons.md)**: snow, leaves, hearts and fireworks
@@ -119,6 +132,9 @@ The pictures are a demo shop with made-up customers.
 | [Media servers](docs/media-servers.md) | Direct connections for Plex, Jellyfin, Emby and Silo |
 | [Sign-in and session security](docs/sign-in-security.md) | The 2.11.1 fix: cause, upgrade, going back |
 | [For theme authors and developers](docs/development.md) | Themes, security, tests, files |
+| [Paymenter compatibility and recovery](docs/paymenter-compatibility.md) | Candidate checks, release approval and offline checkpoints |
+| [Plex replacement](docs/plex-replacement.md) | Reconnect and review access after changing a server |
+| [Release readiness](docs/release-readiness.md) | Supported scope and prerelease limitations |
 | [CHANGELOG](CHANGELOG.md) | What changed in each version |
 
 ## Updating
@@ -132,6 +148,10 @@ Without Docker:
 ```bash
 cd /opt/paywarr && git pull && bash install.sh /opt/paymenter
 ```
+
+## Support and security
+
+Report reproducible bugs or feature requests in [GitHub Issues](https://github.com/paywarr/Paywarr/issues). Include the Paywarr version, channel, database type, steps and redacted logs. Do not post passwords, API keys, payment details or customer data. Follow the repository's [security policy](SECURITY.md) for sensitive reports.
 
 ## License
 
