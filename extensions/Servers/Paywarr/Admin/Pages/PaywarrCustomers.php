@@ -66,6 +66,9 @@ class PaywarrCustomers extends Page implements HasTable
     /** @var array<int, array> adminSummary() per subscription, for this request */
     private array $summaries = [];
 
+    /** Scoped replacement choices, reused within one table request. */
+    private ?array $replacementOptions = null;
+
     /** The customer card: only this customer's subscriptions, with everything about them on top. */
     #[Url]
     public ?int $customer = null;
@@ -329,6 +332,9 @@ class PaywarrCustomers extends Page implements HasTable
                     ->state(fn (Service $record) => $this->accessText($record))
                     ->listWithLineBreaks()
                     ->wrap(),
+                TextColumn::make('plexReplacement')->label('Plex migration')
+                    ->state(fn (Service $record) => $this->plexRecoveryLines($record))
+                    ->listWithLineBreaks()->wrap()->placeholder('—')->toggleable(),
                 TextColumn::make('trial')
                     ->label('Trial')
                     ->state(fn (Service $record) => $this->trialText($record))
@@ -667,8 +673,32 @@ class PaywarrCustomers extends Page implements HasTable
         Cache::forget('paywarr:admin:problems');
     }
 
+    /** Progress is local; acceptance is verified separately in Invitations. */
+    private function plexRecoveryLines(Service $record): array
+    {
+        $ext = (new Wizarr([]))->forService($record);
+        $plan = $this->plexReplacementPlan($record);
+        $lines = [];
+        if ($plan) {
+            foreach ($ext->grantKeys(ExtensionHelper::getServiceProperties($record)) as $grant) {
+                if (in_array($grant, ['', '1'], true)) {
+                    $lines[] = 'Primary: ' . $ext->adminPlexRecoveryStatus($record, $grant, $plan['id']);
+                }
+            }
+        }
+        foreach ($this->additionalPlexGrants($record) as $key => $label) {
+            [$grant, $planId] = explode(':', $key, 2);
+            $lines[] = $label . ': ' . $ext->adminPlexRecoveryStatus($record, $grant, $planId);
+        }
+
+        return $lines;
+    }
+
     private function plexReplacementOptions(): array
     {
+        if ($this->replacementOptions !== null) {
+            return $this->replacementOptions;
+        }
         $options = [];
         foreach (Server::query()->where('extension', 'Wizarr')->with('settings')->get() as $server) {
             $plan = PlexReplacementPlan::staged((int) $server->id);
@@ -678,7 +708,7 @@ class PaywarrCustomers extends Page implements HasTable
             }
         }
 
-        return $options;
+        return $this->replacementOptions = $options;
     }
 
     private function additionalPlexGrants(Service $record): array
