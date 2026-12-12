@@ -33,10 +33,22 @@ final class PlexMigration
     private static function ids(mixed $raw): array
     {
         if (is_string($raw)) {
-            $raw = json_decode($raw, true) ?? preg_split('/[\s,;]+/', $raw);
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : preg_split('/[\s,;]+/', $raw);
         }
 
-        return array_values(array_filter(array_map('intval', is_array($raw) ? $raw : [])));
+        $raw = is_int($raw) ? [$raw] : $raw;
+        if (!is_array($raw)) {
+            return [];
+        }
+        $ids = [];
+        foreach ($raw as $value) {
+            if ((!is_string($value) && !is_int($value)) || !ctype_digit((string) $value) || (int) $value <= 0) {
+                return [];
+            }
+            $ids[] = (int) $value;
+        }
+        return array_values(array_unique($ids));
     }
 
     /** Preview uses the staged inventory; execution verifies it against Plex. */
@@ -60,7 +72,7 @@ final class PlexMigration
         foreach ($products as $product) {
             $settings = ExtensionHelper::settingsToArray($product->settings);
             $primary = (int) $product->server_id === $serverId;
-            $additional = in_array($serverId, self::ids($settings['additional_server_ids'] ?? null), true);
+            $additional = !$primary && in_array($serverId, self::ids($settings['additional_server_ids'] ?? null), true);
             foreach ([0 => $primary, $serverId => $additional] as $scope => $included) {
                 if (!$included) {
                     continue;
@@ -72,6 +84,9 @@ final class PlexMigration
                     'before' => $current, 'after' => PlexReplacementPlan::migrationSelection($current, $plan, $review),
                     'review' => $review];
             }
+        }
+        if (count($rows) > 30) {
+            throw new DisplayException('More than 30 product mappings; use individual review to keep the preview complete.');
         }
         $productIds = array_values(array_unique(array_column($rows, 'product')));
         $active = Service::query()->where('status', 'active')->whereIn('product_id', $productIds)->count();
@@ -120,7 +135,10 @@ final class PlexMigration
             $productId = $row['product'];
             try {
                 $approved = DB::transaction(function () use ($row, $scope, $productId, $serverId, $plan, $products) {
-                    $product = Product::query()->with('settings')->lockForUpdate()->findOrFail($productId);
+                    $product = Product::query()->with(['server', 'settings'])->lockForUpdate()->findOrFail($productId);
+                    if ($product->server?->extension !== 'Wizarr') {
+                        return false;
+                    }
                     $settings = ExtensionHelper::settingsToArray($product->settings);
                     if ($scope === 0 ? (int) $product->server_id !== $serverId
                         : !in_array($serverId, self::ids($settings['additional_server_ids'] ?? null), true)) {
@@ -166,7 +184,7 @@ final class PlexMigration
         // Keep interactive requests bounded. Remaining subscriptions can be
         // handled with the existing selected-customer recovery action.
         $services = Service::query()->where('status', 'active')->whereIn('product_id', array_keys($ready))
-            ->orderBy('id')->limit(51)->get(['id', 'product_id']);
+            ->orderBy('id')->limit(51)->get(['id', 'product_id', 'user_id']);
         $result['remaining'] = max(0, $services->count() - 50);
         foreach ($services->take(50) as $service) {
             try {
@@ -182,6 +200,10 @@ final class PlexMigration
                     if (isset($scopes[$serverId])) {
                         $grant = (string) (1000000000 + $serverId);
                         // Only the exact existing additional grant, never invent a seat.
+                        $matching = array_values(array_filter($ext->grantKeys(ExtensionHelper::getServiceProperties($locked)), fn ($key) => (int) $key === (int) $grant));
+                        if ($matching !== [$grant]) {
+                            throw new DisplayException('Additional grant is missing or has multiple seats; review individually.');
+                        }
                         $messages[] = $ext->adminRecoverPlexAccess($locked, $plan['id'], [], $grant);
                     }
                     return $messages;
