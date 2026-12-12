@@ -4,16 +4,19 @@ Keep the existing Paywarr server record if products or subscriptions depend on i
 
 1. Back up Paywarr, including its database.
 2. Open Admin → Servers → the existing Plex record. Use **Sign in with Plex**, select a reachable address of the new server, and save. The wizard verifies the Plex identity, owner token and library inventory before changing the form. It does not change subscription records or share access.
-3. Review **Libraries per product**, individual customer library overrides, and any additional server selections. Plex library IDs can change or be reused across machines. The match count shown by the wizard is a suggestion from the last saved old library inventory. Use **Review Plex replacement libraries** on each affected primary product to explicitly apply the reviewed selection. The original and approved IDs are retained in the replacement record. If no old inventory exists, choose the intended new libraries manually. Never assume that the same numeric ID means the same library.
-4. Review the active subscriptions that used the old machine. Existing Plex accounts need not be recreated, but access to the new server must be shared again. Use **Recover Plex access** under the individual active subscription’s Access menu after product review. Explicitly confirm its replacement library selection. The action creates a new local invitation without revoking an old share; use the existing invitation resend function to email it. Repeating the recovery with a current pending or used invitation does not create another. Existing accepted shares require manual review and linking. Do not use global re-invite as a replacement migration.
-5. Check suspended, cancelled and expired customers have no unintended new access. Check additional-server grants individually: the existing connection-change guard may require separate migration.
+3. In **Libraries per product**, use **Review Plex replacement libraries** on affected primary products or **Review additional Plex replacement** for an additional server. Confirm every intended new library. Unique old names can suggest a primary mapping; reused numeric IDs are not evidence of a match. If old inventory is unavailable, choose libraries manually. Empty selections are refused, not treated as all libraries. The previous and approved selections are recorded per product and replacement.
+4. In **Customers**, enable the **Plex migration** column. Use the existing Server/status filters for primary subscriptions and check the per-grant migration lines for additional servers. Use **Recover Plex access** for an individual primary subscription, or **Recover additional Plex access** for a specific additional grant. Confirm custom primary libraries individually.
+5. For bulk recovery, select subscriptions and choose **Recover selected Plex subscriptions**, then select one replacement server and confirm. Only active, unpaused subscriptions with reviewed product libraries are eligible. Primary customer overrides without approval and ambiguous multiple matching seats require individual review. Additional server selections remain scoped to that server.
+6. Review the result notification. Failed subscriptions can be selected again. A current pending or used invitation is reused; a matching accepted share requires manual review and linking. No remote share is revoked and no automatic email is sent by the recovery action. Use the existing resend action to email verified links, then verify acceptance in Invitations. The migration column reports local invitation creation, not Plex acceptance.
+7. Verify suspended, cancelled and expired subscriptions have no unintended new access. Verify each integration and customer watch URL on the replacement.
 
-Old machine shares are excluded from the current user list and cannot be revoked through the new connection. New invitations are bound to their originating Plex machine. Old invitations with a detected machine mismatch are refused.
+Old machine shares are excluded from the current user list and cannot be revoked through the new connection. New invitations are bound to their originating Plex machine. Old invitations on a staged replacement are refused. Use the scoped recovery actions rather than global re-invite.
 
-## Remaining work
+## Verification and limitations
 
-- Guided rollback of reviewed library settings (original product selections are recorded).
-- Dedicated bulk preview, migration progress dashboard and retry queue; additional-server and multi-seat grants need separate reviewed migration. The primary single-grant recovery action is implemented but awaits verification.
-- Real Plex OAuth and customer migration verification. The old server need not be available, but a backup and verified new inventory are needed for safe recovery.
+- Primary and additional product reviews, selected-customer bulk recovery, per-grant status and retries are implemented in PR #95 and need CI/runtime validation.
+- Primary extra seats, ambiguous additional grants, existing accepted shares and library mappings without an unambiguous match require manual review; no automatic broad permissions are granted.
+- A guided rollback wizard and separate migration job queue are not implemented. Original product selections are recorded; a tested database backup remains required.
+- Real Plex OAuth, new-server redemption and acceptance must be verified on a live installation. CI uses stub data and cannot prove external Plex connectivity.
 
-No automatic bulk permission changes are part of the current wizard.
+No production customer records have been migrated by the code changes alone.
