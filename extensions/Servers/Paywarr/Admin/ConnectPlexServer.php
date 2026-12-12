@@ -119,6 +119,11 @@ final class ConnectPlexServer extends Action
             }
             $credential = PlexServerCredential::seal($address, $token);
             $review = $this->replacementSummary($info['machine'], $libraries);
+            $page = $this->getLivewire();
+            if ($page instanceof EditServer) {
+                $old = Wizarr::serverSettings($page->getRecord());
+                PlexReplacementPlan::stage((int) $page->getRecord()->getKey(), (string) ($old['host'] ?? ''), $address, $info['machine'], $libraries);
+            }
         } catch (Throwable) {
             Notification::make()->title('The Plex connection could not be verified')->body('Choose another address or use a manual connection.')->danger()->send();
             throw new Halt();
