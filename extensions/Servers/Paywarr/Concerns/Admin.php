@@ -776,9 +776,15 @@ trait Admin
             $started = microtime(true);
             try {
                 $client = $ext->client();
-                $client->status();
+                $status = $client->status();
+                $previousPlex = $client instanceof PlexAccessClient ? PlexReplacementPlan::snapshot((string) $ext->config('host')) : [];
                 $mediaServers = $client->servers();
                 $libraries = $client->libraries();
+                if ($client instanceof PlexAccessClient) {
+                    foreach (array_keys($backend['paymenter']) as $logicalId) {
+                        PlexReplacementPlan::observe((int) $logicalId, (string) $ext->config('host'), (string) $status['machine'], $libraries, $previousPlex);
+                    }
+                }
                 $users = $client->users();
                 $invitations = $client->invitations();
                 $backend += ['ok' => true, 'error' => '', 'ms' => (int) round(1000 * (microtime(true) - $started)), 'checked_at' => time()];
