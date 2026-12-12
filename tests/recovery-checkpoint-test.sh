@@ -24,6 +24,10 @@ case "$1 $2" in
       '{{.Id}}') echo "sha256:$(printf 'a%.0s' {1..64})" ;;
       *) exit 1 ;;
     esac ;;
+  'image save')
+    [[ "$3" = -o ]]
+    printf 'offline image data' > "$4"
+    ;;
   cp\ *)
     case "$2" in
       *:/app/var/.) printf 'APP_KEY=test-key\n' > "$3/.env"; printf 'sqlite-test' > "$3/database.sqlite" ;;
@@ -42,6 +46,7 @@ MOCK_MOUNT=/app/themes/custom refuse bash "$script" capture demo "$tmp/custom"
 MOCK_DB_HOST=db refuse bash "$script" capture demo "$tmp/missing-dump"
 bash "$script" capture demo "$tmp/backup"
 bash "$script" verify "$tmp/backup"
+[[ -s "$tmp/backup/image.tar" ]]
 refuse bash "$script" capture demo "$tmp/backup"
 bash "$script" extract "$tmp/backup" "$tmp/restore"
 grep -Fxq 'APP_KEY=test-key' "$tmp/restore/var/.env"
