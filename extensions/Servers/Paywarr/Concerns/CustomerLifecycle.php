@@ -121,12 +121,13 @@ trait CustomerLifecycle
      * Refunds and chargebacks made directly at PayPal or Stripe never reach
      * Paymenter, so they are not seen here.
      *
+     * @param  \App\Models\InvoiceTransaction  $transaction
      * @param  callable|null  $suspend  for tests; defaults to suspendForRefund()
      * @return int[] the services that were suspended
      */
     public function afterRefund($transaction, ?callable $suspend = null): array
     {
-        if (!is_object($transaction) || !method_exists($transaction, 'wasChanged') || !$transaction->wasChanged('refunded_amount')) {
+        if (!$transaction->wasChanged('refunded_amount')) {
             return [];
         }
         $status = $transaction->status instanceof \BackedEnum ? $transaction->status->value : $transaction->status;
