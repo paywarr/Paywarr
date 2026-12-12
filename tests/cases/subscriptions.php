@@ -931,3 +931,22 @@ test('retry monitor: unknown before the first run, counts only completed work wi
     $summary = \Paymenter\Extensions\Servers\Wizarr\Wizarr::retryPendingSummary();
     same([0, 0], [$summary['retried'], $summary['failed']], 'subsequent empty run is truthful');
 });
+
+
+test('subscription retry: re-read current subscription before acting on queued stale state', function () {
+    $service = new class(97, new \App\Models\User('renewed@example.com')) extends \App\Models\Service {
+        public function refresh(): static
+        {
+            parent::refresh();
+            $this->status = 'active';
+            return $this;
+        }
+    };
+    $service->status = 'suspended';
+    $service->properties()->updateOrCreate(['key' => 'wizarr_pending'], ['name' => 'x', 'value' => 'suspend']);
+    $calls = 0;
+    $result = ext()->retryPending([$service], function () use (&$calls) { $calls++; });
+    same(0, $calls, 'renewed subscription must not be suspended from stale snapshot');
+    same(0, $result['retried'], 'no operation');
+    ok(!isset($service->propertyArray()['wizarr_pending']), 'stale marker cleared');
+});
