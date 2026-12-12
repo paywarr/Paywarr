@@ -19,7 +19,7 @@ Repository setup: add the secret `PAYWARR_COMPAT_PR_TOKEN`, using a repository-s
 1. Review the candidate evidence and merge its develop PR only after fresh CI succeeds. Dev's publisher uses the candidate's immutable upstream reference. Test Dev on a separate installation.
 2. Beta remains explicitly tagged and must pass the release gates; no automatic beta promotion.
 3. Stable uses the exact Paymenter pin and candidate record in the selected Paywarr release tag, **not** the highest version in a global compatibility list. Its separate approval list on main (`paymenter-compat.json`, tested/broken) must explicitly allow the pin. The grandfathered v1.5.9 is the only version allowed without new immutable evidence. A failed gate blocks publication. Stable release approval remains a human decision.
-4. Review the actual published digest; passing compatibility is not proof that a channel has published an image. Legacy stable images remain untouched until the stable workflow changes reach main.
+4. Review the actual published digest; passing compatibility is not proof that a channel has published an image. The official public 1.0 stable publisher uses the new registry only, after explicit stable tag approval. Legacy stable images remain untouched and available for migration/rollback. See [the public version reset](public-version-reset.md).
 
 The Compatibility Center under Admin → Updates reads the installed version, latest upstream version, stable review list and separate candidate evidence. A blocked candidate takes precedence over a previously listed version. It links the exact CI run and does not advertise an untested upgrade as safe.
 

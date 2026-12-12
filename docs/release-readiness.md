@@ -1,6 +1,6 @@
 # Release readiness and supported scope
 
-Target prerelease: 3.0.0-beta.1 (not yet released). Current development images use 2.28.0-dev.<revision>. The existing stable release remains on the legacy registry.
+Target prerelease: 1.0.0-beta.1 (not yet released). Official public stable starts at 1.0.0. Previous development images use 2.28.0-dev.<revision>; after the reset, new Dev images use 1.0.0-dev.<revision>. Legacy stable remains on the old registry until a separately verified manual migration.
 
 ## Verified development baseline
 
@@ -19,6 +19,8 @@ The 2026-12-12 candidate at 927545a09ed274a50ec614eb572fc3bd2fef7bf4 passed [tes
 | Recovery | New offline checkpoint helper has contract tests; real stopped-container restore must be validated. |
 
 The default-branch legacy Paymenter schedule must be replaced with the reviewed daily compatibility policy before relying on automatic protection. Automatic candidate PR creation requires repository-scoped credentials; never publish them.
+
+See [public version reset](public-version-reset.md) for registry isolation, archived history and the required order of release cleanup.
 
 ## Before the first public beta
 

@@ -6,8 +6,7 @@ Theme](../docs/theme.md)**. The web
 server, the queue and the scheduler all run inside it, and the database is
 built in (SQLite) unless you give it your MariaDB.
 
-The existing public image remains `ghcr.io/lolles1911/paywarr:latest`. To stay on a specific
-release, use its version tag, such as `ghcr.io/lolles1911/paywarr:v2.11.0`.
+The existing legacy image remains `ghcr.io/lolles1911/paywarr:latest`. The first official public stable release will use `ghcr.io/paywarr/paywarr:1.0.0`, with matching `:stable` and `:latest` aliases. Do not switch until that image is verified and announced. Keep legacy images for recovery; see [the version reset](../docs/public-version-reset.md).
 
 ## Unraid
 
@@ -62,10 +61,7 @@ To use MariaDB instead of the built-in database, add `DB_HOST`, `DB_PORT`
 ## Updating
 
 Stable release images bundle Paywarr Stats and Paywarr Seasons. Development and beta use separately gated channels. A successful upstream compatibility check alone is not approval for an upgrade under the new release policy; the legacy stable workflow remains in effect until the new policy reaches main.
-Once a week the image is also built again with the newest security fixes of
-its system packages and of the PHP packages in `docker/php-security-updates.txt`;
-an image with a known critical vulnerability that has a fix is not published.
-**Paywarr → Updates** shows when there is one.
+The proposed public stable publisher runs on explicit stable release tags only; the old automatic stable security-refresh schedule is retired when the new workflow reaches main. Security fixes require a new version and full verification. Images with fixable critical vulnerabilities are blocked. A legacy installation must switch registries manually when the new stable is released.
 
 - Unraid: **Docker → Check for Updates → apply update**.
 - docker compose: `docker compose pull && docker compose up -d`.
@@ -147,7 +143,6 @@ anonymous pull. Only the current develop tip may promote the dev alias; a stale
 build must not update it. An explicit matching `dev-<12-character SHA>` tag is
 still available as a manual fallback; immutable versions are never overwritten.
 
-The beta channel still requires an explicitly approved matching
-`beta-vX.Y.Z-beta.N` tag. The legacy stable/latest images remain unchanged until the separate stable release policy is activated on main. Use separate appdata and databases for test channels. No automatic
+The beta channel still requires an explicitly approved matching `beta-vX.Y.Z-beta.N` tag (first planned: `beta-v1.0.0-beta.1`). Stable uses an explicit matching `vX.Y.Z` tag on main and the new registry. The legacy registry is retained for migration and rollback and is not written by the new stable publisher. Use separate appdata and databases for test channels. No automatic
 beta/stable promotion occurs after a develop merge. The separate Develop candidate
 workflow remains a build-only validation; it does not publish images.
