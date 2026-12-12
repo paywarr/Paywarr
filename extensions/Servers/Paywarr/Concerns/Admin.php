@@ -633,9 +633,9 @@ trait Admin
                 $libraries = $client->libraries();
                 $users = $client->users();
                 $invitations = $client->invitations();
-                $backend += ['ok' => true, 'error' => '', 'ms' => (int) round(1000 * (microtime(true) - $started))];
+                $backend += ['ok' => true, 'error' => '', 'ms' => (int) round(1000 * (microtime(true) - $started)), 'checked_at' => time()];
             } catch (Throwable $e) {
-                $result[] = $backend + ['ok' => false, 'error' => $e->getMessage(), 'ms' => null, 'servers' => [], 'libraries' => [], 'users' => [], 'invitations' => []];
+                $result[] = $backend + ['ok' => false, 'error' => $e->getMessage(), 'ms' => null, 'checked_at' => time(), 'servers' => [], 'libraries' => [], 'users' => [], 'invitations' => []];
 
                 continue;
             }

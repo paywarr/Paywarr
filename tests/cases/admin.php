@@ -1009,3 +1009,17 @@ test('page errors: failed notification and recovery are retried', function () {
     ok(str_contains((string) $w->reportPageErrors(recorder($sent), $t + 1960), 'answer normally again'), 'failed recovery retried');
     same(4, count($sent), 'two attempts per notification');
 });
+
+
+test('connection observations: successful and failed checks both carry an actual check time', function () {
+    $servers = [
+        (object) ['id' => 17, 'name' => 'Home', 'settings' => ['host' => $GLOBALS['STUB'], 'api_key' => 'stub-key']],
+        (object) ['id' => 18, 'name' => 'Unavailable', 'settings' => ['host' => 'http://127.0.0.1:1', 'api_key' => 'stub-key']],
+    ];
+    $before = time();
+    [$up, $down] = ext()->adminInventory($servers, []);
+    same([true, false], [$up['ok'], $down['ok']], 'actual results');
+    foreach ([$up, $down] as $observation) {
+        ok(is_int($observation['checked_at'] ?? null) && $observation['checked_at'] >= $before && $observation['checked_at'] <= time(), 'timestamp records actual observation, not render time');
+    }
+});
