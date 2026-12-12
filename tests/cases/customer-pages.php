@@ -1186,3 +1186,25 @@ test('backup: failure during a later write rolls back earlier data and preserves
         $W::forgetGlobalSettings();
     }
 });
+
+
+test('switching: a failed finalization retains the move for a later retry', function () {
+    $now = time();
+    $service = chosen('');
+    $product = settings(['server_ids' => ['1', '4']]);
+    $service->product->settings = $product;
+    $service->properties()->updateOrCreate(['key' => 'wizarr_servers'], ['name' => 'x', 'value' => '1']);
+    ext()->createServer($service, $product, props($service));
+    ext()->switchServer($service, 'server:4', $now);
+    $before = $service->propertyArray();
+    stub('/_test/set', ['fail_next' => 100]);
+    same([], ext()->finishSwitches([$service], $now + 8 * 86400), 'not completed during outage');
+    $after = $service->propertyArray();
+    ok(ext()->switchRefusal($service, $now + 8 * 86400) !== null, 'move still protected');
+    $markers = array_filter($before, fn ($key) => str_contains($key, 'switch') && str_contains($key, 'keep'), ARRAY_FILTER_USE_KEY);
+    ok($markers !== [], 'fixture has move marker');
+    same($markers, array_intersect_key($after, $markers), 'original move marker retained');
+    stub('/_test/set', ['fail_next' => 0]);
+    same([1], ext()->finishSwitches([$service], $now + 8 * 86400 + 60), 'recovers next run');
+    same(['4'], ext()->grantKeys($service->propertyArray()), 'target grant only');
+});
