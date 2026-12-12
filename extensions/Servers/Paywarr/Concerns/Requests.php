@@ -646,7 +646,8 @@ trait Requests
             'requested', 'pending' => '<span class="pr-badge pr-b-info">' . $e(self::t('Requested')) . '</span>',
             'approved' => '<span class="pr-badge pr-b-info">' . $e(self::t('Approved')) . '</span>',
             'declined' => '<span class="pr-badge pr-b-bad">' . $e(self::t('Declined')) . '</span>',
-            'failed', 'cancelled' => '<span class="pr-badge pr-b-bad">' . $e(self::t('Not added')) . '</span>',
+            'cancelled' => '<span class="pr-badge pr-b-bad">' . $e(self::t('Cancelled')) . '</span>',
+            'failed' => '<span class="pr-badge pr-b-bad">' . $e(self::t('Not added')) . '</span>',
             default => '',
         };
         if ($view === 'mine') {
@@ -675,9 +676,12 @@ trait Requests
                     } : self::t('Movie');
                     $refund = '';
                     if (!empty($request['returned'])) {
-                        $refund = self::t('Credits returned: :n', ['n' => $request['returned']]);
+                        $unit = $request['type'] === 'tv' ? self::t('Season credits') : self::t('Movie credits');
+                        $refund = $unit . ' · ' . self::t('Credits returned: :n', ['n' => $request['returned']])
+                            . ' · ' . self::t('Unavailable at the check. This restored quota, not money. The request may remain active.');
                     } elseif (($request['returned'] ?? null) === null && !empty($request['refund_due'])) {
-                        $refund = self::t('Refund check: :date', ['date' => date(self::t('M j, Y'), $request['refund_due'])]);
+                        $refund = self::t('Refund check: :date', ['date' => date(self::t('M j, Y'), $request['refund_due'])])
+                            . ' · ' . self::t('Quota only. A later release may postpone this check.');
                     }
                     $html .= '<div class="pr-line"><span class="pr-thumb"><span class="pr-letter">' . $e(mb_strtoupper(mb_substr($request['title'] ?: '?', 0, 1))) . '</span>'
                         . ($request['poster'] ? '<img loading="lazy" alt="" referrerpolicy="no-referrer" src="' . $e($request['poster']) . '" onerror="this.remove()">' : '') . '</span>'

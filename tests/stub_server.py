@@ -354,6 +354,8 @@ class Handler(BaseHTTPRequestHandler):
 
         def media_state(entry: dict) -> dict:
             info = dict(entry.get("mediaInfo") or {})
+            if entry["mediaType"] == "tv" and st.get("delivered_seasons"):
+                info["seasons"] = [{"seasonNumber": n, "status": 5} for n in st["delivered_seasons"]]
             mine = [r for r in st["requests"] if r["media"]["tmdbId"] == entry["id"] and r["media"]["mediaType"] == entry["mediaType"] and r["status"] in (1, 2)]
             if mine:
                 info.setdefault("status", 2)
@@ -372,7 +374,7 @@ class Handler(BaseHTTPRequestHandler):
         def quota_of(u: dict, kind: str) -> dict:
             limit = u.get(kind + "QuotaLimit") if u.get(kind + "QuotaLimit") is not None else (3 if kind == "movie" else 1)
             days = u.get(kind + "QuotaDays") if u.get(kind + "QuotaDays") is not None else 7
-            mine = [r for r in st["requests"] if r["requestedBy"] == u["id"] and r["media"]["mediaType"] == ("movie" if kind == "movie" else "tv") and r["status"] != 3]
+            mine = [r for r in st["requests"] if r["requestedBy"] == u["id"] and r["media"]["mediaType"] == ("movie" if kind == "movie" else "tv") and r["status"] != 3 and not r.get("ignoreQuota")]
             used = len(mine) if kind == "movie" else sum(len(r["seasons"]) for r in mine)  # Seerr counts each season
             if not limit:
                 return {"used": used, "restricted": False}
@@ -427,7 +429,7 @@ class Handler(BaseHTTPRequestHandler):
             q = quota_of(u, "movie" if kind == "movie" else "tv")
             if q.get("limit") and q["used"] + (1 if kind == "movie" else len(seasons)) > q["limit"]:
                 return self.send_json(403, {"message": "Quota exceeded."})
-            r = {"id": st["next_request"], "status": 1, "createdAt": now().isoformat(), "requestedBy": acting, "type": kind,
+            r = {"id": st["next_request"], "status": 1, "ignoreQuota": False, "createdAt": now().isoformat(), "requestedBy": acting, "type": kind,
                  "media": {"tmdbId": entry["id"], "mediaType": kind, "status": 2},
                  "seasons": [{"id": n, "seasonNumber": n, "status": 1} for n in seasons]}  # as entity/SeasonRequest
             st["next_request"] += 1

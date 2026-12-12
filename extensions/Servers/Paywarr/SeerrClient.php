@@ -346,8 +346,14 @@ class SeerrClient
     public function ownRequest(int $user, int $id): ?array
     {
         $request = $this->call('get', '/request/' . $id, notFound: true);
+        if ($request === null) {
+            return null;
+        }
         $owner = $request['requestedBy'] ?? null;
-        if ((int) ($request['id'] ?? 0) !== $id || (int) (is_array($owner) ? ($owner['id'] ?? 0) : $owner) !== $user) {
+        if (!isset($request['id']) || $owner === null || (is_array($owner) && !isset($owner['id']))) {
+            throw new SeerrException('Seerr returned incomplete request details.');
+        }
+        if ((int) $request['id'] !== $id || (int) (is_array($owner) ? $owner['id'] : $owner) !== $user) {
             return null;
         }
 
