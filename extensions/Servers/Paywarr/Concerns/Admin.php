@@ -255,8 +255,9 @@ trait Admin
                 throw new DisplayException('A matching accepted Plex share already exists. Review and link it instead of creating another.');
             }
 
-            return DB::transaction(function () use ($service, $settings, $selected) {
+            return DB::transaction(function () use ($service, $settings, $selected, $plan) {
                 $this->adminSetLibraries($service, $selected);
+                $this->setProperty($service, 'paywarr_plex_replacement_review', 'Plex replacement review', json_encode(['plan' => $plan['id'], 'libraries' => $selected], JSON_THROW_ON_ERROR));
                 // Old invitation and access remain untouched in the old machine's store.
                 $this->issueInvitation($service, $settings);
                 $this->forgetCustomerCaches($service);
