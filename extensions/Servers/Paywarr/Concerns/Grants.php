@@ -542,6 +542,24 @@ trait Grants
             }
             $libraryIds = array_values(array_intersect($libraryIds, $own));
         }
+        // A Plex replacement can reuse section IDs for unrelated libraries.
+        // Do not issue access on a staged replacement using unreviewed settings.
+        $plexServerId = $additional ? (int) $this->grant - self::ADDITIONAL_SERVER_OFFSET : (int) ($service->product->server_id ?? 0);
+        $plexConnection = $this->grantConnection();
+        if ($plexConnection->config('media_type') === 'plex' && \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::staged($plexServerId)) {
+            $plan = $plexConnection->adminPlexReplacement($plexServerId);
+            if ($plan) {
+                if ($additional || !\Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::approvedProduct((int) $service->product->id, $plan, self::idList($settings['library_ids'] ?? null))) {
+                    throw new WizarrException('Review the product library settings for the replacement Plex server before inviting.');
+                }
+                $review = json_decode((string) (ExtensionHelper::getServiceProperties($service)['paywarr_plex_replacement_review'] ?? ''), true);
+                $sorted = $libraryIds;
+                sort($sorted);
+                if ($given !== '' && (($review['plan'] ?? null) !== $plan['id'] || ($review['libraries'] ?? null) !== $sorted)) {
+                    throw new WizarrException('Review this customer’s library settings for the replacement Plex server before inviting.');
+                }
+            }
+        }
         if ($libraryIds) {
             $payload['library_ids'] = $libraryIds;
         }
