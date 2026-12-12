@@ -1156,3 +1156,20 @@ test('Plex page: while a sign-in waits, the section itself asks plex.tv again (w
     ok(str_contains($code, "Section::make()->extraAttributes(fn () => session()->has('paywarr.plex.pin') ? ['wire:init' => 'plexCheck', 'wire:poll.3s' => 'plexCheck']"), 'the poll is on the section');
     ok(str_contains($code, "Action::make('checkNow')"), 'and a button to check by hand');
 });
+
+
+test('Plex reconnect: only the verified original machine and current admin record may reuse existing access', function () {
+    require_once dirname(__DIR__, 2) . '/extensions/Servers/Paywarr/PlexReconnectPolicy.php';
+    $policy = \Paymenter\Extensions\Servers\Wizarr\PlexReconnectPolicy::class;
+    same(true, $policy::sameMachine('machine-one', 'machine-one'), 'same server');
+    foreach ([['machine-one', 'machine-two'], ['', 'machine-one'], ['machine-one', ''], ['', '']] as [$old, $new]) {
+        same(false, $policy::sameMachine($old, $new), 'different or unknown machine requires migration');
+    }
+    $flow = ['user' => '7', 'record' => '14', 'at' => 1000];
+    same(true, $policy::validFlow($flow, '7', '14', 1100), 'same admin and record');
+    same(false, $policy::validFlow($flow, '8', '14', 1100), 'another admin');
+    same(false, $policy::validFlow($flow, '7', '15', 1100), 'another record');
+    same(false, $policy::validFlow($flow, '7', '', 1100), 'create flow cannot reuse edit PIN');
+    same(false, $policy::validFlow($flow, '7', '14', 1900), 'expired PIN');
+    same(false, $policy::validFlow($flow, '7', '14', 999), 'future timestamp');
+});
