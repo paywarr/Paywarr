@@ -649,6 +649,42 @@ test('own Plex: Paywarr invites, revokes and reopens only the subscription share
     same([501, 502, 503], $shareIds(), 'only Paywarr access is removed');
     same([], array_filter(state()['requests'], fn ($r) => str_starts_with($r['path'], '/api/')), 'no Wizarr requests');
 });
+test('own Plex: a replaced server never revokes or reports an old machine share', function () {
+    \App\Models\Property::$rows = [];
+    $config = ['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];
+    $ext = ext($config);
+    $service = service();
+    $settings = ownSettings(['library_ids' => ['202']]);
+    $issued = $ext->createServer($service, $settings, []);
+    $code = basename($issued['invite_url']);
+    $target = $ext->joinTarget($service->user_id, $code, [$service]);
+    $ext->joinSubmit($target + ['code' => $code], 'viewer@example.com', '', '');
+    $server = (object) ['id' => 7, 'name' => 'Plex', 'settings' => $config];
+    $old = array_column($ext->adminInventory([$server], [])[0]['users'], null, 'email')['viewer@example.com'];
+    stub('/_test/set', ['plex' => ['machine' => 'replacement-machine']]);
+    $replacement = ext($config);
+    $users = array_column($replacement->adminInventory([$server], [])[0]['users'], null, 'email');
+    ok(!isset($users['viewer@example.com']), 'old machine access not presented as current');
+    $before = array_column(state()['plex']['shares'], 'id');
+    $blocked = false;
+    try {
+        $replacement->adminUserAction((int) $old['id'], 'delete');
+    } catch (\Throwable) {
+        $blocked = true;
+    }
+    ok($blocked, 'stale access action refused');
+    same($before, array_column(state()['plex']['shares'], 'id'), 'old shares untouched');
+});
+
+test('Plex replacement library mapping never guesses from reused IDs or duplicate names', function () {
+    $old = [['id' => 1, 'name' => 'Movies'], ['id' => 2, 'name' => 'TV'], ['id' => 3, 'name' => 'Kids']];
+    $new = [['id' => 8, 'name' => ' movies '], ['id' => 1, 'name' => 'Unrelated'], ['id' => 9, 'name' => 'TV'], ['id' => 10, 'name' => 'TV']];
+    $plan = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::libraries($old, $new);
+    same([1 => 8], $plan['matched'], 'unique name maps to new ID');
+    same([2 => 'ambiguous', 3 => 'missing'], $plan['review'], 'no guesses for duplicate or missing names');
+    same([], \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::libraries([], $new)['matched'], 'no old inventory means no automatic matches');
+});
+
 test('own Plex: friends shared outside Paywarr are taken in, can be linked, paused and removed', function () {
     \App\Models\Property::$rows = [];
     $config = ['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];
