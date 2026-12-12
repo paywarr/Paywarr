@@ -7,6 +7,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
@@ -36,8 +37,9 @@ final class PlexMigrationAction
             foreach (array_slice($preview['rows'], 0, 30) as $row) {
                 $before = implode(', ', array_map(fn ($id) => $old[$id] ?? ('#' . $id), $row['before']));
                 $after = implode(', ', array_map(fn ($id) => $new[$id] ?? ('#' . $id), $row['after']));
+                $reviewed = ($row['review']['plan'] ?? null) === $preview['plan']['id'];
                 $lines[] = $row['name'] . ($row['scope'] ? ' (additional)' : '') . ': '
-                    . ($row['after'] ? ($before ?: 'Default') . ' → ' . $after : 'Manual library review required');
+                    . ($row['after'] ? ($reviewed ? 'Already reviewed: ' . $after : ($before ?: 'Default') . ' → ' . $after) : 'Manual library review required');
             }
             if (count($preview['rows']) > 30) {
                 $lines[] = 'Additional products not shown. Review individually if you need to inspect every mapping.';
@@ -47,6 +49,40 @@ final class PlexMigrationAction
         } catch (\Throwable) {
             return 'Preview unavailable. Verify the saved replacement server.';
         }
+    }
+
+    private static function canPrepare(): bool
+    {
+        return self::allowed() && (bool) Auth::user()?->hasPermission('admin.servers.update');
+    }
+
+    public static function prepare(): Action
+    {
+        return Action::make('preparePlexMigration')->label('Prepare Plex migration')->icon('ri-server-line')->color('gray')
+            ->visible(fn () => self::canPrepare() && PlexMigration::unpreparedOptions() !== [])
+            ->modalDescription('Use only if you already replaced the physical Plex server by editing its connection. If the previous inventory is not recorded, review libraries manually. This action never grants access or changes the connection.')
+            ->schema([
+                Select::make('server')->label('Saved replacement connection')->required()->options(fn () => PlexMigration::unpreparedOptions()),
+                TextInput::make('old_host')->label('Previous internal address (optional)')->maxLength(500)
+                    ->helperText('Looks up the old local library inventory only; no request is sent to that address. Leave empty if unknown.'),
+                Toggle::make('confirmed')->label('I replaced the physical Plex server, not just its IP or token')->required(),
+            ])
+            ->modalSubmitActionLabel('Prepare replacement')
+            ->action(function (array $data): void {
+                abort_unless(self::canPrepare(), 403);
+                if (empty($data['confirmed'])) {
+                    return;
+                }
+                try {
+                    PlexMigration::prepare((int) ($data['server'] ?? 0), (string) ($data['old_host'] ?? ''));
+                    PaywarrInventory::forget();
+                    Notification::make()->title('Plex replacement prepared')->body('Open Migrate Plex server. If no old inventory is available, review the product libraries first.')->success()->send();
+                } catch (DisplayException $e) {
+                    Notification::make()->title('Replacement not prepared')->body($e->getMessage())->warning()->send();
+                } catch (\Throwable) {
+                    Notification::make()->title('Replacement not prepared')->body('Verify the saved Plex address and owner token.')->danger()->send();
+                }
+            });
     }
 
     public static function make(): Action
