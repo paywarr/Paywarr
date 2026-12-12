@@ -69,7 +69,9 @@
                                 <div class="pr-muted pr-small">{{ $t('Season :season · Episode :episode', ['season' => $record['season'], 'episode' => $record['episode']]) }}</div>
                             @endif
                             <div class="pr-muted pr-small"><time datetime="{{ date(DATE_ATOM, $record['created']) }}">{{ date($t('M j, Y'), $record['created']) }}</time></div>
-                            @if($record['due'] && in_array($record['state'], ['queued', 'requested'], true))
+                            @if($record['state'] === 'returned')
+                                <div class="pr-muted pr-small">{{ $record['type'] === 'episode' ? $t('One episode credit released') : $t('One movie credit released') }} · {{ $t('Not imported at the check. This releases quota, not money. The download may continue.') }}</div>
+                            @elseif($record['due'] && in_array($record['state'], ['queued', 'requested'], true))
                                 <div class="pr-muted pr-small">{{ $t('Refund check: :date', ['date' => date($t('M j, Y'), $record['due'])]) }}</div>
                             @endif
                         </div>
