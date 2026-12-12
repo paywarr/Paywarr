@@ -587,6 +587,24 @@ trait Grants
         return $invitation;
     }
 
+    /** Refuse old or unmarked invitation codes once a verified replacement is configured. */
+    private function assertPlexReplacementInvitation(Service $service, string $code): void
+    {
+        $connection = $this->grantConnection();
+        if ($connection->config('media_type') !== 'plex') {
+            return;
+        }
+        $id = $this->isAdditionalGrant($this->grant) ? (int) $this->grant - self::ADDITIONAL_SERVER_OFFSET : (int) ($service->product->server_id ?? 0);
+        $plan = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::staged($id);
+        if (($plan['host'] ?? null) !== strtolower(rtrim(trim((string) $connection->config('host')), '/'))) {
+            return;
+        }
+        $client = $connection->primaryClient();
+        if (!$client instanceof \Paymenter\Extensions\Servers\Wizarr\PlexAccessClient || $client->status()['machine'] !== $plan['machine'] || $client->invitationMachine($code) !== $plan['machine']) {
+            throw new WizarrException('This Plex invitation needs recovery for the replacement server.', 409);
+        }
+    }
+
     /**
      * The invitation this service owns, as Wizarr sees it right now, or null
      * when it no longer exists.
