@@ -950,3 +950,18 @@ test('subscription retry: re-read current subscription before acting on queued s
     same(0, $result['retried'], 'no operation');
     ok(!isset($service->propertyArray()['wizarr_pending']), 'stale marker cleared');
 });
+
+
+test('refund: invalid amounts must not cancel out another retained payment', function () {
+    $w = ext();
+    same(false, $w->fullyRefunded([transaction(10, 20), transaction(10, 0)]), 'over-refund cannot erase another payment');
+    same(false, $w->fullyRefunded([transaction(20, 20), transaction(-10, 0)]), 'negative payment is invalid evidence');
+    same(false, $w->fullyRefunded([transaction(10, INF)]), 'nonfinite refund');
+    same(false, $w->fullyRefunded([transaction(10, NAN)]), 'undefined refund');
+    same(true, $w->fullyRefunded([transaction(10, 10), transaction(20, 20)]), 'two valid full refunds');
+    $calls = [];
+    same([], $w->afterRefund(refundedInvoice([wizarrService(141)], [transaction(10, 20), transaction(10, 0)]), function ($service) use (&$calls) {
+        $calls[] = $service->id;
+    }), 'invalid evidence never schedules suspension');
+    same([], $calls, 'no access mutation');
+});
