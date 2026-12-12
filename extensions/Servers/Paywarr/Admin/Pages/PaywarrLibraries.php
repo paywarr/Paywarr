@@ -6,6 +6,7 @@ use App\Helpers\ExtensionHelper;
 use App\Models\Product;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Hidden;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -16,6 +17,9 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan;
+use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
 
 /**
@@ -78,9 +82,64 @@ class PaywarrLibraries extends Page implements HasTable
                         $record->settings()->updateOrCreate(['key' => 'library_ids'], ['type' => 'string', 'value' => json_encode(array_values($data['library_ids'] ?? []))]);
                         Notification::make()->title('Libraries saved')->success()->send();
                     }),
+                Action::make('plexReplacement')->label('Review Plex replacement libraries')->icon('ri-film-line')
+                    ->visible(fn (Product $record) => (bool) Auth::user()?->hasPermission('admin.products.update') && $this->replacementPlan($record) !== [])
+                    ->modalDescription('Suggested matches are based on unique old library names. Confirm every intended library on the replacement server. Empty is not permitted; other servers are unchanged.')
+                    ->fillForm(function (Product $record): array {
+                        $plan = $this->replacementPlan($record);
+                        $review = PlexReplacementPlan::productReview((int) $record->id);
+                        $ids = $this->ids($this->settings($record)['library_ids'] ?? null);
+                        return ['plan_id' => $plan['id'] ?? '', 'library_ids' => array_map('strval',
+                            ($review['plan'] ?? null) === ($plan['id'] ?? '') ? $ids : PlexReplacementPlan::suggestSelection($ids, $plan['mapping'] ?? []))];
+                    })
+                    ->schema(fn (Product $record) => [
+                        Hidden::make('plan_id'),
+                        CheckboxList::make('library_ids')->label('Verified replacement libraries')->required()->columns(2)
+                            ->options(array_column($this->replacementPlan($record)['new'] ?? [], 'name', 'id')),
+                    ])
+                    ->action(function (Product $record, array $data) {
+                        abort_unless(Auth::user()?->hasPermission('admin.products.update'), 403);
+                        try {
+                            DB::transaction(function () use ($record, $data) {
+                                $locked = Product::query()->with(['server.settings', 'settings'])->lockForUpdate()->findOrFail($record->id);
+                                $ext = new Wizarr(Wizarr::serverSettings($locked->server));
+                                $plan = $ext->adminPlexReplacement((int) $locked->server_id);
+                                if (!$plan || !hash_equals((string) $plan['id'], (string) ($data['plan_id'] ?? ''))) {
+                                    throw new \RuntimeException('The replacement changed. Reopen this action.');
+                                }
+                                $ids = PlexReplacementPlan::reviewSelection($data['library_ids'] ?? [], $plan['new']);
+                                $before = $this->ids($this->settings($locked)['library_ids'] ?? null);
+                                $previous = PlexReplacementPlan::productReview((int) $locked->id);
+                                if (($previous['plan'] ?? null) === $plan['id']) {
+                                    $before = $previous['before'];
+                                }
+                                $locked->settings()->updateOrCreate(['key' => 'library_ids'], ['type' => 'string', 'value' => json_encode(array_map('strval', $ids))]);
+                                PlexReplacementPlan::rememberProduct((int) $locked->id, $plan['id'], $before, $ids);
+                            });
+                            PaywarrInventory::forget();
+                            $this->resetTable();
+                            Notification::make()->title('Replacement libraries reviewed')->body('Recover active customers in Customers → Access → Recover Plex access.')->success()->send();
+                        } catch (\Throwable) {
+                            Notification::make()->title('Replacement not applied')->body('Check the new server and its library selection, then reopen the action.')->danger()->send();
+                        }
+                    }),
                 Action::make('edit')->label('Edit product')->icon('ri-edit-line')->color('gray')
                     ->url(fn (Product $record) => route('filament.admin.resources.products.edit', ['record' => $record])),
             ]);
+    }
+
+    private function replacementPlan(Product $record): array
+    {
+        $server = $record->server;
+        if (!$server) {
+            return [];
+        }
+        $config = Wizarr::serverSettings($server);
+        if (($config['connection_type'] ?? '') !== 'plex' && ($config['media_type'] ?? '') !== 'plex') {
+            return [];
+        }
+        $plan = PlexReplacementPlan::staged((int) $record->server_id);
+        return ($plan['host'] ?? null) === strtolower(rtrim(trim((string) ($config['host'] ?? '')), '/')) ? $plan : [];
     }
 
     private function settings(Product $record): array
