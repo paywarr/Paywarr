@@ -20,7 +20,7 @@ final class PlexMigrationAction
     {
         $user = Auth::user();
 
-        return (bool) ($user?->hasPermission('admin.products.update') && $user?->hasPermission('admin.services.update'));
+        return (bool) ($user?->hasPermission('admin.products.update') && $user->hasPermission('admin.services.update'));
     }
 
     private static function description(string $target): string
