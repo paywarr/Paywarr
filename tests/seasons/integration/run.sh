@@ -90,9 +90,28 @@ state() { it state.php IT_USER="$user"; }
 days() { echo $(( ( $(date -d "$2" +%s) - $(date -d "$1" +%s) ) / 86400 )); }
 clear_pending() { artisan tinker --execute='\App\Models\Invoice::where("status", "pending")->each(function ($i) { $i->items()->delete(); $i->delete(); });' >/dev/null; }
 
+# The fixture is not a concurrency test. SQLite's startup worker and scheduler
+# can write while Laravel boots tinker (before setup.php sets busy_timeout).
+# Quiesce only those writers during fixture creation; restore both before
+# the first real assertion or parallel request. No retries of partial data.
+if [ "$DB" = sqlite ]; then
+  docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
+  for program in scheduler queue-worker; do
+    status="$(docker exec "$NAME" supervisorctl -c /etc/supervisord.conf status "$program" || true)"
+    grep -Eq "^$program[[:space:]]+STOPPED([[:space:]]|$)" <<<"$status" || fail "fixture writer did not stop: $status"
+  done
+fi
 ids="$(it setup.php)"
 user="$(jq -r .user <<<"$ids")"
 [ "$user" -ge 1 ] 2>/dev/null || fail "setup: $ids"
+if [ "$DB" = sqlite ]; then
+  docker exec "$NAME" supervisorctl -c /etc/supervisord.conf start queue-worker scheduler
+  for program in scheduler queue-worker; do
+    status="$(docker exec "$NAME" supervisorctl -c /etc/supervisord.conf status "$program")"
+    grep -Eq "^$program[[:space:]]+RUNNING([[:space:]]|$)" <<<"$status" || fail "fixture writer did not resume: $status"
+  done
+  pass "SQLite fixture isolated; queue and scheduler restored before concurrency tests"
+fi
 [ "$(it backup-restore.php)" = backup-rollback-ok ] || fail "Paywarr JSON restore did not roll back all writes"
 pass "Paywarr JSON restore: later write failure rolls back earlier changes"
 first="$(state)"
