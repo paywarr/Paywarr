@@ -63,6 +63,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     ]);
     assert.equal(posted.status(), 302, 'the vote is taken and the customer sent back');
     await page.locator('#pws-vote', { hasText: 'You voted for "Scarf"' }).waitFor();
+    await page.waitForLoadState('networkidle');
     assert.match(page.url(), /\/dashboard#pws-vote$/, 'back on the dashboard, at the vote');
     assert.equal(await page.locator('#pws-vote form').count(), 0, 'no form after voting');
     assert.equal(await page.locator('#pws-vote .pws-vote-result').count(), 0, 'no result while it is open');
@@ -73,12 +74,14 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await news.waitFor();
     const newsLink = news.getByRole('link', { name: "See what's new" });
     assert.equal(new URL(await newsLink.getAttribute('href'), base).pathname, '/paywarr/whats-new', 'news link destination');
+    // The vote redirect has settled; verify the real link click starts a GET
+    // and reaches the news page. Commit also covers same-document navigation.
     await Promise.all([
-      page.waitForURL(url => url.pathname === '/paywarr/whats-new', { waitUntil: 'domcontentloaded' }),
-      // The explicit URL wait and content assertions below are the navigation contract.
-      // Do not also wait for Playwright's implicit full navigation on click.
+      page.waitForRequest(r => r.method() === 'GET' && new URL(r.url()).pathname === '/paywarr/whats-new'),
+      page.waitForURL(url => url.pathname === '/paywarr/whats-new', { waitUntil: 'commit' }),
       newsLink.click({ noWaitAfter: true }),
     ]);
+    await page.locator('.pw-news-item h2').first().waitFor();
     const item = page.locator('.pw-news-item').first();
     assert.equal((await item.locator('h2').innerText()).trim(), 'New guide <for Apple TV>', 'the title as text');
     assert.equal(await page.locator('.pw-news-item.pw-news-new').count(), 1, 'marked new');
