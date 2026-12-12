@@ -56,7 +56,7 @@ class PaywarrLibraries extends Page implements HasTable
 
     protected function getHeaderActions(): array
     {
-        return [\Paymenter\Extensions\Servers\Wizarr\Admin\PlexMigrationAction::make()];
+        return [\Paymenter\Extensions\Servers\Wizarr\Admin\PlexMigrationAction::make(), \Paymenter\Extensions\Servers\Wizarr\Admin\PlexMigrationAction::prepare()];
     }
 
     public function content(Schema $schema): Schema
