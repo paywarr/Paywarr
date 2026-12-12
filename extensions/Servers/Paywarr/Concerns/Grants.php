@@ -549,13 +549,14 @@ trait Grants
         if ($plexConnection->config('media_type') === 'plex' && \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::staged($plexServerId)) {
             $plan = $plexConnection->adminPlexReplacement($plexServerId);
             if ($plan) {
-                if ($additional || !\Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::approvedProduct((int) $service->product->id, $plan, self::idList($settings['library_ids'] ?? null))) {
+                $productLibraries = $additional ? $libraryIds : self::idList($settings['library_ids'] ?? null);
+                if (!\Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::approvedProduct((int) $service->product->id, $plan, $productLibraries, $additional ? $plexServerId : 0)) {
                     throw new WizarrException('Review the product library settings for the replacement Plex server before inviting.');
                 }
                 $review = json_decode((string) (ExtensionHelper::getServiceProperties($service)['paywarr_plex_replacement_review'] ?? ''), true);
                 $sorted = $libraryIds;
                 sort($sorted);
-                if ($given !== '' && (($review['plan'] ?? null) !== $plan['id'] || ($review['libraries'] ?? null) !== $sorted)) {
+                if (!$additional && $given !== '' && (($review['plan'] ?? null) !== $plan['id'] || ($review['libraries'] ?? null) !== $sorted)) {
                     throw new WizarrException('Review this customer’s library settings for the replacement Plex server before inviting.');
                 }
             }
