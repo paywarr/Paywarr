@@ -200,6 +200,16 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/_test/"):
             return self.handle_test(path, body)
 
+        if path.startswith("/paging/"):
+            STATE["requests"].append({"method": method, "path": self.path})
+            if path.endswith("/admin/users"):
+                return self.send_json(200, {"items": [], "page": {"has_more": True, "next_cursor": "0"}})
+            if path.endswith("/streams"):
+                return self.send_json(200, {"login": True})
+            if path.endswith("/history"):
+                return self.send_json(200, {"data": [{"id": 1}, {"id": 2}]})
+            return self.send_json(200, {"data": [], "meta": {"nextCursor": "0"}})
+
         if path == "/tautulli/api/v2":
             query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
             status, payload, extra = stub_tautulli.handle(STATE, query)
