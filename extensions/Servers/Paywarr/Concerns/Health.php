@@ -64,7 +64,9 @@ trait Health
     public function retryPending(?iterable $services = null, ?callable $run = null): array
     {
         $started = time();
-        $services ??= Service::whereHas('properties', fn ($query) => $query->where('key', self::PROP_PENDING))->get();
+        $databaseScan = $services === null;
+        $services ??= Service::whereHas('properties', fn ($query) => $query->where('key', self::PROP_PENDING))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))->get();
         $run ??= fn (string $action, Service $service) => $action === 'suspend'
             ? ExtensionHelper::suspendServer($service)
             : ExtensionHelper::terminateServer($service);
@@ -74,6 +76,19 @@ trait Health
         $errors = [];
 
         foreach ($services as $service) {
+            // The scan may precede a renewal or cancellation by several seconds.
+            // Re-read before deciding; this narrows the race, not a distributed lock.
+            try {
+                $service->refresh();
+                if ($databaseScan && $service->product?->server?->extension !== 'Wizarr') {
+                    continue;
+                }
+            } catch (Throwable $e) {
+                $failed++;
+                $errors[$service->id] = 'Could not verify the current subscription state.';
+                Log::warning('Paywarr: retry skipped for service ' . $service->id . ' because its current state could not be read (' . get_class($e) . ').');
+                continue;
+            }
             $pending = $this->propertyValue($service, self::PROP_PENDING);
 
             // Must still match what Paymenter wants: paid again means leave it.
