@@ -60,6 +60,13 @@ namespace App\Models {
             $this->filters[] = $filter;
         }
 
+        public function whereHas($relation, $callback): static
+        {
+            $this->filters[] = fn ($row) => $row->product?->server?->extension === 'Wizarr';
+
+            return $this;
+        }
+
         public function whereIn($column, array $values): static
         {
             $this->filters[] = fn ($row) => in_array($row->{$column}, $values, true);
@@ -315,6 +322,19 @@ namespace Illuminate\Support\Facades {
     class PendingRequest
     {
         private int $timeout = 30;
+        private int $connectTimeout = 3;
+
+        public function connectTimeout(int $seconds): static
+        {
+            $this->connectTimeout = $seconds;
+
+            return $this;
+        }
+
+        public function withoutRedirecting(): static
+        {
+            return $this; // cURL does not follow redirects by default
+        }
 
         public function __construct(private array $headers) {}
 
@@ -335,7 +355,7 @@ namespace Illuminate\Support\Facades {
             curl_setopt_array($curl, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_TIMEOUT => $this->timeout,
-                CURLOPT_CONNECTTIMEOUT => 3,
+                CURLOPT_CONNECTTIMEOUT => $this->connectTimeout,
                 CURLOPT_PROXY => '',
                 CURLOPT_HTTPHEADER => $headers,
             ]);

@@ -133,7 +133,11 @@ class Handler(BaseHTTPRequestHandler):
 
         parts = path.strip("/").split("/")
         page_size = int(query.get("pageSize", 25))
+        if STATE.get("history_down") and path == "/history":
+            return self.send_json(503, {"message": "offline"})
         if method == "GET" and path == "/users":
+            if STATE.get("repeat_cursor"):
+                return self.send_json(200, {"data": [], "meta": {"nextCursor": "0"}})
             start = int(query.get("cursor", "0") or 0)
             page = STATE["identities"][start:start + page_size]
             nxt = str(start + page_size) if start + page_size < len(STATE["identities"]) else None
@@ -198,6 +202,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(422, {"title": "validation_failed", "status": 422})
             numbers = silo["summary"].get(parts[4], {}).get(str(days), {"plays": 0, "watched_seconds": 0})
             return self.send_json(200, {"days": days, "since": "2026-01-01T00:00:00.000Z", "completed_plays": 0, "last_played_at": None, **numbers})
+        if silo.get("history_down") and path == "/api/v2/admin/playback-history":
+            return self.send_json(503, {"title": "offline"})
         if method == "GET" and path == "/api/v2/admin/playback-history":
             limit = int(query.get("limit", 50))
             if limit > 200:
@@ -211,6 +217,8 @@ class Handler(BaseHTTPRequestHandler):
             more = start + limit < len(rows)
             return self.send_json(200, {"items": chunk, "page": {"has_more": more, **({"next_cursor": str(start + limit)} if more else {})}})
         if method == "GET" and path == "/api/v2/admin/users":
+            if silo.get("repeat_cursor"):
+                return self.send_json(200, {"items": [], "page": {"has_more": True, "next_cursor": "0"}})
             if monitor_only:
                 return self.send_json(403, {"title": "permission_denied", "status": 403})
             return self.send_json(200, {"items": silo.get("accounts", []), "page": {"has_more": False}})

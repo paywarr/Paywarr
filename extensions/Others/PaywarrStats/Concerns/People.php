@@ -41,14 +41,16 @@ trait People
      */
     public function people(bool $fresh = false): array
     {
+        $scope = $this->viewingScope([]);
         $cached = $fresh ? null : Cache::get('paywarr-stats:people:v1');
-        if (is_array($cached)) {
-            return $cached;
+        if (($cached['scope'] ?? null) === $scope && is_array($cached['data'] ?? null)) {
+            return $cached['data'];
         }
-        $services = Service::with(['product.server', 'product.settings', 'plan', 'properties', 'user.properties', 'cancellation'])->get()
-            ->filter(fn ($service) => ($service->product?->server?->extension ?? null) === 'Wizarr')->values();
+        $services = Service::with(['product.server', 'product.settings', 'plan', 'properties', 'user.properties', 'cancellation'])
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))->get();
         $data = $this->gatherPeople($services, time());
-        Cache::put('paywarr-stats:people:v1', $data, self::PEOPLE_CACHE_SECONDS);
+        Cache::put('paywarr-stats:people:v1', ['scope' => $scope, 'data' => $data],
+            $data['errors'] ? 60 : self::PEOPLE_CACHE_SECONDS);
 
         return $data;
     }
@@ -58,16 +60,16 @@ trait People
      * down: its plays from the last time it answered (within the period),
      * and a line in $errors saying from when.
      */
-    private function peopleLastKnown(string $source, array $plays, ?string $error, int $since, array &$errors): array
+    private function peopleLastKnown(string $source, string $scope, array $plays, ?string $error, int $since, array &$errors): array
     {
         $key = 'paywarr-stats:people:last:' . strtolower($source);
         if ($error === null) {
-            Cache::put($key, ['plays' => $plays, 'at' => time()], self::PEOPLE_LAST_KEPT_SECONDS);
+            Cache::put($key, ['scope' => $scope, 'plays' => $plays, 'at' => time()], self::PEOPLE_LAST_KEPT_SECONDS);
 
             return $plays;
         }
         $last = Cache::get($key);
-        if (!is_array($last) || !is_array($last['plays'] ?? null)) {
+        if (($last['scope'] ?? null) !== $scope || !is_array($last['plays'] ?? null)) {
             $errors[] = $source . ': ' . $error;
 
             return $plays; // what was read before it failed (Silo: the other accounts)
@@ -90,6 +92,8 @@ trait People
             fn ($service) => ($service->product?->server?->extension ?? null) === 'Wizarr'));
         $errors = [];
         $owners = $this->accountOwners($services);
+        ksort($owners);
+        $scope = $this->viewingScope($owners);
         $since = $now - self::PEOPLE_DAYS * PeopleStats::DAY;
         $plays = [];
         $cut = [];
@@ -116,7 +120,7 @@ trait People
             } catch (Throwable $e) {
                 $error = $e->getMessage();
             }
-            array_push($plays, ...$this->peopleLastKnown($this->watchName(), $source, $error, $since, $errors));
+            array_push($plays, ...$this->peopleLastKnown($this->watchName(), $scope, $source, $error, $since, $errors));
         }
         if ($this->siloDirect()) {
             $source = [];
@@ -140,7 +144,7 @@ trait People
                     $error ??= $e->getMessage();
                 }
             }
-            array_push($plays, ...$this->peopleLastKnown('Silo', $source, $error, $since, $errors));
+            array_push($plays, ...$this->peopleLastKnown('Silo', $scope, $source, $error, $since, $errors));
         }
 
         return [
