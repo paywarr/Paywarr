@@ -9,6 +9,9 @@ on:
       - 'tools/channel-tag.sh'
       - 'tools/channel-trigger.sh'
       - 'tests/channel-tag-test.sh'
+      - 'tools/paymenter-build-ref.sh'
+      - 'paymenter-compat.json'
+      - 'paymenter-candidate.json'
   push:
     branches: [develop]
     tags: ['dev-*', 'beta-v*']
@@ -31,6 +34,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: bash tests/channel-tag-test.sh
+      - run: bash tests/paymenter-compatibility-policy-test.sh
       - name: Require authorized publication and exact current develop commit
         if: github.event_name == 'push'
         id: tag
@@ -70,10 +74,12 @@ jobs:
       - name: Build and verify exact candidate
         run: |
           set -euo pipefail
+          paymenter="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
+          base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json paymenter-candidate.json "$CHANNEL")"
           docker buildx build --builder default --load --platform linux/amd64 \
             --file docker/Dockerfile --tag paywarr:channel-candidate \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --build-arg "PAYWARR_VERSION=$VERSION" .
+            --build-arg "PAYWARR_VERSION=$VERSION" --build-arg "PAYMENTER_BASE=$base" .
           npm install --no-save --no-package-lock playwright@1.49.1
           bash tools/ci-install-chromium.sh npx playwright
           bash docker/smoke-test.sh paywarr:channel-candidate
