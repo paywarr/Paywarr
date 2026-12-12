@@ -1,18 +1,22 @@
 name: Dev and beta channel
-# Tags are explicit owner-controlled publication actions. The legacy v* release
-# workflow is never triggered by these tags. No publishing from branches or PRs.
+# Automatic dev after a develop push passes exact-commit Tests and Docker gates.
+# Explicit dev tags remain a fallback; beta requires an explicit matching tag.
+# The legacy v* release is unaffected. No publishing from PRs or forks.
 on:
   pull_request:
     paths:
       - '.github/workflows/channel-build.yml'
       - 'tools/channel-tag.sh'
+      - 'tools/channel-trigger.sh'
       - 'tests/channel-tag-test.sh'
   push:
+    branches: [develop]
     tags: ['dev-*', 'beta-v*']
 permissions:
   contents: read
 concurrency:
-  group: channel-release
+  # A policy PR or pending beta must not displace a queued dev publisher.
+  group: channel-release-${{ github.event_name == 'pull_request' && github.ref || (startsWith(github.ref, 'refs/tags/beta-v') && 'beta' || 'dev') }}
   cancel-in-progress: false
 jobs:
   policy:
@@ -27,24 +31,23 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: bash tests/channel-tag-test.sh
-      - name: Require exact current develop commit and matching extension version
+      - name: Require authorized publication and exact current develop commit
         if: github.event_name == 'push'
         id: tag
         run: |
           set -euo pipefail
-          test "$GITHUB_REF_TYPE" = tag
-          git fetch origin develop:refs/remotes/origin/develop
-          test "$(git rev-parse HEAD)" = "$(git rev-parse origin/develop)"
+          tip="$(git ls-remote --exit-code origin refs/heads/develop | cut -f1)"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           source_version="$(grep -oP "version: '\\K[^']+" extensions/Servers/Paywarr/Paywarr.php)"
-          bash tools/channel-tag.sh "$GITHUB_REF_NAME" "$(git rev-parse HEAD)" "$source_version" >> "$GITHUB_OUTPUT"
+          bash tools/channel-trigger.sh "$GITHUB_EVENT_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REF" "$GITHUB_SHA" "$tip" "$source_version" >> "$GITHUB_OUTPUT"
           # The rollback test must actually support MariaDB before publication.
           grep -q 'mariadb-dump' docker/upgrade-test.sh
   tests:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.repository == 'paywarr/Paywarr'
     needs: policy
     uses: ./.github/workflows/tests.yml
   image:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.repository == 'paywarr/Paywarr'
     needs: [policy, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -97,6 +100,9 @@ jobs:
           set -euo pipefail
           [[ "$CHANNEL" = dev || "$CHANNEL" = beta ]]
           [[ "$IMAGE_TAG" = "$VERSION" && "$IMAGE_TAG" != stable && "$IMAGE_TAG" != latest ]]
+          # Do not publish a stale candidate after a newer merge during testing.
+          tip="$(git ls-remote --exit-code origin refs/heads/develop | cut -f1)"
+          test "$tip" = "$GITHUB_SHA"
           ref="$IMAGE:$IMAGE_TAG"
           # Never treat a generic network/auth failure as proof that a tag is absent.
           if output="$(docker manifest inspect "$ref" 2>&1)"; then
@@ -117,6 +123,13 @@ jobs:
           DOCKER_CONFIG="$anon" docker pull "$IMAGE@$digest"
           local_id="$(docker image inspect paywarr:channel-candidate --format '{{.Id}}')"
           test "$(docker image inspect "$IMAGE@$digest" --format '{{.Id}}')" = "$local_id"
+          # Recheck after pushing the immutable image and verifying anonymous pull.
+          # Serialized channel publishers cannot move the alias back to an old head.
+          tip="$(git ls-remote --exit-code origin refs/heads/develop | cut -f1)"
+          if [[ "$tip" != "$GITHUB_SHA" ]]; then
+            echo "Develop advanced; verified immutable image retained, alias unchanged." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           docker tag paywarr:channel-candidate "$IMAGE:$CHANNEL"
           aliaslog="$(docker push "$IMAGE:$CHANNEL")"
           printf '%s\n' "$aliaslog"
