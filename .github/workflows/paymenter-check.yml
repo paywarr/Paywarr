@@ -37,6 +37,7 @@ jobs:
         with:
           ref: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'develop' || github.sha }}
           persist-credentials: false
+          fetch-depth: 0
 
       - name: Compatibility discovery contract
         run: bash tests/paymenter-compatibility-policy-test.sh
@@ -45,6 +46,7 @@ jobs:
         id: which
         env:
           REQUESTED: ${{ inputs.paymenter }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
           pinned="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
@@ -53,7 +55,14 @@ jobs:
             tags="$(git ls-remote --tags https://github.com/Paymenter/Paymenter 'v*')"
           fi
           printf '%s\n' "$tags" | bash tools/paymenter-compatibility-policy.sh "$GITHUB_EVENT_NAME" "$pinned" "$REQUESTED" >> "$GITHUB_OUTPUT"
-          printf 'revision=%s\npinned=%s\n' "$(git rev-parse HEAD)" "$pinned" >> "$GITHUB_OUTPUT"
+          baseline="$pinned"
+          if [[ "$GITHUB_EVENT_NAME" = pull_request ]]; then
+            [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            baseline="$(git show "$BASE_SHA:docker/Dockerfile" | sed -n 's/^ARG PAYMENTER_VERSION=//p')"
+            [[ "$baseline" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            [[ "$(printf '%s\n' "$baseline" "$pinned" | sort -V | tail -n1)" = "$pinned" ]]
+          fi
+          printf 'revision=%s\npinned=%s\nbaseline=%s\n' "$(git rev-parse HEAD)" "$pinned" "$baseline" >> "$GITHUB_OUTPUT"
 
       - name: Build isolated candidate
         if: steps.which.outputs.skip == 'false'
@@ -64,6 +73,7 @@ jobs:
           docker buildx build --builder default --load --platform linux/amd64 \
             --file docker/Dockerfile --tag paywarr:check \
             --build-arg "PAYMENTER_VERSION=$PAYMENTER_VERSION" .
+          docker run --rm --entrypoint cat paywarr:check /app/paywarr-versions.txt | grep -Fx "paymenter=$PAYMENTER_VERSION"
 
       - uses: actions/setup-node@v4
         if: steps.which.outputs.skip == 'false'
@@ -81,13 +91,13 @@ jobs:
           bash docker/auth-test.sh paywarr:check mariadb
 
       - uses: shivammathur/setup-php@v2
-        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.pinned
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
         with:
           php-version: '8.3'
           coverage: none
 
       - name: Paywarr regression suite and PHPStan on proposed upstream
-        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.pinned
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
         env:
           PAYMENTER_VERSION: ${{ steps.which.outputs.version }}
         run: |
@@ -98,7 +108,7 @@ jobs:
           docker run --rm -v "$PWD:/src:ro" --entrypoint sh "ghcr.io/paymenter/paymenter:$PAYMENTER_VERSION" /src/tools/phpstan.sh --error-format=github
 
       - name: Real database integration tests on the candidate
-        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.pinned
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
         run: |
           set -euo pipefail
           DB=sqlite bash tests/seasons/integration/run.sh paywarr:check
@@ -106,9 +116,9 @@ jobs:
           bash tests/stats/integration/run.sh paywarr:check
 
       - name: Upgrade and restore on SQLite and MariaDB
-        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.pinned
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
         env:
-          PINNED: ${{ steps.which.outputs.pinned }}
+          PINNED: ${{ steps.which.outputs.baseline }}
         run: |
           set -euo pipefail
           docker buildx build --builder default --load --platform linux/amd64 \
@@ -120,7 +130,7 @@ jobs:
           bash docker/upgrade-test.sh paywarr:compat-baseline paywarr:check mariadb
 
       - name: Critical vulnerability gate
-        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.pinned
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
         run: |
           set -euo pipefail
           source tools/ci-pull-image.sh
