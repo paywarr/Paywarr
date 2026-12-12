@@ -194,6 +194,27 @@ trait Admin
         return array_values(array_map(fn ($i) => (string) ($i['url'] ?? ''), $made));
     }
 
+    /** Prepare a migration from a verified saved connection and a local old inventory only. */
+    public function adminPreparePlexReplacement(int $serverId, string $oldHost): void
+    {
+        if ($this->config('media_type') !== 'plex') {
+            throw new DisplayException('The saved connection is not Plex.');
+        }
+        $client = $this->primaryClient();
+        if (!$client instanceof PlexAccessClient) {
+            throw new DisplayException('The saved connection could not be verified.');
+        }
+        $old = trim($oldHost) === '' ? [] : PlexReplacementPlan::snapshot($oldHost);
+        if (trim($oldHost) !== '' && !$old) {
+            throw new DisplayException('No old library inventory is recorded for that address. Leave it empty to require manual library review.');
+        }
+        $machine = (string) $client->status()['machine'];
+        $libraries = $client->libraries();
+        if (!PlexReplacementPlan::prepareSaved($serverId, (string) $this->config('host'), $machine, $libraries, $old)) {
+            throw new DisplayException('Same Plex machine or no verified libraries. A replacement could not be prepared.');
+        }
+    }
+
     /** Return a staged plan only if its saved connection still identifies the intended machine. */
     public function adminPlexReplacement(int $serverId): array
     {
@@ -214,7 +235,7 @@ trait Admin
     }
 
     /** Recover only a chosen, still-entitled Plex grant; never revoke a share on the old machine. */
-    public function adminRecoverPlexAccess(Service $service, string $planId, array $libraries, ?string $targetGrant = null): string
+    public function adminRecoverPlexAccess(Service $service, string $planId, array $libraries, ?string $targetGrant = null, bool $inheritProduct = false): string
     {
         $properties = ExtensionHelper::getServiceProperties($service);
         if ($service->status !== 'active' || !empty($properties[self::PROP_PAUSED]) || (!empty($properties[self::PROP_TRIAL_ENDED]) && empty($properties[self::PROP_TRIAL_CONVERTED]))) {
@@ -244,7 +265,7 @@ trait Admin
             throw new DisplayException('This extra seat is no longer included.');
         }
 
-        return $this->withGrant($targetGrant, function () use ($service, $properties, $settings, $libraries, $planId, $additional, $serverId) {
+        return $this->withGrant($targetGrant, function () use ($service, $properties, $settings, $libraries, $planId, $additional, $serverId, $inheritProduct) {
             $connection = $this->grantConnection();
             $plan = $connection->adminPlexReplacement($serverId);
             if (!$plan || !hash_equals((string) $plan['id'], $planId)) {
@@ -256,6 +277,9 @@ trait Admin
                 throw new DisplayException('Review the product libraries for this replacement first.');
             }
             $selected = $additional ? $approved : PlexReplacementPlan::reviewSelection($libraries, $plan['new']);
+            if ($inheritProduct && ($additional || $selected !== $approved || self::idList($properties[self::PROP_LIBRARIES] ?? null))) {
+                throw new DisplayException('The subscription no longer inherits these product libraries.');
+            }
             $client = $connection->primaryClient();
             if (!$client instanceof PlexAccessClient) {
                 throw new DisplayException('The server is no longer Plex.');
@@ -277,9 +301,9 @@ trait Admin
                 throw new DisplayException('A matching accepted Plex share already exists. Review and link it instead of creating another.');
             }
 
-            return DB::transaction(function () use ($service, $settings, $selected, $plan, $additional) {
+            return DB::transaction(function () use ($service, $settings, $selected, $plan, $additional, $inheritProduct) {
                 if (!$additional) {
-                    $this->adminSetLibraries($service, $selected);
+                    $this->adminSetLibraries($service, $inheritProduct ? [] : $selected);
                     $this->setProperty($service, 'paywarr_plex_replacement_review', 'Plex replacement review', json_encode(['plan' => $plan['id'], 'libraries' => $selected], JSON_THROW_ON_ERROR));
                 }
                 // issueInvitation writes the new connection fingerprint for an additional grant.
@@ -311,7 +335,7 @@ trait Admin
     }
 
     /** Bulk recovery uses only reviewed defaults or explicitly reviewed customer overrides. */
-    public function adminRecoverPlexDefault(Service $service, string $planId): string
+    public function adminRecoverPlexDefault(Service $service, string $planId, bool $mapOverrides = false): string
     {
         $properties = ExtensionHelper::getServiceProperties($service);
         $settings = ExtensionHelper::settingsToArray($service->product->settings);
@@ -324,11 +348,17 @@ trait Admin
         if ($override) {
             sort($override);
             if (($review['plan'] ?? null) !== $planId || ($review['libraries'] ?? null) !== $override) {
-                throw new DisplayException('Customer library override requires individual review.');
+                if (!$mapOverrides || ($review['plan'] ?? null) === $planId) {
+                    throw new DisplayException('Customer library override requires individual review.');
+                }
+                $override = PlexReplacementPlan::migrationSelection($override, $plan, []);
+                if (!$override) {
+                    throw new DisplayException('Customer library override has missing or ambiguous matches.');
+                }
             }
         }
 
-        return $this->adminRecoverPlexAccess($service, $planId, $override ?: self::idList($settings['library_ids'] ?? null));
+        return $this->adminRecoverPlexAccess($service, $planId, $override ?: self::idList($settings['library_ids'] ?? null), null, !$override);
     }
 
     /**
@@ -767,9 +797,15 @@ trait Admin
             $started = microtime(true);
             try {
                 $client = $ext->client();
-                $client->status();
+                $status = $client->status();
+                $previousPlex = $client instanceof PlexAccessClient ? PlexReplacementPlan::snapshot((string) $ext->config('host')) : [];
                 $mediaServers = $client->servers();
                 $libraries = $client->libraries();
+                if ($client instanceof PlexAccessClient) {
+                    foreach (array_keys($backend['paymenter']) as $logicalId) {
+                        PlexReplacementPlan::observe((int) $logicalId, (string) $ext->config('host'), (string) $status['machine'], $libraries, $previousPlex);
+                    }
+                }
                 $users = $client->users();
                 $invitations = $client->invitations();
                 $backend += ['ok' => true, 'error' => '', 'ms' => (int) round(1000 * (microtime(true) - $started)), 'checked_at' => time()];

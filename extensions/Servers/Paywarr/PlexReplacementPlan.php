@@ -51,6 +51,26 @@ final class PlexReplacementPlan
         return array_values(array_unique($result));
     }
 
+    /** Automatic migration is restricted to complete, unique matches in the live inventory.
+     * A reviewed selection is never mapped a second time (IDs may overlap).
+     */
+    public static function migrationSelection(array $current, array $plan, array $review): array
+    {
+        if (empty($plan['id'])) {
+            return [];
+        }
+        try {
+            if (($review['plan'] ?? null) === $plan['id']) {
+                $ids = self::reviewSelection($current, $plan['new']);
+                return $ids === ($review['after'] ?? []) ? $ids : [];
+            }
+
+            return self::reviewSelection(self::suggestSelection($current, self::libraries($plan['old'] ?? [], $plan['new'] ?? [])), $plan['new']);
+        } catch (\InvalidArgumentException) {
+            return [];
+        }
+    }
+
     /** Empty means all in Plex's normal invitation API; never allow that implicitly here. */
     public static function reviewSelection(array $ids, array $libraries): array
     {
@@ -79,9 +99,63 @@ final class PlexReplacementPlan
         if (($previous['host'] ?? null) === $host && ($previous['machine'] ?? null) === $machine) {
             return; // repeated sign-in does not discard reviewed progress
         }
-        if ($host === self::host($oldHost) && ($old['machine'] ?? null) === $machine) {
+        if (($old['machine'] ?? null) === $machine) {
             return; // ordinary credential refresh
         }
+        // A second replacement might contain a mix of reviewed and old IDs.
+        // Do not infer their source machine from numeric IDs.
+        self::stageFromInventory($serverId, $host, $machine, $libraries, $previous ? [] : $old);
+    }
+
+    /** Observe the saved logical server, not a transient wizard form. */
+    public static function observe(int $serverId, string $host, string $machine, array $libraries, array $previousHostSnapshot = []): void
+    {
+        if ($serverId <= 0 || $machine === '' || $libraries === []) {
+            return;
+        }
+        $host = self::host($host);
+        $key = 'plex-logical-inventory:' . $serverId;
+        $old = Wizarr::storeGet($key, []);
+        $old = is_array($old) && !empty($old['machine']) ? $old : $previousHostSnapshot;
+        $plan = self::staged($serverId);
+        if (!empty($old['machine']) && $old['machine'] !== $machine) {
+            if (($plan['machine'] ?? null) !== $machine || ($plan['host'] ?? null) !== $host) {
+                self::stageFromInventory($serverId, $host, $machine, $libraries, $plan ? [] : $old);
+            }
+        } elseif (($plan['machine'] ?? null) === $machine && ($plan['host'] ?? null) !== $host
+            && ($old['host'] ?? null) === ($plan['host'] ?? null)) {
+            // Same physical machine on a different address: keep the original
+            // replacement identity and its product reviews.
+            $plan['host'] = $host;
+            Wizarr::storePut('plex-replacement:' . $serverId, $plan);
+        }
+        $current = ['host' => $host, 'machine' => $machine, 'libraries' => $libraries];
+        if ($old !== $current) {
+            Wizarr::storePut($key, $current);
+        }
+    }
+
+    /** Explicit fallback when the administrator already saved the new connection. */
+    public static function prepareSaved(int $serverId, string $host, string $machine, array $libraries, array $old): bool
+    {
+        if ($serverId <= 0 || $machine === '' || $libraries === []) {
+            return false;
+        }
+        $host = self::host($host);
+        $previous = self::staged($serverId);
+        if (($previous['host'] ?? null) === $host && ($previous['machine'] ?? null) === $machine) {
+            return true;
+        }
+        if (($old['machine'] ?? null) === $machine) {
+            return false;
+        }
+        self::stageFromInventory($serverId, $host, $machine, $libraries, $previous ? [] : $old);
+
+        return true;
+    }
+
+    private static function stageFromInventory(int $serverId, string $host, string $machine, array $libraries, array $old): void
+    {
         Wizarr::storePut('plex-replacement:' . $serverId, [
             'id' => bin2hex(random_bytes(16)), 'host' => $host, 'machine' => $machine,
             'old' => $old['libraries'] ?? [], 'new' => $libraries,
