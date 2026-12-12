@@ -3,6 +3,8 @@
 namespace Paymenter\Extensions\Servers\Wizarr\Admin;
 
 use App\Admin\Resources\ServerResource;
+use App\Admin\Resources\ServerResource\Pages\CreateServer;
+use App\Admin\Resources\ServerResource\Pages\EditServer;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
@@ -35,13 +37,14 @@ final class ConnectPlexServer extends Action
         $this->label('Sign in with Plex')
             ->icon('ri-login-box-line')
             ->modalHeading('Connect your Plex server')
-            ->visible(fn (string $operation): bool => $operation === 'create' && ServerResource::canCreate())
+            ->visible(fn (): bool => $this->authorizationContext() !== null)
             ->mountUsing(function (Schema $schema): void {
-                abort_unless(ServerResource::canCreate(), 403);
+                $context = $this->authorizationContext();
+                abort_unless($context !== null, 403);
                 session()->forget(self::SESSION);
                 try {
                     $pin = PlexClient::startPin(Wizarr::plexClientId());
-                    session()->put(self::SESSION, ['pin' => $pin, 'at' => time()]);
+                    session()->put(self::SESSION, ['pin' => $pin, 'at' => time(), 'context' => $context]);
                 } catch (Throwable) {
                     Notification::make()->title('Could not start Plex sign-in')->body('Try again or enter your Plex address and token manually.')->danger()->send();
                     throw new Halt();
@@ -50,6 +53,7 @@ final class ConnectPlexServer extends Action
             })
             ->steps([
                 Step::make('Sign in')->schema([
+                    Text::make('Replacing a server? The existing Paywarr record is kept. Plex shares and library selections are not migrated automatically. Review libraries and re-invite missing customers after saving.'),
                     Text::make('Open Plex in a new tab and sign in with the account that owns your server. Return here once Plex approves the sign-in.'),
                     Actions::make([
                         Action::make('openPlex')->label('Open Plex sign-in')
@@ -68,7 +72,6 @@ final class ConnectPlexServer extends Action
 
     private function discoverServers(): void
     {
-        abort_unless(ServerResource::canCreate(), 403);
         $flow = $this->flow();
         try {
             $token = isset($flow['token'])
@@ -100,7 +103,6 @@ final class ConnectPlexServer extends Action
 
     private function applyConnection(string $address, Set $set, Get $get): void
     {
-        abort_unless(ServerResource::canCreate(), 403);
         $flow = $this->flow();
         if ($get('settings.connection_type') !== 'plex' || !isset($flow['servers'][$address], $flow['token'])) {
             Notification::make()->title('Choose a Plex connection from the list')->warning()->send();
@@ -123,10 +125,25 @@ final class ConnectPlexServer extends Action
         Notification::make()->title('Plex connection ready')->body('Save the server to finish setup.')->success()->send();
     }
 
+    private function authorizationContext(): ?string
+    {
+        $page = $this->getLivewire();
+        if ($page instanceof CreateServer && ServerResource::canCreate()) {
+            return 'create:' . auth()->id();
+        }
+        if ($page instanceof EditServer && ServerResource::canEdit($page->getRecord())) {
+            return 'edit:' . $page->getRecord()->getKey() . ':' . auth()->id();
+        }
+
+        return null;
+    }
+
     private function flow(): array
     {
+        $context = $this->authorizationContext();
+        abort_unless($context !== null, 403);
         $flow = session(self::SESSION);
-        if (!is_array($flow) || time() - $flow['at'] > 15 * 60) {
+        if (!is_array($flow) || ($flow['context'] ?? null) !== $context || time() - $flow['at'] > 15 * 60) {
             session()->forget(self::SESSION);
             Notification::make()->title('Plex sign-in expired')->body('Close this window and start again.')->warning()->send();
             throw new Halt();
