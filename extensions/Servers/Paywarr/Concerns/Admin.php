@@ -213,40 +213,62 @@ trait Admin
         return $plan;
     }
 
-    /** Recover one primary Plex grant after explicit review; never modify a remote share here. */
-    public function adminRecoverPlexAccess(Service $service, string $planId, array $libraries): string
+    /** Recover only a chosen, still-entitled Plex grant; never revoke a share on the old machine. */
+    public function adminRecoverPlexAccess(Service $service, string $planId, array $libraries, ?string $targetGrant = null): string
     {
         $properties = ExtensionHelper::getServiceProperties($service);
-        if ($service->status !== 'active' || !empty($properties[self::PROP_PAUSED]) || !empty($properties[self::PROP_TRIAL_ENDED])) {
+        if ($service->status !== 'active' || !empty($properties[self::PROP_PAUSED]) || (!empty($properties[self::PROP_TRIAL_ENDED]) && empty($properties[self::PROP_TRIAL_CONVERTED]))) {
             throw new DisplayException('Only active, unpaused subscriptions are eligible for replacement.');
         }
-        $serverId = (int) ($service->product->server_id ?? 0);
-        $plan = $this->adminPlexReplacement($serverId);
-        if (!$plan || !hash_equals((string) $plan['id'], $planId)) {
-            throw new DisplayException('The verified replacement changed. Reopen this action.');
-        }
         $settings = ExtensionHelper::settingsToArray($service->product->settings);
-        $approved = PlexReplacementPlan::approvedProduct((int) $service->product->id, $plan, self::idList($settings['library_ids'] ?? null));
-        if (!$approved) {
-            throw new DisplayException('Review the product libraries for this replacement first.');
+        $grants = $this->grantKeys($properties);
+        if ($targetGrant === null) {
+            $primary = array_values(array_filter($grants, fn ($grant) => !$this->isAdditionalGrant($grant)));
+            if (count($primary) !== 1 || !in_array($primary[0], ['', '1'], true)) {
+                throw new DisplayException('Select a specific grant for this subscription.');
+            }
+            $targetGrant = $primary[0];
         }
-        $selected = PlexReplacementPlan::reviewSelection($libraries, $plan['new']);
-        $grants = array_values(array_filter($this->grantKeys($properties), fn ($grant) => !$this->isAdditionalGrant($grant)));
-        if (count($grants) !== 1 || !in_array($grants[0], ['', '1'], true)) {
-            throw new DisplayException('Multiple seats or missing primary grant: review this subscription manually.');
+        if (!in_array($targetGrant, $grants, true)) {
+            throw new DisplayException('The selected grant no longer exists.');
         }
-        $client = $this->primaryClient();
-        if (!$client instanceof PlexAccessClient) {
-            throw new DisplayException('The server is no longer Plex.');
+        $additional = $this->isAdditionalGrant($targetGrant);
+        $serverId = $additional ? (int) $targetGrant - self::ADDITIONAL_SERVER_OFFSET : (int) ($service->product->server_id ?? 0);
+        if ($additional && !in_array($serverId, self::idList($settings['additional_server_ids'] ?? null), true)) {
+            throw new DisplayException('The product no longer includes this additional server.');
+        }
+        if (!$additional && !in_array($targetGrant, ['', '1'], true)) {
+            throw new DisplayException('Primary extra seats require manual review.');
+        }
+        if (self::seatOf($targetGrant) > $this->extraUsers($settings, $properties) + 1) {
+            throw new DisplayException('This extra seat is no longer included.');
         }
 
-        return $this->withGrant($grants[0], function () use ($service, $properties, $settings, $selected, $plan, $client) {
+        return $this->withGrant($targetGrant, function () use ($service, $properties, $settings, $libraries, $planId, $additional, $serverId) {
+            $connection = $this->grantConnection();
+            $plan = $connection->adminPlexReplacement($serverId);
+            if (!$plan || !hash_equals((string) $plan['id'], $planId)) {
+                throw new DisplayException('The verified replacement changed. Reopen this action.');
+            }
+            $productIds = $additional ? PlexReplacementPlan::additionalSelection($settings['additional_library_ids'] ?? [], $serverId) : self::idList($settings['library_ids'] ?? null);
+            $approved = PlexReplacementPlan::approvedProduct((int) $service->product->id, $plan, $productIds, $additional ? $serverId : 0);
+            if (!$approved) {
+                throw new DisplayException('Review the product libraries for this replacement first.');
+            }
+            $selected = $additional ? $approved : PlexReplacementPlan::reviewSelection($libraries, $plan['new']);
+            $client = $connection->primaryClient();
+            if (!$client instanceof PlexAccessClient) {
+                throw new DisplayException('The server is no longer Plex.');
+            }
             $view = $this->grantView($properties);
             $code = (string) ($view[self::PROP_INVITE_CODE] ?? '');
             if ($client->invitationMachine($code) === $plan['machine']) {
-                $current = $this->findInvitation($properties);
-                if (in_array($current['status'] ?? '', ['pending', 'used'], true)) {
-                    return 'A replacement invitation already exists; use the existing link or review its accepted share.';
+                // A fresh invitation may have been issued by the purchase job.
+                // Match the exact code, not just the numerical invitation ID.
+                foreach ($client->invitations() as $current) {
+                    if ($code !== '' && hash_equals($code, (string) $current['code']) && in_array($current['status'] ?? '', ['pending', 'used'], true)) {
+                        return 'A replacement invitation already exists; use the existing link or review its accepted share.';
+                    }
                 }
             }
             $known = array_column($this->parseUsers((string) ($view[self::PROP_USERS] ?? '')), 'username');
@@ -255,9 +277,12 @@ trait Admin
                 throw new DisplayException('A matching accepted Plex share already exists. Review and link it instead of creating another.');
             }
 
-            return DB::transaction(function () use ($service, $settings, $selected, $plan) {
-                $this->adminSetLibraries($service, $selected);
-                $this->setProperty($service, 'paywarr_plex_replacement_review', 'Plex replacement review', json_encode(['plan' => $plan['id'], 'libraries' => $selected], JSON_THROW_ON_ERROR));
+            return DB::transaction(function () use ($service, $settings, $selected, $plan, $additional) {
+                if (!$additional) {
+                    $this->adminSetLibraries($service, $selected);
+                    $this->setProperty($service, 'paywarr_plex_replacement_review', 'Plex replacement review', json_encode(['plan' => $plan['id'], 'libraries' => $selected], JSON_THROW_ON_ERROR));
+                }
+                // issueInvitation writes the new connection fingerprint for an additional grant.
                 // Old invitation and access remain untouched in the old machine's store.
                 $this->issueInvitation($service, $settings);
                 $this->forgetCustomerCaches($service);
@@ -265,6 +290,27 @@ trait Admin
                 return 'Replacement invitation created. Use the existing resend action to email it.';
             });
         });
+    }
+
+    /** Bulk recovery uses only reviewed defaults or explicitly reviewed customer overrides. */
+    public function adminRecoverPlexDefault(Service $service, string $planId): string
+    {
+        $properties = ExtensionHelper::getServiceProperties($service);
+        $settings = ExtensionHelper::settingsToArray($service->product->settings);
+        $override = self::idList($properties[self::PROP_LIBRARIES] ?? null);
+        $review = json_decode((string) ($properties['paywarr_plex_replacement_review'] ?? ''), true);
+        $plan = $this->adminPlexReplacement((int) ($service->product->server_id ?? 0));
+        if (!$plan || !hash_equals((string) $plan['id'], $planId)) {
+            throw new DisplayException('This subscription is not on the selected replacement.');
+        }
+        if ($override) {
+            sort($override);
+            if (($review['plan'] ?? null) !== $planId || ($review['libraries'] ?? null) !== $override) {
+                throw new DisplayException('Customer library override requires individual review.');
+            }
+        }
+
+        return $this->adminRecoverPlexAccess($service, $planId, $override ?: self::idList($settings['library_ids'] ?? null));
     }
 
     /**
