@@ -1,185 +1,119 @@
-name: Docker
+name: Public stable Docker
 
-# The public image ghcr.io/lolles1911/paywarr: Paymenter with Paywarr and
-# Paywarr Stats, both from this repository (docker/Dockerfile). Built on a
-# release and on a daily check for security refreshes. The release tag pins
-# its Paymenter version; daily candidate tests cannot upgrade stable.
-# Every image is scanned (Trivy) and not published with a critical,
-# fixable vulnerability.
+# The public 1.x epoch has its own registry. No legacy registry writes or
+# scheduled version selection. Only the checked release workflow calls this.
 on:
   workflow_call:
     inputs:
       version:
         type: string
         required: true
-  schedule:
-    - cron: '41 3 * * *'
-  workflow_dispatch:
-
 permissions:
   contents: read
   packages: write
-
 concurrency:
-  group: docker
+  group: public-stable-release
   cancel-in-progress: false
-
 jobs:
   image:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      IMAGE: ghcr.io/paywarr/paywarr
+      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
-
-      - name: What goes in
-        id: parts
-        env:
-          PAYWARR_VERSION: ${{ inputs.version }}
-          GH_TOKEN: ${{ github.token }}
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify release authorization
         run: |
           set -euo pipefail
-          newest() { git ls-remote --tags --sort=-v:refname "https://github.com/Lolles1911/$1" 'v*' | grep -v '\^{}' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1; }
-          paywarr="$PAYWARR_VERSION"
-          if [ -z "$paywarr" ]; then
-            paywarr="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)"
-          fi
-          # Paywarr Stats ships with Paywarr from 2.27.0: its version is in its own file.
-          # An older release still gets the newest Paywarr Stats release from its old repository.
-          stats_file="$(gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/extensions/Others/PaywarrStats/PaywarrStats.php?ref=$paywarr" 2>/dev/null || true)"
-          stats="$(sed -n "s/^ *version: '\([0-9.]*\)',$/v\1/p" <<<"$stats_file" | head -1)"
-          bundled=true
-          if [ -z "$stats" ]; then stats="$(newest Paywarr-stats)"; bundled=false; fi
-          # Stable uses the release's exact pin, not a global newest-tested version.
-          [[ "$paywarr" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/docker/Dockerfile?ref=$paywarr" > release.Dockerfile
-          paymenter="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' release.Dockerfile)"
-          # A new upstream needs evidence committed in this release, not develop.
-          if [[ "$paymenter" != v1.5.9 ]]; then
-            gh api -H 'Accept: application/vnd.github.raw' "repos/$GITHUB_REPOSITORY/contents/paymenter-candidate.json?ref=$paywarr" > release-candidate.json
-          fi
-          base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json release-candidate.json stable)"
-          if [[ "$paymenter" != v1.5.9 ]]; then
-            grep -Fxq 'FROM ${PAYMENTER_BASE}' release.Dockerfile || { echo 'Release does not support immutable upstream reference.' >&2; exit 1; }
-          fi
-          for v in "$paywarr" "$stats" "$paymenter"; do
-            [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $v" >&2; exit 1; }
-          done
-          # The public image starts with 1.44.0; older releases have another docker/ folder.
-          if [ "$(printf '%s\n' v1.44.0 "$paywarr" | sort -V | head -1)" != v1.44.0 ]; then
-            echo "Paywarr $paywarr is older than v1.44.0: no image for it." >> "$GITHUB_STEP_SUMMARY"
-            echo "key=too-old" >> "$GITHUB_OUTPUT"; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
-          fi
-          week="$(date -u +%G-W%V)"
-          { echo "paywarr=$paywarr"; echo "stats=$stats"; echo "paymenter=$paymenter"; echo "base=$base"; echo "week=$week"; echo "bundled=$bundled"; echo "key=image-$paywarr-$stats-$paymenter-$week"; echo "skip=false"; } >> "$GITHUB_OUTPUT"
-          echo "Paywarr $paywarr · Paywarr Stats $stats · Paymenter $paymenter" >> "$GITHUB_STEP_SUMMARY"
-
-      # Once a day: only when one of them changed since the last image.
-      - name: Built already?
-        id: built
-        if: github.event_name == 'schedule' && steps.parts.outputs.skip == 'false'
-        uses: actions/cache/restore@v4
-        with:
-          path: built.txt
-          key: ${{ steps.parts.outputs.key }}
-          lookup-only: true
-
-      - name: The release
-        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          git clone -q --depth 1 --branch "${{ steps.parts.outputs.paywarr }}" https://github.com/Lolles1911/Paywarr src
-          test -f src/docker/Dockerfile || { echo "This release has no docker/ folder." >&2; exit 1; }
-          if [ "${{ steps.parts.outputs.bundled }}" != true ]; then
-            git clone -q --depth 1 --branch "${{ steps.parts.outputs.stats }}" https://github.com/Lolles1911/Paywarr-stats src/build/stats
-          fi
-
-      - uses: docker/setup-buildx-action@v3
-        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
-
-      - uses: docker/build-push-action@v6
-        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
-        with:
-          context: src
-          file: src/docker/Dockerfile
-          platforms: linux/amd64
-          load: true
-          build-args: |
-            PAYMENTER_VERSION=${{ steps.parts.outputs.paymenter }}
-            PAYMENTER_BASE=${{ steps.parts.outputs.base }}
-            PAYWARR_VERSION=${{ steps.parts.outputs.paywarr }}
-            STATS_VERSION=${{ steps.parts.outputs.stats }}
-            SECURITY_REFRESH=${{ steps.parts.outputs.week }}
-          tags: paywarr:release-candidate
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
-
-      # Known vulnerabilities with a fix: critical ones stop the image, high ones are listed.
-      - name: Scan the image
-        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
-        run: |
-          set -euo pipefail
-          trivy() { docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v "$RUNNER_TEMP/trivy:/root/.cache" aquasec/trivy:0.58.1 image --quiet --scanners vuln --ignore-unfixed "$@" paywarr:release-candidate; }
-          { echo "### Known vulnerabilities with a fix (high and critical)"; echo '```'; trivy --severity HIGH,CRITICAL --format table; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          if ! trivy --severity CRITICAL --exit-code 1 --format table; then
-            echo "A critical vulnerability with a fix is in the image (above). Alpine packages are upgraded at build;" >&2
-            echo "for a PHP package, add it to docker/php-security-updates.txt." >&2
-            exit 1
-          fi
-
+          tip="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          source_version="$(grep -oP "version: '\\K[^']+" extensions/Servers/Paywarr/Paywarr.php)"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(bash tools/public-stable-policy.sh tag "$GITHUB_EVENT_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REF" "$GITHUB_SHA" "$tip" "$source_version")" = "$VERSION"
       - uses: actions/setup-node@v4
-        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
         with:
           node-version: '22'
-
-      - name: Verify a fresh installation and upgrade from the live image
-        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
+      - name: Build and verify exact candidate
         run: |
+          set -euo pipefail
+          paymenter="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
+          base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json paymenter-candidate.json stable)"
+          docker buildx build --builder default --load --platform linux/amd64 \
+            --file docker/Dockerfile --tag paywarr:stable-candidate \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --build-arg "PAYWARR_VERSION=$VERSION" --build-arg "PAYMENTER_BASE=$base" .
           npm install --no-save --no-package-lock playwright@1.49.1
-          npx playwright install --with-deps chromium
-          bash src/docker/smoke-test.sh paywarr:release-candidate
-          # Sign-in and session regression tests (2.11.1+), on SQLite and MariaDB.
-          if [ -f src/docker/auth-test.sh ]; then
-            bash src/docker/auth-test.sh paywarr:release-candidate sqlite
-            bash src/docker/auth-test.sh paywarr:release-candidate mariadb
-          fi
+          bash tools/ci-install-chromium.sh npx playwright
+          bash docker/smoke-test.sh paywarr:stable-candidate
+          bash docker/auth-test.sh paywarr:stable-candidate sqlite
+          bash docker/auth-test.sh paywarr:stable-candidate mariadb
           source tools/ci-pull-image.sh
-          ci_pull_image ghcr.io/lolles1911/paywarr:latest
-          baseline="$(docker image inspect ghcr.io/lolles1911/paywarr:latest --format '{{index .RepoDigests 0}}')"
+          ci_pull_image ghcr.io/lolles1911/paywarr:v2.28.0
+          baseline="$(docker image inspect ghcr.io/lolles1911/paywarr:v2.28.0 --format '{{index .RepoDigests 0}}')"
           test -n "$baseline"
-          ci_pull_image mariadb:11.4
-          bash docker/upgrade-test.sh "$baseline" paywarr:release-candidate sqlite
-          bash docker/upgrade-test.sh "$baseline" paywarr:release-candidate mariadb
-
-      - uses: docker/login-action@v3
-        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
+          bash docker/upgrade-test.sh "$baseline" paywarr:stable-candidate sqlite
+          bash docker/upgrade-test.sh "$baseline" paywarr:stable-candidate mariadb
+          ci_pull_image aquasec/trivy:0.58.1
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 paywarr:stable-candidate
+          test "$(docker image inspect paywarr:stable-candidate --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
+          test "$(docker image inspect paywarr:stable-candidate --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+      - name: Registry login
+        uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Publish the verified image
-        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
-        env:
-          VERSION: ${{ steps.parts.outputs.paywarr }}
+      - name: Publish immutable stable release and matching public aliases
         run: |
           set -euo pipefail
-          image=ghcr.io/lolles1911/paywarr
-          current="$(docker image inspect "$image:latest" --format '{{ index .Config.Labels "org.opencontainers.image.version" }}')"
-          [[ "$current" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          docker tag paywarr:release-candidate "$image:$VERSION"
-          docker push "$image:$VERSION"
-          if [ "$(printf '%s\n' "$current" "$VERSION" | sort -V | tail -1)" = "$VERSION" ]; then
-            docker tag paywarr:release-candidate "$image:latest"
-            docker push "$image:latest"
+          tip="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          test "$tip" = "$GITHUB_SHA"
+          # Fail closed on network/auth errors. Only explicit absence means no tag.
+          exists() {
+            local out
+            if out="$(docker manifest inspect "$1" 2>&1)"; then
+              echo present
+            elif grep -Eiq 'manifest unknown|name unknown|no such manifest' <<<"$out"; then
+              echo absent
+            else
+              printf '%s\n' "$out" >&2
+              return 1
+            fi
+          }
+          ref="$IMAGE:$VERSION"
+          test "$(exists "$ref")" = absent
+          stable_state="$(exists "$IMAGE:stable")"
+          latest_state="$(exists "$IMAGE:latest")"
+          test "$stable_state" = "$latest_state"
+          current=absent
+          if [[ "$stable_state" = present ]]; then
+            docker pull "$IMAGE:stable"
+            docker pull "$IMAGE:latest"
+            test "$(docker image inspect "$IMAGE:stable" --format '{{.Id}}')" = "$(docker image inspect "$IMAGE:latest" --format '{{.Id}}')"
+            current="$(docker image inspect "$IMAGE:stable" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')"
           fi
-
-      - name: Remember what was built
-        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
-        run: echo "${{ steps.parts.outputs.key }}" > built.txt
-
-      - uses: actions/cache/save@v4
-        if: steps.parts.outputs.skip == 'false' && steps.built.outputs.cache-hit != 'true'
-        with:
-          path: built.txt
-          key: ${{ steps.parts.outputs.key }}
+          bash tools/public-stable-policy.sh advance "$VERSION" "$current"
+          docker tag paywarr:stable-candidate "$ref"
+          pushlog="$(docker push "$ref")"
+          printf '%s\n' "$pushlog"
+          digest="$(sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' <<<"$pushlog" | tail -1)"
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          anon="$(mktemp -d)"
+          trap 'rm -rf "$anon"' EXIT
+          local_id="$(docker image inspect paywarr:stable-candidate --format '{{.Id}}')"
+          DOCKER_CONFIG="$anon" docker pull "$IMAGE@$digest"
+          test "$(docker image inspect "$IMAGE@$digest" --format '{{.Id}}')" = "$local_id"
+          tip="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          test "$tip" = "$GITHUB_SHA"
+          for alias in stable latest; do
+            docker tag paywarr:stable-candidate "$IMAGE:$alias"
+            log="$(docker push "$IMAGE:$alias")"
+            printf '%s\n' "$log"
+            grep -Fq "digest: $digest" <<<"$log"
+            DOCKER_CONFIG="$anon" docker pull "$IMAGE:$alias"
+            test "$(docker image inspect "$IMAGE:$alias" --format '{{.Id}}')" = "$local_id"
+          done
+          printf '%s\n' "Verified public AMD64 image: $IMAGE@$digest" "Version: $VERSION" >> "$GITHUB_STEP_SUMMARY"
