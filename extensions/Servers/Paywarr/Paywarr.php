@@ -1388,6 +1388,25 @@ class Wizarr extends Server
      | Lifecycle hooks called by Paymenter
      * ----------------------------------------------------------------- */
 
+    /** Paymenter can queue an access change before a later cancellation. */
+    private function checkAccessJob(Service $service): void
+    {
+        if ($service->status === 'cancelled') {
+            // Throw so the caller cannot send an activation email for a skipped job.
+            throw new DisplayException('Cannot grant access to a cancelled subscription.');
+        }
+    }
+
+    /** Cache downtime must not prevent a suspension or recovery. */
+    private function invalidateAccessLinks(Service $service): void
+    {
+        try {
+            $this->forgetCustomerCaches($service);
+        } catch (Throwable) {
+            Log::warning('Paywarr: could not invalidate access links for service ' . $service->id . '.');
+        }
+    }
+
     /**
      * Called once the first invoice is paid. The returned array is handed to
      * the "Service activated" mail, so the product's e-mail template can use
@@ -1395,6 +1414,7 @@ class Wizarr extends Server
      */
     public function createServer(Service $service, $settings, $properties)
     {
+        $this->checkAccessJob($service);
         $this->forgetCustomerCaches($service);
         if ($this->isTopUp($settings)) {
             $n = $this->applyTopUp($service, $settings);
@@ -1469,6 +1489,7 @@ class Wizarr extends Server
      */
     public function suspendServer(Service $service, $settings, $properties)
     {
+        $this->invalidateAccessLinks($service);
         if ($this->isGift($settings)) {
             $this->setGiftActive($service, false);
 
@@ -1540,6 +1561,8 @@ class Wizarr extends Server
      */
     public function unsuspendServer(Service $service, $settings, $properties)
     {
+        $this->checkAccessJob($service);
+        $this->invalidateAccessLinks($service);
         if ($this->isGift($settings)) {
             $this->setGiftActive($service, true);
 
@@ -1647,6 +1670,7 @@ class Wizarr extends Server
      */
     public function upgradeServer(Service $service, $settings, $properties)
     {
+        $this->checkAccessJob($service);
         $this->forgetCustomerCaches($service);
         if ($this->isGift($settings)) {
             return true;
