@@ -28,11 +28,15 @@ subscription ends.
 
 ## Release channels
 
+Paywarr starts its official public version series at **1.0.0**, with **1.0.0-beta.1** planned first. Earlier internal versions are preserved in the [legacy changelog](docs/legacy-changelog.md). The version reset does not downgrade the database or functionality.
+
+
 | Channel | Docker image | Status |
 |---|---|---|
-| Stable | `ghcr.io/lolles1911/paywarr:latest` | Existing published stable release; no automatic migration to the new registry |
-| Dev | `ghcr.io/paywarr/paywarr:dev` | AMD64, development/testing only; automatically built after green CI |
-| Beta | `ghcr.io/paywarr/paywarr:beta` | Planned opt-in prerelease; do not install until a beta release is announced |
+| Legacy stable | `ghcr.io/lolles1911/paywarr:latest` | Previous internal release; kept for migration and recovery |
+| Public Stable | `ghcr.io/paywarr/paywarr:latest` (also `:stable`) | Planned from 1.0.0; do not install until release is announced |
+| Dev | `ghcr.io/paywarr/paywarr:dev` | AMD64, development/testing only; automatically built after green CI; 1.0.0-dev.<revision> after the reset |
+| Beta | `ghcr.io/paywarr/paywarr:beta` | Planned 1.0.0-beta.1 opt-in prerelease; do not install until a beta release is announced |
 
 Use a separate container, database, appdata and test accounts for Dev/Beta. Never share stable data with a test channel. The current development baseline is Paymenter 1.5.9; passing smoke checks on a newer upstream version does not constitute release approval. See [release readiness and known limitations](docs/release-readiness.md).
 
@@ -138,6 +142,9 @@ The pictures are a demo shop with made-up customers.
 | [CHANGELOG](CHANGELOG.md) | What changed in each version |
 
 ## Updating
+
+The move from legacy 2.28.0 to public 1.0.0 is a **manual registry migration**, not an automatic semantic-version update. Do not change repositories or downgrade a database before the new stable image and upgrade path are verified. See [version reset and recovery](docs/public-version-reset.md).
+
 
 Check **Paywarr → Updates** in admin or the [GitHub releases](https://github.com/paywarr/Paywarr/releases).
 On Unraid, use **Docker → Check for Updates → Apply Update**. With Compose,
