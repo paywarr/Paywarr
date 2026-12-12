@@ -104,24 +104,24 @@ final class PlexReplacementPlan
         return ($plan['host'] ?? null) === self::host($host) && ($plan['machine'] ?? null) === $machine ? $plan : [];
     }
 
-    public static function productReview(int $productId): array
+    public static function productReview(int $productId, int $serverId = 0): array
     {
-        $value = Wizarr::storeGet('plex-replacement-product:' . $productId, []);
+        $value = Wizarr::storeGet(self::productKey($productId, $serverId), []);
 
         return is_array($value) ? $value : [];
     }
 
-    public static function rememberProduct(int $productId, string $planId, array $before, array $after): void
+    public static function rememberProduct(int $productId, string $planId, array $before, array $after, int $serverId = 0): void
     {
-        Wizarr::storePut('plex-replacement-product:' . $productId, [
+        Wizarr::storePut(self::productKey($productId, $serverId), [
             'plan' => $planId, 'before' => $before, 'after' => $after, 'at' => time(),
         ]);
     }
 
     /** Approval belongs to this exact plan and unchanged explicit selection. */
-    public static function approvedProduct(int $productId, array $plan, array $current): array
+    public static function approvedProduct(int $productId, array $plan, array $current, int $serverId = 0): array
     {
-        $review = self::productReview($productId);
+        $review = self::productReview($productId, $serverId);
         if (empty($plan['id']) || ($review['plan'] ?? null) !== $plan['id']) {
             return [];
         }
@@ -132,6 +132,44 @@ final class PlexReplacementPlan
         }
 
         return $ids === ($review['after'] ?? []) ? $ids : [];
+    }
+
+    private static function productKey(int $productId, int $serverId): string
+    {
+        return 'plex-replacement-product:' . $productId . ($serverId > 0 ? ':' . $serverId : '');
+    }
+
+    private static function additionalValues(mixed $raw): array
+    {
+        if (is_string($raw)) {
+            $raw = json_decode($raw, true) ?? preg_split('/[\s,;]+/', $raw);
+        }
+
+        return array_values(array_filter(is_array($raw) ? $raw : [], fn ($value) => is_string($value) && preg_match('/^\d+:\d+$/', $value)));
+    }
+
+    public static function additionalSelection(mixed $raw, int $serverId): array
+    {
+        $prefix = $serverId . ':';
+        $ids = [];
+        foreach (self::additionalValues($raw) as $value) {
+            if (str_starts_with($value, $prefix)) {
+                $ids[] = (int) substr($value, strlen($prefix));
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    public static function replaceAdditionalSelection(mixed $raw, int $serverId, array $ids): array
+    {
+        $prefix = $serverId . ':';
+        $values = array_values(array_filter(self::additionalValues($raw), fn ($value) => !str_starts_with($value, $prefix)));
+        foreach ($ids as $id) {
+            $values[] = $prefix . $id;
+        }
+
+        return $values;
     }
 
     private static function host(string $host): string
