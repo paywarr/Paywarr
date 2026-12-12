@@ -560,21 +560,31 @@ html.dark .fi-sidebar-item.fi-active .fi-sidebar-item-label{color:#c5dcff!import
 }
 
 
-/* Server list: keep native table controls, but align compact mobile records. */
+/* Server list: keep native controls, with a single header and aligned mobile records. */
 @media(max-width:700px){
-  .fi-ta-table:has(.wa-server-row) thead{display:block;width:100%}
-  .fi-ta-table:has(.wa-server-row) thead tr{gap:.35rem;align-items:center}
-  .fi-ta-table:has(.wa-server-row) th{padding:.35rem .5rem}
-  .fi-ta-ctn:has(.wa-server-row) .fi-ta-header-toolbar{flex-wrap:wrap;gap:.5rem}
-  .fi-ta-ctn:has(.wa-server-row) .fi-ta-search-field{width:100%;max-width:none;min-width:0}
-  .fi-ta-row.wa-server-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;gap:.35rem .6rem;padding:.7rem;align-items:center}
-  .wa-server-row .fi-ta-cell{width:auto;max-width:100%;min-width:0;padding:0!important}
-  .wa-server-row .fi-ta-cell:has(input[type=checkbox]){grid-column:1;grid-row:1}
-  .wa-server-row .fi-ta-cell-name{grid-column:2;grid-row:1;overflow-wrap:anywhere}
-  .wa-server-row .fi-ta-cell-setup{grid-column:2/4;grid-row:2;justify-self:start}
-  .wa-server-row .fi-ta-cell:last-child{grid-column:3;grid-row:1;margin-inline-start:0;justify-self:end}
+  .fi-ta-table:has(.wa-server-row),.fi-ta-table:has(.wa-server-row) tbody,.fi-ta-table:has(.wa-server-row) thead{display:block;width:100%;min-width:0}
+  .fi-ta-table:has(.wa-server-row) thead tr{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;padding:.35rem .7rem}
+  .fi-ta-table:has(.wa-server-row) thead th{padding:.35rem 0;background:transparent!important;min-width:0;width:auto}
+  .fi-ta-table:has(.wa-server-row) thead th:first-child:has(input[type=checkbox]){flex:0 0 auto;margin-inline-end:.15rem}
+  .fi-ta-table:has(.wa-server-row) thead th:last-child:empty{display:none}
+  .fi-ta-table:has(.wa-server-row) thead th button{white-space:nowrap;display:inline-flex;align-items:center}
+  .fi-ta-ctn:has(.wa-server-row) .fi-ta-header-toolbar{flex-wrap:wrap;gap:.5rem;justify-content:stretch;min-width:0}
+  .fi-ta-ctn:has(.wa-server-row) .fi-ta-header-toolbar>div:has(> .fi-ta-search-field){flex:1 1 100%;width:100%;max-width:100%;min-width:0;padding-inline-end:0;box-sizing:border-box}
+  .fi-ta-ctn:has(.wa-server-row) .fi-ta-search-field{flex:1 1 auto;width:100%;max-width:none;min-width:0}
+  .fi-ta-ctn:has(.wa-server-row) .fi-ta-search-field .fi-input-wrp{width:100%;min-width:0;box-sizing:border-box}
+  .fi-ta-row.wa-server-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-rows:auto auto;gap:.35rem .6rem;padding:.7rem;align-items:center;min-width:0}
+  .wa-server-row>.fi-ta-cell{width:auto;max-width:100%;min-width:0;padding:0!important;margin:0}
+  .wa-server-row>.fi-ta-cell:has(input[type=checkbox]){grid-column:1;grid-row:1}
+  .wa-server-row>.fi-ta-cell-name{grid-column:2;grid-row:1;overflow-wrap:anywhere;max-width:100%}
+  .wa-server-row>.fi-ta-cell-setup{grid-column:2/4;grid-row:2;justify-self:start;margin-inline-start:0}
+  .wa-server-row>.fi-ta-cell:last-child:not(.fi-ta-cell-name,.fi-ta-cell-setup):not(:has(input[type=checkbox])){grid-column:3;grid-row:1;margin-inline-start:0;justify-self:end}
+  .wa-server-row:not(:has(> .fi-ta-cell input[type=checkbox]))>.fi-ta-cell-name{grid-column:1/3}
+  .wa-server-row:not(:has(> .fi-ta-cell input[type=checkbox]))>.fi-ta-cell-setup{grid-column:1/4}
   .wa-server-row .fi-ta-text{padding:0!important;min-width:0}
-  .wa-server-row .fi-ta-cell:last-child :is(a,button){min-height:44px;display:inline-flex;align-items:center}
+  .wa-server-row .fi-ta-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:nowrap;gap:.35rem;width:max-content;max-width:100%}
+  .wa-server-row>.fi-ta-cell:last-child:not(.fi-ta-cell-name,.fi-ta-cell-setup) :is(a,button){min-height:44px;min-width:44px;max-width:none;width:max-content;display:inline-flex;align-items:center;justify-content:center;flex-wrap:nowrap;gap:.35rem;white-space:nowrap;line-height:1.25}
+  .wa-server-row .fi-ta-actions :is(svg,.fi-icon){flex:none;align-self:center}
+  .wa-server-row .fi-ta-actions .fi-link-label{white-space:nowrap}
 }
 
 /* Reserve room for filter badges even when the search placeholder is long. */
