@@ -56,6 +56,16 @@ jobs:
           test -n "$baseline"
           bash docker/upgrade-test.sh "$baseline" paywarr:stable-candidate sqlite
           bash docker/upgrade-test.sh "$baseline" paywarr:stable-candidate mariadb
+          # Future public patches must also upgrade and restore the current public stable.
+          if [[ "$VERSION" != 1.0.0 ]]; then
+            ci_pull_image "$IMAGE:stable"
+            previous="$(docker image inspect "$IMAGE:stable" --format '{{index .RepoDigests 0}}')"
+            previous_version="$(docker image inspect "$IMAGE:stable" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')"
+            test -n "$previous"
+            bash tools/public-stable-policy.sh advance "$VERSION" "$previous_version"
+            bash docker/upgrade-test.sh "$previous" paywarr:stable-candidate sqlite
+            bash docker/upgrade-test.sh "$previous" paywarr:stable-candidate mariadb
+          fi
           ci_pull_image aquasec/trivy:0.58.1
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 paywarr:stable-candidate
           test "$(docker image inspect paywarr:stable-candidate --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
