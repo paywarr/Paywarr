@@ -65,10 +65,15 @@ class PaywarrStatus extends Page implements HasTable
             Action::make('refresh')->label('Check again')->icon('ri-refresh-line')->action(function () {
                 PaywarrInventory::forget();
                 $this->resetTable();
-                $down = array_filter(PaywarrInventory::get(), fn ($b) => !$b['ok']);
+                $inventory = PaywarrInventory::get();
+                if (!$inventory) {
+                    Notification::make()->title('No media servers configured')->warning()->send();
+                    return;
+                }
+                $down = array_filter($inventory, fn ($b) => !$b['ok'] || !$b['servers'] || array_filter($b['servers'], fn ($server) => !$server['verified']));
                 $down
-                    ? Notification::make()->title(count($down) . ' not answering')->body(implode("\n", array_map(fn ($b) => PaywarrInventory::label($b) . ': ' . $b['error'], $down)))->danger()->send()
-                    : Notification::make()->title('Everything answers')->success()->send();
+                    ? Notification::make()->title(count($down) . ' connection(s) need attention')->body(implode("\n", array_map(fn ($b) => PaywarrInventory::label($b) . ': ' . $b['error'], $down)))->danger()->send()
+                    : Notification::make()->title('All configured media servers verified')->success()->send();
             }),
         ];
     }
@@ -83,10 +88,11 @@ class PaywarrStatus extends Page implements HasTable
                 TextColumn::make('name')->label('Media server')->description(fn (array $record) => $record['url'])->placeholder('—'),
                 TextColumn::make('type')->badge()->color('gray')->formatStateUsing(fn (?string $state) => ucfirst((string) $state))->placeholder('—'),
                 TextColumn::make('state')->label('Status')->badge()
-                    ->color(fn (string $state) => match ($state) { 'Online' => 'success', 'Not verified' => 'warning', default => 'danger' }),
+                    ->color(fn (string $state) => match ($state) { 'Online' => 'success', 'Not verified', 'No media server reported' => 'warning', default => 'danger' }),
                 TextColumn::make('users')->label('Users')->placeholder('—'),
                 TextColumn::make('libraries')->label('Libraries')->placeholder('—'),
-                TextColumn::make('ms')->label('Answer')->formatStateUsing(fn ($state) => $state === null ? '' : $state . ' ms')->placeholder('—'),
+                TextColumn::make('checked_at')->label('Last checked')->formatStateUsing(fn ($state) => $state === null ? '' : date('Y-m-d H:i:s', (int) $state))->placeholder('—'),
+                TextColumn::make('ms')->label('Inventory check')->formatStateUsing(fn ($state) => $state === null ? '' : $state . ' ms')->placeholder('—'),
             ])
             ->recordActions([
                 Action::make('testConnection')->label('Test connection')->icon('ri-pulse-line')
@@ -114,10 +120,14 @@ class PaywarrStatus extends Page implements HasTable
     {
         $rows = [];
         foreach (PaywarrInventory::get() as $backend) {
-            $common = ['backend' => PaywarrInventory::label($backend), 'paymenter' => 'Paymenter: ' . implode(', ', $backend['paymenter']), 'ms' => $backend['ms'], 'server_id' => $backend['server_id']];
+            $common = ['backend' => PaywarrInventory::label($backend), 'paymenter' => 'Paymenter: ' . implode(', ', $backend['paymenter']), 'ms' => $backend['ms'], 'server_id' => $backend['server_id'], 'checked_at' => $backend['checked_at'] ?? null];
             if (!$backend['ok']) {
                 $rows[$backend['key']] = $common + ['name' => null, 'type' => $backend['kind'], 'url' => '', 'state' => 'Not answering: ' . mb_strimwidth($backend['error'], 0, 80, '…'), 'users' => null, 'libraries' => null];
 
+                continue;
+            }
+            if (!$backend['servers']) {
+                $rows[$backend['key']] = $common + ['name' => null, 'type' => $backend['kind'], 'url' => '', 'state' => 'No media server reported', 'users' => null, 'libraries' => null];
                 continue;
             }
             foreach ($backend['servers'] as $server) {
