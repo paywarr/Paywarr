@@ -649,6 +649,175 @@ test('own Plex: Paywarr invites, revokes and reopens only the subscription share
     same([501, 502, 503], $shareIds(), 'only Paywarr access is removed');
     same([], array_filter(state()['requests'], fn ($r) => str_starts_with($r['path'], '/api/')), 'no Wizarr requests');
 });
+test('own Plex: a replaced server never revokes or reports an old machine share', function () {
+    \App\Models\Property::$rows = [];
+    $config = ['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];
+    $ext = ext($config);
+    $service = service();
+    $settings = ownSettings(['library_ids' => ['202']]);
+    $issued = $ext->createServer($service, $settings, []);
+    $code = basename($issued['invite_url']);
+    $target = $ext->joinTarget($service->user_id, $code, [$service]);
+    $ext->joinSubmit($target + ['code' => $code], 'viewer@example.com', '', '');
+    $server = (object) ['id' => 7, 'name' => 'Plex', 'settings' => $config];
+    $old = array_column($ext->adminInventory([$server], [])[0]['users'], null, 'email')['viewer@example.com'];
+    stub('/_test/set', ['plex' => ['machine' => 'replacement-machine']]);
+    $replacement = ext($config);
+    $users = array_column($replacement->adminInventory([$server], [])[0]['users'], null, 'email');
+    ok(!isset($users['viewer@example.com']), 'old machine access not presented as current');
+    $before = array_column(state()['plex']['shares'], 'id');
+    $blocked = false;
+    try {
+        $replacement->adminUserAction((int) $old['id'], 'delete');
+    } catch (\Throwable) {
+        $blocked = true;
+    }
+    ok($blocked, 'stale access action refused');
+    same($before, array_column(state()['plex']['shares'], 'id'), 'old shares untouched');
+});
+
+test('Plex replacement library mapping never guesses from reused IDs or duplicate names', function () {
+    $old = [['id' => 1, 'name' => 'Movies'], ['id' => 2, 'name' => 'TV'], ['id' => 3, 'name' => 'Kids']];
+    $new = [['id' => 8, 'name' => ' movies '], ['id' => 1, 'name' => 'Unrelated'], ['id' => 9, 'name' => 'TV'], ['id' => 10, 'name' => 'TV']];
+    $plan = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::libraries($old, $new);
+    same([1 => 8], $plan['matched'], 'unique name maps to new ID');
+    same([2 => 'ambiguous', 3 => 'missing'], $plan['review'], 'no guesses for duplicate or missing names');
+    same([], \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::libraries([], $new)['matched'], 'no old inventory means no automatic matches');
+});
+
+test('Plex replacement: staged plans are bound to the target machine and product approval', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $host = $GLOBALS['STUB'];
+    $ext = ext(['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $host]);
+    $new = [['id' => 101, 'name' => 'Movies'], ['id' => 202, 'name' => 'Shows']];
+    $P::stage(7, 'http://old.example.test', $host, 'machine-1', $new);
+    $plan = $ext->adminPlexReplacement(7);
+    same('machine-1', $plan['machine'], 'verified plan');
+    same([], $ext->adminPlexReplacement(8), 'another record is not a replacement');
+    $P::rememberProduct(42, $plan['id'], [9], [202]);
+    same([202], $P::approvedProduct(42, $plan, [202]), 'exact reviewed selection');
+    same([], $P::approvedProduct(42, $plan, [101]), 'later edit requires renewed review');
+    same([], $P::approvedProduct(43, $plan, [202]), 'other product not approved');
+    stub('/_test/set', ['plex' => ['machine' => 'replacement-machine']]);
+    $changed = ext(['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $host]);
+    same([], $changed->adminPlexReplacement(7), 'different machine cannot reuse plan');
+});
+
+test('Plex replacement: additional library selections and approval are isolated by server', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $raw = ['21:101', '22:101', '22:202'];
+    same([101], $P::additionalSelection($raw, 21), 'only chosen server');
+    same(['22:101', '22:202', '21:202'], $P::replaceAdditionalSelection($raw, 21, [202]), 'other server unchanged');
+    $plan = ['id' => 'replacement', 'new' => [['id' => 101, 'name' => 'Movies'], ['id' => 202, 'name' => 'TV']]];
+    $P::rememberProduct(42, 'replacement', [101], [202], 21);
+    same([202], $P::approvedProduct(42, $plan, [202], 21), 'additional server approved');
+    same([], $P::approvedProduct(42, $plan, [202], 22), 'other server not approved');
+    same([], $P::approvedProduct(42, $plan, [202]), 'primary server not approved');
+});
+
+test('Plex replacement: recovering an additional grant keeps the primary invitation and retries safely', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $base = $GLOBALS['STUB'];
+    $siloConfig = ['connection_type' => 'silo', 'host' => $base . '/silo', 'api_key' => 'sa_full', 'public_url' => 'https://silo.example.com'];
+    $plexConfig = ['connection_type' => 'plex', 'host' => $base . '/', 'api_key' => 'plex-token', 'public_url' => 'https://app.plex.tv'];
+    $silo = (object) ['id' => 20, 'name' => 'Silo', 'settings' => $siloConfig, 'extension' => 'Wizarr'];
+    $plex = (object) ['id' => 21, 'name' => 'Plex', 'settings' => $plexConfig, 'extension' => 'Wizarr'];
+    TestWizarr::$additionalServers = [$silo, $plex];
+    $settings = siloSettings(['additional_server_ids' => ['21'], 'additional_library_ids' => ['21:202']]);
+    $service = wizarrService(1, $siloConfig);
+    $service->product = (object) ['id' => 42, 'server_id' => 20, 'server' => $silo, 'settings' => $settings];
+    $ext = ext($siloConfig);
+    $ext->createServer($service, $settings, []);
+    $grant = '1000000021';
+    $before = props($service);
+    $oldCode = $before['wizarr_invite_code:' . $grant];
+    $oldPrimary = $before['wizarr_invite_code:1'];
+    stub('/_test/set', ['plex' => ['machine' => 'replacement-machine']]);
+    $new = [['id' => 101, 'name' => 'Movies'], ['id' => 202, 'name' => 'Shows']];
+    $P::stage(21, $base, $base, 'replacement-machine', $new);
+    $plan = $P::staged(21);
+    $P::rememberProduct(42, $plan['id'], [202], [202], 21);
+    $ext = ext($siloConfig);
+    $shares = array_column(state()['plex']['shares'], 'id');
+    $ext->adminRecoverPlexAccess($service, $plan['id'], [], $grant);
+    $after = props($service);
+    ok($after['wizarr_invite_code:' . $grant] !== $oldCode, 'replacement link created');
+    same($oldPrimary, $after['wizarr_invite_code:1'], 'primary link unchanged');
+    same('Invitation created', $ext->adminPlexRecoveryStatus($service, $grant, $plan['id']), 'local status recorded');
+    $ext->adminRecoverPlexAccess($service, $plan['id'], [], $grant);
+    same($after['wizarr_invite_code:' . $grant], props($service)['wizarr_invite_code:' . $grant], 'retry reuses link');
+    same($shares, array_column(state()['plex']['shares'], 'id'), 'old remote shares untouched');
+    $service->status = 'suspended';
+    $blocked = false;
+    try {
+        $ext->adminRecoverPlexAccess($service, $plan['id'], [], $grant);
+    } catch (DisplayException) {
+        $blocked = true;
+    }
+    ok($blocked, 'suspended subscription refused');
+});
+
+test('Plex replacement: bulk defaults require product approval and do not silently map customer overrides', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $base = $GLOBALS['STUB'];
+    $config = ['connection_type' => 'plex', 'host' => $base, 'api_key' => 'plex-token', 'public_url' => 'https://app.plex.tv'];
+    $settings = ownSettings(['library_ids' => ['202']]);
+    $service = wizarrService(1, $config);
+    $service->product = (object) ['id' => 42, 'server_id' => 7, 'server' => (object) ['id' => 7, 'extension' => 'Wizarr', 'settings' => $config], 'settings' => $settings];
+    $ext = ext($config);
+    $ext->createServer($service, $settings, []);
+    $old = grantProp($service, 'wizarr_invite_code');
+    stub('/_test/set', ['plex' => ['machine' => 'replacement-machine']]);
+    $P::stage(7, $base, $base, 'replacement-machine', [['id' => 101, 'name' => 'Movies'], ['id' => 202, 'name' => 'Shows']]);
+    $plan = $P::staged(7);
+    $ext = ext($config);
+    same(null, $ext->joinTarget($service->user_id, $old, [$service]), 'old invitation cannot open on the replacement');
+    foreach ([false, true] as $approved) {
+        if ($approved) {
+            $P::rememberProduct(42, $plan['id'], [202], [202]);
+            $ext->adminSetLibraries($service, [101]);
+        }
+        $blocked = false;
+        try {
+            $ext->adminRecoverPlexDefault($service, $plan['id']);
+        } catch (DisplayException) {
+            $blocked = true;
+        }
+        ok($blocked, 'unreviewed product or override refused');
+        same($old, grantProp($service, 'wizarr_invite_code'), 'old link retained');
+    }
+    $ext->adminSetLibraries($service, []);
+    $ext->adminRecoverPlexDefault($service, $plan['id']);
+    $new = grantProp($service, 'wizarr_invite_code');
+    ok($new !== $old, 'new link on the replacement');
+    ok($ext->joinTarget($service->user_id, $new, [$service]) !== null, 'new invitation opens on the replacement');
+    $ext->adminRecoverPlexDefault($service, $plan['id']);
+    same($new, grantProp($service, 'wizarr_invite_code'), 'bulk retry does not replace link');
+});
+
+test('Plex replacement: only complete unique mappings are suggested and explicit target choices are validated', function () {
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $plan = ['matched' => [1 => 8, 2 => 9], 'review' => [3 => 'missing']];
+    same([8, 9], $P::suggestSelection([1, 2], $plan), 'complete mapping');
+    same([], $P::suggestSelection([1, 3], $plan), 'partial mapping never preselected');
+    same([], $P::suggestSelection([], $plan), 'all/default needs explicit review');
+    $new = [['id' => 8, 'name' => 'Movies'], ['id' => 9, 'name' => 'TV']];
+    same([8, 9], $P::reviewSelection(['9', '8', '8'], $new), 'canonical reviewed selection');
+    foreach ([[], [1], ['8abc']] as $bad) {
+        $refused = false;
+        try {
+            $P::reviewSelection($bad, $new);
+        } catch (\InvalidArgumentException) {
+            $refused = true;
+        }
+        ok($refused, 'invalid or empty selection is not treated as all libraries');
+    }
+});
+
 test('own Plex: friends shared outside Paywarr are taken in, can be linked, paused and removed', function () {
     \App\Models\Property::$rows = [];
     $config = ['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];

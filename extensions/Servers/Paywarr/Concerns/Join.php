@@ -41,7 +41,7 @@ trait Join
                 $ext = $this->forServiceServer($service);
                 $properties = ExtensionHelper::getServiceProperties($service);
                 foreach ($ext->grantKeys($properties) as $grant) {
-                    $found = $ext->withGrant($grant, function () use ($ext, $properties, $code) {
+                    $found = $ext->withGrant($grant, function () use ($ext, $properties, $code, $service) {
                         $view = $ext->grantView($properties);
                         $ext->assertGrantConnection($view);
                         $client = $ext->client();
@@ -50,7 +50,12 @@ trait Join
                             return null;
                         }
                         if ($opened['kind'] === 'invitation') {
-                            return hash_equals((string) ($view[self::PROP_INVITE_CODE] ?? ''), $code) ? $opened : null;
+                            if (!hash_equals((string) ($view[self::PROP_INVITE_CODE] ?? ''), $code)) {
+                                return null;
+                            }
+                            $ext->assertPlexReplacementInvitation($service, $code);
+
+                            return $opened;
                         }
                         $mine = array_column($ext->parseUsers((string) ($view[self::PROP_USERS] ?? '')), 'id');
 
@@ -124,6 +129,9 @@ trait Join
         $ext = $target['ext'];
         $client = $ext->withGrant($target['grant'], function () use ($ext, $target) {
             $ext->assertGrantConnection(ExtensionHelper::getServiceProperties($target['service']));
+            if ($target['kind'] === 'invitation') {
+                $ext->assertPlexReplacementInvitation($target['service'], (string) ($target['code'] ?? ''));
+            }
 
             return $ext->client();
         });

@@ -9,7 +9,7 @@ class PlexAccessClient extends OwnClient
 
     public function __construct(
         private readonly PlexClient $plex,
-        string $host,
+        private readonly string $host,
         private readonly string $watch,
     ) {
         parent::__construct('plex', $host, '', $watch);
@@ -36,7 +36,11 @@ class PlexAccessClient extends OwnClient
 
     public function libraries(): array
     {
-        return $this->plex->shareLibraries($this->machine());
+        $machine = $this->machine();
+        $libraries = $this->plex->shareLibraries($machine);
+        PlexReplacementPlan::remember($this->host, $machine, $libraries);
+
+        return $libraries;
     }
 
     /**
@@ -48,9 +52,10 @@ class PlexAccessClient extends OwnClient
      */
     public function users(): array
     {
+        $machine = $this->machine();
         $shares = [];
         try {
-            $shares = $this->plex->shares($this->machine());
+            $shares = $this->plex->shares($machine);
             $this->adoptShares($shares);
         } catch (\Throwable $e) {
             \Illuminate\Support\Facades\Log::info('Paywarr: Plex friends from outside Paywarr not read: ' . $e->getMessage());
@@ -59,6 +64,9 @@ class PlexAccessClient extends OwnClient
         $accounts = array_column($shares, 'user_id', 'share_id');
         $rows = [];
         foreach ($this->state()['plex_access'] ?? [] as $id => $access) {
+            if (($access['machine'] ?? null) !== $machine) {
+                continue;
+            }
             $rows[] = [
                 'id' => (int) $id, 'username' => (string) ($access['username'] ?? '') ?: $access['email'], 'email' => $access['email'],
                 'server' => 'Plex', 'server_type' => 'plex', 'enabled' => $access['share'] !== null,
@@ -93,6 +101,9 @@ class PlexAccessClient extends OwnClient
         $knownShares = [];
         $knownAccounts = [];
         foreach ($state['plex_access'] ?? [] as $id => $access) {
+            if (($access['machine'] ?? null) !== $machine) {
+                continue; // retain old records for review, never adopt them onto a new machine
+            }
             if (isset($access['adopted_at']) && $access['share'] !== null && !isset($byShare[$access['share']])) {
                 unset($state['plex_access'][$id]); // removed on Plex itself
 
@@ -125,9 +136,13 @@ class PlexAccessClient extends OwnClient
         if (!$access) {
             return [];
         }
-        $accepted = array_column($this->plex->shares($this->machine()), 'share_id');
+        $machine = $this->machine();
+        $accepted = array_column($this->plex->shares($machine), 'share_id');
         $progress = [];
         foreach ($access as $id => $row) {
+            if (($row['machine'] ?? null) !== $machine) {
+                continue;
+            }
             $progress[$id] = $row['share'] === null ? 'paused'
                 : (in_array($row['share'], $accepted, true) ? 'plex_accepted' : 'plex_unconfirmed');
         }
@@ -148,6 +163,41 @@ class PlexAccessClient extends OwnClient
         return parent::createInvitation($payload);
     }
 
+    /** Identify a local invitation by its secret code, never by a reused numeric ID. */
+    public function invitationMachine(string $code): ?string
+    {
+        if ($code === '') {
+            return null;
+        }
+        foreach ($this->state()['invitations'] ?? [] as $invitation) {
+            if (hash_equals((string) $invitation['code'], $code)) {
+                return isset($invitation['machine']) ? (string) $invitation['machine'] : null;
+            }
+        }
+
+        return null;
+    }
+
+    /** Read actual accepted shares on the current machine, without adopting them. */
+    public function existingReplacementShare(array $accounts): bool
+    {
+        $accounts = array_map(fn ($value) => mb_strtolower(trim((string) $value)), $accounts);
+        foreach ($this->plex->shares($this->machine()) as $share) {
+            foreach ([$share['email'], $share['username']] as $account) {
+                if ($account !== '' && in_array(mb_strtolower($account), $accounts, true)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    protected function invitationMetadata(): array
+    {
+        return ['machine' => $this->machine()];
+    }
+
     public function redeem(int $invitationId, string $username, string $password): int
     {
         $email = mb_strtolower(trim($username));
@@ -160,14 +210,24 @@ class PlexAccessClient extends OwnClient
             if (!$invitation || !empty($invitation['used_by']) || (!empty($invitation['expires']) && $invitation['expires'] <= time())) {
                 throw new WizarrException('This invitation is no longer available.', 409);
             }
+            $machine = $this->machine();
+            if (isset($invitation['machine']) && $invitation['machine'] !== $machine) {
+                throw new WizarrException('This invitation belongs to the previous Plex server. Ask for a new invitation.', 409);
+            }
+            if (!isset($invitation['machine'])) {
+                foreach ($state['plex_access'] ?? [] as $access) {
+                    if (($access['machine'] ?? null) !== $machine) {
+                        throw new WizarrException('This older invitation needs review after a Plex server replacement.', 409);
+                    }
+                }
+            }
             foreach ($state['plex_access'] ?? [] as $access) {
-                if ($access['email'] === $email) {
+                if (($access['machine'] ?? null) === $machine && $access['email'] === $email) {
                     throw new WizarrException(isset($access['adopted_at'])
                         ? 'This Plex account has this server shared already. Contact us, and we link it to your subscription.'
                         : 'This Plex account already has a Paywarr subscription on this server.', 409);
                 }
             }
-            $machine = $this->machine();
             $share = $this->plex->inviteShare($machine, $email, $invitation['libraries']);
             $state['plex_access'][$invitationId] = [
                 'machine' => $machine, 'email' => $email, 'share' => $share, 'libraries' => $invitation['libraries'],
@@ -218,10 +278,10 @@ class PlexAccessClient extends OwnClient
             if ($access === null) {
                 throw new WizarrException('Plex access was not found.', 404);
             }
+            if (($access['machine'] ?? null) !== $this->machine()) {
+                throw new WizarrException('The configured Plex server has changed. Old shares cannot be changed through this connection.');
+            }
             if ($action === 'enable' && $access['share'] === null) {
-                if ($access['machine'] !== $this->machine()) {
-                    throw new WizarrException('The configured Plex server has changed. Restore the original connection before restoring access.');
-                }
                 // A friend taken in from outside Paywarr without known libraries gets all of them again.
                 $libraries = $access['libraries'] ?? null ?: array_column($this->libraries(), 'id');
                 $access['share'] = $this->plex->inviteShare($access['machine'], $access['email'], $libraries);
