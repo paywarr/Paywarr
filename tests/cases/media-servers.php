@@ -1325,3 +1325,27 @@ test('Plex page: while a sign-in waits, the section itself asks plex.tv again (w
     ok(str_contains($code, "Section::make()->extraAttributes(fn () => session()->has('paywarr.plex.pin') ? ['wire:init' => 'plexCheck', 'wire:poll.3s' => 'plexCheck']"), 'the poll is on the section');
     ok(str_contains($code, "Action::make('checkNow')"), 'and a button to check by hand');
 });
+
+
+test('Plex migration: batch defaults match complete explicit selections against live names and never guess', function () {
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $plan = ['id' => 'p1', 'old' => [['id' => 1, 'name' => 'Movies'], ['id' => 2, 'name' => 'TV']], 'new' => [['id' => 8, 'name' => 'Movies'], ['id' => 9, 'name' => 'TV']]];
+    same([8, 9], $P::migrationSelection([2, 1], $plan, []), 'complete selection migrated and canonicalized');
+    same([], $P::migrationSelection([], $plan, []), 'implicit all requires review');
+    same([], $P::migrationSelection([1, 3], $plan, []), 'partial match requires review');
+    same([8], $P::migrationSelection([8], $plan, ['plan' => 'p1', 'after' => [8]]), 'retry retains exact reviewed selection');
+    same([], $P::migrationSelection([1], $plan, ['plan' => 'p1', 'after' => [8]]), 'changed approved selection requires review, not remapping');
+    $plan['new'][0]['name'] = 'Unrelated';
+    same([], $P::migrationSelection([1], $plan, []), 'reused numeric id not enough');
+    $plan['new'][] = ['id' => 10, 'name' => 'TV'];
+    same([], $P::migrationSelection([2], $plan, []), 'ambiguous live inventory refused');
+});
+
+test('Plex migration: ordinary address change on the same machine is not a replacement', function () {
+    \App\Models\Property::$rows = [];
+    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $old = [['id' => 101, 'name' => 'Movies']];
+    $P::remember('http://old.example.test', 'machine-1', $old);
+    $P::stage(7, 'http://old.example.test', 'http://new.example.test', 'machine-1', $old);
+    same([], $P::staged(7), 'same machine has no replacement plan even if address changes');
+});
