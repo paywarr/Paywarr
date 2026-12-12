@@ -45,6 +45,12 @@ trait DirectRequests
         return ['client' => new ArrClient($url, $key, 10), 'server' => hash('sha256', $url), 'root' => $root, 'profile' => $profile];
     }
 
+    private static function activeRequestService(Service $service): bool
+    {
+        return $service->status === 'active'
+            && ($service->expires_at === null || strtotime((string) $service->expires_at) > time());
+    }
+
     private function directRequestSources($user): array
     {
         if (!$user || (!$this->directArr('movie') && !$this->directArr('episode'))) {
@@ -53,7 +59,7 @@ trait DirectRequests
 
         $sources = [];
         foreach (Service::where('user_id', $user->id)->where('status', 'active')->with(['product.server', 'product.settings', 'properties', 'configs.configOption', 'configs.configValue'])->get() as $service) {
-            if ($service->product?->server?->extension !== 'Wizarr') {
+            if (!self::activeRequestService($service) || $service->product?->server?->extension !== 'Wizarr') {
                 continue;
             }
             $ext = $this->forServiceServer($service);
@@ -142,7 +148,7 @@ trait DirectRequests
 
     private function reconcileDirectRequests(Service $service, array $settings, array $properties): void
     {
-        if ($service->status !== 'active' || $this->directRequestPlan($settings, $properties) === null
+        if (!self::activeRequestService($service) || $this->directRequestPlan($settings, $properties) === null
             || $this->directRecords($properties, (int) $service->user_id) === []) {
             return;
         }
@@ -151,7 +157,7 @@ trait DirectRequests
             $service->refresh();
             $settings = ExtensionHelper::settingsToArray($service->product?->settings ?? []);
             $properties = ExtensionHelper::getServiceProperties($service);
-            if ($service->status !== 'active' || !$this->usesDirectRequests($settings) || $this->directRequestPlan($settings, $properties) === null) {
+            if (!self::activeRequestService($service) || !$this->usesDirectRequests($settings) || $this->directRequestPlan($settings, $properties) === null) {
                 return;
             }
             $records = $this->directRecords($properties, (int) $service->user_id);
@@ -266,7 +272,7 @@ trait DirectRequests
                 $settings = ExtensionHelper::settingsToArray($service->product->settings);
                 $properties = ExtensionHelper::getServiceProperties($service);
                 $plan = $ext->directRequestPlan($settings, $properties);
-                if ($service->status !== 'active' || (int) $service->user_id !== (int) $user->id || !$ext->usesDirectRequests($settings) || $plan === null) {
+                if (!self::activeRequestService($service) || (int) $service->user_id !== (int) $user->id || !$ext->usesDirectRequests($settings) || $plan === null) {
                     throw new DisplayException(self::t('This subscription no longer has access to Requests.'));
                 }
 
@@ -346,8 +352,13 @@ trait DirectRequests
 
     private function directRelease(string $type, array $item): int
     {
-        $date = $type === 'movie' ? ($item['digitalRelease'] ?? $item['physicalRelease'] ?? '') : ($item['airDateUtc'] ?? '');
+        foreach ($type === 'movie' ? ['digitalRelease', 'physicalRelease'] : ['airDateUtc'] as $field) {
+            $time = strtotime((string) ($item[$field] ?? ''));
+            if ($time !== false) {
+                return $time;
+            }
+        }
 
-        return strtotime((string) $date) ?: 0;
+        return 0;
     }
 }
