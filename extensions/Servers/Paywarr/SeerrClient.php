@@ -208,6 +208,10 @@ class SeerrClient
         $parts = [];
         foreach (['movie' => 'movies', 'tv' => 'tv'] as $key => $label) {
             $part = $quota[$key] ?? [];
+            if (!is_int($part['used'] ?? null) || $part['used'] < 0
+                || (isset($part['limit']) && (!is_int($part['limit']) || $part['limit'] < 0))) {
+                throw new SeerrException('Seerr returned incomplete request usage.');
+            }
             if (!empty($part['limit'])) {
                 $parts[] = ['label' => $label, 'used' => (int) ($part['used'] ?? 0), 'limit' => (int) $part['limit'],
                     'remaining' => max(0, (int) ($part['remaining'] ?? ((int) $part['limit'] - (int) ($part['used'] ?? 0)))), 'days' => (int) ($part['days'] ?? 0)];
@@ -288,7 +292,14 @@ class SeerrClient
     {
         $answer = $this->call('get', '/request?' . http_build_query(['take' => $count, 'skip' => 0, 'filter' => 'all', 'sort' => 'added', 'requestedBy' => $user]), asUser: $user) ?? [];
         $mine = [];
-        foreach ($answer['results'] ?? [] as $request) {
+        if (!is_array($answer['results'] ?? null)) {
+            throw new SeerrException('Seerr returned incomplete request history.');
+        }
+        foreach ($answer['results'] as $request) {
+            $owner = $request['requestedBy'] ?? null;
+            if ((string) (is_array($owner) ? ($owner['id'] ?? '') : $owner) !== (string) $user) {
+                continue;
+            }
             $type = (string) ($request['media']['mediaType'] ?? $request['type'] ?? '');
             $tmdb = (int) ($request['media']['tmdbId'] ?? 0);
             if (!in_array($type, ['movie', 'tv'], true) || $tmdb === 0) {

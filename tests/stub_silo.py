@@ -131,6 +131,8 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
         # As Silo: an API key may never act as another account (auth.StartImpersonation).
         return (*problem(403, "permission_denied", "Impersonation is not allowed."), {})
     if method == "GET" and len(parts) == 6 and parts[2:4] == ["admin", "request-users"] and parts[5] == "usage":
+        if "usage_response" in silo:
+            return 200, silo["usage_response"], {}
         acc = next((a for a in silo["accounts"] if a["id"] == parts[4]), None)
         if not acc:
             return (*problem(404, "not_found"), {})
@@ -161,6 +163,8 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
         return 200, {**request_result(silo, hit), "seasons": [{**season, "requested": season["season_number"] in requested} for season in hit.get("seasons", [])],
                      "genres": [], "cast": [], "creators": [], "networks": [], "production_companies": [], "recommendations": []}, {}
     if method == "GET" and path == "/api/v2/admin/requests":
+        if "history_response" in silo:
+            return 200, silo["history_response"], {}
         rows = [r for r in reversed(silo["media_requests"]) if "requested_by_user_id" not in query or r["requested_by_user_id"] == query["requested_by_user_id"]]
         return 200, {"items": rows[: int(query.get("limit", 50))], "page": {"has_more": False}}, {}
 
