@@ -143,6 +143,17 @@ const { chromium } = require('playwright');
         await page.waitForURL(url => url.pathname !== '/admin/servers/create');
         await page.goto(base + '/admin/servers', { waitUntil: 'networkidle' });
         await page.getByText('Smoke media server', { exact: true }).waitFor({ state: 'visible' });
+        // Existing records must offer Plex sign-in too; do not save a different
+        // connection or invoke real Plex authentication in this smoke test.
+        const existing = page.getByRole('row').filter({ hasText: 'Smoke media server' });
+        await existing.getByRole('link', { name: 'Edit' }).click();
+        await page.waitForURL(/\/admin\/servers\/[^/]+\/edit$/);
+        const existingType = page.getByLabel(/Connection type/);
+        await existingType.selectOption('plex');
+        await page.getByText('Sign in with Plex', { exact: true }).waitFor();
+        await page.getByLabel(/Plex token/).waitFor();
+        await existingType.selectOption('jellyfin');
+        await page.getByText('Sign in with Plex', { exact: true }).waitFor({ state: 'detached' });
       }
     }
     if (path === '/admin/paywarr-invitations' && status === 200) {
