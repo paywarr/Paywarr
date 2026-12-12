@@ -487,7 +487,7 @@ test('a marker that does not match the status is dropped, not acted on', functio
 /* ---------- refunds ---------- */
 
 test('refund: duplicate invoice items for one service schedule only one suspension', function () {
-    $service = wizarrService(141);
+    $service = refundService(141);
     $suspended = [];
     $result = ext()->afterRefund(refundedInvoice([$service, $service], [transaction(99, 99)]), function ($s) use (&$suspended) { $suspended[] = $s->id; });
     same([141], $result, 'one service reported');
@@ -495,7 +495,7 @@ test('refund: duplicate invoice items for one service schedule only one suspensi
 });
 
 test('refund: an invoice refunded in full suspends the access it paid for', function () {
-    $service = wizarrService(41);
+    $service = refundService(41);
     $suspended = [];
     $result = ext()->afterRefund(refundedInvoice([$service], [transaction(99, 99)]), function ($s) use (&$suspended) { $suspended[] = $s->id; });
     same([41], $result, 'reported');
@@ -503,17 +503,17 @@ test('refund: an invoice refunded in full suspends the access it paid for', func
 });
 test('refund: a partial refund, or one of two payments refunded, changes nothing', function () {
     $spy = function () { throw new RuntimeException('must not suspend'); };
-    same([], ext()->afterRefund(refundedInvoice([wizarrService(42)], [transaction(99, 20)]), $spy), 'partial');
-    same([], ext()->afterRefund(refundedInvoice([wizarrService(43)], [transaction(99, 99), transaction(99, 0)]), $spy), 'double charge, one refunded');
-    same([], ext()->afterRefund(refundedInvoice([wizarrService(44)], [transaction(99, 99, 'succeeded', false)]), $spy), 'a later change to a refunded payment (e.g. its fee) is not a new refund');
-    same([], ext()->afterRefund(refundedInvoice([wizarrService(45)], [transaction(99, 99, 'failed')]), $spy), 'nothing was paid');
+    same([], ext()->afterRefund(refundedInvoice([refundService(42)], [transaction(99, 20)]), $spy), 'partial');
+    same([], ext()->afterRefund(refundedInvoice([refundService(43)], [transaction(99, 99), transaction(99, 0)]), $spy), 'double charge, one refunded');
+    same([], ext()->afterRefund(refundedInvoice([refundService(44)], [transaction(99, 99, 'succeeded', false)]), $spy), 'a later change to a refunded payment (e.g. its fee) is not a new refund');
+    same([], ext()->afterRefund(refundedInvoice([refundService(45)], [transaction(99, 99, 'failed')]), $spy), 'nothing was paid');
 });
 test('refund: the setting, other products, upgrades and inactive services are left alone', function () {
     $spy = function () { throw new RuntimeException('must not suspend'); };
-    same([], ext()->afterRefund(refundedInvoice([wizarrService(46, ['refund_action' => 'nothing'])], [transaction(99, 99)]), $spy), '"Do nothing"');
-    same([], ext()->afterRefund(refundedInvoice([wizarrService(47, [], 'Pterodactyl')], [transaction(99, 99)]), $spy), 'another extension');
-    same([], ext()->afterRefund(refundedInvoice([wizarrService(48)], [transaction(99, 99)], 'App\Models\ServiceUpgrade'), $spy), 'an upgrade (e.g. Seerr)');
-    $suspended = wizarrService(49);
+    same([], ext()->afterRefund(refundedInvoice([refundService(46, ['refund_action' => 'nothing'])], [transaction(99, 99)]), $spy), '"Do nothing"');
+    same([], ext()->afterRefund(refundedInvoice([refundService(47, [], 'Pterodactyl')], [transaction(99, 99)]), $spy), 'another extension');
+    same([], ext()->afterRefund(refundedInvoice([refundService(48)], [transaction(99, 99)], 'App\Models\ServiceUpgrade'), $spy), 'an upgrade (e.g. Seerr)');
+    $suspended = refundService(49);
     $suspended->status = 'suspended';
     same([], ext()->afterRefund(refundedInvoice([$suspended], [transaction(99, 99)]), $spy), 'already suspended');
 });
@@ -960,8 +960,42 @@ test('refund: invalid amounts must not cancel out another retained payment', fun
     same(false, $w->fullyRefunded([transaction(10, NAN)]), 'undefined refund');
     same(true, $w->fullyRefunded([transaction(10, 10), transaction(20, 20)]), 'two valid full refunds');
     $calls = [];
-    same([], $w->afterRefund(refundedInvoice([wizarrService(141)], [transaction(10, 20), transaction(10, 0)]), function ($service) use (&$calls) {
+    same([], $w->afterRefund(refundedInvoice([refundService(141)], [transaction(10, 20), transaction(10, 0)]), function ($service) use (&$calls) {
         $calls[] = $service->id;
     }), 'invalid evidence never schedules suspension');
     same([], $calls, 'no access mutation');
+});
+
+test('refund: a later paid renewal protects only its own service', function () {
+    $renewed = refundService(142);
+    $renewed->invoiceHistory = [['invoices.id' => 101, 'invoices.status' => 'paid']];
+    $other = refundService(143);
+    $other->invoiceHistory[] = ['invoices.id' => 102, 'invoices.status' => 'pending'];
+    $event = refundedInvoice([$renewed, $other], [transaction(20, 20)]);
+    same([143], ext()->afterRefund($event, function () {}), 'do not revoke a newer paid term');
+});
+
+test('refund: a failed transaction, unpaid invoice or transferred service cannot trigger suspension', function () {
+    $service = refundService(144);
+    $spy = function () { throw new RuntimeException('unexpected suspension'); };
+    $event = refundedInvoice([$service], [transaction(10, 10, 'failed'), transaction(10, 10)]);
+    same([], ext()->afterRefund($event, $spy), 'only a successful transaction can trigger the decision');
+    $event = refundedInvoice([$service], [transaction(10, 10)]);
+    $event->invoice->status = 'pending';
+    same([], ext()->afterRefund($event, $spy), 'unpaid invoice');
+    $event->invoice->status = 'paid';
+    $service->user_id = 99;
+    same([], ext()->afterRefund($event, $spy), 'different customer');
+});
+
+test('lifecycle: provider exception details stay out of retry alerts and deletion notices', function () {
+    $service = wizarrService(145);
+    $service->status = 'suspended';
+    $service->properties()->updateOrCreate(['key' => 'wizarr_pending'], ['name' => 'x', 'value' => 'suspend']);
+    $fail = function () { throw new RuntimeException('token=private-test-value'); };
+    $result = ext()->retryPending([$service], $fail);
+    $service->user->serviceList = [$service];
+    $failed = ext()->removeAccessForUser($service->user, $fail);
+    ok(count($failed) === 1 && $result['failed'] === 1, 'failures are still reported');
+    ok(!str_contains(json_encode([$failed, $result, Log::$warnings]), 'private-test-value'), 'no exception payload');
 });

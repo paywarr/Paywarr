@@ -110,8 +110,8 @@ trait Health
                 Log::info('Paywarr: finished the ' . $pending . ' of service ' . $service->id . ' on retry.');
             } catch (Throwable $e) {
                 $failed++;
-                $errors[$service->id] = $e->getMessage();
-                Log::warning('Paywarr: ' . $pending . ' of service ' . $service->id . ' still fails, will retry: ' . $e->getMessage());
+                $errors[$service->id] = self::lifecycleFailure($e);
+                Log::warning('Paywarr: ' . $pending . ' of service ' . $service->id . ' still fails, will retry: ' . self::lifecycleFailure($e));
             }
         }
 
@@ -132,6 +132,16 @@ trait Health
 
     /** The same alert is repeated once a day while it lasts, not every hour. */
     private const ALERT_REPEAT_SECONDS = 86400;
+
+    /** Provider messages may include credentials, reset links or customer data. */
+    private static function lifecycleFailure(Throwable $error): string
+    {
+        if ($error instanceof WizarrException && $error->status >= 400 && $error->status <= 599) {
+            return 'Provider returned HTTP ' . $error->status . '.';
+        }
+
+        return 'Access operation failed.';
+    }
 
     /** Last completed retry stage, not a guarantee of current queue health. */
     public static function retryPendingSummary(): ?array
@@ -166,7 +176,7 @@ trait Health
         try {
             $this->client()->status();
         } catch (Throwable $e) {
-            $problems[] = 'The media server cannot be reached: ' . $this->shorten($e->getMessage());
+            $problems[] = 'The media server cannot be reached: ' . $this->shorten(self::lifecycleFailure($e));
         }
 
         $active ??= Service::where('status', Service::STATUS_ACTIVE)->with(['properties', 'product.server'])->get();

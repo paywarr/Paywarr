@@ -67,7 +67,7 @@ trait CustomerLifecycle
             try {
                 $terminate($service);
             } catch (Throwable $e) {
-                $failed[] = self::t('subscription #:id', ['id' => $service->id]) . ': ' . $e->getMessage();
+                $failed[] = self::t('subscription #:id', ['id' => $service->id]) . ': ' . self::lifecycleFailure($e);
             }
         }
 
@@ -79,7 +79,7 @@ trait CustomerLifecycle
                 try {
                     $this->syncDiscordRoles($discordId, [], $this->grantedRoles($user));
                 } catch (Throwable $e) {
-                    Log::warning('Paywarr: Discord roles of deleted user ' . $user->id . ' not taken back: ' . $e->getMessage());
+                    Log::warning('Paywarr: Discord roles of deleted user ' . $user->id . ' not taken back: ' . self::lifecycleFailure($e));
                 }
             }
         }
@@ -126,31 +126,26 @@ trait CustomerLifecycle
      */
     public function afterRefund($transaction, ?callable $suspend = null): array
     {
-        if (!method_exists($transaction, 'wasChanged') || !$transaction->wasChanged('refunded_amount')) {
+        if (!is_object($transaction) || !method_exists($transaction, 'wasChanged') || !$transaction->wasChanged('refunded_amount')) {
+            return [];
+        }
+        $status = $transaction->status instanceof \BackedEnum ? $transaction->status->value : $transaction->status;
+        if ($status !== 'succeeded' || !is_numeric($transaction->refunded_amount) || (float) $transaction->refunded_amount <= 0) {
             return [];
         }
         $invoice = $transaction->invoice;
-        if (!$invoice || !$this->fullyRefunded($invoice->transactions)) {
+        if (!$invoice || $invoice->status !== 'paid' || !$this->fullyRefunded($invoice->transactions)) {
             return [];
         }
 
-        $suspend ??= fn (Service $service) => $this->suspendForRefund($service);
+        $suspend ??= fn (Service $service) => $this->suspendForRefund($service, (int) $invoice->id);
         $suspended = [];
         foreach ($invoice->items as $item) {
             // Upgrades (e.g. adding Seerr) reference a ServiceUpgrade: left alone.
             if ($item->reference_type !== Service::class || !($service = $item->reference)) {
                 continue;
             }
-            $server = $service->product?->server;
-            if ($server?->extension !== 'Wizarr' || $service->status !== Service::STATUS_ACTIVE) {
-                continue;
-            }
-            // That service's own server decides.
-            $settings = self::serverSettings($server);
-            if (($settings['refund_action'] ?? 'suspend') === 'nothing') {
-                continue;
-            }
-            if (in_array($service->id, $suspended, true)) {
+            if (in_array($service->id, $suspended, true) || !$this->refundApplies($service, $invoice)) {
                 continue;
             }
             $suspend($service);
@@ -158,6 +153,19 @@ trait CustomerLifecycle
         }
 
         return $suspended;
+    }
+
+    /** An older invoice must never revoke a later paid renewal of this service. */
+    private function refundApplies(Service $service, $invoice): bool
+    {
+        $server = $service->product?->server;
+        if ($server?->extension !== 'Wizarr' || $service->status !== Service::STATUS_ACTIVE
+            || !$service->user_id || (int) $service->user_id !== (int) $invoice->user_id
+            || (self::serverSettings($server)['refund_action'] ?? 'suspend') === 'nothing') {
+            return false;
+        }
+
+        return (int) $service->invoices()->where('invoices.status', 'paid')->max('invoices.id') === (int) $invoice->id;
     }
 
     /** True when money came in and all of it went back. */
@@ -192,12 +200,25 @@ trait CustomerLifecycle
      * (the Refund button runs inside a database transaction). No "suspended"
      * mail: that template is written for unpaid invoices.
      */
-    private function suspendForRefund(Service $service): void
+    private function suspendForRefund(Service $service, int $invoiceId): void
     {
-        DB::afterCommit(function () use ($service) {
-            $service->update(['status' => Service::STATUS_SUSPENDED]);
-            SuspendJob::dispatch($service, false);
-            Log::info('Paywarr: service ' . $service->id . ' suspended because its invoice was refunded in full.');
+        DB::afterCommit(function () use ($service, $invoiceId) {
+            $suspended = DB::transaction(function () use ($service, $invoiceId) {
+                $current = Service::query()->lockForUpdate()->find($service->id);
+                if (!$current || $current->product_id !== $service->product_id) {
+                    return null;
+                }
+                $invoice = $current->invoices()->where('invoices.id', $invoiceId)->first();
+                if (!$invoice || !$this->refundApplies($current, $invoice) || !$this->fullyRefunded($invoice->transactions)) {
+                    return null;
+                }
+
+                return $current->update(['status' => Service::STATUS_SUSPENDED]) ? $current : null;
+            });
+            if ($suspended) {
+                SuspendJob::dispatch($suspended, false);
+                Log::info('Paywarr: service ' . $suspended->id . ' suspended because its invoice was refunded in full.');
+            }
         });
     }
 }
