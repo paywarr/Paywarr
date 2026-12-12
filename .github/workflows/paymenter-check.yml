@@ -1,28 +1,23 @@
 name: Paymenter check
 
-# Every Monday: is there a Paymenter newer than the ones Paywarr was tested
-# with? Then build the Paywarr image on it, start it and click through
-# Paymenter's and Paywarr's pages (docker/smoke-test.sh). Passed: the version
-# is added to paymenter-compat.json, which Paywarr → Updates reads, and the
-# image moves to it (docker.yml). Failed: an issue says so. A change to docker/ is tested on
-# the Paymenter in the Dockerfile.
+# Discovery and compatibility testing never approve or publish a release.
+# Scheduled runs execute only once this workflow reaches the default branch.
 on:
   schedule:
-    - cron: '17 6 * * 1'
+    - cron: '17 6 * * *'
   workflow_dispatch:
     inputs:
       paymenter:
-        description: 'Paymenter version to test, e.g. v1.6.0 (empty: the newest)'
+        description: 'Stable Paymenter tag to test (empty: newest)'
         required: false
   push:
     branches: [main]
     paths: ['docker/**', 'tools/**', 'extensions/Servers/Paywarr/Security/**', '.github/workflows/paymenter-check.yml']
   pull_request:
-    paths: ['docker/**', 'tools/**', 'extensions/Servers/Paywarr/Security/**', '.github/workflows/paymenter-check.yml']
+    paths: ['docker/**', 'tools/**', 'tests/paymenter-compatibility-policy-test.sh', 'extensions/Servers/Paywarr/Security/**', '.github/workflows/paymenter-check.yml']
 
 permissions:
-  contents: write
-  issues: write
+  contents: read
 
 concurrency:
   group: paymenter-check-${{ github.event_name == 'pull_request' && github.ref || 'scheduled-and-main' }}
@@ -31,33 +26,36 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    env:
-      IN_PAYMENTER: ${{ inputs.paymenter }}
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.which.outputs.version }}
+      skip: ${{ steps.which.outputs.skip }}
+      revision: ${{ steps.which.outputs.revision }}
+      pinned: ${{ steps.which.outputs.pinned }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'develop' || github.sha }}
+          persist-credentials: false
+
+      - name: Compatibility discovery contract
+        run: bash tests/paymenter-compatibility-policy-test.sh
 
       - name: Which Paymenter
         id: which
+        env:
+          REQUESTED: ${{ inputs.paymenter }}
         run: |
           set -euo pipefail
           pinned="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
-          if [ "${{ github.event_name }}" = push ] || [ "${{ github.event_name }}" = pull_request ]; then
-            version="$pinned"
-          else
-            version="${IN_PAYMENTER:-$(git ls-remote --tags --sort=-v:refname https://github.com/Paymenter/Paymenter 'v*' | grep -v '\^{}' | sed 's#.*refs/tags/##' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1)}"
+          tags=''
+          if [[ "$GITHUB_EVENT_NAME" = schedule || "$GITHUB_EVENT_NAME" = workflow_dispatch ]]; then
+            tags="$(git ls-remote --tags https://github.com/Paymenter/Paymenter 'v*')"
           fi
-          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Not a version: $version" >&2; exit 1; }
-          known="$(jq -r --arg v "${version#v}" '(.tested + .broken) | index($v) != null' paymenter-compat.json)"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if [ "${{ github.event_name }}" = schedule ] && [ "$known" = true ]; then
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-            echo "Paymenter $version is already checked." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "skip=false" >> "$GITHUB_OUTPUT"
-          fi
+          printf '%s\n' "$tags" | bash tools/paymenter-compatibility-policy.sh "$GITHUB_EVENT_NAME" "$pinned" "$REQUESTED" >> "$GITHUB_OUTPUT"
+          printf 'revision=%s\npinned=%s\n' "$(git rev-parse HEAD)" "$pinned" >> "$GITHUB_OUTPUT"
 
-      - name: Build on Paymenter ${{ steps.which.outputs.version }}
+      - name: Build isolated candidate
         if: steps.which.outputs.skip == 'false'
         env:
           PAYMENTER_VERSION: ${{ steps.which.outputs.version }}
@@ -72,39 +70,107 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Start it and click through
-        id: smoke
+      - name: Fresh install, UI and authentication
         if: steps.which.outputs.skip == 'false'
         run: |
           set -euo pipefail
-          npm install --no-save --no-package-lock playwright@1.49.1 >/dev/null
-          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright >/dev/null
-          bash docker/smoke-test.sh paywarr:check 2>&1 | tee smoke.log
-          bash docker/auth-test.sh paywarr:check sqlite 2>&1 | tee -a smoke.log
-          bash docker/auth-test.sh paywarr:check mariadb 2>&1 | tee -a smoke.log
+          npm install --no-save --no-package-lock playwright@1.49.1
+          bash tools/ci-install-chromium.sh npx playwright
+          bash docker/smoke-test.sh paywarr:check
+          bash docker/auth-test.sh paywarr:check sqlite
+          bash docker/auth-test.sh paywarr:check mariadb
 
-      - name: 'Passed: remember the version'
-        if: steps.which.outputs.skip == 'false' && success() && github.event_name != 'push' && github.event_name != 'pull_request'
+      - uses: shivammathur/setup-php@v2
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.pinned
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: Paywarr regression suite and PHPStan on proposed upstream
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.pinned
+        env:
+          PAYMENTER_VERSION: ${{ steps.which.outputs.version }}
         run: |
           set -euo pipefail
-          v="${{ steps.which.outputs.version }}"; v="${v#v}"
-          jq --arg v "$v" '.tested = ((.tested + [$v]) | unique) | .broken = (.broken - [$v])' paymenter-compat.json > compat.tmp && mv compat.tmp paymenter-compat.json
-          if ! git diff --quiet paymenter-compat.json; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add paymenter-compat.json
-            git commit -m "Paymenter $v works with Paywarr (Paymenter check)"
-            git push
+          bash tests/run.sh
+          php tests/seasons/run.php
+          bash tests/stats/run.sh
+          docker run --rm -v "$PWD:/src:ro" --entrypoint sh "ghcr.io/paymenter/paymenter:$PAYMENTER_VERSION" /src/tools/phpstan.sh --error-format=github
+
+      - name: Real database integration tests on the candidate
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.pinned
+        run: |
+          set -euo pipefail
+          DB=sqlite bash tests/seasons/integration/run.sh paywarr:check
+          DB=mariadb bash tests/seasons/integration/run.sh paywarr:check
+          bash tests/stats/integration/run.sh paywarr:check
+
+      - name: Upgrade and restore on SQLite and MariaDB
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.pinned
+        env:
+          PINNED: ${{ steps.which.outputs.pinned }}
+        run: |
+          set -euo pipefail
+          docker buildx build --builder default --load --platform linux/amd64 \
+            --file docker/Dockerfile --tag paywarr:compat-baseline \
+            --build-arg "PAYMENTER_VERSION=$PINNED" .
+          source tools/ci-pull-image.sh
+          ci_pull_image mariadb:11.4
+          bash docker/upgrade-test.sh paywarr:compat-baseline paywarr:check sqlite
+          bash docker/upgrade-test.sh paywarr:compat-baseline paywarr:check mariadb
+
+      - name: Critical vulnerability gate
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.pinned
+        run: |
+          set -euo pipefail
+          source tools/ci-pull-image.sh
+          ci_pull_image aquasec/trivy:0.58.1
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 paywarr:check
+
+      - name: Record test evidence only
+        if: always()
+        env:
+          VERSION: ${{ steps.which.outputs.version }}
+          PINNED: ${{ steps.which.outputs.pinned }}
+          REVISION: ${{ steps.which.outputs.revision }}
+          RESULT: ${{ job.status }}
+          SKIP: ${{ steps.which.outputs.skip }}
+        run: |
+          printf '## Compatibility test\n\n- Candidate: %s\n- Pinned: %s\n- Source: %s\n- Result: %s\n- Skipped: %s\n\nNo approval, registry writes or production changes.\n' "$VERSION" "$PINNED" "$REVISION" "$RESULT" "$SKIP" >> "$GITHUB_STEP_SUMMARY"
+
+  report:
+    needs: check
+    if: always() && github.repository == 'paywarr/Paywarr' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.check.outputs.version }}
+      PINNED: ${{ needs.check.outputs.pinned }}
+      REVISION: ${{ needs.check.outputs.revision }}
+      RESULT: ${{ needs.check.result }}
+      SKIP: ${{ needs.check.outputs.skip }}
+    steps:
+      - name: Report compatibility result without approval
+        run: |
+          set -euo pipefail
+          [[ "$SKIP" != true || "$RESULT" != success ]] || exit 0
+          if [[ "$RESULT" = success && "$VERSION" = "$PINNED" ]]; then exit 0; fi
+          if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then VERSION=discovery; fi
+          title="Paymenter $VERSION: compatibility review"
+          run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ "$RESULT" = success ]]; then
+            verdict='Candidate tests passed. Review evidence and open a separate develop PR to change the pinned base. This does not approve any release.'
+          else
+            verdict='Candidate blocked or unverified. Keep the existing pinned version and investigate before proposing an upgrade.'
           fi
-          echo "Paymenter $v passed." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: 'Failed: say so in an issue'
-        if: failure() && steps.which.outputs.skip == 'false' && github.event_name != 'pull_request'
-        run: |
-          set -euo pipefail
-          v="${{ steps.which.outputs.version }}"
-          title="Paymenter $v: Paywarr's check failed"
-          if [ -z "$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[].number')" ]; then
-            { echo "The weekly check built Paywarr on Paymenter $v and it failed."; echo; echo '```'; tail -n 60 smoke.log 2>/dev/null || echo "(no log; see the run)"; echo '```'; echo; echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"; echo; echo "The image stays on the Paymenter it has until this is fixed."; } > body.md
-            gh issue create --title "$title" --body-file body.md
+          printf '%s\n\nResult: %s\nPinned: %s\nDevelop revision: %s\nRun: %s\n\nNo registry or compatibility approval changes were made.\n' "$verdict" "$RESULT" "$PINNED" "$REVISION" "$run_url" > result.md
+          existing="$(gh issue list --state open --search "\"$title\" in:title" --json number,title | jq -r --arg title "$title" '[.[] | select(.title == $title) | .number][0] // empty')"
+          if [[ -n "$existing" ]]; then
+            gh issue comment "$existing" --body-file result.md
+          else
+            gh issue create --title "$title" --body-file result.md
           fi
