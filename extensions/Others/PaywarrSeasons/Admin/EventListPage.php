@@ -109,12 +109,13 @@ abstract class EventListPage extends Page implements HasTable
     public function table(Table $table): Table
     {
         $now = time();
+        $da = app()->getLocale() === 'da';
         $items = EventStore::all(static::kind());
         $counts = Events::scheduleCounts($items, $now);
 
         return $table
-            ->heading(sprintf('%d running · %d planned · %d ended', $counts['running'], $counts['planned'], $counts['over']))
-            ->description('Schedule · ' . Events::local($now, 'e') . ' · ' . Events::local($now))
+            ->heading(sprintf($da ? '%d aktive · %d planlagte · %d afsluttede' : '%d running · %d planned · %d ended', $counts['running'], $counts['planned'], $counts['over']))
+            ->description(($da ? 'Tidsplan · ' : 'Schedule · ') . Events::local($now, 'e') . ' · ' . Events::local($now))
             ->records(function () use ($items, $now) {
                 $rows = [];
                 foreach (array_reverse($items) as $item) {
@@ -128,10 +129,10 @@ abstract class EventListPage extends Page implements HasTable
             ->emptyStateDescription('"New ' . static::noun() . '" at the top makes one.')
             ->columns([
                 ...$this->columns(),
-                TextColumn::make('starts')->label('When')->wrap()
+                TextColumn::make('starts')->label($da ? 'Periode' : 'When')->wrap()
                     ->formatStateUsing(fn ($state, array $record) => Events::local((int) $state, 'M j, Y H:i') . ' – ' . Events::local((int) $record['ends'], 'M j, Y H:i')),
-                TextColumn::make('state')->label('State')->badge()
-                    ->formatStateUsing(fn (string $state) => match ($state) { 'running' => 'Running', 'planned' => 'Planned', default => 'Over' })
+                TextColumn::make('state')->label($da ? 'Status' : 'State')->badge()
+                    ->formatStateUsing(fn (string $state) => match ($state) { 'running' => $da ? 'Aktiv' : 'Running', 'planned' => $da ? 'Planlagt' : 'Planned', default => $da ? 'Afsluttet' : 'Over' })
                     ->color(fn (string $state) => match ($state) { 'running' => 'success', 'planned' => 'info', default => 'gray' }),
             ])
             ->recordActions([
