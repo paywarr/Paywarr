@@ -146,10 +146,25 @@ trait DirectRequests
         $this->saveDirectRequest($service, $key, $record);
     }
 
+    /** Completed records still count toward quota, but never need another provider read. */
+    private static function pendingDirect(array $records, ?string $resume = null): array
+    {
+        $pending = array_reverse(array_filter($records, static fn ($row) =>
+            in_array($row['state'] ?? null, ['queued', 'requested'], true)
+        ), true);
+        if ($resume !== null && isset($pending[$resume])) {
+            $offset = (int) array_search($resume, array_keys($pending), true);
+
+            return array_slice($pending, $offset, null, true) + array_slice($pending, 0, $offset, true);
+        }
+
+        return $pending;
+    }
+
     private function reconcileDirectRequests(Service $service, array $settings, array $properties): void
     {
         if (!self::activeRequestService($service) || $this->directRequestPlan($settings, $properties) === null
-            || $this->directRecords($properties, (int) $service->user_id) === []) {
+            || self::pendingDirect($this->directRecords($properties, (int) $service->user_id)) === []) {
             return;
         }
 
@@ -163,12 +178,16 @@ trait DirectRequests
             $records = $this->directRecords($properties, (int) $service->user_id);
             $stopAt = microtime(true) + 25;
             $failedProviders = [];
-            foreach (array_reverse($records, true) as $key => $record) {
+            // Scheduling hint only. Re-read ownership, state and destination on every pass.
+            $cursor = 'paywarr:arr:resume:' . $service->id . ':' . $service->user_id;
+            $resume = Cache::get($cursor);
+            foreach (self::pendingDirect($records, is_string($resume) ? $resume : null) as $key => $record) {
                 if (microtime(true) >= $stopAt) {
-                    break;
+                    Cache::put($cursor, $key, 86400);
+
+                    return;
                 }
-                if (!in_array($record['state'], ['queued', 'requested'], true)
-                    || isset($failedProviders[$record['type']]) || !($arr = $this->directArr($record['type']))
+                if (isset($failedProviders[$record['type']]) || !($arr = $this->directArr($record['type']))
                     || $record['server'] !== $arr['server']) {
                     continue;
                 }
@@ -176,8 +195,11 @@ trait DirectRequests
                     $this->refreshDirectRequest($service, $key, $record, $arr, time());
                 } catch (Throwable $e) {
                     $failedProviders[$record['type']] = true;
-                    Log::warning('Paywarr could not check a direct request for service ' . $service->id . '.', ['error' => $e->getMessage()]);
+                    Log::warning('Paywarr could not check a direct request for service ' . $service->id . '.', ['exception_type' => $e::class]);
                 }
+            }
+            if ($resume !== null) {
+                Cache::forget($cursor);
             }
         });
     }
@@ -220,7 +242,7 @@ trait DirectRequests
                 }
             }
         } catch (Throwable $e) {
-            Log::warning('Paywarr could not load direct Requests.', ['error' => $e->getMessage()]);
+            Log::warning('Paywarr could not load direct Requests.', ['exception_type' => $e::class]);
             $error = self::t('Requests are temporarily unavailable. Try again in a moment.');
         }
 
@@ -287,7 +309,7 @@ trait DirectRequests
         } catch (DisplayException $e) {
             return $back->with('direct_error', $e->getMessage());
         } catch (Throwable $e) {
-            Log::warning('Paywarr could not submit a direct request for service ' . $service->id . '.', ['error' => $e->getMessage()]);
+            Log::warning('Paywarr could not submit a direct request for service ' . $service->id . '.', ['exception_type' => $e::class]);
 
             return $back->with('direct_error', self::t('Requests are temporarily unavailable. Try again in a moment.'));
         }
@@ -342,7 +364,7 @@ trait DirectRequests
         try {
             $this->refreshDirectRequest($service, $key, $record, $arr, $now);
         } catch (Throwable $e) {
-            Log::warning('Paywarr queued a direct request for retry for service ' . $service->id . '.', ['error' => $e->getMessage()]);
+            Log::warning('Paywarr queued a direct request for retry for service ' . $service->id . '.', ['exception_type' => $e::class]);
 
             return self::t('Request queued. Paywarr will retry automatically.');
         }
