@@ -1168,9 +1168,16 @@ test('backup: failure during a later write rolls back earlier data and preserves
         $W::storePut('settings', ['news_day' => '1', 'discord_bot_token' => 'enc:mine']);
         $W::storePut('campaigns', [['id' => 'original']]);
         \App\Models\Property::$failWriteKey = 'settings';
-        throws(fn () => $W::restoreBackup(['paywarr' => '2.28.0', 'data' => [
-            'campaigns' => [['id' => 'changed']], 'settings' => ['news_day' => '6'],
-        ]]), 'simulated property write failure', 'restore must fail');
+        $failed = false;
+        try {
+            $W::restoreBackup(['paywarr' => '2.28.0', 'data' => [
+                'campaigns' => [['id' => 'changed']], 'settings' => ['news_day' => '6'],
+            ]]);
+        } catch (\RuntimeException $e) {
+            same('simulated property write failure', $e->getMessage(), 'original write error');
+            $failed = true;
+        }
+        ok($failed, 'restore must fail');
         same([['id' => 'original']], $W::storeGet('campaigns'), 'earlier write rolled back');
         same(['news_day' => '1', 'discord_bot_token' => 'enc:mine'], $W::storeGet('settings'), 'existing secrets preserved');
     } finally {
