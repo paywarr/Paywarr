@@ -46,12 +46,13 @@ trait History
 
     private function historyForUser($user): array
     {
-        $key = 'paywarr-stats:history:v1:' . $user->id;
+        $accounts = $this->currentMediaAccounts($user);
+        $key = 'paywarr-stats:history:v2:' . $user->id . ':' . $this->viewingScope($accounts);
         $cached = Cache::get($key);
         if (is_array($cached)) {
             return $cached;
         }
-        $history = $this->historyFor($this->mediaAccounts(array_map(fn ($service) => $this->propertiesOf($service), $this->servicesOf($user))));
+        $history = $this->historyFor($accounts);
         Cache::put($key, $history, $history['missing'] === [] ? self::CACHE_SECONDS : self::EMPTY_CACHE_SECONDS);
 
         return $history;
