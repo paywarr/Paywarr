@@ -126,7 +126,7 @@ trait CustomerLifecycle
      */
     public function afterRefund($transaction, ?callable $suspend = null): array
     {
-        if (!method_exists($transaction, 'wasChanged') || !$transaction->wasChanged('refunded_amount')) {
+        if (!is_object($transaction) || !method_exists($transaction, 'wasChanged') || !$transaction->wasChanged('refunded_amount')) {
             return [];
         }
         $status = $transaction->status instanceof \BackedEnum ? $transaction->status->value : $transaction->status;
