@@ -910,3 +910,58 @@ test('posters open the title itself on Jellyfin and Silo, else the server', func
     same('https://app.plex.tv', $W::titleLink(['server_type' => 'plex', 'id' => '9'], 'https://app.plex.tv'), 'Plex: the server');
     same('https://jf.example.com', $W::titleLink(['server_type' => 'jellyfin'], 'https://jf.example.com'), 'no ID: the server');
 });
+
+
+test('retry monitor: unknown before the first run, counts only completed work without storing secrets', function () {
+    \Illuminate\Support\Facades\Cache::$store = [];
+    same(null, \Paymenter\Extensions\Servers\Wizarr\Wizarr::retryPendingSummary(), 'no recorded run');
+    $service = subscribed(settings());
+    $service->status = 'suspended';
+    $service->properties()->updateOrCreate(['key' => 'wizarr_pending'], ['name' => 'x', 'value' => 'suspend']);
+    $before = time();
+    $result = ext()->retryPending([$service], function () {
+        throw new RuntimeException('token=secret-monitor-test');
+    });
+    same(1, $result['failed'], 'failure retained');
+    $summary = \Paymenter\Extensions\Servers\Wizarr\Wizarr::retryPendingSummary();
+    same([0, 1], [$summary['retried'], $summary['failed']], 'failure recorded');
+    ok($summary['finished_at'] >= $before && $summary['finished_at'] <= time(), 'actual completion time');
+    ok(!str_contains(json_encode($summary), 'secret-monitor-test'), 'no exception payload in monitor');
+    ext()->retryPending([], function () {});
+    $summary = \Paymenter\Extensions\Servers\Wizarr\Wizarr::retryPendingSummary();
+    same([0, 0], [$summary['retried'], $summary['failed']], 'subsequent empty run is truthful');
+});
+
+
+test('subscription retry: re-read current subscription before acting on queued stale state', function () {
+    $service = new class(97, new \App\Models\User('renewed@example.com')) extends \App\Models\Service {
+        public function refresh(): static
+        {
+            parent::refresh();
+            $this->status = 'active';
+            return $this;
+        }
+    };
+    $service->status = 'suspended';
+    $service->properties()->updateOrCreate(['key' => 'wizarr_pending'], ['name' => 'x', 'value' => 'suspend']);
+    $calls = 0;
+    $result = ext()->retryPending([$service], function () use (&$calls) { $calls++; });
+    same(0, $calls, 'renewed subscription must not be suspended from stale snapshot');
+    same(0, $result['retried'], 'no operation');
+    ok(!isset($service->propertyArray()['wizarr_pending']), 'stale marker cleared');
+});
+
+
+test('refund: invalid amounts must not cancel out another retained payment', function () {
+    $w = ext();
+    same(false, $w->fullyRefunded([transaction(10, 20), transaction(10, 0)]), 'over-refund cannot erase another payment');
+    same(false, $w->fullyRefunded([transaction(20, 20), transaction(-10, 0)]), 'negative payment is invalid evidence');
+    same(false, $w->fullyRefunded([transaction(10, INF)]), 'nonfinite refund');
+    same(false, $w->fullyRefunded([transaction(10, NAN)]), 'undefined refund');
+    same(true, $w->fullyRefunded([transaction(10, 10), transaction(20, 20)]), 'two valid full refunds');
+    $calls = [];
+    same([], $w->afterRefund(refundedInvoice([wizarrService(141)], [transaction(10, 20), transaction(10, 0)]), function ($service) use (&$calls) {
+        $calls[] = $service->id;
+    }), 'invalid evidence never schedules suspension');
+    same([], $calls, 'no access mutation');
+});

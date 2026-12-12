@@ -25,9 +25,31 @@ trait Updates
         return preg_match("/version:\\s*'(\\d+\\.\\d+\\.\\d+(?:-beta\\.[1-9][0-9]*)?)'/", $php, $m) ? $m[1] : null;
     }
 
+    /** Image metadata records the actual published build, independently of extension metadata. */
+    public static function installedImageVersion(string $metadata, string $fallback): string
+    {
+        if (preg_match('/^paywarr=(v?\d+\.\d+\.\d+(?:-beta\.[1-9][0-9]*|-dev\.[0-9a-f]{12})?|dev(?:\.[0-9a-f]{40})?)\r?$/m', $metadata, $m)) {
+            return ltrim($m[1], 'v');
+        }
+
+        return $fallback;
+    }
+
+    public static function updateChannel(string $version): string
+    {
+        if (str_starts_with($version, 'dev') || str_contains($version, '-dev.')) {
+            return 'dev';
+        }
+
+        return str_contains($version, '-beta.') ? 'beta' : 'stable';
+    }
+
     /** The changelog's sections newer than $installed, as [version => markdown]. */
     public static function newerSections(string $changelog, string $installed): array
     {
+        if (self::updateChannel($installed) === 'dev') {
+            return [];
+        }
         $sections = [];
         $parts = preg_split('/^## /m', $changelog);
         foreach (array_slice($parts, 1) as $part) {
@@ -45,10 +67,10 @@ trait Updates
     public static function updateStatus(bool $fresh = false): array
     {
         if ($fresh) {
-            Cache::forget('paywarr:updates');
+            Cache::forget('paywarr:updates:v2');
         }
 
-        return Cache::remember('paywarr:updates', 6 * 3600, function () {
+        return Cache::remember('paywarr:updates:v2', 6 * 3600, function () {
             $out = [];
             foreach (self::UPDATE_SOURCES as $key => $source) {
                 if (!class_exists($source['class'])) {
@@ -59,7 +81,17 @@ trait Updates
                 } catch (Throwable $e) {
                     continue;
                 }
-                $row = ['name' => $source['name'], 'installed' => $installed, 'latest' => null, 'newer' => [], 'folder' => $source['folder'], 'repo' => $source['repo'], 'error' => ''];
+                if (self::inDocker()) {
+                    $installed = self::installedImageVersion((string) @file_get_contents('/app/paywarr-versions.txt'), $installed);
+                }
+                $channel = self::updateChannel($installed);
+                $row = ['channel' => $channel, 'name' => $source['name'], 'installed' => $installed, 'latest' => null, 'newer' => [], 'folder' => $source['folder'], 'repo' => $source['repo'], 'error' => ''];
+                if ($channel !== 'stable') {
+                    // GitHub main is not proof of a published dev or beta image.
+                    $row['error'] = 'Check your configured Docker channel for updates. Published prerelease discovery is not available here.';
+                    $out[$key] = $row;
+                    continue;
+                }
                 try {
                     $raw = 'https://raw.githubusercontent.com/' . $source['repo'] . '/main/';
                     $php = Http::timeout(10)->get($raw . $source['file']);

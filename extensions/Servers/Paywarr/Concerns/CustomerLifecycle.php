@@ -170,11 +170,21 @@ trait CustomerLifecycle
             if ($status !== 'succeeded') {
                 continue;
             }
-            $paid += (float) $transaction->amount;
-            $kept += (float) $transaction->amount - (float) $transaction->refunded_amount;
+            $amount = $transaction->amount;
+            $refunded = $transaction->refunded_amount ?? 0;
+            if (!is_numeric($amount) || !is_numeric($refunded)) {
+                return false;
+            }
+            $amount = (float) $amount;
+            $refunded = (float) $refunded;
+            if (!is_finite($amount) || !is_finite($refunded) || $amount < 0 || $refunded < 0 || $refunded > $amount) {
+                return false;
+            }
+            $paid += $amount;
+            $kept += $amount - $refunded;
         }
 
-        return $paid > 0 && $kept < 0.005;
+        return is_finite($paid) && is_finite($kept) && $paid > 0 && $kept < 0.005;
     }
 
     /**

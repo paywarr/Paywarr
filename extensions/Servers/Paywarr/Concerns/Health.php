@@ -63,7 +63,10 @@ trait Health
      */
     public function retryPending(?iterable $services = null, ?callable $run = null): array
     {
-        $services ??= Service::whereHas('properties', fn ($query) => $query->where('key', self::PROP_PENDING))->get();
+        $started = time();
+        $databaseScan = $services === null;
+        $services ??= Service::whereHas('properties', fn ($query) => $query->where('key', self::PROP_PENDING))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))->get();
         $run ??= fn (string $action, Service $service) => $action === 'suspend'
             ? ExtensionHelper::suspendServer($service)
             : ExtensionHelper::terminateServer($service);
@@ -73,6 +76,19 @@ trait Health
         $errors = [];
 
         foreach ($services as $service) {
+            // The scan may precede a renewal or cancellation by several seconds.
+            // Re-read before deciding; this narrows the race, not a distributed lock.
+            try {
+                $service->refresh();
+                if ($databaseScan && $service->product?->server?->extension !== 'Wizarr') {
+                    continue;
+                }
+            } catch (Throwable $e) {
+                $failed++;
+                $errors[$service->id] = 'Could not verify the current subscription state.';
+                Log::warning('Paywarr: retry skipped for service ' . $service->id . ' because its current state could not be read (' . get_class($e) . ').');
+                continue;
+            }
             $pending = $this->propertyValue($service, self::PROP_PENDING);
 
             // Must still match what Paymenter wants: paid again means leave it.
@@ -99,6 +115,14 @@ trait Health
             }
         }
 
+        try {
+            Cache::put('paywarr:retry-pending:summary', [
+                'started_at' => $started, 'finished_at' => time(), 'retried' => $retried, 'failed' => $failed,
+            ], 7 * 86400);
+        } catch (Throwable) {
+            // Diagnostics must not interrupt the remaining hourly tasks.
+        }
+
         return ['retried' => $retried, 'failed' => $failed, 'errors' => $errors];
     }
 
@@ -108,6 +132,18 @@ trait Health
 
     /** The same alert is repeated once a day while it lasts, not every hour. */
     private const ALERT_REPEAT_SECONDS = 86400;
+
+    /** Last completed retry stage, not a guarantee of current queue health. */
+    public static function retryPendingSummary(): ?array
+    {
+        try {
+            $value = Cache::get('paywarr:retry-pending:summary');
+
+            return is_array($value) && isset($value['started_at'], $value['finished_at'], $value['retried'], $value['failed']) ? $value : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
 
     /**
      * What needs a person, from the hourly run. Empty when all is well.
@@ -182,18 +218,21 @@ trait Health
 
             if ($problems && (!$last || $last['digest'] !== $digest || $now - $last['at'] >= self::ALERT_REPEAT_SECONDS)) {
                 $posted = "**Paywarr needs a look**\n- " . implode("\n- ", $problems);
-                Cache::put('wizarr:alert', ['digest' => $digest, 'at' => $now], 2 * self::ALERT_REPEAT_SECONDS);
             } elseif (!$problems && $last) {
                 $posted = '**Paywarr: all good again.** The problems reported earlier are gone.';
-                Cache::forget('wizarr:alert');
             }
 
             if ($posted !== null && $webhook !== '') {
                 // No pings: a customer's name in a message must not mention anyone.
                 $send('post', $webhook, ['content' => $posted, 'username' => 'Paywarr', 'allowed_mentions' => ['parse' => []]]);
+                if ($problems) {
+                    Cache::put('wizarr:alert', ['digest' => $digest, 'at' => $now], 2 * self::ALERT_REPEAT_SECONDS);
+                } else {
+                    Cache::forget('wizarr:alert');
+                }
             }
         } catch (Throwable $e) {
-            Log::warning('Paywarr: could not send the alert: ' . $e->getMessage());
+            Log::warning('Paywarr: could not send the alert (' . get_class($e) . '), will retry.');
         }
 
         $heartbeat = trim((string) $this->config('heartbeat_url'));
@@ -201,7 +240,7 @@ trait Health
             try {
                 $send('get', $heartbeat, []);
             } catch (Throwable $e) {
-                Log::warning('Paywarr: heartbeat URL did not answer: ' . $e->getMessage());
+                Log::warning('Paywarr: heartbeat URL did not answer (' . get_class($e) . ').');
             }
         }
 
@@ -227,18 +266,21 @@ trait Health
                 $last = end($errors);
                 $posted = '**Paywarr: the shop is answering errors.** ' . count($errors) . ' pages answered 500 in the last 10 minutes. The last: '
                     . $last['method'] . ' ' . $last['path'] . ' (' . $last['error'] . '). The full error is in Paymenter\'s log; Paywarr -> Checks has a summary.';
-                Cache::put('wizarr:page-errors-alert', ['at' => $now], 2 * 86400);
             } elseif (is_array($alerted) && \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::recent(1800, $now) === []) {
                 $posted = '**Paywarr: pages answer normally again.** No page has failed for 30 minutes.';
-                Cache::forget('wizarr:page-errors-alert');
             }
 
             $webhook = trim((string) $this->config('alert_webhook'));
             if ($posted !== null && $webhook !== '') {
                 ($send ?? $this->alertSender())('post', $webhook, ['content' => $posted, 'username' => 'Paywarr', 'allowed_mentions' => ['parse' => []]]);
+                if (count($errors) >= 5) {
+                    Cache::put('wizarr:page-errors-alert', ['at' => $now], 2 * 86400);
+                } else {
+                    Cache::forget('wizarr:page-errors-alert');
+                }
             }
         } catch (Throwable $e) {
-            Log::warning('Paywarr: could not send the page error alert: ' . $e->getMessage());
+            Log::warning('Paywarr: could not send the page error alert (' . get_class($e) . '), will retry.');
         }
 
         return $posted;

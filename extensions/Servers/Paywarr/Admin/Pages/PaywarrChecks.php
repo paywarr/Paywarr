@@ -8,6 +8,8 @@ use App\Admin\Resources\ProductResource;
 use Filament\Actions\Action;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -42,7 +44,22 @@ class PaywarrChecks extends Page implements HasTable
 
     public function content(Schema $schema): Schema
     {
-        return $schema->components([EmbeddedTable::make()]);
+        return $schema->components([
+            Section::make('Subscription retry monitor')->schema([
+                Text::make(function (): string {
+                    $summary = Wizarr::retryPendingSummary();
+                    if ($summary === null) {
+                        return 'No completed retry run recorded yet. Current status is unknown.';
+                    }
+                    $age = max(0, time() - (int) $summary['finished_at']);
+                    return 'Last completed: ' . date('Y-m-d H:i:s', (int) $summary['finished_at'])
+                        . ' · Retried: ' . (int) $summary['retried'] . ' · Failed: ' . (int) $summary['failed']
+                        . ($age > 7200 ? ' · Last observation is stale' : '')
+                        . '. Only suspension and termination retries are covered.';
+                }),
+            ]),
+            EmbeddedTable::make(),
+        ]);
     }
 
     protected function getHeaderActions(): array

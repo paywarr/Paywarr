@@ -36,7 +36,7 @@ class ListServers extends ListRecords
         $table->getColumn('name')->weight('bold')->wrap()->sortable()
             ->description(fn ($record) => ($provider($record) ?? ($da ? 'Vælg forbindelse' : 'Choose connection')) . ' · #' . $record->id);
 
-        return $table->recordClasses('wa-catalog-row')->pushColumns([
+        return $table->recordClasses('wa-catalog-row wa-server-row')->pushColumns([
             TextColumn::make('setup')->label($da ? 'Opsætning' : 'Setup')->badge()
                 ->state(function ($record) use ($da, $provider) {
                     if (!$record->enabled) {

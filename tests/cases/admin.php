@@ -133,14 +133,17 @@ test('boot also works when the scheduler already exists', function () {
 test('the scheduled task runs the retry', function () {
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext()->boot();
-    $service = service();
+    $service = wizarrService(1);
     $service->status = 'active';
     $service->properties()->updateOrCreate(['key' => 'wizarr_pending'], ['name' => 'x', 'value' => 'suspend']);
-    Service::$all = [$service];
+    $other = wizarrService(2, [], 'Pterodactyl');
+    $other->properties()->updateOrCreate(['key' => 'wizarr_pending'], ['name' => 'x', 'value' => 'suspend']);
+    Service::$all = [$service, $other];
 
     $event = $app->make(\Illuminate\Console\Scheduling\Schedule::class)->events[0];
     ($event->callback)();
     ok(!isset($service->propertyArray()['wizarr_pending']), 'stale marker on an active service dropped by the scheduled run');
+    same('suspend', $other->propertyArray()['wizarr_pending'], 'other extension untouched');
     Service::$all = [];
 });
 test('boot: the shop gate is only switched on when asked for', function () {
@@ -975,4 +978,51 @@ test('checks: an unconfigured connection identifies the server and opens its set
     $row = ext()->adminHealth($inventory, [], [], [])[0];
     same('Server "Media" needs a connection', $row['what'], 'no empty address or false outage');
     same('server:17', $row['where'], 'go directly to the affected server');
+});
+
+
+test('alerts: failed delivery is retried and recovery is not forgotten before delivery', function () {
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $w = ext(['alert_webhook' => WEBHOOK]);
+    $sent = [];
+    $t = time();
+    $stuck = [waitingService(55, 3600)];
+    $w->reportHealth([], $stuck, recorder($sent, fail: true), $t);
+    ok($w->reportHealth([], $stuck, recorder($sent), $t + 3600) !== null, 'failed alert retried next hour');
+    same(null, $w->reportHealth([], $stuck, recorder($sent), $t + 7200), 'confirmed alert deduplicated');
+    $w->reportHealth([], [], recorder($sent, fail: true), $t + 10800);
+    same('**Paywarr: all good again.** The problems reported earlier are gone.', $w->reportHealth([], [], recorder($sent), $t + 14400), 'failed recovery retried');
+    same(null, $w->reportHealth([], [], recorder($sent), $t + 18000), 'confirmed recovery deduplicated');
+    same(4, count($sent), 'two attempts per notification');
+});
+
+test('page errors: failed notification and recovery are retried', function () {
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    $w = ext(['alert_webhook' => WEBHOOK]);
+    $t = time();
+    $sent = [];
+    for ($i = 0; $i < 5; $i++) {
+        $pe::record('GET', '/', 'error', $t);
+    }
+    $w->reportPageErrors(recorder($sent, fail: true), $t);
+    ok($w->reportPageErrors(recorder($sent), $t + 60) !== null, 'failed page alert retried');
+    same(null, $w->reportPageErrors(recorder($sent), $t + 120), 'confirmed alert deduplicated');
+    $w->reportPageErrors(recorder($sent, fail: true), $t + 1900);
+    ok(str_contains((string) $w->reportPageErrors(recorder($sent), $t + 1960), 'answer normally again'), 'failed recovery retried');
+    same(4, count($sent), 'two attempts per notification');
+});
+
+
+test('connection observations: successful and failed checks both carry an actual check time', function () {
+    $servers = [
+        (object) ['id' => 17, 'name' => 'Home', 'settings' => ['host' => $GLOBALS['STUB'], 'api_key' => 'stub-key']],
+        (object) ['id' => 18, 'name' => 'Unavailable', 'settings' => ['host' => 'http://127.0.0.1:1', 'api_key' => 'stub-key']],
+    ];
+    $before = time();
+    [$up, $down] = ext()->adminInventory($servers, []);
+    same([true, false], [$up['ok'], $down['ok']], 'actual results');
+    foreach ([$up, $down] as $observation) {
+        ok(is_int($observation['checked_at'] ?? null) && $observation['checked_at'] >= $before && $observation['checked_at'] <= time(), 'timestamp records actual observation, not render time');
+    }
 });

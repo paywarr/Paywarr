@@ -1159,3 +1159,67 @@ test('my devices: isolate same-name streams and history by the recorded grant se
     same(['north'], array_column($ext::streamsFor($rows, $accounts), 'id'), 'only the owned session can be stopped');
     same(['north'], array_column($ext::devicesFrom($rows, $accounts), 'device'), 'only the owned history');
 });
+
+
+test('backup: failure during a later write rolls back earlier data and preserves secrets', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $keep = \App\Models\Property::$rows;
+    try {
+        $W::storePut('settings', ['news_day' => '1', 'discord_bot_token' => 'enc:mine']);
+        $W::storePut('campaigns', [['id' => 'original']]);
+        \App\Models\Property::$failWriteKey = 'settings';
+        $failed = false;
+        try {
+            $W::restoreBackup(['paywarr' => '2.28.0', 'data' => [
+                'campaigns' => [['id' => 'changed']], 'settings' => ['news_day' => '6'],
+            ]]);
+        } catch (\RuntimeException $e) {
+            same('simulated property write failure', $e->getMessage(), 'original write error');
+            $failed = true;
+        }
+        ok($failed, 'restore must fail');
+        same([['id' => 'original']], $W::storeGet('campaigns'), 'earlier write rolled back');
+        same(['news_day' => '1', 'discord_bot_token' => 'enc:mine'], $W::storeGet('settings'), 'existing secrets preserved');
+    } finally {
+        \App\Models\Property::$failWriteKey = null;
+        \App\Models\Property::$rows = $keep;
+        $W::forgetGlobalSettings();
+    }
+});
+
+
+test('switching: a failed finalization retains the move for a later retry', function () {
+    $now = time();
+    $service = chosen('');
+    $product = settings(['server_ids' => ['1', '4']]);
+    $service->product->settings = $product;
+    $service->properties()->updateOrCreate(['key' => 'wizarr_servers'], ['name' => 'x', 'value' => '1']);
+    ext()->createServer($service, $product, props($service));
+    ext()->switchServer($service, 'server:4', $now);
+    $before = $service->propertyArray();
+    stub('/_test/set', ['fail_next' => 100]);
+    same([], ext()->finishSwitches([$service], $now + 8 * 86400), 'not completed during outage');
+    $after = $service->propertyArray();
+    ok(ext()->switchRefusal($service, $now + 8 * 86400) !== null, 'move still protected');
+    $markers = array_filter($before, fn ($key) => str_contains($key, 'switch') && str_contains($key, 'keep'), ARRAY_FILTER_USE_KEY);
+    ok($markers !== [], 'fixture has move marker');
+    same($markers, array_intersect_key($after, $markers), 'original move marker retained');
+    stub('/_test/set', ['fail_next' => 0]);
+    same([1], ext()->finishSwitches([$service], $now + 8 * 86400 + 60), 'recovers next run');
+    same(['4'], ext()->grantKeys($service->propertyArray()), 'target grant only');
+});
+
+
+test('updates: Docker version metadata identifies prerelease channel without treating main as its update feed', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    same('2.28.0-dev.60d7e4f2996c', $W::installedImageVersion("paywarr=2.28.0-dev.60d7e4f2996c\nstats=v1.2.3\n", '2.28.0'), 'published dev identity');
+    same('3.0.0-beta.1', $W::installedImageVersion("paywarr=3.0.0-beta.1\n", '2.28.0'), 'beta image identity');
+    same('2.28.0', $W::installedImageVersion("paywarr=v2.28.0\n", '2.28.0'), 'legacy stable');
+    same('2.28.0', $W::installedImageVersion("paywarr=main\n", '2.28.0'), 'unversioned legacy image falls back');
+    same('dev', $W::installedImageVersion("paywarr=dev\n", '2.28.0'), 'unversioned developer build is not stable');
+    same('dev', $W::updateChannel('dev.' . str_repeat('a', 40)), 'local CI candidate');
+    same('dev', $W::updateChannel('2.28.0-dev.60d7e4f2996c'), 'published dev');
+    same('beta', $W::updateChannel('3.0.0-beta.1'), 'beta');
+    same('stable', $W::updateChannel('2.28.0'), 'stable');
+    same([], $W::newerSections("## 3.0.0\n- stable\n", '2.28.0-dev.60d7e4f2996c'), 'dev does not advertise stable updates');
+});

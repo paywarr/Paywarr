@@ -75,7 +75,9 @@ const pass = (what) => console.log(`  ok    ${what}`);
     assert.equal(new URL(await newsLink.getAttribute('href'), base).pathname, '/paywarr/whats-new', 'news link destination');
     await Promise.all([
       page.waitForURL(url => url.pathname === '/paywarr/whats-new', { waitUntil: 'domcontentloaded' }),
-      newsLink.click(),
+      // The explicit URL wait and content assertions below are the navigation contract.
+      // Do not also wait for Playwright's implicit full navigation on click.
+      newsLink.click({ noWaitAfter: true }),
     ]);
     const item = page.locator('.pw-news-item').first();
     assert.equal((await item.locator('h2').innerText()).trim(), 'New guide <for Apple TV>', 'the title as text');
