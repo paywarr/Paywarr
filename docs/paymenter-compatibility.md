@@ -25,7 +25,7 @@ The Compatibility Center under Admin → Updates reads the installed version, la
 
 ## Backup and rollback
 
-Use a separate test installation for Dev and Beta. Before updating a production Docker installation, stop Paywarr and all application writers; record configuration and mounts separately. Keep the known-good image locally and its immutable registry digest. For MariaDB/MySQL, obtain a complete offline-consistent database dump while writers remain stopped.
+Use a separate test installation for Dev and Beta. Before updating a production Docker installation, stop Paywarr and all application writers; record configuration and mounts separately. Keep the known-good image locally and its immutable registry digest. The checkpoint includes the actual Docker image as image.tar (allow sufficient disk space). For MariaDB/MySQL, obtain a complete offline-consistent database dump while writers remain stopped.
 
 The local checkpoint helper requires Bash, Docker, jq, tar and sha256sum. Run on a trusted host; archives contain the encryption key and potentially sensitive customer data. It refuses a running container, missing data, extra custom mounts and existing destinations. Back up additional mounts/configuration separately if you use them; the helper deliberately refuses incomplete coverage. It does not stop or start a container or automatically import a database.
 
@@ -41,7 +41,7 @@ bash docker/recovery-checkpoint.sh verify /mnt/backup/paywarr-before-upgrade
 bash docker/recovery-checkpoint.sh extract /mnt/backup/paywarr-before-upgrade /mnt/backup/paywarr-restore
 ```
 
-A successful checksum is not proof of database consistency. Test restore before rollout. In Unraid, use the digest from the extracted image.json as Repository, point appdata and uploads to fresh restored directories, and restore an external dump into a **separate** database before starting. Never point an older image at a migrated database. Verify login, encrypted keys, paid subscriptions, invoices, uploads and integrations before reopening traffic. Never automatically downgrade or delete data after a failed health check.
+A successful checksum is not proof of database consistency. Test restore before rollout. In Unraid, use the digest from the extracted image.json as Repository, point appdata and uploads to fresh restored directories, and restore an external dump into a **separate** database before starting. If the digest is no longer available from the registry, load the trusted checkpoint with `docker image load -i /mnt/backup/paywarr-before-upgrade/image.tar`, verify the loaded image ID against image.json and use a unique local recovery tag. Never point an older image at a migrated database. Verify login, encrypted keys, paid subscriptions, invoices, uploads and integrations before reopening traffic. Never automatically downgrade or delete data after a failed health check.
 
 ## Verification limits
 
