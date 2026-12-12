@@ -10,6 +10,8 @@ on:
       - '.github/workflows/develop-candidate.yml'
       - 'docker/upgrade-test.sh'
       - 'docker/upgrade-test.cjs'
+      - 'docker/auth-test.sh'
+      - 'docker/auth-test.cjs'
   workflow_dispatch:
 
 permissions:
