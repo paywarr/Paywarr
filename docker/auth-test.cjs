@@ -26,13 +26,27 @@ async function status(page, path) {
 }
 
 async function submitAndWait(page, action) {
-  // Wait for this submission rather than an already-idle page or a fixed sleep.
+  // The POST can finish while Livewire is still starting its redirect.
+  // Arm the main-frame navigation before clicking, including same-URL reloads.
+  const before = page.url();
+  const navigation = page.waitForEvent('framenavigated', {
+    predicate: frame => frame === page.mainFrame(),
+  }).then(() => null, error => error);
   const [response] = await Promise.all([
     page.waitForResponse(r => r.request().method() === 'POST' && /\/(?:paymenter|livewire)\/update\/?$/.test(new URL(r.url()).pathname)),
     action(),
   ]);
   assert.equal(response.status(), 200, 'Livewire authentication action responds');
-  await response.finished();
+  const payload = await response.json();
+  const redirect = payload.components?.find(component => component.effects?.redirect)?.effects.redirect;
+  if (redirect) {
+    const target = new URL(redirect, before).href;
+    if (target === before) {
+      const error = await navigation;
+      if (error) throw error;
+    }
+    await page.waitForURL(target, { waitUntil: 'domcontentloaded' });
+  }
   await page.waitForLoadState('networkidle');
 }
 
@@ -209,10 +223,12 @@ async function check(name, fn, browser) {
         await login(page, ...ADMIN);
         assert.equal(await whoami(page), ids.admin);
         await logout(page);
+        assert.equal(await whoami(page), null, 'admin signed out before customer login');
         await login(page, ...CUSTOMER);
         assert.equal(await whoami(page), ids.customer);
         assert.equal(await status(page, '/admin'), 403);
         await logout(page);
+        assert.equal(await whoami(page), null, 'customer signed out before admin login');
         await login(page, ...ADMIN);
         assert.equal(await whoami(page), ids.admin);
         assert.equal(await status(page, '/admin'), 200);
