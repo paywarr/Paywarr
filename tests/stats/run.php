@@ -1199,6 +1199,26 @@ test('overview: most watched titles, both sources together, with who watched the
     same([], array_values(array_filter(state()['requests'], fn ($r) => in_array($r['path'], ['/top-media', 'v1:/activity'], true) || str_ends_with($r['path'], '/stats'))), 'one history instead of top lists, activity and a call per user');
 });
 
+test('overview: dense daily play counts retain exact accessible dates and per-server counts', function () {
+    overviewFixture();
+    $ext = overviewStats();
+    $overview = $ext->overview();
+    $dates = array_keys($overview['days']);
+    $overview['days'][$dates[27]] = ['Silo' => 13, 'Wafflehub Jellyfin' => 2];
+    $overview['days'][$dates[28]] = ['Silo' => 76];
+    $overview['days'][$dates[29]] = ['Silo' => 123];
+    $html = $ext->adminHtml($overview);
+    ok(preg_match('~<details class="ps-day-details">.*?</details>~s', $html, $m) === 1, 'touch and keyboard accessible daily breakdown');
+    same(30, substr_count($m[0], '<th scope="row">'), 'all days retained including zero days');
+    foreach ([[$dates[27], '15', '13 Silo', '2 Wafflehub Jellyfin'], [$dates[28], '76', '76 Silo'], [$dates[29], '123', '123 Silo']] as $row) {
+        $date = date('M j, Y', strtotime(array_shift($row)));
+        ok(preg_match('~<tr><th scope="row">' . preg_quote($date, '~') . '</th>.*?</tr>~s', $m[0], $daily) === 1, 'date row ' . $date);
+        foreach ($row as $value) {
+            ok(str_contains($daily[0], $value), 'exact daily count ' . $value);
+        }
+    }
+});
+
 test('overview: media servers, with users, customers, streams, plays and status', function () {
     overviewFixture();
     $servers = array_column(overviewStats()->overview()['servers'], null, 'name');
