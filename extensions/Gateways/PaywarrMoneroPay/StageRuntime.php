@@ -68,12 +68,26 @@ final class StageRuntime
         if (!$row['address'] || $row['state']==='creating') { return $row; }
         if ($row['endpoint']!==$client->url) { throw new RuntimeException('Original endpoint changed'); }
         $receipt=$client->receipt($row['address'],$row['order_id'],(int)$row['atomic_amount'],$row['provider_created_at']);
-        $expired=strtotime((string)$row['expires_at'])<=now()->timestamp;
-        $state=StageStatus::classify((int)$row['atomic_amount'],$receipt,$expired && $row['state']!=='test_paid');
-        // Review is sticky. A previously confirmed test receipt that regresses is flagged.
-        if ($row['state']==='review' || ($row['state']==='test_paid' && $state!=='test_paid')) { $state='review'; }
+        $now=now()->timestamp;
+        $expiry=strtotime((string)$row['expires_at']);
+        $state=StageStatus::classify((int)$row['atomic_amount'],$receipt,$expiry<=$now);
+        $candidate=StageStatus::classify((int)$row['atomic_amount'],$receipt);
+        $firstSeen=$row['first_seen_at']===null?null:(int)$row['first_seen_at'];
+        $pinned=$row['observed_tx_hash'];
+        if (in_array($candidate,['confirming','test_paid'],true)) {
+            $tx=$receipt['transactions'][0]['tx_hash'];
+            if (DeadlinePolicy::canFinish($expiry,$now,$firstSeen,$pinned,$tx)) {
+                $state=$candidate;
+                $firstSeen??=$now;
+                $pinned??=$tx;
+            } else { $state='review'; }
+        }
+        // Review is sticky. A confirmed receipt or observed transfer that disappears is flagged.
+        if ($row['state']==='review' || ($row['state']==='test_paid' && $state!=='test_paid') ||
+            ($pinned!==null && in_array($state,['pending','expired'],true))) { $state='review'; }
         DB::table(self::TABLE)->where('id',$row['id'])->where('revision',$row['revision'])
-            ->update(['state'=>$state,'revision'=>DB::raw('revision+1'),'last_checked_at'=>now(),'updated_at'=>now()]);
+            ->update(['state'=>$state,'first_seen_at'=>$firstSeen,'observed_tx_hash'=>$pinned,
+                'revision'=>DB::raw('revision+1'),'last_checked_at'=>now(),'updated_at'=>now()]);
         return self::find($actor,$order)??throw new RuntimeException('Test attempt disappeared');
     }
 
