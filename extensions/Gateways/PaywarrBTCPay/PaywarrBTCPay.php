@@ -51,8 +51,9 @@ final class PaywarrBTCPay extends Gateway
             if (!Auth::check()||(int)$fresh->user_id!==(int)Auth::id()||$fresh->status!==Invoice::STATUS_PENDING) {
                 throw new \RuntimeException('Invoice unavailable');
             }
-            return Runtime::begin(Runtime::record(),'live',CheckoutPolicy::quote($fresh->currency_code,$fresh->remaining),
+            Runtime::begin(Runtime::record(),'live',CheckoutPolicy::quote($fresh->currency_code,$fresh->remaining),
                 (int)$fresh->id,null,route('invoices.show',$fresh).'?checkPayment=true');
+            return route('extensions.paywarr-btcpay.checkout',['invoiceId'=>$fresh->id]);
         } catch (\Throwable) {
             throw ValidationException::withMessages(['selectedMethod'=>__('BTCPay checkout unavailable or requires review. Contact support before retrying.')]);
         }
@@ -60,6 +61,7 @@ final class PaywarrBTCPay extends Gateway
     public function boot()
     {
         View::addNamespace('paywarr-btcpay',__DIR__.'/resources/views');
+        View::addNamespace('paywarr-crypto-checkout',dirname(__DIR__).'/PaywarrCrypto/resources/views');
         require __DIR__.'/routes.php';
         Event::listen('navigation.dashboard',static fn()=>[
             'name'=>__('BTCPay administration'),'route'=>'extensions.paywarr-btcpay.admin',
