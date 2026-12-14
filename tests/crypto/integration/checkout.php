@@ -47,6 +47,13 @@ checkCrypto(GatewayRuntime::settings($gateway->fresh())['api_token'] === 'fake-t
 $plugin = new PaywarrCrypto(GatewayRuntime::settings($gateway->fresh()));
 checkCrypto(!$plugin->canUseGateway(99, 'USD', 'invoice'), 'disabled gateway offered');
 $plugin->boot();
+// This fixture creates the gateway after Laravel's normal provider boot. Refresh the
+// named-route lookup just as Laravel does at the end of application boot.
+app('router')->getRoutes()->refreshNameLookups();
+app('router')->getRoutes()->refreshActionLookups();
+checkCrypto(app('router')->has('extensions.paywarr-crypto.notify'), 'callback route not registered');
+checkCrypto(str_contains(\Illuminate\Support\Facades\URL::signedRoute('extensions.paywarr-crypto.notify', ['orderId' => 'pw-test']), 'signature='), 'callback signing failed');
+echo "Crypto gateway configuration and route registration OK\n";
 
 $user = User::create(['first_name' => 'Crypto', 'last_name' => 'Customer', 'email' => 'crypto-customer@example.com',
     'password' => bcrypt('Crypto-test-pass-12345'), 'email_verified_at' => now()]);
@@ -100,7 +107,9 @@ checkCrypto($plugin->canUseGateway(99, 'USD', 'invoice'), 'enabled checkout not 
 Auth::login($other);
 rejectsCrypto(fn () => $plugin->pay($invoice, 99), 'cross-account checkout succeeded');
 Auth::login($user);
+echo "Crypto ownership and opt-in checks OK\n";
 checkCrypto($plugin->pay($invoice, 99) === 'https://checkout.example/i/bc-1', 'invalid hosted checkout');
+echo "Crypto hosted checkout OK\n";
 checkCrypto($plugin->pay($invoice, 99) === 'https://checkout.example/i/bc-1' && $creates === 1, 'duplicate provider invoice');
 $attempt = DB::table('paywarr_crypto_attempts')->where('invoice_id', $invoice->id)->first();
 checkCrypto($attempt->state === 'pending' && $attempt->provider_id === 'bc-1', 'attempt not bound');
