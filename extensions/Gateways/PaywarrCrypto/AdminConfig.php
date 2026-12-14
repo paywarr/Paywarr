@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Paymenter\Extensions\Gateways\PaywarrCrypto;
 
-/** Configuration contract for the future native Gateway subclass. */
+/** Non-secret settings; the API token is saved separately with encryption enforced. */
 final class AdminConfig
 {
     public static function fields(): array
@@ -12,11 +12,10 @@ final class AdminConfig
         return [
             ['name' => 'checkout_mode', 'label' => 'Crypto checkout', 'type' => 'select', 'required' => true, 'default' => 'disabled',
                 'options' => ['disabled' => 'Disabled', 'manual_review' => 'Enabled — manual approval required'],
-                'description' => 'Experimental. Verify every payment in your receiving wallet before approving.'],
+                'description' => 'Experimental. Save the API token on the Crypto administration page and independently verify each payment.'],
             ['name' => 'api_url', 'label' => 'Bitcart API URL', 'type' => 'text', 'required' => true],
             ['name' => 'checkout_url', 'label' => 'Bitcart checkout URL', 'type' => 'text', 'required' => true],
             ['name' => 'store_id', 'label' => 'Bitcart store ID', 'type' => 'text', 'required' => true],
-            ['name' => 'api_token', 'label' => 'Bitcart API token', 'type' => 'password', 'required' => true, 'encrypted' => true],
         ];
     }
 

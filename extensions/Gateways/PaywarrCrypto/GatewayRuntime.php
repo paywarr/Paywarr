@@ -32,7 +32,12 @@ final class GatewayRuntime
 
     public static function settings(Gateway $gateway): array
     {
-        return ExtensionHelper::settingsToArray($gateway->settings);
+        $values = ExtensionHelper::settingsToArray($gateway->settings);
+        $token = $gateway->settings->firstWhere('key', 'api_token');
+        if (!$token || !$token->encrypted || !is_string($token->value) || $token->value === '') {
+            throw new RuntimeException('An encrypted Bitcart token is required');
+        }
+        return $values;
     }
 
     private static function client(int $gatewayId): BitcartClient
@@ -67,7 +72,7 @@ final class GatewayRuntime
     }
 
     /** Shell-operator approval only, after independently verifying the actual receiving wallet. */
-    public static function approve(string $orderId, string $transaction): void
+    public static function approve(string $orderId, string $transaction, ?int $actorId = null): void
     {
         $store = new DatabaseReconciliationStore();
         $attempt = $store->find(GatewaySettings::identifier($orderId));
@@ -89,7 +94,7 @@ final class GatewayRuntime
             throw new RuntimeException('Transaction reference mismatch');
         }
         $reference = hash('sha256', strtolower($transaction));
-        DB::transaction(static function () use ($attempt, $reference) {
+        DB::transaction(static function () use ($attempt, $reference, $actorId) {
             // Reserve exactly once. SQLite serializes writers; MariaDB holds the row lock.
             $claimed = DB::table(self::TABLE)->where('id', $attempt['id'])
                 ->where('state', 'evidence_ready')->where('observation_version', $attempt['observation_version'])
@@ -122,7 +127,7 @@ final class GatewayRuntime
                 throw new RuntimeException('Invoice was not marked paid');
             }
             DB::table(self::TABLE)->where('id', $attempt['id'])->update([
-                'state' => 'credited', 'approved_at' => now(), 'updated_at' => now(),
+                'state' => 'credited', 'approved_at' => now(), 'approved_by' => $actorId, 'updated_at' => now(),
             ]);
         });
     }

@@ -10,6 +10,8 @@ use App\Models\Invoice;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
@@ -41,7 +43,9 @@ final class PaywarrCrypto extends Gateway
                 return false;
             }
             CheckoutPolicy::quote((string) $currency, $total);
-            AdminConfig::settings($this->config);
+            $record = GatewayRuntime::record();
+            if (!$record->enabled) { return false; }
+            AdminConfig::settings(GatewayRuntime::settings($record));
             return true;
         } catch (\Throwable) {
             return false;
@@ -51,7 +55,7 @@ final class PaywarrCrypto extends Gateway
     public function testConfig()
     {
         try {
-            $client = BitcartClient::http(AdminConfig::settings($this->config));
+            $client = BitcartClient::http(AdminConfig::settings(GatewayRuntime::settings(GatewayRuntime::record())));
             return $client->checkConnection() && $client->checkToken();
         } catch (\Throwable) {
             return false;
@@ -91,7 +95,18 @@ final class PaywarrCrypto extends Gateway
 
     public function boot()
     {
+        View::addNamespace('paywarr-crypto', __DIR__ . '/resources/views');
         require __DIR__ . '/routes.php';
+        Event::listen('navigation.dashboard', static fn () => [
+            'name' => __('Crypto payments'), 'route' => 'extensions.paywarr-crypto.history',
+            'icon' => 'ri-wallet-3-line', 'priority' => 28,
+            'condition' => Auth::check(),
+        ]);
+        Event::listen('navigation.dashboard', static fn () => [
+            'name' => __('Crypto administration'), 'route' => 'extensions.paywarr-crypto.admin',
+            'icon' => 'ri-secure-payment-line', 'priority' => 29,
+            'condition' => CryptoPages::canView(Auth::user()),
+        ]);
 
         if (!app()->runningInConsole()) {
             return;

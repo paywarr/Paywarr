@@ -12,3 +12,14 @@ Route::post('/extensions/paywarr-crypto/notify/{orderId}', static function (stri
     ->middleware(['signed', 'throttle:30,1'])
     ->withoutMiddleware([VerifyCsrfToken::class])
     ->name('extensions.paywarr-crypto.notify');
+
+
+use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages;
+
+Route::middleware(['web', 'auth', 'throttle:60,1'])->group(function () {
+    Route::get('/crypto/history', [CryptoPages::class, 'history'])->name('extensions.paywarr-crypto.history');
+    Route::get('/crypto/admin', [CryptoPages::class, 'admin'])->name('extensions.paywarr-crypto.admin');
+    Route::post('/crypto/admin/token', [CryptoPages::class, 'token'])->name('extensions.paywarr-crypto.token');
+    Route::post('/crypto/admin/test', [CryptoPages::class, 'test'])->name('extensions.paywarr-crypto.test');
+    Route::post('/crypto/admin/approve', [CryptoPages::class, 'approve'])->name('extensions.paywarr-crypto.approve');
+});
