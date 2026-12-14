@@ -29,9 +29,9 @@ final class GreenfieldClient
             } catch (\Throwable) { throw new RuntimeException('BTCPay request failed'); }
         });
     }
-    private function request(string $verb,string $path,array $body=[]): array
+    private function request(string $verb,string $path,array $body=[],bool $invoiceResource=false): array
     {
-        return ($this->transport)($verb,$this->url.'/api/v1/stores/'.$this->storeId.$path,
+        return ($this->transport)($verb,$this->url.'/api/v1'.($invoiceResource?'':'/stores/'.$this->storeId).$path,
             ['Authorization'=>'token '.$this->key,'Accept'=>'application/json'],$body);
     }
     public function check(): bool
@@ -66,6 +66,6 @@ final class GreenfieldClient
         $this->checkout($remote['checkoutLink']??'');
         return $remote;
     }
-    public function fetch(string $id): array { return $this->request('GET','/invoices/'.$this->id($id)); }
-    public function methods(string $id): array { return $this->request('GET','/invoices/'.$this->id($id).'/payment-methods'); }
+    public function fetch(string $id): array { return $this->request('GET','/invoices/'.$this->id($id),[],true); }
+    public function methods(string $id): array { return $this->request('GET','/invoices/'.$this->id($id).'/payment-methods',[],true); }
 }
