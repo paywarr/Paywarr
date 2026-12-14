@@ -60,4 +60,27 @@ checkCrypto(StageRuntime::refresh((int)$user->id,$order,$stageClient)['state']==
 foreach ($before as $table=>$snapshot) {
     checkCrypto(DB::table($table)->orderBy($table==='paywarr_crypto_credit_claims'?'reference':'id')->get()->toJson()===$snapshot,'Stagenet changed '.$table);
 }
+// Fiat quote: a different test address and a fake public rate feed; no live invoice.
+putenv('PAYWARR_MONEROPAY_RATE_DEMO_KEY=fixture-key');
+\Illuminate\Support\Facades\Cache::forget('paywarr:moneropay:market-rates:v1');
+\Illuminate\Support\Facades\Http::fake(['https://api.coingecko.com/api/v3/simple/price*'=>static function($request){
+    checkCrypto($request->hasHeader('x-cg-demo-api-key','fixture-key'),'missing rate key');
+    parse_str(parse_url($request->url(),PHP_URL_QUERY),$query);
+    checkCrypto($query['ids']==='monero'&&$query['vs_currencies']==='dkk,eur,usd'&&count($query)===4,'unexpected rate request data');
+    return \Illuminate\Support\Facades\Http::response(['monero'=>['dkk'=>2500.25,'eur'=>335,'usd'=>375,'last_updated_at'=>now()->timestamp]]);
+}]);
+$fiatAddress='7'.str_repeat('A',94);
+$fiatClient=new MoneroPayClient('https://stage.example',static function($method,$path,$data)use($fiatAddress,$stageTime){
+    if ($path==='/health') { return ['status'=>200,'services'=>['walletrpc'=>true,'postgresql'=>true]]; }
+    checkCrypto($path==='/receive'&&$method==='POST'&&$data['amount']===39996000400,'wrong locked XMR quote');
+    return ['address'=>$fiatAddress,'amount'=>$data['amount'],'description'=>$data['description'],'created_at'=>$stageTime];
+});
+$fiatOrder=StageRuntime::beginFiat((int)$user->id,'DKK','100.00',$fiatClient);
+$fiatRow=StageRuntime::find((int)$user->id,$fiatOrder);
+checkCrypto($fiatRow['fiat_currency']==='DKK'&&$fiatRow['fiat_price']==='100.00'&&$fiatRow['fiat_rate']==='2500.25'&&
+    (int)$fiatRow['atomic_amount']===39996000400,'fiat snapshot not stored');
+foreach ($before as $table=>$snapshot) {
+    checkCrypto(DB::table($table)->orderBy($table==='paywarr_crypto_credit_claims'?'reference':'id')->get()->toJson()===$snapshot,'Fiat Stagenet changed '.$table);
+}
+putenv('PAYWARR_MONEROPAY_RATE_DEMO_KEY');
 echo "MONEROPAY-STAGENET-INTEGRATION-OK\n";
