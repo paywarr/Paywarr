@@ -42,4 +42,4 @@ require __DIR__ . '/checkout.php';
 
 require __DIR__ . '/bitcoin.php';
 
-require __DIR__ . '/sandbox.php';
+require __DIR__ . '/testnet.php';

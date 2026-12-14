@@ -15,7 +15,6 @@ Route::post('/extensions/paywarr-crypto/notify/{orderId}', static function (stri
 
 
 use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages;
-use Paymenter\Extensions\Gateways\PaywarrCrypto\SandboxPages;
 
 Route::middleware(['web', 'auth', 'throttle:60,1'])->group(function () {
     Route::get('/crypto/history', [CryptoPages::class, 'history'])->name('extensions.paywarr-crypto.history');
@@ -23,8 +22,4 @@ Route::middleware(['web', 'auth', 'throttle:60,1'])->group(function () {
     Route::post('/crypto/admin/token', [CryptoPages::class, 'token'])->name('extensions.paywarr-crypto.token');
     Route::post('/crypto/admin/test', [CryptoPages::class, 'test'])->name('extensions.paywarr-crypto.test');
     Route::post('/crypto/admin/approve', [CryptoPages::class, 'approve'])->name('extensions.paywarr-crypto.approve');
-    Route::get('/crypto/admin/sandbox', [SandboxPages::class, 'index'])->name('extensions.paywarr-crypto.sandbox');
-    Route::post('/crypto/admin/sandbox', [SandboxPages::class, 'create'])->name('extensions.paywarr-crypto.sandbox.create');
-    Route::get('/crypto/admin/sandbox/{reference}', [SandboxPages::class, 'show'])->where('reference', 'sandbox-[a-f0-9]{32}')->name('extensions.paywarr-crypto.sandbox.show');
-    Route::post('/crypto/admin/sandbox/{reference}', [SandboxPages::class, 'simulate'])->where('reference', 'sandbox-[a-f0-9]{32}')->name('extensions.paywarr-crypto.sandbox.simulate');
 });

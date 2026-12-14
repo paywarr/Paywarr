@@ -8,8 +8,6 @@ What changed in each version of Paywarr. The official public version series star
 
 ### Highlights
 
-- Paywarr Crypto 0.2.0: isolated staff-only sandbox checkout, eight simulated payment scenarios and test history, with no live ledger or wallet side effects.
-
 - Experimental Paywarr Crypto gateway: optional, disabled by default, self-hosted Bitcart checkout, encrypted token storage, signed notifications, periodic recovery, customer payment history and operator-reviewed native invoice credit. Optional automatic Bitcoin on-chain credit requires an independently configured watch-only Bitcoin Core node and at least six confirmations; real-provider and node verification remain release gates.
 
 - Improved admin and customer navigation, mobile layouts, translations, and server/extension overviews.

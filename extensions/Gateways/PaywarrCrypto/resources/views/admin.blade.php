@@ -5,11 +5,6 @@
         <p role="status" class="border border-neutral p-3 rounded">{{ session('crypto_message') }}</p>
     @endif
     @if($canConfigure)
-        <section class="rounded border border-neutral p-4 space-y-2">
-            <h2 class="font-semibold">{{ __('Crypto Sandbox') }}</h2>
-            <p>{{ __('Simulate test payments without Bitcart credentials or a wallet. Live payments stay separate.') }}</p>
-            <a class="underline" href="{{ route('extensions.paywarr-crypto.sandbox') }}">{{ __('Open sandbox') }}</a>
-        </section>
         <form method="post" action="{{ route('extensions.paywarr-crypto.token') }}" class="space-y-2">
             @csrf
             <label for="crypto-token">{{ __('New Bitcart API token') }}</label>
