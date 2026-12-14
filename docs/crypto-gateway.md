@@ -1,7 +1,6 @@
 # Paywarr Crypto — gateway implementation plan
 
-Status: foundation only. Not a usable or installable gateway yet. No payment routes,
-credentials, installation hooks or production payment processing are enabled.
+Status: provider, persistence and checkout/configuration contracts implemented in draft. Not a usable or installable gateway yet. No payment routes, installer registration or production payment processing are enabled.
 
 ## Architecture
 
@@ -57,6 +56,15 @@ plugins may have licensing fees.
    callback forgery/replay/concurrency, double-payment prevention, both database
    engines and real provider test transactions. Dev only after green CI and
    end-to-end verification; stable is unchanged.
+
+## Phase 2–3 implementation notes
+
+- Source contract inspected at Bitcart commit `0996280318b5afeec150250f7a3d42c0332b5ae0` (not a tested release): invoices use exact decimal strings; POST /invoices/order_id/{order_id}, GET /invoices/{id}, GET /stores/{id}; hosted checkout /i/{id} per current checkout docs.
+- The provider order-ID lookup is not a permanent idempotency guarantee: failed invoices may be excluded and simultaneous requests can race. The local database claims each attempt once before I/O, and an ambiguous response is sent to review without blind retries. A crash in creating is intentionally blocked until reconciliation exists.
+- Admin-controlled HTTPS API and checkout origins are separate; credentials stay server-side; HTTP redirects and unbounded timeouts are disabled. Private self-hosted destinations are allowed only as trusted admin configuration. Restrict admin access and egress at deployment.
+- Migration and database store are not wired into the installer yet; SQLite/MariaDB and concurrent integration tests remain required. One attempt per gateway/invoice until expiry, cancellation and safe replacement are implemented. The checkout coordinator returns a provider-hosted URL only after a validated durable binding. It must not be exposed until invoice ownership, gateway instance, current balance and settlement are enforced.
+- Paymenter 1.5.9 enables a newly created gateway by default. Deliberately omit the discoverable PaywarrCrypto gateway class until end-to-end gates exist. Admin field definitions and a store connection probe are ready for UI wiring; the public store read alone does not establish write authorization or wallet readiness. No checkout or connection-test UI is exposed.
+- Bitcart complete status alone is not proof of settlement: underpaid tolerance and administrator mark-complete exist. Require actual payment evidence and strict store policy before credit.
 
 ## Current tests
 
