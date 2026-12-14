@@ -27,7 +27,9 @@
     @endif
     @if($selected)
         @php($expired = strtotime((string)$selected['expires_at']) <= now()->timestamp)
-        <article class="space-y-4 rounded-lg border border-neutral p-4">
+        <article class="space-y-4 rounded-lg border border-neutral p-4" data-monero-stage
+            data-status-url="{{ route('extensions.paywarr-moneropay.status',['order'=>$selected['order_id']]) }}"
+            data-remaining="{{ max(0,strtotime((string)$selected['expires_at'])-now()->timestamp) }}">
             <div class="space-y-1">
                 <h2 class="text-lg font-semibold">{{ __('Pay with Monero') }} ({{ __('TESTNET — Stagenet') }})</h2>
                 <p class="break-all text-sm">{{ __('Order') }} {{ $selected['order_id'] }}</p>
@@ -35,7 +37,7 @@
             <div class="grid gap-3 sm:grid-cols-2">
                 <div>
                     <p class="text-sm">{{ __('Status') }}</p>
-                    <p role="status" class="font-semibold">{{ $selected['state']==='pending' && $expired ? __('Expired — refresh status') : match($selected['state']) {
+                    <p role="status" class="font-semibold" data-stage-label>{{ $selected['state']==='pending' && $expired ? __('Expired — refresh status') : match($selected['state']) {
                         'pending'=>__('Awaiting test payment'), 'confirming'=>__('Confirming'),
                         'test_paid'=>__('Test payment detected and unlocked'), 'expired'=>__('Expired'),
                         default=>__('Requires review'),
@@ -44,25 +46,26 @@
                 <div>
                     <p class="text-sm">{{ __('Payment deadline') }}</p>
                     <p>{{ $selected['expires_at'] }}</p>
+                    <p class="font-mono" data-stage-countdown></p>
                 </div>
             </div>
             @if($paymentAvailable)
-                <div class="space-y-2">
+                <div class="space-y-2" data-stage-payment>
                     @if($qr)
                         <img src="{{ $qr }}" width="256" height="256" class="mx-auto max-w-full" alt="{{ __('Stagenet Monero payment QR code') }}">
                     @endif
                     <label class="block" for="stage-quote">{{ __('Exact amount (XMR)') }}</label>
                     <input id="stage-quote" readonly value="{{ \Paymenter\Extensions\Gateways\PaywarrMoneroPay\AtomicAmount::format((int)$selected['atomic_amount']) }}" class="w-full rounded border border-neutral bg-background-secondary p-2 font-mono" />
+                    <button type="button" class="rounded border border-neutral px-3 py-1" data-stage-copy="stage-quote">{{ __('Copy amount') }}</button>
                     <label class="block" for="stage-address">{{ __('Stagenet receiving address') }}</label>
                     <textarea id="stage-address" readonly rows="3" class="w-full break-all rounded border border-neutral bg-background-secondary p-2 font-mono">{{ $selected['address'] }}</textarea>
+                    <button type="button" class="rounded border border-neutral px-3 py-1" data-stage-copy="stage-address">{{ __('Copy address') }}</button>
                     <p class="text-sm">{{ __('Scan the QR code if available, or copy the exact amount and address into your Stagenet wallet. Verify the destination and never use a mainnet wallet.') }}</p>
                 </div>
             @elseif($selected['state']==='pending')
                 <p>{{ __('Payment details are unavailable or expired. Refresh status before proceeding.') }}</p>
             @endif
-            @if($selected['last_checked_at'])
-                <p class="text-sm">{{ __('Last checked') }}: {{ $selected['last_checked_at'] }}</p>
-            @endif
+            <p class="text-sm">{{ __('Last checked') }}: <span data-stage-checked>{{ $selected['last_checked_at'] ?? '—' }}</span></p>
             @if($configured && $selected['address'])
                 <form method="post" action="{{ route('extensions.paywarr-moneropay.refresh') }}">
                     @csrf
@@ -88,3 +91,4 @@
         </table>
     </div>
 </section>
+<script src="{{ asset('paywarr/monero-stage.js') }}" defer></script>
