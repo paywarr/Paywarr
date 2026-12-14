@@ -4,10 +4,12 @@ declare(strict_types=1);
 use Paymenter\Extensions\Gateways\PaywarrMoneroPay\AtomicAmount;
 use Paymenter\Extensions\Gateways\PaywarrMoneroPay\MoneroPayClient;
 use Paymenter\Extensions\Gateways\PaywarrMoneroPay\StageStatus;
+use Paymenter\Extensions\Gateways\PaywarrMoneroPay\PaymentUri;
 
 require __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/AtomicAmount.php';
 require __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/MoneroPayClient.php';
 require __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/StageStatus.php';
+require __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/PaymentUri.php';
 
 $assertStage = static function(bool $ok,string $label): void {
     if (!$ok) { throw new RuntimeException($label); }
@@ -23,6 +25,9 @@ foreach (['0','-1','1e-3','0.0000000000001','101','1.2 ','01.2'] as $value) {
     $rejectStage(fn()=>AtomicAmount::parse($value),'invalid quote '.$value);
 }
 $address='77Vx9cs1VPicFndSVgYUvTdLCJEZw9h81hXLMYsjBCXSJfUehLa9TDW3Ffh45SQa7xb6dUs18mpNxfUhQGqfwXPSMrvKhVp';
+$assertStage(PaymentUri::stage($address,12345678901)==='monero:'.$address.'?tx_amount=0.012345678901','exact wallet URI');
+$rejectStage(fn()=>PaymentUri::stage('8'.substr($address,1),100),'wrong network in QR URI');
+$rejectStage(fn()=>PaymentUri::stage($address,0),'zero amount in QR URI');
 $order='pw-xmr-stage-'.str_repeat('a',32);
 $when='2026-12-15T00:00:00Z';
 $receipt=['description'=>$order,'created_at'=>$when,'complete'=>false,'amount'=>['expected'=>100,'covered'=>['total'=>0,'unlocked'=>0]],'transactions'=>[]];
