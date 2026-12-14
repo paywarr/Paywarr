@@ -1,6 +1,6 @@
 # Paywarr Crypto — gateway implementation plan
 
-Status: provider, persistence, checkout/configuration, reconciliation and history contracts implemented in draft. Not a usable or installable gateway yet. No payment routes, installer registration or production payment processing are enabled.
+Status: experimental manual-review gateway implementation in draft. Do not deploy to production before runtime integration tests pass.
 
 ## Architecture
 
@@ -73,6 +73,21 @@ plugins may have licensing fees.
 - A server-side reconciliation service fetches only an already bound provider ID. Unknown callback IDs are ignored, provider outages do not credit anything, changed gateway configuration or regressed status requires review. Database observations use compare-and-swap versions. A bounded sweep selects due attempts and flags interrupted creates instead of issuing new payment requests.
 - A customer-safe history projection exposes invoice, fiat quote, state and available coin/transaction evidence, not internal endpoints or secrets. Caller must scope by authenticated invoice owner. No billing agreements or automatic refunds are planned.
 - The worker and notification entry point are service-level only; no HTTP route, scheduler registration, actual Paymenter payment write or customer UI yet. Actual provider release testing, authenticated notification wiring, native admin and invoice authorization, independently verified settlement policy, database concurrency and observer tests, and deployment remain release blockers.
+
+## Experimental operation (phase 6)
+
+The native gateway and Docker/manual installer now include the extension and migration. New checkout is explicitly disabled unless the administrator chooses manual-review mode in Admin > Gateways > Paywarr Crypto. Paymenter uses its existing invoice checkout; Bitcart provides the hosted QR/payment page. The signed notification route only marks a known attempt due; a scheduled sweep runs every five minutes and fetches provider evidence. No automatic credit. Ordinary Paymenter invoices and renewals are unchanged.
+
+Use a separate test installation, database and test wallet. Add a Paywarr Crypto gateway record, set trusted HTTPS API and checkout URLs, store ID and a least-privilege token with invoice/store permissions; keep checkout disabled. From the Paymenter app directory run:
+
+- `php artisan paywarr:crypto-check` (store and token probe; does not prove wallet readiness)
+- `php artisan paywarr:crypto-list` (operator-only payment attempts and transaction refs)
+- `php artisan paywarr:crypto-sweep` (manual refresh)
+- `php artisan paywarr:crypto-approve ORDER TRANSACTION --confirm-chain` only after independently checking receiving wallet, chain, exact amount and confirmations. The command refetches evidence and requires an unchanged pending invoice/balance, reserves a unique transaction reference and writes a native invoice transaction in one DB transaction. It cannot be triggered by an HTTP request.
+
+On Unraid run commands inside the Paywarr container as the app user (e.g. `docker exec -u nginx Paywarr php /app/artisan paywarr:crypto-list`). Replace the container name. Keep the gateway record and database until all attempts reconcile; disabling checkout does not stop reconciliation. Keep Bitcart database and wallet recovery material separately backed up; do not put private keys in Paywarr. If a timeout or interrupted creation occurs, review the provider order and wallet before allowing another payment. Expired, partial, excess, split or ambiguous payments are not automatically replaced or credited. Do not automatically refund.
+
+**Remaining release gates:** actual Paymenter/Bitcart integration and browser tests, SQLite and MariaDB concurrent credit/observer tests, token and hosted checkout contract against a pinned release, customer-facing history and admin review UI, independent confirmation/network policy for automatic credit, and backup/recovery drill. Manual-review mode is an explicit experimental scope; automatic credit is not implemented. Existing Stripe and PayPal code is untouched. The migration is additive and rollback refuses to erase attempt history.
 
 ## Current tests
 

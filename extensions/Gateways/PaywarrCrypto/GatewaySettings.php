@@ -36,7 +36,7 @@ final class GatewaySettings
 
     private static function baseUrl(string $url): string
     {
-        if (preg_match('/[\x00-\x20\x7f\\\\]/', $url) || !filter_var($url, FILTER_VALIDATE_URL)) {
+        if (strlen($url) > 512 || preg_match('/[\x00-\x20\x7f\\\\]/', $url) || !filter_var($url, FILTER_VALIDATE_URL)) {
             throw new InvalidArgumentException('Invalid Bitcart URL');
         }
         $parts = parse_url($url);

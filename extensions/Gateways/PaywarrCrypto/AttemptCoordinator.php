@@ -11,7 +11,7 @@ final class AttemptCoordinator
     public function __construct(private readonly AttemptStore $store, private readonly BitcartClient $client) {}
 
     /** Called only by an authorized invoice checkout. No Paymenter credit is written here. */
-    public function begin(int $gatewayId, int $invoiceId, array $quote): string
+    public function begin(int $gatewayId, int $invoiceId, array $quote, ?\Closure $urlsForOrder = null): string
     {
         if ($gatewayId < 1 || $invoiceId < 1 || !is_string($quote['currency'] ?? null) ||
             !preg_match('/\A[A-Z]{3}\z/', $quote['currency']) ||
@@ -38,7 +38,7 @@ final class AttemptCoordinator
             throw new RuntimeException('Payment attempt already in progress or requires review');
         }
         try {
-            $remote = $this->client->create($attempt);
+            $remote = $this->client->create($attempt, $urlsForOrder ? $urlsForOrder($attempt['order_id']) : []);
             $this->store->bind($attempt['order_id'], $remote['id']);
             return $this->client->checkoutUrl($remote['id']);
         } catch (\Throwable) {

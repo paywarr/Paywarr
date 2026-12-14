@@ -37,7 +37,14 @@ final class BitcartClient
         return ($store['id'] ?? null) === $this->settings->storeId;
     }
 
-    public function create(array $attempt): array
+    public function checkToken(): bool
+    {
+        // Unlike the public store endpoint, invoice listing requires invoice scope.
+        $response = $this->request('GET', '/invoices?limit=1');
+        return is_array($response['result'] ?? null) || is_array($response['results'] ?? null) || array_is_list($response);
+    }
+
+    public function create(array $attempt, array $urls = []): array
     {
         $order = GatewaySettings::identifier($attempt['order_id'] ?? '');
         if (($attempt['store_id'] ?? null) !== $this->settings->storeId ||
@@ -47,6 +54,7 @@ final class BitcartClient
             throw new RuntimeException('Invalid immutable payment quote');
         }
         $body = array_intersect_key($attempt, array_flip(['order_id', 'store_id', 'currency', 'price']));
+        $body += array_intersect_key($urls, array_flip(['notification_url', 'redirect_url']));
         $remote = $this->request('POST', '/invoices/order_id/' . $order, $body);
         $id = GatewaySettings::identifier($remote['id'] ?? '');
         if (($remote['status'] ?? null) !== 'pending' || !is_array($remote['payments'] ?? null) || $remote['payments'] === [] ||

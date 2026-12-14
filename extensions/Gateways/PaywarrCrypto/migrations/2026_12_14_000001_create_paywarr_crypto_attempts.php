@@ -20,6 +20,8 @@ return new class extends Migration {
             // Preserve the exact quote on both SQLite and MariaDB.
             $table->string('price', 40);
             $table->string('state', 24)->index();
+            $table->string('credit_reference', 64)->nullable()->unique();
+            $table->timestamp('approved_at')->nullable();
             $table->text('observation_json')->nullable();
             $table->unsignedBigInteger('observation_version')->default(0);
             $table->timestamp('last_checked_at')->nullable()->index();

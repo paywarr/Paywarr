@@ -49,6 +49,7 @@ RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr
 # Paywarr Stats, Paywarr Seasons (install it under Extensions) and the Paywarr theme (choose it under Settings → Theme).
 COPY --chown=nginx:nginx extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
 COPY --chown=nginx:nginx extensions/Others/PaywarrSeasons /app/extensions/Others/PaywarrSeasons
+COPY --chown=nginx:nginx extensions/Gateways/PaywarrCrypto /app/extensions/Gateways/PaywarrCrypto
 COPY --chown=nginx:nginx themes/paywarr /app/themes/paywarr
 COPY --chown=nginx:nginx public/paywarr /app/public/paywarr
 # Paywarr Admin Theme: its files, and the dashboard and list tabs where Paymenter's own files are unchanged.
