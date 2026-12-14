@@ -62,7 +62,7 @@ jobs:
           bash -n tests/stats/run.sh
           bash -n tests/stats/integration/run.sh
           for f in $(find tests/stats -name '*.php'); do php -l "$f"; done
-          for f in $(find extensions/Others themes/paywarr -name '*.php'); do php -l "$f"; done
+          for f in $(find extensions/Others extensions/Gateways/PaywarrCrypto themes/paywarr -name '*.php'); do php -l "$f"; done
           node --check extensions/Others/PaywarrSeasons/seasons.js
           node --check tests/seasons/integration/browser.cjs
           node --check tests/seasons/integration/events.cjs
@@ -133,3 +133,17 @@ jobs:
       - name: Paymenter's output
         if: failure()
         run: tail -100 "$RUNNER_TEMP/paymenter.log" || true
+
+  crypto-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, mariadb]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native invoice checkout and reviewed credit
+        env:
+          DB: ${{ matrix.db }}
+        run: bash tests/crypto/integration/run.sh
