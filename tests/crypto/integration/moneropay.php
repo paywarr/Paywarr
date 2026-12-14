@@ -55,6 +55,13 @@ checkCrypto(is_string($qr)&&str_starts_with($qr,'data:image/svg+xml;base64,')&&s
 $stagePaid=true;
 checkCrypto(StageRuntime::refresh((int)$user->id,$order,$stageClient)['state']==='test_paid','exact test receipt not detected');
 checkCrypto(StageRuntime::refresh((int)$user->id,$order,$stageClient)['state']==='test_paid','replay changed test receipt');
+$seen=StageRuntime::find((int)$user->id,$order);
+checkCrypto($seen['observed_tx_hash']===str_repeat('c',64)&&$seen['first_seen_at']!==null,'timely transaction not pinned');
+// Advance the test clock logically by moving only the deadline after the observed receipt.
+DB::table('paywarr_monero_stage_attempts')->where('order_id',$order)->update([
+    'first_seen_at'=>now()->timestamp-120,'expires_at'=>now()->subMinute(),
+]);
+checkCrypto(StageRuntime::refresh((int)$user->id,$order,$stageClient)['state']==='test_paid','timely pinned payment lost after expiration');
 $stagePaid=false;
 checkCrypto(StageRuntime::refresh((int)$user->id,$order,$stageClient)['state']==='review','regression not flagged');
 foreach ($before as $table=>$snapshot) {
