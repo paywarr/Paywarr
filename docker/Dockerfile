@@ -51,6 +51,7 @@ COPY --chown=nginx:nginx extensions/Others/PaywarrStats /app/extensions/Others/P
 COPY --chown=nginx:nginx extensions/Others/PaywarrSeasons /app/extensions/Others/PaywarrSeasons
 COPY --chown=nginx:nginx extensions/Gateways/PaywarrCrypto /app/extensions/Gateways/PaywarrCrypto
 COPY --chown=nginx:nginx extensions/Gateways/PaywarrBTCPay /app/extensions/Gateways/PaywarrBTCPay
+COPY --chown=nginx:nginx extensions/Gateways/PaywarrMoneroPay /app/extensions/Gateways/PaywarrMoneroPay
 COPY --chown=nginx:nginx themes/paywarr /app/themes/paywarr
 COPY --chown=nginx:nginx public/paywarr /app/public/paywarr
 # Paywarr Admin Theme: its files, and the dashboard and list tabs where Paymenter's own files are unchanged.
