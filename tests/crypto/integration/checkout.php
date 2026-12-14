@@ -211,4 +211,52 @@ GatewayRuntime::sweep();
 checkCrypto($invoice3->transactions()->count() === 1, 'automatic replay credited twice');
 checkCrypto($invoice2->fresh()->status === 'pending', 'old manual attempt promoted to auto');
 putenv('PAYWARR_CRYPTO_BITCOIN_AUTO=0');
+// Sandbox must remain isolated even when live checkout is disabled.
+$gateway->settings()->where('key', 'checkout_mode')->firstOrFail()->update(['value' => 'disabled']);
+$role = \App\Models\Role::create(['name' => 'Crypto sandbox tester', 'permissions' => [
+    'admin.invoices.viewAny', 'admin.invoice_transactions.viewAny', 'admin.gateways.update',
+]]);
+$other->role_id = $role->id;
+$other->save();
+$other->refresh();
+checkCrypto(!\Paymenter\Extensions\Gateways\PaywarrCrypto\SandboxPages::allowed($user), 'customer allowed into sandbox');
+checkCrypto(\Paymenter\Extensions\Gateways\PaywarrCrypto\SandboxPages::allowed($other), 'configured staff cannot use sandbox');
+Auth::login($user);
+rejectsCrypto(fn () => (new \Paymenter\Extensions\Gateways\PaywarrCrypto\SandboxPages())->index(), 'customer can open sandbox');
+Auth::login($other);
+$liveBefore = [];
+foreach (['invoices', 'invoice_transactions', 'services', 'paywarr_crypto_attempts'] as $table) {
+    $liveBefore[$table] = DB::table($table)->orderBy('id')->get()->toJson();
+}
+$httpBefore = Http::recorded()->count();
+$sandbox = new \Paymenter\Extensions\Gateways\PaywarrCrypto\SandboxStore();
+$reference = $sandbox->create((int) $other->id, '99.00', 'DKK');
+checkCrypto($sandbox->find((int) $other->id, $reference)['state'] === 'pending', 'test checkout not pending');
+checkCrypto($sandbox->find((int) $user->id, $reference) === null, 'sandbox data leaked across accounts');
+rejectsCrypto(fn () => $sandbox->simulate((int) $user->id, $reference, 'success'), 'another account can simulate test payment');
+checkCrypto($sandbox->simulate((int) $other->id, $reference, 'pending')['state'] === 'pending', 'pending simulation failed');
+$paid = $sandbox->simulate((int) $other->id, $reference, 'success');
+checkCrypto($paid['state'] === 'paid' && $paid['assessment'] === 'evidence_ready', 'success simulation failed');
+checkCrypto($sandbox->simulate((int) $other->id, $reference, 'success') === $paid, 'test payment replay mutated final state');
+rejectsCrypto(fn () => $sandbox->simulate((int) $other->id, $reference, 'failed'), 'terminal test state rewritten');
+foreach (['underpayment', 'overpayment', 'expired', 'failed', 'wrong_invoice', 'provider_offline'] as $scenario) {
+    $id = $sandbox->create((int) $other->id, '10.00', 'EUR');
+    $result = $sandbox->simulate((int) $other->id, $id, $scenario);
+    checkCrypto($result['state'] !== 'paid', 'invalid scenario marked paid');
+}
+checkCrypto(count($sandbox->history((int) $other->id)) === 7, 'sandbox history missing records');
+checkCrypto($sandbox->history((int) $user->id) === [], 'other account sandbox history leaked');
+rejectsCrypto(fn () => GatewayRuntime::approve($reference, 'sandbox-tx'), 'sandbox reference credited a real invoice');
+foreach ($liveBefore as $table => $snapshot) {
+    checkCrypto(DB::table($table)->orderBy('id')->get()->toJson() === $snapshot, 'sandbox mutated live table: ' . $table);
+}
+checkCrypto(Http::recorded()->count() === $httpBefore, 'sandbox contacted external provider');
+checkCrypto(app('router')->has('extensions.paywarr-crypto.sandbox.simulate'), 'sandbox route missing');
+$markup = view('paywarr-crypto::sandbox-checkout', [
+    'payment' => $paid, 'scenarios' => \Paymenter\Extensions\Gateways\PaywarrCrypto\SandboxSimulation::SCENARIOS,
+    'errors' => new \Illuminate\Support\ViewErrorBag(),
+])->render();
+checkCrypto(str_contains($markup, 'TEST MODE') && str_contains($markup, $reference), 'sandbox checkout lacks test warning');
+echo "CRYPTO-SANDBOX-INTEGRATION-OK\n";
+
 echo "CRYPTO-INTEGRATION-OK\n";
