@@ -1,0 +1,73 @@
+<?php
+declare(strict_types=1);
+
+namespace Paymenter\Extensions\Gateways\PaywarrMoneroPay;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages;
+
+final class StagePages
+{
+    private function actor(): int
+    {
+        abort_unless(CryptoPages::canConfigure(Auth::user()) && Schema::hasTable('paywarr_monero_stage_attempts'),404);
+        return (int)Auth::id();
+    }
+
+    private function result(string $message,?string $order=null)
+    {
+        return redirect()->route('extensions.paywarr-moneropay.stage', $order===null?[]:['order'=>$order])
+            ->with('monero_stage_message',__($message));
+    }
+
+    public function index(Request $request)
+    {
+        $actor=$this->actor();
+        $order=$request->query('order');
+        abort_if($order!==null && (!is_string($order)||!preg_match('/\Apw-xmr-stage-[a-f0-9]{32}\z/',$order)),404);
+        $selected=$order===null?null:StageRuntime::find($actor,$order);
+        abort_if($order!==null && $selected===null,404);
+        $configured=false;
+        try { MoneroPayClient::configured(); $configured=true; } catch (\Throwable) {}
+        return response()->view('layouts.app',[
+            'slot'=>new HtmlString(view('paywarr-moneropay::stage',[
+                'rows'=>StageRuntime::history($actor),'selected'=>$selected,'configured'=>$configured,
+            ])->render()),'title'=>__('MoneroPay Stagenet'),
+        ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
+    }
+
+    public function connection()
+    {
+        $this->actor();
+        try { $healthy=MoneroPayClient::configured()->healthy(); } catch (\Throwable) { $healthy=false; }
+        return $this->result($healthy?'Stagenet API reachable. Confirm wallet network separately.':'Stagenet connection failed.');
+    }
+
+    public function create(Request $request)
+    {
+        $actor=$this->actor();
+        $data=$request->validate(['amount'=>['required','string','max:16','regex:/\A(?:0|[1-9][0-9]{0,2})(?:\.[0-9]{1,12})?\z/']]);
+        try {
+            $order=StageRuntime::begin($actor,$data['amount'],MoneroPayClient::configured());
+            return $this->result('Stagenet payment request created. Never send mainnet funds.',$order);
+        } catch (\Throwable) {
+            return $this->result('Could not create test request. Inspect history before retrying.');
+        }
+    }
+
+    public function refresh(Request $request)
+    {
+        $actor=$this->actor();
+        $data=$request->validate(['order'=>['required','string','regex:/\Apw-xmr-stage-[a-f0-9]{32}\z/']]);
+        abort_unless(StageRuntime::find($actor,$data['order']),404);
+        try {
+            StageRuntime::refresh($actor,$data['order'],MoneroPayClient::configured());
+            return $this->result('Test receipt checked.',$data['order']);
+        } catch (\Throwable) {
+            return $this->result('Test receipt unavailable.',$data['order']);
+        }
+    }
+}
