@@ -139,7 +139,7 @@ The pictures are a demo shop with made-up customers.
 | [Paymenter compatibility and recovery](docs/paymenter-compatibility.md) | Candidate checks, release approval and offline checkpoints |
 | [Plex replacement](docs/plex-replacement.md) | Reconnect and review access after changing a server |
 | [Release readiness](docs/release-readiness.md) | Supported scope and prerelease limitations |
-| [Paywarr Crypto](docs/crypto-gateway.md) | Experimental self-hosted Bitcart gateway, manual payment review and testing requirements |
+| [MoneroPay transition](docs/moneropay-transition.md) | XMR-only crypto roadmap; retired Bitcart and BTCPay reconciliation |
 | [CHANGELOG](CHANGELOG.md) | What changed in each version |
 
 ## Updating
