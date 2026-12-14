@@ -25,9 +25,15 @@ $remote = [
     'paid_date' => '2026-12-14T17:00:00Z', 'tx_hashes' => ['tx1'],
     'transactions' => [['tx_hash' => 'tx1', 'amount' => '0.001']],
     'payments' => [['id' => 'method-1', 'symbol' => 'BTC', 'amount' => '0.001',
-        'required_confirmations' => 2, 'confirmations' => 2, 'is_used' => true, 'lightning' => false]],
+        'required_confirmations' => 2, 'confirmations' => 2, 'is_used' => true, 'lightning' => false,
+        'payment_address' => 'test-receiving-address', 'wallet' => ['network' => 'bip122:test']]],
 ];
 cryptoCheck(SettlementAssessment::assess($attempt, $remote)['state'] === 'evidence_ready', 'exact payment is a candidate, not a credit');
+$evidence = SettlementAssessment::assess($attempt, $remote);
+cryptoCheck($evidence['receiving_address'] === 'test-receiving-address' && $evidence['network'] === 'bip122:test', 'review includes receiving address and network');
+$bad = $remote;
+$bad['payments'][0]['payment_address'] = '';
+cryptoCheck(SettlementAssessment::assess($attempt, $bad)['state'] === 'review', 'missing receiving address blocks approval');
 foreach ([
     'status' => 'paid', 'exception_status' => 'paid_partial', 'sent_amount' => '0.0009',
     'sent_price' => '98.00', 'effective_price' => '98.00', 'tx_hashes' => [],

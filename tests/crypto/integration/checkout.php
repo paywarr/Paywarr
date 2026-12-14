@@ -91,7 +91,8 @@ Http::fake(['https://bitcart.example/api/*' => function (Request $request) use (
             'price' => $data['price'], 'currency' => $data['currency'], 'status' => 'pending',
             'exception_status' => 'none',
             'payments' => [['id' => 'method-1', 'symbol' => 'BTC', 'amount' => '0.001',
-                'required_confirmations' => 2, 'confirmations' => 0, 'is_used' => false, 'lightning' => false]],
+                'required_confirmations' => 2, 'confirmations' => 0, 'is_used' => false, 'lightning' => false,
+                'payment_address' => 'test-receiving-address', 'wallet' => ['network' => 'bip122:test']]],
         ];
         return Http::response($remote[$id]);
     }
@@ -125,7 +126,16 @@ GatewayRuntime::sweep();
 checkCrypto(DB::table('paywarr_crypto_attempts')->where('id', $attempt->id)->value('state') === 'evidence_ready', 'evidence not persisted');
 checkCrypto($invoice->fresh()->status === 'pending' && $invoice->transactions()->count() === 0, 'automatic credit occurred');
 rejectsCrypto(fn () => GatewayRuntime::approve($attempt->order_id, 'wrong-tx'), 'wrong reference credited');
-GatewayRuntime::approve($attempt->order_id, 'tx-1', 123);
+$review = GatewayRuntime::history(1)[0];
+checkCrypto($review[7]['coin_amount'] === '0.001' && $review[7]['receiving_address'] === 'test-receiving-address', 'operator sees settlement details');
+$oldFingerprint = $review[7]['fingerprint'];
+$remote['bc-1']['payments'][0]['payment_address'] = 'changed-address';
+rejectsCrypto(fn () => GatewayRuntime::approve($attempt->order_id, 'tx-1', 123, $oldFingerprint), 'stale approval accepted');
+checkCrypto($invoice->fresh()->status === 'pending', 'stale review credited invoice');
+$remote['bc-1']['payments'][0]['payment_address'] = 'test-receiving-address';
+GatewayRuntime::notify($attempt->order_id);
+GatewayRuntime::sweep();
+GatewayRuntime::approve($attempt->order_id, 'tx-1', 123, GatewayRuntime::history(1)[0][7]['fingerprint']);
 GatewayRuntime::approve($attempt->order_id, 'tx-1', 123);
 checkCrypto($invoice->fresh()->status === 'paid' && $invoice->transactions()->count() === 1, 'native credit did not settle once');
 checkCrypto((int) $invoice->transactions()->firstOrFail()->gateway_id === (int) $gateway->id, 'wrong gateway instance credited');
