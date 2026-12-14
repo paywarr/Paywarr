@@ -17,6 +17,7 @@ Route::post('/extensions/paywarr-crypto/notify/{orderId}', static function (stri
 use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages;
 
 Route::middleware(['web', 'auth', 'throttle:60,1'])->group(function () {
+    Route::get('/crypto/checkout/{invoiceId}', [\Paymenter\Extensions\Gateways\PaywarrCrypto\CheckoutPage::class, 'bitcart'])->whereNumber('invoiceId')->name('extensions.paywarr-crypto.checkout');
     Route::get('/crypto/history', [CryptoPages::class, 'history'])->name('extensions.paywarr-crypto.history');
     Route::get('/crypto/admin', [CryptoPages::class, 'admin'])->name('extensions.paywarr-crypto.admin');
     Route::post('/crypto/admin/token', [CryptoPages::class, 'token'])->name('extensions.paywarr-crypto.token');
