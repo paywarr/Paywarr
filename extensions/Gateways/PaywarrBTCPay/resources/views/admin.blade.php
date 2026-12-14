@@ -1,6 +1,6 @@
 <section class="space-y-5">
     <h1 class="text-xl font-semibold">{{ __('BTCPay administration') }}</h1>
-    <p>{{ __('Live payments require independent operator verification. Test checkout uses real testnet transactions, never live invoices.') }}</p>
+    <p>{{ __('BTCPay is retired. This page is retained for existing payment records and reconciliation only.') }}</p>
     @if(session('btcpay_message')) <p role="status" class="rounded border border-neutral p-3">{{ session('btcpay_message') }}</p> @endif
     @if($errors->any()) <p role="alert">{{ __('Check the submitted values.') }}</p> @endif
     @if($canConfigure)
@@ -23,18 +23,6 @@
                 </section>
             @endforeach
         </div>
-        <section class="rounded border border-neutral p-4 space-y-3">
-            <h2 class="font-semibold">{{ __('External test payment — no real funds') }}</h2>
-            <p><a class="underline" href="https://testnet.demo.btcpayserver.org/" target="_blank" rel="noopener noreferrer">{{ __('Open BTCPay testnet account') }}</a></p>
-            <form method="post" action="{{ route('extensions.paywarr-btcpay.test') }}" class="space-y-3">
-                @csrf
-                <div class="flex flex-wrap gap-3">
-                    <div><label for="test-price" class="block">{{ __('Amount') }}</label><input id="test-price" name="price" type="number" step="0.01" min="0.01" max="99999999.99" value="99.00" required class="border border-neutral rounded p-2 bg-background-secondary"></div>
-                    <div><label for="test-currency" class="block">{{ __('Currency') }}</label><select id="test-currency" name="currency" class="border border-neutral rounded p-2 bg-background-secondary">@foreach(['DKK','EUR','USD','GBP','SEK','NOK','CHF','CAD','AUD'] as $currency)<option>{{ $currency }}</option>@endforeach</select></div>
-                </div>
-                <button class="border border-neutral rounded px-4 py-2">{{ __('Open external test checkout') }}</button>
-            </form>
-        </section>
     @endif
     <h2 class="font-semibold">{{ __('Payment attempts') }}</h2>
     <div class="overflow-x-auto">
