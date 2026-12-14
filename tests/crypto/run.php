@@ -45,3 +45,5 @@ require __DIR__ . '/bitcoin.php';
 require __DIR__ . '/btcpay.php';
 
 require __DIR__ . '/moneropay.php';
+
+require __DIR__ . '/moneropay-client.php';
