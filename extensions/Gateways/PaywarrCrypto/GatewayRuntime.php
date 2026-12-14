@@ -48,9 +48,9 @@ final class GatewayRuntime
     public static function sweep(): array
     {
         if (!Schema::hasTable(self::TABLE)) {
-            return ['checked' => 0, 'unavailable' => 0, 'interrupted' => 0];
+            return ['checked' => 0, 'unavailable' => 0, 'interrupted' => 0, 'auto_credited' => 0];
         }
-        return (new ReconciliationSweep(new DatabaseReconciliationStore(), self::client(...)))->run();
+        return (new ReconciliationSweep(new DatabaseReconciliationStore(), self::client(...), self::autoApprove(...)))->run();
     }
 
     /** Only the signed callback or a local operator can request an early refresh. */
@@ -71,8 +71,29 @@ final class GatewayRuntime
             })->all();
     }
 
-    /** Shell-operator approval only, after independently verifying the actual receiving wallet. */
-    public static function approve(string $orderId, string $transaction, ?int $actorId = null, ?string $fingerprint = null): void
+    /** Automatic settlement is available only for new, pinned Bitcoin attempts. */
+    private static function autoApprove(string $orderId): bool
+    {
+        $attempt = (new DatabaseReconciliationStore())->find($orderId);
+        if ($attempt === null || $attempt['state'] !== 'evidence_ready' || empty($attempt['bitcoin_pin_json'])) {
+            return false;
+        }
+        $record = self::record((int) $attempt['gateway_id']);
+        if (!$record->enabled || (self::settings($record)['checkout_mode'] ?? null) !== 'bitcoin_auto') {
+            return false;
+        }
+        $verifier = BitcoinRpc::configured();
+        $evidence = $attempt['observation'] ?? [];
+        if ($verifier === null || !is_string($evidence['transaction_reference'] ?? null) ||
+            !is_string($evidence['fingerprint'] ?? null)) {
+            return false;
+        }
+        self::approve($orderId, $evidence['transaction_reference'], null, $evidence['fingerprint'], $verifier);
+        return true;
+    }
+
+    /** Staff approval or independently verified Bitcoin settlement. */
+    public static function approve(string $orderId, string $transaction, ?int $actorId = null, ?string $fingerprint = null, ?BitcoinVerifier $bitcoin = null): void
     {
         $store = new DatabaseReconciliationStore();
         $attempt = $store->find(GatewaySettings::identifier($orderId));
@@ -98,8 +119,14 @@ final class GatewayRuntime
             ($attempt['observation']['fingerprint'] ?? null) !== $fingerprint) {
             throw new RuntimeException('Transaction reference mismatch');
         }
+        if ($bitcoin !== null) {
+            $pin = json_decode($attempt['bitcoin_pin_json'] ?? 'null', true);
+            if (!is_array($pin) || !$bitcoin->verify($pin, $attempt['observation'])) {
+                throw new RuntimeException('Independent Bitcoin evidence not sufficient');
+            }
+        }
         $reference = hash('sha256', strtolower($transaction));
-        DB::transaction(static function () use ($attempt, $reference, $actorId) {
+        DB::transaction(static function () use ($attempt, $reference, $actorId, $bitcoin) {
             // Reserve exactly once. SQLite serializes writers; MariaDB holds the row lock.
             $claimed = DB::table(self::TABLE)->where('id', $attempt['id'])
                 ->where('state', 'evidence_ready')->where('observation_version', $attempt['observation_version'])
@@ -108,7 +135,10 @@ final class GatewayRuntime
                 throw new RuntimeException('Payment attempt changed');
             }
             $invoice = Invoice::query()->whereKey($attempt['invoice_id'])->lockForUpdate()->firstOrFail();
-            self::record((int) $attempt['gateway_id']);
+            $gateway = self::record((int) $attempt['gateway_id']);
+            if ($bitcoin !== null && (!$gateway->enabled || (self::settings($gateway)['checkout_mode'] ?? null) !== 'bitcoin_auto' || BitcoinRpc::configured() === null)) {
+                throw new RuntimeException('Automatic Bitcoin settlement disabled');
+            }
             if ($invoice->status !== Invoice::STATUS_PENDING ||
                 CheckoutPolicy::quote($invoice->currency_code, $invoice->remaining) !== [
                     'currency' => $attempt['currency'], 'price' => $attempt['price'],
@@ -132,7 +162,7 @@ final class GatewayRuntime
                 throw new RuntimeException('Invoice was not marked paid');
             }
             DB::table(self::TABLE)->where('id', $attempt['id'])->update([
-                'state' => 'credited', 'approved_at' => now(), 'approved_by' => $actorId, 'updated_at' => now(),
+                'state' => 'credited', 'approved_at' => now(), 'approved_by' => $actorId, 'approval_method' => $bitcoin === null ? 'manual' : 'bitcoin_core', 'updated_at' => now(),
             ]);
         });
     }

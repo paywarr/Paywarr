@@ -104,3 +104,18 @@ The provider adapter must be verified against a pinned Bitcart release; native i
 - Bitcart integration: https://docs.bitcart.ai/integrations/custom-integration
 - Bitcart merchant API: https://api.bitcart.ai/
 - Bitcart ETH plugin terms: https://docs.bitcart.ai/guides/eth-payments-plugin
+
+
+## Experimental automatic Bitcoin mode
+
+Disabled by default, with two explicit opt-ins: set checkout_mode to bitcoin_auto in the gateway and set PAYWARR_CRYPTO_BITCOIN_AUTO=1 in the deployment environment. This mode is for a dedicated Bitcart store with exactly one native BTC on-chain method. Other coins, Lightning, tokens, split payments, reused addresses and ambiguous payments must not be automatically credited. Use manual_review for other currencies.
+
+Configure a fully synchronized Bitcoin Core mainnet node with txindex=1, a dedicated watch-only wallet containing the same receiving descriptors as Bitcart and a least-privilege RPC account. No private keys in Paywarr or in the verification wallet. Expose RPC only via a private TLS endpoint; never publish RPC to the public internet. Set these environment variables on both the web and scheduler processes:
+
+- PAYWARR_CRYPTO_BITCOIN_RPC_URL=https://internal-node.example/wallet/paywarr-watch
+- PAYWARR_CRYPTO_BITCOIN_RPC_USER
+- PAYWARR_CRYPTO_BITCOIN_RPC_PASSWORD
+
+Use Core rpcwhitelist for only getblockchaininfo, getwalletinfo, getaddressinfo, getrawtransaction, getblockheader. Do not send secrets to logs or source control. The system pins the original provider coin quote and receiving script, independently checks wallet ownership and chain height at checkout, requires a new block after checkout with at least six confirmations (or the higher configured provider threshold), and accepts exactly one matching output for the original satoshi amount. The provider remains trusted for the exchange-rate quote; chain verification is independent, not independent FX verification. The unique transaction hash and receiving script are reserved in the local database. A failed verification leaves the attempt for staff or subsequent checks. Turning off automatic mode stops new automated credits. Existing manual attempts are never promoted to auto. Automatic refunds are not implemented. Reorgs after credit still require operator handling.
+
+No real Bitcart/Bitcoin Core deployment is connected to this development session. The new verifier is covered by deterministic fixtures; run actual provider/node, concurrency, backup and browser tests before production. RPC reference: https://bitcoincore.org/en/doc/30.0.0/rpc/
