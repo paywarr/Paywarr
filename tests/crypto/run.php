@@ -47,3 +47,5 @@ require __DIR__ . '/btcpay.php';
 require __DIR__ . '/moneropay.php';
 
 require __DIR__ . '/moneropay-client.php';
+
+require __DIR__ . '/moneropay-quote.php';
