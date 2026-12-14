@@ -43,3 +43,5 @@ require __DIR__ . '/checkout.php';
 require __DIR__ . '/bitcoin.php';
 
 require __DIR__ . '/btcpay.php';
+
+require __DIR__ . '/moneropay.php';
