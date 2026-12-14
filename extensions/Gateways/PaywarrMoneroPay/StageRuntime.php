@@ -14,15 +14,28 @@ final class StageRuntime
 
     public static function begin(int $actor,string $xmr,MoneroPayClient $client): string
     {
-        if ($actor<1) { throw new RuntimeException('Invalid operator'); }
-        $amount=AtomicAmount::parse($xmr);
+        return self::createAttempt($actor,AtomicAmount::parse($xmr),$client,[],now()->timestamp+3600);
+    }
+
+    public static function beginFiat(int $actor,string $currency,string $price,MoneroPayClient $client): string
+    {
+        $quote=MarketRates::quote($currency,$price);
+        return self::createAttempt($actor,$quote['atomic_amount'],$client,[
+            'fiat_currency'=>$quote['currency'],'fiat_price'=>$quote['fiat_price'],
+            'fiat_rate'=>$quote['rate'],'rate_at'=>$quote['rate_at'],
+        ],$quote['expires_at']);
+    }
+
+    private static function createAttempt(int $actor,int $amount,MoneroPayClient $client,array $snapshot,int $expires): string
+    {
+        if ($actor<1 || $expires<=now()->timestamp) { throw new RuntimeException('Invalid operator or expired quote'); }
         if (!$client->healthy()) { throw new RuntimeException('Provider unavailable'); }
         $order='pw-xmr-stage-'.bin2hex(random_bytes(16));
         DB::table(self::TABLE)->insert([
             'actor_id'=>$actor,'order_id'=>$order,'endpoint'=>$client->url,
-            'atomic_amount'=>$amount,'state'=>'creating','expires_at'=>now()->addHour(),
+            'atomic_amount'=>$amount,'state'=>'creating','expires_at'=>\Illuminate\Support\Carbon::createFromTimestamp($expires,config('app.timezone')),
             'created_at'=>now(),'updated_at'=>now(),
-        ]);
+        ]+$snapshot);
         try {
             $remote=$client->create($amount,$order);
             if (DB::table(self::TABLE)->where('order_id',$order)->where('state','creating')->update([
