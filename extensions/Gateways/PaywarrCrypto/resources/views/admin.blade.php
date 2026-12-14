@@ -1,6 +1,6 @@
 <section class="space-y-5">
     <h1 class="text-xl font-semibold">{{ __('Crypto administration') }}</h1>
-    <p>{{ __('Experimental manual-review gateway. Verify the receiving wallet, network, exact amount and confirmations independently before approving.') }}</p>
+    <p>{{ __('Experimental crypto gateway. Verify the receiving wallet, network, exact amount and confirmations independently before manual approval. Automatic Bitcoin mode requires a separately configured watch-only Bitcoin Core node.') }}</p>
     @if(session('crypto_message'))
         <p role="status" class="border border-neutral p-3 rounded">{{ session('crypto_message') }}</p>
     @endif
