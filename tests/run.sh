@@ -14,3 +14,5 @@ for _ in $(seq 1 50); do
 done
 
 php run.php "$PORT" "$@"
+
+php crypto/run.php

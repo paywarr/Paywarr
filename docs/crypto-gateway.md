@@ -1,0 +1,74 @@
+# Paywarr Crypto — gateway implementation plan
+
+Status: foundation only. Not a usable or installable gateway yet. No payment routes,
+credentials, installation hooks or production payment processing are enabled.
+
+## Architecture
+
+Implement a native Paymenter gateway under `extensions/Gateways/PaywarrCrypto`
+against the approved Paymenter 1.5.9 baseline. Do not fork the invoice engine,
+alter existing Stripe/PayPal gateways or add a separate billing ledger. Use the
+existing Paymenter invoice and payment lifecycle to activate eligible services.
+
+Bitcart is the first provider; the gateway remains optional and disabled by
+default. Keep provider-specific HTTP, status mapping and settlement data behind
+a small adapter contract. Add BTCPay Server only after the first provider passes
+its integration gates. No separate repository is required initially; the plugin
+can be distributed separately later. Paywarr must never store wallet seed phrases
+or private keys. Bitcart runs independently, ideally with watch-only wallets
+where supported. No assumption of free ETH/token processing: optional Bitcart
+plugins may have licensing fees.
+
+## Phases and acceptance criteria
+
+1. **Foundation:** local invoice binding verifier (in this change). Match a
+   previously persisted provider invoice ID, store, unique order ID, fiat
+   currency and exact positive decimal quote against the authenticated provider
+   response. Reject anything except complete status. This is necessary but not
+   sufficient to prove actual settlement.
+2. **Provider and persistence:** pin and document a tested Bitcart version.
+   Verify the exact API schemas and decimal encoding; never round JSON floats
+   into money values. Create a durable attempt with a cryptographically random
+   order ID and immutable quote before sending a create request; persist the
+   provider ID, gateway instance and currency. Handle timeouts without creating
+   duplicate invoices. SQLite and MariaDB migrations, constraints and rollback.
+3. **Admin and checkout:** Paymenter-native gateway configuration, encrypted
+   credentials, store ID, distinct API/checkout URL, explicit connection test,
+   HTTPS and bounded timeouts. Do not follow arbitrary redirects or let customer
+   input select request destinations. Allow admin-selected currencies only after
+   validating actual configured wallets/networks. Use provider-hosted checkout
+   and existing invoice links; return URLs are not proof of payment.
+4. **Settlement and recovery:** treat unauthenticated notifications only as
+   hints; re-fetch by stored provider ID from the configured API. Verify provider
+   settlement/confirmation policy, store, amount, order and currency. Enforce
+   atomic unique credit per attempt and concurrency-safe invoice reconciliation.
+   Recheck current outstanding balance, handle partial/over/late payments,
+   canceled invoices, wrong network, reorgs and manual status changes; ambiguous
+   cases go to review, never automatic activation. Durable periodic reconciliation
+   catches missed callbacks, restarts and provider downtime. Preserve historical
+   attempts if gateway disabled. No blind retries of payment creation/credit.
+5. **Renewals and history:** no automatic wallet debits or billing agreements.
+   Create ordinary renewal invoices and reminders; display the fiat quote,
+   actual coin/network/amount and provider transaction references when verified.
+   No automatic crypto refunds; require reviewed, auditable handling.
+6. **Delivery:** integrate atomic installation/upgrade in install.sh and Docker,
+   document Unraid/Bitcart configuration, offline wallet backups and recovery.
+   Test existing gateways, fresh/upgrade installs, failed network requests,
+   callback forgery/replay/concurrency, double-payment prevention, both database
+   engines and real provider test transactions. Dev only after green CI and
+   end-to-end verification; stable is unchanged.
+
+## Current tests
+
+Run `php tests/crypto/run.php`. The pure verifier deliberately accepts exact
+decimal strings only and fails closed on unknown statuses or malformed data.
+It does not call Bitcart, prove blockchain settlement, or credit invoices.
+The provider adapter must confirm real response types and status semantics
+before wiring it to the Paymenter payment helper.
+
+## References
+
+- Paymenter v1.5.9 gateway contract: https://github.com/Paymenter/Paymenter/blob/v1.5.9/app/Classes/Extension/Gateway.php
+- Bitcart integration: https://docs.bitcart.ai/integrations/custom-integration
+- Bitcart merchant API: https://api.bitcart.ai/
+- Bitcart ETH plugin terms: https://docs.bitcart.ai/guides/eth-payments-plugin
