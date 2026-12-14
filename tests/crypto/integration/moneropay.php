@@ -48,6 +48,8 @@ rejectsCrypto(fn()=>StageRuntime::refresh((int)$other->id,$order,$stageClient),'
 $wrongClient=new MoneroPayClient('https://changed.example',static fn()=>throw new RuntimeException('Unexpected call'));
 rejectsCrypto(fn()=>StageRuntime::refresh((int)$user->id,$order,$wrongClient),'changed endpoint accepted');
 checkCrypto(StageRuntime::refresh((int)$user->id,$order,$stageClient)['state']==='pending','empty receipt incorrectly settled');
+$qr=\Paymenter\Extensions\Gateways\PaywarrMoneroPay\PaymentUri::qr($stageAddress,1000000000);
+checkCrypto(is_string($qr)&&str_starts_with($qr,'data:image/svg+xml;base64,')&&str_contains(base64_decode(substr($qr,26)),'<svg'),'local QR generation failed');
 $stagePaid=true;
 checkCrypto(StageRuntime::refresh((int)$user->id,$order,$stageClient)['state']==='test_paid','exact test receipt not detected');
 checkCrypto(StageRuntime::refresh((int)$user->id,$order,$stageClient)['state']==='test_paid','replay changed test receipt');
