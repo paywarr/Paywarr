@@ -8,6 +8,8 @@ What changed in each version of Paywarr. The official public version series star
 
 ### Highlights
 
+- Experimental Paywarr Crypto gateway: optional, disabled by default, self-hosted Bitcart checkout, encrypted token storage, signed notifications, periodic recovery, customer payment history and operator-reviewed native invoice credit. Automatic credit and live-provider verification are not available in this draft.
+
 - Improved admin and customer navigation, mobile layouts, translations, and server/extension overviews.
 - Plex Migration Engine: retain the logical server, detect a changed physical Plex identity when prior inventory is known, preview and confirm product library mappings and eligible customer recovery in one operation. Manual preparation supports previously edited connections; ambiguous mappings, extra seats and existing accepted shares remain for review.
 - Native Silo live playback alongside Tracearr historical data, improved provider identity and scoped Stats caching, bounded provider requests and resilient synchronization.

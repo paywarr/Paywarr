@@ -46,6 +46,8 @@ final class SettlementAssessment
         if (!is_string($symbol) || !preg_match('/\A[A-Za-z0-9]{1,16}\z/', $symbol) ||
             ($method['lightning'] ?? null) !== false ||
             !is_int($method['required_confirmations'] ?? null) || $method['required_confirmations'] < 1 ||
+            !is_int($method['confirmations'] ?? null) || $method['confirmations'] < $method['required_confirmations'] ||
+            ($method['is_used'] ?? null) !== true ||
             !self::equalPositive($method['amount'] ?? null, $amount)) {
             return self::review('unsupported_or_inexact_payment');
         }
@@ -65,6 +67,7 @@ final class SettlementAssessment
             'coin' => strtoupper($symbol), 'coin_amount' => $amount,
             'transaction_reference' => $hashes[0],
             'required_confirmations' => $method['required_confirmations'],
+            'confirmations' => $method['confirmations'],
         ];
     }
 

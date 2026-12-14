@@ -84,7 +84,7 @@ Http::fake(['https://bitcart.example/api/*' => function (Request $request) use (
             'price' => $data['price'], 'currency' => $data['currency'], 'status' => 'pending',
             'exception_status' => 'none',
             'payments' => [['id' => 'method-1', 'symbol' => 'BTC', 'amount' => '0.001',
-                'required_confirmations' => 2, 'lightning' => false]],
+                'required_confirmations' => 2, 'confirmations' => 0, 'is_used' => false, 'lightning' => false]],
         ];
         return Http::response($remote[$id]);
     }
@@ -109,6 +109,8 @@ $remote['bc-1'] += ['payment_id' => 'method-1', 'sent_amount' => '0.001', 'sent_
     'effective_price' => '99.00', 'paid_date' => '2026-12-14T17:00:00Z', 'tx_hashes' => ['tx-1'],
     'transactions' => [['tx_hash' => 'tx-1', 'amount' => '0.001']]];
 $remote['bc-1']['status'] = 'complete';
+$remote['bc-1']['payments'][0]['confirmations'] = 2;
+$remote['bc-1']['payments'][0]['is_used'] = true;
 GatewayRuntime::notify($attempt->order_id);
 GatewayRuntime::sweep();
 checkCrypto(DB::table('paywarr_crypto_attempts')->where('id', $attempt->id)->value('state') === 'evidence_ready', 'evidence not persisted');

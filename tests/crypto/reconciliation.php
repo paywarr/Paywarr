@@ -25,7 +25,7 @@ $remote = [
     'paid_date' => '2026-12-14T17:00:00Z', 'tx_hashes' => ['tx1'],
     'transactions' => [['tx_hash' => 'tx1', 'amount' => '0.001']],
     'payments' => [['id' => 'method-1', 'symbol' => 'BTC', 'amount' => '0.001',
-        'required_confirmations' => 2, 'lightning' => false]],
+        'required_confirmations' => 2, 'confirmations' => 2, 'is_used' => true, 'lightning' => false]],
 ];
 cryptoCheck(SettlementAssessment::assess($attempt, $remote)['state'] === 'evidence_ready', 'exact payment is a candidate, not a credit');
 foreach ([
@@ -41,6 +41,12 @@ cryptoCheck(SettlementAssessment::assess($attempt, array_replace($remote, ['stat
 $bad = $remote;
 $bad['payments'][0]['required_confirmations'] = 0;
 cryptoCheck(SettlementAssessment::assess($attempt, $bad)['state'] === 'review', 'zero confirmations policy rejected');
+$bad = $remote;
+$bad['payments'][0]['confirmations'] = 1;
+cryptoCheck(SettlementAssessment::assess($attempt, $bad)['state'] === 'review', 'reported confirmations below policy rejected');
+$bad = $remote;
+$bad['payments'][0]['is_used'] = false;
+cryptoCheck(SettlementAssessment::assess($attempt, $bad)['state'] === 'review', 'unused payment method rejected');
 $bad = $remote;
 $bad['transactions'][] = $bad['transactions'][0];
 cryptoCheck(SettlementAssessment::assess($attempt, $bad)['state'] === 'review', 'duplicate transaction rejected');
