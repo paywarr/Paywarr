@@ -35,6 +35,15 @@ Install/enable the MoneroPay (XMR) extension for staff administration, then open
 
 Keep the endpoint, wallet and database backed up. A failed or ambiguous creation is recorded for review; do not blindly retry. Expired receiving addresses cannot be revoked by a browser timer.
 
+## Phase 4 — fiat quote and verification foundation
+
+- Optional CoinGecko Demo market feed (PAYWARR_MONEROPAY_RATE_DEMO_KEY). Only a fixed public Monero DKK/EUR/USD price query is sent; no customer, invoice, address, or order data. Cache for 60 seconds; reject missing, future-dated or older-than-five-minute quotes.
+- Store original fiat price, currency, rate rounded to two fiat decimals, rate timestamp, exact atomic amount, and expiry in the isolated Stagenet attempt. Convert with integer long division and round up to one atomic unit. Maximum 100 XMR per attempt. Once created, a rate change cannot modify the stored payment.
+- The admin page supports fixed XMR or fiat-denominated test orders; no live invoice is linked.
+- Independent wallet receipt policy matches a single incoming transfer, exact amount/address/transaction, subaddress index, no lock/double spend, minimum ten confirmations and a post-creation block height. This is a pure policy with fixture tests, not a connected wallet verifier. Live settlement remains disabled; a trusted synchronized wallet/daemon connection, network and address ownership verification, fresh evidence, concurrency-safe atomic ledger credit and native invoice tests are still required.
+- CoinGecko price API: https://docs.coingecko.com/reference/simple-price
+- Wallet RPC contract: https://docs.getmonero.org/rpc-library/wallet-rpc/
+
 ## Replacement and removal gates
 
 1. Implement a native MoneroPay gateway, disabled by default, with separate live and stagenet deployments, read-only wallet configuration and authenticated private API connectivity. Use only incoming payment endpoints; never expose spend keys or transfer routes.
