@@ -30,11 +30,19 @@ final class StagePages
         abort_if($order!==null && (!is_string($order)||!preg_match('/\Apw-xmr-stage-[a-f0-9]{32}\z/',$order)),404);
         $selected=$order===null?null:StageRuntime::find($actor,$order);
         abort_if($order!==null && $selected===null,404);
-        $configured=false;
-        try { MoneroPayClient::configured(); $configured=true; } catch (\Throwable) {}
+        $configured=false; $paymentAvailable=false; $qr=null;
+        try {
+            $client=MoneroPayClient::configured(); $configured=true;
+            if ($selected && $selected['state']==='pending' && $selected['endpoint']===$client->url &&
+                strtotime((string)$selected['expires_at'])>now()->timestamp && MoneroPayClient::stageAddress($selected['address'])) {
+                $paymentAvailable=true;
+                $qr=PaymentUri::qr($selected['address'],(int)$selected['atomic_amount']);
+            }
+        } catch (\Throwable) {}
         return response()->view('layouts.app',[
             'slot'=>new HtmlString(view('paywarr-moneropay::stage',[
                 'rows'=>StageRuntime::history($actor),'selected'=>$selected,'configured'=>$configured,
+                'paymentAvailable'=>$paymentAvailable,'qr'=>$qr,
             ])->render()),'title'=>__('MoneroPay Stagenet'),
         ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
