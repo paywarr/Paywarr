@@ -47,6 +47,29 @@ final class StagePages
         ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
 
+    public function status(string $order)
+    {
+        $actor=$this->actor();
+        abort_unless(preg_match('/\Apw-xmr-stage-[a-f0-9]{32}\z/',$order),404);
+        $row=StageRuntime::find($actor,$order);
+        abort_if($row===null,404);
+        $remaining=max(0,strtotime((string)$row['expires_at'])-now()->timestamp);
+        $available=false;
+        try {
+            $available=$remaining>0 && $row['state']==='pending' &&
+                $row['endpoint']===MoneroPayClient::configured()->url &&
+                MoneroPayClient::stageAddress($row['address']);
+        } catch (\Throwable) {}
+        $label=$row['state']==='pending' && $remaining===0?__('Expired — refresh status'):match($row['state']) {
+            'pending'=>__('Awaiting test payment'), 'confirming'=>__('Confirming'),
+            'test_paid'=>__('Test payment detected and unlocked'), 'expired'=>__('Expired'),
+            default=>__('Requires review'),
+        };
+        return response()->json(['label'=>$label,'remaining'=>$remaining,'payment_available'=>$available,
+            'last_checked_at'=>$row['last_checked_at']])
+            ->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
+    }
+
     public function connection()
     {
         $this->actor();
