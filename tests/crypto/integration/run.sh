@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Real Paymenter and database, simulated Bitcart via Laravel's HTTP fake.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+HERE="$ROOT/tests/crypto/integration"
+IMAGE="${1:-ghcr.io/lolles1911/paywarr:latest}"
+DB="${DB:-sqlite}"
+NAME="crypto-it-$$"
+cleanup() {
+  local rc=$?
+  if (( rc != 0 )); then docker logs --tail 50 "$NAME" >&2 2>&1 || true; fi
+  docker rm -f -v "$NAME" "$NAME-db" >/dev/null 2>&1 || true
+  docker network rm "$NAME" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+docker network create "$NAME" >/dev/null
+db=()
+if [ "$DB" = mariadb ]; then
+  source "$ROOT/tools/ci-pull-image.sh"
+  ci_pull_image mariadb:11.4
+  docker run -d --name "$NAME-db" --network "$NAME" -e MARIADB_ROOT_PASSWORD=root-pass-it -e MARIADB_DATABASE=paymenter \
+    -e MARIADB_USER=paymenter -e MARIADB_PASSWORD=paymenter-pass-it mariadb:11.4 >/dev/null
+  for _ in $(seq 1 60); do
+    docker exec "$NAME-db" healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break
+    sleep 2
+  done
+  db=(-e DB_HOST="$NAME-db" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=paymenter-pass-it)
+fi
+docker run -d --name "$NAME" --network "$NAME" -e APP_URL=https://paywarr.example "${db[@]}" \
+  -v "$ROOT/extensions/Gateways/PaywarrCrypto:/app/extensions/Gateways/PaywarrCrypto:ro" \
+  -v "$HERE:/it:ro" "$IMAGE" >/dev/null
+for _ in $(seq 1 90); do
+  docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
+  sleep 2
+done
+docker exec "$NAME" paywarr-healthcheck >/dev/null
+# This test deliberately checks sequential credit/replay, not concurrent workers.
+docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
+artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' artisan "$@"; }
+artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force
+out="$(artisan tinker --execute='require "/it/checkout.php";' 2>&1)"
+printf '%s\n' "$out"
+grep -qx 'CRYPTO-INTEGRATION-OK' <<<"$out"

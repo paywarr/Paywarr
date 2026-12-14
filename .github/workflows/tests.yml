@@ -133,3 +133,17 @@ jobs:
       - name: Paymenter's output
         if: failure()
         run: tail -100 "$RUNNER_TEMP/paymenter.log" || true
+
+  crypto-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, mariadb]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native invoice checkout and reviewed credit
+        env:
+          DB: ${{ matrix.db }}
+        run: bash tests/crypto/integration/run.sh
