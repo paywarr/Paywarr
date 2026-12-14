@@ -1,0 +1,71 @@
+<?php
+declare(strict_types=1);
+namespace Paymenter\Extensions\Gateways\PaywarrBTCPay;
+
+use Closure;
+use RuntimeException;
+use Illuminate\Support\Facades\Http;
+
+final class GreenfieldClient
+{
+    public readonly string $url;
+    public function __construct(string $url,public readonly string $storeId,#[\SensitiveParameter] private readonly string $key,private readonly Closure $transport)
+    {
+        $this->url=rtrim($url,'/');
+        $parts=parse_url($this->url);
+        if (!filter_var($url,FILTER_VALIDATE_URL)||strlen($url)>512||preg_match('/[\x00-\x20\x7f\\\\]/',$url)||
+            ($parts['scheme']??null)!=='https'||empty($parts['host'])||isset($parts['user'])||isset($parts['pass'])||
+            isset($parts['query'])||isset($parts['fragment'])||!preg_match('/\A[A-Za-z0-9_-]{1,128}\z/',$storeId)||
+            !preg_match('/\A[\x21-\x7e]{1,4096}\z/',$key)) { throw new RuntimeException('Invalid Greenfield configuration'); }
+    }
+    public static function http(string $url,string $store,#[\SensitiveParameter] string $key): self
+    {
+        return new self($url,$store,$key,static function($verb,$url,$headers,$body): array {
+            try {
+                $req=Http::withHeaders($headers)->asJson()->connectTimeout(5)->timeout(15)->withOptions(['allow_redirects'=>false]);
+                $res=$verb==='POST'?$req->post($url,$body):$req->get($url);
+                if (!$res->successful()||!is_array($res->json())) { throw new RuntimeException('Invalid Greenfield response'); }
+                return $res->json();
+            } catch (\Throwable) { throw new RuntimeException('BTCPay request failed'); }
+        });
+    }
+    private function request(string $verb,string $path,array $body=[]): array
+    {
+        return ($this->transport)($verb,$this->url.'/api/v1/stores/'.$this->storeId.$path,
+            ['Authorization'=>'token '.$this->key,'Accept'=>'application/json'],$body);
+    }
+    public function check(): bool
+    {
+        $store=$this->request('GET','');
+        return ($store['id']??null)===$this->storeId && array_is_list($this->request('GET','/invoices?take=1'));
+    }
+    private function id(string $id): string
+    {
+        if (!preg_match('/\A[A-Za-z0-9_-]{1,128}\z/',$id)) { throw new RuntimeException('Invalid invoice ID'); }
+        return $id;
+    }
+    public function checkout(string $url): string
+    {
+        if (!str_starts_with($url,$this->url.'/i/')||!preg_match('/\A[A-Za-z0-9_-]{1,128}\z/',substr($url,strlen($this->url.'/i/')))) {
+            throw new RuntimeException('Unexpected checkout URL');
+        }
+        return $url;
+    }
+    public function create(array $attempt,?string $return=null): array
+    {
+        if ($attempt['store_id']!==$this->storeId) { throw new RuntimeException('Store mismatch'); }
+        $checkout=['paymentMethods'=>['BTC-CHAIN'],'defaultPaymentMethod'=>'BTC-CHAIN',
+            'lazyPaymentMethods'=>false,'paymentTolerance'=>0,'speedPolicy'=>'LowSpeed'];
+        if ($return!==null) { $checkout['redirectURL']=$return; }
+        $remote=$this->request('POST','/invoices',['amount'=>$attempt['price'],'currency'=>$attempt['currency'],
+            'metadata'=>['orderId'=>$attempt['order_id']],'checkout'=>$checkout]);
+        $id=$this->id($remote['id']??'');
+        if (($remote['status']??null)!=='New'||!InvoicePolicy::matches(array_replace($attempt,['provider_id'=>$id]),$remote)) {
+            throw new RuntimeException('Unexpected Greenfield invoice');
+        }
+        $this->checkout($remote['checkoutLink']??'');
+        return $remote;
+    }
+    public function fetch(string $id): array { return $this->request('GET','/invoices/'.$this->id($id)); }
+    public function methods(string $id): array { return $this->request('GET','/invoices/'.$this->id($id).'/payment-methods'); }
+}
