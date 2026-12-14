@@ -62,7 +62,7 @@ jobs:
           bash -n tests/stats/run.sh
           bash -n tests/stats/integration/run.sh
           for f in $(find tests/stats -name '*.php'); do php -l "$f"; done
-          for f in $(find extensions/Others extensions/Gateways/PaywarrCrypto extensions/Gateways/PaywarrBTCPay themes/paywarr -name '*.php'); do php -l "$f"; done
+          for f in $(find extensions/Others extensions/Gateways/PaywarrCrypto extensions/Gateways/PaywarrBTCPay extensions/Gateways/PaywarrMoneroPay themes/paywarr -name '*.php'); do php -l "$f"; done
           node --check extensions/Others/PaywarrSeasons/seasons.js
           node --check tests/seasons/integration/browser.cjs
           node --check tests/seasons/integration/events.cjs
