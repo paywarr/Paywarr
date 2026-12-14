@@ -46,14 +46,19 @@
                     <p>{{ $selected['expires_at'] }}</p>
                 </div>
             </div>
-            @if($selected['state']==='pending' && !$expired && $selected['address'])
+            @if($paymentAvailable)
                 <div class="space-y-2">
+                    @if($qr)
+                        <img src="{{ $qr }}" width="256" height="256" class="mx-auto max-w-full" alt="{{ __('Stagenet Monero payment QR code') }}">
+                    @endif
                     <label class="block" for="stage-quote">{{ __('Exact amount (XMR)') }}</label>
                     <input id="stage-quote" readonly value="{{ \Paymenter\Extensions\Gateways\PaywarrMoneroPay\AtomicAmount::format((int)$selected['atomic_amount']) }}" class="w-full rounded border border-neutral bg-background-secondary p-2 font-mono" />
                     <label class="block" for="stage-address">{{ __('Stagenet receiving address') }}</label>
                     <textarea id="stage-address" readonly rows="3" class="w-full break-all rounded border border-neutral bg-background-secondary p-2 font-mono">{{ $selected['address'] }}</textarea>
-                    <p class="text-sm">{{ __('Copy the exact amount and address into your Stagenet wallet. Never use a mainnet wallet.') }}</p>
+                    <p class="text-sm">{{ __('Scan the QR code if available, or copy the exact amount and address into your Stagenet wallet. Verify the destination and never use a mainnet wallet.') }}</p>
                 </div>
+            @elseif($selected['state']==='pending')
+                <p>{{ __('Payment details are unavailable or expired. Refresh status before proceeding.') }}</p>
             @endif
             @if($selected['last_checked_at'])
                 <p class="text-sm">{{ __('Last checked') }}: {{ $selected['last_checked_at'] }}</p>
