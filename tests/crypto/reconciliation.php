@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Paymenter\Extensions\Gateways\PaywarrCrypto\BitcartClient;
 use Paymenter\Extensions\Gateways\PaywarrCrypto\SettlementAssessment;
 use Paymenter\Extensions\Gateways\PaywarrCrypto\Reconciliation;
 use Paymenter\Extensions\Gateways\PaywarrCrypto\ReconciliationStore;
