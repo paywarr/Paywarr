@@ -20,6 +20,16 @@ final class StageStatus
         }
         if ($total!==$expected) { return 'review'; }
         if (ReceiptPolicy::readyForReview($expected,$receipt)) { return 'test_paid'; }
-        return !$receipt['complete'] && $unlocked<$expected?'confirming':'review';
+        $transactions=$receipt['transactions'];
+        if (!array_is_list($transactions) || count($transactions)!==1 || !is_array($transactions[0])) {
+            return 'review';
+        }
+        $tx=$transactions[0];
+        return !$receipt['complete'] && $unlocked<$expected &&
+            ($tx['amount']??null)===$expected &&
+            is_int($tx['confirmations']??null) && $tx['confirmations']>=0 &&
+            ($tx['locked']??null)===true && ($tx['double_spend_seen']??null)===false &&
+            is_string($tx['tx_hash']??null) && preg_match('/\A[a-f0-9]{64}\z/',$tx['tx_hash'])===1
+            ?'confirming':'review';
     }
 }
