@@ -134,6 +134,7 @@ final class GatewayRuntime
             if ($claimed !== 1) {
                 throw new RuntimeException('Payment attempt changed');
             }
+            DB::table('paywarr_crypto_credit_claims')->insert(['reference'=>$reference,'provider'=>'bitcart','order_id'=>$attempt['order_id'],'created_at'=>now()]);
             $invoice = Invoice::query()->whereKey($attempt['invoice_id'])->lockForUpdate()->firstOrFail();
             $gateway = self::record((int) $attempt['gateway_id']);
             if ($bitcoin !== null && (!$gateway->enabled || (self::settings($gateway)['checkout_mode'] ?? null) !== 'bitcoin_auto' || BitcoinRpc::configured() === null)) {
