@@ -105,14 +105,35 @@ Auth::login($user);
 rejectsCrypto(fn () => $plugin->pay($invoice, 99), 'disabled checkout succeeded');
 $gateway->settings()->where('key', 'checkout_mode')->firstOrFail()->update(['value' => 'manual_review']);
 $plugin = new PaywarrCrypto(GatewayRuntime::settings($gateway->fresh()));
-checkCrypto($plugin->canUseGateway(99, 'USD', 'invoice'), 'enabled checkout not offered');
+checkCrypto(!$plugin->canUseGateway(99, 'USD', 'invoice'), 'retired Bitcart offered despite old configuration');
 Auth::login($other);
 rejectsCrypto(fn () => $plugin->pay($invoice, 99), 'cross-account checkout succeeded');
 Auth::login($user);
-echo "Crypto ownership and opt-in checks OK\n";
-checkCrypto($plugin->pay($invoice, 99) === 'https://checkout.example/i/bc-1', 'invalid hosted checkout');
+rejectsCrypto(fn () => $plugin->pay($invoice, 99), 'retired Bitcart accepted new checkout');
+checkCrypto($creates === 0, 'retired Bitcart contacted provider');
+echo "Retired Bitcart checkout blocked\n";
+
+// Seed historical attempts through the internal coordinator to retain settlement coverage.
+$seedLegacyBitcart = static function (Invoice $invoice) use ($gateway): string {
+    $record = $gateway->fresh();
+    $config = GatewayRuntime::settings($record);
+    $client = \Paymenter\Extensions\Gateways\PaywarrCrypto\BitcartClient::http(
+        \Paymenter\Extensions\Gateways\PaywarrCrypto\AdminConfig::settings($config)
+    );
+    $bitcoin = ($config['checkout_mode'] ?? null) === 'bitcoin_auto'
+        ? \Paymenter\Extensions\Gateways\PaywarrCrypto\BitcoinRpc::configured() : null;
+    return (new \Paymenter\Extensions\Gateways\PaywarrCrypto\AttemptCoordinator(
+        new \Paymenter\Extensions\Gateways\PaywarrCrypto\DatabaseAttemptStore(), $client
+    ))->begin((int) $record->id, (int) $invoice->id,
+        \Paymenter\Extensions\Gateways\PaywarrCrypto\CheckoutPolicy::quote($invoice->currency_code, $invoice->remaining),
+        static fn (string $orderId) => [
+            'notification_url' => \Illuminate\Support\Facades\URL::signedRoute('extensions.paywarr-crypto.notify', ['orderId' => $orderId]),
+            'redirect_url' => route('invoices.show', $invoice) . '?checkPayment=true',
+        ], $bitcoin);
+};
+checkCrypto($seedLegacyBitcart($invoice) === 'https://checkout.example/i/bc-1', 'invalid hosted checkout');
 echo "Crypto hosted checkout OK\n";
-checkCrypto($plugin->pay($invoice, 99) === 'https://checkout.example/i/bc-1' && $creates === 1, 'duplicate provider invoice');
+checkCrypto($seedLegacyBitcart($invoice) === 'https://checkout.example/i/bc-1' && $creates === 1, 'duplicate provider invoice');
 $attempt = DB::table('paywarr_crypto_attempts')->where('invoice_id', $invoice->id)->first();
 checkCrypto($attempt->state === 'pending' && $attempt->provider_id === 'bc-1', 'attempt not bound');
 rejectsCrypto(fn () => GatewayRuntime::approve($attempt->order_id, 'tx-1'), 'pending invoice credited');
@@ -144,7 +165,7 @@ checkCrypto((int) DB::table('paywarr_crypto_attempts')->where('id', $attempt->id
 
 // A reused chain reference must not credit a second invoice.
 $invoice2 = $makeInvoice();
-$plugin->pay($invoice2, 99);
+$seedLegacyBitcart($invoice2);
 $attempt2 = DB::table('paywarr_crypto_attempts')->where('invoice_id', $invoice2->id)->first();
 $remote['bc-2'] = array_replace($remote['bc-1'], ['id' => 'bc-2', 'order_id' => $attempt2->order_id]);
 GatewayRuntime::notify($attempt2->order_id);
@@ -182,7 +203,7 @@ Http::fake(['https://bitcoin.example/wallet/watch' => function (Request $request
     return Http::response(['id' => $data['id'], 'error' => null, 'result' => $result]);
 }]);
 $invoice3 = $makeInvoice();
-checkCrypto($plugin->pay($invoice3, 99) === 'https://checkout.example/i/bc-3', 'automatic checkout not created');
+checkCrypto($seedLegacyBitcart($invoice3) === 'https://checkout.example/i/bc-3', 'automatic checkout not created');
 $attempt3 = DB::table('paywarr_crypto_attempts')->where('invoice_id', $invoice3->id)->first();
 checkCrypto(json_decode($attempt3->bitcoin_pin_json, true)['start_height'] === 100, 'original chain checkpoint missing');
 $remote['bc-3'] += ['payment_id' => 'method-1', 'sent_amount' => '0.001', 'sent_price' => '99.00',
@@ -230,7 +251,7 @@ checkCrypto(!$btcPlugin->canUseGateway(99,'USD','invoice'),'disabled BTCPay offe
 $btcPlugin->boot();
 app('router')->getRoutes()->refreshNameLookups();
 app('router')->getRoutes()->refreshActionLookups();
-checkCrypto(app('router')->has('extensions.paywarr-btcpay.test'),'BTCPay test route missing');
+checkCrypto(!app('router')->has('extensions.paywarr-btcpay.test'),'retired BTCPay test checkout route still registered');
 checkCrypto(!\Paymenter\Extensions\Gateways\PaywarrBTCPay\Pages::canView($user),'customer allowed into BTCPay admin');
 
 $btcRemote=[]; $btcMethods=[]; $btcCreates=0;
@@ -278,9 +299,14 @@ $btcPlugin=new \Paymenter\Extensions\Gateways\PaywarrBTCPay\PaywarrBTCPay(['chec
 $btcInvoice=$makeInvoice(); Auth::login($other);
 rejectsCrypto(fn()=>$btcPlugin->pay($btcInvoice,99),'BTCPay cross-account checkout accepted');
 Auth::login($user);
-checkCrypto($btcPlugin->canUseGateway(99,'USD','invoice'),'live BTCPay unavailable');
-checkCrypto($btcPlugin->pay($btcInvoice,99)==='https://btc-live.example/i/btc-2','live checkout failed');
-checkCrypto($btcPlugin->pay($btcInvoice,99)==='https://btc-live.example/i/btc-2'&&$btcCreates===2,'duplicate BTCPay invoice');
+checkCrypto(!$btcPlugin->canUseGateway(99,'USD','invoice'),'retired BTCPay offered despite old configuration');
+rejectsCrypto(fn()=>$btcPlugin->pay($btcInvoice,99),'retired BTCPay accepted new checkout');
+checkCrypto($btcCreates===1,'retired BTCPay contacted provider');
+$seedLegacyBtc = static fn()=>\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::begin(
+    $btcGateway->fresh(),'live',['currency'=>'USD','price'=>'99.00'],(int)$btcInvoice->id,null,
+    route('invoices.show',$btcInvoice).'?checkPayment=true');
+checkCrypto($seedLegacyBtc()==='https://btc-live.example/i/btc-2','live checkout failed');
+checkCrypto($seedLegacyBtc()==='https://btc-live.example/i/btc-2'&&$btcCreates===2,'duplicate BTCPay invoice');
 $btcLive=DB::table('paywarr_btcpay_attempts')->where('environment','live')->first();
 $btcRemote['btc-2']['status']='Settled'; $btcRemote['btc-2']['paidAmount']='99.00';
 $btcMethods['btc-2'][0]['due']='0'; $btcMethods['btc-2'][0]['totalPaid']='0.001';
