@@ -16,7 +16,7 @@ return new class extends Migration {
             $t->text('observation_json')->nullable(); $t->unsignedBigInteger('revision')->default(0);
             $t->string('credit_reference',64)->nullable()->unique(); $t->unsignedBigInteger('approved_by')->nullable();
             $t->timestamp('last_checked_at')->nullable()->index(); $t->timestamps();
-            $t->unique(['gateway_id','invoice_id']); $t->unique(['gateway_id','environment','provider_id']);
+            $t->unique(['gateway_id','invoice_id']); $t->unique(['gateway_id','environment','provider_id'],'pw_btcpay_provider_unique');
         });
     }
     public function down(): void {

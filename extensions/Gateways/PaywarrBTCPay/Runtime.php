@@ -140,7 +140,7 @@ final class Runtime
         $row=self::refresh($order);
         $evidence=json_decode($row['observation_json']??'null',true);
         if ($row['state']!=='review_ready'||($evidence['fingerprint']??null)!==$fingerprint||
-            !preg_match('/\A([a-fA-F0-9]{64}):[0-9]+\z/',$evidence['payment_id']??'',$match)) {
+            !preg_match('/\A([a-fA-F0-9]{64})[:-][0-9]+\z/',$evidence['payment_id']??'',$match)) {
             throw new RuntimeException('Verified transaction outpoint required');
         }
         $reference=hash('sha256',strtolower($match[1]));
@@ -150,9 +150,7 @@ final class Runtime
                 ->update(['state'=>'crediting','credit_reference'=>$reference,'updated_at'=>now()])!==1) {
                 throw new RuntimeException('Attempt changed');
             }
-            if (Schema::hasTable('paywarr_crypto_attempts')&&DB::table('paywarr_crypto_attempts')->where('credit_reference',$reference)->exists()) {
-                throw new RuntimeException('Transaction already recorded by Bitcart');
-            }
+            DB::table('paywarr_crypto_credit_claims')->insert(['reference'=>$reference,'provider'=>'btcpay','order_id'=>$row['order_id'],'created_at'=>now()]);
             $invoice=Invoice::query()->whereKey($row['invoice_id'])->lockForUpdate()->firstOrFail();
             self::record((int)$row['gateway_id']);
             if ($invoice->status!==Invoice::STATUS_PENDING||

@@ -63,7 +63,7 @@ final class GreenfieldClient
         if (($remote['status']??null)!=='New'||!InvoicePolicy::matches(array_replace($attempt,['provider_id'=>$id]),$remote)) {
             throw new RuntimeException('Unexpected Greenfield invoice');
         }
-        $this->checkout($remote['checkoutLink']??'');
+        if ($this->checkout($remote['checkoutLink']??'')!==$this->url.'/i/'.$id) { throw new RuntimeException('Checkout ID mismatch'); }
         return $remote;
     }
     public function fetch(string $id): array { return $this->request('GET','/invoices/'.$this->id($id),[],true); }

@@ -23,8 +23,8 @@ final class Pages
     public function key(Request $request)
     {
         abort_unless(CryptoPages::canConfigure(Auth::user()),404);
-        $data=$request->validate(['environment'=>'required|in:live,test','api_key'=>'required|string|max:4096']);
-        if (!preg_match('/\A[\x21-\x7e]{1,4096}\z/',$data['api_key'])) { return $this->result('Invalid API key'); }
+        $data=['environment'=>$request->input('environment'),'api_key'=>$request->input('api_key')];
+        if (!in_array($data['environment'],['live','test'],true)||!is_string($data['api_key'])||!preg_match('/\A[\x21-\x7e]{1,4096}\z/',$data['api_key'])) { return $this->result('Invalid API key'); }
         try {
             Runtime::record()->settings()->updateOrCreate(['key'=>$data['environment'].'_api_key'],
                 ['encrypted'=>true,'type'=>'string','value'=>$data['api_key']]);

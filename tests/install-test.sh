@@ -16,6 +16,7 @@ leftovers() { find "$PM" -name '.paywarr-*' | grep . && fail "staging folders le
 bash "$ROOT/install.sh" "$PM" >/dev/null 2>&1 || true
 [ -f "$PM/extensions/Servers/Wizarr/Wizarr.php" ] && [ ! -e "$PM/extensions/Servers/Wizarr/Paywarr.php" ] || fail "Paywarr not installed as Wizarr"
 [ -f "$PM/extensions/Gateways/PaywarrCrypto/PaywarrCrypto.php" ] && diff -rq "$ROOT/extensions/Gateways/PaywarrCrypto" "$PM/extensions/Gateways/PaywarrCrypto" >/dev/null || fail "Crypto gateway not installed"
+[ -f "$PM/extensions/Gateways/PaywarrBTCPay/PaywarrBTCPay.php" ] && diff -rq "$ROOT/extensions/Gateways/PaywarrBTCPay" "$PM/extensions/Gateways/PaywarrBTCPay" >/dev/null || fail "BTCPay gateway not installed"
 [ -f "$PM/extensions/Others/PaywarrSeasons/seasons.js" ] || fail "Seasons not installed"
 [ -f "$PM/extensions/Others/PaywarrStats/PaywarrStats.php" ] && diff -rq "$ROOT/extensions/Others/PaywarrStats" "$PM/extensions/Others/PaywarrStats" >/dev/null || fail "Stats not installed"
 [ "$(stat -c %a "$PM/extensions/Others/PaywarrSeasons/seasons.js")" = 644 ] || fail "files should be 644"

@@ -257,7 +257,7 @@ $fakeBtc=static function(Request $request)use(&$btcRemote,&$btcMethods,&$btcCrea
 Http::fake(['https://btc-test.example/*'=>$fakeBtc,'https://btc-live.example/*'=>$fakeBtc]);
 checkCrypto(\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::client($btcGateway->fresh(),'test')->check(),'test API check failed');
 $liveBefore=[];
-foreach (['invoices','invoice_transactions','services','paywarr_crypto_attempts'] as $table) {
+foreach (['invoices','invoice_transactions','services','paywarr_crypto_attempts','paywarr_crypto_credit_claims'] as $table) {
     $liveBefore[$table]=DB::table($table)->orderBy('id')->get()->toJson();
 }
 $btcLink=\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::begin($btcGateway->fresh(),'test',['currency'=>'DKK','price'=>'99.00'],null,(int)$user->id,'https://paywarr.example/btcpay/admin');
@@ -284,13 +284,25 @@ checkCrypto($btcPlugin->pay($btcInvoice,99)==='https://btc-live.example/i/btc-2'
 $btcLive=DB::table('paywarr_btcpay_attempts')->where('environment','live')->first();
 $btcRemote['btc-2']['status']='Settled'; $btcRemote['btc-2']['paidAmount']='99.00';
 $btcMethods['btc-2'][0]['due']='0'; $btcMethods['btc-2'][0]['totalPaid']='0.001';
-$btcMethods['btc-2'][0]['payments']=[['id'=>str_repeat('f',64).':0','value'=>'0.001','status'=>'Settled','destination'=>$btcMethods['btc-2'][0]['destination']]];
+$btcMethods['btc-2'][0]['payments']=[['id'=>$txid.'-0','value'=>'0.001','status'=>'Settled','destination'=>$btcMethods['btc-2'][0]['destination']]];
 $result=\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::refresh($btcLive->order_id);
 checkCrypto($result['state']==='review_ready'&&$btcInvoice->fresh()->status==='pending','unreviewed live credit');
+$fp=json_decode($result['observation_json'],true)['fingerprint'];
+rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::approve($btcLive->order_id,$fp,123),'transaction already credited by Bitcart accepted');
+checkCrypto($btcInvoice->fresh()->status==='pending','cross-provider duplicate credited');
+$btcMethods['btc-2'][0]['payments'][0]['id']=str_repeat('f',64).'-0';
+$result=\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::refresh($btcLive->order_id);
 $fp=json_decode($result['observation_json'],true)['fingerprint'];
 rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::approve($btcLive->order_id,str_repeat('0',64),123),'stale BTCPay approval');
 \Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::approve($btcLive->order_id,$fp,123);
 \Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::approve($btcLive->order_id,$fp,123);
 checkCrypto($btcInvoice->fresh()->status==='paid'&&$btcInvoice->transactions()->count()===1,'native BTCPay credit failed');
 checkCrypto((int)$btcInvoice->transactions()->firstOrFail()->gateway_id===(int)$btcGateway->id,'wrong BTCPay gateway credited');
+$remote['bc-2']['tx_hashes']=[str_repeat('f',64)];
+$remote['bc-2']['transactions']=[['tx_hash'=>str_repeat('f',64),'amount'=>'0.001']];
+$gateway->settings()->where('key','checkout_mode')->firstOrFail()->update(['value'=>'manual_review']);
+GatewayRuntime::notify($attempt2->order_id);
+GatewayRuntime::sweep();
+rejectsCrypto(fn()=>GatewayRuntime::approve($attempt2->order_id,str_repeat('f',64),123),'transaction already credited by BTCPay accepted');
+checkCrypto($invoice2->fresh()->status==='pending','cross-provider duplicate credited by Bitcart');
 echo "BTCPAY-INTEGRATION-OK\n";
