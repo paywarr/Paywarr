@@ -9,6 +9,7 @@ require __DIR__ . '/../../extensions/Gateways/PaywarrCrypto/CheckoutPolicy.php';
 cryptoCheck(!CheckoutPolicy::enabled([]), 'gateway disabled by default');
 cryptoCheck(!CheckoutPolicy::enabled(['checkout_mode' => 'disabled']), 'explicit disable');
 cryptoCheck(CheckoutPolicy::enabled(['checkout_mode' => 'manual_review']), 'explicit opt-in');
+cryptoCheck(CheckoutPolicy::enabled(['checkout_mode' => 'bitcoin_auto']), 'explicit automatic opt-in');
 cryptoCheck(!CheckoutPolicy::enabled(['checkout_mode' => true]), 'unknown mode fails closed');
 cryptoCheck(CheckoutPolicy::quote('DKK', 99.0) === ['currency' => 'DKK', 'price' => '99.00'], 'Paymenter amount conversion');
 cryptoCheck(CheckoutPolicy::quote('EUR', '12.30')['price'] === '12.30', 'preserve minor units');

@@ -70,7 +70,7 @@ final class SettlementAssessment
         }
         $evidence = [
             'state' => 'evidence_ready', 'reason' => 'independent_verification_required',
-            'coin' => strtoupper($symbol), 'coin_amount' => $amount,
+            'coin' => strtoupper($symbol), 'coin_amount' => $amount, 'method_id' => $methodId,
             'transaction_reference' => $hashes[0],
             'required_confirmations' => $method['required_confirmations'],
             'confirmations' => $method['confirmations'],

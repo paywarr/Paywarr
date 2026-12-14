@@ -10,7 +10,7 @@ final class CheckoutPolicy
 {
     public static function enabled(array $config): bool
     {
-        return ($config['checkout_mode'] ?? null) === 'manual_review';
+        return in_array($config['checkout_mode'] ?? null, ['manual_review', 'bitcoin_auto'], true);
     }
 
     /** Paymenter 1.5.9 stores invoice transactions with two decimal places. */

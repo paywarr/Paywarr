@@ -35,10 +35,12 @@ final class DatabaseAttemptStore implements AttemptStore
             ->update(['state' => 'creating', 'updated_at' => now()]) === 1;
     }
 
-    public function bind(string $orderId, string $providerId): void
+    public function bind(string $orderId, string $providerId, ?array $bitcoinPin = null): void
     {
         $count = DB::table(self::TABLE)->where('order_id', $orderId)->where('state', 'creating')
-            ->update(['provider_id' => $providerId, 'state' => 'pending', 'updated_at' => now()]);
+            ->update(['provider_id' => $providerId, 'state' => 'pending', 'updated_at' => now(),
+                'bitcoin_pin_json' => $bitcoinPin === null ? null : json_encode($bitcoinPin, JSON_THROW_ON_ERROR),
+                'bitcoin_address_hash' => $bitcoinPin === null ? null : hash('sha256', $bitcoinPin['script'])]);
         if ($count !== 1) {
             throw new RuntimeException('Cannot bind payment attempt');
         }

@@ -69,7 +69,7 @@ class FakeCryptoAttempts implements AttemptStore
         $this->row['state'] = 'creating';
         return true;
     }
-    public function bind(string $orderId, string $providerId): void
+    public function bind(string $orderId, string $providerId, ?array $bitcoinPin = null): void
     {
         $this->row['provider_id'] = $providerId;
         $this->row['state'] = 'pending';

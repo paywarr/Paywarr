@@ -42,6 +42,7 @@ final class PaywarrCrypto extends Gateway
                 !Schema::hasTable('paywarr_crypto_attempts')) {
                 return false;
             }
+            if (($this->config['checkout_mode'] ?? null) === 'bitcoin_auto' && BitcoinRpc::configured() === null) { return false; }
             CheckoutPolicy::quote((string) $currency, $total);
             $record = GatewayRuntime::record();
             if (!$record->enabled) { return false; }
@@ -77,6 +78,10 @@ final class PaywarrCrypto extends Gateway
             }
             $quote = CheckoutPolicy::quote($fresh->currency_code, $fresh->remaining);
             $client = BitcartClient::http(AdminConfig::settings($config));
+            $bitcoin = ($config['checkout_mode'] ?? null) === 'bitcoin_auto' ? BitcoinRpc::configured() : null;
+            if (($config['checkout_mode'] ?? null) === 'bitcoin_auto' && $bitcoin === null) {
+                throw new \RuntimeException('Independent Bitcoin verification unavailable');
+            }
             return (new AttemptCoordinator(new DatabaseAttemptStore(), $client))->begin(
                 (int) $record->id,
                 (int) $fresh->id,
@@ -85,6 +90,7 @@ final class PaywarrCrypto extends Gateway
                     'notification_url' => URL::signedRoute('extensions.paywarr-crypto.notify', ['orderId' => $orderId]),
                     'redirect_url' => route('invoices.show', $fresh) . '?checkPayment=true',
                 ],
+                $bitcoin,
             );
         } catch (\Throwable) {
             throw ValidationException::withMessages([
