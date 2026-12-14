@@ -42,7 +42,7 @@ final class StagePages
         return response()->view('layouts.app',[
             'slot'=>new HtmlString(view('paywarr-moneropay::stage',[
                 'rows'=>StageRuntime::history($actor),'selected'=>$selected,'configured'=>$configured,
-                'paymentAvailable'=>$paymentAvailable,'qr'=>$qr,
+                'paymentAvailable'=>$paymentAvailable,'qr'=>$qr,'ratesConfigured'=>MarketRates::configured(),
             ])->render()),'title'=>__('MoneroPay Stagenet'),
         ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
@@ -86,6 +86,21 @@ final class StagePages
             return $this->result('Stagenet payment request created. Never send mainnet funds.',$order);
         } catch (\Throwable) {
             return $this->result('Could not create test request. Inspect history before retrying.');
+        }
+    }
+
+    public function createFiat(Request $request)
+    {
+        $actor=$this->actor();
+        $data=$request->validate([
+            'currency'=>'required|in:DKK,EUR,USD',
+            'fiat_price'=>['required','string','regex:/\A(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?\z/'],
+        ]);
+        try {
+            $order=StageRuntime::beginFiat($actor,$data['currency'],$data['fiat_price'],MoneroPayClient::configured());
+            return $this->result('Test fiat quote locked. Never send mainnet funds.',$order);
+        } catch (\Throwable) {
+            return $this->result('Fresh XMR quote or test request unavailable. Inspect history before retrying.');
         }
     }
 
