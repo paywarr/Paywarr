@@ -82,7 +82,7 @@ final class PaywarrCrypto extends Gateway
             if (($config['checkout_mode'] ?? null) === 'bitcoin_auto' && $bitcoin === null) {
                 throw new \RuntimeException('Independent Bitcoin verification unavailable');
             }
-            return (new AttemptCoordinator(new DatabaseAttemptStore(), $client))->begin(
+            (new AttemptCoordinator(new DatabaseAttemptStore(), $client))->begin(
                 (int) $record->id,
                 (int) $fresh->id,
                 $quote,
@@ -92,6 +92,7 @@ final class PaywarrCrypto extends Gateway
                 ],
                 $bitcoin,
             );
+            return route('extensions.paywarr-crypto.checkout', ['invoiceId' => $fresh->id]);
         } catch (\Throwable) {
             throw ValidationException::withMessages([
                 'selectedMethod' => __('Crypto checkout is unavailable or requires review. Contact support before trying another payment.'),
@@ -102,6 +103,7 @@ final class PaywarrCrypto extends Gateway
     public function boot()
     {
         View::addNamespace('paywarr-crypto', __DIR__ . '/resources/views');
+        View::addNamespace('paywarr-crypto-checkout', __DIR__ . '/resources/views');
         require __DIR__ . '/routes.php';
         Event::listen('navigation.dashboard', static fn () => [
             'name' => __('Crypto payments'), 'route' => 'extensions.paywarr-crypto.history',
