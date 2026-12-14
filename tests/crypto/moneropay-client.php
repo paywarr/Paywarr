@@ -57,7 +57,15 @@ $assertStage(StageStatus::classify(100,$paid)==='test_paid','exact test receipt'
 $partial=$paid; $partial['amount']['covered']=['total'=>50,'unlocked'=>0]; $partial['complete']=false;
 $assertStage(StageStatus::classify(100,$partial)==='review','partial requires review');
 $locked=$paid; $locked['amount']['covered']['unlocked']=0; $locked['complete']=false;
+$locked['transactions'][0]['locked']=true;
+$locked['transactions'][0]['confirmations']=2;
 $assertStage(StageStatus::classify(100,$locked)==='confirming','locked payment');
+$bad=$locked; $bad['transactions'][0]['double_spend_seen']=true;
+$assertStage(StageStatus::classify(100,$bad)==='review','double spend must not be confirming');
+$bad=$locked; $bad['transactions'][]=$bad['transactions'][0];
+$assertStage(StageStatus::classify(100,$bad)==='review','multiple payments must be reviewed');
+$bad=$locked; $bad['transactions'][0]['amount']=99;
+$assertStage(StageStatus::classify(100,$bad)==='review','inconsistent transaction amount');
 $extra=$paid; $extra['amount']['covered']['total']=101;
 $assertStage(StageStatus::classify(100,$extra)==='review','overpayment');
 $assertStage(StageStatus::classify(100,$paid,true)==='review','expired quote');
