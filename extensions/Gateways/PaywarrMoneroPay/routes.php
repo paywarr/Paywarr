@@ -4,6 +4,7 @@ use Paymenter\Extensions\Gateways\PaywarrMoneroPay\StagePages;
 
 Route::middleware(['web','auth','throttle:30,1'])->group(function () {
     Route::get('/moneropay/stagenet',[StagePages::class,'index'])->name('extensions.paywarr-moneropay.stage');
+    Route::get('/moneropay/stagenet/status/{order}',[StagePages::class,'status'])->name('extensions.paywarr-moneropay.status');
     Route::post('/moneropay/stagenet/connection',[StagePages::class,'connection'])->middleware('throttle:5,1')->name('extensions.paywarr-moneropay.connection');
     Route::post('/moneropay/stagenet/create',[StagePages::class,'create'])->middleware('throttle:5,1')->name('extensions.paywarr-moneropay.create');
     Route::post('/moneropay/stagenet/refresh',[StagePages::class,'refresh'])->name('extensions.paywarr-moneropay.refresh');
