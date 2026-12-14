@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 #[ExtensionMeta(
     name: 'Paywarr Crypto',
     description: 'Self-hosted Bitcart checkout with operator-reviewed crypto payments.',
-    version: '0.1.0',
+    version: '0.2.0',
     author: 'Paywarr',
     url: 'https://github.com/paywarr/Paywarr',
 )]
