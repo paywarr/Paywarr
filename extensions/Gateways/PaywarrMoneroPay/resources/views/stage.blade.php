@@ -21,6 +21,16 @@
                 <input id="stage-amount" name="amount" type="text" inputmode="decimal" maxlength="16" value="0.001" required class="block w-full rounded border border-neutral bg-background-secondary p-2">
                 <button class="rounded-lg border border-neutral px-4 py-2">{{ __('Create test payment') }}</button>
             </form>
+            @if($ratesConfigured)
+                <form method="post" action="{{ route('extensions.paywarr-moneropay.create-fiat') }}" class="space-y-2 border-t border-neutral pt-3">
+                    @csrf
+                    <label for="stage-fiat" class="block">{{ __('Test fiat amount') }}</label>
+                    <input id="stage-fiat" name="fiat_price" type="text" inputmode="decimal" value="99.00" maxlength="11" required class="block w-full rounded border border-neutral bg-background-secondary p-2">
+                    <label for="stage-currency" class="block">{{ __('Currency') }}</label>
+                    <select id="stage-currency" name="currency" class="rounded border border-neutral bg-background-secondary p-2">@foreach(['DKK','EUR','USD'] as $currency)<option>{{ $currency }}</option>@endforeach</select>
+                    <button class="rounded-lg border border-neutral px-4 py-2">{{ __('Create test payment using market rate') }}</button>
+                </form>
+            @endif
         </div>
     @else
         <p class="rounded-lg border border-neutral p-3">{{ __('Configure the private Stagenet API endpoint in the deployment environment first.') }}</p>
@@ -49,6 +59,13 @@
                     <p class="font-mono" data-stage-countdown></p>
                 </div>
             </div>
+            @if($selected['fiat_currency'])
+                <div class="rounded border border-neutral p-3 text-sm">
+                    <p>{{ __('Original amount') }}: {{ $selected['fiat_price'] }} {{ $selected['fiat_currency'] }}</p>
+                    <p>{{ __('Locked market rate') }}: {{ $selected['fiat_rate'] }} {{ $selected['fiat_currency'] }} / XMR</p>
+                    <p>{{ __('Rate timestamp (UTC)') }}: {{ gmdate('Y-m-d H:i:s',(int)$selected['rate_at']) }}</p>
+                </div>
+            @endif
             @if($paymentAvailable)
                 <div class="space-y-2" data-stage-payment>
                     @if($qr)
