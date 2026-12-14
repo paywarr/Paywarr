@@ -92,7 +92,8 @@ Http::fake(['https://bitcart.example/api/*' => function (Request $request) use (
             'exception_status' => 'none',
             'payments' => [['id' => 'method-1', 'symbol' => 'BTC', 'amount' => '0.001',
                 'required_confirmations' => 2, 'confirmations' => 0, 'is_used' => false, 'lightning' => false,
-                'payment_address' => 'test-receiving-address', 'wallet' => ['network' => 'bip122:test']]],
+                'payment_address' => $creates >= 3 ? 'btc-test-' . $creates : 'test-receiving-address',
+                'currency' => 'btc', 'contract' => null, 'wallet' => ['network' => 'bip122:test']]],
         ];
         return Http::response($remote[$id]);
     }
@@ -152,4 +153,62 @@ rejectsCrypto(fn () => GatewayRuntime::approve($attempt2->order_id, 'tx-1'), 'tr
 checkCrypto($invoice2->fresh()->status === 'pending' && $invoice2->transactions()->count() === 0, 'second invoice credited');
 checkCrypto(DB::table('paywarr_crypto_attempts')->where('id', $attempt2->id)->value('state') === 'evidence_ready', 'failed credit not rolled back');
 
+// Native Bitcoin auto approval: fake Bitcart and Core RPC, real invoice/database.
+putenv('PAYWARR_CRYPTO_BITCOIN_AUTO=1');
+putenv('PAYWARR_CRYPTO_BITCOIN_RPC_URL=https://bitcoin.example/wallet/watch');
+putenv('PAYWARR_CRYPTO_BITCOIN_RPC_USER=test-user');
+putenv('PAYWARR_CRYPTO_BITCOIN_RPC_PASSWORD=test-password');
+$gateway->settings()->where('key', 'checkout_mode')->firstOrFail()->update(['value' => 'bitcoin_auto']);
+$plugin = new PaywarrCrypto(GatewayRuntime::settings($gateway->fresh()));
+$txid = str_repeat('a', 64);
+$block = str_repeat('b', 64);
+$script = '0014' . str_repeat('c', 40);
+$chainHeight = 100;
+$nodeConfirmations = 0;
+$nodeValue = 0.0009;
+Http::fake(['https://bitcoin.example/wallet/watch' => function (Request $request) use (&$chainHeight, &$nodeConfirmations, &$nodeValue, $txid, $block, $script) {
+    $data = $request->data();
+    $result = match ($data['method']) {
+        'getblockchaininfo' => ['chain' => 'main', 'initialblockdownload' => false, 'blocks' => $chainHeight, 'headers' => $chainHeight],
+        'getwalletinfo' => ['private_keys_enabled' => false],
+        'getaddressinfo' => ['ismine' => true, 'scriptPubKey' => $script],
+        'getrawtransaction' => ['txid' => $txid, 'blockhash' => $block, 'confirmations' => $nodeConfirmations,
+            'vin' => [['txid' => str_repeat('d', 64)]], 'vout' => [
+                ['value' => $nodeValue, 'scriptPubKey' => ['hex' => $script]],
+            ]],
+        'getblockheader' => ['hash' => $block, 'height' => 101, 'confirmations' => $nodeConfirmations],
+        default => throw new RuntimeException('Unexpected RPC call'),
+    };
+    return Http::response(['id' => $data['id'], 'error' => null, 'result' => $result]);
+}]);
+$invoice3 = $makeInvoice();
+checkCrypto($plugin->pay($invoice3, 99) === 'https://checkout.example/i/bc-3', 'automatic checkout not created');
+$attempt3 = DB::table('paywarr_crypto_attempts')->where('invoice_id', $invoice3->id)->first();
+checkCrypto(json_decode($attempt3->bitcoin_pin_json, true)['start_height'] === 100, 'original chain checkpoint missing');
+$remote['bc-3'] += ['payment_id' => 'method-1', 'sent_amount' => '0.001', 'sent_price' => '99.00',
+    'effective_price' => '99.00', 'paid_date' => '2026-12-14T17:00:00Z', 'tx_hashes' => [$txid],
+    'transactions' => [['tx_hash' => $txid, 'amount' => '0.001']]];
+$remote['bc-3']['status'] = 'complete';
+$remote['bc-3']['payments'][0]['confirmations'] = 6;
+$remote['bc-3']['payments'][0]['is_used'] = true;
+$chainHeight = 106;
+$nodeConfirmations = 6;
+GatewayRuntime::notify($attempt3->order_id);
+GatewayRuntime::sweep();
+checkCrypto($invoice3->fresh()->status === 'pending', 'underpayment reported by node credited');
+$nodeValue = 0.001;
+putenv('PAYWARR_CRYPTO_BITCOIN_AUTO=0');
+GatewayRuntime::notify($attempt3->order_id);
+GatewayRuntime::sweep();
+checkCrypto($invoice3->fresh()->status === 'pending', 'deployment kill switch ignored');
+putenv('PAYWARR_CRYPTO_BITCOIN_AUTO=1');
+GatewayRuntime::notify($attempt3->order_id);
+$stats = GatewayRuntime::sweep();
+checkCrypto($stats['auto_credited'] === 1 && $invoice3->fresh()->status === 'paid' && $invoice3->transactions()->count() === 1, 'automatic credit failed');
+checkCrypto(DB::table('paywarr_crypto_attempts')->where('id', $attempt3->id)->value('approval_method') === 'bitcoin_core', 'automatic credit audit missing');
+GatewayRuntime::notify($attempt3->order_id);
+GatewayRuntime::sweep();
+checkCrypto($invoice3->transactions()->count() === 1, 'automatic replay credited twice');
+checkCrypto($invoice2->fresh()->status === 'pending', 'old manual attempt promoted to auto');
+putenv('PAYWARR_CRYPTO_BITCOIN_AUTO=0');
 echo "CRYPTO-INTEGRATION-OK\n";
