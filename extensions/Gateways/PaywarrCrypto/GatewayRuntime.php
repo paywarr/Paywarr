@@ -67,12 +67,12 @@ final class GatewayRuntime
             ->map(static function ($row) {
                 $evidence = json_decode($row->observation_json ?? 'null', true);
                 return [$row->order_id, $row->invoice_id, $row->state, $row->price, $row->currency,
-                    $row->provider_id, $evidence['transaction_reference'] ?? null];
+                    $row->provider_id, $evidence['transaction_reference'] ?? null, $evidence];
             })->all();
     }
 
     /** Shell-operator approval only, after independently verifying the actual receiving wallet. */
-    public static function approve(string $orderId, string $transaction, ?int $actorId = null): void
+    public static function approve(string $orderId, string $transaction, ?int $actorId = null, ?string $fingerprint = null): void
     {
         $store = new DatabaseReconciliationStore();
         $attempt = $store->find(GatewaySettings::identifier($orderId));
@@ -85,12 +85,17 @@ final class GatewayRuntime
         if ($attempt['state'] !== 'evidence_ready') {
             throw new RuntimeException('No verified provider evidence available');
         }
+        $fingerprint ??= $attempt['observation']['fingerprint'] ?? null;
+        if (!is_string($fingerprint) || ($attempt['observation']['fingerprint'] ?? null) !== $fingerprint) {
+            throw new RuntimeException('Review evidence changed');
+        }
         $client = self::client((int) $attempt['gateway_id']);
         if ((new Reconciliation($store, $client))->check($orderId) !== 'evidence_ready') {
             throw new RuntimeException('Provider evidence changed');
         }
         $attempt = $store->find($orderId);
-        if ($attempt === null || ($attempt['observation']['transaction_reference'] ?? null) !== $transaction) {
+        if ($attempt === null || ($attempt['observation']['transaction_reference'] ?? null) !== $transaction ||
+            ($attempt['observation']['fingerprint'] ?? null) !== $fingerprint) {
             throw new RuntimeException('Transaction reference mismatch');
         }
         $reference = hash('sha256', strtolower($transaction));

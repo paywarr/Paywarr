@@ -19,7 +19,7 @@
     <div class="overflow-x-auto">
         <table class="w-full text-sm text-left">
             <thead><tr>
-                @foreach(['Invoice', 'State', 'Amount', 'Provider ID', 'Transaction reference', 'Review'] as $label)
+                @foreach(['Invoice', 'State', 'Amount', 'Provider ID', 'Transaction reference', 'Payment evidence', 'Review'] as $label)
                     <th scope="col" class="p-3">{{ __($label) }}</th>
                 @endforeach
             </tr></thead>
@@ -31,12 +31,23 @@
                         <td class="p-3">{{ $row[3] }} {{ $row[4] }}</td>
                         <td class="p-3 break-all">{{ $row[5] }}</td>
                         <td class="p-3 break-all">{{ $row[6] }}</td>
+                        <td class="p-3 break-all">
+                            @if(!empty($row[7]['coin']))
+                                <div>{{ $row[7]['coin_amount'] }} {{ $row[7]['coin'] }}</div>
+                                <div>{{ __('Network') }}: {{ $row[7]['network'] ?? __('Verify in wallet') }}</div>
+                                <div>{{ __('Receiving address') }}: {{ $row[7]['receiving_address'] }}</div>
+                                <div>{{ __('Confirmations') }}: {{ $row[7]['confirmations'] }} / {{ $row[7]['required_confirmations'] }}</div>
+                            @else
+                                {{ $row[7]['reason'] ?? '—' }}
+                            @endif
+                        </td>
                         <td class="p-3">
-                            @if($canApprove && $row[2] === 'evidence_ready' && $row[6])
+                            @if($canApprove && $row[2] === 'evidence_ready' && $row[6] && !empty($row[7]['fingerprint']))
                                 <form method="post" action="{{ route('extensions.paywarr-crypto.approve') }}" class="space-y-2">
                                     @csrf
                                     <input type="hidden" name="order" value="{{ $row[0] }}">
                                     <input type="hidden" name="transaction" value="{{ $row[6] }}">
+                                    <input type="hidden" name="fingerprint" value="{{ $row[7]['fingerprint'] }}">
                                     <label class="flex gap-2"><input type="checkbox" name="confirm_chain" value="1" required>{{ __('I independently verified this payment') }}</label>
                                     <button type="submit" class="border border-neutral rounded px-3 py-2">{{ __('Approve payment') }}</button>
                                 </form>
@@ -46,7 +57,7 @@
                         </td>
                     </tr>
                 @empty
-                    <tr><td colspan="6" class="p-3">{{ __('No crypto payments yet.') }}</td></tr>
+                    <tr><td colspan="7" class="p-3">{{ __('No crypto payments yet.') }}</td></tr>
                 @endforelse
             </tbody>
         </table>

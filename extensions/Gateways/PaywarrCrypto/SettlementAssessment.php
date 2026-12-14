@@ -43,6 +43,12 @@ final class SettlementAssessment
         $method = $methods[0];
         $symbol = $method['symbol'] ?? null;
         $amount = $remote['sent_amount'] ?? null;
+        $address = $method['payment_address'] ?? null;
+        $network = $method['wallet']['network'] ?? null;
+        if (!is_string($address) || !preg_match('/\A[\x21-\x7e]{1,512}\z/', $address) ||
+            ($network !== null && (!is_string($network) || !preg_match('/\A[A-Za-z0-9:_-]{1,128}\z/', $network)))) {
+            return self::review('missing_or_invalid_receiving_address');
+        }
         if (!is_string($symbol) || !preg_match('/\A[A-Za-z0-9]{1,16}\z/', $symbol) ||
             ($method['lightning'] ?? null) !== false ||
             !is_int($method['required_confirmations'] ?? null) || $method['required_confirmations'] < 1 ||
@@ -62,13 +68,18 @@ final class SettlementAssessment
             !self::equalPositive($amount, $transactions[0]['amount'] ?? null)) {
             return self::review('missing_or_ambiguous_transaction');
         }
-        return [
+        $evidence = [
             'state' => 'evidence_ready', 'reason' => 'independent_verification_required',
             'coin' => strtoupper($symbol), 'coin_amount' => $amount,
             'transaction_reference' => $hashes[0],
             'required_confirmations' => $method['required_confirmations'],
             'confirmations' => $method['confirmations'],
+            'receiving_address' => $address, 'network' => $network,
         ];
+        // Confirmation counts can increase between display and approval. Bind to
+        // identity, recipient, value and required threshold, not the current count.
+        $evidence['fingerprint'] = hash('sha256', json_encode(array_diff_key($evidence, ['confirmations' => true]), JSON_THROW_ON_ERROR));
+        return $evidence;
     }
 
     private static function equalPositive(mixed $a, mixed $b): bool

@@ -82,12 +82,14 @@ final class CryptoPages
         abort_unless(self::canApprove(Auth::user()), 404);
         $order = $request->input('order');
         $transaction = $request->input('transaction');
+        $fingerprint = $request->input('fingerprint');
         if ($request->input('confirm_chain') !== '1' || !is_string($order) || !is_string($transaction) ||
-            strlen($order) > 128 || strlen($transaction) > 160) {
+            strlen($order) > 128 || strlen($transaction) > 160 || !is_string($fingerprint) ||
+            !preg_match('/\A[a-f0-9]{64}\z/', $fingerprint)) {
             return $this->result('Explicit chain verification is required.');
         }
         try {
-            GatewayRuntime::approve($order, $transaction, (int) Auth::id());
+            GatewayRuntime::approve($order, $transaction, (int) Auth::id(), $fingerprint);
             return $this->result('Payment recorded, or already recorded. Check the invoice.');
         } catch (\Throwable) {
             return $this->result('Payment not approved or outcome uncertain. Check the invoice before retrying.');

@@ -133,7 +133,7 @@ final class PaywarrCrypto extends Gateway
         });
 
         Artisan::command('paywarr:crypto-list {--limit=50}', function () {
-            $this->table(['Order', 'Invoice', 'State', 'Price', 'Currency', 'Provider ID', 'Reference'], GatewayRuntime::history((int) $this->option('limit')));
+            $this->table(['Order', 'Invoice', 'State', 'Price', 'Currency', 'Provider ID', 'Reference'], array_map(static fn ($row) => array_slice($row, 0, 7), GatewayRuntime::history((int) $this->option('limit'))));
         });
 
         Artisan::command('paywarr:crypto-approve {order} {transaction} {--confirm-chain}', function () {
