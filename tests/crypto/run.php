@@ -33,3 +33,5 @@ foreach ($cases as $name => [$local, $remote, $want]) {
     }
 }
 echo count($cases) . " crypto verification cases passed\n";
+
+require __DIR__ . '/provider.php';
