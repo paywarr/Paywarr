@@ -2,12 +2,38 @@
 
 Decision: MoneroPay is the sole target cryptocurrency gateway for Paywarr. XMR only; no new Bitcart, BTCPay, BTC, LTC or stablecoin integrations. This decision does not change non-crypto payment gateways.
 
-## Phase 1 (this PR)
+## Phase 1 — retirement
 
 - Block new customer checkout through Bitcart and BTCPay even with previously enabled settings; remove the BTCPay staff test checkout endpoint and UI.
 - Keep existing gateway identifiers, migrations, stored attempts and historical reconciliation code so existing records and unsettled payments can be handled safely. This is not a database purge.
-- Add an isolated, conservative MoneroPay receipt policy and tests; no MoneroPay API calls or payment credit yet. A provider response alone cannot authorize credit.
+- Preserve legacy reconciliation while moving to a dedicated XMR integration. A provider response alone cannot authorize live credit.
 - Do not merge this transition until the impact on existing customers is accepted; no new crypto checkout will be available in this phase.
+
+## Phase 2–3 — isolated native Stagenet checkout
+
+Implemented in this branch, pending CI and external verification:
+
+- MoneroPay receive-only client, health probe, exact integer atomic units, persisted unique test subaddress and opaque order reference.
+- Staff-only native test checkout, one-hour local deadline, server-generated QR with the exact amount, copy controls and status polling. The status route reads the local database only; a scheduled sweep checks the provider every five minutes and an authorized operator can refresh manually.
+- Exact unlocked test payment, at least ten confirmations, and single-transaction evidence. Partial, excess, late or inconsistent receipts require review. No invoice or ledger writes.
+- Stagenet only; the address prefix and character set are checked, not the cryptographic checksum or wallet ownership. The operator must independently verify wallet network and destination. No mainnet checkout is exposed.
+- Docker, install script and SQLite/MariaDB integration test wiring included. The test integration uses controlled provider responses, not a real Monero node.
+
+### Configure a self-hosted Stagenet instance
+
+Run MoneroPay against a dedicated Stagenet wallet and daemon, with a separate database. Use a private HTTPS reverse proxy with HTTP Basic authentication and permit only GET /health, POST /receive and GET /receive/{address}. Do not expose transfer or delete endpoints or grant Paywarr wallet spending access.
+
+Configure the Paywarr deployment (for example via Unraid container environment variables):
+
+| Variable | Purpose |
+| --- | --- |
+| PAYWARR_MONEROPAY_STAGE_URL | Private HTTPS base URL for the Stagenet-only API |
+| PAYWARR_MONEROPAY_STAGE_USER | Reverse-proxy Basic authentication username |
+| PAYWARR_MONEROPAY_STAGE_PASSWORD | Reverse-proxy Basic authentication password |
+
+Install/enable the MoneroPay (XMR) extension for staff administration, then open MoneroPay Stagenet. Test connection, verify the wallet is on Stagenet, create a small test amount and pay from a Stagenet wallet. Never use mainnet coins. Check payment history and the native invoice ledger remains unchanged. Do not treat a health response alone as network verification.
+
+Keep the endpoint, wallet and database backed up. A failed or ambiguous creation is recorded for review; do not blindly retry. Expired receiving addresses cannot be revoked by a browser timer.
 
 ## Replacement and removal gates
 
