@@ -258,7 +258,7 @@ Http::fake(['https://btc-test.example/*'=>$fakeBtc,'https://btc-live.example/*'=
 checkCrypto(\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::client($btcGateway->fresh(),'test')->check(),'test API check failed');
 $liveBefore=[];
 foreach (['invoices','invoice_transactions','services','paywarr_crypto_attempts','paywarr_crypto_credit_claims'] as $table) {
-    $liveBefore[$table]=DB::table($table)->orderBy('id')->get()->toJson();
+    $liveBefore[$table]=DB::table($table)->orderBy($table === 'paywarr_crypto_credit_claims' ? 'reference' : 'id')->get()->toJson();
 }
 $btcLink=\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::begin($btcGateway->fresh(),'test',['currency'=>'DKK','price'=>'99.00'],null,(int)$user->id,'https://paywarr.example/btcpay/admin');
 checkCrypto($btcLink==='https://btc-test.example/i/btc-1','incorrect external test checkout');
@@ -271,7 +271,7 @@ $btcTestResult=\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::refresh($bt
 checkCrypto($btcTestResult['state']==='test_paid','external test payment not recognized');
 rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::approve($btcTest->order_id,json_decode($btcTestResult['observation_json'],true)['fingerprint'],123),'test payment credited');
 foreach($liveBefore as $table=>$snapshot) {
-    checkCrypto(DB::table($table)->orderBy('id')->get()->toJson()===$snapshot,'test mutated live table '.$table);
+    checkCrypto(DB::table($table)->orderBy($table === 'paywarr_crypto_credit_claims' ? 'reference' : 'id')->get()->toJson()===$snapshot,'test mutated live table '.$table);
 }
 $btcGateway->settings()->where('key','checkout_mode')->firstOrFail()->update(['value'=>'manual_review']);
 $btcPlugin=new \Paymenter\Extensions\Gateways\PaywarrBTCPay\PaywarrBTCPay(['checkout_mode'=>'manual_review']);
