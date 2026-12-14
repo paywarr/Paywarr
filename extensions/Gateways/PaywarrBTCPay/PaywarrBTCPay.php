@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
 use Paymenter\Extensions\Gateways\PaywarrCrypto\CheckoutPolicy;
 
-#[ExtensionMeta(name:'BTCPay Server', description:'Self-hosted Bitcoin gateway with external testnet checkout.',version:'0.1.0',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
+#[ExtensionMeta(name:'BTCPay Server (retired)', description:'Retired gateway, retained only for reconciliation of historical payments.',version:'0.1.0',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
 final class PaywarrBTCPay extends Gateway
 {
     public function getConfig($values=[])
@@ -31,14 +31,7 @@ final class PaywarrBTCPay extends Gateway
     public function supportsBillingAgreements(): bool { return false; }
     public function canUseGateway($total,$currency,$type,$items=[]): bool
     {
-        try {
-            if ($type!=='invoice'||($this->config['checkout_mode']??null)!=='manual_review'||
-                !Schema::hasTable('paywarr_btcpay_attempts')) { return false; }
-            CheckoutPolicy::quote((string)$currency,$total);
-            $record=Runtime::record();
-            Runtime::client($record,'live');
-            return (bool)$record->enabled;
-        } catch (\Throwable) { return false; }
+        return false;
     }
     public function testConfig()
     {
@@ -46,23 +39,14 @@ final class PaywarrBTCPay extends Gateway
     }
     public function pay(Invoice $invoice,$total)
     {
-        try {
-            $fresh=Invoice::query()->findOrFail($invoice->id);
-            if (!Auth::check()||(int)$fresh->user_id!==(int)Auth::id()||$fresh->status!==Invoice::STATUS_PENDING) {
-                throw new \RuntimeException('Invoice unavailable');
-            }
-            return Runtime::begin(Runtime::record(),'live',CheckoutPolicy::quote($fresh->currency_code,$fresh->remaining),
-                (int)$fresh->id,null,route('invoices.show',$fresh).'?checkPayment=true');
-        } catch (\Throwable) {
-            throw ValidationException::withMessages(['selectedMethod'=>__('BTCPay checkout unavailable or requires review. Contact support before retrying.')]);
-        }
+        throw ValidationException::withMessages(['selectedMethod'=>__('BTCPay is retired. New crypto checkout is unavailable through this gateway.')]);
     }
     public function boot()
     {
         View::addNamespace('paywarr-btcpay',__DIR__.'/resources/views');
         require __DIR__.'/routes.php';
         Event::listen('navigation.dashboard',static fn()=>[
-            'name'=>__('BTCPay administration'),'route'=>'extensions.paywarr-btcpay.admin',
+            'name'=>__('Legacy BTCPay payments'),'route'=>'extensions.paywarr-btcpay.admin',
             'icon'=>'ri-bit-coin-line','priority'=>30,'condition'=>Pages::canView(Auth::user()),
         ]);
         if (!app()->runningInConsole()) { return; }
