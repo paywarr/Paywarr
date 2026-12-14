@@ -10,9 +10,9 @@ final class AdminConfig
     public static function fields(): array
     {
         return [
-            ['name' => 'checkout_mode', 'label' => 'Crypto checkout', 'type' => 'select', 'required' => true, 'default' => 'disabled',
+            ['name' => 'checkout_mode', 'label' => 'Historical payment reconciliation', 'type' => 'select', 'required' => true, 'default' => 'disabled',
                 'options' => ['disabled' => 'Disabled', 'manual_review' => 'Enabled — manual approval required', 'bitcoin_auto' => 'Bitcoin — independent automatic verification (experimental)'],
-                'description' => 'Experimental. Save the API token on the Crypto administration page and use a dedicated Bitcoin watch-only node for automatic mode.'],
+                'description' => 'Retired. New checkout is blocked in every mode; these settings apply only to historical reconciliation.'],
             ['name' => 'api_url', 'label' => 'Bitcart API URL', 'type' => 'text', 'required' => true],
             ['name' => 'checkout_url', 'label' => 'Bitcart checkout URL', 'type' => 'text', 'required' => true],
             ['name' => 'store_id', 'label' => 'Bitcart store ID', 'type' => 'text', 'required' => true],
