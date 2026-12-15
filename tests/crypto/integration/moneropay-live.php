@@ -82,6 +82,10 @@ checkCrypto((int)$liveInvoice->transactions()->firstOrFail()->gateway_id===(int)
 LiveRuntime::refresh((int)$liveInvoice->id,$mainClient,$mainWallet);
 checkCrypto($liveInvoice->transactions()->count()===1,'duplicate XMR credit');
 checkCrypto(DB::table('paywarr_crypto_credit_claims')->where('reference',hash('sha256',$mainHash))->count()===1,'missing shared credit claim');
+$legacyBefore=DB::table('paywarr_crypto_attempts')->count()+DB::table('paywarr_btcpay_attempts')->count();
+$legacyReport=\Paymenter\Extensions\Gateways\PaywarrMoneroPay\LegacyAudit::report();
+checkCrypto(count($legacyReport)===2&&!$legacyReport[0]['empty']&&!$legacyReport[1]['empty'],'retirement audit missed historical records');
+checkCrypto($legacyBefore===DB::table('paywarr_crypto_attempts')->count()+DB::table('paywarr_btcpay_attempts')->count(),'retirement audit mutated history');
 putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
 putenv('PAYWARR_MONEROPAY_RATE_DEMO_KEY');
 echo "MONEROPAY-NATIVE-CREDIT-INTEGRATION-OK\n";
