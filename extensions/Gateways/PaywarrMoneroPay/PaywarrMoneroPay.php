@@ -14,23 +14,42 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
 use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages;
 
-#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Native Monero Stagenet receive testing; live checkout disabled.',version:'0.1.0',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
+#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.2.0',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
 final class PaywarrMoneroPay extends Gateway
 {
     public function getConfig($values=[])
     {
         return [['name'=>'checkout_mode','label'=>'Live checkout','type'=>'select','required'=>true,
-            'default'=>'disabled','options'=>['disabled'=>'Disabled — Stagenet only']]];
+            'default'=>'disabled','options'=>['disabled'=>'Disabled — Stagenet only','verified_auto'=>'Verified automatic settlement (experimental)']]];
     }
     public function supportsBillingAgreements(): bool { return false; }
-    public function canUseGateway($total,$currency,$type,$items=[]): bool { return false; }
+    public function canUseGateway($total,$currency,$type,$items=[]): bool
+    {
+        try {
+            if ($type!=='invoice'||!LivePolicy::enabled($this->config,LivePolicy::deploymentEnabled())||
+                !\Illuminate\Support\Facades\Schema::hasTable('paywarr_monero_live_attempts')||
+                !MarketRates::configured()||!in_array($currency,FiatQuote::CURRENCIES,true)||
+                !LiveRuntime::enabled(LiveRuntime::record())) { return false; }
+            \Paymenter\Extensions\Gateways\PaywarrCrypto\CheckoutPolicy::quote((string)$currency,$total);
+            MoneroPayClient::configured('mainnet'); WalletRpc::configured('mainnet');
+            return true;
+        } catch (\Throwable) { return false; }
+    }
     public function testConfig()
     {
         try { return MoneroPayClient::configured()->healthy(); } catch (\Throwable) { return false; }
     }
     public function pay(Invoice $invoice,$total)
     {
-        throw ValidationException::withMessages(['selectedMethod'=>__('Live Monero checkout is not available.')]);
+        try {
+            if (!Auth::check()||!LivePolicy::enabled($this->config,LivePolicy::deploymentEnabled())) {
+                throw new \RuntimeException('Live checkout disabled');
+            }
+            LiveRuntime::begin((int)$invoice->id,(int)Auth::id(),MoneroPayClient::configured('mainnet'),WalletRpc::configured('mainnet'));
+            return route('extensions.paywarr-moneropay.checkout',['invoiceId'=>$invoice->id]);
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['selectedMethod'=>__('Monero checkout unavailable or requires review. Contact support before retrying.')]);
+        }
     }
     public function boot()
     {
@@ -46,9 +65,21 @@ final class PaywarrMoneroPay extends Gateway
                 $this->warn('MoneroPay Stagenet unavailable or not configured.');
             }
         });
+        Artisan::command('paywarr:monero-live-sweep',function(){
+            try { LiveRuntime::sweep(); } catch (\Throwable) {
+                $this->warn('Monero mainnet verification unavailable or not configured.');
+            }
+        });
+        Artisan::command('paywarr:monero-live-list',function(){
+            $rows=\Illuminate\Support\Facades\DB::table('paywarr_monero_live_attempts')->orderByDesc('id')->limit(50)
+                ->get(['invoice_id','order_id','state','reason','last_checked_at'])->map(fn($r)=>(array)$r)->all();
+            $this->table(['Invoice','Order','State','Reason','Last checked'],$rows);
+        });
         $register=static function(Schedule $schedule){
             $schedule->command('paywarr:monero-stage-sweep')->everyFiveMinutes()
                 ->name('paywarr-monero-stage-sweep')->withoutOverlapping(15);
+            $schedule->command('paywarr:monero-live-sweep')->everyFiveMinutes()
+                ->name('paywarr-monero-live-sweep')->withoutOverlapping(30);
         };
         app()->afterResolving(Schedule::class,$register);
         if (app()->resolved(Schedule::class)) { $register(app()->make(Schedule::class)); }
