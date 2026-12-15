@@ -56,7 +56,7 @@ final class ConfigPolicy
     {
         $mode=$values[$kind==='wallet'?'WALLET_AUTH':'DAEMON_AUTH']??'';
         if ($mode==='') { return $kind==='daemon'&&$network==='stagenet'?'none':'basic'; }
-        if (!in_array($mode,['none','basic','digest'],true)) { throw new RuntimeException('Invalid RPC authentication mode'); }
+        if (!in_array($mode,['none','basic','digest'],true)||($network==='mainnet'&&$mode==='none')) { throw new RuntimeException('Invalid RPC authentication mode'); }
         return $mode;
     }
 
