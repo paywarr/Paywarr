@@ -82,6 +82,11 @@
             @elseif($selected['state']==='pending')
                 <p>{{ __('Payment details are unavailable or expired. Refresh status before proceeding.') }}</p>
             @endif
+            @if($selected['wallet_verified'])
+                <p class="text-sm">{{ __('Independent Stagenet wallet verification passed.') }}</p>
+            @elseif($selected['state']==='test_paid')
+                <p class="text-sm">{{ __('Provider-only test result; independent wallet verification not recorded.') }}</p>
+            @endif
             <p class="text-sm">{{ __('Last checked') }}: <span data-stage-checked>{{ $selected['last_checked_at'] ?? '—' }}</span></p>
             @if($configured && $selected['address'])
                 <form method="post" action="{{ route('extensions.paywarr-moneropay.refresh') }}">
