@@ -17,6 +17,7 @@ $sbProduct=\App\Models\Product::create(['name'=>'Sandbox monthly','slug'=>'moner
 $sbPlan=$sbProduct->plans()->create(['name'=>'Monthly','type'=>'recurring','billing_period'=>1,'billing_unit'=>'month']);
 $sbService=\App\Models\Service::create(['user_id'=>$user->id,'product_id'=>$sbProduct->id,'plan_id'=>$sbPlan->id,'status'=>'pending','price'=>99,'quantity'=>1,'currency_code'=>'USD']);
 $sandboxInvoice->items()->firstOrFail()->update(['reference_type'=>\App\Models\Service::class,'reference_id'=>$sbService->id]);
+$sbOriginalQueue=\Illuminate\Support\Facades\Queue::getFacadeRoot();
 \Illuminate\Support\Facades\Queue::fake([\App\Jobs\Server\CreateJob::class]);
 $liveGateway->settings()->where('key','checkout_mode')->update(['value'=>'sandbox']);
 $stagePrimary='5'.str_repeat('B',94);
@@ -96,10 +97,12 @@ putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
 LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
 checkCrypto($sandboxInvoice->fresh()->status==='paid'&&$sandboxInvoice->transactions()->count()===1,'verified sandbox did not credit native invoice');
 checkCrypto($sbService->fresh()->status==='active'&&$sbService->fresh()->expires_at!==null,'native paid event did not activate service');
-\Illuminate\Support\Facades\Queue::assertPushed(\App\Jobs\Server\CreateJob::class,fn($job)=>(int)$job->service->id===(int)$sbService->id);
+checkCrypto(\Illuminate\Support\Facades\Queue::pushed(\App\Jobs\Server\CreateJob::class,fn($job)=>(int)$job->service->id===(int)$sbService->id)->count()===1,'native provisioning job not dispatched');
 checkCrypto(str_contains($sandboxInvoice->transactions()->firstOrFail()->transaction_id,'pw-xmr-stage-'),'sandbox credit not identifiable');
 LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
 checkCrypto($sandboxInvoice->transactions()->count()===1,'sandbox double credit');
+checkCrypto(\Illuminate\Support\Facades\Queue::pushed(\App\Jobs\Server\CreateJob::class,fn($job)=>(int)$job->service->id===(int)$sbService->id)->count()===1,'sandbox provisioning duplicated');
+\Illuminate\Support\Facades\Queue::swap($sbOriginalQueue);
 foreach (array_keys($sbEnv) as $key) { putenv('PAYWARR_MONEROPAY_STAGE_'.$key); }
 putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=0');
 \Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory());
