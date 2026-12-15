@@ -11,8 +11,14 @@ use Paymenter\Extensions\Gateways\PaywarrMoneroPay\LivePages;
 use Paymenter\Extensions\Gateways\PaywarrMoneroPay\MoneroPayClient;
 use Paymenter\Extensions\Gateways\PaywarrMoneroPay\WalletRpc;
 
-$liveGateway=Gateway::create(['name'=>'Monero fixture','type'=>'gateway','extension'=>'PaywarrMoneroPay','enabled'=>true]);
-$liveGateway->settings()->create(['key'=>'checkout_mode','value'=>'verified_auto']);
+$nativeAdminRole=\App\Models\Role::create(['name'=>'Monero native gateway admin','permissions'=>['*']]);
+$nativeAdmin=\App\Models\User::create(['first_name'=>'Gateway','last_name'=>'Admin','email'=>'monero-native-admin@example.com','password'=>bcrypt('fixture-password'),'role_id'=>$nativeAdminRole->id]);
+Auth::login($user);
+rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrMoneroPay\GatewayForm::persist(null,['name'=>'Monero fixture','extension'=>'PaywarrMoneroPay','settings'=>['checkout_mode'=>'verified_auto']]),'customer can create native Monero gateway');
+Auth::login($nativeAdmin);
+$liveGateway=\Paymenter\Extensions\Gateways\PaywarrMoneroPay\GatewayForm::persist(null,['name'=>'Monero fixture','extension'=>'PaywarrMoneroPay','settings'=>['checkout_mode'=>'verified_auto']]);
+checkCrypto($liveGateway->settings()->where('key','checkout_mode')->value('value')==='verified_auto','native gateway creation did not save mode');
+Auth::login($user);
 $liveInvoice=$makeInvoice();
 $mainAddress='8'.str_repeat('A',94);
 $mainPrimary='4'.str_repeat('A',94);
