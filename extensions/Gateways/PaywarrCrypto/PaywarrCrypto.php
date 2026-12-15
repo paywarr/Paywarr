@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 
 #[ExtensionMeta(
-    name: 'Paywarr Crypto',
-    description: 'Self-hosted Bitcart checkout with operator-reviewed crypto payments.',
+    name: 'Bitcart (retired)',
+    description: 'Retired gateway, retained only for reconciliation of historical payments.',
     version: '0.1.0',
     author: 'Paywarr',
     url: 'https://github.com/paywarr/Paywarr',
@@ -37,20 +37,7 @@ final class PaywarrCrypto extends Gateway
 
     public function canUseGateway($total, $currency, $type, $items = []): bool
     {
-        try {
-            if (!CheckoutPolicy::enabled($this->config) || $type !== 'invoice' ||
-                !Schema::hasTable('paywarr_crypto_attempts')) {
-                return false;
-            }
-            if (($this->config['checkout_mode'] ?? null) === 'bitcoin_auto' && BitcoinRpc::configured() === null) { return false; }
-            CheckoutPolicy::quote((string) $currency, $total);
-            $record = GatewayRuntime::record();
-            if (!$record->enabled) { return false; }
-            AdminConfig::settings(GatewayRuntime::settings($record));
-            return true;
-        } catch (\Throwable) {
-            return false;
-        }
+        return false;
     }
 
     public function testConfig()
@@ -65,38 +52,9 @@ final class PaywarrCrypto extends Gateway
 
     public function pay(Invoice $invoice, $total)
     {
-        try {
-            $fresh = Invoice::query()->findOrFail($invoice->id);
-            if (!Auth::check() || (int) $fresh->user_id !== (int) Auth::id() ||
-                $fresh->status !== Invoice::STATUS_PENDING) {
-                throw new \RuntimeException('Invoice unavailable');
-            }
-            $record = GatewayRuntime::record();
-            $config = GatewayRuntime::settings($record);
-            if (!$record->enabled || !CheckoutPolicy::enabled($config)) {
-                throw new \RuntimeException('Crypto checkout disabled');
-            }
-            $quote = CheckoutPolicy::quote($fresh->currency_code, $fresh->remaining);
-            $client = BitcartClient::http(AdminConfig::settings($config));
-            $bitcoin = ($config['checkout_mode'] ?? null) === 'bitcoin_auto' ? BitcoinRpc::configured() : null;
-            if (($config['checkout_mode'] ?? null) === 'bitcoin_auto' && $bitcoin === null) {
-                throw new \RuntimeException('Independent Bitcoin verification unavailable');
-            }
-            return (new AttemptCoordinator(new DatabaseAttemptStore(), $client))->begin(
-                (int) $record->id,
-                (int) $fresh->id,
-                $quote,
-                static fn (string $orderId) => [
-                    'notification_url' => URL::signedRoute('extensions.paywarr-crypto.notify', ['orderId' => $orderId]),
-                    'redirect_url' => route('invoices.show', $fresh) . '?checkPayment=true',
-                ],
-                $bitcoin,
-            );
-        } catch (\Throwable) {
-            throw ValidationException::withMessages([
-                'selectedMethod' => __('Crypto checkout is unavailable or requires review. Contact support before trying another payment.'),
-            ]);
-        }
+        throw ValidationException::withMessages([
+            'selectedMethod' => __('Bitcart is retired. New crypto checkout is unavailable through this gateway.'),
+        ]);
     }
 
     public function boot()
@@ -109,7 +67,7 @@ final class PaywarrCrypto extends Gateway
             'condition' => Auth::check(),
         ]);
         Event::listen('navigation.dashboard', static fn () => [
-            'name' => __('Crypto administration'), 'route' => 'extensions.paywarr-crypto.admin',
+            'name' => __('Legacy Bitcart payments'), 'route' => 'extensions.paywarr-crypto.admin',
             'icon' => 'ri-secure-payment-line', 'priority' => 29,
             'condition' => CryptoPages::canView(Auth::user()),
         ]);

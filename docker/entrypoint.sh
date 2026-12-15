@@ -53,6 +53,7 @@ run() { su-exec nginx:nginx php artisan "$@"; }
 run migrate --seed --force
 run migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force
 run migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force
+run migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force
 run optimize:clear >/dev/null
 # Email addresses: trimmed and in lower case; accounts that share one apart from case are only reported.
 run paywarr:emails --fix || echo "Paywarr: the email address check did not run." >&2

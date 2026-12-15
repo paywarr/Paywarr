@@ -38,17 +38,6 @@ final class Pages
         try { $ok=Runtime::client(Runtime::record(),$data['environment'])->check(); } catch (\Throwable) { $ok=false; }
         return $this->result($ok?'Store and invoice API reachable. Check wallet separately.':'Connection failed.');
     }
-    public function testCheckout(Request $request)
-    {
-        abort_unless(CryptoPages::canConfigure(Auth::user()),404);
-        $data=$request->validate(['price'=>['required','string','regex:/\A[0-9]{1,8}(?:\.[0-9]{1,2})?\z/'],
-            'currency'=>'required|in:DKK,EUR,USD,GBP,SEK,NOK,CHF,CAD,AUD']);
-        try {
-            $link=Runtime::begin(Runtime::record(),'test',CheckoutPolicy::quote($data['currency'],$data['price']),
-                null,(int)Auth::id(),route('extensions.paywarr-btcpay.admin'));
-            return redirect()->away($link);
-        } catch (\Throwable) { return $this->result('Test checkout failed or requires review. Check your testnet store and wallet.'); }
-    }
     public function refresh(Request $request)
     {
         abort_unless(self::canView(Auth::user()),404);

@@ -86,7 +86,8 @@ place "$SOURCE" "$TARGET" "$EXTENSIONS/Gateways/Stripe" Paywarr.php:Wizarr.php
 echo "Installed to $TARGET."
 place "$SOURCE_ROOT/extensions/Gateways/PaywarrCrypto" "$EXTENSIONS/Gateways/PaywarrCrypto" "$EXTENSIONS/Gateways/Stripe"
 place "$SOURCE_ROOT/extensions/Gateways/PaywarrBTCPay" "$EXTENSIONS/Gateways/PaywarrBTCPay" "$EXTENSIONS/Gateways/Stripe"
-echo "Installed optional Paywarr Crypto gateway (checkout disabled by default)."
+place "$SOURCE_ROOT/extensions/Gateways/PaywarrMoneroPay" "$EXTENSIONS/Gateways/PaywarrMoneroPay" "$EXTENSIONS/Gateways/Stripe"
+echo "Installed MoneroPay Stagenet gateway and retired reconciliation extensions (live crypto checkout disabled)."
 
 # Paywarr Stats and Paywarr Seasons (Admin → Extensions → Install Extension) and
 # the Paywarr theme (Admin → Settings → Theme), where this Paymenter has the folders for them.
@@ -118,7 +119,7 @@ if [ -f "$PAYMENTER/artisan" ] && command -v php >/dev/null 2>&1; then
   # As the user that owns storage/ (usually www-data): run as root, artisan can
   # leave root-owned files behind that the web server then cannot write.
   OWNER="$(stat -c %U "$PAYMENTER/storage")"
-  RELOAD="cd '$PAYMENTER' && php artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force && php artisan optimize:clear >/dev/null && php artisan queue:restart >/dev/null"
+  RELOAD="cd '$PAYMENTER' && php artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force && php artisan optimize:clear >/dev/null && php artisan queue:restart >/dev/null"
   if { [ "$(id -un)" = "$OWNER" ] && bash -c "$RELOAD"; } || su -s /bin/bash "$OWNER" -c "$RELOAD"; then
     echo "Paymenter reloaded (caches cleared, queue workers restarted)."
   else

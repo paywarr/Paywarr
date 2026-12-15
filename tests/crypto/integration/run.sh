@@ -29,6 +29,7 @@ fi
 docker run -d --name "$NAME" --network "$NAME" -e APP_URL=https://paywarr.example "${db[@]}" \
   -v "$ROOT/extensions/Gateways/PaywarrCrypto:/app/extensions/Gateways/PaywarrCrypto:ro" \
   -v "$ROOT/extensions/Gateways/PaywarrBTCPay:/app/extensions/Gateways/PaywarrBTCPay:ro" \
+  -v "$ROOT/extensions/Gateways/PaywarrMoneroPay:/app/extensions/Gateways/PaywarrMoneroPay:ro" \
   -v "$HERE:/it:ro" "$IMAGE" >/dev/null
 for _ in $(seq 1 90); do
   docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
@@ -40,7 +41,12 @@ docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-
 artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' artisan "$@"; }
 artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force
 artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force
-out="$(artisan tinker --execute='require "/it/checkout.php";' 2>&1)"
+artisan migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force
+out="$(artisan tinker --execute='require "/it/checkout.php"; require "/it/moneropay.php"; require "/it/moneropay-live.php";' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'CRYPTO-INTEGRATION-OK' <<<"$out"
 grep -qx 'BTCPAY-INTEGRATION-OK' <<<"$out"
+
+grep -qx 'MONEROPAY-STAGENET-INTEGRATION-OK' <<<"$out"
+
+grep -qx 'MONEROPAY-NATIVE-CREDIT-INTEGRATION-OK' <<<"$out"
