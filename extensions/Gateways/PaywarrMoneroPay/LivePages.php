@@ -7,7 +7,6 @@ use App\Models\Invoice;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Gateways\PaywarrCrypto\CheckoutPolicy;
 
 final class LivePages
 {
@@ -25,7 +24,7 @@ final class LivePages
             $wallet=WalletRpc::configured('mainnet');
             $available=$remaining>0&&$row['state']==='pending'&&$row['reason']===null&&
                 $invoice->status===Invoice::STATUS_PENDING&&
-                CheckoutPolicy::quote($invoice->currency_code,$invoice->remaining)===['currency'=>$row['currency'],'price'=>$row['fiat_price']]&&
+                InvoiceQuote::quote($invoice->currency_code,$invoice->remaining)===['currency'=>$row['currency'],'price'=>$row['fiat_price']]&&
                 LiveRuntime::enabled($gateway)&&(int)$row['gateway_id']===(int)$gateway->id&&
                 $client->url===$row['endpoint']&&hash_equals($row['wallet_identity'],$wallet->identity)&&$client->address($row['address']);
         } catch (\Throwable) {}
