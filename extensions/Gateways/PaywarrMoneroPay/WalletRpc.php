@@ -23,31 +23,20 @@ final class WalletRpc
         }
     }
 
-    private static function endpoint(string $key): string
-    {
-        $url=getenv($key);
-        if (!is_string($url)||strlen($url)>512||!filter_var($url,FILTER_VALIDATE_URL)||
-            preg_match('/[\x00-\x20\x7f\\\\]/',$url)) { throw new RuntimeException('Invalid private RPC endpoint'); }
-        $parts=parse_url($url);
-        if (($parts['scheme']??null)!=='https'||empty($parts['host'])||isset($parts['user'])||isset($parts['pass'])||
-            isset($parts['query'])||isset($parts['fragment'])) { throw new RuntimeException('HTTPS RPC required'); }
-        return rtrim($url,'/');
-    }
-
     public static function configured(string $network='stagenet'): self
     {
-        $prefix=match($network){'stagenet'=>'PAYWARR_MONEROPAY_STAGE_','mainnet'=>'PAYWARR_MONEROPAY_LIVE_',default=>throw new RuntimeException('Invalid network')};
-        $wallet=self::endpoint($prefix.'WALLET_RPC_URL');
-        $daemon=self::endpoint($prefix.'DAEMON_RPC_URL');
-        $user=getenv($prefix.'RPC_USER'); $password=getenv($prefix.'RPC_PASSWORD'); $primary=getenv($prefix.'WALLET_PRIMARY');
-        if (!$user||!$password||!$primary||str_contains($user,':')||preg_match('/[\x00-\x1f\x7f]/',$user.$password)) {
+        $values=ConfigStore::values($network);
+        $wallet=ConfigPolicy::endpoint($values['WALLET_RPC_URL'],$network,ConfigPolicy::httpHosts());
+        $daemon=ConfigPolicy::endpoint($values['DAEMON_RPC_URL'],$network,ConfigPolicy::httpHosts());
+        $user=$values['RPC_USER']; $password=$values['RPC_PASSWORD']; $primary=$values['WALLET_PRIMARY'];
+        if (!$primary||(($user==='')!==($password===''))||((!str_starts_with($wallet,'http://')||!str_starts_with($daemon,'http://'))&&(!$user||!$password))||str_contains($user,':')||preg_match('/[\x00-\x1f\x7f]/',$user.$password)) {
             throw new RuntimeException('Private RPC credentials and pinned primary address required');
         }
         if ($wallet===$daemon) { throw new RuntimeException('Separate wallet and daemon RPC endpoints required'); }
-        $other=$network==='mainnet'?'PAYWARR_MONEROPAY_STAGE_':'PAYWARR_MONEROPAY_LIVE_';
+        $other=ConfigStore::values($network==='mainnet'?'stagenet':'mainnet');
         foreach ([$wallet,$daemon] as $url) {
             foreach (['WALLET_RPC_URL','DAEMON_RPC_URL'] as $name) {
-                $configured=getenv($other.$name);
+                $configured=$other[$name];
                 if (is_string($configured)&&rtrim($configured,'/')===$url) {
                     throw new RuntimeException('Separate mainnet and Stagenet RPC endpoints required');
                 }
@@ -56,9 +45,10 @@ final class WalletRpc
         $call=static function(string $url,string $method,array $params)use($user,$password):array {
             try {
                 $id=bin2hex(random_bytes(12));
-                $r=Http::withBasicAuth($user,$password)->asJson()->acceptJson()
-                    ->connectTimeout(3)->timeout(10)->withOptions(['allow_redirects'=>false])
-                    ->post($url.'/json_rpc',['jsonrpc'=>'2.0','id'=>$id,'method'=>$method,'params'=>(object)$params]);
+                $request=Http::asJson()->acceptJson()
+                    ->connectTimeout(3)->timeout(10)->withOptions(['allow_redirects'=>false]);
+                if ($user!=='') { $request=$request->withBasicAuth($user,$password); }
+                $r=$request->post($url.'/json_rpc',['jsonrpc'=>'2.0','id'=>$id,'method'=>$method,'params'=>(object)$params]);
                 $body=$r->json();
                 if (!$r->successful()||!is_array($body)||($body['id']??null)!==$id||
                     ($body['jsonrpc']??null)!=='2.0'||isset($body['error'])||!is_array($body['result']??null)) {
@@ -85,6 +75,14 @@ final class WalletRpc
             throw new RuntimeException('Wallet and daemon must be synchronized on the configured network');
         }
         return $h-1;
+    }
+
+    public function status(): array
+    {
+        $height=$this->height();
+        $r=($this->wallet)('get_address',['account_index'=>0,'address_index'=>[0]]);
+        if (($r['address']??null)!==$this->primary) { throw new RuntimeException('Receiving wallet identity mismatch'); }
+        return ['network'=>$this->network,'height'=>$height,'wallet_matches'=>true];
     }
 
     private function index(string $address,bool $unused=false): array
