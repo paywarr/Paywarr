@@ -177,7 +177,15 @@ pass "two renewals at the same time: one gets the discount, marked used on its i
 
 [ "$(it open.php IT_USER="$user" IT_DOOR=9)" = opened ] || fail "door 9 did not open"
 [ "$(jq -c '.discount | [.percent, .state]' <<<"$(state)")" = '[15,"waiting"]' ] || fail "door 9 should leave 15% waiting: $(state)"
-artisan app:cron-job >/dev/null 2>&1 || true
+# Isolate only this explicitly invoked daily job from competing background
+# writers on SQLite. Retain the existing invoice assertions and final log check.
+source "$HERE/cron-isolation.sh"
+cron_rc=0
+run_daily_cron >"$WORK/daily-cron.log" 2>&1 || cron_rc=$?
+if [ "$cron_rc" -ne 0 ]; then
+  cat "$WORK/daily-cron.log" >&2
+  echo "Daily cron returned $cron_rc; checking the native invoice and application logs." >&2
+fi
 now="$(state)"
 [ "$(jq -c '[.pending_lines[] | [.service, .price]]' <<<"$now")" = "[[$(jq -r '.services[0]' <<<"$ids"),85]]" ] || fail "Paymenter's daily run should invoice the renewal at 85: $now"
 jq -e '.pending_lines[0].text | contains("Christmas calendar: -15%")' <<<"$now" >/dev/null || fail "the line should say why it is cheaper: $now"

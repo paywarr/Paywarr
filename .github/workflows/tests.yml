@@ -43,6 +43,9 @@ jobs:
       - name: install.sh on a made-up Paymenter folder
         run: bash tests/install-test.sh
 
+      - name: SQLite daily cron writer isolation
+        run: bash tests/seasons/cron-isolation-test.sh
+
       - name: Retired crypto gateway selector
         run: bash tests/gateway-selector-test.sh
 
