@@ -34,23 +34,25 @@ final class ConfigStore
         return array_replace($env,self::saved($network));
     }
 
-    public static function save(string $network,array $input,int $actor): void
+    public static function save(string $network,array $input,int $actor,array $clear=[]): void
     {
         ConfigPolicy::prefix($network);
         if ($actor<1) { throw new RuntimeException('Administrator required'); }
-        DB::transaction(static function()use($network,$input,$actor){
+        DB::transaction(static function()use($network,$input,$actor,$clear){
             // Preserve a previously saved secret when its replacement is left blank.
-            $values=ConfigPolicy::merge(self::saved($network),$input);
+            $values=ConfigPolicy::merge(self::saved($network),$input,$clear);
             $effective=array_replace(self::values($network),$values);
             foreach (['URL','WALLET_RPC_URL','DAEMON_RPC_URL'] as $key) {
                 if ($effective[$key]!=='') {
-                    ConfigPolicy::endpoint($effective[$key],$network,ConfigPolicy::httpHosts());
+                    $key==='DAEMON_RPC_URL'?ConfigPolicy::daemonEndpoint($effective[$key],$network):ConfigPolicy::endpoint($effective[$key],$network,ConfigPolicy::httpHosts());
                 }
             }
             if ($effective['WALLET_PRIMARY']!==''&&!preg_match('/\A'.($network==='stagenet'?'5':'4').'[1-9A-HJ-NP-Za-km-z]{94}\z/',$effective['WALLET_PRIMARY'])) {
                 throw new RuntimeException('Invalid primary wallet for selected network');
             }
-            foreach (['USER','PASSWORD','RPC_USER','RPC_PASSWORD','RATE_DEMO_KEY'] as $key) {
+            ConfigPolicy::authMode($network,'wallet',$effective);
+            ConfigPolicy::authMode($network,'daemon',$effective);
+            foreach (['USER','PASSWORD','RPC_USER','RPC_PASSWORD','DAEMON_USER','DAEMON_PASSWORD','RATE_DEMO_KEY'] as $key) {
                 if (strlen($effective[$key])>512||preg_match('/[\x00-\x1f\x7f]/',$effective[$key])) {
                     throw new RuntimeException('Invalid credentials');
                 }

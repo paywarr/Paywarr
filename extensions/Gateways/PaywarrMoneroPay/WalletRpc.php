@@ -23,44 +23,97 @@ final class WalletRpc
         }
     }
 
+    /** Separate authentication per endpoint. Legacy RPC_USER/PASSWORD are wallet-only. */
+    private static function connection(string $network,string $kind): array
+    {
+        $v=ConfigStore::values($network);
+        $wallet=$kind==='wallet';
+        $url=$wallet?ConfigPolicy::endpoint($v['WALLET_RPC_URL'],$network,ConfigPolicy::httpHosts()):
+            ConfigPolicy::daemonEndpoint($v['DAEMON_RPC_URL'],$network);
+        $mode=ConfigPolicy::authMode($network,$kind,$v);
+        $user=$v[$wallet?'RPC_USER':'DAEMON_USER'];
+        $password=$v[$wallet?'RPC_PASSWORD':'DAEMON_PASSWORD'];
+        if ($mode==='none') {
+            if ($network==='mainnet'||($wallet&&!str_starts_with($url,'http://'))) {
+                throw new RuntimeException('Authenticated private RPC required');
+            }
+            // Never forward credentials when no authentication is selected.
+            $user=$password='';
+        } elseif ($user===''||$password===''||str_contains($user,':')||preg_match('/[\x00-\x1f\x7f]/',$user.$password)) {
+            throw new RuntimeException('RPC credentials missing or invalid');
+        }
+        // Public plaintext daemon requests must never carry credentials.
+        if (!$wallet&&str_starts_with($url,'http://')&&$mode!=='none'&&
+            !in_array(parse_url($url,PHP_URL_HOST),ConfigPolicy::httpHosts(),true)) {
+            throw new RuntimeException('Public HTTP daemon must be unauthenticated');
+        }
+        $other=ConfigStore::values($network==='mainnet'?'stagenet':'mainnet');
+        foreach (['WALLET_RPC_URL','DAEMON_RPC_URL'] as $name) {
+            if (rtrim($other[$name],'/')===$url) { throw new RuntimeException('Separate mainnet and Stagenet RPC endpoints required'); }
+        }
+        if (rtrim($v[$wallet?'DAEMON_RPC_URL':'WALLET_RPC_URL'],'/')===$url) {
+            throw new RuntimeException('Separate wallet and daemon RPC endpoints required');
+        }
+        $call=static function(string $method,array $params)use($url,$mode,$user,$password):array {
+            $id=bin2hex(random_bytes(12));
+            $request=Http::asJson()->acceptJson()->connectTimeout(3)->timeout(10)->withOptions(['allow_redirects'=>false]);
+            if ($mode==='basic') { $request=$request->withBasicAuth($user,$password); }
+            if ($mode==='digest') { $request=$request->withDigestAuth($user,$password); }
+            try { $r=$request->post($url.'/json_rpc',['jsonrpc'=>'2.0','id'=>$id,'method'=>$method,'params'=>(object)$params]); }
+            catch (\Throwable) { throw new RuntimeException('RPC connection failed (DNS, port, TLS or timeout)'); }
+            if (in_array($r->status(),[401,403],true)) { throw new RuntimeException('RPC authentication rejected'); }
+            $body=$r->json();
+            if (!$r->successful()||!is_array($body)||($body['id']??null)!==$id||
+                ($body['jsonrpc']??null)!=='2.0'||isset($body['error'])||!is_array($body['result']??null)) {
+                throw new RuntimeException('Invalid RPC response');
+            }
+            return $body['result'];
+        };
+        return [$url,$call];
+    }
+
     public static function configured(string $network='stagenet'): self
     {
-        $values=ConfigStore::values($network);
-        $wallet=ConfigPolicy::endpoint($values['WALLET_RPC_URL'],$network,ConfigPolicy::httpHosts());
-        $daemon=ConfigPolicy::endpoint($values['DAEMON_RPC_URL'],$network,ConfigPolicy::httpHosts());
-        $user=$values['RPC_USER']; $password=$values['RPC_PASSWORD']; $primary=$values['WALLET_PRIMARY'];
-        if (!$primary||(($user==='')!==($password===''))||((!str_starts_with($wallet,'http://')||!str_starts_with($daemon,'http://'))&&(!$user||!$password))||str_contains($user,':')||preg_match('/[\x00-\x1f\x7f]/',$user.$password)) {
-            throw new RuntimeException('Private RPC credentials and pinned primary address required');
-        }
-        if ($wallet===$daemon) { throw new RuntimeException('Separate wallet and daemon RPC endpoints required'); }
-        $other=ConfigStore::values($network==='mainnet'?'stagenet':'mainnet');
-        foreach ([$wallet,$daemon] as $url) {
-            foreach (['WALLET_RPC_URL','DAEMON_RPC_URL'] as $name) {
-                $configured=$other[$name];
-                if (is_string($configured)&&rtrim($configured,'/')===$url) {
-                    throw new RuntimeException('Separate mainnet and Stagenet RPC endpoints required');
-                }
-            }
-        }
-        $call=static function(string $url,string $method,array $params)use($user,$password):array {
-            try {
-                $id=bin2hex(random_bytes(12));
-                $request=Http::asJson()->acceptJson()
-                    ->connectTimeout(3)->timeout(10)->withOptions(['allow_redirects'=>false]);
-                if ($user!=='') { $request=$request->withBasicAuth($user,$password); }
-                $r=$request->post($url.'/json_rpc',['jsonrpc'=>'2.0','id'=>$id,'method'=>$method,'params'=>(object)$params]);
-                $body=$r->json();
-                if (!$r->successful()||!is_array($body)||($body['id']??null)!==$id||
-                    ($body['jsonrpc']??null)!=='2.0'||isset($body['error'])||!is_array($body['result']??null)) {
-                    throw new RuntimeException('Invalid RPC reply');
-                }
-                return $body['result'];
-            } catch (\Throwable) { throw new RuntimeException('Monero read-only RPC unavailable'); }
-        };
-        return new self($network,$primary,
-            static fn(string $method,array $params):array=>$call($wallet,$method,$params),
-            static fn():array=>$call($daemon,'get_info',[]),
+        [$wallet,$walletCall]=self::connection($network,'wallet');
+        [$daemon,$daemonCall]=self::connection($network,'daemon');
+        $primary=ConfigStore::values($network)['WALLET_PRIMARY'];
+        return new self($network,$primary,$walletCall,
+            static fn():array=>$daemonCall('get_info',[]),
             hash('sha256',$network."\0".$wallet."\0".$daemon."\0".$primary));
+    }
+
+    /** Discovery is read-only and never replaces an existing pinned address. */
+    public static function inspectWallet(string $network): array
+    {
+        [, $call]=self::connection($network,'wallet');
+        $result=$call('get_address',['account_index'=>0,'address_index'=>[0]]);
+        $address=$result['address']??null;
+        $prefix=$network==='stagenet'?'5':'4';
+        if (!is_string($address)||!preg_match('/\A'.$prefix.'[1-9A-HJ-NP-Za-km-z]{94}\z/',$address)) {
+            throw new RuntimeException('Wallet address does not match configured network');
+        }
+        $height=$call('get_height',[])['height']??null;
+        if (!is_int($height)||$height<1) { throw new RuntimeException('Invalid wallet height'); }
+        $pin=ConfigStore::values($network)['WALLET_PRIMARY'];
+        return ['address'=>$address,'height'=>$height,'matches'=>$pin!==''&&hash_equals($pin,$address)];
+    }
+
+    public static function inspectDaemon(string $network): array
+    {
+        [, $call]=self::connection($network,'daemon');
+        $d=$call('get_info',[]);
+        return ['height'=>self::daemonHeight($d,$network)];
+    }
+
+    private static function daemonHeight(array $d,string $network): int
+    {
+        $h=$d['height']??null; $target=$d['target_height']??null;
+        if (($d['nettype']??null)!==$network||($d['synchronized']??null)!==true||
+            ($d['offline']??null)!==false||($d['status']??null)!=='OK'||($d['untrusted']??null)!==false||
+            !is_int($h)||$h<2||!is_int($target)||($target!==0&&$target>$h)) {
+            throw new RuntimeException('Daemon must be synchronized on configured network');
+        }
+        return $h;
     }
 
     /** Return the last synchronized block index, rather than the next height. */
@@ -68,10 +121,8 @@ final class WalletRpc
     {
         $d=($this->daemon)();
         $w=($this->wallet)('get_height',[]);
-        $h=$d['height']??null; $target=$d['target_height']??null;
-        if (($d['nettype']??null)!==$this->network||($d['synchronized']??null)!==true||
-            ($d['offline']??null)!==false||($d['status']??null)!=='OK'||($d['untrusted']??null)!==false||
-            !is_int($h)||$h<2||!is_int($target)||($target!==0&&$target>$h)||($w['height']??null)!==$h) {
+        $h=self::daemonHeight($d,$this->network);
+        if (($w['height']??null)!==$h) {
             throw new RuntimeException('Wallet and daemon must be synchronized on the configured network');
         }
         return $h-1;

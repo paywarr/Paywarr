@@ -6,6 +6,7 @@ namespace Paymenter\Extensions\Gateways\PaywarrMoneroPay;
 use App\Models\Gateway;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
@@ -25,8 +26,12 @@ final class GatewayForm
         'PASSWORD'=>'API password',
         'WALLET_RPC_URL'=>'Wallet RPC URL',
         'DAEMON_RPC_URL'=>'Daemon RPC URL',
-        'RPC_USER'=>'RPC username',
-        'RPC_PASSWORD'=>'RPC password',
+        'RPC_USER'=>'Wallet RPC username',
+        'WALLET_AUTH'=>'Wallet RPC authentication',
+        'DAEMON_AUTH'=>'Daemon RPC authentication',
+        'DAEMON_USER'=>'Daemon RPC username',
+        'DAEMON_PASSWORD'=>'Daemon RPC password',
+        'RPC_PASSWORD'=>'Wallet RPC password',
         'WALLET_PRIMARY'=>'Public primary wallet address',
         'RATE_DEMO_KEY'=>'CoinGecko Demo API key (optional)',
     ];
@@ -47,7 +52,10 @@ final class GatewayForm
         foreach (self::NETWORKS as $prefix=>$network) {
             $values=ConfigStore::values($network);
             foreach (self::fields($prefix) as $field) {
-                $data['settings'][self::key($prefix,$field)]=in_array($field,ConfigPolicy::SECRETS,true)?'':$values[$field];
+                $data['settings'][self::key($prefix,$field)]=str_ends_with($field,'_AUTH')
+                    ?ConfigPolicy::authMode($network,$field==='WALLET_AUTH'?'wallet':'daemon',$values)
+                    :(in_array($field,ConfigPolicy::SECRETS,true)?'':$values[$field]);
+                if (in_array($field,ConfigPolicy::SECRETS,true)) { $data['settings']['clear_'.self::key($prefix,$field)]=false; }
             }
         }
         unset($data['settings']['monero_config_link']);
@@ -66,13 +74,20 @@ final class GatewayForm
             $inputs=[];
             foreach (self::fields($prefix) as $field) {
                 $secret=in_array($field,ConfigPolicy::SECRETS,true);
+                if (str_ends_with($field,'_AUTH')) {
+                    $options=['basic'=>__('HTTP Basic'),'digest'=>__('HTTP Digest')];
+                    if ($network==='stagenet') { $options['none']=__('None — Stagenet only'); }
+                    $inputs[]=Select::make('settings.'.self::key($prefix,$field))->label(__(self::LABELS[$field]))
+                        ->options($options)->default(ConfigPolicy::authMode($network,$field==='WALLET_AUTH'?'wallet':'daemon',$values))->required();
+                    continue;
+                }
                 $input=TextInput::make('settings.'.self::key($prefix,$field))->label(__(self::LABELS[$field]))->maxLength(512)
                     ->default($secret?'':$values[$field]);
                 if ($secret) {
-                    $input->password()->placeholder($values[$field]!==''?__('Saved — leave blank to keep'):__('Not configured'));
+                    $input->password()->autocomplete('new-password')->placeholder($values[$field]!==''?__('Saved — leave blank to keep'):__('Not configured'));
                 } elseif (str_ends_with($field,'URL')) {
                     $input->url()->helperText($network==='stagenet'
-                        ?__('HTTPS, or an explicitly allowlisted internal Docker hostname. RPC base URLs omit /json_rpc.')
+                        ?($field==='DAEMON_RPC_URL'?__('HTTPS preferred; a credential-free public Stagenet daemon may be explicitly allowlisted by deployment. Omit /json_rpc.'):__('HTTPS, or an explicitly allowlisted internal Docker hostname. RPC base URLs omit /json_rpc.'))
                         :__('Authenticated HTTPS required. RPC base URLs omit /json_rpc.'));
                     if ($field==='URL'&&$network==='stagenet') {
                         $input->placeholder('http://moneropay-stagenet:5000');
@@ -81,6 +96,11 @@ final class GatewayForm
                     $input->helperText(__('Public receiving address only. Never enter private keys or seed words.'));
                 }
                 $inputs[]=$input;
+                if ($secret&&$values[$field]!=='') {
+                    $inputs[]=Toggle::make('settings.clear_'.self::key($prefix,$field))
+                        ->label(__('Clear saved').' '.__(self::LABELS[$field]))->default(false)
+                        ->helperText(__('Clears this secret on save, including any environment fallback.'));
+                }
             }
             $inputs[]=Actions::make([
                 Action::make('monero_test_'.$prefix)->label(__('Test saved connection'))->icon('heroicon-o-arrow-path')
@@ -102,15 +122,16 @@ final class GatewayForm
         }
         return DB::transaction(static function()use($settings,$actor,$mode){
             foreach (self::NETWORKS as $prefix=>$network) {
-                $input=[];
+                $input=[]; $clear=[];
                 foreach (self::fields($prefix) as $field) {
                     $key=self::key($prefix,$field);
+                    if (in_array($field,ConfigPolicy::SECRETS,true)&&($settings['clear_'.$key]??false)===true) { $clear[]=$field; }
                     if (array_key_exists($key,$settings)) {
                         $input[$field]=$settings[$key]??'';
                     }
                 }
-                if ($input===[]) { continue; }
-                try { ConfigStore::save($network,$input,$actor); }
+                if ($input===[]&&$clear===[]) { continue; }
+                try { ConfigStore::save($network,$input,$actor,$clear); }
                 catch (\Throwable) {
                     throw ValidationException::withMessages(['data.settings.'.$prefix.'_url'=>__('Configuration not saved. Check endpoint security, credentials and wallet network.')]);
                 }
@@ -144,13 +165,22 @@ final class GatewayForm
 
     public static function diagnostics(string $network): array
     {
-        $status=['api'=>false,'wallet'=>false,'height'=>null,'network'=>$network];
+        $status=['api'=>false,'wallet'=>false,'daemon'=>false,'height'=>null,'network'=>$network,
+            'wallet_height'=>null,'daemon_height'=>null,'address'=>null,'matches'=>false,'errors'=>[]];
         try { $status['api']=MoneroPayClient::configured($network)->healthy(); } catch (\Throwable) {}
+        if (!$status['api']) { $status['errors'][]='API: check saved URL, HTTP allowlist, credentials and Docker network.'; }
         try {
-            $wallet=WalletRpc::configured($network)->status();
-            $status['wallet']=$wallet['wallet_matches'];
-            $status['height']=$wallet['height'];
-        } catch (\Throwable) {}
+            $w=WalletRpc::inspectWallet($network);
+            $status['wallet']=true; $status['wallet_height']=$w['height']; $status['address']=$w['address']; $status['matches']=$w['matches'];
+        } catch (\Throwable) { $status['errors'][]='Wallet: check URL, Docker network, port, authentication and address network.'; }
+        try {
+            $d=WalletRpc::inspectDaemon($network);
+            $status['daemon']=true; $status['daemon_height']=$d['height'];
+        } catch (\Throwable) { $status['errors'][]='Daemon: check URL, TLS, authentication, network and synchronization.'; }
+        if ($status['wallet']&&!$status['matches']) { $status['errors'][]='Confirm the discovered primary address and save it as the pinned receiving wallet.'; }
+        if ($status['wallet']&&$status['daemon']&&$status['wallet_height']===$status['daemon_height']) {
+            $status['height']=$status['daemon_height']-1;
+        } elseif ($status['wallet']&&$status['daemon']) { $status['errors'][]='Wallet and daemon heights differ; wait for synchronization.'; }
         return $status;
     }
 
@@ -165,8 +195,11 @@ final class GatewayForm
         }
         $notification=Notification::make()->title($network==='stagenet'?__('Stagenet connection test'):__('Mainnet connection test'))
             ->body(__('API').': '.($status['api']?__('Connected'):__('Failed')).' · '.
-                __('Wallet and daemon').': '.($status['wallet']?__('Verified'):__('Failed or not synchronized')).
-                ($status['height']!==null?' · '.__('Block height').': '.$status['height']:''));
-        ($status['api']&&$status['wallet']?$notification->success():$notification->warning())->send();
+                __('Wallet').': '.($status['wallet']?__('Connected'):__('Failed')).' · '.
+                __('Daemon').': '.($status['daemon']?__('Connected'):__('Failed')).
+                ($status['height']!==null?' · '.__('Block height').': '.$status['height']:'').
+                ($status['address']!==null?' · '.__('Discovered public address').': '.$status['address']:'').
+                ($status['errors']!==[]?' · '.implode(' · ',$status['errors']):''))->persistent();
+        ($status['api']&&$status['matches']&&$status['height']!==null?$notification->success():$notification->warning())->send();
     }
 }

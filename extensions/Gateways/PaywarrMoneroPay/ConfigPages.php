@@ -37,6 +37,7 @@ final class ConfigPages
         $fields=$network==='stagenet'?[...ConfigPolicy::FIELDS,'RATE_DEMO_KEY']:ConfigPolicy::FIELDS;
         $input=[];
         foreach ($fields as $key) {
+            if (!$request->has($key)) { continue; }
             $value=$request->input($key);
             if ($value!==null&&!is_string($value)||is_string($value)&&strlen($value)>512) {
                 return $this->result($network,'Configuration not saved: invalid field.');
