@@ -7,13 +7,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages;
 
 final class StagePages
 {
     private function actor(): int
     {
-        abort_unless(CryptoPages::canConfigure(Auth::user()) && Schema::hasTable('paywarr_monero_stage_attempts'),404);
+        abort_unless(MoneroAccess::canConfigure(Auth::user()) && Schema::hasTable('paywarr_monero_stage_attempts'),404);
         return (int)Auth::id();
     }
 
