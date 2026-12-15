@@ -9,6 +9,9 @@ on:
       - 'tools/channel-tag.sh'
       - 'tools/channel-trigger.sh'
       - 'tests/channel-tag-test.sh'
+      - 'tests/dev-pipeline-test.sh'
+      - '.github/workflows/tests.yml'
+      - '.github/workflows/develop-candidate.yml'
       - 'tools/paymenter-build-ref.sh'
       - 'paymenter-compat.json'
       - 'paymenter-candidate.json'
@@ -34,6 +37,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: bash tests/channel-tag-test.sh
+      - run: bash tests/dev-pipeline-test.sh
       - run: bash tests/paymenter-compatibility-policy-test.sh
       - name: Require authorized publication and exact current develop commit
         if: github.event_name == 'push'
@@ -71,15 +75,34 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Build and verify exact candidate
+      - name: Resolve approved base and daily security refresh
+        id: build-inputs
         run: |
           set -euo pipefail
           paymenter="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
           base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json paymenter-candidate.json "$CHANNEL")"
-          docker buildx build --builder default --load --platform linux/amd64 \
-            --file docker/Dockerfile --tag paywarr:channel-candidate \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --build-arg "PAYWARR_VERSION=$VERSION" --build-arg "PAYMENTER_BASE=$base" .
+          printf 'base=%s\nsecurity_refresh=%s\n' "$base" "$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build exact candidate with reusable layer cache
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          pull: true
+          push: false
+          tags: paywarr:channel-candidate
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          build-args: |
+            PAYWARR_VERSION=${{ env.VERSION }}
+            PAYMENTER_BASE=${{ steps.build-inputs.outputs.base }}
+            SECURITY_REFRESH=${{ steps.build-inputs.outputs.security_refresh }}
+          cache-from: type=gha,scope=paywarr-channel
+          cache-to: type=gha,scope=paywarr-channel,mode=max,ignore-error=true,timeout=2m
+      - name: Verify exact candidate before publication
+        run: |
+          set -euo pipefail
           npm install --no-save --no-package-lock playwright@1.49.1
           bash tools/ci-install-chromium.sh npx playwright
           bash docker/smoke-test.sh paywarr:channel-candidate
