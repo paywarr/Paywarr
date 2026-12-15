@@ -1,6 +1,9 @@
 <section class="mx-auto w-full max-w-xl space-y-5 p-4 sm:p-6">
     <header class="space-y-2">
-        <h1 class="text-xl font-semibold">{{ __('Pay with Monero') }}</h1>
+        <h1 class="text-xl font-semibold">{{ __('Pay with Monero') }} @if($row['network']==='stagenet') ({{ __('SANDBOX — Stagenet') }}) @endif</h1>
+        @if($row['network']==='stagenet')
+            <p role="alert" class="rounded-lg border border-neutral p-3 font-semibold">{{ __('Test XMR only. This sandbox payment pays the invoice and activates test services. Never send real XMR. A fictional fixed rate of 1,000 fiat units per test XMR is used.') }}</p>
+        @endif
         <p>{{ __('Invoice') }} #{{ $invoice->id }} · {{ $row['fiat_price'] }} {{ $row['currency'] }}</p>
     </header>
     <ol class="grid grid-cols-3 gap-2 text-sm" aria-label="{{ __('Payment progress') }}">
@@ -21,10 +24,10 @@
                 <label for="stage-quote" class="block">{{ __('Exact amount (XMR)') }}</label>
                 <input id="stage-quote" readonly value="{{ \Paymenter\Extensions\Gateways\PaywarrMoneroPay\AtomicAmount::format((int)$row['atomic_amount']) }}" class="w-full rounded border border-neutral bg-background-secondary p-2 font-mono">
                 <button type="button" class="rounded border border-neutral px-3 py-1" data-stage-copy="stage-quote">{{ __('Copy amount') }}</button>
-                <label for="stage-address" class="block">{{ __('Monero mainnet receiving address') }}</label>
+                <label for="stage-address" class="block">{{ $row['network']==='stagenet'?__('Stagenet test receiving address'):__('Monero mainnet receiving address') }}</label>
                 <textarea id="stage-address" readonly rows="3" class="w-full break-all rounded border border-neutral bg-background-secondary p-2 font-mono">{{ $row['address'] }}</textarea>
                 <button type="button" class="rounded border border-neutral px-3 py-1" data-stage-copy="stage-address">{{ __('Copy address') }}</button>
-                <p class="text-sm">{{ __('Send the exact amount once using Monero mainnet. Verify the destination before sending.') }}</p>
+                <p class="text-sm">{{ $row['network']==='stagenet'?__('Send the exact amount once using your Stagenet test wallet. Never use mainnet.'):__('Send the exact amount once using Monero mainnet. Verify the destination before sending.') }}</p>
             </div>
         @elseif($row['state']!=='credited')
             <p>{{ __('Do not send additional funds. Contact support if payment is unavailable or requires review.') }}</p>
