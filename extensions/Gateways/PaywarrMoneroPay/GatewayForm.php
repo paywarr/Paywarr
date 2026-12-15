@@ -65,9 +65,9 @@ final class GatewayForm
     public static function components(): array
     {
         $components=[
-            Select::make('settings.checkout_mode')->label(__('Live checkout'))->required()
-                ->options(['disabled'=>__('Disabled — Stagenet only'),'verified_auto'=>__('Verified automatic settlement (experimental)')])
-                ->default('disabled')->helperText(__('Mainnet also requires the deployment activation switch.')),
+            Select::make('settings.checkout_mode')->label(__('Checkout mode'))->required()
+                ->options(['disabled'=>__('Disabled — diagnostic payments only'),'sandbox'=>__('Sandbox — Stagenet test checkout'),'verified_auto'=>__('Verified automatic settlement (experimental)')])
+                ->default('disabled')->helperText(__('Sandbox pays real invoices and activates services using test XMR. Use only a disposable test installation, with PAYWARR_MONEROPAY_SANDBOX_ENABLED=1 and Mainnet disabled. Mainnet requires its own deployment switch.')),
         ];
         foreach (self::NETWORKS as $prefix=>$network) {
             $values=ConfigStore::values($network);
@@ -123,7 +123,7 @@ final class GatewayForm
                     }),
             ])->columnSpanFull();
             $components[]=Section::make($network==='stagenet'?__('Stagenet — test XMR'):__('Mainnet — real XMR'))
-                ->description($network==='stagenet'?__('Test payments never credit customer invoices. Save & test updates only Stagenet.'):__('Optional production configuration. Save the settings before testing.'))
+                ->description($network==='stagenet'?__('Diagnostic payments never credit invoices. Sandbox checkout can activate services on a test deployment. Save & test updates only Stagenet.'):__('Optional production configuration. Save the settings before testing.'))
                 ->schema($inputs)->columns(2)->collapsible()->collapsed($network==='mainnet')->columnSpanFull();
         }
         return $components;
@@ -132,7 +132,7 @@ final class GatewayForm
     public static function saveSettings(array $settings,int $actor): string
     {
         $mode=$settings['checkout_mode']??'disabled';
-        if (!in_array($mode,['disabled','verified_auto'],true)) {
+        if (!in_array($mode,['disabled','sandbox','verified_auto'],true)) {
             throw ValidationException::withMessages(['data.settings.checkout_mode'=>__('Invalid checkout mode.')]);
         }
         return DB::transaction(static function()use($settings,$actor,$mode){
