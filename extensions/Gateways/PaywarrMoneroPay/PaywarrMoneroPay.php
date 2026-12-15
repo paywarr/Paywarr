@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
 
-#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.5.1',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
+#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.5.2',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
 final class PaywarrMoneroPay extends Gateway
 {
     public function getConfig($values=[])
