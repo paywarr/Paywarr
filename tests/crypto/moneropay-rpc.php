@@ -22,7 +22,7 @@ $rpcWallet=static function(string $method,array $params)use(&$rpcCalls,&$rpcHeig
         'get_height'=>['height'=>$rpcHeight],
         'validate_address'=>['valid'=>true,'integrated'=>false,'subaddress'=>($params['address']===$rpcAddress),'nettype'=>$rpcNet],
         'get_address_index'=>['index'=>['major'=>0,'minor'=>1]],
-        'get_address'=>['address'=>$rpcPrimary,'addresses'=>[['address'=>$rpcOwned?$rpcAddress:'wrong','address_index'=>1]]],
+        'get_address'=>['address'=>$rpcPrimary,'addresses'=>[['address'=>$rpcOwned?$rpcAddress:'wrong','address_index'=>1,'used'=>false]]],
         'get_transfers'=>['in'=>[$rpcTransfer]],
         default=>throw new RuntimeException('Unexpected wallet method'),
     };
