@@ -36,7 +36,7 @@ LABEL org.opencontainers.image.title="Paywarr" \
       org.opencontainers.image.version="${PAYWARR_VERSION}"
 
 COPY --chown=nginx:nginx extensions/Servers/Paywarr /app/extensions/Servers/Wizarr
-COPY tools/paymenter-server-label.sh tools/paymenter-dashboard-hook.sh tools/paymenter-product-form.sh tools/paymenter-config-options.sh tools/paymenter-customer-theme.sh tools/paymenter-auth-security.sh tools/paymenter-open-plans.sh /tmp/
+COPY tools/paymenter-server-label.sh tools/paymenter-dashboard-hook.sh tools/paymenter-product-form.sh tools/paymenter-config-options.sh tools/paymenter-customer-theme.sh tools/paymenter-auth-security.sh tools/paymenter-open-plans.sh tools/paymenter-gateway-options.sh /tmp/
 RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr/Wizarr.php \
  && sh /tmp/paymenter-server-label.sh /app \
  && sh /tmp/paymenter-dashboard-hook.sh /app \
@@ -45,7 +45,8 @@ RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr
  && sh /tmp/paymenter-customer-theme.sh /app \
  && sh /tmp/paymenter-auth-security.sh /app \
  && sh /tmp/paymenter-open-plans.sh /app \
- && rm /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh
+ && sh /tmp/paymenter-gateway-options.sh /app \
+ && rm /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh /tmp/paymenter-gateway-options.sh
 # Paywarr Stats, Paywarr Seasons (install it under Extensions) and the Paywarr theme (choose it under Settings → Theme).
 COPY --chown=nginx:nginx extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
 COPY --chown=nginx:nginx extensions/Others/PaywarrSeasons /app/extensions/Others/PaywarrSeasons
