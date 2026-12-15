@@ -12,7 +12,13 @@ checkCrypto($nativeForm['settings']['live_url']==='','stagenet endpoint leaked t
 $nativeForm['settings']['stage_url']='https://native-stage.example';
 $nativeForm['settings']['stage_password']='native-secret';
 $nativeForm['settings']['checkout_mode']='disabled';
-GatewayForm::saveSettings($nativeForm['settings'],(int)$user->id);
+\Illuminate\Support\Facades\Auth::login($nativeAdmin);
+$liveGateway=GatewayForm::persist($liveGateway,['name'=>'Monero native edited','extension'=>'PaywarrMoneroPay','settings'=>$nativeForm['settings']]);
+checkCrypto($liveGateway->name==='Monero native edited'&&$liveGateway->settings()->where('key','checkout_mode')->value('value')==='disabled','native edit did not save gateway settings');
+checkCrypto($liveGateway->settings()->whereIn('key',['stage_password','stage_rpc_password','stage_url','live_url'])->count()===0,'native extension settings contain raw provider fields');
+$components=GatewayForm::components();
+checkCrypto(count($components)===3&&$components[0]->getName()==='settings.checkout_mode','native form does not render the checkout and network sections');
+\Illuminate\Support\Facades\Auth::login($user);
 checkCrypto(ConfigStore::values('stagenet')['URL']==='https://native-stage.example','native settings not saved');
 checkCrypto(ConfigStore::values('stagenet')['PASSWORD']==='native-secret','native password not saved');
 checkCrypto(ConfigStore::values('stagenet')['RPC_PASSWORD']==='fixture-rpc-secret','blank native password erased existing secret');
