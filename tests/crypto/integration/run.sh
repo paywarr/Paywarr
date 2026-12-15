@@ -53,7 +53,7 @@ for _ in $(seq 1 20); do
   if docker exec "$NAME" php -r '$s=@fsockopen("wallet-digest-it",28081); if (!$s) exit(1); fclose($s);' ; then break; fi
   sleep 1
 done
-out="$(artisan tinker --execute='require "/it/checkout.php"; require "/it/moneropay.php"; require "/it/moneropay-live.php"; require "/it/moneropay-config.php"; require "/it/moneropay-native-form.php"; require "/it/navigation.php"; require "/it/moneropay-digest.php";' 2>&1)"
+out="$(artisan tinker --execute='require "/it/checkout.php"; require "/it/moneropay.php"; require "/it/moneropay-live.php"; require "/it/moneropay-sandbox.php"; require "/it/moneropay-config.php"; require "/it/moneropay-native-form.php"; require "/it/navigation.php"; require "/it/moneropay-digest.php";' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'CRYPTO-INTEGRATION-OK' <<<"$out"
 grep -qx 'BTCPAY-INTEGRATION-OK' <<<"$out"
@@ -69,3 +69,5 @@ grep -qx 'MONEROPAY-NATIVE-FORM-INTEGRATION-OK' <<<"$out"
 grep -qx 'CRYPTO-NAVIGATION-INTEGRATION-OK' <<<"$out"
 
 grep -qx 'MONEROPAY-DIGEST-INTEGRATION-OK' <<<"$out"
+
+grep -qx 'MONEROPAY-SANDBOX-INTEGRATION-OK' <<<"$out"
