@@ -12,8 +12,9 @@ final class MoneroPayClient
 {
     public readonly string $url;
 
-    public function __construct(string $url, private readonly Closure $transport)
+    public function __construct(string $url, private readonly Closure $transport, public readonly string $network='stagenet')
     {
+        if (!in_array($network,['stagenet','mainnet'],true)) { throw new RuntimeException('Invalid network'); }
         $parts = parse_url($url);
         if (!filter_var($url,FILTER_VALIDATE_URL) || strlen($url)>512 ||
             preg_match('/[\x00-\x20\x7f\\\\]/',$url) || ($parts['scheme']??null)!=='https' ||
@@ -24,11 +25,14 @@ final class MoneroPayClient
         $this->url=rtrim($url,'/');
     }
 
-    public static function configured(): self
+    public static function configured(string $network='stagenet'): self
     {
-        $url=getenv('PAYWARR_MONEROPAY_STAGE_URL');
-        $user=getenv('PAYWARR_MONEROPAY_STAGE_USER');
-        $password=getenv('PAYWARR_MONEROPAY_STAGE_PASSWORD');
+        $prefix=match($network){'stagenet'=>'PAYWARR_MONEROPAY_STAGE_','mainnet'=>'PAYWARR_MONEROPAY_LIVE_',default=>throw new RuntimeException('Invalid network')};
+        $url=getenv($prefix.'URL');
+        $user=getenv($prefix.'USER');
+        $password=getenv($prefix.'PASSWORD');
+        $other=getenv(($network==='mainnet'?'PAYWARR_MONEROPAY_STAGE_':'PAYWARR_MONEROPAY_LIVE_').'URL');
+        if ($url&&$other&&rtrim($url,'/')===rtrim($other,'/')) { throw new RuntimeException('Separate MoneroPay deployments required'); }
         if (!$url || !$user || !$password || str_contains($user,':') ||
             preg_match('/[\x00-\x1f\x7f]/',$user.$password)) {
             throw new RuntimeException('Private authenticated Stagenet endpoint required');
@@ -46,7 +50,7 @@ final class MoneroPayClient
             } catch (\Throwable) {
                 throw new RuntimeException('MoneroPay Stagenet request failed');
             }
-        });
+        },$network);
     }
 
     public function healthy(): bool
@@ -62,9 +66,14 @@ final class MoneroPayClient
         return is_string($address) && preg_match('/\A7[1-9A-HJ-NP-Za-km-z]{94}\z/',$address)===1;
     }
 
-    private static function order(string $order): void
+    public function address(mixed $address): bool
     {
-        if (!preg_match('/\Apw-xmr-stage-[a-f0-9]{32}\z/',$order)) {
+        return $this->network==='stagenet'?self::stageAddress($address):is_string($address)&&preg_match('/\A8[1-9A-HJ-NP-Za-km-z]{94}\z/',$address)===1;
+    }
+
+    private function order(string $order): void
+    {
+        if (!preg_match('/\Apw-xmr-'.($this->network==='stagenet'?'stage':'live').'-[a-f0-9]{32}\z/',$order)) {
             throw new RuntimeException('Invalid order');
         }
     }
@@ -72,9 +81,9 @@ final class MoneroPayClient
     public function create(int $amount,string $order): array
     {
         AtomicAmount::parse(AtomicAmount::format($amount));
-        self::order($order);
+        $this->order($order);
         $r=($this->transport)('POST','/receive',['amount'=>$amount,'description'=>$order]);
-        if (!self::stageAddress($r['address']??null) || ($r['amount']??null)!==$amount ||
+        if (!$this->address($r['address']??null) || ($r['amount']??null)!==$amount ||
             ($r['description']??null)!==$order || !self::timestamp($r['created_at']??null)) {
             throw new RuntimeException('Unexpected Stagenet receipt');
         }
@@ -90,8 +99,8 @@ final class MoneroPayClient
 
     public function receipt(string $address,string $order,int $amount,string $created): array
     {
-        self::order($order);
-        if (!self::stageAddress($address)) { throw new RuntimeException('Invalid Stagenet address'); }
+        $this->order($order);
+        if (!$this->address($address)) { throw new RuntimeException('Invalid Stagenet address'); }
         $r=($this->transport)('GET','/receive/'.$address,[]);
         if (($r['amount']['expected']??null)!==$amount || ($r['description']??null)!==$order ||
             ($r['created_at']??null)!==$created) {
