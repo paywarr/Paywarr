@@ -63,12 +63,12 @@ final class PaywarrCrypto extends Gateway
         require __DIR__ . '/routes.php';
         Event::listen('navigation.dashboard', static fn () => [
             'name' => __('Crypto payments'), 'route' => 'extensions.paywarr-crypto.history',
-            'icon' => 'ri-wallet-3-line', 'priority' => 28,
+            'icon' => 'ri-wallet-3', 'priority' => 28,
             'condition' => Auth::check(),
         ]);
         Event::listen('navigation.dashboard', static fn () => [
             'name' => __('Legacy Bitcart payments'), 'route' => 'extensions.paywarr-crypto.admin',
-            'icon' => 'ri-secure-payment-line', 'priority' => 29,
+            'icon' => 'ri-secure-payment', 'priority' => 29,
             'condition' => CryptoPages::canView(Auth::user()),
         ]);
 
