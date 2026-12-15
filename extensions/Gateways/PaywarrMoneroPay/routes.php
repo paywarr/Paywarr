@@ -3,6 +3,8 @@ use Illuminate\Support\Facades\Route;
 use Paymenter\Extensions\Gateways\PaywarrMoneroPay\StagePages;
 
 Route::middleware(['web','auth','throttle:30,1'])->group(function () {
+    Route::get('/moneropay/checkout/{invoiceId}',[\Paymenter\Extensions\Gateways\PaywarrMoneroPay\LivePages::class,'index'])->whereNumber('invoiceId')->name('extensions.paywarr-moneropay.checkout');
+    Route::get('/moneropay/status/{invoiceId}',[\Paymenter\Extensions\Gateways\PaywarrMoneroPay\LivePages::class,'status'])->whereNumber('invoiceId')->name('extensions.paywarr-moneropay.live-status');
     Route::get('/moneropay/stagenet',[StagePages::class,'index'])->name('extensions.paywarr-moneropay.stage');
     Route::get('/moneropay/stagenet/status/{order}',[StagePages::class,'status'])->name('extensions.paywarr-moneropay.status');
     Route::post('/moneropay/stagenet/connection',[StagePages::class,'connection'])->middleware('throttle:5,1')->name('extensions.paywarr-moneropay.connection');
