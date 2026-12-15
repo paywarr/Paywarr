@@ -10,7 +10,6 @@ use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use Paymenter\Extensions\Gateways\PaywarrCrypto\CheckoutPolicy;
 use RuntimeException;
 
 final class LiveRuntime
@@ -47,7 +46,7 @@ final class LiveRuntime
 
     private static function quote(Invoice $invoice): array
     {
-        $quote=CheckoutPolicy::quote($invoice->currency_code,$invoice->remaining);
+        $quote=InvoiceQuote::quote($invoice->currency_code,$invoice->remaining);
         if (!in_array($quote['currency'],FiatQuote::CURRENCIES,true)) { throw new RuntimeException('Unsupported invoice currency'); }
         return $quote;
     }
@@ -156,7 +155,9 @@ final class LiveRuntime
                 $pin=['address'=>$row['address'],'atomic_amount'=>$amount,'created_height'=>(int)$row['created_height'],
                     'account_index'=>(int)$row['account_index'],'address_index'=>(int)$row['address_index']];
                 if ($wallet->verify($pin,$receipt)) {
-                    self::credit($row,$gateway,$seen,$hash); return;
+                    try { self::credit($row,$gateway,$seen,$hash); }
+                    catch (\Throwable) { self::update($row,'review','native_credit_conflict',$seen,$hash); }
+                    return;
                 }
                 $reason='independent_wallet_unverified';
             }
