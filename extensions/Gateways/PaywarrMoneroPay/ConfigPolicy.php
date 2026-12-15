@@ -7,8 +7,8 @@ use RuntimeException;
 
 final class ConfigPolicy
 {
-    public const FIELDS=['URL','USER','PASSWORD','WALLET_RPC_URL','DAEMON_RPC_URL','RPC_USER','RPC_PASSWORD','WALLET_PRIMARY'];
-    public const SECRETS=['PASSWORD','RPC_PASSWORD','RATE_DEMO_KEY'];
+    public const FIELDS=['URL','USER','PASSWORD','WALLET_RPC_URL','DAEMON_RPC_URL','RPC_USER','RPC_PASSWORD','WALLET_AUTH','DAEMON_USER','DAEMON_PASSWORD','DAEMON_AUTH','WALLET_PRIMARY'];
+    public const SECRETS=['PASSWORD','RPC_PASSWORD','DAEMON_PASSWORD','RATE_DEMO_KEY'];
 
     public static function prefix(string $network): string
     {
@@ -39,7 +39,28 @@ final class ConfigPolicy
         return array_values(array_filter(array_map('trim',explode(',',strtolower((string)getenv('PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS'))))));
     }
 
-    public static function merge(array $old,array $new): array
+    /** Public plaintext daemon is an explicit, credential-free Stagenet exception only. */
+    public static function daemonEndpoint(string $url,string $network): string
+    {
+        try { return self::endpoint($url,$network,self::httpHosts()); }
+        catch (RuntimeException $e) {
+            $allowed=array_map('trim',explode(',',(string)getenv('PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS')));
+            if ($network==='stagenet'&&strlen($url)<=512&&filter_var($url,FILTER_VALIDATE_URL)&&
+                preg_match('~\Ahttp://[a-zA-Z0-9.-]+:[0-9]{1,5}/?\z~',$url)&&
+                in_array(rtrim($url,'/'),$allowed,true)) { return rtrim($url,'/'); }
+            throw $e;
+        }
+    }
+
+    public static function authMode(string $network,string $kind,array $values): string
+    {
+        $mode=$values[$kind==='wallet'?'WALLET_AUTH':'DAEMON_AUTH']??'';
+        if ($mode==='') { return $kind==='daemon'&&$network==='stagenet'?'none':'basic'; }
+        if (!in_array($mode,['none','basic','digest'],true)) { throw new RuntimeException('Invalid RPC authentication mode'); }
+        return $mode;
+    }
+
+    public static function merge(array $old,array $new,array $clear=[]): array
     {
         foreach ($new as $key=>$value) {
             if (!is_string($value)||!in_array($key,[...self::FIELDS,'RATE_DEMO_KEY'],true)) {
@@ -47,6 +68,10 @@ final class ConfigPolicy
             }
             if (in_array($key,self::SECRETS,true)&&$value==='') { continue; }
             $old[$key]=$value;
+        }
+        foreach ($clear as $key) {
+            if (!in_array($key,self::SECRETS,true)) { throw new RuntimeException('Invalid secret reset'); }
+            $old[$key]='';
         }
         return $old;
     }
