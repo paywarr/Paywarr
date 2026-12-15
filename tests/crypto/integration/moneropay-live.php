@@ -38,7 +38,7 @@ $mainWallet=new WalletRpc('mainnet',$mainPrimary,static function($method,$params
         'get_height'=>['height'=>$mainHeight],
         'validate_address'=>['valid'=>true,'integrated'=>false,'subaddress'=>true,'nettype'=>'mainnet'],
         'get_address_index'=>['index'=>['major'=>0,'minor'=>1]],
-        'get_address'=>['address'=>$mainPrimary,'addresses'=>[['address'=>$mainAddress,'address_index'=>1]]],
+        'get_address'=>['address'=>$mainPrimary,'addresses'=>[['address'=>$mainAddress,'address_index'=>1,'used'=>false]]],
         'get_transfers'=>['in'=>[['address'=>$mainAddress,'amount'=>$walletAmount,'amounts'=>[$walletAmount],'confirmations'=>10,
             'locked'=>false,'double_spend_seen'=>false,'txid'=>$mainHash,'type'=>'in','height'=>101,'unlock_time'=>0,
             'subaddr_index'=>['major'=>0,'minor'=>1]]]],
