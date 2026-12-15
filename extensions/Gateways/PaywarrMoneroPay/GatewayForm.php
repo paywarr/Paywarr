@@ -67,7 +67,7 @@ final class GatewayForm
         $components=[
             Select::make('settings.checkout_mode')->label(__('Checkout mode'))->required()
                 ->options(['disabled'=>__('Disabled — diagnostic payments only'),'sandbox'=>__('Sandbox — Stagenet test checkout'),'verified_auto'=>__('Verified automatic settlement (experimental)')])
-                ->default('disabled')->helperText(__('Sandbox pays real invoices and activates services using test XMR. Use only a disposable test installation, with PAYWARR_MONEROPAY_SANDBOX_ENABLED=1 and Mainnet disabled. Mainnet requires its own deployment switch.')),
+                ->default('disabled')->helperText(__('Sandbox pays real invoices and activates services using test XMR. Use only a disposable test installation, with PAYWARR_MONEROPAY_SANDBOX_ENABLED=1 and Mainnet disabled. Mainnet requires its own deployment switch. Use Save changes to save checkout mode; Save & test connection saves RPC settings only.')),
         ];
         foreach (self::NETWORKS as $prefix=>$network) {
             $values=ConfigStore::values($network);
