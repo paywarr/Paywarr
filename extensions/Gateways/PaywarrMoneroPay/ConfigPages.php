@@ -6,7 +6,6 @@ namespace Paymenter\Extensions\Gateways\PaywarrMoneroPay;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\HtmlString;
 
 final class ConfigPages
 {
@@ -27,8 +26,8 @@ final class ConfigPages
         $this->authorize();
         $record=\App\Models\Gateway::where('extension','PaywarrMoneroPay')->first();
         return redirect()->to($record
-            ? \App\Admin\Resources\GatewayResource::getUrl('edit',['record'=>$record])
-            : \App\Admin\Resources\GatewayResource::getUrl('create'));
+            ? \App\Admin\Resources\GatewayResource::getUrl('edit',['record'=>$record],panel:'admin')
+            : \App\Admin\Resources\GatewayResource::getUrl('create',panel:'admin'));
     }
 
     public function save(Request $request)
