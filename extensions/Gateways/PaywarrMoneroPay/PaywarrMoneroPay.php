@@ -61,7 +61,7 @@ final class PaywarrMoneroPay extends Gateway
         ]);
         if (!app()->runningInConsole()) { return; }
         Artisan::command('paywarr:monero-stage-sweep',function(){
-            try { StageRuntime::sweep(MoneroPayClient::configured()); } catch (\Throwable) {
+            try { StageRuntime::sweep(MoneroPayClient::configured(),WalletRpc::configured()); } catch (\Throwable) {
                 $this->warn('MoneroPay Stagenet unavailable or not configured.');
             }
         });
