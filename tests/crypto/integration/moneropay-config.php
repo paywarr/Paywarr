@@ -67,7 +67,6 @@ checkCrypto(WalletRpc::configured()->status()===['network'=>'stagenet','height'=
 putenv('PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS=moneropay-stagenet');
 ConfigStore::save('stagenet',['URL'=>'http://moneropay-stagenet:5000'],(int)$user->id);
 checkCrypto(MoneroPayClient::configured()->url==='http://moneropay-stagenet:5000','allowed Docker DNS failed');
-putenv('PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS');
 putenv('PAYWARR_MONEROPAY_STAGE_URL');
 // Public Stagenet daemon opt-in applies only to its own URL and never mainnet.
 putenv('PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS=http://stage-daemon.example:38089');
@@ -90,4 +89,5 @@ Http::fake(['https://config-daemon.example/json_rpc'=>static function($request) 
 checkCrypto(WalletRpc::inspectDaemon('stagenet')['height']===501,'authenticated daemon check failed');
 ConfigStore::save('stagenet',['DAEMON_AUTH'=>'none','DAEMON_USER'=>''],(int)$user->id,['DAEMON_PASSWORD']);
 checkCrypto(ConfigStore::values('stagenet')['DAEMON_PASSWORD']==='','explicit secret clearing failed');
+putenv('PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS');
 echo "MONEROPAY-CONFIG-INTEGRATION-OK\n";
