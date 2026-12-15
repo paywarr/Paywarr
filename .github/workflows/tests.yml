@@ -43,6 +43,9 @@ jobs:
       - name: install.sh on a made-up Paymenter folder
         run: bash tests/install-test.sh
 
+      - name: Retired crypto gateway selector
+        run: bash tests/gateway-selector-test.sh
+
       - name: CI image pull retry contract
         run: bash tests/ci-pull-test.sh
 
