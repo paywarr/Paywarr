@@ -55,3 +55,5 @@ require __DIR__ . '/moneropay-wallet.php';
 require __DIR__ . '/moneropay-deadline.php';
 
 require __DIR__ . '/moneropay-rpc.php';
+
+require __DIR__ . '/moneropay-live.php';
