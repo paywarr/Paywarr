@@ -25,19 +25,10 @@ final class ConfigPages
     public function index(Request $request)
     {
         $this->authorize();
-        $network=$this->network($request);
-        try { $values=ConfigStore::values($network); } catch (\Throwable) { abort(503,__('MoneroPay configuration unavailable. Check APP_KEY and database.')); }
-        $secretSet=[];
-        foreach (ConfigPolicy::SECRETS as $key) {
-            $secretSet[$key]=($values[$key]??'')!=='';
-            unset($values[$key]);
-        }
-        return response()->view('layouts.app',[
-            'slot'=>new HtmlString(view('paywarr-moneropay::config',[
-                'network'=>$network,'values'=>$values,'secretSet'=>$secretSet,
-                'httpHosts'=>ConfigPolicy::httpHosts(),'liveEnabled'=>LivePolicy::deploymentEnabled(),
-            ])->render()),'title'=>__('MoneroPay configuration'),
-        ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
+        $record=\App\Models\Gateway::where('extension','PaywarrMoneroPay')->first();
+        return redirect()->to($record
+            ? \App\Admin\Resources\GatewayResource::getUrl('edit',['record'=>$record])
+            : \App\Admin\Resources\GatewayResource::getUrl('create'));
     }
 
     public function save(Request $request)
@@ -65,13 +56,7 @@ final class ConfigPages
     {
         $this->authorize();
         $network=$this->network($request);
-        $status=['api'=>false,'wallet'=>false,'height'=>null,'network'=>$network];
-        try { $status['api']=MoneroPayClient::configured($network)->healthy(); } catch (\Throwable) {}
-        try {
-            $wallet=WalletRpc::configured($network)->status();
-            $status['wallet']=$wallet['wallet_matches'];
-            $status['height']=$wallet['height'];
-        } catch (\Throwable) {}
+        $status=GatewayForm::diagnostics($network);
         return redirect()->route('extensions.paywarr-moneropay.config',['network'=>$network])
             ->with('monero_config_status',$status);
     }
