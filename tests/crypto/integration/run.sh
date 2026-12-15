@@ -48,7 +48,7 @@ artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; ex
 artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force
 artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force
 artisan migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force
-out="$(artisan tinker --execute='require "/it/checkout.php"; require "/it/moneropay.php"; require "/it/moneropay-live.php"; require "/it/moneropay-config.php"; require "/it/moneropay-native-form.php";' 2>&1)"
+out="$(artisan tinker --execute='require "/it/checkout.php"; require "/it/moneropay.php"; require "/it/moneropay-live.php"; require "/it/moneropay-config.php"; require "/it/moneropay-native-form.php"; require "/it/navigation.php";' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'CRYPTO-INTEGRATION-OK' <<<"$out"
 grep -qx 'BTCPAY-INTEGRATION-OK' <<<"$out"
@@ -60,3 +60,5 @@ grep -qx 'MONEROPAY-NATIVE-CREDIT-INTEGRATION-OK' <<<"$out"
 grep -qx 'MONEROPAY-CONFIG-INTEGRATION-OK' <<<"$out"
 
 grep -qx 'MONEROPAY-NATIVE-FORM-INTEGRATION-OK' <<<"$out"
+
+grep -qx 'CRYPTO-NAVIGATION-INTEGRATION-OK' <<<"$out"
