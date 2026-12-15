@@ -1,9 +1,8 @@
 name: Develop candidate
 
-# Build only; registry publishing is deliberately a separate migration gate.
+# Explicit diagnostics and targeted PR validation only. The channel workflow
+# performs the complete candidate gate on each develop push before publishing.
 on:
-  push:
-    branches: [develop]
   pull_request:
     branches: [develop]
     paths:
