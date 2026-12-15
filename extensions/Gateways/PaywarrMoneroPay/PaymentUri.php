@@ -19,12 +19,20 @@ final class PaymentUri
         return 'monero:'.$address.'?tx_amount='.AtomicAmount::format($atomic);
     }
 
+    public static function live(string $address,int $atomic): string
+    {
+        if (!preg_match('/\A8[1-9A-HJ-NP-Za-km-z]{94}\z/',$address)||$atomic<=0) {
+            throw new InvalidArgumentException('Invalid mainnet payment');
+        }
+        return 'monero:'.$address.'?tx_amount='.AtomicAmount::format($atomic);
+    }
+
     /** Generate locally using the QR library already shipped by Paymenter. */
-    public static function qr(string $address,int $atomic): ?string
+    public static function qr(string $address,int $atomic,string $network='stagenet'): ?string
     {
         try {
             $writer=new Writer(new ImageRenderer(new RendererStyle(256),new SvgImageBackEnd()));
-            return 'data:image/svg+xml;base64,'.base64_encode($writer->writeString(self::stage($address,$atomic)));
+            return 'data:image/svg+xml;base64,'.base64_encode($writer->writeString(match($network){'stagenet'=>self::stage($address,$atomic),'mainnet'=>self::live($address,$atomic),default=>throw new InvalidArgumentException('Invalid network')}));
         } catch (\Throwable) {
             return null;
         }
