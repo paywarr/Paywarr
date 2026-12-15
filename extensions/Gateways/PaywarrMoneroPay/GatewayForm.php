@@ -12,6 +12,7 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\Section;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
 
@@ -123,6 +124,8 @@ final class GatewayForm
     public static function persist(?Gateway $record,array $data): Gateway
     {
         abort_unless(MoneroAccess::canConfigure(Auth::user()),403);
+        if ($record===null) { Gate::authorize('create',Gateway::class); }
+        else { Gate::authorize('update',$record); }
         if (($data['extension']??null)!=='PaywarrMoneroPay'||
             ($record!==null&&$record->extension!=='PaywarrMoneroPay')) {
             throw ValidationException::withMessages(['data.extension'=>__('Create a new gateway instead of changing the provider of an existing record.')]);
