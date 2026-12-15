@@ -12,7 +12,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
-use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages;
 
 #[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.2.0',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
 final class PaywarrMoneroPay extends Gateway
@@ -30,7 +29,7 @@ final class PaywarrMoneroPay extends Gateway
                 !\Illuminate\Support\Facades\Schema::hasTable('paywarr_monero_live_attempts')||
                 !MarketRates::configured()||!in_array($currency,FiatQuote::CURRENCIES,true)||
                 !LiveRuntime::enabled(LiveRuntime::record())) { return false; }
-            \Paymenter\Extensions\Gateways\PaywarrCrypto\CheckoutPolicy::quote((string)$currency,$total);
+            InvoiceQuote::quote((string)$currency,$total);
             MoneroPayClient::configured('mainnet'); WalletRpc::configured('mainnet');
             return true;
         } catch (\Throwable) { return false; }
@@ -57,7 +56,7 @@ final class PaywarrMoneroPay extends Gateway
         require __DIR__.'/routes.php';
         Event::listen('navigation.dashboard',static fn()=>[
             'name'=>__('MoneroPay Stagenet'),'route'=>'extensions.paywarr-moneropay.stage',
-            'icon'=>'ri-wallet-3-line','priority'=>28,'condition'=>CryptoPages::canConfigure(Auth::user()),
+            'icon'=>'ri-wallet-3-line','priority'=>28,'condition'=>MoneroAccess::canConfigure(Auth::user()),
         ]);
         if (!app()->runningInConsole()) { return; }
         Artisan::command('paywarr:monero-stage-sweep',function(){
@@ -74,6 +73,11 @@ final class PaywarrMoneroPay extends Gateway
             $rows=\Illuminate\Support\Facades\DB::table('paywarr_monero_live_attempts')->orderByDesc('id')->limit(50)
                 ->get(['invoice_id','order_id','state','reason','last_checked_at'])->map(fn($r)=>(array)$r)->all();
             $this->table(['Invoice','Order','State','Reason','Last checked'],$rows);
+        });
+        Artisan::command('paywarr:monero-legacy-audit',function(){
+            foreach (LegacyAudit::report() as $row) {
+                $this->line(json_encode($row,JSON_THROW_ON_ERROR));
+            }
         });
         $register=static function(Schedule $schedule){
             $schedule->command('paywarr:monero-stage-sweep')->everyFiveMinutes()
