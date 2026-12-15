@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace Paymenter\Extensions\Gateways\PaywarrMoneroPay;
 
+use App\Models\Gateway;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
@@ -13,7 +14,7 @@ final class LegacyAudit
     {
         $report=[];
         foreach (['PaywarrCrypto'=>'paywarr_crypto_attempts','PaywarrBTCPay'=>'paywarr_btcpay_attempts'] as $name=>$table) {
-            $gateways=DB::table('gateways')->where('extension',$name)->pluck('id');
+            $gateways=Gateway::query()->where('extension',$name)->pluck('id');
             $rows=Schema::hasTable($table)?DB::table($table):null;
             $attempts=$rows?(clone $rows)->count():0;
             $open=$rows?(clone $rows)->whereNotIn('state',['credited','test_paid'])->count():0;
