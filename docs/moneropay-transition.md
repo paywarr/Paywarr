@@ -7,7 +7,7 @@ Decision: MoneroPay is the sole target cryptocurrency gateway for Paywarr. XMR o
 - Block new customer checkout through Bitcart and BTCPay even with previously enabled settings; remove the BTCPay staff test checkout endpoint and UI.
 - Keep existing gateway identifiers, migrations, stored attempts and historical reconciliation code so existing records and unsettled payments can be handled safely. This is not a database purge.
 - Preserve legacy reconciliation while moving to a dedicated XMR integration. A provider response alone cannot authorize live credit.
-- Legacy checkout remains blocked; reconcile/export any historical attempts before removing compatibility files.
+- Legacy checkout remains blocked. The new gateway selector excludes PaywarrCrypto and PaywarrBTCPay while retaining the current extension on existing legacy records for reconciliation. Reconcile/export any historical attempts before removing compatibility files.
 
 ## Phase 2–3 — isolated native Stagenet checkout
 
