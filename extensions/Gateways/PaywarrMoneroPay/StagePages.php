@@ -32,8 +32,8 @@ final class StagePages
         abort_if($order!==null && $selected===null,404);
         $configured=false; $paymentAvailable=false; $qr=null;
         try {
-            $client=MoneroPayClient::configured(); $configured=true;
-            if ($selected && $selected['state']==='pending' && $selected['endpoint']===$client->url &&
+            $client=MoneroPayClient::configured(); $wallet=WalletRpc::configured(); $configured=true;
+            if ($selected && $selected['state']==='pending' && $selected['endpoint']===$client->url && $selected['wallet_identity']===$wallet->identity &&
                 strtotime((string)$selected['expires_at'])>now()->timestamp && MoneroPayClient::stageAddress($selected['address'])) {
                 $paymentAvailable=true;
                 $qr=PaymentUri::qr($selected['address'],(int)$selected['atomic_amount']);
@@ -58,6 +58,7 @@ final class StagePages
         try {
             $available=$remaining>0 && $row['state']==='pending' &&
                 $row['endpoint']===MoneroPayClient::configured()->url &&
+                $row['wallet_identity']===WalletRpc::configured()->identity &&
                 MoneroPayClient::stageAddress($row['address']);
         } catch (\Throwable) {}
         $label=$row['state']==='pending' && $remaining===0?__('Expired — refresh status'):match($row['state']) {
@@ -73,7 +74,7 @@ final class StagePages
     public function connection()
     {
         $this->actor();
-        try { $healthy=MoneroPayClient::configured()->healthy(); } catch (\Throwable) { $healthy=false; }
+        try { $healthy=MoneroPayClient::configured()->healthy() && WalletRpc::configured()->height()>0; } catch (\Throwable) { $healthy=false; }
         return $this->result($healthy?'Stagenet API reachable. Confirm wallet network separately.':'Stagenet connection failed.');
     }
 
@@ -82,7 +83,7 @@ final class StagePages
         $actor=$this->actor();
         $data=$request->validate(['amount'=>['required','string','max:16','regex:/\A(?:0|[1-9][0-9]{0,2})(?:\.[0-9]{1,12})?\z/']]);
         try {
-            $order=StageRuntime::begin($actor,$data['amount'],MoneroPayClient::configured());
+            $order=StageRuntime::begin($actor,$data['amount'],MoneroPayClient::configured(),WalletRpc::configured());
             return $this->result('Stagenet payment request created. Never send mainnet funds.',$order);
         } catch (\Throwable) {
             return $this->result('Could not create test request. Inspect history before retrying.');
@@ -97,7 +98,7 @@ final class StagePages
             'fiat_price'=>['required','string','regex:/\A(?:0|[1-9][0-9]{0,7})(?:\.[0-9]{1,2})?\z/'],
         ]);
         try {
-            $order=StageRuntime::beginFiat($actor,$data['currency'],$data['fiat_price'],MoneroPayClient::configured());
+            $order=StageRuntime::beginFiat($actor,$data['currency'],$data['fiat_price'],MoneroPayClient::configured(),WalletRpc::configured());
             return $this->result('Test fiat quote locked. Never send mainnet funds.',$order);
         } catch (\Throwable) {
             return $this->result('Fresh XMR quote or test request unavailable. Inspect history before retrying.');
@@ -110,7 +111,7 @@ final class StagePages
         $data=$request->validate(['order'=>['required','string','regex:/\Apw-xmr-stage-[a-f0-9]{32}\z/']]);
         abort_unless(StageRuntime::find($actor,$data['order']),404);
         try {
-            StageRuntime::refresh($actor,$data['order'],MoneroPayClient::configured());
+            StageRuntime::refresh($actor,$data['order'],MoneroPayClient::configured(),WalletRpc::configured());
             return $this->result('Test receipt checked.',$data['order']);
         } catch (\Throwable) {
             return $this->result('Test receipt unavailable.',$data['order']);
