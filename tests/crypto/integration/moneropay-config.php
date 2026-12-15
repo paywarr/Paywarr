@@ -76,6 +76,11 @@ rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy
 rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy::endpoint('http://stage-daemon.example:38089','stagenet'),'daemon exception leaked to wallet/API');
 rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy::daemonEndpoint('http://stage-daemon.example:38090','stagenet'),'unlisted port accepted');
 putenv('PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS');
+ConfigStore::save('stagenet',['WALLET_PRIMARY'=>''],(int)$user->id);
+checkCrypto(WalletRpc::inspectWallet('stagenet')['address']===$cfgPrimary,'read-only address discovery failed');
+checkCrypto(ConfigStore::values('stagenet')['WALLET_PRIMARY']==='','discovery silently pinned address');
+ConfigStore::save('stagenet',['WALLET_PRIMARY'=>$cfgPrimary],(int)$user->id);
+Http::swap(new \Illuminate\Http\Client\Factory());
 ConfigStore::save('stagenet',['DAEMON_USER'=>'other-user','DAEMON_PASSWORD'=>'other-secret','DAEMON_AUTH'=>'basic'],(int)$user->id);
 Http::fake(['https://config-daemon.example/json_rpc'=>static function($request) {
     checkCrypto($request->hasHeader('Authorization','Basic '.base64_encode('other-user:other-secret')),'separate daemon credentials missing');
@@ -85,8 +90,4 @@ Http::fake(['https://config-daemon.example/json_rpc'=>static function($request) 
 checkCrypto(WalletRpc::inspectDaemon('stagenet')['height']===501,'authenticated daemon check failed');
 ConfigStore::save('stagenet',['DAEMON_AUTH'=>'none','DAEMON_USER'=>''],(int)$user->id,['DAEMON_PASSWORD']);
 checkCrypto(ConfigStore::values('stagenet')['DAEMON_PASSWORD']==='','explicit secret clearing failed');
-ConfigStore::save('stagenet',['WALLET_PRIMARY'=>''],(int)$user->id);
-checkCrypto(WalletRpc::inspectWallet('stagenet')['address']===$cfgPrimary,'read-only address discovery failed');
-checkCrypto(ConfigStore::values('stagenet')['WALLET_PRIMARY']==='','discovery silently pinned address');
-ConfigStore::save('stagenet',['WALLET_PRIMARY'=>$cfgPrimary],(int)$user->id);
 echo "MONEROPAY-CONFIG-INTEGRATION-OK\n";
