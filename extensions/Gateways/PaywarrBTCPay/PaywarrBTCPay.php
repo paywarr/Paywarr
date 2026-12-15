@@ -47,7 +47,7 @@ final class PaywarrBTCPay extends Gateway
         require __DIR__.'/routes.php';
         Event::listen('navigation.dashboard',static fn()=>[
             'name'=>__('Legacy BTCPay payments'),'route'=>'extensions.paywarr-btcpay.admin',
-            'icon'=>'ri-bit-coin-line','priority'=>30,'condition'=>Pages::canView(Auth::user()),
+            'icon'=>'ri-bit-coin','priority'=>30,'condition'=>Pages::canView(Auth::user()),
         ]);
         if (!app()->runningInConsole()) { return; }
         Artisan::command('paywarr:btcpay-sweep',function(){ Runtime::sweep(); });
