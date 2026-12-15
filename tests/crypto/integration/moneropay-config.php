@@ -69,4 +69,24 @@ ConfigStore::save('stagenet',['URL'=>'http://moneropay-stagenet:5000'],(int)$use
 checkCrypto(MoneroPayClient::configured()->url==='http://moneropay-stagenet:5000','allowed Docker DNS failed');
 putenv('PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS');
 putenv('PAYWARR_MONEROPAY_STAGE_URL');
+// Public Stagenet daemon opt-in applies only to its own URL and never mainnet.
+putenv('PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS=http://stage-daemon.example:38089');
+checkCrypto(\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy::daemonEndpoint('http://stage-daemon.example:38089','stagenet')==='http://stage-daemon.example:38089','explicit public stage daemon rejected');
+rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy::daemonEndpoint('http://stage-daemon.example:38089','mainnet'),'mainnet accepted public plaintext daemon');
+rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy::endpoint('http://stage-daemon.example:38089','stagenet'),'daemon exception leaked to wallet/API');
+rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy::daemonEndpoint('http://stage-daemon.example:38090','stagenet'),'unlisted port accepted');
+putenv('PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS');
+ConfigStore::save('stagenet',['DAEMON_USER'=>'other-user','DAEMON_PASSWORD'=>'other-secret','DAEMON_AUTH'=>'basic'],(int)$user->id);
+Http::fake(['https://config-daemon.example/json_rpc'=>static function($request) {
+    checkCrypto($request->hasHeader('Authorization','Basic '.base64_encode('other-user:other-secret')),'separate daemon credentials missing');
+    return Http::response(['jsonrpc'=>'2.0','id'=>$request['id'],'result'=>['height'=>501,'target_height'=>501,'nettype'=>'stagenet',
+        'synchronized'=>true,'offline'=>false,'status'=>'OK','untrusted'=>false]]);
+}]);
+checkCrypto(WalletRpc::inspectDaemon('stagenet')['height']===501,'authenticated daemon check failed');
+ConfigStore::save('stagenet',['DAEMON_AUTH'=>'none','DAEMON_USER'=>''],(int)$user->id,['DAEMON_PASSWORD']);
+checkCrypto(ConfigStore::values('stagenet')['DAEMON_PASSWORD']==='','explicit secret clearing failed');
+ConfigStore::save('stagenet',['WALLET_PRIMARY'=>''],(int)$user->id);
+checkCrypto(WalletRpc::inspectWallet('stagenet')['address']===$cfgPrimary,'read-only address discovery failed');
+checkCrypto(ConfigStore::values('stagenet')['WALLET_PRIMARY']==='','discovery silently pinned address');
+ConfigStore::save('stagenet',['WALLET_PRIMARY'=>$cfgPrimary],(int)$user->id);
 echo "MONEROPAY-CONFIG-INTEGRATION-OK\n";
