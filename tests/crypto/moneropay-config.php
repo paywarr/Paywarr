@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 use Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy;
-require __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/ConfigPolicy.php';
+require_once __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/ConfigPolicy.php';
 
 $cfgCheck=static function(bool $ok):void { if (!$ok) throw new RuntimeException('Monero configuration policy failed'); };
 $cfgCheck(ConfigPolicy::endpoint('https://stage.example/','stagenet',[])==='https://stage.example');
