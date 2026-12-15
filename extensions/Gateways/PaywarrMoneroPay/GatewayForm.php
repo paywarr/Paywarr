@@ -87,7 +87,7 @@ final class GatewayForm
                     $input->password()->autocomplete('new-password')->placeholder($values[$field]!==''?__('Saved — leave blank to keep'):__('Not configured'));
                 } elseif (str_ends_with($field,'URL')) {
                     $input->url()->helperText($network==='stagenet'
-                        ?__('HTTPS, or an explicitly allowlisted internal Docker hostname. RPC base URLs omit /json_rpc.')
+                        ?($field==='DAEMON_RPC_URL'?__('HTTPS preferred; a credential-free public Stagenet daemon may be explicitly allowlisted by deployment. Omit /json_rpc.'):__('HTTPS, or an explicitly allowlisted internal Docker hostname. RPC base URLs omit /json_rpc.'))
                         :__('Authenticated HTTPS required. RPC base URLs omit /json_rpc.'));
                     if ($field==='URL'&&$network==='stagenet') {
                         $input->placeholder('http://moneropay-stagenet:5000');
@@ -172,7 +172,7 @@ final class GatewayForm
         try {
             $w=WalletRpc::inspectWallet($network);
             $status['wallet']=true; $status['wallet_height']=$w['height']; $status['address']=$w['address']; $status['matches']=$w['matches'];
-        } catch (\Throwable) { $status['errors'][]='Wallet: check URL, Docker network, port, authentication and Stagenet address.'; }
+        } catch (\Throwable) { $status['errors'][]='Wallet: check URL, Docker network, port, authentication and address network.'; }
         try {
             $d=WalletRpc::inspectDaemon($network);
             $status['daemon']=true; $status['daemon_height']=$d['height'];
