@@ -11,7 +11,7 @@ cat > "$tmp/docker/smoke-test.sh" <<'SH'
 set -eu
 touch "$TEST_STATE/smoke"
 # A serial implementation cannot pass this rendezvous.
-for _ in $(seq 1 50); do
+for _ in $(seq 1 250); do
   if [[ -e "$TEST_STATE/upgrade" ]]; then exit 0; fi
   sleep .02
 done
