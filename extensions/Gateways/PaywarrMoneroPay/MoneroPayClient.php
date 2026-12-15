@@ -15,33 +15,26 @@ final class MoneroPayClient
     public function __construct(string $url, private readonly Closure $transport, public readonly string $network='stagenet')
     {
         if (!in_array($network,['stagenet','mainnet'],true)) { throw new RuntimeException('Invalid network'); }
-        $parts = parse_url($url);
-        if (!filter_var($url,FILTER_VALIDATE_URL) || strlen($url)>512 ||
-            preg_match('/[\x00-\x20\x7f\\\\]/',$url) || ($parts['scheme']??null)!=='https' ||
-            empty($parts['host']) || isset($parts['user']) || isset($parts['pass']) ||
-            isset($parts['query']) || isset($parts['fragment'])) {
-            throw new RuntimeException('Invalid MoneroPay endpoint');
-        }
-        $this->url=rtrim($url,'/');
+        $this->url=ConfigPolicy::endpoint($url,$network,ConfigPolicy::httpHosts());
     }
 
     public static function configured(string $network='stagenet'): self
     {
-        $prefix=match($network){'stagenet'=>'PAYWARR_MONEROPAY_STAGE_','mainnet'=>'PAYWARR_MONEROPAY_LIVE_',default=>throw new RuntimeException('Invalid network')};
-        $url=getenv($prefix.'URL');
-        $user=getenv($prefix.'USER');
-        $password=getenv($prefix.'PASSWORD');
-        $other=getenv(($network==='mainnet'?'PAYWARR_MONEROPAY_STAGE_':'PAYWARR_MONEROPAY_LIVE_').'URL');
+        $values=ConfigStore::values($network);
+        $url=$values['URL']; $user=$values['USER']; $password=$values['PASSWORD'];
+        $other=ConfigStore::values($network==='mainnet'?'stagenet':'mainnet')['URL'];
         if ($url&&$other&&rtrim($url,'/')===rtrim($other,'/')) { throw new RuntimeException('Separate MoneroPay deployments required'); }
-        if (!$url || !$user || !$password || str_contains($user,':') ||
+        $base=ConfigPolicy::endpoint($url,$network,ConfigPolicy::httpHosts());
+        $localHttp=$network==='stagenet'&&str_starts_with($base,'http://');
+        if ((!$localHttp&&(!$user||!$password))||(($user==='')!==($password===''))||str_contains($user,':')||
             preg_match('/[\x00-\x1f\x7f]/',$user.$password)) {
             throw new RuntimeException('Private authenticated MoneroPay endpoint required');
         }
-        $base=rtrim($url,'/');
         return new self($base,static function(string $method,string $path,array $data)use($base,$user,$password): array {
             try {
-                $request=Http::withBasicAuth($user,$password)->asJson()->acceptJson()
+                $request=Http::asJson()->acceptJson()
                     ->connectTimeout(5)->timeout(15)->withOptions(['allow_redirects'=>false]);
+                if ($user!=='') { $request=$request->withBasicAuth($user,$password); }
                 $response=$method==='POST'?$request->post($base.$path,$data):$request->get($base.$path);
                 if (!$response->successful() || !is_array($response->json())) {
                     throw new RuntimeException('Invalid provider response');
