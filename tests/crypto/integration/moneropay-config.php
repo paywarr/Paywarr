@@ -47,6 +47,7 @@ Http::fake([
         return Http::response(['status'=>200,'services'=>['walletrpc'=>true,'postgresql'=>true]]);
     },
     'https://config-daemon.example/json_rpc'=>static function($request) {
+        checkCrypto(!$request->hasHeader('Authorization'),'wallet credentials leaked to public daemon');
         checkCrypto($request['method']==='get_info','unexpected daemon diagnostic');
         return Http::response(['jsonrpc'=>'2.0','id'=>$request['id'],'result'=>['height'=>501,'target_height'=>501,'nettype'=>'stagenet',
             'synchronized'=>true,'offline'=>false,'status'=>'OK','untrusted'=>false]]);
