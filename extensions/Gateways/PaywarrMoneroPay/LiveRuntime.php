@@ -23,9 +23,23 @@ final class LiveRuntime
         return $rows->first();
     }
 
-    public static function enabled(Gateway $gateway): bool
+    public static function enabled(Gateway $gateway,string $network='mainnet'): bool
     {
-        return $gateway->enabled && LivePolicy::enabled(ExtensionHelper::settingsToArray($gateway->settings),LivePolicy::deploymentEnabled());
+        return self::network($gateway)===$network;
+    }
+
+    public static function network(Gateway $gateway): ?string
+    {
+        return $gateway->enabled ? LivePolicy::network(ExtensionHelper::settingsToArray($gateway->settings)) : null;
+    }
+
+    /** Sandbox uses a deliberately fictional, fixed rate; never a mainnet quote. */
+    public static function networkQuote(string $network,string $currency,string $price): array
+    {
+        if ($network==='mainnet') { return MarketRates::quote($currency,$price); }
+        if ($network!=='stagenet') { throw new RuntimeException('Invalid payment network'); }
+        $now=now()->timestamp;
+        return FiatQuote::fromFeed($currency,$price,['monero'=>['dkk'=>1000,'eur'=>1000,'usd'=>1000,'last_updated_at'=>$now]],$now);
     }
 
     public static function find(int $invoice): ?array
@@ -37,9 +51,9 @@ final class LiveRuntime
     private static function assertContext(MoneroPayClient $client,WalletRpc $wallet): Gateway
     {
         $gateway=self::record();
-        if (!self::enabled($gateway)||$client->network!=='mainnet'||$wallet->network!=='mainnet'||
+        if (!self::enabled($gateway,$client->network)||$wallet->network!==$client->network||
             !preg_match('/\A[a-f0-9]{64}\z/',$wallet->identity)) {
-            throw new RuntimeException('Verified mainnet checkout disabled');
+            throw new RuntimeException('Verified checkout disabled or network mismatch');
         }
         return $gateway;
     }
@@ -53,7 +67,7 @@ final class LiveRuntime
 
     private static function original(array $row,Gateway $gateway,MoneroPayClient $client,WalletRpc $wallet): bool
     {
-        return (int)$row['gateway_id']===(int)$gateway->id && $row['endpoint']===$client->url &&
+        return $row['network']===$client->network && (int)$row['gateway_id']===(int)$gateway->id && $row['endpoint']===$client->url &&
             hash_equals($row['wallet_identity'],$wallet->identity);
     }
 
@@ -77,21 +91,21 @@ final class LiveRuntime
         }
         if ($invoice->status!==Invoice::STATUS_PENDING) { throw new RuntimeException('Invoice unavailable'); }
         $fiat=self::quote($invoice);
-        $quote=MarketRates::quote($fiat['currency'],$fiat['price']);
+        $quote=self::networkQuote($client->network,$fiat['currency'],$fiat['price']);
         if (!$client->healthy()) { throw new RuntimeException('MoneroPay unavailable'); }
         $height=$wallet->height();
-        $order='pw-xmr-live-'.bin2hex(random_bytes(16));
+        $order='pw-xmr-'.($client->network==='stagenet'?'stage':'live').'-'.bin2hex(random_bytes(16));
         DB::transaction(static function()use($invoiceId,$actor,$gateway,$client,$wallet,$quote,$height,$order,$fiat) {
             $fresh=Invoice::query()->whereKey($invoiceId)->where('user_id',$actor)->lockForUpdate()->firstOrFail();
             if ($fresh->status!==Invoice::STATUS_PENDING||self::quote($fresh)!==$fiat||$quote['expires_at']<=now()->timestamp||
-                !self::enabled(self::record())) { throw new RuntimeException('Invoice or gateway changed'); }
+                !self::enabled(self::record(),$client->network)) { throw new RuntimeException('Invoice or gateway changed'); }
             foreach (['paywarr_crypto_attempts','paywarr_btcpay_attempts'] as $legacy) {
                 if (Schema::hasTable($legacy)&&DB::table($legacy)->where('invoice_id',$invoiceId)->exists()) {
                     throw new RuntimeException('Previous crypto attempt requires reconciliation');
                 }
             }
             DB::table(self::TABLE)->insert([
-                'invoice_id'=>$invoiceId,'gateway_id'=>$gateway->id,'order_id'=>$order,
+                'invoice_id'=>$invoiceId,'gateway_id'=>$gateway->id,'order_id'=>$order,'network'=>$client->network,
                 'endpoint'=>$client->url,'wallet_identity'=>$wallet->identity,'created_height'=>$height,
                 'currency'=>$quote['currency'],'fiat_price'=>$quote['fiat_price'],'fiat_rate'=>$quote['rate'],
                 'rate_at'=>$quote['rate_at'],'atomic_amount'=>$quote['atomic_amount'],'expires_at'=>$quote['expires_at'],
@@ -130,6 +144,7 @@ final class LiveRuntime
         $gateway=self::assertContext($client,$wallet);
         $row=self::find($invoiceId);
         if (!$row||!in_array($row['state'],['pending','confirming','expired','wallet_pending'],true)) { return; }
+        if ($row['network']!==$client->network) { throw new RuntimeException('Original payment network differs'); }
         $seen=$row['first_seen_at']===null?null:(int)$row['first_seen_at']; $hash=$row['observed_tx_hash'];
         if (!self::original($row,$gateway,$client,$wallet)||!$row['address']) {
             self::update($row,'review','configuration_changed',$seen,$hash); return;
@@ -174,12 +189,12 @@ final class LiveRuntime
         DB::transaction(static function()use($row,$gateway,$seen,$tx,$ref) {
             $invoice=Invoice::query()->whereKey($row['invoice_id'])->lockForUpdate()->firstOrFail();
             $freshGateway=self::record();
-            if (!self::enabled($freshGateway)||(int)$freshGateway->id!==(int)$gateway->id||!self::unchanged($invoice,$row)) {
+            if (!self::enabled($freshGateway,$row['network'])||(int)$freshGateway->id!==(int)$gateway->id||!self::unchanged($invoice,$row)) {
                 throw new RuntimeException('Invoice or gateway changed; manual accounting required');
             }
             if (!self::update($row,'crediting',null,$seen,$tx)) { throw new RuntimeException('Attempt changed'); }
             DB::table('paywarr_crypto_credit_claims')->insert([
-                'reference'=>$ref,'provider'=>'moneropay','order_id'=>$row['order_id'],'created_at'=>now(),
+                'reference'=>$ref,'provider'=>$row['network']==='stagenet'?'monero_sandbox':'moneropay','order_id'=>$row['order_id'],'created_at'=>now(),
             ]);
             $transaction='paywarr-moneropay-'.$row['order_id'];
             if (InvoiceTransaction::query()->where('transaction_id',$transaction)->exists()) {
@@ -196,12 +211,14 @@ final class LiveRuntime
 
     public static function sweep(): void
     {
-        if (!Schema::hasTable(self::TABLE)||!LivePolicy::deploymentEnabled()) { return; }
-        $client=MoneroPayClient::configured('mainnet'); $wallet=WalletRpc::configured('mainnet');
+        if (!Schema::hasTable(self::TABLE)||(!LivePolicy::deploymentEnabled()&&!LivePolicy::sandboxDeploymentEnabled())) { return; }
+        $network=self::network(self::record());
+        if ($network===null) { return; }
+        $client=MoneroPayClient::configured($network); $wallet=WalletRpc::configured($network);
         self::assertContext($client,$wallet);
-        DB::table(self::TABLE)->where('state','creating')->where('updated_at','<=',now()->subMinutes(10))
+        DB::table(self::TABLE)->where('network',$network)->where('state','creating')->where('updated_at','<=',now()->subMinutes(10))
             ->update(['state'=>'review','reason'=>'creation_interrupted','updated_at'=>now()]);
-        $rows=DB::table(self::TABLE)->whereIn('state',['pending','confirming','wallet_pending','expired'])
+        $rows=DB::table(self::TABLE)->where('network',$network)->whereIn('state',['pending','confirming','wallet_pending','expired'])
             ->where(fn($q)=>$q->whereNull('last_checked_at')->orWhere('last_checked_at','<=',now()->subMinutes(5)))
             ->orderByRaw('CASE WHEN last_checked_at IS NULL THEN 0 ELSE 1 END')->orderBy('last_checked_at')->limit(10)->get();
         foreach ($rows as $row) {

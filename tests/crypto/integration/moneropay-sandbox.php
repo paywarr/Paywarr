@@ -1,0 +1,110 @@
+<?php
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Paymenter\Extensions\Gateways\PaywarrMoneroPay\LiveRuntime;
+use Paymenter\Extensions\Gateways\PaywarrMoneroPay\LivePolicy;
+use Paymenter\Extensions\Gateways\PaywarrMoneroPay\MoneroPayClient;
+use Paymenter\Extensions\Gateways\PaywarrMoneroPay\WalletRpc;
+
+Auth::login($user);
+$sandboxInvoice=$makeInvoice();
+// Attach a genuine pending native service, with no external provider credentials.
+$sbServer=\App\Models\Server::create(['name'=>'Sandbox fixture (no provider)','extension'=>'Wizarr','type'=>'server','enabled'=>false]);
+$sbCategory=\App\Models\Category::create(['name'=>'Sandbox fixture','slug'=>'monero-sandbox-fixture']);
+$sbProduct=\App\Models\Product::create(['name'=>'Sandbox monthly','slug'=>'monero-sandbox-monthly','category_id'=>$sbCategory->id,'server_id'=>$sbServer->id]);
+$sbPlan=$sbProduct->plans()->create(['name'=>'Monthly','type'=>'recurring','billing_period'=>1,'billing_unit'=>'month']);
+$sbService=\App\Models\Service::create(['user_id'=>$user->id,'product_id'=>$sbProduct->id,'plan_id'=>$sbPlan->id,'status'=>'pending','price'=>99,'quantity'=>1,'currency_code'=>'USD']);
+$sandboxInvoice->items()->firstOrFail()->update(['reference_type'=>\App\Models\Service::class,'reference_id'=>$sbService->id]);
+$sbOriginalQueue=\Illuminate\Support\Facades\Queue::getFacadeRoot();
+\Illuminate\Support\Facades\Queue::fake([\App\Jobs\Server\CreateJob::class]);
+$liveGateway->settings()->where('key','checkout_mode')->update(['value'=>'sandbox']);
+$stagePrimary='5'.str_repeat('B',94);
+$stageReceive='7'.str_repeat('B',94);
+$stageHash=hash('sha256','moneropay-sandbox-test');
+$sbHeight=101; $sbAmount=0; $sbOrder=''; $sbCreates=0; $sbPaid=false; $sbWalletAmount=0;
+$sbTime='2026-12-15T00:00:00Z';
+$sbTransport=static function($method,$path,$data)use(
+    $stageReceive,$sbTime,$stageHash,&$sbCreates,&$sbAmount,&$sbOrder,&$sbPaid
+){
+    if ($path==='/health') return ['status'=>200,'services'=>['walletrpc'=>true,'postgresql'=>true]];
+    if ($method==='POST'&&$path==='/receive') {
+        $sbCreates++; $sbOrder=$data['description']; $sbAmount=$data['amount'];
+        return ['address'=>$stageReceive,'amount'=>$sbAmount,'description'=>$sbOrder,'created_at'=>$sbTime];
+    }
+    checkCrypto($method==='GET'&&$path==='/receive/'.$stageReceive,'unexpected sandbox endpoint');
+    return ['description'=>$sbOrder,'created_at'=>$sbTime,'complete'=>$sbPaid,
+        'amount'=>['expected'=>$sbAmount,'covered'=>['total'=>$sbPaid?$sbAmount:0,'unlocked'=>$sbPaid?$sbAmount:0]],
+        'transactions'=>$sbPaid?[['amount'=>$sbAmount,'confirmations'=>10,'locked'=>false,'double_spend_seen'=>false,'tx_hash'=>$stageHash]]:[]];
+};
+$sbClient=new MoneroPayClient('https://sandbox.example',$sbTransport,'stagenet');
+$sbWalletTransport=static function($method,$params)use($stageReceive,$stagePrimary,$stageHash,&$sbHeight,&$sbWalletAmount){
+    return match ($method) {
+        'get_height'=>['height'=>$sbHeight],
+        'validate_address'=>['valid'=>true,'integrated'=>false,'subaddress'=>true,'nettype'=>'stagenet'],
+        'get_address_index'=>['index'=>['major'=>0,'minor'=>1]],
+        'get_address'=>['address'=>$stagePrimary,'addresses'=>[['address'=>$stageReceive,'address_index'=>1,'used'=>false]]],
+        'get_transfers'=>['in'=>[['address'=>$stageReceive,'amount'=>$sbWalletAmount,'amounts'=>[$sbWalletAmount],'confirmations'=>10,
+            'locked'=>false,'double_spend_seen'=>false,'txid'=>$stageHash,'type'=>'in','height'=>101,'unlock_time'=>0,
+            'subaddr_index'=>['major'=>0,'minor'=>1]]]],
+        default=>throw new RuntimeException('Unexpected sandbox wallet method'),
+    };
+};
+$sbDaemonTransport=static function()use(&$sbHeight):array{
+    return ['height'=>$sbHeight,'target_height'=>$sbHeight,'nettype'=>'stagenet','synchronized'=>true,
+        'offline'=>false,'status'=>'OK','untrusted'=>false];
+};
+$sbWallet=new WalletRpc('stagenet',$stagePrimary,$sbWalletTransport,$sbDaemonTransport,str_repeat('b',64));
+
+putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
+putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=0');
+rejectsCrypto(fn()=>LiveRuntime::begin((int)$sandboxInvoice->id,(int)$user->id,$sbClient,$sbWallet),'sandbox deployment gate ignored');
+putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=1');
+rejectsCrypto(fn()=>LiveRuntime::begin((int)$sandboxInvoice->id,(int)$other->id,$sbClient,$sbWallet),'cross-account sandbox accepted');
+rejectsCrypto(fn()=>LiveRuntime::begin((int)$sandboxInvoice->id,(int)$user->id,$mainClient,$mainWallet),'mainnet client accepted in sandbox');
+// Use Paymenter's real gateway discovery and native pay dispatcher. Only the external HTTP services are faked.
+$sbEnv=[
+    'URL'=>'https://sandbox.example','USER'=>'fixture','PASSWORD'=>'fixture',
+    'WALLET_RPC_URL'=>'https://sandbox-wallet.example','RPC_USER'=>'fixture','RPC_PASSWORD'=>'fixture',
+    'WALLET_AUTH'=>'basic','WALLET_PRIMARY'=>$stagePrimary,'DAEMON_RPC_URL'=>'https://sandbox-daemon.example','DAEMON_AUTH'=>'none',
+];
+foreach ($sbEnv as $key=>$value) { putenv('PAYWARR_MONEROPAY_STAGE_'.$key.'='.$value); }
+\Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory());
+\Illuminate\Support\Facades\Http::preventStrayRequests();
+\Illuminate\Support\Facades\Http::fake([
+    'https://sandbox.example/*'=>static fn($r)=>\Illuminate\Support\Facades\Http::response($sbTransport($r->method(),parse_url($r->url(),PHP_URL_PATH),$r->data())),
+    'https://sandbox-wallet.example/json_rpc'=>static fn($r)=>\Illuminate\Support\Facades\Http::response(['jsonrpc'=>'2.0','id'=>$r['id'],'result'=>$sbWalletTransport($r['method'],$r['params']??[])]),
+    'https://sandbox-daemon.example/json_rpc'=>static fn($r)=>\Illuminate\Support\Facades\Http::response(['jsonrpc'=>'2.0','id'=>$r['id'],'result'=>$sbDaemonTransport()]),
+]);
+$available=\App\Helpers\ExtensionHelper::getCheckoutGateways(99,'USD','invoice',$sandboxInvoice->items);
+checkCrypto(in_array($liveGateway->id,array_column($available,'id')),'sandbox missing from native payment options');
+$sbRedirect=\App\Helpers\ExtensionHelper::pay($liveGateway->fresh(),$sandboxInvoice->fresh());
+checkCrypto($sbRedirect===route('extensions.paywarr-moneropay.checkout',['invoiceId'=>$sandboxInvoice->id]),'sandbox did not redirect from native invoice checkout');
+$sbId=LiveRuntime::find((int)$sandboxInvoice->id)['order_id'];
+$sbClient=MoneroPayClient::configured('stagenet');
+$sbWallet=WalletRpc::configured('stagenet');
+checkCrypto($sbAmount===99000000000&&$sbCreates===1,'wrong fixed sandbox quote');
+checkCrypto(LiveRuntime::begin((int)$sandboxInvoice->id,(int)$user->id,$sbClient,$sbWallet)===$sbId&&$sbCreates===1,'duplicate sandbox provider request');
+checkCrypto(LiveRuntime::find((int)$sandboxInvoice->id)['network']==='stagenet','sandbox network not pinned');
+$sbPaid=true; $sbHeight=111; $sbWalletAmount=$sbAmount-1;
+LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
+checkCrypto($sandboxInvoice->fresh()->status==='pending'&&$sbService->fresh()->status==='pending','unverified sandbox credited or activated service');
+$sbWalletAmount=$sbAmount;
+putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=1');
+rejectsCrypto(fn()=>LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet),'simultaneous live and sandbox activation allowed');
+putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
+LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
+checkCrypto($sandboxInvoice->fresh()->status==='paid'&&$sandboxInvoice->transactions()->count()===1,'verified sandbox did not credit native invoice');
+checkCrypto($sbService->fresh()->status==='active'&&$sbService->fresh()->expires_at!==null,'native paid event did not activate service');
+checkCrypto(\Illuminate\Support\Facades\Queue::pushed(\App\Jobs\Server\CreateJob::class,fn($job)=>(int)$job->service->id===(int)$sbService->id)->count()===1,'native provisioning job not dispatched');
+checkCrypto(str_contains($sandboxInvoice->transactions()->firstOrFail()->transaction_id,'pw-xmr-stage-'),'sandbox credit not identifiable');
+LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
+checkCrypto($sandboxInvoice->transactions()->count()===1,'sandbox double credit');
+checkCrypto(\Illuminate\Support\Facades\Queue::pushed(\App\Jobs\Server\CreateJob::class,fn($job)=>(int)$job->service->id===(int)$sbService->id)->count()===1,'sandbox provisioning duplicated');
+\Illuminate\Support\Facades\Queue::swap($sbOriginalQueue);
+foreach (array_keys($sbEnv) as $key) { putenv('PAYWARR_MONEROPAY_STAGE_'.$key); }
+putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=0');
+\Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory());
+$liveGateway->settings()->where('key','checkout_mode')->update(['value'=>'verified_auto']);
+echo "MONEROPAY-SANDBOX-INTEGRATION-OK\n";

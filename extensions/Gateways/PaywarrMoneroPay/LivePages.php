@@ -16,16 +16,18 @@ final class LivePages
         $invoice=Invoice::query()->whereKey($invoiceId)->where('user_id',Auth::id())->firstOrFail();
         $row=LiveRuntime::find($invoiceId);
         abort_if($row===null,404);
+        $network=$row['network'];
+        abort_unless(in_array($network,['mainnet','stagenet'],true),404);
         $remaining=max(0,(int)$row['expires_at']-now()->timestamp);
         $available=false;
         try {
             $gateway=LiveRuntime::record();
-            $client=MoneroPayClient::configured('mainnet');
-            $wallet=WalletRpc::configured('mainnet');
+            $client=MoneroPayClient::configured($network);
+            $wallet=WalletRpc::configured($network);
             $available=$remaining>0&&$row['state']==='pending'&&$row['reason']===null&&
                 $invoice->status===Invoice::STATUS_PENDING&&
                 InvoiceQuote::quote($invoice->currency_code,$invoice->remaining)===['currency'=>$row['currency'],'price'=>$row['fiat_price']]&&
-                LiveRuntime::enabled($gateway)&&(int)$row['gateway_id']===(int)$gateway->id&&
+                LiveRuntime::enabled($gateway,$network)&&(int)$row['gateway_id']===(int)$gateway->id&&
                 $client->url===$row['endpoint']&&hash_equals($row['wallet_identity'],$wallet->identity)&&$client->address($row['address']);
         } catch (\Throwable) {}
         $label=match($row['state']){
@@ -40,11 +42,11 @@ final class LivePages
     public function index(int $invoiceId)
     {
         [$invoice,$row,$remaining,$available,$label]=$this->attempt($invoiceId);
-        $qr=$available?PaymentUri::qr($row['address'],(int)$row['atomic_amount'],'mainnet'):null;
+        $qr=$available?PaymentUri::qr($row['address'],(int)$row['atomic_amount'],$row['network']):null;
         return response()->view('layouts.app',[
             'slot'=>new HtmlString(view('paywarr-moneropay::live',[
                 'invoice'=>$invoice,'row'=>$row,'remaining'=>$remaining,'paymentAvailable'=>$available,'label'=>$label,'qr'=>$qr,
-            ])->render()),'title'=>__('Monero payment'),
+            ])->render()),'title'=>$row['network']==='stagenet'?__('Monero sandbox payment'):__('Monero payment'),
         ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
 

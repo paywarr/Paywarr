@@ -1,6 +1,6 @@
-# MoneroPay RPC configuration (0.5.1)
+# MoneroPay RPC configuration (0.6.0)
 
-Stagenet test payments never credit customer invoices. Keep mainnet checkout disabled until end-to-end verification is complete.
+Diagnostic Stagenet payments never credit customer invoices. The separate opt-in sandbox checkout below deliberately credits native invoices and activates services on a disposable test installation. Keep mainnet checkout disabled until end-to-end verification is complete.
 
 - API URL: the MoneroPay receive service, e.g. http://moneropay-stagenet:5000. Leave API credentials empty if the isolated internal service does not use authentication.
 - Wallet RPC URL: the actual listener, e.g. http://monero-wallet-rpc-stagenet:28081. Select HTTP Digest for native monero-wallet-rpc. Enter the wallet RPC user and password, not a seed, spend key or wallet file password.
@@ -12,3 +12,9 @@ Stagenet test payments never credit customer invoices. Keep mainnet checkout dis
 - Existing RPC_USER and RPC_PASSWORD are interpreted as wallet-only. Existing mainnet configurations must supply separate daemon credentials. Blank secret inputs preserve saved secrets. Clear saved switches explicitly clear the selected encrypted setting, overriding environment fallback; leave the paired username empty when disabling authentication.
 
 No mainnet activation or wallet spending functionality is introduced.
+
+## Full checkout sandbox
+
+Only use an isolated test installation without real customers or production accounting data. Set PAYWARR_MONEROPAY_SANDBOX_ENABLED=1 and leave PAYWARR_MONEROPAY_LIVE_ENABLED unset or 0. Both enabled at once disables both payment modes. In Admin → Extensions → Gateways → MoneroPay, select **Sandbox — Stagenet test checkout**, use a clear gateway name such as MoneroPay (XMR — Sandbox), and save the gateway. Save & test connection saves RPC settings only, not the checkout mode. Existing Stagenet RPC configuration is reused.
+
+Select a product, add it to the cart, check out, and select MoneroPay in the native invoice payment dialog. A clearly labeled Stagenet payment page displays the exact test amount, subaddress and QR. Sandbox uses a fictional fixed rate of 1,000 DKK/EUR/USD per test XMR, without CoinGecko. For example, 99 DKK requires 0.099 sXMR. Actual Stagenet blockchain receipt and independent wallet verification, including at least ten confirmations and unlocked funds, are still required. The normal invoice paid event activates services and dispatches provisioning jobs; the scheduled verification runs every five minutes. Sandbox records persist their network and identifiable transaction references. Never reuse a sandbox-paid database, credits, or provisioned accounts as production data; start production with clean data. Disable sandbox when testing is finished.
