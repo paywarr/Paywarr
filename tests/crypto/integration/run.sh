@@ -36,6 +36,12 @@ for _ in $(seq 1 90); do
   sleep 2
 done
 docker exec "$NAME" paywarr-healthcheck >/dev/null
+# Verify the patch against the actual Paymenter source in this disposable image.
+docker cp "$ROOT/tools/paymenter-monero-form.php" "$NAME:/tmp/paymenter-monero-form.php"
+docker exec "$NAME" php /tmp/paymenter-monero-form.php /app
+docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource.php
+docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource/Pages/CreateGateway.php
+docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource/Pages/EditGateway.php
 # This test deliberately checks sequential credit/replay, not concurrent workers.
 docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
 artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' artisan "$@"; }
