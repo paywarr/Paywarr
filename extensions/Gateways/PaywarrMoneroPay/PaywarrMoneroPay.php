@@ -56,7 +56,7 @@ final class PaywarrMoneroPay extends Gateway
         require __DIR__.'/routes.php';
         Event::listen('navigation.dashboard',static fn()=>[
             'name'=>__('MoneroPay Stagenet'),'route'=>'extensions.paywarr-moneropay.stage',
-            'icon'=>'ri-wallet-3-line','priority'=>28,'condition'=>MoneroAccess::canConfigure(Auth::user()),
+            'icon'=>'ri-wallet-3','priority'=>28,'condition'=>MoneroAccess::canConfigure(Auth::user()),
         ]);
         if (!app()->runningInConsole()) { return; }
         Artisan::command('paywarr:monero-stage-sweep',function(){
