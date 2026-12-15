@@ -13,13 +13,14 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
 
-#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.2.0',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
+#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.3.0',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
 final class PaywarrMoneroPay extends Gateway
 {
     public function getConfig($values=[])
     {
         return [['name'=>'checkout_mode','label'=>'Live checkout','type'=>'select','required'=>true,
-            'default'=>'disabled','options'=>['disabled'=>'Disabled — Stagenet only','verified_auto'=>'Verified automatic settlement (experimental)']]];
+            'default'=>'disabled','options'=>['disabled'=>'Disabled — Stagenet only','verified_auto'=>'Verified automatic settlement (experimental)']],
+            ['name'=>'monero_config_link','type'=>'placeholder','label'=>new \Illuminate\Support\HtmlString('<a class="underline" href="'.e(url('/moneropay/config')).'">'.e(__('Open MoneroPay configuration')).'</a>'),'description'=>__('Save the gateway first, then configure API, wallet RPC, daemon and test the connection on the dedicated page.')]];
     }
     public function supportsBillingAgreements(): bool { return false; }
     public function canUseGateway($total,$currency,$type,$items=[]): bool
@@ -36,7 +37,7 @@ final class PaywarrMoneroPay extends Gateway
     }
     public function testConfig()
     {
-        try { return MoneroPayClient::configured()->healthy(); } catch (\Throwable) { return false; }
+        try { return MoneroPayClient::configured()->healthy() && WalletRpc::configured()->status()['wallet_matches']; } catch (\Throwable) { return false; }
     }
     public function pay(Invoice $invoice,$total)
     {
@@ -57,6 +58,10 @@ final class PaywarrMoneroPay extends Gateway
         Event::listen('navigation.dashboard',static fn()=>[
             'name'=>__('MoneroPay Stagenet'),'route'=>'extensions.paywarr-moneropay.stage',
             'icon'=>'ri-wallet-3-line','priority'=>28,'condition'=>MoneroAccess::canConfigure(Auth::user()),
+        ]);
+        Event::listen('navigation.dashboard',static fn()=>[
+            'name'=>__('MoneroPay configuration'),'route'=>'extensions.paywarr-moneropay.config',
+            'icon'=>'ri-settings-3-line','priority'=>27,'condition'=>MoneroAccess::canConfigure(Auth::user()),
         ]);
         if (!app()->runningInConsole()) { return; }
         Artisan::command('paywarr:monero-stage-sweep',function(){

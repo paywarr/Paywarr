@@ -2,6 +2,7 @@
     <header class="space-y-2">
         <h1 class="text-xl font-semibold">{{ __('MoneroPay Stagenet') }}</h1>
         <p>{{ __('Test network only. Do not send real XMR. Test payments never activate services or credit invoices.') }}</p>
+        <a class="underline" href="{{ route('extensions.paywarr-moneropay.config') }}">{{ __('MoneroPay configuration') }}</a>
     </header>
     @if(session('monero_stage_message'))
         <p role="status" class="rounded-lg border border-neutral p-3">{{ session('monero_stage_message') }}</p>
@@ -33,7 +34,7 @@
             @endif
         </div>
     @else
-        <p class="rounded-lg border border-neutral p-3">{{ __('Configure the private Stagenet API endpoint in the deployment environment first.') }}</p>
+        <p class="rounded-lg border border-neutral p-3">{{ __('Configure the Stagenet API and wallet RPC using MoneroPay configuration first.') }}</p>
     @endif
     @if($selected)
         @php($expired = strtotime((string)$selected['expires_at']) <= now()->timestamp)

@@ -7,7 +7,7 @@ Decision: MoneroPay is the sole target cryptocurrency gateway for Paywarr. XMR o
 - Block new customer checkout through Bitcart and BTCPay even with previously enabled settings; remove the BTCPay staff test checkout endpoint and UI.
 - Keep existing gateway identifiers, migrations, stored attempts and historical reconciliation code so existing records and unsettled payments can be handled safely. This is not a database purge.
 - Preserve legacy reconciliation while moving to a dedicated XMR integration. A provider response alone cannot authorize live credit.
-- Legacy checkout remains blocked; reconcile/export any historical attempts before removing compatibility files.
+- Legacy checkout remains blocked. The new gateway selector excludes PaywarrCrypto and PaywarrBTCPay while retaining the current extension on existing legacy records for reconciliation. Reconcile/export any historical attempts before removing compatibility files.
 
 ## Phase 2–3 — isolated native Stagenet checkout
 
@@ -23,7 +23,11 @@ Implemented in this branch, pending CI and external verification:
 
 Run MoneroPay against a dedicated Stagenet wallet and daemon, with a separate database. Use a private HTTPS reverse proxy with HTTP Basic authentication and permit only GET /health, POST /receive and GET /receive/{address}. Do not expose transfer or delete endpoints or grant Paywarr wallet spending access.
 
-Configure the Paywarr deployment (for example via Unraid container environment variables):
+Install the MoneroPay gateway with live checkout disabled. Open **MoneroPay configuration** from the gateway form or staff dashboard, select Stagenet, enter the API and independent wallet/daemon endpoints, and save. Use Test saved connection for provider health, wallet identity and synchronized height. Passwords and the optional market key are stored in an encrypted payload using APP_KEY and never returned to the browser. Existing environment variables are fallback values; keep APP_KEY and database backups together.
+
+For an isolated Docker Stagenet network only, an explicit deployment allowlist such as PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS=moneropay-stagenet permits http://moneropay-stagenet:5000. No API credentials are required for an allowlisted HTTP endpoint if the service has no authentication; never expose this network publicly. Restrict wallet/daemon RPC methods on the server. Mainnet always requires authenticated HTTPS.
+
+Alternatively configure the Paywarr deployment (for example via Unraid container environment variables):
 
 | Variable | Purpose |
 | --- | --- |

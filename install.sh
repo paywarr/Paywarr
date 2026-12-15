@@ -114,6 +114,7 @@ sh "$SOURCE_ROOT/tools/paymenter-config-options.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-customer-theme.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-auth-security.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-open-plans.sh" "$PAYMENTER"
+sh "$SOURCE_ROOT/tools/paymenter-gateway-options.sh" "$PAYMENTER"
 
 if [ -f "$PAYMENTER/artisan" ] && command -v php >/dev/null 2>&1; then
   # As the user that owns storage/ (usually www-data): run as root, artisan can

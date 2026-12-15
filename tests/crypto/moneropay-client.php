@@ -7,6 +7,7 @@ use Paymenter\Extensions\Gateways\PaywarrMoneroPay\StageStatus;
 use Paymenter\Extensions\Gateways\PaywarrMoneroPay\PaymentUri;
 
 require __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/AtomicAmount.php';
+require_once __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/ConfigPolicy.php';
 require __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/MoneroPayClient.php';
 require __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/StageStatus.php';
 require __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/PaymentUri.php';
