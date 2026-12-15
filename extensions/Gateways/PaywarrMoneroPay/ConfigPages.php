@@ -26,7 +26,7 @@ final class ConfigPages
     {
         $this->authorize();
         $network=$this->network($request);
-        $values=ConfigStore::values($network);
+        try { $values=ConfigStore::values($network); } catch (\Throwable) { abort(503,__('MoneroPay configuration unavailable. Check APP_KEY and database.')); }
         $secretSet=[];
         foreach (ConfigPolicy::SECRETS as $key) {
             $secretSet[$key]=($values[$key]??'')!=='';
