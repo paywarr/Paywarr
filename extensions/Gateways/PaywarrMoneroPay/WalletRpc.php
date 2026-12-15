@@ -44,6 +44,15 @@ final class WalletRpc
             throw new RuntimeException('Private RPC credentials and pinned primary address required');
         }
         if ($wallet===$daemon) { throw new RuntimeException('Separate wallet and daemon RPC endpoints required'); }
+        $other=$network==='mainnet'?'PAYWARR_MONEROPAY_STAGE_':'PAYWARR_MONEROPAY_LIVE_';
+        foreach ([$wallet,$daemon] as $url) {
+            foreach (['WALLET_RPC_URL','DAEMON_RPC_URL'] as $name) {
+                $configured=getenv($other.$name);
+                if (is_string($configured)&&rtrim($configured,'/')===$url) {
+                    throw new RuntimeException('Separate mainnet and Stagenet RPC endpoints required');
+                }
+            }
+        }
         $call=static function(string $url,string $method,array $params)use($user,$password):array {
             try {
                 $id=bin2hex(random_bytes(12));
@@ -78,7 +87,7 @@ final class WalletRpc
         return $h-1;
     }
 
-    private function index(string $address): array
+    private function index(string $address,bool $unused=false): array
     {
         $v=($this->wallet)('validate_address',['address'=>$address,'any_net_type'=>false,'allow_openalias'=>false]);
         if (($v['valid']??null)!==true||($v['integrated']??null)!==false||
@@ -92,7 +101,8 @@ final class WalletRpc
         $r=($this->wallet)('get_address',['account_index'=>0,'address_index'=>[$i['minor']]]);
         if (($r['address']??null)!==$this->primary||!is_array($r['addresses']??null)||
             count($r['addresses'])!==1||($r['addresses'][0]['address']??null)!==$address||
-            ($r['addresses'][0]['address_index']??null)!==$i['minor']) {
+            ($r['addresses'][0]['address_index']??null)!==$i['minor']||
+            ($unused&&($r['addresses'][0]['used']??null)!==false)) {
             throw new RuntimeException('Receiving wallet identity mismatch');
         }
         return ['account_index'=>0,'address_index'=>$i['minor']];
@@ -101,7 +111,7 @@ final class WalletRpc
     public function pin(string $address,int $createdHeight): array
     {
         if ($createdHeight<1||$this->height()<$createdHeight) { throw new RuntimeException('Invalid chain checkpoint'); }
-        return ['address'=>$address,'created_height'=>$createdHeight]+$this->index($address);
+        return ['address'=>$address,'created_height'=>$createdHeight]+$this->index($address,true);
     }
 
     public function verify(array $pin,array $receipt): bool
