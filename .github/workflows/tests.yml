@@ -46,6 +46,9 @@ jobs:
       - name: SQLite daily cron writer isolation
         run: bash tests/seasons/cron-isolation-test.sh
 
+      - name: Native MoneroPay gateway form
+        run: bash tests/monero-native-form-test.sh
+
       - name: Retired crypto gateway selector
         run: bash tests/gateway-selector-test.sh
 

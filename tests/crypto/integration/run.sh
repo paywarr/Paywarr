@@ -36,13 +36,19 @@ for _ in $(seq 1 90); do
   sleep 2
 done
 docker exec "$NAME" paywarr-healthcheck >/dev/null
+# Verify the patch against the actual Paymenter source in this disposable image.
+docker cp "$ROOT/tools/paymenter-monero-form.php" "$NAME:/tmp/paymenter-monero-form.php"
+docker exec "$NAME" php /tmp/paymenter-monero-form.php /app
+docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource.php
+docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource/Pages/CreateGateway.php
+docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource/Pages/EditGateway.php
 # This test deliberately checks sequential credit/replay, not concurrent workers.
 docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
 artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' artisan "$@"; }
 artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force
 artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force
 artisan migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force
-out="$(artisan tinker --execute='require "/it/checkout.php"; require "/it/moneropay.php"; require "/it/moneropay-live.php"; require "/it/moneropay-config.php";' 2>&1)"
+out="$(artisan tinker --execute='require "/it/checkout.php"; require "/it/moneropay.php"; require "/it/moneropay-live.php"; require "/it/moneropay-config.php"; require "/it/moneropay-native-form.php";' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'CRYPTO-INTEGRATION-OK' <<<"$out"
 grep -qx 'BTCPAY-INTEGRATION-OK' <<<"$out"
@@ -52,3 +58,5 @@ grep -qx 'MONEROPAY-STAGENET-INTEGRATION-OK' <<<"$out"
 grep -qx 'MONEROPAY-NATIVE-CREDIT-INTEGRATION-OK' <<<"$out"
 
 grep -qx 'MONEROPAY-CONFIG-INTEGRATION-OK' <<<"$out"
+
+grep -qx 'MONEROPAY-NATIVE-FORM-INTEGRATION-OK' <<<"$out"
