@@ -85,6 +85,11 @@ checkCrypto(DB::table('paywarr_crypto_credit_claims')->where('reference',hash('s
 $legacyBefore=DB::table('paywarr_crypto_attempts')->count()+DB::table('paywarr_btcpay_attempts')->count();
 $legacyReport=\Paymenter\Extensions\Gateways\PaywarrMoneroPay\LegacyAudit::report();
 checkCrypto(count($legacyReport)===2&&!$legacyReport[0]['empty']&&!$legacyReport[1]['empty'],'retirement audit missed historical records');
+foreach ($legacyReport as $report) {
+    $ids=Gateway::query()->where('extension',$report['gateway'])->pluck('id');
+    checkCrypto($ids->count()>0&&$report['configured']===$ids->count(),'retirement audit missed configured gateways');
+    checkCrypto($report['invoice_transactions']>0&&$report['invoice_transactions']===DB::table('invoice_transactions')->whereIn('gateway_id',$ids)->count(),'retirement audit missed native invoice transactions');
+}
 checkCrypto($legacyBefore===DB::table('paywarr_crypto_attempts')->count()+DB::table('paywarr_btcpay_attempts')->count(),'retirement audit mutated history');
 putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
 putenv('PAYWARR_MONEROPAY_RATE_DEMO_KEY');
