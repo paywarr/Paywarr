@@ -7,7 +7,7 @@ use Closure;
 use RuntimeException;
 use Illuminate\Support\Facades\Http;
 
-/** Receive-only client, deliberately limited to an isolated Stagenet deployment. */
+/** Receive-only client with explicitly separate mainnet and Stagenet configurations. */
 final class MoneroPayClient
 {
     public readonly string $url;
@@ -35,7 +35,7 @@ final class MoneroPayClient
         if ($url&&$other&&rtrim($url,'/')===rtrim($other,'/')) { throw new RuntimeException('Separate MoneroPay deployments required'); }
         if (!$url || !$user || !$password || str_contains($user,':') ||
             preg_match('/[\x00-\x1f\x7f]/',$user.$password)) {
-            throw new RuntimeException('Private authenticated Stagenet endpoint required');
+            throw new RuntimeException('Private authenticated MoneroPay endpoint required');
         }
         $base=rtrim($url,'/');
         return new self($base,static function(string $method,string $path,array $data)use($base,$user,$password): array {
@@ -48,7 +48,7 @@ final class MoneroPayClient
                 }
                 return $response->json();
             } catch (\Throwable) {
-                throw new RuntimeException('MoneroPay Stagenet request failed');
+                throw new RuntimeException('MoneroPay receive request failed');
             }
         },$network);
     }
@@ -85,7 +85,7 @@ final class MoneroPayClient
         $r=($this->transport)('POST','/receive',['amount'=>$amount,'description'=>$order]);
         if (!$this->address($r['address']??null) || ($r['amount']??null)!==$amount ||
             ($r['description']??null)!==$order || !self::timestamp($r['created_at']??null)) {
-            throw new RuntimeException('Unexpected Stagenet receipt');
+            throw new RuntimeException('Unexpected MoneroPay receipt');
         }
         return ['address'=>$r['address'],'created_at'=>$r['created_at']];
     }
@@ -100,7 +100,7 @@ final class MoneroPayClient
     public function receipt(string $address,string $order,int $amount,string $created): array
     {
         $this->order($order);
-        if (!$this->address($address)) { throw new RuntimeException('Invalid Stagenet address'); }
+        if (!$this->address($address)) { throw new RuntimeException('Invalid receiving address'); }
         $r=($this->transport)('GET','/receive/'.$address,[]);
         if (($r['amount']['expected']??null)!==$amount || ($r['description']??null)!==$order ||
             ($r['created_at']??null)!==$created) {
