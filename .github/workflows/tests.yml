@@ -2,7 +2,8 @@ name: Tests
 
 on:
   push:
-    branches: [main, develop]
+    # Develop pushes invoke this suite once through channel-build.yml.
+    branches: [main]
   pull_request:
   workflow_call:
 
@@ -60,6 +61,9 @@ jobs:
           bash tests/paymenter-compatibility-policy-test.sh
           bash tests/recovery-checkpoint-test.sh
           bash tests/public-stable-policy-test.sh
+
+      - name: Single develop publication pipeline
+        run: bash tests/dev-pipeline-test.sh
 
       - name: Scripts parse
         run: |
