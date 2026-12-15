@@ -26,7 +26,7 @@ if [ "$DB" = mariadb ]; then
   done
   db=(-e DB_HOST="$NAME-db" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=paymenter-pass-it)
 fi
-docker run -d --name "$NAME" --network "$NAME" -e APP_URL=https://paywarr.example "${db[@]}" \
+docker run -d --name "$NAME" --network "$NAME" --network-alias wallet-digest-it -e APP_URL=https://paywarr.example "${db[@]}" \
   -v "$ROOT/extensions/Gateways/PaywarrCrypto:/app/extensions/Gateways/PaywarrCrypto:ro" \
   -v "$ROOT/extensions/Gateways/PaywarrBTCPay:/app/extensions/Gateways/PaywarrBTCPay:ro" \
   -v "$ROOT/extensions/Gateways/PaywarrMoneroPay:/app/extensions/Gateways/PaywarrMoneroPay:ro" \
@@ -48,7 +48,12 @@ artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; ex
 artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force
 artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force
 artisan migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force
-out="$(artisan tinker --execute='require "/it/checkout.php"; require "/it/moneropay.php"; require "/it/moneropay-live.php"; require "/it/moneropay-config.php"; require "/it/moneropay-native-form.php"; require "/it/navigation.php";' 2>&1)"
+docker exec -d "$NAME" php -S 0.0.0.0:28081 /it/digest-fixture.php
+for _ in $(seq 1 20); do
+  if docker exec "$NAME" php -r '$s=@fsockopen("wallet-digest-it",28081); if (!$s) exit(1); fclose($s);' ; then break; fi
+  sleep 1
+done
+out="$(artisan tinker --execute='require "/it/checkout.php"; require "/it/moneropay.php"; require "/it/moneropay-live.php"; require "/it/moneropay-config.php"; require "/it/moneropay-native-form.php"; require "/it/navigation.php"; require "/it/moneropay-digest.php";' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'CRYPTO-INTEGRATION-OK' <<<"$out"
 grep -qx 'BTCPAY-INTEGRATION-OK' <<<"$out"
@@ -62,3 +67,5 @@ grep -qx 'MONEROPAY-CONFIG-INTEGRATION-OK' <<<"$out"
 grep -qx 'MONEROPAY-NATIVE-FORM-INTEGRATION-OK' <<<"$out"
 
 grep -qx 'CRYPTO-NAVIGATION-INTEGRATION-OK' <<<"$out"
+
+grep -qx 'MONEROPAY-DIGEST-INTEGRATION-OK' <<<"$out"
