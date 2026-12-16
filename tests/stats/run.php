@@ -2002,6 +2002,53 @@ test('admin: the pages share one item in Paywarr\'s menu, as tabs; on their own 
     }
 });
 
+
+test('overview: consecutive Silo fragments through Tracearr are one play, not a replay', function () {
+    overviewFixture();
+    $start = time() - 7200;
+    $row = fn ($id, $offset, $progress, $extra = []) => $extra + [
+        'id' => $id, 'server_id' => 'silo-1', 'server_name' => 'Silo', 'server_type' => 'silo',
+        'user' => ['server_user_id' => '7', 'username' => 'mette'], 'media_type' => 'movie',
+        'rating_key' => 'movie-1', 'media_title' => 'Fragmented Film', 'device' => 'Living room TV',
+        'player' => 'Silo', 'platform' => 'tvOS', 'profile' => null,
+        'started_at' => gmdate('c', $start + $offset), 'stopped_at' => gmdate('c', $start + $offset + 150),
+        'duration_ms' => 150000, 'progress_ms' => $progress, 'total_duration_ms' => 7200000,
+        'watched' => false,
+    ];
+    $rows = [
+        $row('replay', 600, 150000),
+        $row('fragment-3', 310, 450000),
+        $row('fragment-2', 155, 300000),
+        $row('fragment-1', 0, 150000),
+    ];
+    stub('/_test/set', ['all_history' => $rows]);
+    $overview = stats()->overview();
+    $title = array_values(array_filter($overview['titles'], fn ($title) => $title['title'] === 'Fragmented Film'))[0];
+    same(2, $title['plays'], 'one continuous play and one restart');
+    same(600000, $title['watch_ms'], 'all actual watching time remains');
+});
+
+test('session normalization: different profiles, devices, titles and overlapping sessions stay separate', function () {
+    $base = [
+        'server_id' => 'silo-1', 'server_type' => 'silo', 'user' => ['server_user_id' => '7'],
+        'rating_key' => 'movie-1', 'media_type' => 'movie', 'device' => 'TV',
+        'started_at' => '2026-12-16T12:00:00Z', 'stopped_at' => '2026-12-16T12:02:30Z',
+        'duration_ms' => 150000, 'progress_ms' => 150000, 'total_duration_ms' => 7200000,
+    ];
+    $first = ['id' => 'a'] + $base;
+    $second = ['id' => 'b', 'started_at' => '2026-12-16T12:02:35Z', 'stopped_at' => '2026-12-16T12:05:05Z', 'progress_ms' => 300000] + $base;
+    $normalize = fn ($rows) => \Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::tracearr($rows);
+    same(1, count($normalize([$second, $first])), 'continuation');
+    foreach ([
+        ['profile' => 'Kids'], ['device' => 'Phone'], ['rating_key' => 'movie-2'],
+        ['user' => ['server_user_id' => '8']], ['server_id' => 'silo-2'],
+        ['started_at' => '2026-12-16T12:02:00Z'], ['progress_ms' => 150000],
+        ['started_at' => '2026-12-16T12:04:00Z', 'stopped_at' => '2026-12-16T12:06:30Z'],
+    ] as $change) {
+        same(2, count($normalize([$change + $second, $first])), 'keep independent plays: ' . json_encode($change));
+    }
+});
+
 /* ---------- summary ---------- */
 
 echo "\n" . $results['pass'] . ' passed, ' . count($results['fail']) . " failed\n";
