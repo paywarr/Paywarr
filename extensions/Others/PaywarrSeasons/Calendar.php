@@ -193,8 +193,17 @@ class Calendar
             'text' => mb_substr(trim((string) ($door['text'] ?? '')), 0, 300)];
         if ($type === 'surprise') {
             $clean['choices'] = self::cleanChoices($door['choices']);
-        } elseif ($type !== 'random' && isset(self::RARITIES[(string) ($door['rarity'] ?? '')])) {
+        }
+        // A surprise from the reward library keeps its rarity for the plan; what it gives has the drawn gift's.
+        if ($type !== 'random' && isset(self::RARITIES[(string) ($door['rarity'] ?? '')])) {
             $clean['rarity'] = (string) $door['rarity'];
+        }
+        // A door from the reward library: a copy of its id, name, icon and value (Rewards::door()).
+        if (preg_match('/^[a-z0-9][a-z0-9-]{0,59}$/', (string) ($door['reward'] ?? ''))) {
+            $clean['reward'] = (string) $door['reward'];
+            $clean['name'] = mb_substr(trim((string) ($door['name'] ?? '')), 0, 80);
+            $clean['icon'] = str_contains((string) ($door['icon'] ?? ''), '<') ? '' : mb_substr(trim((string) ($door['icon'] ?? '')), 0, 8);
+            $clean['value'] = max(0.0, round((float) ($door['value'] ?? 0), 2));
         }
         foreach (['image' => self::imagePath(trim((string) ($door['image'] ?? ''))), 'link' => self::safeLink((string) ($door['link'] ?? ''))] as $key => $value) {
             if ($value !== null) {

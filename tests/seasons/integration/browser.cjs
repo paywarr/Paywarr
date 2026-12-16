@@ -24,6 +24,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await page.click('form button[type=submit]');
     await page.waitForURL((url) => url.pathname !== '/login');
   };
+  let admin = null;
   try {
     // The customer.
     const context = await browser.newContext();
@@ -38,6 +39,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
       await ask.click();
       await page.locator('#paywarr-ask').waitFor({ state: 'detached' });
     }
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-customer.png'), fullPage: true });
 
     // The gift as stored, after a reload, and copying its code.
     const code = (await page.locator('.xc-won code').first().innerText()).trim();
@@ -102,13 +104,13 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await context.close();
 
     // The admin page.
-    const admin = await (await browser.newContext()).newPage();
+    admin = await (await browser.newContext()).newPage();
     watch(admin, 'admin');
     await signIn(admin, 'admin@example.com');
     await admin.goto(base + '/admin/paywarr-seasons-calendar', { waitUntil: 'networkidle' });
     if (process.env.SHOT) await admin.screenshot({ path: process.env.SHOT, fullPage: false });
     await admin.getByRole('button', { name: 'Preview' }).click();
-    await admin.getByLabel('December').selectOption('4');
+    await admin.getByRole('combobox', { name: 'December' }).selectOption('4');
     await admin.getByRole('button', { name: 'Show' }).click();
     await admin.getByText('On December 4 customers can open doors 1 to 4').waitFor();
     assert.ok((await admin.content()).includes('Discount on the next invoice'), 'the preview has the estimate');
@@ -124,25 +126,87 @@ const pass = (what) => console.log(`  ok    ${what}`);
     pass('"Customer\'s gifts": the doors, the code, the discount used on its invoice, and where it is kept');
 
     await admin.getByRole('button', { name: `Year: ${year}` }).click();
-    await admin.getByLabel('Show the plan for').selectOption(String(year + 1));
+    await admin.getByRole('combobox', { name: 'Show the plan for' }).selectOption(String(year + 1));
     await admin.getByRole('button', { name: 'Show' }).click();
     await admin.getByText(`The plan for ${year + 1}: customers see it from December 1, ${year + 1}`).waitFor();
     pass('"Year": next year\'s plan can be shown and made ready');
 
-    // Next year's plan (nothing opened there): the gift pool, then Shuffle into Random doors.
+    // Christmas rewards: the starter library (80 rewards).
+    await admin.goto(base + '/admin/paywarr-seasons-rewards', { waitUntil: 'networkidle' });
+    await admin.getByRole('button', { name: 'Install the starter library' }).click();
+    await admin.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click();
+    await admin.getByText('Added 80 reward(s)').waitFor();
+    await admin.getByText('Cocoa day', { exact: true }).waitFor();
+    pass('"Christmas rewards": the starter library installs');
+
+    // Next year's plan (nothing opened there): the tabs, then Shuffle into a draft and Publish.
+    await admin.goto(base + '/admin/paywarr-seasons-calendar', { waitUntil: 'networkidle' });
+    await admin.getByRole('button', { name: `Year: ${year}` }).click();
+    await admin.getByRole('combobox', { name: 'Show the plan for' }).selectOption(String(year + 1));
+    await admin.getByRole('button', { name: 'Show' }).click();
+    await admin.getByText(`The plan for ${year + 1}`).first().waitFor();
+    await admin.getByRole('tab', { name: 'Odds & Rules' }).click();
+    await admin.getByText('The library and these rules can fill a whole calendar.').waitFor();
+    pass('"Odds & Rules": the odds as bars, checked against the library');
+    await admin.getByRole('tab', { name: 'Calendar Builder' }).click();
     await admin.getByRole('button', { name: 'Gift pool' }).click();
     await admin.getByRole('heading', { name: 'Gift pool' }).waitFor();
-    await admin.getByRole('button', { name: 'Save' }).click();
+    await admin.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await admin.getByText('Saved').first().waitFor();
     pass('"Gift pool": the ready pool opens and saves');
-    await admin.getByRole('button', { name: 'Shuffle' }).click();
-    await admin.getByLabel('Behind the doors').selectOption('random');
-    await admin.getByRole('dialog').getByRole('button', { name: 'Shuffle' }).click();
-    await admin.getByText('Shuffled 21 door(s)').waitFor();
-    assert.equal(await admin.getByText('Random from the gift pool, for each customer').count(), 21, 'every door but the 3 greetings is Random');
-    pass('"Shuffle": next year\'s doors become Random doors, the greetings stay');
+    await admin.getByRole('button', { name: 'Shuffle', exact: true }).click();
+    await admin.getByRole('alertdialog').getByRole('button', { name: 'Shuffle' }).click();
+    await admin.getByText('Shuffled 24 door(s) into the draft').waitFor();
+    await admin.getByText('Draft.').first().waitFor();
+    if (process.env.SHOT) await admin.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-builder.png'), fullPage: true });
+    pass('"Shuffle": next year\'s 24 doors get rewards in a draft');
+    await admin.getByRole('button', { name: 'Publish' }).click();
+    await admin.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();
+    await admin.getByText('Published 24 door(s)').waitFor();
+    pass('"Publish": the draft becomes next year\'s plan');
+
+    // Winners and claims: the customer's opened doors, with search.
+    await admin.goto(base + '/admin/paywarr-seasons-winners', { waitUntil: 'networkidle' });
+    await admin.getByText('calendar@example.com').first().waitFor();
+    if (process.env.SHOT) await admin.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-winners.png'), fullPage: true });
+    pass('"Christmas winners": the doors customers opened, with who and what');
+
+    // The customer's page on a phone, light and dark: nothing wider than the screen.
+    for (const scheme of ['light', 'dark']) {
+      const phone = await browser.newContext({ viewport: { width: 375, height: 812 }, colorScheme: scheme, reducedMotion: 'reduce' });
+      const mobile = await phone.newPage();
+      watch(mobile, 'phone');
+      await signIn(mobile, 'calendar@example.com');
+      await mobile.goto(base + '/christmas-calendar', { waitUntil: 'networkidle' });
+      const wide = await mobile.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(wide <= 375, `the calendar fits a 375 px phone (${scheme}): ${wide} px`);
+      if (process.env.SHOT) await mobile.screenshot({ path: process.env.SHOT.replace(/\.png$/, `-phone-${scheme}.png`), fullPage: true });
+      await phone.close();
+    }
+    pass('the calendar on a phone, light and dark: no sideways scrolling');
 
     assert.deepEqual(errors, [], 'no server errors or script errors');
+  } catch (error) {
+    // What the admin page showed when it failed: errors, open dialogs, buttons and fields.
+    console.error('errors so far:', errors);
+    if (admin) {
+      console.error('admin url:', admin.url());
+      console.error('getByLabel December:', await admin.getByLabel('December').evaluateAll((els) => els.map((e) => `${e.tagName}#${e.id} labelledby=${e.getAttribute('aria-labelledby')}`)).catch((e) => String(e)));
+      console.error('modal styles:', await admin.evaluate(() => ['.fi-modal-open', '.fi-modal-open .fi-modal-window', '.fi-modal-open label', '.fi-modal-open select'].map((q) => {
+        const el = document.querySelector(q);
+        if (!el) return q + ': none';
+        const c = getComputedStyle(el);
+        return `${q}: display=${c.display} visibility=${c.visibility} opacity=${c.opacity} inert=${el.closest('[inert]') ? 'yes' : 'no'} ariaHidden=${el.closest('[aria-hidden=true]') ? 'yes' : 'no'} cls=${el.className}`;
+      })).catch((e) => String(e)));
+      console.error('aria:', await admin.locator('.fi-modal-open').first().ariaSnapshot({ timeout: 1000 }).catch((e) => String(e)));
+      console.error(await admin.evaluate(() => JSON.stringify({
+        dialogs: [...document.querySelectorAll('[role=dialog], .fi-modal')].map((d) => ({ cls: d.className, open: d.offsetParent !== null, text: d.innerText.slice(0, 200), html: d.outerHTML.replace(/\s+/g, ' ').slice(0, 300) })),
+        buttons: [...document.querySelectorAll('button')].filter((b) => b.offsetParent !== null).map((b) => b.innerText.trim()).filter(Boolean),
+        wrappers: [...document.querySelectorAll('.fi-modal-open [data-field-wrapper]')].map((w) => w.outerHTML.replace(/\s+/g, ' ').slice(0, 3000)),
+        fields: [...document.querySelectorAll('select, input')].map((f) => ({ id: f.id, name: f.name, label: f.labels?.[0]?.innerText, aria: f.getAttribute('aria-label'), visible: f.offsetParent !== null })),
+      }, null, 1)).catch((e) => String(e)));
+    }
+    throw error;
   } finally {
     await browser.close();
   }

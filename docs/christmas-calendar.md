@@ -10,7 +10,8 @@ a picture and a link.
 Admin → Extensions → Paywarr Seasons → **Christmas calendar** (off by default).
 It needs Paywarr. The doors are in the admin under **Paywarr: Mail and offers
 → Christmas calendar**. There is a ready plan for all 24 doors, and **Edit**
-changes one door: its gift, its text, a picture and a link. **Who and which
+changes one door of the draft: its gift, its text, a picture and a link
+(see the Calendar Builder below). **Who and which
 gifts** chooses who may open doors and turns gifts off. The page also shows how
 many customers opened each door this year.
 
@@ -20,8 +21,8 @@ Each year has its own plan. **Year** shows the plan of last year, this year or
 the next two; next year's can be made ready while this year's runs. A year
 without its own plan uses the newest one from before it (or the ready plan),
 so nothing has to be done each year. **Copy a plan** copies another year's
-plan into the year shown, and **Use the ready plan** puts the ready plan back
-for that year only. Plans for years that are over can be looked at, not
+plan into the draft of the year shown, and **Use the ready plan** puts the
+ready plan in that draft; **Publish** then makes it the plan. Plans for years that are over can be looked at, not
 changed.
 
 ### Preview and a customer's gifts
@@ -76,25 +77,56 @@ invoice that is not saved leaves it waiting. It lasts 60 days, or until a week a
 | **Random** | A gift from the **gift pool**, drawn for each customer when they open the door: customers get different gifts behind the same door. |
 | **A greeting** | Only the text. |
 
-## The gift pool and Shuffle
+## V2: reward library, odds and the Calendar Builder
 
-**Gift pool** (above the doors) is one list of 2 to 10 gifts, each with a
+The admin page (Paywarr: Events → **Christmas calendar**) has four tabs:
+
+- **Overview**: cards for on or off, the year, published or draft, active rewards, planned doors (and how many can still change), participants, doors opened and the plan's value; **Preview** and **Customer's gifts**.
+- **Reward Library**: a link to **Christmas rewards**, the library itself (see below).
+- **Odds & Rules**: **Edit odds and rules**, the odds as coloured bars with the active rewards of each rarity, and whether the library and the rules can fill a calendar (errors and warnings).
+- **Calendar Builder**: the year's 24 doors as a grid (icon, name, rarity, the gift and its value; door 24 is the big Christmas Eve door), the odds next to the calendar as drawn, and **Shuffle**, **Shuffle one door**, **Lock doors**, **Publish**, **Discard draft**, **Copy a plan**, **Use the ready plan**, **Gift pool** and **Edit** per door. There is no separate Save: every change is kept in the draft at once.
+
+**Preview**, **Customer's gifts** and **Year** are at the top of the page, for every tab. Next to the calendar in Paywarr's menu (Events) are **Christmas rewards** (the library) and **Christmas winners**: every door a customer opened, the newest first, with the customer, the door, the reward, its rarity, when, and its status (Given, Given with its code, Greeting, or Not given: no subscription), with search and filters (year, rarity, door, status). It only shows what happened: a door is opened and given once, in one transaction with the customer locked, so nothing can be given twice from there.
+
+### Christmas rewards (the library)
+
+A reward is a gift the calendar already gives: free days, free requests, a discount on the next invoice, a code, a friend code, a surprise or a greeting. It has a name, a description (the text the customer sees), a rarity, an icon (an emoji) or a picture, a category, tags, a value in free days (for the budget; empty: worked out from the gift) and is active or turned off. **New reward**, **Edit**, **Duplicate**, **Turn off**, search and filters (rarity, kind, active). **Install the starter library** adds the 80 starter rewards (40 Common, 18 Uncommon, 12 Rare, 7 Epic, 3 Legendary) that are not there yet; rewards you have, also changed or turned-off ones, stay as they are, so it can be run again.
+
+There are no upload credits, freeleech or bonus points: Paywarr has nothing to give them with. Combined gifts are not offered; a surprise gives one of its gifts.
+
+### Odds and rules
+
+| Rarity | Default odds | Door 24 by default |
+|---|---:|---:|
+| Common | 53% | 0% |
+| Uncommon | 28% | 0% |
+| Rare | 13% | 70% |
+| Epic | 5% | 25% |
+| Legendary | 1% | 5% |
+
+**How the odds work (shuffle weights, not a chance at each door).** The odds are the weights a **Shuffle** uses when it fills the doors. The doors' gifts are then fixed in the plan, the same for every customer, before December; opening a door does not roll the odds again. So the customer's page does not show the configured odds as a chance per opening: **The odds** there is how this calendar's 24 doors are actually shared out by rarity (a surprise or Random door counts with its own weights, since it draws when it is opened), and door 24 gets its own bars when it draws when opened. A locked door shows nothing of its reward, not in the HTML, a script or any other answer to the browser.
+
+Each set must add up to exactly 100% (two decimals at most, none negative); 0% means a shuffle never draws that rarity. The rules: no reward twice in a calendar (on by default), at most N doors of a kind, at least N Rare, Epic and Legendary doors, and a budget (the calendar's value in free days). The odds are the chance per door; a calendar of 24 doors is one draw and seldom matches them exactly, which the Calendar Builder shows. Nothing changes the odds by itself: when a rarity has no reward that fits, that draw goes to another rarity and the builder says so, and a shuffle the rules make impossible is refused with the reason.
+
+### Upgrading, and this year's calendar
+
+Nothing has to be migrated: V2 keeps everything in the same properties as before (no new tables). An existing plan, such as one made for 2026 before V2, keeps working as it is: its doors without a reward from the library show their gift as before, and customers' opened doors keep what they got. The reward library is empty until you install the starter library or make rewards; until then a shuffle is refused with the reason. Doors that a customer opened, or whose day has come, can't be changed by a shuffle or a publish.
+
+### The draft and Publish
+
+Everything in the Calendar Builder (Shuffle, Edit, locks, Copy a plan, Use the ready plan) goes into the year's **draft**; customers keep the published plan. **Publish** puts the draft's doors into the plan, but only doors that no customer opened and, in this year's December, whose day has not come; the rest stay as they are. **Discard draft** throws the draft away. Doors keep a copy of their reward (name, icon, gift, value), and a customer's opened door keeps what they got, so editing or turning off a reward later changes neither. The draft is stored as `calendar-draft-<year>`, the library as `calendar-rewards` and the odds and rules as `calendar-shuffle`.
+
+## The gift pool and Random doors
+
+**Gift pool** (Calendar Builder) is one list of 2 to 10 gifts, each with a
 weight, like a surprise's. Until you change it, it is: 1 free day (30), 2 free
 requests (25), 10% off the next invoice (20), a 20% code for the customer
-(10), a 25% friend code (10) and 5 free days (5).
-
-- A **Random** door draws one of the pool's gifts each time a customer opens
-  it. Its rarity is the drawn gift's, and **Door 24 draws only Rare or
-  better** works on it too.
-- **Shuffle** fills the doors of the year's plan from the pool, in one go:
-  - **Gifts drawn now**: each door gets a gift drawn now, the same for every
-    customer, with a plain text ("2 free days."). You see them in the list
-    before December and can change any with **Edit**.
-  - **Random doors**: each door becomes a Random door.
-
-  Doors a customer opened already stay as they are, and so do greeting-only
-  doors unless you choose otherwise. Gifts that are off are never drawn.
-  **Use the ready plan** brings the ready plan back.
+(10), a 25% friend code (10) and 5 free days (5). A **Random** door (Edit →
+Gift: Random) draws one of the pool's gifts each time a customer opens it, so
+customers get different gifts behind the same door. Its rarity is the drawn
+gift's, and **Door 24 draws only Rare or better** works on it too. Gifts that
+are off are never drawn. **Shuffle** now fills doors from the reward library
+(above), not from the pool.
 
 ## Rarity and the odds
 
@@ -119,11 +151,27 @@ any).
 
 ## The page
 
-The customer's page shows how many doors they opened, how many they missed (or
-how many are ready, and how many of those are from earlier days), today's door
-with a **Go to today's door** link, a countdown to the next door, **Your
-winnings** (each opened door with what it gave, its rarity, a code with a **Copy code**
-button, picture and link) and The odds. Closed doors say the date they open. Door 24 is the big Christmas Eve door.
+The customer's page shows the year, how many doors they opened (with a progress
+bar out of 24), how many they missed (and, when missed doors can be caught up,
+how many are ready, and how many of those are from earlier days), today's date,
+a **Go to today's door** link, then the 24 doors (Today, Opened, Missed and
+Locked look different; door 24 is the big Christmas Eve door). An opened door
+shows the reward's picture or icon, its name, its rarity and what it is worth
+(e.g. "3 free day(s)"); the door just opened gets a short reveal. Beside the
+doors on a computer, and under them on a phone: **Next door in** (a live
+countdown to midnight in the shop's time zone, which reloads the page at
+midnight; before December it says when the calendar opens, after the 24th that
+all doors are out), **Your winnings** (how many gifts, the newest door first, in
+its own scrolling box so the page stays short; a code has a **Copy code**
+button, and the picture and link show) and **The odds** (Common grey, Uncommon
+green, Rare blue, Epic purple, Legendary gold).
+
+The page uses the theme's colours (Paywarr's theme engine: text, muted text,
+surfaces, borders and the primary colour), so it follows the chosen theme,
+light or dark; only the rarities and the door states have their own colours.
+Animations stop when the browser asks for less motion, and the snow and other
+effects stay with Paywarr Seasons' own settings. The texts are in English and
+Danish.
 
 **Gifts that are off** (under Who and which gifts) are never given: a door
 with one gives its greeting and tells the customer the gift is not part of the

@@ -129,7 +129,16 @@ jobs:
       - name: Christmas calendar in Paymenter (${{ matrix.db }})
         env:
           DB: ${{ matrix.db }}
-        run: bash tests/seasons/integration/run.sh
+          SHOT: ${{ runner.temp }}/shots/calendar.png
+        run: mkdir -p "$RUNNER_TEMP/shots" && bash tests/seasons/integration/run.sh
+
+      - name: Screenshots (${{ matrix.db }})
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seasons-screenshots-${{ matrix.db }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
 
   # Paywarr Stats in a real Paymenter (the public image with this checkout's
   # Paywarr Stats mounted): routes, signing in, and who may open what.
