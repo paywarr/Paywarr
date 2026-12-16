@@ -509,6 +509,20 @@ same(['Not given: no subscription', 'Greeting', 'Given (code XMAS-1)', 'Given'],
 same(['Two days', 'Uncommon'], [$claims[3]['reward'], $claims[3]['rarity']], 'claims: the reward and its rarity');
 same('7:1', $claims[3]['key'], 'claims: one key per customer and door (no door twice)');
 
+// Danish: every line in lang/da.json is a text the code still uses, with the same :placeholders.
+$dir = __DIR__ . '/../../extensions/Others/PaywarrSeasons';
+$code = implode('', array_map('file_get_contents', [...glob($dir . '/*.php'), ...glob($dir . '/*.js')]));
+foreach (json_decode(file_get_contents($dir . '/lang/da.json'), true) as $english => $danish) {
+    ok(str_contains($code, $english) || str_contains($code, str_replace("'", "\\'", $english)), 'Danish line still used: ' . $english);
+    preg_match_all('/:[a-z]+/', $english, $a);
+    preg_match_all('/:[a-z]+/', $danish, $b);
+    $a = array_unique($a[0]);
+    $b = array_unique($b[0]);
+    sort($a);
+    sort($b);
+    same($a, $b, 'same placeholders in Danish: ' . $english);
+}
+
 foreach ($results['fail'] as $fail) {
     echo "  FAIL  $fail\n";
 }
