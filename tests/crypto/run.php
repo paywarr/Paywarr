@@ -59,3 +59,5 @@ require __DIR__ . '/moneropay-rpc.php';
 require __DIR__ . '/moneropay-live.php';
 
 require __DIR__ . '/moneropay-config.php';
+
+require __DIR__ . '/moneropay-overview.php';
