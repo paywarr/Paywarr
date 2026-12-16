@@ -2337,12 +2337,13 @@ class PaywarrStats extends Extension
         }
     }
 
-    /** Silo's own API for plays: set up, and Tracearr doesn't watch Silo. */
+    /** Normalize history using native Silo evidence where configured. */
     private function normalizeTracearr(array $rows): array
     {
         return PlaybackSessions::tracearr($rows, $this->client(), $this->configured('silo') ? $this->silo() : null, trim((string) $this->config('silo_live_server')));
     }
 
+    /** Silo's own API for plays: set up, and Tracearr doesn't watch Silo. */
     private function siloDirect(): bool
     {
         return $this->configured('silo') && !$this->tracearrHasSilo();
