@@ -41,6 +41,7 @@ jobs:
           bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
           bash run.sh
           node monero-checkout.test.cjs
+          node monero-wallet.test.cjs
 
       - name: install.sh on a made-up Paymenter folder
         run: bash tests/install-test.sh
@@ -78,6 +79,8 @@ jobs:
           for f in $(find tests/stats -name '*.php'); do php -l "$f"; done
           for f in $(find extensions/Others extensions/Gateways/PaywarrCrypto extensions/Gateways/PaywarrBTCPay extensions/Gateways/PaywarrMoneroPay themes/paywarr -name '*.php'); do php -l "$f"; done
           node --check public/paywarr/monero-stage.js
+          node --check public/paywarr/monero-wallet.js
+          node --check tests/banner/monero-wallet.test.cjs
           node --check tests/banner/monero-checkout.test.cjs
           node --check extensions/Others/PaywarrSeasons/seasons.js
           node --check tests/seasons/integration/browser.cjs
