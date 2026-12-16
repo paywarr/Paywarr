@@ -23,11 +23,11 @@ $liveGateway->settings()->where('key','checkout_mode')->update(['value'=>'sandbo
 $stagePrimary='5'.str_repeat('B',94);
 $stageReceive='7'.str_repeat('B',94);
 $stageHash=hash('sha256','moneropay-sandbox-test');
-$sbHeight=101; $sbAmount=0; $sbOrder=''; $sbCreates=0; $sbPaid=false; $sbWalletAmount=0; $sbUnavailable=false;
+$sbHeight=101; $sbAmount=0; $sbOrder=''; $sbCreates=0; $sbPaid=false; $sbConfirmations=0; $sbWalletAmount=0; $sbUnavailable=false;
 $sbTime='2026-12-15T00:00:00.196900067Z';
 $sbStoredTime='2026-12-15T00:00:00.1969Z';
 $sbTransport=static function($method,$path,$data)use(
-    $stageReceive,$sbTime,$sbStoredTime,$stageHash,&$sbCreates,&$sbAmount,&$sbOrder,&$sbPaid,&$sbUnavailable
+    $stageReceive,$sbTime,$sbStoredTime,$stageHash,&$sbCreates,&$sbAmount,&$sbOrder,&$sbPaid,&$sbUnavailable,&$sbConfirmations
 ){
     if ($path==='/health') return ['status'=>200,'services'=>['walletrpc'=>true,'postgresql'=>true]];
     if ($method==='POST'&&$path==='/receive') {
@@ -37,8 +37,8 @@ $sbTransport=static function($method,$path,$data)use(
     checkCrypto($method==='GET'&&$path==='/receive/'.$stageReceive,'unexpected sandbox endpoint');
     if ($sbUnavailable) { throw new RuntimeException('fixture provider unavailable'); }
     return ['description'=>$sbOrder,'created_at'=>$sbStoredTime,'complete'=>$sbPaid,
-        'amount'=>['expected'=>$sbAmount,'covered'=>['total'=>$sbPaid?$sbAmount:0,'unlocked'=>$sbPaid?$sbAmount:0]],
-        'transactions'=>$sbPaid?[['amount'=>$sbAmount,'confirmations'=>10,'locked'=>false,'double_spend_seen'=>false,'tx_hash'=>$stageHash]]:null];
+        'amount'=>['expected'=>$sbAmount,'covered'=>['total'=>($sbPaid||$sbConfirmations>0)?$sbAmount:0,'unlocked'=>$sbPaid?$sbAmount:0]],
+        'transactions'=>($sbPaid||$sbConfirmations>0)?[['amount'=>$sbAmount,'confirmations'=>$sbPaid?10:$sbConfirmations,'locked'=>!$sbPaid,'double_spend_seen'=>false,'tx_hash'=>$stageHash]]:null];
 };
 $sbClient=new MoneroPayClient('https://sandbox.example',$sbTransport,'stagenet');
 $sbWalletTransport=static function($method,$params)use($stageReceive,$stagePrimary,$stageHash,&$sbHeight,&$sbWalletAmount){
@@ -103,11 +103,21 @@ LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
 $sbRestored=$sbStatus();
 checkCrypto($sbRestored['phase']==='awaiting'&&$sbRestored['payment']===$sbReady['payment']&&$sbCreates===1,'recovered checkout changed or lost payment instructions');
 
+$sbConfirmations=8;
+LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
+$sbProgress=$sbStatus();
+checkCrypto($sbProgress['phase']==='confirming'&&$sbProgress['confirmations']===8&&$sbProgress['detected_before_deadline']===true,'timely confirmation progress not exposed');
+checkCrypto($sbProgress['payment']===null&&!$sbProgress['payment_available'],'detected payment still offers sending instructions');
+$sbUnavailable=true;
+LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
+$sbStale=$sbStatus();
+checkCrypto($sbStale['confirmations']===null&&$sbStale['detected_before_deadline']===true,'unavailable observation shown as current or deadline restored');
+$sbUnavailable=false;
 $sbPaid=true; $sbHeight=111; $sbWalletAmount=$sbAmount-1;
 LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
 checkCrypto($sandboxInvoice->fresh()->status==='pending'&&$sbService->fresh()->status==='pending','unverified sandbox credited or activated service');
 $sbVerifying=$sbStatus();
-checkCrypto($sbVerifying['phase']==='verifying'&&$sbVerifying['payment']===null&&!$sbVerifying['payment_available'],'verification still invited customer to send funds');
+checkCrypto($sbVerifying['phase']==='verifying'&&$sbVerifying['confirmations']===10&&$sbVerifying['payment']===null&&!$sbVerifying['payment_available'],'verification still invited customer to send funds');
 $sbWalletAmount=$sbAmount;
 putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=1');
 rejectsCrypto(fn()=>LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet),'simultaneous live and sandbox activation allowed');
@@ -115,7 +125,7 @@ putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
 LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
 checkCrypto($sandboxInvoice->fresh()->status==='paid'&&$sandboxInvoice->transactions()->count()===1,'verified sandbox did not credit native invoice');
 $sbRecorded=$sbStatus();
-checkCrypto($sbRecorded['phase']==='credited'&&$sbRecorded['payment']===null&&!$sbRecorded['payment_available'],'credited checkout still invited customer to send funds');
+checkCrypto($sbRecorded['phase']==='credited'&&$sbRecorded['confirmations']===10&&$sbRecorded['payment']===null&&!$sbRecorded['payment_available'],'credited checkout still invited customer to send funds');
 checkCrypto($sbService->fresh()->status==='active'&&$sbService->fresh()->expires_at!==null,'native paid event did not activate service');
 checkCrypto(\Illuminate\Support\Facades\Queue::pushed(\App\Jobs\Server\CreateJob::class,fn($job)=>(int)$job->service->id===(int)$sbService->id)->count()===1,'native provisioning job not dispatched');
 checkCrypto(str_contains($sandboxInvoice->transactions()->firstOrFail()->transaction_id,'pw-xmr-stage-'),'sandbox credit not identifiable');

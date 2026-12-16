@@ -6,6 +6,12 @@
         const get = selector => root.querySelector(selector);
         const label = get('[data-stage-label]');
         const countdown = get('[data-stage-countdown]');
+        const deadlinePanel = get('[data-checkout-deadline]');
+        const progressPanel = get('[data-checkout-progress]');
+        const countLabel = get('[data-checkout-count]');
+        const progressBar = get('[data-checkout-bar]');
+        const timelyPanel = get('[data-checkout-timely]');
+        let timely = root.dataset.timely === 'true';
         const details = get('[data-stage-payment]');
         const checked = get('[data-stage-checked]');
         const notice = get('[data-checkout-notice]');
@@ -42,8 +48,21 @@
             }
             return true;
         }
-        function show(next, text, payment = null) {
-            if (next === 'awaiting' && (blocked || performance.now() >= deadline || !instructions(payment))) {
+        function showProgress(next, confirmations, detected) {
+            timely = timely || detected === true;
+            const progress = timely || ['confirming','verifying','credited'].includes(next);
+            if (deadlinePanel) deadlinePanel.hidden = progress || next === 'review';
+            if (progressPanel) progressPanel.hidden = !progress;
+            if (timelyPanel) timelyPanel.hidden = !timely;
+            const count = Number.isInteger(confirmations) && confirmations >= 0 && confirmations <= 10 ? confirmations : null;
+            put(countLabel, count === null ? '—/10' : count + '/10');
+            if (progressBar) {
+                if (count === null) progressBar.removeAttribute('value');
+                else progressBar.setAttribute('value', String(count));
+            }
+        }
+        function show(next, text, payment = null, confirmations = null, detected = false) {
+            if (next === 'awaiting' && (timely || blocked || performance.now() >= deadline || !instructions(payment))) {
                 next = performance.now() >= deadline ? 'expired' : 'unavailable';
                 text = next === 'expired' ? root.dataset.expired : root.dataset.unavailable;
             }
@@ -51,6 +70,7 @@
             phase = next;
             root.dataset.phase = next;
             put(label, text);
+            showProgress(next, confirmations, detected);
             const payable = next === 'awaiting';
             if (details) details.hidden = !payable;
             for (const button of copyButtons) button.disabled = !payable;
@@ -75,7 +95,7 @@
         function tick() {
             const seconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
             put(countdown, Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0'));
-            if (!seconds && sendingPhases.includes(phase)) show('expired',root.dataset.expired);
+            if (!seconds && !timely && sendingPhases.includes(phase)) show('expired',root.dataset.expired);
         }
         function unavailable() {
             // Keep a recorded payment recorded even if a later status request fails.
@@ -105,7 +125,7 @@
                     || data.remaining < 0 || data.payment_available !== (data.phase === 'awaiting')) { unavailable(); return; }
                 deadline = Math.min(deadline,performance.now() + data.remaining * 1000);
                 put(checked,typeof data.last_checked_at === 'string' ? data.last_checked_at : '—');
-                show(data.phase,data.label,data.payment);
+                show(data.phase,data.label,data.payment,data.confirmations,data.detected_before_deadline);
                 tick();
             } catch (_) { unavailable(); }
             finally {

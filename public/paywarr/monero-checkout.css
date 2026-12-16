@@ -170,3 +170,27 @@
     .pw-monero__footer { flex-direction: column; align-items: stretch; }
     .pw-monero__refresh { width: 100%; }
 }
+
+
+/* Confirmation status replaces the payment countdown once funds are detected. */
+.pw-monero__progress {
+    display:block; appearance:none; width:100%; min-width:5rem; height:.5rem;
+    margin-top:.45rem; border:0; border-radius:999px; overflow:hidden;
+    background:var(--pw-line); accent-color:var(--pw-accent);
+}
+.pw-monero__progress::-webkit-progress-bar { background:var(--pw-line); border-radius:999px; }
+.pw-monero__progress::-webkit-progress-value { background:var(--pw-accent); border-radius:999px; transition:width .35s ease; }
+.pw-monero__progress::-moz-progress-bar { background:var(--pw-accent); border-radius:999px; }
+.pw-monero__progress:not([value]) { opacity:.45; }
+.pw-monero__timely {
+    display:flex; align-items:flex-start; gap:.75rem; padding:1rem;
+    border:1px solid var(--pw-line); border-radius:.75rem; background:var(--pw-tint);
+    overflow-wrap:anywhere;
+}
+.pw-monero__timely svg { color:var(--pw-accent); width:1.6rem; height:1.6rem; flex-shrink:0; }
+.pw-monero__timely strong { display:block; margin-bottom:.2rem; }
+.pw-monero[data-phase="confirming"] .pw-monero__placeholder,
+.pw-monero[data-phase="verifying"] .pw-monero__placeholder { min-height:6rem; }
+@media(prefers-reduced-motion:reduce) {
+    .pw-monero__progress::-webkit-progress-value { transition:none; }
+}

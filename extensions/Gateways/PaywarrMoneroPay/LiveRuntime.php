@@ -129,11 +129,11 @@ final class LiveRuntime
         }
     }
 
-    private static function update(array $row,string $state,?string $reason,?int $seen,?string $hash): bool
+    private static function update(array $row,string $state,?string $reason,?int $seen,?string $hash,?int $confirmations=null): bool
     {
         return DB::table(self::TABLE)->where('id',$row['id'])->where('revision',$row['revision'])
             ->where('state',$row['state'])->update([
-                'state'=>$state,'reason'=>$reason,'first_seen_at'=>$seen,'observed_tx_hash'=>$hash,
+                'state'=>$state,'reason'=>$reason,'first_seen_at'=>$seen,'observed_tx_hash'=>$hash,'confirmations'=>$confirmations,
                 'revision'=>DB::raw('revision+1'),'last_checked_at'=>now(),'updated_at'=>now(),
             ])===1;
     }
@@ -154,6 +154,7 @@ final class LiveRuntime
             $receipt=$client->receipt($row['address'],$row['order_id'],$amount,$row['provider_created_at']);
             $now=now()->timestamp;
             $candidate=StageStatus::classify($amount,$receipt);
+            $confirmations=null;
             $state=StageStatus::classify($amount,$receipt,$now>=(int)$row['expires_at']);
             if (in_array($candidate,['confirming','test_paid'],true)) {
                 $tx=$receipt['transactions'][0]['tx_hash'];
@@ -161,6 +162,7 @@ final class LiveRuntime
                     self::update($row,'review','late_or_changed_transfer',$seen,$hash); return;
                 }
                 $seen??=$now; $hash??=$tx;
+                $confirmations=min(10,$receipt['transactions'][0]['confirmations']);
                 $state=$candidate==='test_paid'?'wallet_pending':'confirming';
             } elseif ($hash!==null&&in_array($state,['pending','expired'],true)) {
                 $state='review';
@@ -176,7 +178,7 @@ final class LiveRuntime
                 }
                 $reason='independent_wallet_unverified';
             }
-            self::update($row,$state,$reason,$seen,$hash);
+            self::update($row,$state,$reason,$seen,$hash,$confirmations);
         } catch (\Throwable) {
             // Preserve a recoverable attempt, never credit on unavailable or ambiguous evidence.
             self::update($row,$row['state'],'verification_unavailable',$seen,$hash);
@@ -192,7 +194,7 @@ final class LiveRuntime
             if (!self::enabled($freshGateway,$row['network'])||(int)$freshGateway->id!==(int)$gateway->id||!self::unchanged($invoice,$row)) {
                 throw new RuntimeException('Invoice or gateway changed; manual accounting required');
             }
-            if (!self::update($row,'crediting',null,$seen,$tx)) { throw new RuntimeException('Attempt changed'); }
+            if (!self::update($row,'crediting',null,$seen,$tx,10)) { throw new RuntimeException('Attempt changed'); }
             DB::table('paywarr_crypto_credit_claims')->insert([
                 'reference'=>$ref,'provider'=>$row['network']==='stagenet'?'monero_sandbox':'moneropay','order_id'=>$row['order_id'],'created_at'=>now(),
             ]);
