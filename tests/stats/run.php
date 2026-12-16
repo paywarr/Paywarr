@@ -15,6 +15,7 @@ require __DIR__ . '/../../extensions/Others/PaywarrStats/BusinessOverview.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PeopleStats.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/TitleKey.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PlaybackCheck.php';
+require __DIR__ . '/../../extensions/Others/PaywarrStats/PlaybackSessions.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/People.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/Wrapped.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/AccountCheck.php';
