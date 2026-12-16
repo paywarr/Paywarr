@@ -26,7 +26,7 @@ class Rewards
 
     /** The shuffle's rules until the admin saves others: no reward twice, no limits. */
     public const DEFAULT_SETTINGS = ['odds' => self::DEFAULT_ODDS, 'eve_odds' => self::DEFAULT_EVE_ODDS, 'no_duplicates' => true,
-        'type_caps' => [], 'min' => ['rare' => 0, 'epic' => 0, 'legendary' => 0], 'max_value' => 0.0];
+        'allow_greetings' => false, 'type_caps' => [], 'min' => ['rare' => 0, 'epic' => 0, 'legendary' => 0], 'max_value' => 0.0];
 
     /**
      * The starter library: 80 rewards (40 common, 18 uncommon, 12 rare, 7 epic, 3 legendary).
@@ -63,16 +63,16 @@ class Rewards
         ['friend-12', 'common', '🎁', 'friend', 12, 'Share the cheer', 'A code that gives a friend 12% off their first period.', 'Friend codes', 'share'],
         ['friend-14', 'common', '🤝', 'friend', 14, 'Bring a friend', 'A code that gives a friend 14% off their first period.', 'Friend codes', 'share'],
         ['friend-10b', 'common', '💌', 'friend', 10, 'A card for a friend', 'A code that gives a friend 10% off their first period.', 'Friend codes', 'share'],
-        ['note-cocoa', 'common', '☕', 'note', 0, 'Cocoa tip', 'Hot cocoa and a Christmas film tonight? Pick one you haven\'t seen since you were little.', 'Greetings', 'tip'],
-        ['note-wrap', 'common', '🎁', 'note', 0, 'Wrapping tip', 'A series is the perfect company for wrapping presents.', 'Greetings', 'tip'],
-        ['note-lights', 'common', '💡', 'note', 0, 'Lights on', 'Turn the lights down and the fairy lights on. Film time.', 'Greetings', 'tip'],
-        ['note-snowman', 'common', '⛄', 'note', 0, 'Snowman', 'No snow? A snowy film will do.', 'Greetings', 'fun'],
-        ['note-thanks', 'common', '💚', 'note', 0, 'Thank you', 'Thank you for being with us this year.', 'Greetings', 'thanks'],
-        ['note-popcorn', 'common', '🍿', 'note', 0, 'Popcorn', 'Popcorn with cinnamon: try it tonight.', 'Greetings', 'tip'],
-        ['note-countdown', 'common', '⏳', 'note', 0, 'Counting down', 'The days are getting shorter, the evenings longer: perfect for films.', 'Greetings', 'classic'],
-        ['note-classics', 'common', '📺', 'note', 0, 'The classics', 'Have you found the Christmas classics yet?', 'Greetings', 'film'],
-        ['note-family', 'common', '👨‍👩‍👧', 'note', 0, 'Together', 'A film is better together. Who do you watch with this year?', 'Greetings', 'family'],
-        ['note-merry', 'common', '🎄', 'note', 0, 'Merry December', 'Merry December from all of us.', 'Greetings', 'classic'],
+        ['gift-cocoa', 'common', '☕', 'days', 1, 'Cocoa treat', 'A free day for a Christmas film and hot cocoa.', 'Free days', 'cosy'],
+        ['gift-wrap', 'common', '🎁', 'code', 5, 'Wrapping gift', 'A personal code for 5% off a period.', 'Codes', 'code'],
+        ['gift-lights', 'common', '💡', 'requests', 1, 'Lights on', 'One free request for your next film night.', 'Requests', 'film'],
+        ['gift-snowman', 'common', '⛄', 'days', 1, 'Snowman day', 'Enjoy one free day.', 'Free days', 'winter'],
+        ['gift-thanks', 'common', '💚', 'discount', 7, 'Thank you gift', '7% off your next invoice.', 'Discounts', 'invoice'],
+        ['gift-popcorn', 'common', '🍿', 'requests', 2, 'Popcorn night', 'Two free requests for a film night.', 'Requests', 'film'],
+        ['gift-countdown', 'common', '⏳', 'code', 7, 'Countdown ticket', 'A personal code for 7% off a period.', 'Codes', 'code'],
+        ['gift-classics', 'common', '📺', 'requests', 1, 'Christmas classics', 'One free request for a Christmas classic.', 'Requests', 'film'],
+        ['gift-family', 'common', '🎄', 'code', 9, 'Together ticket', 'A personal code for 9% off a period.', 'Codes', 'code'],
+        ['gift-merry', 'common', '⭐', 'code', 11, 'Merry December gift', 'A personal code for 11% off a period.', 'Codes', 'code'],
 
         ['days-2-weekend', 'uncommon', '📅', 'days', 2, 'Long weekend', 'Two free days.', 'Free days', 'weekend'],
         ['days-2-lucia', 'uncommon', '🕯️', 'days', 2, 'Lucia\'s light', 'Two free days to light up December.', 'Free days', 'classic'],
@@ -272,8 +272,41 @@ class Rewards
         $maxValue = $stored['max_value'] ?? 0;
 
         return ['odds' => $clean($stored['odds'] ?? null, self::DEFAULT_ODDS), 'eve_odds' => $clean($stored['eve_odds'] ?? null, self::DEFAULT_EVE_ODDS),
-            'no_duplicates' => (bool) ($stored['no_duplicates'] ?? true), 'type_caps' => $caps, 'min' => $min,
+            'no_duplicates' => (bool) ($stored['no_duplicates'] ?? true), 'allow_greetings' => (bool) ($stored['allow_greetings'] ?? false), 'type_caps' => $caps, 'min' => $min,
             'max_value' => is_numeric($maxValue) && (float) $maxValue > 0 ? round((float) $maxValue, 2) : 0.0];
+    }
+
+    /**
+     * Only draw active rewards that the configured audience can actually receive.
+     * Surprise choices are evaluated using the same filtering as Calendar::pick.
+     * A greeting is a deliberate opt-in, never a fallback for a disabled gift.
+     */
+    public static function eligible(array $library, array $settings, array $rules): array
+    {
+        $allowGreetings = (bool) ($settings['allow_greetings'] ?? false);
+        $off = $rules['off'] ?? [];
+        $audiences = !empty($rules['everyone']) ? [true, false] : [true];
+
+        return array_filter($library, static function (array $reward) use ($allowGreetings, $off, $audiences): bool {
+            if (empty($reward['active'])) {
+                return false;
+            }
+            foreach ($audiences as $subscriber) {
+                if ($reward['type'] === 'surprise') {
+                    $choices = array_filter($reward['choices'] ?? [], fn ($choice) => !in_array($choice['type'], $off, true)
+                        && ($subscriber || !in_array($choice['type'], Calendar::NEEDS_SUBSCRIPTION, true)));
+                    if ($choices === [] || (!$allowGreetings && in_array('note', array_column($choices, 'type'), true))) {
+                        return false;
+                    }
+                } elseif (in_array($reward['type'], $off, true)
+                    || (!$subscriber && in_array($reward['type'], Calendar::NEEDS_SUBSCRIPTION, true))
+                    || (!$allowGreetings && $reward['type'] === 'note')) {
+                    return false;
+                }
+            }
+
+            return true;
+        });
     }
 
     /** How many active rewards each rarity has. @return array<string, int> */
@@ -296,9 +329,9 @@ class Rewards
      *
      * @return array{errors: string[], warnings: string[]}
      */
-    public static function feasibility(array $library, array $settings): array
+    public static function feasibility(array $library, array $settings, array $rules = Calendar::DEFAULT_RULES): array
     {
-        $counts = self::counts($library);
+        $counts = self::counts(self::eligible($library, $settings, $rules));
         $errors = $warnings = [];
         $active = array_sum($counts);
         if ($settings['no_duplicates'] && $active < 24) {
@@ -363,10 +396,13 @@ class Rewards
      * @param  callable(int, int): int  $random
      * @return array{doors: array<int, array<string, mixed>>, notes: string[]}
      */
-    public static function shuffle(array $library, array $settings, array $doors, array $days, callable $random): array
+    public static function shuffle(array $library, array $settings, array $doors, array $days, callable $random, array $rules = Calendar::DEFAULT_RULES): array
     {
         $days = array_values(array_unique(array_filter($days, fn ($d) => $d >= 1 && $d <= 24)));
-        $available = array_values(array_filter($library, fn ($r) => !empty($r['active'])));
+        $available = array_values(self::eligible($library, $settings, $rules));
+        if ($days !== [] && $available === []) {
+            throw new RuntimeException('No eligible rewards. Enable real gift types under Who and which gifts, or install more rewards for the selected audience.');
+        }
         $kept = array_diff_key($doors, array_flip($days));
         $used = array_column($kept, 'reward');
         $types = array_count_values(array_column($kept, 'type'));
