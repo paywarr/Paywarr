@@ -394,9 +394,9 @@ JS;
                         continue;
                     }
                     foreach ($this->silo()->history((string) $account['id'], 2000) as $play) {
-                            if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
-                                continue;
-                            }
+                        if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
+                            continue;
+                        }
                         $plays[] = $this->peopleSiloPlay($play, ['who' => null, 'server' => 'Silo']);
                     }
                 }
