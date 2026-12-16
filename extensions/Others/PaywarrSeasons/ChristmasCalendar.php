@@ -1018,7 +1018,7 @@ class ChristmasCalendar
 .xc-hero h1{font-size:clamp(1.8rem,4.5vw,2.8rem);font-weight:900;letter-spacing:-.02em;margin:.7rem 0 .5rem}
 .xc-year{color:var(--xc-accent)}
 .xc-hero p{color:var(--xc-dim);line-height:1.55;margin:0}
-.xc-badge{display:inline-block;font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:.3rem .7rem;border-radius:999px;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#fca5a5}
+.xc-badge{display:inline-block;font-size:.68rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;padding:.3rem .7rem;border-radius:999px;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.5);color:#dc2626}
 .xc-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr));min-width:min(100%,22rem);gap:.6rem;align-self:flex-start}
 .xc-stat{min-width:0;padding:.75rem .9rem;border-radius:.7rem;background:var(--xc-bg);border:1px solid var(--xc-line)}
 .xc-progress{margin-top:1.4rem}
