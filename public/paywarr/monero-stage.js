@@ -21,6 +21,7 @@
         let phase = phases.includes(root.dataset.phase) ? root.dataset.phase : 'unavailable';
         let deadline = performance.now() + Math.max(0, Number(root.dataset.remaining) || 0) * 1000;
         let pending = false;
+        let refreshBusy = false;
         let pinned = amount?.value && address?.value ? {amount:amount.value,address:address.value} : null;
         let blocked = ['confirming','verifying','credited','expired','review'].includes(phase);
         const put = (element, value) => {
@@ -82,13 +83,15 @@
             tick();
         }
         async function poll(manual = false) {
-            if (pending || (!manual && document.hidden) || !root.isConnected) return;
-            pending = true;
+            if ((!manual && document.hidden) || !root.isConnected) return;
             if (manual && refresh) {
+                refreshBusy = true;
                 refresh.disabled = true;
                 refresh.setAttribute('aria-busy','true');
                 put(refreshLabel,root.dataset.refreshing);
             }
+            if (pending) return; // A manual click joins an already running status check.
+            pending = true;
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(),12000);
             try {
@@ -108,7 +111,8 @@
             finally {
                 clearTimeout(timeout);
                 pending = false;
-                if (manual && refresh) {
+                if (refreshBusy && refresh) {
+                    refreshBusy = false;
                     refresh.disabled = false;
                     refresh.removeAttribute('aria-busy');
                     put(refreshLabel,root.dataset.retry);
