@@ -400,6 +400,25 @@ $mine = ['starter-days-cocoa' => ['name' => 'My cocoa', 'active' => false] + $st
 [$installed, $added] = Rewards::install($mine);
 same([79, 81, 'My cocoa', false], [$added, count($installed), $installed['starter-days-cocoa']['name'], $installed['starter-days-cocoa']['active']], 'installing keeps changed and turned-off rewards, adds the rest');
 same(0, Rewards::install($installed)[1], 'installing twice adds nothing');
+
+ok(!array_filter($starter, fn ($r) => $r['type'] === 'note'), 'all 80 starter rewards give a real gift');
+$oldNote = ['id' => 'starter-note-cocoa', 'type' => 'note', 'amount' => 0, 'value' => 0.0, 'name' => 'Cocoa tip', 'description' => 'A greeting', 'category' => 'Greetings', 'tags' => ['starter', 'tip']] + $starter['starter-days-cocoa'];
+[$upgraded, $added] = Rewards::install([$oldNote['id'] => $oldNote]);
+same('note', $upgraded[$oldNote['id']]['type'], 'upgrading never overwrites an existing reward');
+same(80, $added, 'real replacements have new IDs and can be installed alongside legacy greetings');
+$customNote = ['id' => 'my-greeting', 'type' => 'note', 'amount' => 0, 'value' => 0.0] + $starter['starter-days-cocoa'];
+$realSettings = Rewards::settings(null);
+$eligible = Rewards::eligible([$customNote['id'] => $customNote] + $starter, $realSettings, Calendar::DEFAULT_RULES);
+ok(!isset($eligible['my-greeting']), 'greetings are excluded by default even if they are active');
+ok(isset(Rewards::eligible([$customNote['id'] => $customNote], ['allow_greetings' => true] + $realSettings, Calendar::DEFAULT_RULES)['my-greeting']), 'greetings require explicit opt-in');
+$restricted = Rewards::eligible($starter, $realSettings, ['everyone' => true, 'off' => ['discount', 'friend']] + Calendar::DEFAULT_RULES);
+ok($restricted !== [], 'personal codes can still be selected for accounts without subscriptions');
+foreach ($restricted as $reward) {
+    $gift = Calendar::pick($reward, ['discount', 'friend'], false, fn () => 1);
+    same('code', $gift['type'], 'only usable personal codes remain under these rules');
+}
+same([], Rewards::eligible($starter, $realSettings, ['off' => ['days', 'requests', 'discount', 'code', 'friend']] + Calendar::DEFAULT_RULES), 'all real gifts disabled: no eligible rewards');
+
 same([null, null, null], [Rewards::clean(['id' => 'Bad Id'] + $starter['starter-days-cocoa']), Rewards::clean(['rarity' => ''] + $starter['starter-days-cocoa']),
     Rewards::clean(['type' => 'upload_credits'] + $starter['starter-days-cocoa'])], 'a bad id, no rarity or an unknown type is refused');
 same(null, Rewards::clean(['icon' => '<b>x</b>'] + $starter['starter-days-cocoa']), 'an icon with markup is refused');
@@ -429,6 +448,7 @@ ok(Calendar::rank(Calendar::rarity($done['doors'][24])) >= Calendar::rank('rare'
 same([$starter[$ids[0]]['name'], $starter[$ids[0]]['icon']], [$done['doors'][1]['name'], $done['doors'][1]['icon']], 'a door carries the reward\'s name and icon');
 $changed = Calendar::plan($done['doors']);
 same($done['doors'], $changed, 'a door from the library survives the plan\'s cleaning (its snapshot)');
+ok(!in_array('note', array_column($done['doors'], 'type'), true), 'a full shuffle has no greeting-only doors');
 
 $kept = Rewards::shuffle($library, $settings, $done['doors'], [5], $random(2));
 same(array_diff_key($done['doors'], [5 => 1]), array_diff_key($kept['doors'], [5 => 1]), 'shuffling one door leaves the others');
