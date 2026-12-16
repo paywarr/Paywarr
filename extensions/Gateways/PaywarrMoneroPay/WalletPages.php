@@ -21,7 +21,7 @@ final class WalletPages
         $this->authorize($network);
         return response()->view('layouts.app',[
             'slot'=>new HtmlString(view('paywarr-moneropay::wallet',['network'=>$network])->render()),
-            'title'=>__('MoneroPay wallet'),
+            'title'=>__('MoneroPay wallet'),'sidebar'=>true,
         ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
 
