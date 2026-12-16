@@ -1241,7 +1241,7 @@ class PaywarrStats extends Extension
             foreach ($stats['top_genres'] ?? [] as $genre) {
                 $part['genres'][(string) $genre['genre']] = ($part['genres'][(string) $genre['genre']] ?? 0) + (int) $genre['plays'];
             }
-            foreach (PlaybackSessions::tracearr($this->client()->userHistory($id)) as $play) {
+            foreach ($this->normalizeTracearr($this->client()->userHistory($id)) as $play) {
                 $part['plays'][] = $this->play($play);
             }
             foreach ($this->client()->watchedMedia($id, 'show') as $show) {
@@ -1292,7 +1292,7 @@ class PaywarrStats extends Extension
         $part['from_plays'] = true;
         $now = time();
         $seen = [];
-        foreach (PlaybackSessions::tracearr($this->ownPlays($id, $this->client()->userHistory($id, 1000))) as $raw) {
+        foreach ($this->normalizeTracearr($this->ownPlays($id, $this->client()->userHistory($id, 1000))) as $raw) {
             $play = $this->play($raw);
             $part['plays'][] = $play;
             $started = strtotime($play['started_at']) ?: 0;
@@ -1352,6 +1352,9 @@ class PaywarrStats extends Extension
         $movies = [];   // content ID => plays
         $series = [];   // lower-case title => details
         foreach ($raw as $play) {
+            if (PlaybackSessions::expiredWithoutPlayback($play)) {
+                continue;
+            }
             $part['plays'][] = $this->siloPlay($play);
             $item = (string) ($play['media_item_id'] ?? '');
             $title = (string) ($play['series_title'] ?? '');
@@ -2332,6 +2335,12 @@ class PaywarrStats extends Extension
         } catch (Throwable $e) {
             return false;
         }
+    }
+
+    /** Normalize history using native Silo evidence where configured. */
+    private function normalizeTracearr(array $rows): array
+    {
+        return PlaybackSessions::tracearr($rows, $this->client(), $this->configured('silo') ? $this->silo() : null, trim((string) $this->config('silo_live_server')));
     }
 
     /** Silo's own API for plays: set up, and Tracearr doesn't watch Silo. */

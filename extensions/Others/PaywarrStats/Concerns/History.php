@@ -89,7 +89,7 @@ trait History
                 foreach ($this->matchIdentities($others, $this->client()->users(), $this->tracearrServerNames(...)) as $id) {
                     $raw = $this->client()->userHistory($id, self::HISTORY_MAX_PLAYS);
                     $cut = $cut || count($raw) >= self::HISTORY_MAX_PLAYS;
-                    foreach (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::tracearr($this->ownPlays($id, $raw)) as $play) {
+                    foreach ($this->normalizeTracearr($this->ownPlays($id, $raw)) as $play) {
                         $list[] = $this->historyRow($this->play($play));
                     }
                 }
@@ -104,6 +104,9 @@ trait History
                     $raw = $this->silo()->history((string) $id, self::HISTORY_MAX_PLAYS);
                     $cut = $cut || count($raw) >= self::HISTORY_MAX_PLAYS;
                     foreach ($raw as $play) {
+                        if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
+                            continue;
+                        }
                         $list[] = $this->historyRow($this->siloPlay($play));
                     }
                 }

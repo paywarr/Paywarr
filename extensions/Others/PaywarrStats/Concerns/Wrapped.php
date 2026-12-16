@@ -52,7 +52,7 @@ trait Wrapped
             $others = $viaTracearr ? $accounts : array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
             if ($others && $this->watchConfigured()) {
                 foreach ($this->matchIdentities($others, $this->client()->users(), $this->tracearrServerNames(...)) as $id) {
-                    foreach (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::tracearr($this->ownPlays($id, $this->client()->userHistory($id, 3000))) as $play) {
+                    foreach ($this->normalizeTracearr($this->ownPlays($id, $this->client()->userHistory($id, 3000))) as $play) {
                         $plays[] = $this->peopleTracearrPlay($play, []);
                     }
                 }
@@ -61,6 +61,9 @@ trait Wrapped
                 foreach ($silo as $account) {
                     if (ctype_digit((string) $account['id'])) {
                         foreach ($this->silo()->history((string) $account['id'], 2000) as $play) {
+                            if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
+                                continue;
+                            }
                             $plays[] = $this->peopleSiloPlay($play, ['who' => null, 'server' => 'Silo']);
                         }
                     }
@@ -381,7 +384,7 @@ JS;
         try {
             $plays = [];
             if ($this->watchConfigured()) {
-                foreach (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::tracearr($this->client()->history(strtotime($year . '-01-01 00:00:00'), 50000)) as $play) {
+                foreach ($this->normalizeTracearr($this->client()->history(strtotime($year . '-01-01 00:00:00'), 50000)) as $play) {
                     $plays[] = $this->peopleTracearrPlay($play, []);
                 }
             }
@@ -391,6 +394,9 @@ JS;
                         continue;
                     }
                     foreach ($this->silo()->history((string) $account['id'], 2000) as $play) {
+                        if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
+                            continue;
+                        }
                         $plays[] = $this->peopleSiloPlay($play, ['who' => null, 'server' => 'Silo']);
                     }
                 }

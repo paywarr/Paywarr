@@ -113,7 +113,7 @@ trait People
                     $serversOf[strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? ''))][strtolower((string) ($play['server_name'] ?? ''))] = true;
                 }
                 $hints = ['servers_of' => array_map('count', $serversOf), 'servers' => $this->peopleServerNames(), 'externals' => $this->peopleExternalIds()];
-                foreach (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::tracearr($history) as $play) {
+                foreach ($this->normalizeTracearr($history) as $play) {
                     $source[] = $this->peopleTracearrPlay($play, $owners, $hints);
                 }
                 $error = null;
@@ -135,6 +135,9 @@ trait People
                         $cut['Silo'] = max($cut['Silo'] ?? 0, $back);
                     }
                     foreach ($history as $play) {
+                        if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
+                            continue;
+                        }
                         $normal = $this->peopleSiloPlay($play, $owner);
                         if ($normal['started'] >= $since) {
                             $source[] = $normal;
