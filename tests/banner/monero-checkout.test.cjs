@@ -4,9 +4,9 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const address = '7' + 'B'.repeat(94);
 const payment = { amount: '0.004', address, qr: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=' };
-const active = { phase: 'awaiting', label: 'Awaiting payment', remaining: 600, payment_available: true, payment, last_checked_at: '2026-12-16 07:50:01' };
+const active = { phase: 'awaiting', label: 'Awaiting payment', remaining: 600, payment_available: true, confirmations:null, detected_before_deadline:false, payment, last_checked_at: '2026-12-16 07:50:01' };
 const html = '<article data-monero-stage data-checkout="true" data-phase="awaiting" data-status-url="/status" data-remaining="600" data-unavailable="Status unavailable" data-expired="Expired" data-retry="Refresh status" data-refreshing="Checking" data-copied="Copied" data-copy-failed="Select and copy" data-instructions="Scan or copy" data-paused="Do not send additional funds" data-detected="Do not send again" data-recorded="Payment recorded">' +
-  '<p data-stage-label role="status">Awaiting payment</p><span data-stage-countdown></span><span data-stage-checked></span>' +
+  '<p data-stage-label role="status">Awaiting payment</p><div data-checkout-deadline><span data-stage-countdown></span></div><div data-checkout-progress hidden><span data-checkout-count></span><progress data-checkout-bar max="10" value="0"></progress></div><p data-checkout-timely hidden>Payment received before deadline</p><span data-stage-checked></span>' +
   '<div data-stage-payment><img data-checkout-qr src="' + payment.qr + '"><input id="stage-quote" value="0.004"><button data-stage-copy="stage-quote"><span data-copy-label>Copy amount</span></button><textarea id="stage-address">' + address + '</textarea></div>' +
   '<p data-checkout-notice></p><p data-checkout-copy-status role="status"></p><button data-checkout-refresh><span data-refresh-label>Refresh status</span></button>' +
   '<ol><li data-checkout-step="amount"></li><li data-checkout-step="payment"></li><li data-checkout-step="recorded"></li></ol></article>';
@@ -44,14 +44,23 @@ const html = '<article data-monero-stage data-checkout="true" data-phase="awaiti
     await page.locator('[data-stage-copy]').click();
     await page.waitForFunction(() => document.querySelector('[data-copy-label]').textContent === 'Copied');
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '0.004');
-    response = {...active, phase:'confirming', label:'Confirming payment', payment_available:false, payment:null};
+    response = {...active, phase:'confirming', label:'Confirming payment', confirmations:8, detected_before_deadline:true, payment_available:false, payment:null};
     const before = requests;
     await page.locator('[data-checkout-refresh]').click();
     await details.waitFor({state:'hidden'});
     assert.ok(requests > before);
     assert.equal(await page.locator('[data-stage-label]').textContent(), 'Confirming payment');
     assert.match(await page.locator('[data-checkout-notice]').textContent(), /Do not send/);
-    response = {...response, phase:'credited', label:'Payment recorded'};
+    assert.equal(await page.locator('[data-checkout-deadline]').isVisible(),false);
+    assert.equal(await page.locator('[data-checkout-count]').textContent(),'8/10');
+    assert.equal(await page.locator('[data-checkout-bar]').getAttribute('value'),'8');
+    assert.equal(await page.locator('[data-checkout-timely]').isVisible(),true);
+    response = {...response,remaining:0};
+    await page.locator('[data-checkout-refresh]').click();
+    await page.waitForFunction(() => document.querySelector('[data-stage-countdown]').textContent === '0:00');
+    assert.equal(await page.locator('[data-stage-label]').textContent(),'Confirming payment');
+    assert.equal(await page.locator('[data-checkout-deadline]').isVisible(),false);
+    response = {...response, phase:'credited', label:'Payment recorded', confirmations:10};
     await page.locator('[data-checkout-refresh]').click();
     await page.waitForFunction(() => document.querySelector('[data-stage-label]').textContent === 'Payment recorded');
     assert.equal(await details.isVisible(), false);
