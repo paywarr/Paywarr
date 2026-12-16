@@ -24,6 +24,7 @@ final class PlaybackSessions
         usort($ordered, static fn ($a, $b) => self::timestamp($a, 'started_at') <=> self::timestamp($b, 'started_at'));
         $result = [];
         $last = [];
+        $merged = false;
         foreach ($ordered as $row) {
             $key = self::key($row);
             if ($key !== null && isset($last[$key])) {
@@ -37,6 +38,7 @@ final class PlaybackSessions
                     $previous['watched'] = !empty($row['watched']);
                     $previous['segment_count'] = (int) ($previous['segment_count'] ?? 1) + (int) ($row['segment_count'] ?? 1);
                     $result[$index] = $previous;
+                    $merged = true;
 
                     continue;
                 }
@@ -47,7 +49,7 @@ final class PlaybackSessions
             $result[] = $row;
         }
 
-        return array_reverse($result);
+        return $merged ? array_reverse($result) : $rows;
     }
 
     private static function timestamp(array $row, string $field): int
