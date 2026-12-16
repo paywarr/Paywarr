@@ -41,6 +41,17 @@ const pass = (what) => console.log(`  ok    ${what}`);
     }
     if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-customer.png'), fullPage: true });
 
+    // The calendar owns its holiday presentation; no global theme or extra snow canvas.
+    const festive = page.locator('.xc.xc-festive');
+    await festive.waitFor();
+    assert.equal(await festive.locator('.xc-scene[aria-hidden=true]').count(), 1);
+    assert.equal(await festive.locator('.xc-hero-art[aria-hidden=true]').count(), 1);
+    assert.equal(await festive.locator('.xc-door').count(), 24);
+    assert.equal(await festive.locator('.xc-24 .xc-eve-art[aria-hidden=true]').count(), 1);
+    assert.equal(await festive.evaluate(el => getComputedStyle(el).getPropertyValue('--xc-accent').trim()), '#ffcf70');
+    assert.equal(await festive.locator('.xc-hero').evaluate(el => getComputedStyle(el).backgroundImage !== 'none'), true);
+    pass('the calendar has its own Christmas palette and decorative artwork');
+
     // The gift as stored, after a reload, and copying its code.
     const code = (await page.locator('.xc-won code').first().innerText()).trim();
     assert.match(code, /^XMAS-[A-Z0-9]{4}-[A-Z0-9]{4}$/, 'the friend code from door 5 is shown');
@@ -85,6 +96,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
     await page.goto(base + '/dashboard', { waitUntil: 'networkidle' });
     await toggle.waitFor();
+    assert.equal(await page.locator('.xc-festive, .xc-scene').count(), 0, 'Christmas decoration stays on its page');
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false', 'turned off stays off on the next page');
     await toggle.click();
     pass('the effect script is its own file, kept a year; turning it off is remembered');
