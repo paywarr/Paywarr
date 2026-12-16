@@ -42,7 +42,7 @@ final class StagePages
             'slot'=>new HtmlString(view('paywarr-moneropay::stage',[
                 'rows'=>StageRuntime::history($actor),'selected'=>$selected,'configured'=>$configured,
                 'paymentAvailable'=>$paymentAvailable,'qr'=>$qr,'ratesConfigured'=>MarketRates::configured(),
-            ])->render()),'title'=>__('MoneroPay Stagenet'),
+            ])->render()),'title'=>__('MoneroPay Stagenet'),'sidebar'=>true,
         ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
 

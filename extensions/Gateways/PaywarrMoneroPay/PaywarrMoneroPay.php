@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
 
-#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.6.5',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
+#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.6.6',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
 final class PaywarrMoneroPay extends Gateway
 {
     public function getConfig($values=[])
@@ -53,14 +53,24 @@ final class PaywarrMoneroPay extends Gateway
             throw ValidationException::withMessages(['selectedMethod'=>__('Monero checkout unavailable or requires review. Contact support before retrying.')]);
         }
     }
+    public static function staffNavigation(): array
+    {
+        return [
+            'name'=>__('MoneroPay'),'icon'=>'ri-wallet-3','priority'=>28,'paywarr_section'=>'admin',
+            'condition'=>MoneroAccess::canConfigure(Auth::user()),
+            'children'=>[
+                ['name'=>__('Wallet — Stagenet'),'route'=>'extensions.paywarr-moneropay.wallet','params'=>['network'=>'stagenet'],'spa'=>false],
+                ['name'=>__('Wallet — Mainnet'),'route'=>'extensions.paywarr-moneropay.wallet','params'=>['network'=>'mainnet'],'spa'=>false],
+                ['name'=>__('Stagenet diagnostics'),'route'=>'extensions.paywarr-moneropay.stage','spa'=>false],
+            ],
+        ];
+    }
+
     public function boot()
     {
         View::addNamespace('paywarr-moneropay',__DIR__.'/resources/views');
         require __DIR__.'/routes.php';
-        Event::listen('navigation.dashboard',static fn()=>[
-            'name'=>__('MoneroPay Stagenet'),'route'=>'extensions.paywarr-moneropay.stage',
-            'icon'=>'ri-wallet-3','priority'=>28,'condition'=>MoneroAccess::canConfigure(Auth::user()),
-        ]);
+        Event::listen('navigation.dashboard',static fn()=>self::staffNavigation());
         if (!app()->runningInConsole()) { return; }
         Artisan::command('paywarr:monero-stage-sweep',function(){
             try { StageRuntime::sweep(MoneroPayClient::configured(),WalletRpc::configured()); } catch (\Throwable) {

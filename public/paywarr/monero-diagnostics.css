@@ -1,0 +1,22 @@
+/* Diagnostic-only layout. Shared Monero checkout and wallet tokens provide colors. */
+.pw-diagnostics__tools { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+.pw-diagnostics__connection { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:1rem; }
+.pw-diagnostics__form { display:grid; align-content:start; gap:.65rem; }
+.pw-diagnostics__form:only-of-type { grid-column:1/-1; }
+.pw-diagnostics__tools > .pw-diagnostics__form:last-child:nth-child(2) { grid-column:1/-1; }
+.pw-diagnostics__form form { margin-top:.4rem; }
+.pw-diagnostics__attempt { display:grid; gap:1.15rem; }
+.pw-diagnostics__heading h2 { margin:0; }
+.pw-diagnostics__facts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; padding:1rem; border:1px solid var(--pw-line); border-radius:.75rem; background:var(--pw-bg); }
+.pw-diagnostics__quote { grid-template-columns:1fr; gap:.35rem; font-size:.85rem; overflow-wrap:anywhere; }
+.pw-diagnostics__status { font-size:1.1rem; font-weight:700; overflow-wrap:anywhere; }
+.pw-diagnostics__id,.pw-diagnostics__order { overflow-wrap:anywhere; }
+.pw-diagnostics__order { color:var(--pw-accent); text-decoration:underline; text-underline-offset:.2em; }
+.pw-diagnostics__select { width:100%; min-height:44px; padding:.7rem; border:1px solid var(--pw-line); border-radius:.65rem; color:var(--pw-ink); background:var(--pw-bg); font:inherit; }
+.pw-diagnostics__select:focus-visible { outline:2px solid var(--pw-accent); outline-offset:3px; }
+.pw-diagnostics__attempt .pw-monero__fields { align-content:start; }
+@media(max-width:640px) {
+    .pw-diagnostics__tools,.pw-diagnostics__facts { grid-template-columns:minmax(0,1fr); }
+    .pw-diagnostics__connection { align-items:flex-start; flex-direction:column; }
+    .pw-diagnostics__form .pw-monero__button { width:100%; }
+}
