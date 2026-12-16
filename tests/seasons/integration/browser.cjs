@@ -24,6 +24,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await page.click('form button[type=submit]');
     await page.waitForURL((url) => url.pathname !== '/login');
   };
+  let admin = null;
   try {
     // The customer.
     const context = await browser.newContext();
@@ -102,7 +103,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await context.close();
 
     // The admin page.
-    const admin = await (await browser.newContext()).newPage();
+    admin = await (await browser.newContext()).newPage();
     watch(admin, 'admin');
     await signIn(admin, 'admin@example.com');
     await admin.goto(base + '/admin/paywarr-seasons-calendar', { waitUntil: 'networkidle' });
@@ -164,6 +165,18 @@ const pass = (what) => console.log(`  ok    ${what}`);
     pass('"Publish": the draft becomes next year\'s plan');
 
     assert.deepEqual(errors, [], 'no server errors or script errors');
+  } catch (error) {
+    // What the admin page showed when it failed: errors, open dialogs, buttons and fields.
+    console.error('errors so far:', errors);
+    if (admin) {
+      console.error('admin url:', admin.url());
+      console.error(await admin.evaluate(() => JSON.stringify({
+        dialogs: [...document.querySelectorAll('[role=dialog], .fi-modal')].map((d) => ({ cls: d.className, open: d.offsetParent !== null, text: d.innerText.slice(0, 200) })),
+        buttons: [...document.querySelectorAll('button')].filter((b) => b.offsetParent !== null).map((b) => b.innerText.trim()).filter(Boolean),
+        fields: [...document.querySelectorAll('select, input')].map((f) => ({ id: f.id, name: f.name, label: f.labels?.[0]?.innerText, aria: f.getAttribute('aria-label'), visible: f.offsetParent !== null })),
+      }, null, 1)).catch((e) => String(e)));
+    }
+    throw error;
   } finally {
     await browser.close();
   }
