@@ -3,6 +3,22 @@
     // that is in both (Requests, My stats, Report a problem) is shown once.
     $topLinks = \App\Classes\Navigation::getLinks();
     $topUrls = collect($topLinks)->pluck('url')->filter()->map(fn ($url) => rtrim($url, '/'))->all();
+    $dashboardLinks = collect(\App\Classes\Navigation::getDashboardLinks())->filter(fn ($nav) => $nav['condition'] ?? true);
+    $staffLinks = $dashboardLinks->filter(fn ($nav) => ($nav['paywarr_section'] ?? '') === 'admin');
+    $memberLinks = $dashboardLinks->reject(fn ($nav) => ($nav['paywarr_section'] ?? '') === 'admin');
+    $accountUrl = rtrim(route('account'), '/');
+    $ticketUrl = rtrim(route('tickets'), '/');
+    $accountItems = $memberLinks->filter(fn ($nav) => collect($nav['children'] ?? [])->contains(fn ($child) => rtrim($child['url'] ?? '', '/') === $accountUrl));
+    $supportItems = $memberLinks->filter(fn ($nav) => rtrim($nav['url'] ?? '', '/') === $ticketUrl || ($nav['route'] ?? '') === 'extensions.wizarr.report');
+    $mainItems = $memberLinks->reject(fn ($nav) => $accountItems->containsStrict($nav) || $supportItems->containsStrict($nav));
+    $staffPanel = auth()->check() && auth()->user()->role_id !== null;
+    $danish = app()->getLocale() === 'da';
+    $sections = [
+        ['name' => $danish ? 'Medlemscenter' : 'Member center', 'links' => $mainItems],
+        ['name' => $danish ? 'Support' : 'Support', 'links' => $supportItems],
+        ['name' => $danish ? 'Konto' : 'Account', 'links' => $accountItems],
+        ['name' => $danish ? 'Administration' : 'Administration', 'links' => $staffLinks, 'staffPanel' => $staffPanel],
+    ];
 @endphp
 <div class="lg:px-4 lg:py-6 flex flex-col gap-2">
     <div class="flex flex-col gap-2 md:hidden">
@@ -57,8 +73,17 @@
     </div>
 
     <div class="flex flex-col gap-2">
-        <div class="hub-nav-label">{{ app()->getLocale() === 'da' ? 'Medlemscenter' : 'Member center' }}</div>
-        @foreach (\App\Classes\Navigation::getDashboardLinks() as $nav)
+        @foreach ($sections as $section)
+        @if($section['links']->isNotEmpty() || ($section['staffPanel'] ?? false))
+        <div class="hub-nav-label">{{ $section['name'] }}</div>
+        @if($section['staffPanel'] ?? false)
+            <div class="flex items-center rounded-lg hover:bg-primary/5">
+                <x-navigation.link :href="route('filament.admin.pages.dashboard')" :spa="false" class="w-full">
+                    <x-ri-settings-3-line class="size-5 fill-base/50" /> {{ __('navigation.admin') }}
+                </x-navigation.link>
+            </div>
+        @endif
+        @foreach ($section['links'] as $nav)
         @if (!empty($nav['children']))
         <div x-data="{ activeAccordion: {{ $nav['active'] ? 'true' : 'false' }} }"
             class="relative w-full mx-auto overflow-hidden text-sm font-normal divide-y divide-gray-200">
@@ -105,9 +130,8 @@
             </x-navigation.link>
         </div>
         @endif
-        @isset($nav['separator'])
-        <div class="h-px w-full bg-neutral"></div>
-        @endisset
+        @endforeach
+        @endif
         @endforeach
         <div class="flex flex-row items-center mt-4 justify-between md:hidden">
             <livewire:components.locale-switch />
