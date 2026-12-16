@@ -474,6 +474,41 @@ ok(abs(array_sum(Rewards::distribution($done['doors'])) - 100) < 0.5, 'the calen
 $edited = ['name' => 'Renamed', 'amount' => 30] + $starter['starter-days-cocoa'];
 same($done['doors'], Rewards::shuffle([$edited['id'] => $edited] + $library, $settings, $done['doors'], [], $random(1))['doors'], 'editing a reward never changes a planned door');
 
+// Christmas Calendar V2, the customer's page: what an opened door shows, nothing about locked ones, the side cards.
+$secret = $ready;
+$secret[10] = ['type' => 'days', 'amount' => 7, 'rarity' => 'epic', 'name' => 'SECRET-PRIZE', 'icon' => '🦄', 'text' => 'SECRET-TEXT', 'reward' => 'starter-secret'];
+$html = ChristmasCalendar::doors($secret, [], $day('2026-12-04'), true, null, $url, 't');
+ok(!str_contains($html, 'SECRET') && !str_contains($html, '🦄') && !str_contains($html, 'starter-secret'), 'a locked door shows nothing of its reward (name, icon, text or id)');
+$html = ChristmasCalendar::doors($ready, [2 => ['type' => 'days', 'amount' => 3, 'rarity' => 'rare', 'name' => 'Three cosy days', 'icon' => '🛋️']], $day('2026-12-04'), true, 2, $url, 't');
+ok(str_contains($html, 'Three cosy days') && str_contains($html, '3 free day(s)') && str_contains($html, '🛋️') && str_contains($html, 'Rare'), 'an opened door: its icon, name, rarity and value');
+ok(str_contains($html, 'xc-reveal'), 'the door just opened has the reveal');
+$html = ChristmasCalendar::doors($ready, [2 => ['type' => 'days', 'amount' => 3, 'image' => 'paywarr-seasons/calendar/star.png']], $day('2026-12-04'), true, null, $url, 't', fn ($p) => '/storage/' . $p);
+ok(str_contains($html, 'src="/storage/paywarr-seasons/calendar/star.png"'), 'an opened door with a picture shows it');
+$won = ChristmasCalendar::winnings([1 => ['type' => 'note'], 5 => ['type' => 'days', 'amount' => 1], 3 => ['type' => 'code', 'amount' => 10]]);
+ok(str_contains($won, 'xc-won-list') && strpos($won, '>5<') < strpos($won, '>3<') && strpos($won, '>3<') < strpos($won, '>1<'), 'Your winnings: its own scroll box, the newest door first');
+ok(str_contains($won, '2 won'), 'Your winnings: how many gifts (a greeting is not one)');
+$hero = ChristmasCalendar::hero([1 => ['type' => 'note'], 2 => ['type' => 'note']], $day('2026-12-06'), ['catch_up' => false] + Calendar::DEFAULT_RULES);
+ok(str_contains($hero, '2 / 24') && str_contains($hero, '>3<') && str_contains($hero, 'aria-valuenow="2"'), 'the hero: 2 opened, 3 missed (doors 3 to 5), the progress bar');
+ok(str_contains(ChristmasCalendar::hero([], $day('2026-12-06'), Calendar::DEFAULT_RULES), 'Missed'), 'the hero shows Missed also when missed doors can be caught up');
+ok(str_contains(ChristmasCalendar::countdown($day('2026-11-20')), 'December 1'), 'Next door in, before December: the calendar opens December 1');
+ok(str_contains(ChristmasCalendar::countdown($day('2026-12-04')), 'data-left="43200"'), 'Next door in, December 4 at noon: 12 hours to door 5 (the shop\'s time)');
+ok(str_contains(ChristmasCalendar::countdown($day('2026-12-26')), 'Merry Christmas'), 'Next door in, after the 24th: all doors are out');
+$box = ChristmasCalendar::oddsBox(['common' => 53.0, 'uncommon' => 28.0, 'rare' => 13.0, 'epic' => 5.0, 'legendary' => 1.0], Calendar::DEFAULT_RULES);
+ok(str_contains($box, '53%') && str_contains($box, '1%') && str_contains($box, 'set before December'), 'The odds: the percents, and that the gifts are set in advance (not a new chance at each door)');
+$eve = ['type' => 'surprise', 'amount' => 0, 'choices' => [['type' => 'days', 'amount' => 7, 'weight' => 3], ['type' => 'days', 'amount' => 30, 'weight' => 1]]];
+same(['common' => 0.0, 'uncommon' => 0.0, 'rare' => 0.0, 'epic' => 75.0, 'legendary' => 25.0], Calendar::odds([24 => $eve], Calendar::DEFAULT_RULES), 'door 24 as a surprise: its own odds');
+ok(str_contains(ChristmasCalendar::oddsBox(Calendar::odds($ready, Calendar::DEFAULT_RULES), Calendar::DEFAULT_RULES, Calendar::odds([24 => $eve], Calendar::DEFAULT_RULES)), 'Door 24'), 'The odds: door 24\'s own, when it draws when opened');
+
+// Winners / Claims: one row per opened door, newest first, searchable.
+$claims = CalendarReport::claims([
+    ['id' => 7, 'email' => 'a@example.com', 'opened' => [1 => ['type' => 'days', 'amount' => 2, 'rarity' => 'uncommon', 'name' => 'Two days', 'at' => 100, 'got' => '2 free day(s)'], 2 => ['type' => 'note', 'at' => 300]]],
+    ['id' => 8, 'email' => 'b@example.com', 'opened' => [1 => ['type' => 'code', 'amount' => 10, 'at' => 200, 'code' => 'XMAS-1', 'got' => 'Your code'], 3 => ['type' => 'days', 'amount' => 1, 'at' => 400, 'got' => '']]],
+]);
+same([400, 300, 200, 100], array_column($claims, 'at'), 'claims: newest first');
+same(['Not given: no subscription', 'Greeting', 'Given (code XMAS-1)', 'Given'], array_column($claims, 'status'), 'claims: what happened to each');
+same(['Two days', 'Uncommon'], [$claims[3]['reward'], $claims[3]['rarity']], 'claims: the reward and its rarity');
+same('7:1', $claims[3]['key'], 'claims: one key per customer and door (no door twice)');
+
 foreach ($results['fail'] as $fail) {
     echo "  FAIL  $fail\n";
 }
