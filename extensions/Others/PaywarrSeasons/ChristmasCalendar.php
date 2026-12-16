@@ -229,7 +229,9 @@ class ChristmasCalendar
     public static function installStarter(): int
     {
         [$library, $added] = Rewards::install(self::rewards());
-        self::storePut(self::REWARDS_KEY, $library);
+        if ($added > 0) {
+            self::storePut(self::REWARDS_KEY, $library);
+        }
 
         return $added;
     }
