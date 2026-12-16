@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
 
-#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.6.4',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
+#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.6.5',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
 final class PaywarrMoneroPay extends Gateway
 {
     public function getConfig($values=[])
@@ -60,6 +60,11 @@ final class PaywarrMoneroPay extends Gateway
         Event::listen('navigation.dashboard',static fn()=>[
             'name'=>__('MoneroPay Stagenet'),'route'=>'extensions.paywarr-moneropay.stage',
             'icon'=>'ri-wallet-3','priority'=>28,'condition'=>MoneroAccess::canConfigure(Auth::user()),
+        ]);
+        Event::listen('navigation.dashboard',static fn()=>[
+            'name'=>__('MoneroPay Wallet'),'route'=>'extensions.paywarr-moneropay.wallet',
+            'routeParams'=>['network'=>'stagenet'],
+            'icon'=>'ri-wallet-3','priority'=>29,'condition'=>MoneroAccess::canConfigure(Auth::user()),
         ]);
         if (!app()->runningInConsole()) { return; }
         Artisan::command('paywarr:monero-stage-sweep',function(){
