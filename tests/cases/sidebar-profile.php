@@ -22,3 +22,19 @@ test('customer navigation separates administration and account shortcuts', funct
     ok(str_contains($top, "route('tickets')"), 'duplicate ticket shortcuts are filtered');
     ok(str_contains($top, "route('filament.admin.pages.dashboard')"), 'duplicate admin shortcut is filtered');
 });
+
+
+test('Monero Stagenet diagnostics shares theme-aware wallet surfaces without losing actions', function () {
+    $root = dirname(__DIR__, 2);
+    $view = file_get_contents($root . '/extensions/Gateways/PaywarrMoneroPay/resources/views/stage.blade.php');
+    foreach (['monero-checkout.css', 'monero-wallet.css', 'monero-diagnostics.css', 'pw-monero pw-wallet pw-diagnostics',
+        'pw-wallet__card', 'pw-monero__button--primary', 'pw-wallet__table', 'data-monero-stage',
+        'data-stage-label', 'data-stage-countdown', 'data-stage-payment', 'data-stage-copy', 'data-stage-checked',
+        'extensions.paywarr-moneropay.connection', 'extensions.paywarr-moneropay.create',
+        'extensions.paywarr-moneropay.create-fiat', 'extensions.paywarr-moneropay.refresh',
+        '$paymentAvailable', '$ratesConfigured', '$selected', '$rows'] as $required) {
+        ok(str_contains($view, $required), 'missing diagnostic layout or behavior: ' . $required);
+    }
+    ok(substr_count($view, '@csrf') === 4, 'all four diagnostic POST forms retain CSRF');
+    ok(str_contains($view, 'Test payments never activate services or credit invoices.'), 'diagnostic scope warning is retained');
+});
