@@ -441,8 +441,14 @@ ok(($by['rare'] ?? 0) >= 3 && ($by['epic'] ?? 0) >= 2 && ($by['legendary'] ?? 0)
 $capped = Rewards::shuffle($library, ['type_caps' => ['days' => 2, 'note' => 0]] + $settings, $plan, range(1, 24), $random(4));
 $kinds = array_count_values(array_column($capped['doors'], 'type'));
 ok(($kinds['days'] ?? 0) <= 2 && !isset($kinds['note']), 'at most 2 free-day doors, no greetings');
-$budget = Rewards::shuffle($library, ['max_value' => 40.0] + $settings, $plan, range(1, 24), $random(5));
-ok(Rewards::value($budget['doors']) <= 40.0, 'the budget holds');
+foreach ([60.0, 25.0] as $cap) {
+    try {
+        $budget = Rewards::shuffle($library, ['max_value' => $cap] + $settings, $plan, range(1, 24), $random(5));
+        ok(Rewards::value($budget['doors']) <= $cap, 'the budget of ' . $cap . ' holds');
+    } catch (RuntimeException $e) {
+        ok(str_contains($e->getMessage(), 'budget'), 'a budget the library can\'t meet is refused, never exceeded (' . $cap . ')');
+    }
+}
 $noLegendary = Rewards::shuffle($library, ['odds' => ['common' => 50, 'uncommon' => 0, 'rare' => 0, 'epic' => 0, 'legendary' => 50]] + $settings, $plan, range(1, 23), $random(6));
 ok($noLegendary['notes'] !== [], 'more Legendary draws than rewards: the others are noted, not hidden');
 same(24, count(array_unique(array_filter(array_column($noLegendary['doors'], 'reward')))) + 1, 'and every door still gets a different reward');

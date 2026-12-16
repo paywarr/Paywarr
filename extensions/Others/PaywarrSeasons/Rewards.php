@@ -390,7 +390,8 @@ class Rewards
             }
         }
 
-        sort($open);
+        // Door 24 first: its own odds are the narrowest, so it must not find the budget or its rarities used up.
+        usort($open, fn (int $a, int $b) => ($b === 24) <=> ($a === 24) ?: $a <=> $b);
         foreach ($open as $day) {
             $odds = $day === 24 ? $settings['eve_odds'] : $settings['odds'];
             $weights = [];
