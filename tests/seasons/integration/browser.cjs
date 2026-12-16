@@ -60,6 +60,25 @@ const pass = (what) => console.log(`  ok    ${what}`);
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), code);
     pass('the gifts opened are on the page; "Copy code" copies the code and says so');
 
+    // The result is always read from a previously stored gift, even outside December.
+    await page.goto(base + '/christmas-calendar?opened=5', { waitUntil: 'networkidle' });
+    const celebration = page.getByRole('dialog', { name: 'Your Christmas gift' });
+    await celebration.waitFor();
+    assert.equal(await celebration.locator('.xc-gift-lid').count(), 1);
+    assert.ok(await celebration.locator('.xc-confetti i').count() >= 24);
+    const reward = await page.locator('.xc-msg-ok').innerText();
+    assert.equal(await celebration.locator('.xc-celebration-result').innerText(), reward);
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-celebration.png'), fullPage: false, animations: 'disabled' });
+    await page.keyboard.press('Escape');
+    await celebration.waitFor({ state: 'hidden' });
+    assert.ok(!new URL(page.url()).searchParams.has('opened'), 'dismissal removes the reveal marker');
+    await page.reload({ waitUntil: 'networkidle' });
+    assert.equal(await celebration.count(), 0, 'refresh does not replay a dismissed gift');
+    await page.goto(base + '/christmas-calendar?opened=25', { waitUntil: 'networkidle' });
+    assert.equal(await celebration.count(), 0, 'an invalid door cannot display a gift');
+    await page.goto(base + '/christmas-calendar', { waitUntil: 'networkidle' });
+    pass('a stored reward gets a big, dismissible celebration without replay after reload');
+
     if (december) {
       // A door with the keyboard: focus it, Enter, the gift shows and stays after a reload.
       const door = page.locator('form.xc-ready button[type=submit]').first();
@@ -68,6 +87,9 @@ const pass = (what) => console.log(`  ok    ${what}`);
       await door.focus();
       await Promise.all([page.waitForURL(/opened=/), page.keyboard.press('Enter')]);
       await page.locator('.xc-msg-ok').waitFor();
+      await celebration.waitFor();
+      await celebration.getByRole('button', { name: 'Continue' }).click();
+      await celebration.waitFor({ state: 'hidden' });
       await page.reload({ waitUntil: 'networkidle' });
       assert.equal(await page.locator(`#xc-door-${day}.xc-open`).count(), 1, `door ${day} is open after a reload`);
       assert.equal(await page.getByRole('button', { name: label }).count(), 0, 'and no longer a button');
@@ -190,6 +212,13 @@ const pass = (what) => console.log(`  ok    ${what}`);
       watch(mobile, 'phone');
       await signIn(mobile, 'calendar@example.com');
       await mobile.goto(base + '/christmas-calendar', { waitUntil: 'networkidle' });
+      await mobile.goto(base + '/christmas-calendar?opened=5', { waitUntil: 'networkidle' });
+      const mobileGift = mobile.getByRole('dialog', { name: 'Your Christmas gift' });
+      await mobileGift.waitFor();
+      assert.equal(await mobileGift.locator('.xc-gift-lid').evaluate(el => getComputedStyle(el).animationName), 'none');
+      assert.equal(await mobileGift.locator('.xc-celebration-result').evaluate(el => getComputedStyle(el).opacity), '1');
+      await mobileGift.getByRole('button', { name: 'Continue' }).click();
+      await mobileGift.waitFor({ state: 'hidden' });
       const wide = await mobile.evaluate(() => document.documentElement.scrollWidth);
       assert.ok(wide <= 375, `the calendar fits a 375 px phone (${scheme}): ${wide} px`);
       if (process.env.SHOT) await mobile.screenshot({ path: process.env.SHOT.replace(/\.png$/, `-phone-${scheme}.png`), fullPage: true });
