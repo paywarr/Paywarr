@@ -41,7 +41,7 @@ final class LivePages
         $label=match($phase){
             'awaiting'=>__('Awaiting payment'),
             'unavailable'=>__('Payment temporarily unavailable'),
-            'confirming'=>__('Confirming payment'),
+            'confirming'=>$row['reason']==='verification_unavailable'?__('Payment detected — verification temporarily unavailable'):__('Confirming payment'),
             'verifying'=>__('Awaiting independent wallet verification'),
             'credited'=>__('Payment recorded'),
             'expired'=>__('Expired — contact support if funds were sent'),
@@ -78,7 +78,20 @@ final class LivePages
         ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
 
+    /** Authenticated POST; the browser can request a check, never provide payment evidence. */
+    public function refresh(int $invoiceId)
+    {
+        $this->attempt($invoiceId); // Verify ownership before any provider or wallet RPC.
+        $requested=LiveRuntime::refreshDue($invoiceId);
+        return $this->statusResponse($invoiceId,['check_requested'=>$requested]);
+    }
+
     public function status(int $invoiceId)
+    {
+        return $this->statusResponse($invoiceId);
+    }
+
+    private function statusResponse(int $invoiceId,array $extra=[])
     {
         [$invoice,$row,$remaining,$available,$label,$phase]=$this->attempt($invoiceId);
         // Return the pinned instructions only while the same server-side safety checks pass.
@@ -89,7 +102,7 @@ final class LivePages
             'qr'=>PaymentUri::qr($row['address'],(int)$row['atomic_amount'],$row['network']),
         ]:null;
         return response()->json(['label'=>$label,'phase'=>$phase,'remaining'=>$remaining,'payment_available'=>$available,
-            'payment'=>$payment,'last_checked_at'=>$row['last_checked_at']]+self::progress($row,$phase))
+            'payment'=>$payment,'last_checked_at'=>$row['last_checked_at']]+self::progress($row,$phase)+$extra)
             ->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
 }

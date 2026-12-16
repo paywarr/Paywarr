@@ -15,6 +15,10 @@ use RuntimeException;
 final class LiveRuntime
 {
     private const TABLE='paywarr_monero_live_attempts';
+    private const ACTIVE=['pending','confirming','wallet_pending','expired'];
+    private const CHECK_INTERVAL=30;
+    private const EXPIRED_INTERVAL=300;
+    private const CHECK_LEASE=300;
 
     public static function record(): Gateway
     {
@@ -211,20 +215,49 @@ final class LiveRuntime
         });
     }
 
+    /** Shared gate for customer refresh and the scheduler. No DB transaction spans external RPC. */
+    public static function refreshDue(int $invoiceId,?MoneroPayClient $client=null,?WalletRpc $wallet=null): bool
+    {
+        $now=now()->timestamp;
+        $lease=$now+self::CHECK_LEASE;
+        // Atomic claim also protects against multiple workers and processes.
+        if (DB::table(self::TABLE)->where('invoice_id',$invoiceId)->whereIn('state',self::ACTIVE)
+            ->whereIn('invoice_id',Invoice::query()->select('id'))
+            ->where(fn($q)=>$q->whereNull('next_check_at')->orWhere('next_check_at','<=',$now))
+            ->update(['next_check_at'=>$lease])!==1) { return false; }
+        try {
+            $row=self::find($invoiceId);
+            if ($row===null) { return false; }
+            $network=$row['network'];
+            try {
+                self::refresh($invoiceId,$client??MoneroPayClient::configured($network),$wallet??WalletRpc::configured($network));
+            } catch (\Throwable) {
+                // A failed configuration or connection must not keep stale payment instructions active.
+                self::update($row,$row['state'],'verification_unavailable',
+                    $row['first_seen_at']===null?null:(int)$row['first_seen_at'],$row['observed_tx_hash']);
+            }
+            return true;
+        } finally {
+            $current=self::find($invoiceId);
+            $interval=($current['state']??null)==='expired'?self::EXPIRED_INTERVAL:self::CHECK_INTERVAL;
+            DB::table(self::TABLE)->where('invoice_id',$invoiceId)->where('next_check_at',$lease)
+                ->update(['next_check_at'=>max($now+$interval,now()->timestamp)]);
+        }
+    }
+
     public static function sweep(): void
     {
         if (!Schema::hasTable(self::TABLE)||(!LivePolicy::deploymentEnabled()&&!LivePolicy::sandboxDeploymentEnabled())) { return; }
         $network=self::network(self::record());
         if ($network===null) { return; }
-        $client=MoneroPayClient::configured($network); $wallet=WalletRpc::configured($network);
-        self::assertContext($client,$wallet);
         DB::table(self::TABLE)->where('network',$network)->where('state','creating')->where('updated_at','<=',now()->subMinutes(10))
             ->update(['state'=>'review','reason'=>'creation_interrupted','updated_at'=>now()]);
-        $rows=DB::table(self::TABLE)->where('network',$network)->whereIn('state',['pending','confirming','wallet_pending','expired'])
-            ->where(fn($q)=>$q->whereNull('last_checked_at')->orWhere('last_checked_at','<=',now()->subMinutes(5)))
+        $rows=DB::table(self::TABLE)->where('network',$network)->whereIn('state',self::ACTIVE)->whereIn('invoice_id',Invoice::query()->select('id'))
+            ->where(fn($q)=>$q->whereNull('next_check_at')->orWhere('next_check_at','<=',now()->timestamp))
+            ->orderByRaw("CASE WHEN state = 'expired' THEN 1 ELSE 0 END")
             ->orderByRaw('CASE WHEN last_checked_at IS NULL THEN 0 ELSE 1 END')->orderBy('last_checked_at')->limit(10)->get();
         foreach ($rows as $row) {
-            try { self::refresh((int)$row->invoice_id,$client,$wallet); } catch (\Throwable) {}
+            try { self::refreshDue((int)$row->invoice_id); } catch (\Throwable) {}
         }
     }
 }

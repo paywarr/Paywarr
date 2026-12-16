@@ -5,10 +5,10 @@ const path = require('node:path');
 const address = '7' + 'B'.repeat(94);
 const payment = { amount: '0.004', address, qr: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=' };
 const active = { phase: 'awaiting', label: 'Awaiting payment', remaining: 600, payment_available: true, confirmations:null, detected_before_deadline:false, payment, last_checked_at: '2026-12-16 07:50:01' };
-const html = '<article data-monero-stage data-checkout="true" data-phase="awaiting" data-status-url="/status" data-remaining="600" data-unavailable="Status unavailable" data-expired="Expired" data-retry="Refresh status" data-refreshing="Checking" data-copied="Copied" data-copy-failed="Select and copy" data-instructions="Scan or copy" data-paused="Do not send additional funds" data-detected="Do not send again" data-recorded="Payment recorded">' +
+const html = '<article data-monero-stage data-checkout="true" data-phase="awaiting" data-status-url="/status" data-refresh-url="/refresh" data-csrf="fixture-token" data-check-started="Checked" data-check-skipped="Recently checked" data-remaining="600" data-unavailable="Status unavailable" data-expired="Expired" data-retry="Refresh status" data-refreshing="Checking" data-copied="Copied" data-copy-failed="Select and copy" data-instructions="Scan or copy" data-paused="Do not send additional funds" data-detected="Do not send again" data-recorded="Payment recorded">' +
   '<p data-stage-label role="status">Awaiting payment</p><div data-checkout-deadline><span data-stage-countdown></span></div><div data-checkout-progress hidden><span data-checkout-count></span><progress data-checkout-bar max="10" value="0"></progress></div><p data-checkout-timely hidden>Payment received before deadline</p><span data-stage-checked></span>' +
   '<div data-stage-payment><img data-checkout-qr src="' + payment.qr + '"><input id="stage-quote" value="0.004"><button data-stage-copy="stage-quote"><span data-copy-label>Copy amount</span></button><textarea id="stage-address">' + address + '</textarea></div>' +
-  '<p data-checkout-notice></p><p data-checkout-copy-status role="status"></p><button data-checkout-refresh><span data-refresh-label>Refresh status</span></button>' +
+  '<p data-checkout-notice></p><p data-checkout-refresh-status></p><section data-checkout-success hidden>Payment successful</section><p data-checkout-copy-status role="status"></p><button data-checkout-refresh><span data-refresh-label>Refresh status</span></button>' +
   '<ol><li data-checkout-step="amount"></li><li data-checkout-step="payment"></li><li data-checkout-step="recorded"></li></ol></article>';
 (async () => {
   const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
@@ -16,11 +16,16 @@ const html = '<article data-monero-stage data-checkout="true" data-phase="awaiti
     const page = await browser.newPage({ permissions: ['clipboard-read', 'clipboard-write'] });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    let response = active, code = 200, requests = 0;
+    let response = active, code = 200, requests = 0, posts = 0;
     await page.route('http://127.0.0.1:8898/**', async route => {
-      if (new URL(route.request().url()).pathname === '/status') {
+      if (['/status','/refresh'].includes(new URL(route.request().url()).pathname)) {
+        if (new URL(route.request().url()).pathname === '/refresh') {
+          assert.equal(route.request().method(), 'POST');
+          assert.equal(route.request().headers()['x-csrf-token'], 'fixture-token');
+          posts++;
+        } else assert.equal(route.request().method(),'GET');
         requests++;
-        return route.fulfill({ status: code, contentType: 'application/json', body: JSON.stringify(response) });
+        return route.fulfill({ status: code, contentType: 'application/json', body: JSON.stringify({...response,check_requested:true}) });
       }
       return route.fulfill({ contentType: 'text/html', body: html });
     });
@@ -45,16 +50,20 @@ const html = '<article data-monero-stage data-checkout="true" data-phase="awaiti
     await page.waitForFunction(() => document.querySelector('[data-copy-label]').textContent === 'Copied');
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '0.004');
     response = {...active, phase:'confirming', label:'Confirming payment', confirmations:8, detected_before_deadline:true, payment_available:false, payment:null};
-    const before = requests;
+    const before = requests, beforePosts = posts;
     await page.locator('[data-checkout-refresh]').click();
     await details.waitFor({state:'hidden'});
+    await page.waitForFunction(() => document.querySelector('[data-checkout-refresh-status]').textContent === 'Checked');
     assert.ok(requests > before);
+    assert.equal(posts, beforePosts + 1);
+    assert.equal(await page.locator('[data-checkout-refresh-status]').textContent(),'Checked');
     assert.equal(await page.locator('[data-stage-label]').textContent(), 'Confirming payment');
     assert.match(await page.locator('[data-checkout-notice]').textContent(), /Do not send/);
     assert.equal(await page.locator('[data-checkout-deadline]').isVisible(),false);
     assert.equal(await page.locator('[data-checkout-count]').textContent(),'8/10');
     assert.equal(await page.locator('[data-checkout-bar]').getAttribute('value'),'8');
     assert.equal(await page.locator('[data-checkout-timely]').isVisible(),true);
+    assert.equal(await page.locator('[data-checkout-success]').isVisible(),false);
     response = {...response,remaining:0};
     await page.locator('[data-checkout-refresh]').click();
     await page.waitForFunction(() => document.querySelector('[data-stage-countdown]').textContent === '0:00');
@@ -65,13 +74,14 @@ const html = '<article data-monero-stage data-checkout="true" data-phase="awaiti
     await page.waitForFunction(() => document.querySelector('[data-stage-label]').textContent === 'Payment recorded');
     assert.equal(await details.isVisible(), false);
     assert.equal(await page.locator('[data-checkout-step="recorded"]').getAttribute('aria-current'),'step');
+    assert.equal(await page.locator('[data-checkout-success]').isVisible(),true);
     assert.deepEqual(errors, []);
     // Reload while unavailable, then recover without a navigation.
     await page.unrouteAll();
     response = {...active, phase:'unavailable', label:'Payment temporarily unavailable', payment_available:false, payment:null};
     const unavailableHtml = html.replace('data-phase="awaiting"', 'data-phase="unavailable"').replace('<div data-stage-payment>', '<div data-stage-payment hidden>').replace('src="' + payment.qr + '"','hidden').replace('value="0.004"','value=""').replace(address + '</textarea>','</textarea>');
-    await page.route('http://127.0.0.1:8898/**', async route => new URL(route.request().url()).pathname === '/status'
-      ? route.fulfill({contentType:'application/json', body:JSON.stringify(response)})
+    await page.route('http://127.0.0.1:8898/**', async route => ['/status','/refresh'].includes(new URL(route.request().url()).pathname)
+      ? route.fulfill({contentType:'application/json', body:JSON.stringify({...response,check_requested:true})})
       : route.fulfill({contentType:'text/html', body:unavailableHtml}));
     await page.reload();
     await page.addScriptTag({path:path.resolve(__dirname,'../../public/paywarr/monero-stage.js')});

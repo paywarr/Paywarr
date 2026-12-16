@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
 
-#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.6.3',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
+#[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.6.4',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
 final class PaywarrMoneroPay extends Gateway
 {
     public function getConfig($values=[])
@@ -85,8 +85,8 @@ final class PaywarrMoneroPay extends Gateway
         $register=static function(Schedule $schedule){
             $schedule->command('paywarr:monero-stage-sweep')->everyFiveMinutes()
                 ->name('paywarr-monero-stage-sweep')->withoutOverlapping(15);
-            $schedule->command('paywarr:monero-live-sweep')->everyFiveMinutes()
-                ->name('paywarr-monero-live-sweep')->withoutOverlapping(30);
+            $schedule->command('paywarr:monero-live-sweep')->everyThirtySeconds()
+                ->name('paywarr-monero-live-sweep')->withoutOverlapping(10)->runInBackground();
         };
         app()->afterResolving(Schedule::class,$register);
         if (app()->resolved(Schedule::class)) { $register(app()->make(Schedule::class)); }

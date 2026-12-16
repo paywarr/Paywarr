@@ -23,11 +23,11 @@ $liveGateway->settings()->where('key','checkout_mode')->update(['value'=>'sandbo
 $stagePrimary='5'.str_repeat('B',94);
 $stageReceive='7'.str_repeat('B',94);
 $stageHash=hash('sha256','moneropay-sandbox-test');
-$sbHeight=101; $sbAmount=0; $sbOrder=''; $sbCreates=0; $sbPaid=false; $sbConfirmations=0; $sbWalletAmount=0; $sbUnavailable=false;
+$sbHeight=101; $sbAmount=0; $sbOrder=''; $sbCreates=0; $sbPaid=false; $sbConfirmations=0; $sbWalletAmount=0; $sbUnavailable=false; $sbReads=0;
 $sbTime='2026-12-15T00:00:00.196900067Z';
 $sbStoredTime='2026-12-15T00:00:00.1969Z';
 $sbTransport=static function($method,$path,$data)use(
-    $stageReceive,$sbTime,$sbStoredTime,$stageHash,&$sbCreates,&$sbAmount,&$sbOrder,&$sbPaid,&$sbUnavailable,&$sbConfirmations
+    $stageReceive,$sbTime,$sbStoredTime,$stageHash,&$sbCreates,&$sbAmount,&$sbOrder,&$sbPaid,&$sbUnavailable,&$sbConfirmations,&$sbReads
 ){
     if ($path==='/health') return ['status'=>200,'services'=>['walletrpc'=>true,'postgresql'=>true]];
     if ($method==='POST'&&$path==='/receive') {
@@ -35,6 +35,7 @@ $sbTransport=static function($method,$path,$data)use(
         return ['address'=>$stageReceive,'amount'=>$sbAmount,'description'=>$sbOrder,'created_at'=>$sbTime];
     }
     checkCrypto($method==='GET'&&$path==='/receive/'.$stageReceive,'unexpected sandbox endpoint');
+    $sbReads++;
     if ($sbUnavailable) { throw new RuntimeException('fixture provider unavailable'); }
     return ['description'=>$sbOrder,'created_at'=>$sbStoredTime,'complete'=>$sbPaid,
         'amount'=>['expected'=>$sbAmount,'covered'=>['total'=>($sbPaid||$sbConfirmations>0)?$sbAmount:0,'unlocked'=>$sbPaid?$sbAmount:0]],
@@ -104,7 +105,18 @@ $sbRestored=$sbStatus();
 checkCrypto($sbRestored['phase']==='awaiting'&&$sbRestored['payment']===$sbReady['payment']&&$sbCreates===1,'recovered checkout changed or lost payment instructions');
 
 $sbConfirmations=8;
-LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
+$sbBefore=$sbReads;
+Auth::login($other);
+rejectsCrypto(fn()=>$sbPages->refresh((int)$sandboxInvoice->id),'foreign customer refresh accepted');
+Auth::login($user);
+checkCrypto($sbReads===$sbBefore,'unauthorized refresh touched provider');
+$sbManual=$sbPages->refresh((int)$sandboxInvoice->id)->getData(true);
+checkCrypto($sbManual['check_requested']===true&&$sbReads===$sbBefore+1,'manual refresh did not perform real provider check');
+$sbManualAgain=$sbPages->refresh((int)$sandboxInvoice->id)->getData(true);
+checkCrypto($sbManualAgain['check_requested']===false&&$sbReads===$sbBefore+1,'manual refresh bypassed shared cooldown');
+LiveRuntime::sweep();
+checkCrypto($sbReads===$sbBefore+1,'scheduler bypassed manual cooldown');
+
 $sbProgress=$sbStatus();
 checkCrypto($sbProgress['phase']==='confirming'&&$sbProgress['confirmations']===8&&$sbProgress['detected_before_deadline']===true,'timely confirmation progress not exposed');
 checkCrypto($sbProgress['payment']===null&&!$sbProgress['payment_available'],'detected payment still offers sending instructions');
@@ -122,7 +134,10 @@ $sbWalletAmount=$sbAmount;
 putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=1');
 rejectsCrypto(fn()=>LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet),'simultaneous live and sandbox activation allowed');
 putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
-LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
+// Simulate elapsed cooldown without changing real system time.
+DB::table('paywarr_monero_live_attempts')->where('invoice_id',$sandboxInvoice->id)
+    ->update(['next_check_at'=>now()->timestamp-1]);
+LiveRuntime::sweep();
 checkCrypto($sandboxInvoice->fresh()->status==='paid'&&$sandboxInvoice->transactions()->count()===1,'verified sandbox did not credit native invoice');
 $sbRecorded=$sbStatus();
 checkCrypto($sbRecorded['phase']==='credited'&&$sbRecorded['confirmations']===10&&$sbRecorded['payment']===null&&!$sbRecorded['payment_available'],'credited checkout still invited customer to send funds');

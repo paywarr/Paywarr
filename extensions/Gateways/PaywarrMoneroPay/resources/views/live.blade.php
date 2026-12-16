@@ -1,6 +1,10 @@
-<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.3' }}">
+<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.4' }}">
 <section class="pw-monero" data-monero-stage data-checkout="true" data-phase="{{ $phase }}" data-timely="{{ $progress['detected_before_deadline']?'true':'false' }}"
     data-status-url="{{ route('extensions.paywarr-moneropay.live-status',['invoiceId'=>$invoice->id]) }}" data-remaining="{{ $remaining }}"
+    data-refresh-url="{{ route('extensions.paywarr-moneropay.live-refresh',['invoiceId'=>$invoice->id]) }}" data-csrf="{{ csrf_token() }}"
+    data-check-started="{{ __('Check completed — see payment status.') }}"
+    data-check-skipped="{{ __('Recently checked, already in progress, or no longer active.') }}"
+    data-check-failed="{{ __('Check unavailable. Automatic monitoring continues.') }}"
     data-unavailable="{{ __('Payment status temporarily unavailable') }}" data-expired="{{ __('Expired — contact support if funds were sent') }}"
     data-retry="{{ __('Refresh status') }}" data-refreshing="{{ __('Checking status…') }}"
     data-copied="{{ __('Copied!') }}" data-copy-failed="{{ __('Clipboard unavailable. The value is selected; copy it manually.') }}"
@@ -82,16 +86,22 @@
                 <svg class="pw-monero__waiting" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="19" opacity=".22"/><path d="M24 12v12l8 5" stroke-linecap="round"/></svg>
                 <svg class="pw-monero__done" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2"><circle cx="24" cy="24" r="19"/><path d="m15 24 6 6 12-13" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </div>
-            <div class="pw-monero__timely" data-checkout-timely @if(!$progress['detected_before_deadline']) hidden @endif>
+            <div class="pw-monero__timely" data-checkout-timely @if(!$progress['detected_before_deadline'] || $phase==='credited') hidden @endif>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 22S3 18 3 10V5l9-3 9 3v5c0 8-9 12-9 12Z"/><path d="m8 12 3 3 5-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <div><strong>{{ __('Payment received before deadline') }}</strong>
                     <p class="pw-monero__hint">{{ __('The payment deadline no longer applies to this detected transfer. You can safely close this page while verification continues.') }}</p></div>
             </div>
+            <section class="pw-monero__success" data-checkout-success @if($phase!=='credited') hidden @endif>
+                <h2>{{ __('Payment successful') }}</h2>
+                <p>{{ __('Your invoice is paid. Blockchain confirmations and independent wallet verification are complete.') }}</p>
+                <span class="pw-monero__success-badge">{{ __('10/10 confirmations verified') }}</span>
+            </section>
             <p class="pw-monero__notice" data-checkout-notice>{{ $paymentAvailable?($row['network']==='stagenet'?__('Send the exact amount once using your Stagenet test wallet. Never use mainnet.'):__('Send the exact amount once using Monero mainnet. Verify the destination before sending.')):($phase==='credited'?__('Payment recorded on your invoice. Return to your invoice to view the result.'):(in_array($phase,['confirming','verifying'],true)?__('Payment detected. Do not send again. We are waiting for confirmation and independent verification.'):__('Do not send additional funds. Status is checked automatically. Contact support if payment is unavailable or requires review.'))) }}</p>
         </div>
         <footer class="pw-monero__footer">
             <div><p class="pw-monero__hint">{{ __('Last checked') }}: <span data-stage-checked>{{ $row['last_checked_at'] ?? '—' }}</span></p>
-                <p class="pw-monero__hint">{{ __('Payments are monitored even if you leave this page. Services activate only after independent verification and invoice credit.') }}</p></div>
+                <p class="pw-monero__hint">{{ __('Payments are monitored even if you leave this page. Services activate only after independent verification and invoice credit.') }}</p>
+                <p class="pw-monero__hint pw-monero__refresh-feedback" data-checkout-refresh-status role="status"></p></div>
             <button type="button" class="pw-monero__button pw-monero__refresh" data-checkout-refresh>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L3 9m0 0V3m0 6h6m-5 4a8 8 0 0 0 14 5l3-3m0 0v6m0-6h-6" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 <span data-refresh-label>{{ __('Refresh status') }}</span>
@@ -101,4 +111,4 @@
     </article>
     <a class="pw-monero__button pw-monero__return" href="{{ route('invoices.show',$invoice) }}">{{ __('Back to invoice') }}</a>
 </section>
-<script src="{{ asset('paywarr/monero-stage.js') . '?v=0.6.3' }}" defer></script>
+<script src="{{ asset('paywarr/monero-stage.js') . '?v=0.6.4' }}" defer></script>

@@ -21,6 +21,8 @@
         const address = get('#stage-address');
         const refresh = get('[data-checkout-refresh]');
         const refreshLabel = get('[data-refresh-label]');
+        const refreshStatus = get('[data-checkout-refresh-status]');
+        const successPanel = get('[data-checkout-success]');
         const phases = ['awaiting','unavailable','confirming','verifying','credited','expired','review'];
         const sendingPhases = ['awaiting','unavailable'];
         const copyButtons = [...root.querySelectorAll('[data-stage-copy]')];
@@ -28,6 +30,7 @@
         let deadline = performance.now() + Math.max(0, Number(root.dataset.remaining) || 0) * 1000;
         let pending = false;
         let refreshBusy = false;
+        let manualQueued = false;
         let pinned = amount?.value && address?.value ? {amount:amount.value,address:address.value} : null;
         let blocked = ['confirming','verifying','credited','expired','review'].includes(phase);
         const put = (element, value) => {
@@ -53,7 +56,7 @@
             const progress = timely || ['confirming','verifying','credited'].includes(next);
             if (deadlinePanel) deadlinePanel.hidden = progress || next === 'review';
             if (progressPanel) progressPanel.hidden = !progress;
-            if (timelyPanel) timelyPanel.hidden = !timely;
+            if (timelyPanel) timelyPanel.hidden = !timely || next === 'credited';
             const count = Number.isInteger(confirmations) && confirmations >= 0 && confirmations <= 10 ? confirmations : null;
             put(countLabel, count === null ? '—/10' : count + '/10');
             if (progressBar) {
@@ -71,6 +74,7 @@
             root.dataset.phase = next;
             put(label, text);
             showProgress(next, confirmations, detected);
+            if (successPanel) successPanel.hidden = next !== 'credited';
             const payable = next === 'awaiting';
             if (details) details.hidden = !payable;
             for (const button of copyButtons) button.disabled = !payable;
@@ -109,28 +113,54 @@
                 refresh.disabled = true;
                 refresh.setAttribute('aria-busy','true');
                 put(refreshLabel,root.dataset.refreshing);
+                put(refreshStatus,'');
             }
-            if (pending) return; // A manual click joins an already running status check.
+            if (pending) {
+                // A manual click during GET must still request actual verification afterwards.
+                if (manual) manualQueued = true;
+                return;
+            }
             pending = true;
             const controller = new AbortController();
-            const timeout = setTimeout(() => controller.abort(),12000);
+            const timeout = setTimeout(() => controller.abort(),manual ? 90000 : 12000);
             try {
-                const url = new URL(root.dataset.statusUrl,location.href);
-                if (url.origin !== location.origin) { unavailable(); return; }
-                const res = await fetch(url,{credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,headers:{'Accept':'application/json'}});
-                if (!res.ok || res.redirected) { unavailable(); return; }
+                const url = new URL(manual ? root.dataset.refreshUrl : root.dataset.statusUrl,location.href);
+                if (url.origin !== location.origin || (manual && !root.dataset.csrf)) {
+                    if (manual) put(refreshStatus,root.dataset.checkFailed);
+                    unavailable(); return;
+                }
+                const headers = {'Accept':'application/json'};
+                if (manual) headers['X-CSRF-TOKEN'] = root.dataset.csrf;
+                const res = await fetch(url,{method:manual?'POST':'GET',credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal,headers});
+                if (!res.ok || res.redirected) {
+                    if (manual) put(refreshStatus,root.dataset.checkFailed);
+                    unavailable(); return;
+                }
                 const data = await res.json();
                 if (typeof data.label !== 'string' || !phases.includes(data.phase)
                     || typeof data.payment_available !== 'boolean' || !Number.isInteger(data.remaining)
-                    || data.remaining < 0 || data.payment_available !== (data.phase === 'awaiting')) { unavailable(); return; }
+                    || data.remaining < 0 || data.payment_available !== (data.phase === 'awaiting')
+                    || (manual && typeof data.check_requested !== 'boolean')) {
+                    if (manual) put(refreshStatus,root.dataset.checkFailed);
+                    unavailable(); return;
+                }
                 deadline = Math.min(deadline,performance.now() + data.remaining * 1000);
                 put(checked,typeof data.last_checked_at === 'string' ? data.last_checked_at : '—');
                 show(data.phase,data.label,data.payment,data.confirmations,data.detected_before_deadline);
+                if (manual) put(refreshStatus,data.check_requested ? root.dataset.checkStarted : root.dataset.checkSkipped);
                 tick();
-            } catch (_) { unavailable(); }
+            } catch (_) {
+                if (manual) put(refreshStatus,root.dataset.checkFailed);
+                unavailable();
+            }
             finally {
                 clearTimeout(timeout);
                 pending = false;
+                if (manualQueued && root.isConnected) {
+                    manualQueued = false;
+                    void poll(true);
+                    return;
+                }
                 if (refreshBusy && refresh) {
                     refreshBusy = false;
                     refresh.disabled = false;
