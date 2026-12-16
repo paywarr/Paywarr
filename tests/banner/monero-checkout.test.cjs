@@ -53,6 +53,7 @@ const html = '<article data-monero-stage data-checkout="true" data-phase="awaiti
     const before = requests, beforePosts = posts;
     await page.locator('[data-checkout-refresh]').click();
     await details.waitFor({state:'hidden'});
+    await page.waitForFunction(() => document.querySelector('[data-checkout-refresh-status]').textContent === 'Checked');
     assert.ok(requests > before);
     assert.equal(posts, beforePosts + 1);
     assert.equal(await page.locator('[data-checkout-refresh-status]').textContent(),'Checked');
@@ -62,6 +63,7 @@ const html = '<article data-monero-stage data-checkout="true" data-phase="awaiti
     assert.equal(await page.locator('[data-checkout-count]').textContent(),'8/10');
     assert.equal(await page.locator('[data-checkout-bar]').getAttribute('value'),'8');
     assert.equal(await page.locator('[data-checkout-timely]').isVisible(),true);
+    assert.equal(await page.locator('[data-checkout-success]').isVisible(),false);
     response = {...response,remaining:0};
     await page.locator('[data-checkout-refresh]').click();
     await page.waitForFunction(() => document.querySelector('[data-stage-countdown]').textContent === '0:00');
@@ -79,7 +81,7 @@ const html = '<article data-monero-stage data-checkout="true" data-phase="awaiti
     response = {...active, phase:'unavailable', label:'Payment temporarily unavailable', payment_available:false, payment:null};
     const unavailableHtml = html.replace('data-phase="awaiting"', 'data-phase="unavailable"').replace('<div data-stage-payment>', '<div data-stage-payment hidden>').replace('src="' + payment.qr + '"','hidden').replace('value="0.004"','value=""').replace(address + '</textarea>','</textarea>');
     await page.route('http://127.0.0.1:8898/**', async route => ['/status','/refresh'].includes(new URL(route.request().url()).pathname)
-      ? route.fulfill({contentType:'application/json', body:JSON.stringify(response)})
+      ? route.fulfill({contentType:'application/json', body:JSON.stringify({...response,check_requested:true})})
       : route.fulfill({contentType:'text/html', body:unavailableHtml}));
     await page.reload();
     await page.addScriptTag({path:path.resolve(__dirname,'../../public/paywarr/monero-stage.js')});
