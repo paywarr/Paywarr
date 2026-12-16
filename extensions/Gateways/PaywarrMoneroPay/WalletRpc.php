@@ -136,6 +136,18 @@ final class WalletRpc
         return ['network'=>$this->network,'height'=>$height,'wallet_matches'=>true];
     }
 
+    /** Read-only reporting from the pinned wallet, never from a browser-supplied endpoint. */
+    public function overview(): array
+    {
+        $status=$this->status();
+        $balance=($this->wallet)('get_balance',['all_accounts'=>true]);
+        $transfers=($this->wallet)('get_transfers',['in'=>true,'pool'=>true,'all_accounts'=>true,
+            'filter_by_height'=>true,'min_height'=>max(0,$status['height']-WalletOverview::HISTORY_BLOCKS)]);
+        $r=($this->wallet)('get_address',['account_index'=>0,'address_index'=>[0]]);
+        if (($r['address']??null)!==$this->primary) { throw new RuntimeException('Receiving wallet identity mismatch'); }
+        return WalletOverview::snapshot($this->network,$status['height'],$balance,$transfers);
+    }
+
     private function index(string $address,bool $unused=false): array
     {
         $v=($this->wallet)('validate_address',['address'=>$address,'any_net_type'=>false,'allow_openalias'=>false]);
