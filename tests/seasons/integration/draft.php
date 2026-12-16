@@ -44,6 +44,13 @@ $checks['publish takes the draft elsewhere'] = array_diff_key($after, array_flip
 $checks['the draft is gone'] = ChristmasCalendar::draft($year) === null;
 $checks['what a customer got stays'] = isset($claims[1]) && ChristmasCalendar::opened($user, $year) === $claims;
 
+// A legacy greeting can remain in the library, but cannot enter a fresh shuffle by default.
+ChristmasCalendar::saveReward(['id' => '', 'name' => 'Legacy greeting', 'type' => 'note', 'amount' => 0, 'value' => 0] + ChristmasCalendar::rewards()['starter-days-cocoa']);
+$checks['greetings excluded by default'] = !ChristmasCalendar::shuffleSettings()['allow_greetings'];
+ChristmasCalendar::shuffleDraft($next);
+$checks['all new doors offer gifts'] = !in_array('note', array_column(ChristmasCalendar::draft($next)['doors'], 'type'), true);
+ChristmasCalendar::discardDraft($next);
+
 // Next year: locks, one door, discard, and the library edited afterwards.
 ChristmasCalendar::copyIntoDraft(null, $next);
 $copied = ChristmasCalendar::draft($next)['doors'];
