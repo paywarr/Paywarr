@@ -229,7 +229,9 @@ class ChristmasCalendar
     public static function installStarter(): int
     {
         [$library, $added] = Rewards::install(self::rewards());
-        self::storePut(self::REWARDS_KEY, $library);
+        if ($added > 0) {
+            self::storePut(self::REWARDS_KEY, $library);
+        }
 
         return $added;
     }
@@ -348,7 +350,14 @@ class ChristmasCalendar
         if ($days === []) {
             throw new \RuntimeException($day !== null ? 'Door ' . $day . ' is locked, opened by a customer or its day has come: it stays as it is.' : 'No door can change: all are locked, opened or their day has come.');
         }
-        $done = Rewards::shuffle(self::rewards(), self::shuffleSettings(), $draft['doors'], $days, fn (int $min, int $max) => random_int($min, $max));
+        $library = self::rewards();
+        // Install the ten new starter gifts on existing starter libraries, without
+        // overwriting saved rewards or changing any published door.
+        if ($library === [] || array_filter(array_keys($library), fn ($id) => str_starts_with($id, 'starter-note-'))) {
+            self::installStarter();
+            $library = self::rewards();
+        }
+        $done = Rewards::shuffle($library, self::shuffleSettings(), $draft['doors'], $days, fn (int $min, int $max) => random_int($min, $max), self::rules());
         self::putDraft($year, ['doors' => $done['doors'], 'notes' => $done['notes']] + $draft);
 
         return ['shuffled' => count($days), 'notes' => $done['notes']];

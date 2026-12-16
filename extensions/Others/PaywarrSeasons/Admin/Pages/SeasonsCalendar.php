@@ -144,14 +144,16 @@ class SeasonsCalendar extends Page implements HasTable
     {
         $settings = ChristmasCalendar::shuffleSettings();
         $library = ChristmasCalendar::rewards();
-        $counts = Rewards::counts($library);
-        $check = Rewards::feasibility($library, $settings);
+        $rules = ChristmasCalendar::rules();
+        $counts = Rewards::counts(Rewards::eligible($library, $settings, $rules));
+        $check = Rewards::feasibility($library, $settings, $rules);
         $html = self::bars('Doors 1 to 23', $settings['odds'], $counts) . self::bars('Door 24 (Christmas Eve)', $settings['eve_odds'], $counts);
         $caps = array_map(fn ($type, $cap) => $type . ' at most ' . $cap, array_keys($settings['type_caps']), $settings['type_caps']);
         $html .= '<p class="xa-line">Repeats: ' . ($settings['no_duplicates'] ? 'no reward twice in a calendar' : 'a reward may come twice') . '. Limits per kind: '
             . e($caps ? implode(', ', $caps) : 'none') . '. At least ' . $settings['min']['rare'] . ' Rare, ' . $settings['min']['epic'] . ' Epic and ' . $settings['min']['legendary']
             . ' Legendary door(s). Budget: ' . ($settings['max_value'] > 0 ? $settings['max_value'] . ' free days in all' : 'none') . '.</p>'
             . '<p class="xa-line">The odds are the chance per door when a shuffle draws. A calendar of 24 doors is one draw, so it seldom matches them exactly: the Calendar Builder shows the odds next to the calendar as drawn. Minimums, limits and the budget can move it further. Nothing changes the odds without you.</p>';
+        $html .= '<p class="xa-line">Counts show eligible rewards, not every active reward. Greeting-only rewards are ' . ($settings['allow_greetings'] ? 'allowed' : 'excluded') . '. Gift types turned off or unavailable to the selected audience are excluded.</p>';
         foreach ($check['errors'] as $error) {
             $html .= '<p class="xa-bad">✖ ' . e($error) . '</p>';
         }
@@ -431,6 +433,7 @@ class SeasonsCalendar extends Page implements HasTable
                 Section::make('Door 24 (Christmas Eve)')->description('Door 24\'s own odds. By default only Rare, Epic or Legendary.')->schema($oddsFields('eve_odds'))->columns(5),
                 Section::make('Rules')->schema([
                     Toggle::make('no_duplicates')->label('No reward twice in a calendar'),
+                    Toggle::make('allow_greetings')->label('Allow greeting-only rewards')->helperText('Off by default. A shuffle only draws rewards that can be given to the selected audience under Who and which gifts.'),
                     TextInput::make('min.rare')->label('At least this many Rare doors')->numeric()->integer()->minValue(0)->maxValue(24),
                     TextInput::make('min.epic')->label('At least this many Epic doors')->numeric()->integer()->minValue(0)->maxValue(24),
                     TextInput::make('min.legendary')->label('At least this many Legendary doors')->numeric()->integer()->minValue(0)->maxValue(24),
