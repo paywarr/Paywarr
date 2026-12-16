@@ -391,16 +391,19 @@ class ChristmasCalendar
      */
     public static function publishDraft(int $year): array
     {
-        $draft = self::draft($year) ?? throw new \RuntimeException('There is no draft to publish.');
-        $plan = self::plan($year);
-        $days = self::changeableDays($year);
-        foreach ($days as $day) {
-            $plan[$day] = $draft['doors'][$day];
-        }
-        self::storePut(self::PLAN_KEY . '-' . $year, array_map(fn (array $door) => Calendar::clean($door), $plan));
-        self::discardDraft($year);
+        // One publish at a time: a second click (or admin) finds the draft gone instead of publishing it twice.
+        return Cache::lock('seasons:calendar:publish-' . $year, 30)->block(10, function () use ($year) {
+            $draft = self::draft($year) ?? throw new \RuntimeException('There is no draft to publish.');
+            $plan = self::plan($year);
+            $days = self::changeableDays($year);
+            foreach ($days as $day) {
+                $plan[$day] = $draft['doors'][$day];
+            }
+            self::storePut(self::PLAN_KEY . '-' . $year, array_map(fn (array $door) => Calendar::clean($door), $plan));
+            self::discardDraft($year);
 
-        return ['published' => count($days), 'kept' => 24 - count($days)];
+            return ['published' => count($days), 'kept' => 24 - count($days)];
+        });
     }
 
     /** The doors a customer opened in a year: day => what they got. */
