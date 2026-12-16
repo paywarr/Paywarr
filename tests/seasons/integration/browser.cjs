@@ -39,6 +39,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
       await ask.click();
       await page.locator('#paywarr-ask').waitFor({ state: 'detached' });
     }
+    if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-customer.png'), fullPage: true });
 
     // The gift as stored, after a reload, and copying its code.
     const code = (await page.locator('.xc-won code').first().innerText()).trim();
@@ -163,6 +164,26 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await admin.getByRole('dialog').getByRole('button', { name: 'Publish' }).click();
     await admin.getByText('Published 24 door(s)').waitFor();
     pass('"Publish": the draft becomes next year\'s plan');
+
+    // Winners and claims: the customer's opened doors, with search.
+    await admin.goto(base + '/admin/paywarr-seasons-winners', { waitUntil: 'networkidle' });
+    await admin.getByText('calendar@example.com').first().waitFor();
+    if (process.env.SHOT) await admin.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-winners.png'), fullPage: true });
+    pass('"Christmas winners": the doors customers opened, with who and what');
+
+    // The customer's page on a phone, light and dark: nothing wider than the screen.
+    for (const scheme of ['light', 'dark']) {
+      const phone = await browser.newContext({ viewport: { width: 375, height: 812 }, colorScheme: scheme, reducedMotion: 'reduce' });
+      const mobile = await phone.newPage();
+      watch(mobile, 'phone');
+      await signIn(mobile, 'calendar@example.com');
+      await mobile.goto(base + '/christmas-calendar', { waitUntil: 'networkidle' });
+      const wide = await mobile.evaluate(() => document.documentElement.scrollWidth);
+      assert.ok(wide <= 375, `the calendar fits a 375 px phone (${scheme}): ${wide} px`);
+      if (process.env.SHOT) await mobile.screenshot({ path: process.env.SHOT.replace(/\.png$/, `-phone-${scheme}.png`), fullPage: true });
+      await phone.close();
+    }
+    pass('the calendar on a phone, light and dark: no sideways scrolling');
 
     assert.deepEqual(errors, [], 'no server errors or script errors');
   } catch (error) {
