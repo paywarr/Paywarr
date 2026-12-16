@@ -482,8 +482,8 @@ ok(!str_contains($html, 'SECRET') && !str_contains($html, '🦄') && !str_contai
 $html = ChristmasCalendar::doors($ready, [2 => ['type' => 'days', 'amount' => 3, 'rarity' => 'rare', 'name' => 'Three cosy days', 'icon' => '🛋️']], $day('2026-12-04'), true, 2, $url, 't');
 ok(str_contains($html, 'Three cosy days') && str_contains($html, '3 free day(s)') && str_contains($html, '🛋️') && str_contains($html, 'Rare'), 'an opened door: its icon, name, rarity and value');
 ok(str_contains($html, 'xc-reveal'), 'the door just opened has the reveal');
-$html = ChristmasCalendar::doors($ready, [2 => ['type' => 'days', 'amount' => 3, 'image' => 'paywarr-seasons/calendar/star.png']], $day('2026-12-04'), true, null, $url, 't', fn ($p) => '/storage/' . $p);
-ok(str_contains($html, 'src="/storage/paywarr-seasons/calendar/star.png"'), 'an opened door with a picture shows it');
+$html = ChristmasCalendar::doors($ready, [2 => ['type' => 'days', 'amount' => 3, 'image' => Calendar::IMAGE_DIR . '/star.png']], $day('2026-12-04'), true, null, $url, 't', fn ($p) => '/storage/' . $p);
+ok(str_contains($html, 'src="/storage/' . Calendar::IMAGE_DIR . '/star.png"'), 'an opened door with a picture shows it');
 $won = ChristmasCalendar::winnings([1 => ['type' => 'note'], 5 => ['type' => 'days', 'amount' => 1], 3 => ['type' => 'code', 'amount' => 10]]);
 ok(str_contains($won, 'xc-won-list') && strpos($won, '>5<') < strpos($won, '>3<') && strpos($won, '>3<') < strpos($won, '>1<'), 'Your winnings: its own scroll box, the newest door first');
 ok(str_contains($won, '2 won'), 'Your winnings: how many gifts (a greeting is not one)');
