@@ -5,7 +5,7 @@ const path = require('node:path');
 const address = '7' + 'B'.repeat(94);
 const payment = { amount: '0.004', address, qr: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=' };
 const active = { phase: 'awaiting', label: 'Awaiting payment', remaining: 600, payment_available: true, payment, last_checked_at: '2026-12-16 07:50:01' };
-const html = '<article data-monero-stage data-checkout="true" data-phase="awaiting" data-status-url="/status" data-remaining="600" data-unavailable="Status unavailable" data-expired="Expired" data-retry="Refresh status" data-refreshing="Checking" data-copied="Copied" data-copy-failed="Select and copy" data-instructions="Scan or copy" data-paused="Do not send additional funds">' +
+const html = '<article data-monero-stage data-checkout="true" data-phase="awaiting" data-status-url="/status" data-remaining="600" data-unavailable="Status unavailable" data-expired="Expired" data-retry="Refresh status" data-refreshing="Checking" data-copied="Copied" data-copy-failed="Select and copy" data-instructions="Scan or copy" data-paused="Do not send additional funds" data-detected="Do not send again" data-recorded="Payment recorded">' +
   '<p data-stage-label role="status">Awaiting payment</p><span data-stage-countdown></span><span data-stage-checked></span>' +
   '<div data-stage-payment><img data-checkout-qr src="' + payment.qr + '"><input id="stage-quote" value="0.004"><button data-stage-copy="stage-quote"><span data-copy-label>Copy amount</span></button><textarea id="stage-address">' + address + '</textarea></div>' +
   '<p data-checkout-notice></p><p data-checkout-copy-status role="status"></p><button data-checkout-refresh><span data-refresh-label>Refresh status</span></button>' +
@@ -17,14 +17,14 @@ const html = '<article data-monero-stage data-checkout="true" data-phase="awaiti
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
     let response = active, code = 200, requests = 0;
-    await page.route('http://checkout.test/**', async route => {
+    await page.route('http://127.0.0.1:8898/**', async route => {
       if (new URL(route.request().url()).pathname === '/status') {
         requests++;
         return route.fulfill({ status: code, contentType: 'application/json', body: JSON.stringify(response) });
       }
       return route.fulfill({ contentType: 'text/html', body: html });
     });
-    await page.goto('http://checkout.test/');
+    await page.goto('http://127.0.0.1:8898/');
     await page.clock.install();
     await page.addScriptTag({path: path.resolve(__dirname, '../../public/paywarr/monero-stage.js')});
     const details = page.locator('[data-stage-payment]');
@@ -61,7 +61,7 @@ const html = '<article data-monero-stage data-checkout="true" data-phase="awaiti
     await page.unrouteAll();
     response = {...active, phase:'unavailable', label:'Payment temporarily unavailable', payment_available:false, payment:null};
     const unavailableHtml = html.replace('data-phase="awaiting"', 'data-phase="unavailable"').replace('<div data-stage-payment>', '<div data-stage-payment hidden>').replace('src="' + payment.qr + '"','hidden').replace('value="0.004"','value=""').replace(address + '</textarea>','</textarea>');
-    await page.route('http://checkout.test/**', async route => new URL(route.request().url()).pathname === '/status'
+    await page.route('http://127.0.0.1:8898/**', async route => new URL(route.request().url()).pathname === '/status'
       ? route.fulfill({contentType:'application/json', body:JSON.stringify(response)})
       : route.fulfill({contentType:'text/html', body:unavailableHtml}));
     await page.reload();
