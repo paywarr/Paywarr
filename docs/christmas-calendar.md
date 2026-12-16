@@ -166,9 +166,7 @@ its own scrolling box so the page stays short; a code has a **Copy code**
 button, and the picture and link show) and **The odds** (Common grey, Uncommon
 green, Rare blue, Epic purple, Legendary gold).
 
-The page uses the theme's colours (Paywarr's theme engine: text, muted text,
-surfaces, borders and the primary colour), so it follows the chosen theme,
-light or dark; only the rarities and the door states have their own colours.
+The customer calendar has its own Christmas palette, illustrated gifts, snowy evergreen decorations and a winter village on door 24, scoped to the calendar page. It uses local SVG artwork and remains readable in both light and dark site themes. The rest of the site keeps its chosen theme.
 Animations stop when the browser asks for less motion, and the snow and other
 effects stay with Paywarr Seasons' own settings. The texts are in English and
 Danish.
