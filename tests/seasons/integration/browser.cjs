@@ -191,6 +191,14 @@ const pass = (what) => console.log(`  ok    ${what}`);
     console.error('errors so far:', errors);
     if (admin) {
       console.error('admin url:', admin.url());
+      console.error('getByLabel December:', await admin.getByLabel('December').evaluateAll((els) => els.map((e) => `${e.tagName}#${e.id} labelledby=${e.getAttribute('aria-labelledby')}`)).catch((e) => String(e)));
+      console.error('modal styles:', await admin.evaluate(() => ['.fi-modal-open', '.fi-modal-open .fi-modal-window', '.fi-modal-open label', '.fi-modal-open select'].map((q) => {
+        const el = document.querySelector(q);
+        if (!el) return q + ': none';
+        const c = getComputedStyle(el);
+        return `${q}: display=${c.display} visibility=${c.visibility} opacity=${c.opacity} inert=${el.closest('[inert]') ? 'yes' : 'no'} ariaHidden=${el.closest('[aria-hidden=true]') ? 'yes' : 'no'} cls=${el.className}`;
+      })).catch((e) => String(e)));
+      console.error('aria:', await admin.locator('.fi-modal-open').first().ariaSnapshot().catch((e) => String(e)));
       console.error(await admin.evaluate(() => JSON.stringify({
         dialogs: [...document.querySelectorAll('[role=dialog], .fi-modal')].map((d) => ({ cls: d.className, open: d.offsetParent !== null, text: d.innerText.slice(0, 200), html: d.outerHTML.replace(/\s+/g, ' ').slice(0, 300) })),
         buttons: [...document.querySelectorAll('button')].filter((b) => b.offsetParent !== null).map((b) => b.innerText.trim()).filter(Boolean),
