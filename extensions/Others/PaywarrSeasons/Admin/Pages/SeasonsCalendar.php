@@ -513,9 +513,10 @@ class SeasonsCalendar extends Page implements HasTable
                 Tab::make('Calendar Builder')->icon('ri-layout-grid-line')->schema([
                     Actions::make($this->builderActions()),
                     Html::make(fn () => new HtmlString($this->builderHtml())),
-                    EmbeddedTable::make(),
                 ]),
             ]),
+            // Outside the tabs: Filament renders the page's action modals inside the table, and an inactive tab is hidden (visibility), so its dialogs would be too.
+            EmbeddedTable::make(),
         ]);
     }
 
