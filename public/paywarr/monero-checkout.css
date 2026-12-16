@@ -194,3 +194,27 @@
 @media(prefers-reduced-motion:reduce) {
     .pw-monero__progress::-webkit-progress-value { transition:none; }
 }
+
+
+/* Settlement success is shown only after the native invoice has been credited. */
+.pw-monero__success {
+    display:flex; flex-direction:column; align-items:center; gap:.65rem;
+    text-align:center; padding:0 1rem 1.25rem; overflow-wrap:anywhere;
+}
+.pw-monero__success h2 { font-size:clamp(1.3rem,3vw,1.8rem); font-weight:750; line-height:1.2; margin:0; }
+.pw-monero__success p { max-width:32rem; margin:0; color:var(--pw-muted); }
+.pw-monero__success-badge {
+    border:1px solid var(--pw-line); border-radius:999px; padding:.35rem .85rem;
+    font-weight:650; font-size:.8rem; background:var(--pw-tint); color:var(--pw-ink);
+}
+.pw-monero__refresh-feedback:not(:empty) { margin-top:.4rem; color:var(--pw-ink); }
+@keyframes pw-monero-success-in {
+    from { opacity:0; transform:translateY(.4rem) scale(.96); }
+    to { opacity:1; transform:none; }
+}
+@media (prefers-reduced-motion:no-preference) {
+    .pw-monero[data-phase="credited"] .pw-monero__done,
+    .pw-monero[data-phase="credited"] .pw-monero__success {
+        animation:pw-monero-success-in .42s cubic-bezier(.2,.8,.2,1) both;
+    }
+}
