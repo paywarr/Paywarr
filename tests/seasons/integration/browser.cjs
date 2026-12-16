@@ -108,7 +108,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await admin.goto(base + '/admin/paywarr-seasons-calendar', { waitUntil: 'networkidle' });
     if (process.env.SHOT) await admin.screenshot({ path: process.env.SHOT, fullPage: false });
     await admin.getByRole('button', { name: 'Preview' }).click();
-    await admin.getByRole('dialog').getByLabel('December').selectOption('4');
+    await admin.getByRole('combobox', { name: 'December' }).selectOption('4');
     await admin.getByRole('button', { name: 'Show' }).click();
     await admin.getByText('On December 4 customers can open doors 1 to 4').waitFor();
     assert.ok((await admin.content()).includes('Discount on the next invoice'), 'the preview has the estimate');
@@ -124,7 +124,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     pass('"Customer\'s gifts": the doors, the code, the discount used on its invoice, and where it is kept');
 
     await admin.getByRole('button', { name: `Year: ${year}` }).click();
-    await admin.getByRole('dialog').getByLabel('Show the plan for').selectOption(String(year + 1));
+    await admin.getByRole('combobox', { name: 'Show the plan for' }).selectOption(String(year + 1));
     await admin.getByRole('button', { name: 'Show' }).click();
     await admin.getByText(`The plan for ${year + 1}: customers see it from December 1, ${year + 1}`).waitFor();
     pass('"Year": next year\'s plan can be shown and made ready');
@@ -140,7 +140,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     // Next year's plan (nothing opened there): the tabs, then Shuffle into a draft and Publish.
     await admin.goto(base + '/admin/paywarr-seasons-calendar', { waitUntil: 'networkidle' });
     await admin.getByRole('button', { name: `Year: ${year}` }).click();
-    await admin.getByRole('dialog').getByLabel('Show the plan for').selectOption(String(year + 1));
+    await admin.getByRole('combobox', { name: 'Show the plan for' }).selectOption(String(year + 1));
     await admin.getByRole('button', { name: 'Show' }).click();
     await admin.getByText(`The plan for ${year + 1}`).first().waitFor();
     await admin.getByRole('tab', { name: 'Odds & Rules' }).click();
