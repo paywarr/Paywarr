@@ -1241,7 +1241,7 @@ class PaywarrStats extends Extension
             foreach ($stats['top_genres'] ?? [] as $genre) {
                 $part['genres'][(string) $genre['genre']] = ($part['genres'][(string) $genre['genre']] ?? 0) + (int) $genre['plays'];
             }
-            foreach ($this->client()->userHistory($id) as $play) {
+            foreach (PlaybackSessions::tracearr($this->client()->userHistory($id)) as $play) {
                 $part['plays'][] = $this->play($play);
             }
             foreach ($this->client()->watchedMedia($id, 'show') as $show) {
@@ -1292,7 +1292,7 @@ class PaywarrStats extends Extension
         $part['from_plays'] = true;
         $now = time();
         $seen = [];
-        foreach ($this->ownPlays($id, $this->client()->userHistory($id, 1000)) as $raw) {
+        foreach (PlaybackSessions::tracearr($this->ownPlays($id, $this->client()->userHistory($id, 1000))) as $raw) {
             $play = $this->play($raw);
             $part['plays'][] = $play;
             $started = strtotime($play['started_at']) ?: 0;
