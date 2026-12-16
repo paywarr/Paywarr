@@ -3,6 +3,7 @@
         <h1 class="text-xl font-semibold">{{ __('MoneroPay Stagenet') }}</h1>
         <p>{{ __('Test network only. Do not send real XMR. Test payments never activate services or credit invoices.') }}</p>
         <a class="underline" href="{{ route('extensions.paywarr-moneropay.config') }}">{{ __('MoneroPay configuration') }}</a>
+        <a class="underline" href="{{ route('extensions.paywarr-moneropay.wallet',['network'=>'stagenet']) }}">{{ __('Wallet overview') }}</a>
     </header>
     @if(session('monero_stage_message'))
         <p role="status" class="rounded-lg border border-neutral p-3">{{ session('monero_stage_message') }}</p>
