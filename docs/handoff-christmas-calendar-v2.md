@@ -85,6 +85,8 @@ Per customer there are `seasons_calendar_<year>` and
   Customer's gifts and Year. Rewards had no dialog or table in the DOM.
   Rewards and Winners now explicitly render EmbeddedTable. Check the
   first starter on page one, since the table has 25 rows per page.
+  Both CI accessibility snapshots on 9d24d62 show Filament confirmations
+  as alertdialog. The Gift pool form uses dialog.
 - Publish and open share a cache lock per year. Use a shared atomic cache
   across workers. Publishing writes the plan and removes the draft in one
   transaction, rolling back if the shop date changes during the write.

@@ -134,7 +134,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     // Christmas rewards: the starter library (80 rewards).
     await admin.goto(base + '/admin/paywarr-seasons-rewards', { waitUntil: 'networkidle' });
     await admin.getByRole('button', { name: 'Install the starter library' }).click();
-    await admin.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+    await admin.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click();
     await admin.getByText('Added 80 reward(s)').waitFor();
     await admin.getByText('Cocoa day', { exact: true }).waitFor();
     pass('"Christmas rewards": the starter library installs');
@@ -155,13 +155,13 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await admin.getByText('Saved').first().waitFor();
     pass('"Gift pool": the ready pool opens and saves');
     await admin.getByRole('button', { name: 'Shuffle', exact: true }).click();
-    await admin.getByRole('dialog').getByRole('button', { name: 'Shuffle' }).click();
+    await admin.getByRole('alertdialog').getByRole('button', { name: 'Shuffle' }).click();
     await admin.getByText('Shuffled 24 door(s) into the draft').waitFor();
     await admin.getByText('Draft.').first().waitFor();
     if (process.env.SHOT) await admin.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-builder.png'), fullPage: true });
     pass('"Shuffle": next year\'s 24 doors get rewards in a draft');
     await admin.getByRole('button', { name: 'Publish' }).click();
-    await admin.getByRole('dialog').getByRole('button', { name: 'Publish' }).click();
+    await admin.getByRole('alertdialog').getByRole('button', { name: 'Publish' }).click();
     await admin.getByText('Published 24 door(s)').waitFor();
     pass('"Publish": the draft becomes next year\'s plan');
 

@@ -18,6 +18,7 @@ ChristmasCalendar::saveReward(['name' => 'Changed cocoa'] + ChristmasCalendar::r
 $checks['installed once, changes kept'] = ChristmasCalendar::installStarter() === 0 && ChristmasCalendar::rewards()['starter-days-cocoa']['name'] === 'Changed cocoa';
 
 // This year: opened doors, and in December the days that have come, never change.
+$claims = ChristmasCalendar::opened($user, $year);
 $before = ChristmasCalendar::plan($year);
 $fixed = array_diff(range(1, 24), ChristmasCalendar::changeableDays($year));
 $checks['opened doors are fixed'] = array_diff([1, 2, 4, 9], $fixed) === [];
@@ -41,7 +42,7 @@ $after = ChristmasCalendar::plan($year);
 $checks['publish keeps fixed doors'] = $done['kept'] === count($fixed) && array_intersect_key($after, array_flip($fixed)) === array_intersect_key($before, array_flip($fixed));
 $checks['publish takes the draft elsewhere'] = array_diff_key($after, array_flip($fixed)) === array_diff_key($draft, array_flip($fixed));
 $checks['the draft is gone'] = ChristmasCalendar::draft($year) === null;
-$checks['what a customer got stays'] = (ChristmasCalendar::opened($user, $year)[1]['type'] ?? null) !== null;
+$checks['what a customer got stays'] = isset($claims[1]) && ChristmasCalendar::opened($user, $year) === $claims;
 
 // Next year: locks, one door, discard, and the library edited afterwards.
 ChristmasCalendar::copyIntoDraft(null, $next);
@@ -62,6 +63,17 @@ $published = ChristmasCalendar::plan($next);
 $reward = ChristmasCalendar::rewards()[$published[3]['reward']];
 ChristmasCalendar::saveReward(['name' => 'Renamed later', 'amount' => $reward['type'] === 'note' || $reward['type'] === 'surprise' ? 0 : 99] + $reward);
 $checks['a published door keeps its copy'] = ChristmasCalendar::plan($next)[3] === $published[3];
+
+// A manual edit after shuffle cannot bypass the budget or consume the draft on failure.
+ChristmasCalendar::saveDraftDoor($next, 3, ['type' => 'days', 'amount' => 2, 'text' => 'Two days']);
+ChristmasCalendar::saveShuffleSettings(['max_value' => 1] + ChristmasCalendar::shuffleSettings());
+$checks['over-budget publish refused'] = false;
+try {
+    ChristmasCalendar::publishDraft($next);
+} catch (RuntimeException $e) {
+    $checks['over-budget publish refused'] = str_contains($e->getMessage(), 'budget')
+        && ChristmasCalendar::plan($next) === $published && ChristmasCalendar::draft($next) !== null;
+}
 
 // Put back: the plans of both years, the library, the odds and any draft.
 Property::where('model_type', 'paywarr-seasons')->where('model_id', 0)
