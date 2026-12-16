@@ -241,7 +241,7 @@ final class LiveRuntime
             $current=self::find($invoiceId);
             $interval=($current['state']??null)==='expired'?self::EXPIRED_INTERVAL:self::CHECK_INTERVAL;
             DB::table(self::TABLE)->where('invoice_id',$invoiceId)->where('next_check_at',$lease)
-                ->update(['next_check_at'=>now()->timestamp+$interval]);
+                ->update(['next_check_at'=>max($now+$interval,now()->timestamp)]);
         }
     }
 
@@ -250,8 +250,6 @@ final class LiveRuntime
         if (!Schema::hasTable(self::TABLE)||(!LivePolicy::deploymentEnabled()&&!LivePolicy::sandboxDeploymentEnabled())) { return; }
         $network=self::network(self::record());
         if ($network===null) { return; }
-        $client=MoneroPayClient::configured($network); $wallet=WalletRpc::configured($network);
-        self::assertContext($client,$wallet);
         DB::table(self::TABLE)->where('network',$network)->where('state','creating')->where('updated_at','<=',now()->subMinutes(10))
             ->update(['state'=>'review','reason'=>'creation_interrupted','updated_at'=>now()]);
         $rows=DB::table(self::TABLE)->where('network',$network)->whereIn('state',self::ACTIVE)->whereIn('invoice_id',Invoice::query()->select('id'))
@@ -259,7 +257,7 @@ final class LiveRuntime
             ->orderByRaw("CASE WHEN state = 'expired' THEN 1 ELSE 0 END")
             ->orderByRaw('CASE WHEN last_checked_at IS NULL THEN 0 ELSE 1 END')->orderBy('last_checked_at')->limit(10)->get();
         foreach ($rows as $row) {
-            try { self::refreshDue((int)$row->invoice_id,$client,$wallet); } catch (\Throwable) {}
+            try { self::refreshDue((int)$row->invoice_id); } catch (\Throwable) {}
         }
     }
 }
