@@ -50,6 +50,22 @@ final class LivePages
         return [$invoice,$row,$remaining,$available,$label,$phase];
     }
 
+    /** Display-only evidence from the scheduled verifier; never authorizes credit. */
+    private static function progress(array $row,string $phase): array
+    {
+        $seen=$row['first_seen_at']??null;
+        $tx=$row['observed_tx_hash']??null;
+        $timely=$seen!==null&&(int)$seen>0&&(int)$seen<(int)$row['expires_at']&&
+            is_string($tx)&&preg_match('/\A[a-f0-9]{64}\z/',$tx)===1;
+        $count=$row['confirmations']??null;
+        $count=$count!==null&&is_numeric($count)&&(int)$count>=0&&(int)$count<=10?(int)$count:null;
+        return [
+            'detected_before_deadline'=>$timely,
+            'confirmations'=>$phase==='credited'?10:($timely&&in_array($phase,['confirming','verifying'],true)&&
+                $row['reason']!=='verification_unavailable'?$count:null),
+        ];
+    }
+
     public function index(int $invoiceId)
     {
         [$invoice,$row,$remaining,$available,$label,$phase]=$this->attempt($invoiceId);
@@ -57,6 +73,7 @@ final class LivePages
         return response()->view('layouts.app',[
             'slot'=>new HtmlString(view('paywarr-moneropay::live',[
                 'invoice'=>$invoice,'row'=>$row,'remaining'=>$remaining,'paymentAvailable'=>$available,'label'=>$label,'phase'=>$phase,'qr'=>$qr,
+                'progress'=>self::progress($row,$phase),
             ])->render()),'title'=>$row['network']==='stagenet'?__('Monero sandbox payment'):__('Monero payment'),
         ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
@@ -72,7 +89,7 @@ final class LivePages
             'qr'=>PaymentUri::qr($row['address'],(int)$row['atomic_amount'],$row['network']),
         ]:null;
         return response()->json(['label'=>$label,'phase'=>$phase,'remaining'=>$remaining,'payment_available'=>$available,
-            'payment'=>$payment,'last_checked_at'=>$row['last_checked_at']])
+            'payment'=>$payment,'last_checked_at'=>$row['last_checked_at']]+self::progress($row,$phase))
             ->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
 }
