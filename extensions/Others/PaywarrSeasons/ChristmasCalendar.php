@@ -818,7 +818,7 @@ class ChristmasCalendar
                 . $e(PaywarrSeasons::t('No code needed: it is taken off by itself when your next invoice is made, and you see it on the invoice.')) . '</p></div>' : '')
             . self::winnings($opened, $imageUrl)
             . self::oddsBox(Calendar::odds($plan, $rules), $rules, in_array($plan[24]['type'] ?? '', ['surprise', 'random'], true) ? Calendar::odds([24 => $plan[24]], $rules) : null);
-        $html = '<div class="container mt-10 xc" style="max-width:76rem">' . self::styles()
+        $html = '<div class="container xc xc-festive">' . self::styles() . self::festiveStyles() . self::festiveScene()
             . self::hero($opened, $now, $rules, $subscriber)
             . ($notice !== '' ? '<p class="xc-msg xc-msg-ok">' . $e($notice) . '</p>' : '')
             . ($error !== '' ? '<p class="xc-msg xc-msg-no">' . $e($error) . '</p>' : '')
@@ -844,7 +844,7 @@ class ChristmasCalendar
         $earlier = $ready - ($todayReady ? 1 : 0);
         $stat = fn (string $label, string $value, string $sub) => '<div class="xc-stat"><div class="xc-label">' . $e($label) . '</div><div class="xc-big">' . $e($value) . '</div><div class="xc-sub">' . $e($sub) . '</div></div>';
 
-        return '<header class="xc-hero"><div class="xc-hero-top"><div>'
+        return '<header class="xc-hero">' . self::heroArt() . '<div class="xc-hero-top"><div>'
             . '<span class="xc-badge">🔔 ' . $e(PaywarrSeasons::t('December event')) . '</span>'
             . '<h1>' . $e(PaywarrSeasons::t('Christmas calendar')) . ' <span class="xc-year">' . $year . '</span></h1>'
             . '<p>' . $e($rules['catch_up']
@@ -882,7 +882,7 @@ class ChristmasCalendar
         for ($day = 1; $day <= 24; $day++) {
             $classes = 'xc-door' . ($day === 24 ? ' xc-24' : '') . ($day === $today ? ' xc-today' : '');
             $id = ' id="xc-door-' . $day . '"';
-            $eve = $day === 24 ? '<span class="xc-eve">★ ' . $e(PaywarrSeasons::t('Christmas Eve')) . '</span>' : '';
+            $eve = $day === 24 ? self::eveArt() . '<span class="xc-eve">★ ' . $e(PaywarrSeasons::t('Christmas Eve')) . '</span>' : '';
             if (isset($opened[$day])) {
                 $o = $opened[$day];
                 $rarity = Calendar::rarity($o);
@@ -1117,6 +1117,130 @@ class ChristmasCalendar
 @media (max-width:40rem){.xc-stats{width:100%}.xc-stat{padding:.6rem .65rem}.xc-stat .xc-big{font-size:1.2rem}}
 @media (max-width:30rem){.xc-hero{padding:1.2rem}.xc-grid{grid-template-columns:repeat(auto-fill,minmax(5.2rem,1fr));grid-auto-rows:minmax(6.6rem,auto)}.xc-24 .xc-n{font-size:2.6rem}.xc-open .xc-n{font-size:1.2rem}.xc-what{font-size:.72rem}}
 </style>';
+    }
+
+
+    /** Local, decorative artwork. No remote assets, reward data or interactive elements. */
+    private static function festiveScene(): string
+    {
+        return <<<'HTML'
+<div class="xc-scene" aria-hidden="true">
+<svg class="xc-scene-left" viewBox="0 0 220 310" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<defs><radialGradient id="xc-lamp"><stop stop-color="#ffe4a0"/><stop offset=".35" stop-color="#f8b451" stop-opacity=".7"/><stop offset="1" stop-color="#e79531" stop-opacity="0"/></radialGradient><linearGradient id="xc-ribbon" x2="1" y2="1"><stop stop-color="#ffe5a0"/><stop offset=".5" stop-color="#bd7a28"/><stop offset="1" stop-color="#ffe5a0"/></linearGradient></defs>
+<circle cx="68" cy="170" r="95" fill="url(#xc-lamp)"/>
+<path d="M0 55 74 9 44 53 114 28 75 70 135 55 74 105 0 130Z" fill="#144c38"/><path d="M0 62 61 24M7 79 92 44M14 103 107 67" stroke="#71937a" stroke-width="3" stroke-linecap="round"/>
+<path d="M0 54Q31 27 60 24L48 35 82 29 60 48 101 43 75 59Q39 63 0 84Z" fill="#e1edf4" opacity=".85"/>
+<circle cx="38" cy="76" r="9" fill="#a82132"/><circle cx="52" cy="83" r="7" fill="#d84b4c"/><circle cx="63" cy="72" r="7" fill="#bd303b"/>
+<path d="M35 139h66l-9-17H44z" fill="#332820" stroke="#c9934b" stroke-width="3"/><path d="M57 121v-8a11 11 0 0 1 22 0v8" fill="none" stroke="#c9934b" stroke-width="4"/>
+<rect x="41" y="140" width="54" height="81" rx="6" fill="#b77431" stroke="#f6c574" stroke-width="3"/><rect x="48" y="147" width="40" height="66" rx="3" fill="#40291c"/><rect x="62" y="179" width="12" height="28" rx="2" fill="#ffdd91"/><path d="M68 178c-10-10 5-12 0-23 13 13 8 19 0 23" fill="#fff3ba"/><path d="M48 147v66m40-66v66M40 222h56" stroke="#d7a65a" stroke-width="5"/>
+<rect x="105" y="202" width="68" height="66" rx="6" fill="#9a2330" stroke="#df6262" stroke-width="2"/><rect x="132" y="201" width="14" height="67" fill="url(#xc-ribbon)"/><path d="M106 219h67" stroke="#f1ca7b" stroke-width="8"/><path d="M139 203c-41-22-19-39-2-2 22-38 42-15 2 2" fill="none" stroke="#f6ca71" stroke-width="6"/>
+<rect x="19" y="235" width="73" height="41" rx="4" fill="#285941" stroke="#81ae8e" stroke-width="2"/><path d="M54 235v41M19 249h73" stroke="#edba62" stroke-width="8"/>
+<path d="M0 275Q35 254 76 274T151 270 220 283V310H0Z" fill="#b8d5e6" opacity=".65"/><path d="M0 279Q37 263 76 282T151 280 220 292" fill="none" stroke="#eef8ff" stroke-width="7" opacity=".85"/>
+</svg>
+<svg class="xc-scene-right" viewBox="0 0 180 250" focusable="false" xmlns="http://www.w3.org/2000/svg"><path d="M180 0 99 32 137 30 55 72 102 66 16 117 95 108 39 154 180 124Z" fill="#194b35"/><path d="M180 18 105 44M170 44 70 87M160 73 70 126" fill="none" stroke="#6b9476" stroke-width="3"/><path d="M180 1 120 27 139 28 87 49 105 54 62 74 103 68 180 34Z" fill="#e0edf3" opacity=".8"/><path d="M141 63v37M86 89v39" stroke="#e9b65e" stroke-width="2"/><circle cx="141" cy="119" r="19" fill="#a52b39" stroke="#f2bc70" stroke-width="2"/><circle cx="86" cy="142" r="14" fill="#c9903d" stroke="#ffe0a2" stroke-width="2"/><circle cx="135" cy="112" r="5" fill="#f3a5a0" opacity=".7"/><circle cx="40" cy="103" r="4" fill="#ffe2a1"/><circle cx="113" cy="47" r="4" fill="#ffe2a1"/></svg>
+</div>
+HTML;
+    }
+
+    private static function heroArt(): string
+    {
+        return <<<'HTML'
+<div class="xc-hero-art" aria-hidden="true"><svg viewBox="0 0 390 200" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="xc-gift-red" x2=".8" y2="1"><stop stop-color="#e44b49"/><stop offset=".65" stop-color="#8d1d2c"/><stop offset="1" stop-color="#54121d"/></linearGradient><linearGradient id="xc-gift-gold" x2="1" y2=".8"><stop stop-color="#fff1b5"/><stop offset=".4" stop-color="#c88a37"/><stop offset=".7" stop-color="#ffdc82"/><stop offset="1" stop-color="#92601f"/></linearGradient></defs>
+<g fill="#fddc91"><circle cx="42" cy="45" r="2"/><circle cx="100" cy="20" r="3"/><circle cx="292" cy="32" r="3"/><circle cx="348" cy="80" r="2"/><path d="M325 13 328 24 339 27 328 30 325 41 322 30 311 27 322 24Z"/><path d="M66 88 68 94 75 96 68 98 66 105 64 98 57 96 64 94Z"/></g>
+<path d="M0 185 78 132 66 153 126 115 108 146 159 131 107 190Z" fill="#246448"/><path d="M390 195 314 134 326 157 270 120 285 148 242 136 291 196Z" fill="#286346"/>
+<path d="M0 187Q36 172 76 182T152 180 235 181 313 178 390 185V200H0Z" fill="#c9dce6" opacity=".8"/>
+<rect x="87" y="106" width="80" height="79" rx="6" fill="#195941" stroke="#5b9270" stroke-width="2"/><path d="M126 107v78M87 128h80" stroke="url(#xc-gift-gold)" stroke-width="12"/><path d="M126 105c-42-25-10-47 0 0 14-44 41-24 0 0" fill="none" stroke="#f4c870" stroke-width="7"/>
+<rect x="151" y="77" width="134" height="111" rx="7" fill="url(#xc-gift-red)" stroke="#ff9a79" stroke-width="2"/><rect x="146" y="72" width="144" height="23" rx="5" fill="#b52c39" stroke="#ec6660" stroke-width="2"/><path d="M214 73v114M152 112h133" stroke="url(#xc-gift-gold)" stroke-width="20"/><path d="M215 75c-67-40-45-83-14-51 9 11 13 33 14 51 9-51 49-64 61-39 6 13-27 31-61 39Z" fill="none" stroke="url(#xc-gift-gold)" stroke-width="10"/><circle cx="215" cy="75" r="11" fill="#ffda83"/><path d="m215 77-30 27m30-27 38 24" stroke="#edbc67" stroke-width="8" stroke-linecap="round"/>
+<g fill="#ffd38a" opacity=".75"><path d="m174 137 4 9 9 4-9 4-4 9-4-9-9-4 9-4Z"/><path d="m254 137 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/></g>
+<circle cx="307" cy="171" r="18" fill="#a92b36" stroke="#f9ba68" stroke-width="2"/><circle cx="302" cy="164" r="5" fill="#ffaaa0" opacity=".6"/><path d="M145 73q33-12 62 0l-9 6h-53z" fill="#f3f8fa" opacity=".9"/>
+</svg></div>
+HTML;
+    }
+
+    private static function eveArt(): string
+    {
+        return <<<'HTML'
+<div class="xc-eve-art" aria-hidden="true"><svg viewBox="0 0 440 180" preserveAspectRatio="xMidYMax slice" focusable="false" xmlns="http://www.w3.org/2000/svg">
+<defs><linearGradient id="xc-eve-sky" x2="0" y2="1"><stop stop-color="#101c33"/><stop offset="1" stop-color="#405269"/></linearGradient><radialGradient id="xc-eve-light"><stop stop-color="#ffcd75" stop-opacity=".9"/><stop offset="1" stop-color="#ffb24c" stop-opacity="0"/></radialGradient></defs>
+<rect width="440" height="180" fill="url(#xc-eve-sky)"/><circle cx="351" cy="42" r="25" fill="#e4ecdb" opacity=".7"/><g fill="#e8f3fa" opacity=".8"><circle cx="45" cy="25" r="2"/><circle cx="124" cy="42" r="1.8"/><circle cx="188" cy="17" r="2"/><circle cx="267" cy="28" r="1.5"/><circle cx="404" cy="60" r="2"/></g>
+<path d="M0 140 85 60 151 122 235 47 322 129 385 70 440 123V180H0Z" fill="#263e4d"/><path d="M0 150Q85 127 158 151T308 141 440 147V180H0Z" fill="#a8bdce"/>
+<g fill="#183c38" stroke="#b6d2d7" stroke-width="2"><path d="M38 52 13 105h13L5 136h64l-21-31h13Z"/><path d="M93 78 72 118h10l-18 25h58l-19-25h10Z"/><path d="M389 56 359 111h16l-25 34h80l-26-34h15Z"/><path d="M334 91 314 126h10l-16 20h52l-17-20h10Z"/></g>
+<circle cx="291" cy="132" r="52" fill="url(#xc-eve-light)"/><path d="M240 110h90v44h-90Z" fill="#75432e" stroke="#d09361" stroke-width="2"/><path d="M229 112 284 72 343 112Z" fill="#e5edf2" stroke="#bbcbd5" stroke-width="3"/><rect x="254" y="121" width="17" height="17" fill="#ffd18a"/><rect x="300" y="121" width="17" height="17" fill="#ffd18a"/><path d="M262 121v17m-8-9h17m37-8v17m-8-9h17" stroke="#93532d" stroke-width="2"/><rect x="278" y="125" width="15" height="29" fill="#422c26"/>
+<g fill="#ffd178"><circle cx="381" cy="106" r="3"/><circle cx="399" cy="122" r="3"/><circle cx="370" cy="133" r="3"/><path d="m389 47 3 8 8 1-7 5 2 8-6-5-7 5 2-8-6-5 8-1Z"/></g><path d="M0 165Q65 147 130 165T259 162 382 158 440 169V180H0Z" fill="#e1eaf2"/>
+</svg></div>
+HTML;
+    }
+
+    /** The calendar is a seasonal destination; these colors do not escape its root. */
+    private static function festiveStyles(): string
+    {
+        return <<<'HTML'
+<style>
+.xc.xc-festive{--xc-text:#fff8e9;--xc-dim:#c7d6cf;--xc-panel:#122820;--xc-bg:#0d191b;--xc-line:#526450;--xc-accent:#ffcf70;--xc-soft:#ffffff14;position:relative;isolation:isolate;box-sizing:border-box;max-width:90rem;width:100%;margin:clamp(1rem,2.7vw,2.5rem) auto 3rem;padding:clamp(.75rem,2.2vw,2rem);border:1px solid #6b65454d;border-radius:1.35rem;color:var(--xc-text);background:radial-gradient(ellipse at 2% 12%,#1c493d88,transparent 42%),radial-gradient(ellipse at 95% 0%,#6e292c55,transparent 45%),linear-gradient(145deg,#0c161b,#0d211d 60%,#151b24);box-shadow:0 24px 70px #0005;overflow:hidden}
+.xc-festive .xc-scene{position:absolute;inset:0;pointer-events:none;z-index:-1;overflow:hidden;background-image:radial-gradient(circle at 7% 21%,#fff5cd9c 0 1px,transparent 2px),radial-gradient(circle at 60% 19%,#f9d487aa 0 1px,transparent 2px),radial-gradient(circle at 84% 78%,#e0f0f3aa 0 1px,transparent 2px);background-size:121px 137px,193px 173px,233px 211px}
+.xc-festive .xc-scene svg{position:absolute;width:clamp(7rem,15vw,14rem);height:auto;opacity:.65}
+.xc-festive .xc-scene-left{left:0;bottom:0}
+.xc-festive .xc-scene-right{right:0;top:0}
+.xc-festive .xc-hero{position:relative;isolation:isolate;overflow:hidden;padding:clamp(1.35rem,3vw,2.2rem);border-color:#ca9b5390;border-radius:1.05rem;background:radial-gradient(ellipse at 80% 28%,#bd71394d,transparent 52%),linear-gradient(105deg,#163d30 0%,#17382d 36%,#392223 76%,#54262d);box-shadow:inset 0 1px 0 #ffe6aa38,0 6px 26px #0005}
+.xc-festive .xc-hero::before,.xc-festive .xc-card::before,.xc-festive .xc-door::before{content:"";position:absolute;top:0;left:0;right:0;height:6px;border-radius:inherit;pointer-events:none;z-index:2;background:linear-gradient(180deg,#f3f8fb 0%,#d1e4ebbd 45%,transparent 100%);opacity:.85}
+.xc-festive .xc-hero::before{height:8px}
+.xc-festive .xc-hero-art{position:absolute;bottom:-1rem;right:2%;width:min(37%,25rem);height:auto;z-index:-1;opacity:.55;pointer-events:none}
+.xc-festive .xc-hero-art svg,.xc-festive .xc-eve-art svg{display:block;width:100%;height:auto}
+.xc-festive .xc-hero-top,.xc-festive .xc-progress{position:relative;z-index:1}
+.xc-festive .xc-hero h1{font-family:Georgia,"Times New Roman",serif;font-weight:700;font-size:clamp(1.9rem,4vw,3.3rem);letter-spacing:-.025em;line-height:1.12;text-shadow:0 2px 12px #0007}
+.xc-festive .xc-year{color:#ffdc89;text-shadow:0 0 24px #e6a84566}
+.xc-festive .xc-badge{color:#ffe0a0;background:#4b2224;border-color:#b87553;box-shadow:0 0 16px #ecaa4a28}
+.xc-festive .xc-hero p{color:#e1e9e1;max-width:35rem}
+.xc-festive .xc-stat{background:#121d1ee8;border-color:#d4ad6959;box-shadow:inset 0 1px 0 #fff2}
+.xc-festive .xc-stat .xc-big{color:#fff3dc}
+.xc-festive .xc-bar{height:.6rem;background:#0b1417b8;border:1px solid #ffffff24}
+.xc-festive .xc-bar span{background:linear-gradient(90deg,#35bb6c,#b3e766 50%,#ffcf70);box-shadow:inset 0 1px 0 #fff8,0 0 14px #ffcf7088}
+.xc-festive .xc-head h2::after{content:" ❄";color:#ffcf70;font-size:1.1rem;margin-inline-start:.35rem}
+.xc-festive .xc-main{gap:clamp(1rem,2vw,1.6rem)}
+.xc-festive .xc-grid{gap:.75rem;grid-auto-rows:minmax(8rem,auto)}
+.xc-festive .xc-door{isolation:isolate;min-width:0;border-radius:.9rem;padding:.9rem .45rem .65rem;background:linear-gradient(155deg,#223036,#131d25);border-color:#69767c;box-shadow:inset 0 1px 10px #dcefff0d,0 4px 10px #0004}
+.xc-festive .xc-door .xc-n{color:#b4c3ce;text-shadow:0 2px 3px #0008}
+.xc-festive .xc-door .xc-pill{white-space:normal;max-width:100%;background:#0b141bc9;color:#d4dfe5;border-color:#75818a80}
+.xc-festive .xc-door .xc-rar{color:var(--xc-r);border-color:color-mix(in srgb,var(--xc-r) 65%,transparent)}
+.xc-festive .xc-open{background:radial-gradient(ellipse at 50% 10%,#3b855440,transparent 72%),linear-gradient(145deg,#19442f,#0b241e);border-color:color-mix(in srgb,var(--xc-r) 55%,#5fb97b);box-shadow:inset 0 0 15px #57c57d19,0 4px 14px #0004}
+.xc-festive .xc-open .xc-n,.xc-festive .xc-ready .xc-n{color:#fff8e9}
+.xc-festive .xc-ready{background:linear-gradient(145deg,#21603c,#103725);border-color:#78d99a}
+.xc-festive .xc-ready .xc-go{background:#91e4aa;color:#0c2918;border-color:#91e4aa}
+.xc-festive .xc-missed{background:repeating-linear-gradient(135deg,#68252f 0 11px,#481d27 11px 22px);border-color:#a34e52}
+.xc-festive .xc-missed .xc-n{color:#ff9a9a;opacity:1}
+.xc-festive .xc-missed .xc-gone{color:#ffc1bd;background:#41141b;border-color:#c86d70}
+.xc-festive .xc-shut .xc-n{color:#a7b5c3}
+.xc-festive .xc-24{grid-column:span 2;grid-row:span 2;border:2px solid #e6b96b;background:#172b3b;box-shadow:0 0 22px #eeb45d2b;padding:2.1rem .7rem 1rem}
+.xc-festive .xc-eve-art{position:absolute;inset:auto 0 0;z-index:-1;pointer-events:none;opacity:.58}
+.xc-festive .xc-eve-art::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#101f2bdd,transparent 65%)}
+.xc-festive .xc-eve-art svg{width:100%;height:100%;min-height:8rem;object-fit:cover}
+.xc-festive .xc-24 .xc-n,.xc-festive .xc-eve{color:#ffe0a1;text-shadow:0 2px 6px #000}
+.xc-festive .xc-24.xc-open{background:#173d2d}
+.xc-festive .xc-24.xc-missed{background:#4f222a}
+.xc-festive .xc-door.xc-today{border-color:#ffcf70;box-shadow:0 0 0 2px #ffcf7044,inset 0 0 24px #ffcf7028,0 0 19px #e9a43e4f}
+.xc-festive .xc-ready.xc-today{background:linear-gradient(150deg,#745020,#33261b);animation:none}
+.xc-festive .xc-today .xc-go{color:#2e1a00;background:#ffcf70;border-color:#ffcf70}
+.xc-festive .xc-door button{z-index:3}
+.xc-festive .xc-ready:hover{border-color:#ffe5a6;box-shadow:0 0 16px #ffcf7066}
+.xc-festive .xc-ready:focus-within{outline:3px solid #fff1ba;outline-offset:3px}
+.xc-festive .xc-card{position:relative;min-width:0;overflow:hidden;background:linear-gradient(155deg,#18372d,#10221f);border-color:#c19a5e80;box-shadow:0 5px 22px #0004}
+.xc-festive .xc-card-head{border-bottom:1px solid #e7c68829;padding-bottom:.65rem}
+.xc-festive .xc-next{background:linear-gradient(115deg,#492329,#6a3b2b 75%,#55352b);border-color:#e4b46da0}
+.xc-festive .xc-next .xc-label{color:#ffdb91}
+.xc-festive .xc-next .xc-big{color:#fff1cf;text-shadow:0 0 14px #f4ba6c66}
+.xc-festive .xc-won-list{scrollbar-color:#d0a15e #12251e}
+.xc-festive .xc-won li{border-color:#98b5a126}
+.xc-festive .xc-odd-bar{height:.38rem;background:#071713b3}
+.xc-festive .xc-odd-bar span{box-shadow:0 0 8px color-mix(in srgb,var(--xc-r) 50%,transparent)}
+.xc-festive .xc-link{color:#ffdc91}
+.xc-festive .xc-copied{color:#a6eab7}
+.xc-festive .xc-jump a{background:#ffcf70;color:#301c0b}
+@media(max-width:64rem){.xc-festive .xc-hero-art{opacity:.3;width:44%}.xc-festive .xc-side{grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));align-items:start}}
+@media(max-width:40rem){.xc.xc-festive{border-radius:.85rem;padding:.75rem;margin-top:1rem}.xc-festive .xc-hero{padding:1rem}.xc-festive .xc-hero-art{width:56%;opacity:.18}.xc-festive .xc-scene svg{opacity:.24}.xc-festive .xc-grid{grid-template-columns:repeat(auto-fill,minmax(5rem,1fr));gap:.5rem;grid-auto-rows:minmax(7rem,auto)}.xc-festive .xc-24{grid-column:span 2;grid-row:span 2}.xc-festive .xc-door .xc-pill{font-size:.59rem;padding:.2rem .35rem}.xc-festive .xc-side{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.xc-festive .xc-door,.xc-festive .xc-door *,.xc-festive .xc-reveal::after{animation:none!important;transition:none!important}}
+</style>
+HTML;
     }
 
     /** The card on the dashboard (hook "pages.dashboard"), in December for subscribers. */
