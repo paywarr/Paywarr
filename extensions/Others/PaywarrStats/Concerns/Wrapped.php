@@ -52,7 +52,7 @@ trait Wrapped
             $others = $viaTracearr ? $accounts : array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
             if ($others && $this->watchConfigured()) {
                 foreach ($this->matchIdentities($others, $this->client()->users(), $this->tracearrServerNames(...)) as $id) {
-                    foreach ($this->ownPlays($id, $this->client()->userHistory($id, 3000)) as $play) {
+                    foreach (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::tracearr($this->ownPlays($id, $this->client()->userHistory($id, 3000))) as $play) {
                         $plays[] = $this->peopleTracearrPlay($play, []);
                     }
                 }
@@ -381,7 +381,7 @@ JS;
         try {
             $plays = [];
             if ($this->watchConfigured()) {
-                foreach ($this->client()->history(strtotime($year . '-01-01 00:00:00'), 50000) as $play) {
+                foreach (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::tracearr($this->client()->history(strtotime($year . '-01-01 00:00:00'), 50000)) as $play) {
                     $plays[] = $this->peopleTracearrPlay($play, []);
                 }
             }

@@ -113,7 +113,7 @@ trait People
                     $serversOf[strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? ''))][strtolower((string) ($play['server_name'] ?? ''))] = true;
                 }
                 $hints = ['servers_of' => array_map('count', $serversOf), 'servers' => $this->peopleServerNames(), 'externals' => $this->peopleExternalIds()];
-                foreach ($history as $play) {
+                foreach (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::tracearr($history) as $play) {
                     $source[] = $this->peopleTracearrPlay($play, $owners, $hints);
                 }
                 $error = null;

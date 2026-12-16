@@ -143,7 +143,7 @@ class AdminOverview
                     $this->incomplete = $this->tracearr->name() . ' had more than ' . number_format(self::OVERVIEW_MAX_PLAYS)
                         . ' plays in 30 days: the numbers below are only complete from ' . date('M j', $back) . '.';
                 }
-                foreach ($history as $play) {
+                foreach (PlaybackSessions::tracearr($history) as $play) {
                     $name = (string) ($play['server_name'] ?? '');
                     $type = strtolower((string) ($play['server_type'] ?? ''));
                     $username = (string) ($play['user']['username'] ?? '');

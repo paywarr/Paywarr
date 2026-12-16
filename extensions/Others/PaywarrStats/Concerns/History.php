@@ -89,7 +89,7 @@ trait History
                 foreach ($this->matchIdentities($others, $this->client()->users(), $this->tracearrServerNames(...)) as $id) {
                     $raw = $this->client()->userHistory($id, self::HISTORY_MAX_PLAYS);
                     $cut = $cut || count($raw) >= self::HISTORY_MAX_PLAYS;
-                    foreach ($this->ownPlays($id, $raw) as $play) {
+                    foreach (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::tracearr($this->ownPlays($id, $raw)) as $play) {
                         $list[] = $this->historyRow($this->play($play));
                     }
                 }
