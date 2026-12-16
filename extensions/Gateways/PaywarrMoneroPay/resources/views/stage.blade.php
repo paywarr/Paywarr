@@ -35,7 +35,7 @@
             <form method="post" action="{{ route('extensions.paywarr-moneropay.create') }}" class="pw-monero__fields">
                 @csrf
                 <label for="stage-amount" class="block">{{ __('Test XMR amount') }}</label>
-                <input id="stage-amount" name="amount" type="text" inputmode="decimal" maxlength="16" value="0.001" required class="block w-full rounded border border-neutral bg-background-secondary p-2">
+                <input id="stage-amount" name="amount" type="text" inputmode="decimal" maxlength="16" value="0.001" required >
                 <button type="submit" class="pw-monero__button pw-monero__button--primary">{{ __('Create test payment') }}</button>
             </form>
             </article>
@@ -90,17 +90,18 @@
             @endif
             @if($paymentAvailable)
                 <div class="pw-monero__payment" data-stage-payment>
+                    <div class="pw-monero__scan">
                     @if($qr)
-                        <img src="{{ $qr }}" width="256" height="256" class="mx-auto max-w-full" alt="{{ __('Stagenet Monero payment QR code') }}"></div>
+                        <div class="pw-monero__qr"><img src="{{ $qr }}" width="256" height="256" class="mx-auto max-w-full" alt="{{ __('Stagenet Monero payment QR code') }}"></div>
                     @endif
                 <p class="pw-monero__hint">{{ __('Use your Stagenet wallet only.') }}</p>
                 </div>
                 <div class="pw-monero__fields">
                     <label class="block" for="stage-quote">{{ __('Exact amount (XMR)') }}</label>
-                    <input id="stage-quote" readonly value="{{ \Paymenter\Extensions\Gateways\PaywarrMoneroPay\AtomicAmount::format((int)$selected['atomic_amount']) }}" class="w-full rounded border border-neutral bg-background-secondary p-2 font-mono" />
+                    <input id="stage-quote" readonly value="{{ \Paymenter\Extensions\Gateways\PaywarrMoneroPay\AtomicAmount::format((int)$selected['atomic_amount']) }}"  />
                     <button type="button" class="pw-monero__button" data-stage-copy="stage-quote">{{ __('Copy amount') }}</button>
                     <label class="block" for="stage-address">{{ __('Stagenet receiving address') }}</label>
-                    <textarea id="stage-address" readonly rows="3" class="w-full break-all rounded border border-neutral bg-background-secondary p-2 font-mono">{{ $selected['address'] }}</textarea>
+                    <textarea id="stage-address" readonly rows="3" >{{ $selected['address'] }}</textarea>
                     <button type="button" class="pw-monero__button" data-stage-copy="stage-address">{{ __('Copy address') }}</button>
                     <p class="text-sm">{{ __('Scan the QR code if available, or copy the exact amount and address into your Stagenet wallet. Verify the destination and never use a mainnet wallet.') }}</p>
                 </div>
