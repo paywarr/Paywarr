@@ -30,31 +30,49 @@ final class LivePages
                 LiveRuntime::enabled($gateway,$network)&&(int)$row['gateway_id']===(int)$gateway->id&&
                 $client->url===$row['endpoint']&&hash_equals($row['wallet_identity'],$wallet->identity)&&$client->address($row['address']);
         } catch (\Throwable) {}
-        $label=match($row['state']){
-            'pending'=>$remaining===0?__('Expired — contact support if funds were sent'):__('Awaiting payment'),
-            'confirming'=>__('Confirming payment'),'wallet_pending'=>__('Awaiting independent wallet verification'),
-            'credited'=>__('Payment recorded'),'expired'=>__('Expired'),
+        // A pending invoice is not necessarily safe to pay (e.g. a provider outage).
+        // Never invite the customer to send funds while verification is unavailable.
+        $phase=match($row['state']){
+            'pending'=>$remaining===0?'expired':($available?'awaiting':'unavailable'),
+            'confirming'=>'confirming','wallet_pending','crediting'=>'verifying',
+            'credited'=>'credited','expired'=>'expired','creating'=>'unavailable',
+            default=>'review',
+        };
+        $label=match($phase){
+            'awaiting'=>__('Awaiting payment'),
+            'unavailable'=>__('Payment temporarily unavailable'),
+            'confirming'=>__('Confirming payment'),
+            'verifying'=>__('Awaiting independent wallet verification'),
+            'credited'=>__('Payment recorded'),
+            'expired'=>__('Expired — contact support if funds were sent'),
             default=>__('Requires review'),
         };
-        return [$invoice,$row,$remaining,$available,$label];
+        return [$invoice,$row,$remaining,$available,$label,$phase];
     }
 
     public function index(int $invoiceId)
     {
-        [$invoice,$row,$remaining,$available,$label]=$this->attempt($invoiceId);
+        [$invoice,$row,$remaining,$available,$label,$phase]=$this->attempt($invoiceId);
         $qr=$available?PaymentUri::qr($row['address'],(int)$row['atomic_amount'],$row['network']):null;
         return response()->view('layouts.app',[
             'slot'=>new HtmlString(view('paywarr-moneropay::live',[
-                'invoice'=>$invoice,'row'=>$row,'remaining'=>$remaining,'paymentAvailable'=>$available,'label'=>$label,'qr'=>$qr,
+                'invoice'=>$invoice,'row'=>$row,'remaining'=>$remaining,'paymentAvailable'=>$available,'label'=>$label,'phase'=>$phase,'qr'=>$qr,
             ])->render()),'title'=>$row['network']==='stagenet'?__('Monero sandbox payment'):__('Monero payment'),
         ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
 
     public function status(int $invoiceId)
     {
-        [$invoice,$row,$remaining,$available,$label]=$this->attempt($invoiceId);
-        return response()->json(['label'=>$label,'remaining'=>$remaining,'payment_available'=>$available,
-            'last_checked_at'=>$row['last_checked_at']])
+        [$invoice,$row,$remaining,$available,$label,$phase]=$this->attempt($invoiceId);
+        // Return the pinned instructions only while the same server-side safety checks pass.
+        // This lets a page opened during an outage recover without issuing a new address.
+        $payment=$available?[
+            'amount'=>AtomicAmount::format((int)$row['atomic_amount']),
+            'address'=>$row['address'],
+            'qr'=>PaymentUri::qr($row['address'],(int)$row['atomic_amount'],$row['network']),
+        ]:null;
+        return response()->json(['label'=>$label,'phase'=>$phase,'remaining'=>$remaining,'payment_available'=>$available,
+            'payment'=>$payment,'last_checked_at'=>$row['last_checked_at']])
             ->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
 }
