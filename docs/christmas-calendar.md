@@ -84,7 +84,9 @@ The admin page (Paywarr: Events → **Christmas calendar**) has four tabs:
 - **Overview**: cards for on or off, the year, published or draft, active rewards, planned doors (and how many can still change), participants, doors opened and the plan's value; **Preview** and **Customer's gifts**.
 - **Reward Library**: a link to **Christmas rewards**, the library itself (see below).
 - **Odds & Rules**: **Edit odds and rules**, the odds as coloured bars with the active rewards of each rarity, and whether the library and the rules can fill a calendar (errors and warnings).
-- **Calendar Builder**: the year's 24 doors as a grid (icon, name, rarity; door 24 is the big Christmas Eve door), the odds next to the calendar as drawn, and **Shuffle**, **Shuffle one door**, **Lock doors**, **Publish**, **Discard draft**, **Copy a plan**, **Use the ready plan**, **Gift pool** and **Edit** per door.
+- **Calendar Builder**: the year's 24 doors as a grid (icon, name, rarity, the gift and its value; door 24 is the big Christmas Eve door), the odds next to the calendar as drawn, and **Shuffle**, **Shuffle one door**, **Lock doors**, **Publish**, **Discard draft**, **Copy a plan**, **Use the ready plan**, **Gift pool** and **Edit** per door. There is no separate Save: every change is kept in the draft at once.
+
+**Preview**, **Customer's gifts** and **Year** are at the top of the page, for every tab. Next to the calendar in Paywarr's menu (Events) are **Christmas rewards** (the library) and **Christmas winners**: every door a customer opened, the newest first, with the customer, the door, the reward, its rarity, when, and its status (Given, Given with its code, Greeting, or Not given: no subscription), with search and filters (year, rarity, door, status). It only shows what happened: a door is opened and given once, in one transaction with the customer locked, so nothing can be given twice from there.
 
 ### Christmas rewards (the library)
 
@@ -102,7 +104,13 @@ There are no upload credits, freeleech or bonus points: Paywarr has nothing to g
 | Epic | 5% | 25% |
 | Legendary | 1% | 5% |
 
+**How the odds work (shuffle weights, not a chance at each door).** The odds are the weights a **Shuffle** uses when it fills the doors. The doors' gifts are then fixed in the plan, the same for every customer, before December; opening a door does not roll the odds again. So the customer's page does not show the configured odds as a chance per opening: **The odds** there is how this calendar's 24 doors are actually shared out by rarity (a surprise or Random door counts with its own weights, since it draws when it is opened), and door 24 gets its own bars when it draws when opened. A locked door shows nothing of its reward, not in the HTML, a script or any other answer to the browser.
+
 Each set must add up to exactly 100% (two decimals at most, none negative); 0% means a shuffle never draws that rarity. The rules: no reward twice in a calendar (on by default), at most N doors of a kind, at least N Rare, Epic and Legendary doors, and a budget (the calendar's value in free days). The odds are the chance per door; a calendar of 24 doors is one draw and seldom matches them exactly, which the Calendar Builder shows. Nothing changes the odds by itself: when a rarity has no reward that fits, that draw goes to another rarity and the builder says so, and a shuffle the rules make impossible is refused with the reason.
+
+### Upgrading, and this year's calendar
+
+Nothing has to be migrated: V2 keeps everything in the same properties as before (no new tables). An existing plan, such as one made for 2026 before V2, keeps working as it is: its doors without a reward from the library show their gift as before, and customers' opened doors keep what they got. The reward library is empty until you install the starter library or make rewards; until then a shuffle is refused with the reason. Doors that a customer opened, or whose day has come, can't be changed by a shuffle or a publish.
 
 ### The draft and Publish
 
@@ -143,11 +151,27 @@ any).
 
 ## The page
 
-The customer's page shows how many doors they opened, how many they missed (or
-how many are ready, and how many of those are from earlier days), today's door
-with a **Go to today's door** link, a countdown to the next door, **Your
-winnings** (each opened door with what it gave, its rarity, a code with a **Copy code**
-button, picture and link) and The odds. Closed doors say the date they open. Door 24 is the big Christmas Eve door.
+The customer's page shows the year, how many doors they opened (with a progress
+bar out of 24), how many they missed (and, when missed doors can be caught up,
+how many are ready, and how many of those are from earlier days), today's date,
+a **Go to today's door** link, then the 24 doors (Today, Opened, Missed and
+Locked look different; door 24 is the big Christmas Eve door). An opened door
+shows the reward's picture or icon, its name, its rarity and what it is worth
+(e.g. "3 free day(s)"); the door just opened gets a short reveal. Beside the
+doors on a computer, and under them on a phone: **Next door in** (a live
+countdown to midnight in the shop's time zone, which reloads the page at
+midnight; before December it says when the calendar opens, after the 24th that
+all doors are out), **Your winnings** (how many gifts, the newest door first, in
+its own scrolling box so the page stays short; a code has a **Copy code**
+button, and the picture and link show) and **The odds** (Common grey, Uncommon
+green, Rare blue, Epic purple, Legendary gold).
+
+The page uses the theme's colours (Paywarr's theme engine: text, muted text,
+surfaces, borders and the primary colour), so it follows the chosen theme,
+light or dark; only the rarities and the door states have their own colours.
+Animations stop when the browser asks for less motion, and the snow and other
+effects stay with Paywarr Seasons' own settings. The texts are in English and
+Danish.
 
 **Gifts that are off** (under Who and which gifts) are never given: a door
 with one gives its greeting and tells the customer the gift is not part of the
