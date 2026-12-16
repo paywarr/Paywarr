@@ -17,8 +17,12 @@ final class PlaybackSessions
 
     private const POSITION_TOLERANCE_MS = 15000;
 
-    public static function tracearr(array $rows): array
+    public static function tracearr(array $rows, ?PlaySource $source = null, ?SiloClient $silo = null, string $mapping = ''): array
     {
+        if ($source !== null && $silo !== null) {
+            $rows = self::excludeVerifiedExpirations($rows, $source, $silo, $mapping);
+        }
+
         $ordered = array_reverse(array_values($rows));
         // Stable ordering for rows without timestamps or with equal starts.
         usort($ordered, static fn ($a, $b) => self::timestamp($a, 'started_at') <=> self::timestamp($b, 'started_at'));
@@ -50,6 +54,138 @@ final class PlaybackSessions
         }
 
         return $merged ? array_reverse($result) : $rows;
+    }
+
+    /** Silo measured no playback; a stale position at EOF is not a new play. */
+    public static function expiredWithoutPlayback(array $row): bool
+    {
+        return ($row['measured'] ?? false) === true
+            && ($row['completed'] ?? false) === true
+            && ($row['end_reason'] ?? '') === 'expired'
+            && is_numeric($row['played_seconds'] ?? null)
+            && (float) $row['played_seconds'] === 0.0
+            && is_numeric($row['duration_seconds'] ?? null)
+            && is_numeric($row['start_position_seconds'] ?? null)
+            && (float) $row['duration_seconds'] > 0
+            && (float) $row['start_position_seconds'] >= (float) $row['duration_seconds'];
+    }
+
+    /** Do not infer zero actual playback from a Tracearr wall-time value. */
+    private static function possibleExpiration(array $row): bool
+    {
+        return strtolower((string) ($row['server_type'] ?? '')) === 'silo'
+            && ($row['state'] ?? '') === 'stopped'
+            && !empty($row['watched'])
+            && (int) ($row['segment_count'] ?? 0) === 1
+            && is_numeric($row['progress_ms'] ?? null)
+            && is_numeric($row['total_duration_ms'] ?? null)
+            && (float) $row['total_duration_ms'] > 0
+            && (float) $row['progress_ms'] === (float) $row['total_duration_ms']
+            && (string) ($row['rating_key'] ?? '') !== ''
+            && (string) ($row['user']['server_user_id'] ?? '') !== ''
+            && self::timestamp($row, 'started_at') > 0
+            && self::timestamp($row, 'stopped_at') > 0;
+    }
+
+    /**
+     * Tracearr may report an expired Silo session as watched with its entire
+     * lifetime as viewing time. Only discard rows corroborated by the native
+     * account's history. No title-only matching, no blanket short-play filter.
+     * If mapping, API access or matching is ambiguous, preserve source data.
+     */
+    private static function excludeVerifiedExpirations(array $rows, PlaySource $source, SiloClient $silo, string $mapping): array
+    {
+        $suspects = array_filter($rows, self::possibleExpiration(...));
+        if (!$suspects) {
+            return $rows;
+        }
+        try {
+            $servers = array_values(array_filter($source->servers(), static fn ($server) =>
+                strtolower((string) ($server['server_type'] ?? '')) === 'silo'
+                && ($mapping === '' || strcasecmp(trim((string) ($server['server_name'] ?? '')), $mapping) === 0)));
+            if (count($servers) !== 1 || ($serverId = (string) ($servers[0]['server_id'] ?? '')) === '') {
+                return $rows;
+            }
+            $accounts = [];
+            foreach ($source->users() as $identity) {
+                foreach ($identity['accounts'] ?? [] as $account) {
+                    if ((string) ($account['server_id'] ?? '') !== $serverId) {
+                        continue;
+                    }
+                    $local = (string) ($account['server_user_id'] ?? '');
+                    $external = (string) ($account['external_user_id'] ?? '');
+                    if ($local !== '' && $external !== '') {
+                        $accounts[$local] = $external;
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            return $rows;
+        }
+
+        $byAccount = [];
+        foreach ($suspects as $index => $row) {
+            if ((string) ($row['server_id'] ?? '') !== $serverId) {
+                continue;
+            }
+            $external = $accounts[(string) $row['user']['server_user_id']] ?? null;
+            if ($external !== null) {
+                $byAccount[$external][$index] = $row;
+            }
+        }
+        foreach ($byAccount as $account => $plays) {
+            $since = min(array_map(static fn ($row) => self::timestamp($row, 'started_at'), $plays)) - 2;
+            try {
+                $native = $silo->history((string) $account, 10000, $since);
+            } catch (\Throwable) {
+                continue;
+            }
+            $byItem = [];
+            foreach ($native as $row) {
+                $item = (string) ($row['media_item_id'] ?? '');
+                $start = self::timestamp($row, 'started_at');
+                if ($item !== '' && $start > 0) {
+                    $byItem[$item][$start][] = $row;
+                }
+            }
+            $matches = [];
+            $claimed = [];
+            foreach ($plays as $index => $row) {
+                $start = self::timestamp($row, 'started_at');
+                $end = self::timestamp($row, 'stopped_at');
+                $platform = strtolower(trim((string) ($row['platform'] ?? '')));
+                $candidates = [];
+                for ($second = $start - 2; $second <= $start + 2; $second++) {
+                    foreach ($byItem[(string) $row['rating_key']][$second] ?? [] as $candidate) {
+                        $nativeEnd = self::timestamp($candidate, 'ended_at');
+                        $nativePlatform = strtolower(trim((string) ($candidate['device_platform'] ?? '')));
+                        if ($nativeEnd > 0 && abs($end - $nativeEnd) <= 2
+                            && $platform !== '' && $platform === $nativePlatform) {
+                            $candidates[] = $candidate;
+                        }
+                    }
+                }
+                if (count($candidates) !== 1) {
+                    continue;
+                }
+                $candidate = $candidates[0];
+                $id = (string) ($candidate['session_id'] ?? '');
+                if ($id === '') {
+                    continue;
+                }
+                $claimed[$id] = ($claimed[$id] ?? 0) + 1;
+                if (self::expiredWithoutPlayback($candidate)) {
+                    $matches[$index] = $id;
+                }
+            }
+            foreach ($matches as $index => $id) {
+                if ($claimed[$id] === 1) {
+                    unset($rows[$index]);
+                }
+            }
+        }
+
+        return array_values($rows);
     }
 
     private static function timestamp(array $row, string $field): int
