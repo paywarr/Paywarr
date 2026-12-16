@@ -19,7 +19,7 @@ final class PlaybackSessions
 
     public static function tracearr(array $rows): array
     {
-        $ordered = array_values($rows);
+        $ordered = array_reverse(array_values($rows));
         // Stable ordering for rows without timestamps or with equal starts.
         usort($ordered, static fn ($a, $b) => self::timestamp($a, 'started_at') <=> self::timestamp($b, 'started_at'));
         $result = [];
