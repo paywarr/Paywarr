@@ -195,7 +195,8 @@ class SeasonsCalendar extends Page implements HasTable
             $html .= '<div class="xa-door' . ($day === 24 ? ' xa-eve' : '') . '" style="--r:' . self::COLOURS[$rarity] . '"><div class="xa-top"><b>' . $day . '</b>' . $state . '</div>'
                 . '<div class="xa-icon">' . e(($door['icon'] ?? '') !== '' ? $door['icon'] : self::TYPE_ICONS[$door['type']] ?? '⭐') . '</div>'
                 . '<div class="xa-gift">' . e(($door['name'] ?? '') !== '' ? $door['name'] : CalendarReport::giftText($door, [])) . '</div>'
-                . '<div class="xa-rar">' . e(in_array($door['type'], ['random'], true) ? 'Random' : Calendar::RARITIES[$rarity]) . ($day === 24 ? ' · Christmas Eve' : '') . '</div></div>';
+                . '<div class="xa-rar">' . e(in_array($door['type'], ['random'], true) ? 'Random' : Calendar::RARITIES[$rarity]) . ($day === 24 ? ' · Christmas Eve' : '') . '</div>'
+                . '<div class="xa-val">' . e(CalendarReport::giftText($door, []) . ' · ' . (float) ($door['value'] ?? Rewards::estimate($door)) . ' day(s) of value') . '</div></div>';
         }
         $html .= '</div>';
         $drawn = Rewards::distribution($doors);
@@ -226,7 +227,7 @@ class SeasonsCalendar extends Page implements HasTable
             . '.xa-bad{color:#dc2626}.xa-warn{color:#d97706}.xa-good{color:#16a34a}'
             . '.xa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.6rem}'
             . '.xa-door{border:2px solid var(--r);border-radius:.75rem;padding:.5rem .6rem;font-size:.8rem}.xa-eve{grid-column:span 2;background:linear-gradient(135deg,rgb(250 204 21/.15),rgb(168 85 247/.15))}'
-            . '.xa-top{display:flex;justify-content:space-between}.xa-icon{font-size:1.4rem}.xa-gift{font-weight:600}.xa-rar{color:var(--r)}.xa-fixed,.xa-lock{font-size:.7rem;opacity:.75}'
+            . '.xa-top{display:flex;justify-content:space-between}.xa-icon{font-size:1.4rem}.xa-gift{font-weight:600}.xa-rar{color:var(--r)}.xa-fixed,.xa-lock{font-size:.7rem;opacity:.75}.xa-val{font-size:.7rem;opacity:.75;margin-top:.15rem}'
             . '.xa-cmp{margin-top:1rem;font-size:.85rem}.xa-cmp th,.xa-cmp td{padding:.2rem .75rem .2rem 0;text-align:left}</style>';
     }
 
@@ -295,6 +296,7 @@ class SeasonsCalendar extends Page implements HasTable
                     $this->previewDay = null;
                     $this->resetTable();
                 }),
+            ...$this->looks(),
         ];
     }
 
@@ -492,7 +494,6 @@ class SeasonsCalendar extends Page implements HasTable
             Tabs::make('calendar')->persistTabInQueryString()->tabs([
                 Tab::make('Overview')->icon('ri-dashboard-line')->schema([
                     Html::make(fn () => new HtmlString($this->overviewHtml())),
-                    Actions::make($this->looks()),
                     Section::make(fn () => 'Preview: December ' . $this->previewDay . ', ' . $this->year())
                         ->visible(fn () => $this->previewDay !== null)
                         ->schema([Html::make(fn () => new HtmlString(CalendarReport::preview(ChristmasCalendar::draft($this->year())['doors'] ?? ChristmasCalendar::plan($this->year()), ChristmasCalendar::rules(), (int) $this->previewDay)))]),

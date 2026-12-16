@@ -171,7 +171,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     if (admin) {
       console.error('admin url:', admin.url());
       console.error(await admin.evaluate(() => JSON.stringify({
-        dialogs: [...document.querySelectorAll('[role=dialog], .fi-modal')].map((d) => ({ cls: d.className, open: d.offsetParent !== null, text: d.innerText.slice(0, 200) })),
+        dialogs: [...document.querySelectorAll('[role=dialog], .fi-modal')].map((d) => ({ cls: d.className, open: d.offsetParent !== null, text: d.innerText.slice(0, 200), html: d.outerHTML.replace(/\s+/g, ' ').slice(0, 4000) })),
         buttons: [...document.querySelectorAll('button')].filter((b) => b.offsetParent !== null).map((b) => b.innerText.trim()).filter(Boolean),
         fields: [...document.querySelectorAll('select, input')].map((f) => ({ id: f.id, name: f.name, label: f.labels?.[0]?.innerText, aria: f.getAttribute('aria-label'), visible: f.offsetParent !== null })),
       }, null, 1)).catch((e) => String(e)));
