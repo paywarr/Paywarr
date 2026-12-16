@@ -338,7 +338,10 @@ class ChristmasCalendar
     public static function shuffleDraft(int $year, ?int $day = null): array
     {
         $draft = self::draftOrPlan($year);
-        $days = array_values(array_diff(self::changeableDays($year), $draft['locked']));
+        $changeable = self::changeableDays($year);
+        // A draft can outlive midnight. Count the actual frozen gifts against the limits.
+        $draft['doors'] = array_diff_key(self::plan($year), array_flip($changeable)) + $draft['doors'];
+        $days = array_values(array_diff($changeable, $draft['locked']));
         if ($day !== null) {
             $days = array_values(array_intersect($days, [$day]));
         }
@@ -391,19 +394,24 @@ class ChristmasCalendar
      */
     public static function publishDraft(int $year): array
     {
-        // One publish at a time: a second click (or admin) finds the draft gone instead of publishing it twice.
-        return Cache::lock('seasons:calendar:publish-' . $year, 30)->block(10, function () use ($year) {
+        // Share the year lock with opens through commit, including the first plan for a year.
+        return Cache::lock('seasons:calendar:publish-' . $year, 30)->block(10, fn () => (new Property)->getConnection()->transaction(function () use ($year) {
+            $date = self::now()->format('Y-m-d');
             $draft = self::draft($year) ?? throw new \RuntimeException('There is no draft to publish.');
             $plan = self::plan($year);
             $days = self::changeableDays($year);
             foreach ($days as $day) {
                 $plan[$day] = $draft['doors'][$day];
             }
+            Rewards::checkLimits($plan, self::shuffleSettings());
             self::storePut(self::PLAN_KEY . '-' . $year, array_map(fn (array $door) => Calendar::clean($door), $plan));
             self::discardDraft($year);
+            if (self::now()->format('Y-m-d') !== $date) {
+                throw new \RuntimeException('The calendar day changed. Review the draft and publish again.');
+            }
 
             return ['published' => count($days), 'kept' => 24 - count($days)];
-        });
+        }));
     }
 
     /** The doors a customer opened in a year: day => what they got. */
@@ -502,7 +510,7 @@ class ChristmasCalendar
     private static function storePut(string $key, array $value): void
     {
         Property::updateOrCreate(['model_type' => 'paywarr-seasons', 'model_id' => 0, 'key' => $key],
-            ['name' => 'Paywarr Seasons: ' . $key, 'value' => json_encode($value)]);
+            ['name' => 'Paywarr Seasons: ' . $key, 'value' => json_encode($value, JSON_THROW_ON_ERROR)]);
     }
 
     /* ---------------- who ---------------- */
@@ -620,9 +628,10 @@ class ChristmasCalendar
         $year = (int) $now->format('Y');
 
         // The cache lock lines up opens on one shop (SQLite cannot wait for a row); the row lock holds across several.
-        return Cache::lock('seasons:calendar:' . $user->id, 30)->block(10, fn () => $user->getConnection()->transaction(function () use ($user, $day, $now, $year) {
+        return Cache::lock('seasons:calendar:publish-' . $year, 30)->block(10, fn () => $user->getConnection()->transaction(function () use ($user, $day, $now, $year) {
             $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->first();
-            if (isset(self::opened($user, $year)[$day])) {
+            $opened = self::opened($user, $year);
+            if (isset($opened[$day])) {
                 throw new CalendarRefused('opened');
             }
             $rules = self::rules();
@@ -640,7 +649,6 @@ class ChristmasCalendar
                     ? PaywarrSeasons::t('This gift is not part of the calendar right now. The greeting is yours!')
                     : PaywarrSeasons::t('This gift goes onto a subscription, so it is for subscribers. The greeting is yours!');
             }
-            $opened = self::opened($user, $year);
             $opened[$day] = ['type' => $gift['type'], 'amount' => $gift['amount'], 'rarity' => Calendar::rarity($gift), 'text' => $door['text'], 'got' => $got['text'], 'code' => $got['code'] ?? null,
                 'image' => $door['image'] ?? null, 'link' => $door['link'] ?? null, 'link_text' => $door['link_text'] ?? null,
                 'surprise' => $door['type'] === 'surprise', 'at' => $now->getTimestamp(), 'service_id' => $got['service_id'] ?? $service?->id]
@@ -648,7 +656,7 @@ class ChristmasCalendar
                 + ($door['type'] === $gift['type'] && $door['type'] !== 'surprise' ? ['name' => $door['name'] ?? null, 'icon' => $door['icon'] ?? null] : []);
             $opened[$day] = array_filter($opened[$day], fn ($v) => $v !== null && $v !== false);
             ksort($opened);
-            $user->properties()->updateOrCreate(['key' => self::OPENED_KEY . $year], ['name' => 'Christmas calendar ' . $year, 'value' => json_encode($opened)]);
+            $user->properties()->updateOrCreate(['key' => self::OPENED_KEY . $year], ['name' => 'Christmas calendar ' . $year, 'value' => json_encode($opened, JSON_THROW_ON_ERROR)]);
             Log::info('Paywarr Seasons: user ' . $user->id . ' opened door ' . $day . ' (' . $gift['type'] . ' ' . $gift['amount'] . ').');
 
             return $got['text'];

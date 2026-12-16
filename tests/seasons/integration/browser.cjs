@@ -136,7 +136,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await admin.getByRole('button', { name: 'Install the starter library' }).click();
     await admin.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
     await admin.getByText('Added 80 reward(s)').waitFor();
-    await admin.getByText('Two free weeks').waitFor();
+    await admin.getByText('Cocoa day', { exact: true }).waitFor();
     pass('"Christmas rewards": the starter library installs');
 
     // Next year's plan (nothing opened there): the tabs, then Shuffle into a draft and Publish.
@@ -198,7 +198,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
         const c = getComputedStyle(el);
         return `${q}: display=${c.display} visibility=${c.visibility} opacity=${c.opacity} inert=${el.closest('[inert]') ? 'yes' : 'no'} ariaHidden=${el.closest('[aria-hidden=true]') ? 'yes' : 'no'} cls=${el.className}`;
       })).catch((e) => String(e)));
-      console.error('aria:', await admin.locator('.fi-modal-open').first().ariaSnapshot().catch((e) => String(e)));
+      console.error('aria:', await admin.locator('.fi-modal-open').first().ariaSnapshot({ timeout: 1000 }).catch((e) => String(e)));
       console.error(await admin.evaluate(() => JSON.stringify({
         dialogs: [...document.querySelectorAll('[role=dialog], .fi-modal')].map((d) => ({ cls: d.className, open: d.offsetParent !== null, text: d.innerText.slice(0, 200), html: d.outerHTML.replace(/\s+/g, ' ').slice(0, 300) })),
         buttons: [...document.querySelectorAll('button')].filter((b) => b.offsetParent !== null).map((b) => b.innerText.trim()).filter(Boolean),

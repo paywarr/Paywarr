@@ -331,6 +331,24 @@ class Rewards
         return ['errors' => $errors, 'warnings' => $warnings];
     }
 
+    /** Check the effective plan, including legacy doors and manual edits. */
+    public static function checkLimits(array $doors, array $settings): void
+    {
+        $used = array_column($doors, 'reward');
+        $types = array_count_values(array_column($doors, 'type'));
+        if ($settings['max_value'] > 0 && self::value($doors) > $settings['max_value']) {
+            throw new RuntimeException('The calendar exceeds the budget.');
+        }
+        if ($settings['no_duplicates'] && count($used) !== count(array_unique($used))) {
+            throw new RuntimeException('The doors contain duplicate rewards.');
+        }
+        foreach ($settings['type_caps'] as $type => $cap) {
+            if (($types[$type] ?? 0) > $cap) {
+                throw new RuntimeException('The doors exceed the limit for ' . $type . '.');
+            }
+        }
+    }
+
     /**
      * Shuffle: new rewards behind doors $days of a draft (day => door), drawn
      * from the active library. For each door a rarity is drawn by the odds
@@ -350,10 +368,11 @@ class Rewards
         $days = array_values(array_unique(array_filter($days, fn ($d) => $d >= 1 && $d <= 24)));
         $available = array_values(array_filter($library, fn ($r) => !empty($r['active'])));
         $kept = array_diff_key($doors, array_flip($days));
-        $used = array_filter(array_column($kept, 'reward'));
+        $used = array_column($kept, 'reward');
         $types = array_count_values(array_column($kept, 'type'));
         $rarities = array_count_values(array_map(fn ($d) => Calendar::rarity($d), $kept));
-        $value = array_sum(array_map(fn ($d) => (float) ($d['value'] ?? 0), $kept));
+        $value = self::value($kept);
+        self::checkLimits($kept, $settings);
         $notes = [];
 
         $fits = function (array $reward) use (&$used, &$types, &$value, $settings): bool {
@@ -379,7 +398,7 @@ class Rewards
         foreach (['legendary', 'epic', 'rare'] as $rarity) {
             $need = $settings['min'][$rarity] - ($rarities[$rarity] ?? 0);
             while ($need-- > 0) {
-                $slots = array_values(array_filter($open, fn ($d) => $d !== 24 || $settings['eve_odds'][$rarity] > 0));
+                $slots = array_values(array_filter($open, fn ($d) => $settings[$d === 24 ? 'eve_odds' : 'odds'][$rarity] > 0));
                 $reward = $pickOf($rarity);
                 if ($slots === [] || $reward === null) {
                     throw new RuntimeException('Not enough ' . Calendar::RARITIES[$rarity] . ' rewards (or free doors) for the minimum of ' . $settings['min'][$rarity] . '.');

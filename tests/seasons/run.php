@@ -434,6 +434,21 @@ $kept = Rewards::shuffle($library, $settings, $done['doors'], [5], $random(2));
 same(array_diff_key($done['doors'], [5 => 1]), array_diff_key($kept['doors'], [5 => 1]), 'shuffling one door leaves the others');
 ok(!in_array($kept['doors'][5]['reward'], array_column(array_diff_key($done['doors'], [5 => 1]), 'reward'), true), 'and it never takes a reward another door has');
 
+foreach ([
+    'legacy door counts against budget' => [['max_value' => 1], [['type' => 'days', 'amount' => 2]]],
+    'fixed duplicates' => [[], [$done['doors'][1], $done['doors'][1]]],
+    'fixed doors over cap' => [['type_caps' => ['days' => 0]], [['type' => 'days', 'amount' => 1]]],
+    'minimum cannot override zero odds' => [['min' => ['rare' => 1, 'epic' => 0, 'legendary' => 0], 'odds' => ['common' => 100, 'rare' => 0]], []],
+] as $case => [$limits, $fixedDoors]) {
+    $refused = false;
+    try {
+        Rewards::shuffle($library, $limits + $settings, $fixedDoors, [3], $random(10));
+    } catch (RuntimeException $e) {
+        $refused = true;
+    }
+    ok($refused, $case);
+}
+
 $rules = ['min' => ['rare' => 3, 'epic' => 2, 'legendary' => 1]] + $settings;
 $min = Rewards::shuffle($library, $rules, $plan, range(1, 24), $random(3));
 $by = array_count_values(array_map(fn ($d) => Calendar::rarity($d), $min['doors']));

@@ -12,6 +12,8 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -131,6 +133,11 @@ class SeasonsRewards extends Page implements HasTable
                 ->helperText('Empty: worked out from the gift (a day 1, a request 0.3, a percent off 0.3, a friend code\'s percent 0.1).'),
             Toggle::make('active')->label('Active (a shuffle can draw it)'),
         ];
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([EmbeddedTable::make()]);
     }
 
     public function table(Table $table): Table

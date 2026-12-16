@@ -79,12 +79,19 @@ Per customer there are `seasons_calendar_<year>` and
 
 ## Open points and known limits
 
-- See the PR description for the latest CI state. The browser test was
-  being debugged around the Preview modal's `December` select (its
-  accessible name). The failure dumps the modal's HTML.
-- Publishing right at midnight in December: a door whose day starts during
-  the publish could, in theory, change just as it opens. Publish rereads
-  `changeableDays` straight before writing, so the window is milliseconds.
+- Review after #132 (develop c0df61b). On cfe6727 Livewire mounted
+  mountedActionSchema0.day, but the inactive tab hid the entire modal.
+  3705996 moved EmbeddedTable outside the tabs. CI then passed Preview,
+  Customer's gifts and Year. Rewards had no dialog or table in the DOM.
+  Rewards and Winners now explicitly render EmbeddedTable. Check the
+  first starter on page one, since the table has 25 rows per page.
+- Publish and open share a cache lock per year. Use a shared atomic cache
+  across workers. Publishing writes the plan and removes the draft in one
+  transaction, rolling back if the shop date changes during the write.
+  Opens retain the user row lock. Check the PR checks for both databases.
+- Shuffle counts frozen doors from the current plan and estimates legacy
+  values. Publish rechecks the budget, type limits and duplicate IDs on
+  the combined plan. Minimums cannot select a rarity with zero odds.
 - Not built:
   - combined gifts (a surprise gives one gift);
   - per-reward limits (only per type);

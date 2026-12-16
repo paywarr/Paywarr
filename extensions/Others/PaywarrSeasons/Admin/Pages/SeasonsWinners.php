@@ -3,6 +3,8 @@
 namespace Paymenter\Extensions\Others\PaywarrSeasons\Admin\Pages;
 
 use Filament\Pages\Page;
+use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
@@ -40,6 +42,11 @@ class SeasonsWinners extends Page implements HasTable
     public function getSubheading(): ?string
     {
         return 'Each door a customer opened, the newest first. A door gives its reward once, when it is opened; this list only shows what happened.';
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([EmbeddedTable::make()]);
     }
 
     public function table(Table $table): Table
