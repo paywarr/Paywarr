@@ -18,6 +18,8 @@ use Filament\Schemas\Components\Actions;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -28,15 +30,18 @@ use Paymenter\Extensions\Others\PaywarrSeasons\Admin\InPaywarrMenu;
 use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\CalendarReport;
 use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
+use Paymenter\Extensions\Others\PaywarrSeasons\Rewards;
 use Throwable;
 
 /**
- * Paywarr: Mail and offers → Christmas calendar: who opens doors and which
- * gifts are on, the 24 doors of a year (a ready plan, each door can be
- * changed, with a picture and a link; next year's can be made ready ahead,
- * or copied) and how many customers opened each. "Preview" shows a December
- * day with what one customer can expect by then; "Customer's gifts" shows
- * what a customer got, when, on which subscription and where it is kept.
+ * Paywarr: Events → Christmas calendar, in tabs: Overview (cards: on or off,
+ * year, published or draft, rewards, doors, participants, what was given),
+ * Odds & Rules (the odds per rarity, door 24's own, repeats, limits per kind,
+ * minimums and a budget, checked against the reward library) and Calendar
+ * Builder (the year's draft: shuffle all or one door, lock doors, edit,
+ * copy a plan or the ready plan, preview, then publish). Publishing changes
+ * only doors no customer opened and whose day has not come. The rewards are
+ * on their own page (SeasonsRewards). "Preview" and "Customer's gifts" stay.
  */
 class SeasonsCalendar extends Page implements HasTable
 {
@@ -91,28 +96,138 @@ class SeasonsCalendar extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        $state = ChristmasCalendar::enabled()
-            ? 'On.'
-            : 'Off: turn on "Christmas calendar" in Extensions → Paywarr Seasons.';
-        $rules = ChristmasCalendar::rules();
         $year = $this->year();
-        $plan = ChristmasCalendar::plan($year);
-        $t = Calendar::totals($plan);
-        $people = ChristmasCalendar::openedCounts($year)['people'];
         $now = (int) ChristmasCalendar::now()->format('Y');
-        $own = in_array($year, ChristmasCalendar::planYears(), true);
-        $odds = Calendar::odds($plan, $rules);
 
-        return $state . ' The plan for ' . $year . ($year === $now ? ' (this year)' : ($year > $now ? ': customers see it from December 1, ' . $year : ', as it was')) . ', '
-            . ($own ? 'its own.' : 'carried on from an earlier year (or the ready plan) until a door is changed or a plan is copied.') . ' Who opens doors: ' . self::whoText($rules) . '. Door N opens on December N'
-            . ($rules['catch_up'] ? ', and missed doors stay open until December 31' : ' and closes when the day is over (missed doors are gone)') . ' (the shop\'s time zone). '
-            . 'The odds customers see: ' . implode(', ', array_map(fn ($key, $name) => $name . ' ' . $odds[$key] . '%', array_keys(Calendar::RARITIES), Calendar::RARITIES))
-            . ($rules['eve_rare'] ? '; door 24 draws only Rare or better' : '') . '. '
-            . 'All 24 doors give one customer ' . $t['days'] . ' free days, ' . $t['requests'] . ' free requests (a free day instead without a request limit), '
-            . $t['discount'] . ' discount(s) on the next invoice (the biggest is kept, once, no code needed), ' . $t['friend'] . ' friend code(s), '
-            . $t['code'] . ' code(s) for the customer (one use, ' . Calendar::VALID_DAYS . ' days), ' . $t['surprise'] . ' surprise(s) and ' . $t['random'] . ' Random door(s) (counted above only by their odds). '
-            . ($rules['off'] ? 'Turned off: ' . implode(', ', array_map(fn ($type) => Calendar::TYPES[$type], $rules['off'])) . ' (those doors give their greeting). ' : '')
-            . $people . ' customer(s) opened a door in ' . $year . '.';
+        return (ChristmasCalendar::enabled() ? 'On. ' : 'Off: turn on "Christmas calendar" in Extensions → Paywarr Seasons. ')
+            . 'The plan for ' . $year . ($year === $now ? ' (this year)' : ($year > $now ? ': customers see it from December 1, ' . $year : ', as it was')) . '.';
+    }
+
+    /** Overview: the year at a glance, as cards. */
+    private function overviewHtml(): string
+    {
+        $year = $this->year();
+        $rules = ChristmasCalendar::rules();
+        $plan = ChristmasCalendar::plan($year);
+        $counts = ChristmasCalendar::openedCounts($year);
+        $draft = ChristmasCalendar::draft($year);
+        $library = ChristmasCalendar::rewards();
+        $active = count(array_filter($library, fn ($r) => $r['active']));
+        $odds = Calendar::odds($plan, $rules);
+        $t = Calendar::totals($plan);
+        $cards = [
+            'Status' => ChristmasCalendar::enabled() ? 'On' : 'Off',
+            'Year' => (string) $year,
+            'Plan' => $draft !== null ? 'Published, with a draft' : (in_array($year, ChristmasCalendar::planYears(), true) ? 'Published' : 'Carried on (not its own yet)'),
+            'Active rewards' => $active . ' of ' . count($library),
+            'Planned doors' => '24 (' . count(ChristmasCalendar::changeableDays($year)) . ' can still change)',
+            'Participants' => (string) $counts['people'],
+            'Doors opened' => (string) array_sum($counts['doors']),
+            'Value of the plan' => Rewards::value($plan) . ' free days',
+        ];
+        $html = '<div class="xa-cards">';
+        foreach ($cards as $label => $value) {
+            $html .= '<div class="xa-card"><div class="xa-label">' . e($label) . '</div><div class="xa-value">' . e($value) . '</div></div>';
+        }
+        $html .= '</div><p class="xa-line">Who opens doors: ' . e(self::whoText($rules)) . '. Door N opens on December N'
+            . e($rules['catch_up'] ? ', and missed doors stay open until December 31' : ' and closes when the day is over') . ' (the shop\'s time zone).</p>'
+            . '<p class="xa-line">All 24 doors give one customer ' . $t['days'] . ' free days, ' . $t['requests'] . ' free requests, ' . $t['discount'] . ' discount(s), '
+            . $t['friend'] . ' friend code(s), ' . $t['code'] . ' code(s), ' . $t['surprise'] . ' surprise(s) and ' . $t['random'] . ' Random door(s).'
+            . ($rules['off'] ? ' Turned off: ' . e(implode(', ', array_map(fn ($type) => Calendar::TYPES[$type], $rules['off']))) . '.' : '') . '</p>'
+            . '<p class="xa-line">The odds customers see: ' . e(implode(', ', array_map(fn ($key, $name) => $name . ' ' . $odds[$key] . '%', array_keys(Calendar::RARITIES), Calendar::RARITIES))) . '.</p>';
+
+        return self::styles() . $html;
+    }
+
+    /** Odds & Rules: the odds as bars, the active rewards per rarity, and whether a shuffle can work. */
+    private function oddsHtml(): string
+    {
+        $settings = ChristmasCalendar::shuffleSettings();
+        $library = ChristmasCalendar::rewards();
+        $counts = Rewards::counts($library);
+        $check = Rewards::feasibility($library, $settings);
+        $html = self::bars('Doors 1 to 23', $settings['odds'], $counts) . self::bars('Door 24 (Christmas Eve)', $settings['eve_odds'], $counts);
+        $caps = array_map(fn ($type, $cap) => $type . ' at most ' . $cap, array_keys($settings['type_caps']), $settings['type_caps']);
+        $html .= '<p class="xa-line">Repeats: ' . ($settings['no_duplicates'] ? 'no reward twice in a calendar' : 'a reward may come twice') . '. Limits per kind: '
+            . e($caps ? implode(', ', $caps) : 'none') . '. At least ' . $settings['min']['rare'] . ' Rare, ' . $settings['min']['epic'] . ' Epic and ' . $settings['min']['legendary']
+            . ' Legendary door(s). Budget: ' . ($settings['max_value'] > 0 ? $settings['max_value'] . ' free days in all' : 'none') . '.</p>'
+            . '<p class="xa-line">The odds are the chance per door when a shuffle draws. A calendar of 24 doors is one draw, so it seldom matches them exactly: the Calendar Builder shows the odds next to the calendar as drawn. Minimums, limits and the budget can move it further. Nothing changes the odds without you.</p>';
+        foreach ($check['errors'] as $error) {
+            $html .= '<p class="xa-bad">✖ ' . e($error) . '</p>';
+        }
+        foreach ($check['warnings'] as $warning) {
+            $html .= '<p class="xa-warn">⚠ ' . e($warning) . '</p>';
+        }
+        if (!$check['errors'] && !$check['warnings']) {
+            $html .= '<p class="xa-good">✔ The library and these rules can fill a whole calendar.</p>';
+        }
+
+        return self::styles() . $html;
+    }
+
+    /** One set of odds as coloured bars, with the active rewards of each rarity. */
+    private static function bars(string $title, array $odds, array $counts): string
+    {
+        $html = '<h3 class="xa-h">' . e($title) . '</h3><div class="xa-bars">';
+        foreach (Calendar::RARITIES as $rarity => $name) {
+            $html .= '<div class="xa-bar"><span class="xa-name">' . e($name) . '</span><span class="xa-track"><span style="width:' . $odds[$rarity] . '%;background:' . self::COLOURS[$rarity] . '"></span></span>'
+                . '<span class="xa-pct">' . $odds[$rarity] . '%</span><span class="xa-n">' . $counts[$rarity] . ' reward(s)</span></div>';
+        }
+
+        return $html . '</div>';
+    }
+
+    /** Calendar Builder: the 24 doors of the draft (or the plan), with icon, name, rarity and whether they can change. */
+    private function builderHtml(): string
+    {
+        $year = $this->year();
+        $draft = ChristmasCalendar::draft($year);
+        $doors = $draft['doors'] ?? ChristmasCalendar::plan($year);
+        $locked = $draft['locked'] ?? [];
+        $changeable = ChristmasCalendar::changeableDays($year);
+        $settings = ChristmasCalendar::shuffleSettings();
+        $html = '<p class="xa-line">' . ($draft !== null
+            ? '<strong>Draft.</strong> Changes are kept in the draft as you make them; customers see them only after <strong>Publish</strong>. <strong>Discard draft</strong> undoes them all.'
+            : '<strong>Published plan.</strong> Shuffle, Edit, Copy a plan or Use the ready plan start a draft; customers keep this plan until you publish.') . '</p><div class="xa-grid">';
+        foreach ($doors as $day => $door) {
+            $rarity = Calendar::rarity($door);
+            $state = !in_array($day, $changeable, true) ? '<span class="xa-fixed">fixed</span>' : (in_array($day, $locked, true) ? '<span class="xa-lock">🔒 locked</span>' : '');
+            $html .= '<div class="xa-door' . ($day === 24 ? ' xa-eve' : '') . '" style="--r:' . self::COLOURS[$rarity] . '"><div class="xa-top"><b>' . $day . '</b>' . $state . '</div>'
+                . '<div class="xa-icon">' . e(($door['icon'] ?? '') !== '' ? $door['icon'] : self::TYPE_ICONS[$door['type']] ?? '⭐') . '</div>'
+                . '<div class="xa-gift">' . e(($door['name'] ?? '') !== '' ? $door['name'] : CalendarReport::giftText($door, [])) . '</div>'
+                . '<div class="xa-rar">' . e(in_array($door['type'], ['random'], true) ? 'Random' : Calendar::RARITIES[$rarity]) . ($day === 24 ? ' · Christmas Eve' : '') . '</div></div>';
+        }
+        $html .= '</div>';
+        $drawn = Rewards::distribution($doors);
+        $html .= '<table class="xa-cmp"><tr><th>Rarity</th><th>Odds (doors 1-23)</th><th>This calendar</th></tr>';
+        foreach (Calendar::RARITIES as $rarity => $name) {
+            $html .= '<tr><td>' . e($name) . '</td><td>' . $settings['odds'][$rarity] . '%</td><td>' . $drawn[$rarity] . '% (' . (int) round($drawn[$rarity] * 24 / 100) . ' door(s))</td></tr>';
+        }
+        $html .= '</table><p class="xa-line">Value of these doors: ' . Rewards::value($doors) . ' free days' . ($settings['max_value'] > 0 ? ' (budget ' . $settings['max_value'] . ')' : '') . '. '
+            . '"Fixed": opened by a customer or its day has come; it never changes. Only rewards from the library carry a name and icon.</p>';
+        foreach ($draft['notes'] ?? [] as $note) {
+            $html .= '<p class="xa-warn">⚠ ' . e($note) . '</p>';
+        }
+
+        return self::styles() . $html;
+    }
+
+    private const COLOURS = ['common' => '#9ca3af', 'uncommon' => '#22c55e', 'rare' => '#3b82f6', 'epic' => '#a855f7', 'legendary' => '#facc15'];
+
+    private const TYPE_ICONS = ['days' => '📅', 'requests' => '🎬', 'discount' => '🏷️', 'friend' => '🎁', 'code' => '🎟️', 'surprise' => '🎲', 'random' => '🎲', 'note' => '⭐'];
+
+    private static function styles(): string
+    {
+        return '<style>.xa-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(11rem,1fr));gap:.75rem;margin-bottom:1rem}'
+            . '.xa-card{border:1px solid rgb(128 128 128/.25);border-radius:.75rem;padding:.75rem 1rem}.xa-label{font-size:.75rem;opacity:.7}.xa-value{font-size:1.15rem;font-weight:600}'
+            . '.xa-line{margin:.5rem 0;font-size:.875rem}.xa-h{font-weight:600;margin:.75rem 0 .25rem}.xa-bars{display:grid;gap:.35rem}'
+            . '.xa-bar{display:grid;grid-template-columns:6rem 1fr 4rem 6.5rem;gap:.5rem;align-items:center;font-size:.85rem}'
+            . '.xa-track{height:.6rem;border-radius:1rem;background:rgb(128 128 128/.2);overflow:hidden}.xa-track span{display:block;height:100%}'
+            . '.xa-bad{color:#dc2626}.xa-warn{color:#d97706}.xa-good{color:#16a34a}'
+            . '.xa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.6rem}'
+            . '.xa-door{border:2px solid var(--r);border-radius:.75rem;padding:.5rem .6rem;font-size:.8rem}.xa-eve{grid-column:span 2;background:linear-gradient(135deg,rgb(250 204 21/.15),rgb(168 85 247/.15))}'
+            . '.xa-top{display:flex;justify-content:space-between}.xa-icon{font-size:1.4rem}.xa-gift{font-weight:600}.xa-rar{color:var(--r)}.xa-fixed,.xa-lock{font-size:.7rem;opacity:.75}'
+            . '.xa-cmp{margin-top:1rem;font-size:.85rem}.xa-cmp th,.xa-cmp td{padding:.2rem .75rem .2rem 0;text-align:left}</style>';
     }
 
     private static function whoText(array $rules): string
@@ -183,38 +298,105 @@ class SeasonsCalendar extends Page implements HasTable
         ];
     }
 
-    /** The year's plan and the looks into it, in a row above the doors (it wraps; the header has room for two). */
-    private function tools(): array
+    /** The Calendar Builder's actions: everything goes into the year's draft until Publish. */
+    private function builderActions(): array
     {
+        $done = function (string $title, ?string $body = null) {
+            Notification::make()->title($title)->body($body)->success()->send();
+            $this->resetTable();
+        };
+        $fail = fn (Throwable $e) => Notification::make()->title('Not done')->body($e->getMessage())->danger()->persistent()->send();
+
         return [
+            Action::make('shuffle')->label('Shuffle')->icon('ri-shuffle-line')
+                ->visible(fn () => $this->editable())
+                ->requiresConfirmation()
+                ->modalDescription('Every door that is not locked, not opened by a customer and whose day has not come gets a reward from the library, by the odds and rules. It goes into the draft: customers see nothing until you publish.')
+                ->modalSubmitActionLabel('Shuffle')
+                ->action(function () use ($done, $fail) {
+                    abort_unless($this->editable(), 403);
+                    try {
+                        $result = ChristmasCalendar::shuffleDraft($this->year());
+                        $done('Shuffled ' . $result['shuffled'] . ' door(s) into the draft', $result['notes'] ? count($result['notes']) . ' note(s) below.' : null);
+                    } catch (Throwable $e) {
+                        $fail($e);
+                    }
+                }),
+            Action::make('shuffle_one')->label('Shuffle one door')->icon('ri-dice-line')->color('gray')
+                ->visible(fn () => $this->editable())
+                ->schema([Select::make('day')->label('Door')->options(fn () => array_combine(ChristmasCalendar::changeableDays($this->year()), ChristmasCalendar::changeableDays($this->year())))->required()])
+                ->modalSubmitActionLabel('Shuffle')
+                ->action(function (array $data) use ($done, $fail) {
+                    abort_unless($this->editable(), 403);
+                    try {
+                        ChristmasCalendar::shuffleDraft($this->year(), (int) $data['day']);
+                        $done('Door ' . (int) $data['day'] . ' shuffled in the draft');
+                    } catch (Throwable $e) {
+                        $fail($e);
+                    }
+                }),
+            Action::make('lock')->label('Lock doors')->icon('ri-lock-line')->color('gray')
+                ->visible(fn () => $this->editable())
+                ->fillForm(fn () => ['locked' => ChristmasCalendar::draft($this->year())['locked'] ?? []])
+                ->schema([CheckboxList::make('locked')->label('Locked doors (a shuffle leaves them as they are)')->options(array_combine(range(1, 24), range(1, 24)))->columns(6)])
+                ->modalSubmitActionLabel('Save')
+                ->action(function (array $data) use ($done) {
+                    abort_unless($this->editable(), 403);
+                    $locked = array_map('intval', (array) ($data['locked'] ?? []));
+                    foreach (range(1, 24) as $day) {
+                        ChristmasCalendar::lockDoor($this->year(), $day, in_array($day, $locked, true));
+                    }
+                    $done('Saved');
+                }),
+            Action::make('publish')->label('Publish')->icon('ri-send-plane-line')->color('success')
+                ->visible(fn () => $this->editable() && ChristmasCalendar::draft($this->year()) !== null)
+                ->requiresConfirmation()
+                ->modalDescription(fn () => 'The draft replaces ' . count(ChristmasCalendar::changeableDays($this->year())) . ' door(s) of the published plan. Doors a customer opened, and doors whose day has come, stay as they are.')
+                ->modalSubmitActionLabel('Publish')
+                ->action(function () use ($done, $fail) {
+                    abort_unless($this->editable(), 403);
+                    try {
+                        $result = ChristmasCalendar::publishDraft($this->year());
+                        $done('Published ' . $result['published'] . ' door(s)', $result['kept'] ? $result['kept'] . ' door(s) kept: opened or their day has come.' : null);
+                    } catch (Throwable $e) {
+                        $fail($e);
+                    }
+                }),
+            Action::make('discard')->label('Discard draft')->icon('ri-arrow-go-back-line')->color('gray')
+                ->visible(fn () => $this->editable() && ChristmasCalendar::draft($this->year()) !== null)
+                ->requiresConfirmation()
+                ->modalDescription('The draft is thrown away. The published plan stays as it is.')
+                ->action(function () use ($done) {
+                    abort_unless($this->editable(), 403);
+                    ChristmasCalendar::discardDraft($this->year());
+                    $done('The draft is gone');
+                }),
             Action::make('copy')->label('Copy a plan')->icon('ri-file-copy-line')->color('gray')
                 ->visible(fn () => $this->editable())
-                ->schema([Select::make('from')->label(fn () => 'Copy into ' . $this->year() . ' the plan of')
+                ->schema([Select::make('from')->label(fn () => 'Copy into ' . $this->year() . '\'s draft the plan of')
                     ->options(fn () => array_diff_key(self::years(), [$this->year() => 1]))->required()])
-                ->modalDescription('Every door of this year\'s plan gets the gift, text, picture and link of the other year\'s. Doors customers opened already keep what they got.')
+                ->modalDescription('The draft gets every door of the other year\'s plan. Publishing then changes only doors no customer opened.')
                 ->modalSubmitActionLabel('Copy')
-                ->action(function (array $data) {
+                ->action(function (array $data) use ($done) {
                     abort_unless($this->editable() && isset(self::years()[(int) $data['from']]), 403);
-                    ChristmasCalendar::copyPlan((int) $data['from'], $this->year());
-                    Notification::make()->title('Copied')->success()->send();
-                    $this->resetTable();
+                    ChristmasCalendar::copyIntoDraft((int) $data['from'], $this->year());
+                    $done('Copied into the draft');
                 }),
             Action::make('ready')->label('Use the ready plan')->icon('ri-refresh-line')->color('gray')
                 ->visible(fn () => $this->editable())
                 ->requiresConfirmation()
-                ->modalDescription('Every door of this year\'s plan gets the gift and text of the ready plan again. Doors customers opened already keep what they got.')
-                ->action(function () {
+                ->modalDescription('The draft gets the ready plan. Publishing then changes only doors no customer opened.')
+                ->action(function () use ($done) {
                     abort_unless($this->editable(), 403);
-                    ChristmasCalendar::useReadyPlan($this->year());
-                    Notification::make()->title('The ready plan is back')->success()->send();
-                    $this->resetTable();
+                    ChristmasCalendar::copyIntoDraft(null, $this->year());
+                    $done('The ready plan is in the draft');
                 }),
             Action::make('pool')->label('Gift pool')->icon('ri-dice-line')->color('gray')
                 ->visible(fn () => self::canEdit())
                 ->fillForm(fn () => ['pool' => ChristmasCalendar::rules()['pool']])
                 ->schema([
                     Repeater::make('pool')->label('The gifts')
-                        ->helperText('A Random door draws one of these for each customer when it is opened, and "Shuffle" fills doors from here. Weight: the higher, the more often (e.g. 30, 25, 20, 10, 10 and 5). Gifts that are off are never drawn.')
+                        ->helperText('A Random door (Edit → Gift: Random) draws one of these for each customer when it is opened. Weight: the higher, the more often. Gifts that are off are never drawn.')
                         ->schema(self::choiceFields())
                         ->columns(4)->minItems(2)->maxItems(10)->defaultItems(2),
                 ])
@@ -230,26 +412,49 @@ class SeasonsCalendar extends Page implements HasTable
                     }
                     $this->resetTable();
                 }),
-            Action::make('shuffle')->label('Shuffle')->icon('ri-shuffle-line')->color('gray')
-                ->visible(fn () => $this->editable())
-                ->fillForm(['how' => 'draw', 'keep_greetings' => true])
-                ->schema([
-                    Select::make('how')->label('Behind the doors')->required()->options([
-                        'draw' => 'Gifts drawn now from the pool: the same for every customer, shown here before December',
-                        'random' => 'Random doors: each customer gets their own gift from the pool when they open it',
-                    ]),
-                    Toggle::make('keep_greetings')->label('Keep the greeting-only doors as they are'),
-                ])
-                ->modalDescription('New gifts from the gift pool behind the doors of this year\'s plan. Doors customers opened already stay as they are, and gifts that are off are not drawn. Drawn gifts get a plain text you can change with Edit; "Use the ready plan" brings the ready plan back.')
-                ->modalSubmitActionLabel('Shuffle')
-                ->action(function (array $data) {
-                    abort_unless($this->editable(), 403);
-                    $done = ChristmasCalendar::shufflePlan($this->year(), ($data['how'] ?? '') === 'random', (bool) ($data['keep_greetings'] ?? true));
-                    Notification::make()->title('Shuffled ' . $done['shuffled'] . ' door(s)')
-                        ->body($done['kept'] ? $done['kept'] . ' door(s) kept: opened by a customer already' . (($data['keep_greetings'] ?? true) ? ', or a greeting only' : '') . '.' : null)
-                        ->success()->send();
-                    $this->resetTable();
-                }),
+        ];
+    }
+
+    /** Odds & Rules: the form. */
+    private function oddsAction(): Action
+    {
+        $percent = fn (string $name, string $label) => TextInput::make($name)->label($label)->numeric()->minValue(0)->maxValue(100)->step(0.01)->suffix('%')->required();
+        $oddsFields = fn (string $key) => array_map(fn ($rarity, $name) => $percent($key . '.' . $rarity, $name), array_keys(Calendar::RARITIES), Calendar::RARITIES);
+
+        return Action::make('odds')->label('Edit odds and rules')->icon('ri-percent-line')
+            ->visible(fn () => self::canEdit())
+            ->fillForm(fn () => ChristmasCalendar::shuffleSettings())
+            ->schema([
+                Section::make('Doors 1 to 23')->description('The chance of each rarity per door, in percent; they must add up to exactly 100. 0% means a shuffle never draws it.')->schema($oddsFields('odds'))->columns(5),
+                Section::make('Door 24 (Christmas Eve)')->description('Door 24\'s own odds. By default only Rare, Epic or Legendary.')->schema($oddsFields('eve_odds'))->columns(5),
+                Section::make('Rules')->schema([
+                    Toggle::make('no_duplicates')->label('No reward twice in a calendar'),
+                    TextInput::make('min.rare')->label('At least this many Rare doors')->numeric()->integer()->minValue(0)->maxValue(24),
+                    TextInput::make('min.epic')->label('At least this many Epic doors')->numeric()->integer()->minValue(0)->maxValue(24),
+                    TextInput::make('min.legendary')->label('At least this many Legendary doors')->numeric()->integer()->minValue(0)->maxValue(24),
+                    TextInput::make('max_value')->label('Budget: the calendar\'s value at most (free days, 0 = none)')->numeric()->minValue(0)
+                        ->helperText('Each reward has a value in free days (a day 1, a request 0.3, a percent off 0.3). A shuffle stays under it.'),
+                    ...array_map(fn ($type) => TextInput::make('type_caps.' . $type)->label('At most this many: ' . Calendar::TYPES[$type])->numeric()->integer()->minValue(0)->maxValue(24)
+                        ->placeholder('No limit'), Rewards::TYPES),
+                ])->columns(2),
+            ])
+            ->modalHeading('Odds and rules')
+            ->modalSubmitActionLabel('Save')
+            ->action(function (array $data) {
+                abort_unless(self::canEdit(), 403);
+                try {
+                    ChristmasCalendar::saveShuffleSettings($data);
+                    Notification::make()->title('Saved')->success()->send();
+                } catch (Throwable $e) {
+                    Notification::make()->title('Not saved')->body($e->getMessage())->danger()->persistent()->send();
+                }
+            });
+    }
+
+    /** Preview and Customer's gifts (Overview). */
+    private function looks(): array
+    {
+        return [
             Action::make('preview')->label('Preview')->icon('ri-eye-line')->color('gray')
                 ->fillForm(fn () => ['day' => $this->previewDay ?? max(1, min(24, (int) ChristmasCalendar::now()->format('j')))])
                 ->schema([Select::make('day')->label('December')->options(array_combine(range(1, 31), range(1, 31)))->required()
@@ -284,14 +489,32 @@ class SeasonsCalendar extends Page implements HasTable
     public function content(Schema $schema): Schema
     {
         return $schema->components([
-            Actions::make($this->tools()),
-            Section::make(fn () => 'Preview: December ' . $this->previewDay . ', ' . $this->year())
-                ->visible(fn () => $this->previewDay !== null)
-                ->schema([Html::make(fn () => new HtmlString(CalendarReport::preview(ChristmasCalendar::plan($this->year()), ChristmasCalendar::rules(), (int) $this->previewDay)))]),
-            Section::make(fn () => 'Customer\'s gifts in ' . $this->year())
-                ->visible(fn () => $this->giftsFor !== null)
-                ->schema([Html::make(fn () => new HtmlString($this->giftsHtml()))]),
-            EmbeddedTable::make(),
+            Tabs::make('calendar')->persistTabInQueryString()->tabs([
+                Tab::make('Overview')->icon('ri-dashboard-line')->schema([
+                    Html::make(fn () => new HtmlString($this->overviewHtml())),
+                    Actions::make($this->looks()),
+                    Section::make(fn () => 'Preview: December ' . $this->previewDay . ', ' . $this->year())
+                        ->visible(fn () => $this->previewDay !== null)
+                        ->schema([Html::make(fn () => new HtmlString(CalendarReport::preview(ChristmasCalendar::draft($this->year())['doors'] ?? ChristmasCalendar::plan($this->year()), ChristmasCalendar::rules(), (int) $this->previewDay)))]),
+                    Section::make(fn () => 'Customer\'s gifts in ' . $this->year())
+                        ->visible(fn () => $this->giftsFor !== null)
+                        ->schema([Html::make(fn () => new HtmlString($this->giftsHtml()))]),
+                ]),
+                Tab::make('Reward Library')->icon('ri-gift-2-line')->schema([
+                    Html::make(fn () => new HtmlString(self::styles() . '<p class="xa-line">' . count(ChristmasCalendar::rewards()) . ' reward(s), '
+                        . array_sum(Rewards::counts(ChristmasCalendar::rewards())) . ' active. Make, edit, copy and turn off rewards, or install the starter library, on '
+                        . '<a class="underline" href="' . e(SeasonsRewards::getUrl()) . '">Christmas rewards</a>.</p>')),
+                ]),
+                Tab::make('Odds & Rules')->icon('ri-percent-line')->schema([
+                    Actions::make([$this->oddsAction()]),
+                    Html::make(fn () => new HtmlString($this->oddsHtml())),
+                ]),
+                Tab::make('Calendar Builder')->icon('ri-layout-grid-line')->schema([
+                    Actions::make($this->builderActions()),
+                    Html::make(fn () => new HtmlString($this->builderHtml())),
+                    EmbeddedTable::make(),
+                ]),
+            ]),
         ]);
     }
 
@@ -313,7 +536,7 @@ class SeasonsCalendar extends Page implements HasTable
             ->records(function () {
                 $counts = ChristmasCalendar::openedCounts($this->year())['doors'];
                 $rows = [];
-                foreach (ChristmasCalendar::plan($this->year()) as $day => $door) {
+                foreach (ChristmasCalendar::draft($this->year())['doors'] ?? ChristmasCalendar::plan($this->year()) as $day => $door) {
                     $rows['d' . $day] = $door + ['day' => $day, 'opened' => $counts[$day] ?? 0];
                 }
 
@@ -322,7 +545,7 @@ class SeasonsCalendar extends Page implements HasTable
             ->paginated(false)
             ->columns([
                 TextColumn::make('day')->label('Door'),
-                TextColumn::make('type')->label('Gift')->state(fn (array $record) => CalendarReport::giftText($record, ChristmasCalendar::rules()['off']))->badge()
+                TextColumn::make('type')->label('Gift')->state(fn (array $record) => (($record['name'] ?? '') !== '' ? $record['name'] . ': ' : '') . CalendarReport::giftText($record, ChristmasCalendar::rules()['off']))->badge()
                     ->color(fn (array $record) => in_array($record['type'], ChristmasCalendar::rules()['off'], true) ? 'gray'
                         : match ($record['type']) { 'days' => 'success', 'requests' => 'info', 'discount' => 'warning', 'friend', 'code' => 'primary', 'surprise', 'random' => 'danger', default => 'gray' }),
                 TextColumn::make('text')->label('Text the customer sees')->wrap(),
@@ -330,7 +553,7 @@ class SeasonsCalendar extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('edit')->label('Edit')->icon('ri-pencil-line')
-                    ->visible(fn () => $this->editable())
+                    ->visible(fn (array $record) => $this->editable() && in_array((int) $record['day'], ChristmasCalendar::changeableDays($this->year()), true))
                     ->fillForm(fn (array $record) => array_intersect_key($record, array_flip(['type', 'amount', 'rarity', 'text', 'choices', 'image', 'link', 'link_text']))
                         + ['choices' => [['type' => 'days', 'amount' => 1, 'weight' => 70], ['type' => 'requests', 'amount' => 2, 'weight' => 30]]])
                     ->schema([
@@ -351,13 +574,14 @@ class SeasonsCalendar extends Page implements HasTable
                         TextInput::make('link_text')->label('Text on the link')->maxLength(60)->placeholder('Open')
                             ->visible(fn ($get) => trim((string) $get('link')) !== ''),
                     ])
-                    ->modalHeading(fn (array $record) => 'Door ' . $record['day'] . ', ' . $this->year())
+                    ->modalHeading(fn (array $record) => 'Door ' . $record['day'] . ', ' . $this->year() . ' (draft)')
                     ->modalSubmitActionLabel('Save')
                     ->action(function (array $record, array $data) {
                         abort_unless($this->editable(), 403);
                         try {
-                            ChristmasCalendar::saveDoor((int) $record['day'], self::doorFromForm($data), $this->year());
-                            Notification::make()->title('Saved')->success()->send();
+                            abort_unless(in_array((int) $record['day'], ChristmasCalendar::changeableDays($this->year()), true), 403);
+                            ChristmasCalendar::saveDraftDoor($this->year(), (int) $record['day'], self::doorFromForm($data));
+                            Notification::make()->title('Saved in the draft')->success()->send();
                         } catch (Throwable $e) {
                             Notification::make()->title('Not saved')->body('Check the gift, the amounts and the link (http or https).')->danger()->send();
                         }

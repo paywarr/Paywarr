@@ -129,18 +129,39 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await admin.getByText(`The plan for ${year + 1}: customers see it from December 1, ${year + 1}`).waitFor();
     pass('"Year": next year\'s plan can be shown and made ready');
 
-    // Next year's plan (nothing opened there): the gift pool, then Shuffle into Random doors.
+    // Christmas rewards: the starter library (80 rewards).
+    await admin.goto(base + '/admin/paywarr-seasons-rewards', { waitUntil: 'networkidle' });
+    await admin.getByRole('button', { name: 'Install the starter library' }).click();
+    await admin.getByRole('dialog').getByRole('button', { name: 'Confirm' }).click();
+    await admin.getByText('Added 80 reward(s)').waitFor();
+    await admin.getByText('Two free weeks').waitFor();
+    pass('"Christmas rewards": the starter library installs');
+
+    // Next year's plan (nothing opened there): the tabs, then Shuffle into a draft and Publish.
+    await admin.goto(base + '/admin/paywarr-seasons-calendar', { waitUntil: 'networkidle' });
+    await admin.getByRole('button', { name: `Year: ${year}` }).click();
+    await admin.getByLabel('Show the plan for').selectOption(String(year + 1));
+    await admin.getByRole('button', { name: 'Show' }).click();
+    await admin.getByText(`The plan for ${year + 1}`).first().waitFor();
+    await admin.getByRole('tab', { name: 'Odds & Rules' }).click();
+    await admin.getByText('The library and these rules can fill a whole calendar.').waitFor();
+    pass('"Odds & Rules": the odds as bars, checked against the library');
+    await admin.getByRole('tab', { name: 'Calendar Builder' }).click();
     await admin.getByRole('button', { name: 'Gift pool' }).click();
     await admin.getByRole('heading', { name: 'Gift pool' }).waitFor();
-    await admin.getByRole('button', { name: 'Save' }).click();
+    await admin.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
     await admin.getByText('Saved').first().waitFor();
     pass('"Gift pool": the ready pool opens and saves');
-    await admin.getByRole('button', { name: 'Shuffle' }).click();
-    await admin.getByLabel('Behind the doors').selectOption('random');
+    await admin.getByRole('button', { name: 'Shuffle', exact: true }).click();
     await admin.getByRole('dialog').getByRole('button', { name: 'Shuffle' }).click();
-    await admin.getByText('Shuffled 21 door(s)').waitFor();
-    assert.equal(await admin.getByText('Random from the gift pool, for each customer').count(), 21, 'every door but the 3 greetings is Random');
-    pass('"Shuffle": next year\'s doors become Random doors, the greetings stay');
+    await admin.getByText('Shuffled 24 door(s) into the draft').waitFor();
+    await admin.getByText('Draft.').first().waitFor();
+    if (process.env.SHOT) await admin.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-builder.png'), fullPage: true });
+    pass('"Shuffle": next year\'s 24 doors get rewards in a draft');
+    await admin.getByRole('button', { name: 'Publish' }).click();
+    await admin.getByRole('dialog').getByRole('button', { name: 'Publish' }).click();
+    await admin.getByText('Published 24 door(s)').waitFor();
+    pass('"Publish": the draft becomes next year\'s plan');
 
     assert.deepEqual(errors, [], 'no server errors or script errors');
   } finally {

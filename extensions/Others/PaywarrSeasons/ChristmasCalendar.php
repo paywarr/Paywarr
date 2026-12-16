@@ -30,6 +30,9 @@ use Throwable;
  *   the plan of a year    model "paywarr-seasons" 0, key "calendar-plan-<year>"
  *                         ("calendar-plan": the plan from before plans per year)
  *   who and which gifts   model "paywarr-seasons" 0, key "calendar-rules"
+ *   reward library, odds and the shuffle's rules, a year's draft
+ *                         model "paywarr-seasons" 0, keys "calendar-rewards",
+ *                         "calendar-shuffle" and "calendar-draft-<year>"
  *   doors a customer opened  on the user, key "seasons_calendar_<year>"
  *   a discount            on the user, key "seasons_calendar_discount"
  *                         (waiting, or used: then with the invoice it went on)
@@ -43,6 +46,13 @@ class ChristmasCalendar
     public const OPENED_KEY = 'seasons_calendar_';
 
     public const DISCOUNT_KEY = 'seasons_calendar_discount';
+
+    /** The reward library (Rewards), the shuffle's odds and rules, and a year's draft ("calendar-draft-<year>"). */
+    public const REWARDS_KEY = 'calendar-rewards';
+
+    public const SETTINGS_KEY = 'calendar-shuffle';
+
+    public const DRAFT_KEY = 'calendar-draft';
 
     private const ICONS = ['days' => '📅', 'requests' => '🎬', 'discount' => '🏷️', 'friend' => '🎁', 'code' => '🎟️', 'surprise' => '🎲', 'note' => '⭐'];
 
@@ -198,6 +208,199 @@ class ChristmasCalendar
     public static function useReadyPlan(?int $year = null): void
     {
         self::copyPlan(null, $year ?? (int) self::now()->format('Y'));
+    }
+
+    /* ---------------- reward library, odds and the draft (V2) ---------------- */
+
+    /** @return array<string, array<string, mixed>> the reward library, by id (empty until the starter library is installed or a reward is made) */
+    public static function rewards(): array
+    {
+        $library = [];
+        foreach ((array) self::storeGet(self::REWARDS_KEY) as $reward) {
+            if (is_array($reward) && ($clean = Rewards::clean($reward)) !== null) {
+                $library[$clean['id']] = $clean;
+            }
+        }
+
+        return $library;
+    }
+
+    /** Adds the starter rewards the library doesn't have; never changes one the admin has. @return int how many were added */
+    public static function installStarter(): int
+    {
+        [$library, $added] = Rewards::install(self::rewards());
+        self::storePut(self::REWARDS_KEY, $library);
+
+        return $added;
+    }
+
+    /** Saves a reward: a new one gets an id from its name, an existing one keeps its id. Planned and given doors keep their copy. */
+    public static function saveReward(array $reward): array
+    {
+        $library = self::rewards();
+        $id = (string) ($reward['id'] ?? '');
+        if (!isset($library[$id])) {
+            $base = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower((string) ($reward['name'] ?? 'reward'))), '-') ?: 'reward';
+            $id = substr($base, 0, 50) . '-' . strtolower(substr(bin2hex(random_bytes(3)), 0, 5));
+        }
+        $clean = Rewards::clean(['id' => $id] + $reward);
+        if ($clean === null) {
+            throw new \InvalidArgumentException('Not a valid reward.');
+        }
+        $library[$id] = $clean;
+        self::storePut(self::REWARDS_KEY, $library);
+
+        return $clean;
+    }
+
+    /** A copy of a reward with a new id, active. */
+    public static function duplicateReward(string $id): array
+    {
+        $reward = self::rewards()[$id] ?? throw new \InvalidArgumentException('No such reward.');
+
+        return self::saveReward(['id' => '', 'name' => mb_substr($reward['name'] . ' (copy)', 0, 80), 'active' => true] + $reward);
+    }
+
+    /** Turns a reward on or off: shuffles draw only active rewards. */
+    public static function setRewardActive(string $id, bool $active): void
+    {
+        $reward = self::rewards()[$id] ?? throw new \InvalidArgumentException('No such reward.');
+        self::saveReward(['active' => $active] + $reward);
+    }
+
+    /** The shuffle's odds and rules (Rewards::settings). */
+    public static function shuffleSettings(): array
+    {
+        return Rewards::settings(self::storeGet(self::SETTINGS_KEY));
+    }
+
+    /** Saves the odds and rules; throws with the reason when the odds don't add up to 100%. */
+    public static function saveShuffleSettings(array $settings): void
+    {
+        foreach (['odds' => 'Doors 1 to 23', 'eve_odds' => 'Door 24'] as $key => $where) {
+            if (($problem = Rewards::oddsProblem($settings[$key] ?? null)) !== null) {
+                throw new \InvalidArgumentException($where . ': ' . $problem);
+            }
+        }
+        self::storePut(self::SETTINGS_KEY, Rewards::settings($settings));
+    }
+
+    /**
+     * The doors a publish (or a shuffle) may change in a year: none a
+     * customer opened, and in this year's December only those whose day has
+     * not come yet. Years that are over: none.
+     *
+     * @return int[]
+     */
+    public static function changeableDays(int $year): array
+    {
+        $now = self::now();
+        $thisYear = (int) $now->format('Y');
+        if ($year < $thisYear) {
+            return [];
+        }
+        $counts = self::openedCounts($year)['doors'];
+        $today = $year === $thisYear && (int) $now->format('n') === 12 ? (int) $now->format('j') : 0;
+
+        return array_values(array_filter(range(1, 24), fn (int $day) => ($counts[$day] ?? 0) === 0 && $day > $today));
+    }
+
+    /** The year's draft: doors, locked doors and the last shuffle's notes; null when there is none. */
+    public static function draft(int $year): ?array
+    {
+        $stored = self::storeGet(self::DRAFT_KEY . '-' . $year);
+        if (!is_array($stored) || !is_array($stored['doors'] ?? null)) {
+            return null;
+        }
+
+        return ['doors' => Calendar::plan($stored['doors']), 'locked' => array_values(array_intersect(range(1, 24), array_map('intval', (array) ($stored['locked'] ?? [])))),
+            'notes' => array_values(array_map('strval', (array) ($stored['notes'] ?? [])))];
+    }
+
+    private static function draftOrPlan(int $year): array
+    {
+        return self::draft($year) ?? ['doors' => self::plan($year), 'locked' => [], 'notes' => []];
+    }
+
+    private static function putDraft(int $year, array $draft): void
+    {
+        self::storePut(self::DRAFT_KEY . '-' . $year, ['doors' => array_map(fn (array $door) => Calendar::clean($door), $draft['doors']),
+            'locked' => array_values(array_unique($draft['locked'])), 'notes' => $draft['notes']]);
+    }
+
+    /**
+     * Shuffle into the draft: every door (or only $day) that is not locked
+     * and may still change gets a reward from the library, by the odds and
+     * rules. Nothing reaches customers until the draft is published.
+     *
+     * @return array{shuffled: int, notes: string[]}
+     */
+    public static function shuffleDraft(int $year, ?int $day = null): array
+    {
+        $draft = self::draftOrPlan($year);
+        $days = array_values(array_diff(self::changeableDays($year), $draft['locked']));
+        if ($day !== null) {
+            $days = array_values(array_intersect($days, [$day]));
+        }
+        if ($days === []) {
+            throw new \RuntimeException($day !== null ? 'Door ' . $day . ' is locked, opened by a customer or its day has come: it stays as it is.' : 'No door can change: all are locked, opened or their day has come.');
+        }
+        $done = Rewards::shuffle(self::rewards(), self::shuffleSettings(), $draft['doors'], $days, fn (int $min, int $max) => random_int($min, $max));
+        self::putDraft($year, ['doors' => $done['doors'], 'notes' => $done['notes']] + $draft);
+
+        return ['shuffled' => count($days), 'notes' => $done['notes']];
+    }
+
+    /** Locks or unlocks a door of the draft: a shuffle leaves a locked door as it is. */
+    public static function lockDoor(int $year, int $day, bool $locked): void
+    {
+        $draft = self::draftOrPlan($year);
+        $draft['locked'] = $locked ? array_merge($draft['locked'], [$day]) : array_values(array_diff($draft['locked'], [$day]));
+        self::putDraft($year, $draft);
+    }
+
+    /** Changes one door of the draft (Edit). */
+    public static function saveDraftDoor(int $year, int $day, array $door): void
+    {
+        if (!isset(Calendar::READY_PLAN[$day]) || !Calendar::valid($door)) {
+            throw new \InvalidArgumentException('Not a valid door.');
+        }
+        $draft = self::draftOrPlan($year);
+        $draft['doors'][$day] = Calendar::clean($door);
+        self::putDraft($year, $draft);
+    }
+
+    /** The draft becomes a copy of another year's plan (or the ready plan, with $from null). */
+    public static function copyIntoDraft(?int $from, int $year): void
+    {
+        self::putDraft($year, ['doors' => $from === null ? Calendar::plan(null) : self::plan($from), 'locked' => [], 'notes' => []]);
+    }
+
+    /** Throws the draft away: the published plan stays as it is. */
+    public static function discardDraft(int $year): void
+    {
+        Property::where('model_type', 'paywarr-seasons')->where('model_id', 0)->where('key', self::DRAFT_KEY . '-' . $year)->delete();
+    }
+
+    /**
+     * Publishes the draft: its doors replace the plan's where they may still
+     * change (changeableDays); opened doors and doors whose day has come keep
+     * what customers had. The draft is gone afterwards.
+     *
+     * @return array{published: int, kept: int}
+     */
+    public static function publishDraft(int $year): array
+    {
+        $draft = self::draft($year) ?? throw new \RuntimeException('There is no draft to publish.');
+        $plan = self::plan($year);
+        $days = self::changeableDays($year);
+        foreach ($days as $day) {
+            $plan[$day] = $draft['doors'][$day];
+        }
+        self::storePut(self::PLAN_KEY . '-' . $year, array_map(fn (array $door) => Calendar::clean($door), $plan));
+        self::discardDraft($year);
+
+        return ['published' => count($days), 'kept' => 24 - count($days)];
     }
 
     /** The doors a customer opened in a year: day => what they got. */
@@ -423,7 +626,9 @@ class ChristmasCalendar
             $opened = self::opened($user, $year);
             $opened[$day] = ['type' => $gift['type'], 'amount' => $gift['amount'], 'rarity' => Calendar::rarity($gift), 'text' => $door['text'], 'got' => $got['text'], 'code' => $got['code'] ?? null,
                 'image' => $door['image'] ?? null, 'link' => $door['link'] ?? null, 'link_text' => $door['link_text'] ?? null,
-                'surprise' => $door['type'] === 'surprise', 'at' => $now->getTimestamp(), 'service_id' => $got['service_id'] ?? $service?->id];
+                'surprise' => $door['type'] === 'surprise', 'at' => $now->getTimestamp(), 'service_id' => $got['service_id'] ?? $service?->id]
+                // A reward from the library: its name and icon, as the door had them (a surprise or a greeting instead shows what it gave).
+                + ($door['type'] === $gift['type'] && $door['type'] !== 'surprise' ? ['name' => $door['name'] ?? null, 'icon' => $door['icon'] ?? null] : []);
             $opened[$day] = array_filter($opened[$day], fn ($v) => $v !== null && $v !== false);
             ksort($opened);
             $user->properties()->updateOrCreate(['key' => self::OPENED_KEY . $year], ['name' => 'Christmas calendar ' . $year, 'value' => json_encode($opened)]);
@@ -647,7 +852,7 @@ class ChristmasCalendar
                 $o = $opened[$day];
                 $rarity = Calendar::rarity($o);
                 $html .= '<div' . $id . ' class="' . $classes . ' xc-open' . ($just === $day ? ' xc-just' : '') . '" style="--xc-r:' . self::RARITY_COLOURS[$rarity] . '">' . $eve
-                    . '<div class="xc-n">' . $day . '</div><div class="xc-what"><span class="xc-icon">' . (!empty($o['surprise']) ? self::ICONS['surprise'] : '') . (self::ICONS[$o['type'] ?? 'note'] ?? '⭐') . '</span>'
+                    . '<div class="xc-n">' . $day . '</div><div class="xc-what"><span class="xc-icon">' . (!empty($o['surprise']) ? self::ICONS['surprise'] : '') . $e(self::icon($o)) . '</span>'
                     . $e(self::giftLabel($o)) . '</div><span class="xc-pill xc-rar">' . $e(PaywarrSeasons::t(Calendar::RARITIES[$rarity])) . '</span></div>';
             } elseif ($subscriber && Calendar::canOpen($day, $now, $catchUp)) {
                 $html .= '<form method="post" action="' . $e($openUrl($day)) . '"' . $id . ' class="' . $classes . ' xc-ready">' . $eve . '<input type="hidden" name="_token" value="' . $e($csrf) . '">'
@@ -667,6 +872,9 @@ class ChristmasCalendar
     public static function giftLabel(array $gift): string
     {
         $n = (int) ($gift['amount'] ?? 0);
+        if (($gift['name'] ?? '') !== '') {
+            return (string) $gift['name'];
+        }
 
         return match ($gift['type'] ?? 'note') {
             'days' => PaywarrSeasons::t(':n free day(s)', ['n' => $n]),
@@ -676,6 +884,12 @@ class ChristmasCalendar
             'code' => PaywarrSeasons::t('Your code, :n% off', ['n' => $n]),
             default => PaywarrSeasons::t('A greeting'),
         };
+    }
+
+    /** A gift's icon: the reward's own, else one for its kind. */
+    private static function icon(array $gift): string
+    {
+        return ($gift['icon'] ?? '') !== '' ? (string) $gift['icon'] : (self::ICONS[$gift['type'] ?? 'note'] ?? '⭐');
     }
 
     /** "Your winnings": the doors opened, the newest first, with what each gave. */
@@ -695,7 +909,7 @@ class ChristmasCalendar
             $got = (string) ($o['got'] ?? '');
             $image = Calendar::imagePath((string) ($o['image'] ?? ''));
             $link = Calendar::safeLink((string) ($o['link'] ?? ''));
-            $html .= '<li><span class="xc-day">' . (int) $day . '</span><div><div class="xc-won-top"><span>' . (!empty($o['surprise']) ? self::ICONS['surprise'] . ' ' : '') . (self::ICONS[$o['type'] ?? 'note'] ?? '⭐') . ' '
+            $html .= '<li><span class="xc-day">' . (int) $day . '</span><div><div class="xc-won-top"><span>' . (!empty($o['surprise']) ? self::ICONS['surprise'] . ' ' : '') . $e(self::icon($o)) . ' '
                 . $e(self::giftLabel($o)) . '</span><span class="xc-tag" style="--xc-r:' . self::RARITY_COLOURS[$rarity] . '">' . $e(PaywarrSeasons::t(Calendar::RARITIES[$rarity])) . '</span></div>'
                 . (($o['text'] ?? '') !== '' ? '<p>' . $e($o['text']) . '</p>' : '')
                 . ($got !== '' && $got !== ($o['text'] ?? '') ? '<p class="xc-got">' . $e($got) . '</p>' : '')
