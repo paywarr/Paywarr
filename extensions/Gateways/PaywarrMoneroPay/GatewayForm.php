@@ -103,6 +103,9 @@ final class GatewayForm
                 }
             }
             $inputs[]=Actions::make([
+                Action::make('monero_wallet_'.$prefix)->label(__('Wallet overview'))->icon('heroicon-o-wallet')
+                    ->visible(fn(?Gateway $record)=>$record!==null&&MoneroAccess::canConfigure(Auth::user()))
+                    ->url(fn()=>route('extensions.paywarr-moneropay.wallet',['network'=>$network])),
                 Action::make('monero_test_'.$prefix)->label($prefix==='stage'?__('Save & test connection'):__('Test saved connection'))->icon('heroicon-o-arrow-path')
                     ->visible(fn(?Gateway $record)=>$record!==null&&MoneroAccess::canConfigure(Auth::user()))
                     ->action(function(Gateway $record,$livewire)use($network){
