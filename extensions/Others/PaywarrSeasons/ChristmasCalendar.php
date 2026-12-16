@@ -825,10 +825,56 @@ class ChristmasCalendar
             . '<div class="xc-main"><section>'
             . self::doors($plan, $opened, $now, $subscriber, isset($opened[$just]) ? $just : null,
                 fn (int $day) => route('seasons.calendar.open', ['day' => $day]), csrf_token(), $imageUrl, $rules)
-            . '</section><aside class="xc-side">' . $side . '</aside></div></div>';
+            . '</section><aside class="xc-side">' . $side . '</aside></div>'
+            . ($notice !== '' && isset($opened[$just]) && $just >= 1 && $just <= 24 ? self::celebration($just, $opened[$just], $notice) : '')
+            . '</div>';
         $title = PaywarrSeasons::t('Christmas calendar');
 
         return view('layouts.app', ['slot' => new HtmlString($html), 'title' => $title]);
+    }
+
+    /** Celebrate the persisted result, never a client-side prediction of a reward. */
+    private static function celebration(int $day, array $gift, string $notice): string
+    {
+        $e = fn ($v) => e((string) $v);
+        $rarity = Calendar::rarity($gift);
+        $particles = '';
+        for ($i = 0; $i < 44; $i++) {
+            $angle = $i * 360 / 44;
+            $distance = 120 + ($i % 5) * 55;
+            $x = (int) round(cos(deg2rad($angle)) * $distance);
+            $y = (int) round(sin(deg2rad($angle)) * $distance);
+            $particles .= '<i style="--dx:' . $x . 'px;--dy:' . $y . 'px;--turn:' . ($i * 37) . 'deg;--delay:' . ($i % 7) * 35 . 'ms;--tone:' . ($i % 4) . '"></i>';
+        }
+
+        return '<dialog class="xc-celebration" aria-labelledby="xc-celebration-title" aria-describedby="xc-celebration-result" style="--xc-r:' . self::RARITY_COLOURS[$rarity] . '">'
+            . '<div class="xc-celebration-inner"><div class="xc-stage" aria-hidden="true"><div class="xc-rays"></div><div class="xc-halo"></div><div class="xc-confetti">' . $particles . '</div>'
+            . '<div class="xc-gift"><div class="xc-gift-base"></div><div class="xc-gift-lid"><i></i><b></b></div></div></div>'
+            . '<div class="xc-celebration-card"><div class="xc-celebration-day">' . $day . ' ' . $e(PaywarrSeasons::t('Dec')) . ' · ' . $e(PaywarrSeasons::t(Calendar::RARITIES[$rarity])) . '</div>'
+            . '<h2 id="xc-celebration-title">' . $e(PaywarrSeasons::t('Your Christmas gift')) . '</h2>'
+            . '<p id="xc-celebration-result" class="xc-celebration-result">' . $e($notice) . '</p></div>'
+            . '<form method="dialog"><button class="xc-celebration-continue" autofocus>' . $e(PaywarrSeasons::t('Continue')) . ' <span aria-hidden="true">→</span></button></form></div></dialog>'
+            . <<<'HTML'
+<script>(function(){
+    var script=document.currentScript, dialog=script&&script.previousElementSibling;
+    if(!dialog||typeof dialog.showModal!=="function")return;
+    var url=new URL(location.href), day=url.searchParams.get("opened");
+    var clear=function(){
+        var current=new URL(location.href);
+        if(current.searchParams.get("opened")!==day)return;
+        current.searchParams.delete("opened");
+        history.replaceState(history.state,"",current.href);
+    };
+    if(history.state&&history.state.xcCelebrated===day){clear();return;}
+    dialog.addEventListener("close",function(){
+        clear();
+        var target=document.getElementById("xc-door-"+day);
+        if(target){target.setAttribute("tabindex","-1");target.focus({preventScroll:true});}
+    },{once:true});
+    dialog.showModal();
+    history.replaceState(Object.assign({},history.state,{xcCelebrated:day}),"",url.href);
+})();</script>
+HTML;
     }
 
     /** The top: the title, how it works, the counts, how far the customer is, and a way to today's door. */
@@ -1238,6 +1284,40 @@ HTML;
 .xc-festive .xc-jump a{background:#ffcf70;color:#301c0b}
 @media(max-width:64rem){.xc-festive .xc-hero-art{opacity:.3;width:44%}.xc-festive .xc-side{grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));align-items:start}}
 @media(max-width:40rem){.xc.xc-festive{border-radius:.85rem;padding:.75rem;margin-top:1rem}.xc-festive .xc-hero{padding:1rem}.xc-festive .xc-hero-art{width:56%;opacity:.18}.xc-festive .xc-scene svg{opacity:.24}.xc-festive .xc-grid{grid-template-columns:repeat(auto-fill,minmax(5rem,1fr));gap:.5rem;grid-auto-rows:minmax(7rem,auto)}.xc-festive .xc-24{grid-column:span 2;grid-row:span 2}.xc-festive .xc-door .xc-pill{font-size:.59rem;padding:.2rem .35rem}.xc-festive .xc-side{grid-template-columns:minmax(0,1fr)}}
+
+/* Native modal: a theatrical reveal, confined to this calendar, with no external assets. */
+.xc-festive .xc-celebration{position:fixed;inset:0;margin:auto;padding:0;width:min(36rem,calc(100% - 1.5rem));max-height:calc(100% - 1.5rem);border:1px solid #e6b96b;border-radius:1.45rem;color:#fff4db;background:radial-gradient(ellipse at 50% 34%,#783d25,#291b20 52%,#102722 100%);box-shadow:0 0 70px #edb04c66,0 20px 90px #000b;overflow:auto;text-align:center;overscroll-behavior:contain}
+.xc-festive .xc-celebration::backdrop{background:#071012bd;backdrop-filter:blur(4px)}
+.xc-festive .xc-celebration-inner{position:relative;isolation:isolate;padding:1.3rem clamp(.8rem,4vw,2rem) 1.6rem;overflow:hidden}
+.xc-festive .xc-stage{height:clamp(9rem,33vh,16rem);position:relative;display:grid;place-items:center;isolation:isolate;pointer-events:none}
+.xc-festive .xc-rays,.xc-festive .xc-halo{position:absolute;inset:50% auto auto 50%;width:32rem;height:32rem;translate:-50% -50%;border-radius:50%;pointer-events:none}
+.xc-festive .xc-rays{background:repeating-conic-gradient(from 6deg,#ffdf895e 0deg 5deg,transparent 11deg 24deg);mask-image:radial-gradient(circle,#000 6%,transparent 68%);animation:xc-rays 2.8s .65s ease-out both}
+.xc-festive .xc-halo{background:radial-gradient(circle,#fff6c4 0%,#ffb83d99 13%,#ed913d45 33%,transparent 64%);animation:xc-halo 2.2s .55s ease-out both}
+.xc-festive .xc-gift{position:relative;width:clamp(8.5rem,25vw,13rem);height:clamp(6.7rem,21vw,10rem);margin-top:2rem;z-index:2;animation:xc-gift-enter .85s cubic-bezier(.2,1.3,.4,1) both}
+.xc-festive .xc-gift-base,.xc-festive .xc-gift-lid{position:absolute;border:1px solid #ffa97e;background:linear-gradient(100deg,#690f25,#cb3643 35%,#9f1f34 70%,#521022);box-shadow:inset 0 2px 6px #ffd4af66,0 13px 20px #0008}
+.xc-festive .xc-gift-base{inset:18% 4% 0;border-radius:.5rem .5rem 1rem 1rem}
+.xc-festive .xc-gift-base::before,.xc-festive .xc-gift-lid::before{content:"";position:absolute;inset:0 39%;background:linear-gradient(100deg,#8c5115,#ffe6a0 33%,#c88a37 65%,#ffe8ae);box-shadow:0 0 8px #f4c96855}
+.xc-festive .xc-gift-base::after{content:"";position:absolute;inset:29% 0 auto;height:14%;background:linear-gradient(#ffdf8b,#be7b29,#ffdd8d)}
+.xc-festive .xc-gift-lid{inset:0 0 auto;height:29%;border-radius:.5rem;transform-origin:20% 100%;animation:xc-lid 1.7s .65s cubic-bezier(.2,.8,.2,1) both}
+.xc-festive .xc-gift-lid i,.xc-festive .xc-gift-lid b{position:absolute;bottom:93%;width:43%;height:100%;border:.55rem solid #f4c66b;border-radius:65% 60% 10% 55%;box-shadow:inset 0 0 12px #9f641e,0 0 9px #ffdb8d88}
+.xc-festive .xc-gift-lid i{right:50%;transform:rotate(22deg)}
+.xc-festive .xc-gift-lid b{left:50%;transform:scaleX(-1) rotate(22deg)}
+.xc-festive .xc-confetti{position:absolute;inset:0;z-index:3;pointer-events:none}
+.xc-festive .xc-confetti i{position:absolute;left:50%;top:50%;width:8px;height:13px;border-radius:2px;background:#ffdd86;box-shadow:0 0 9px #ffca6b;animation:xc-confetti 2s calc(.85s + var(--delay)) cubic-bezier(.15,.55,.3,1) both}
+.xc-festive .xc-confetti i:nth-child(4n+2){background:#df4357}.xc-festive .xc-confetti i:nth-child(4n+3){background:#7dcd9d}.xc-festive .xc-confetti i:nth-child(4n){background:#fff5da;width:7px;height:7px;border-radius:50%}
+.xc-festive .xc-celebration-card{position:relative;z-index:4;margin:-1.1rem auto 1rem;padding:1.15rem clamp(.7rem,3vw,1.5rem);max-width:29rem;border:2px solid #edba63;border-radius:.85rem;background:linear-gradient(145deg,#fff1ce,#eac382);color:#542018;box-shadow:0 0 0 5px #f5ca7033,0 0 35px color-mix(in srgb,var(--xc-r) 50%,#f2ba5c);overflow-wrap:anywhere;animation:xc-card-rise .85s 1.55s cubic-bezier(.2,1.15,.35,1) both}
+.xc-festive .xc-celebration-day{font-size:.76rem;text-transform:uppercase;letter-spacing:.13em;font-weight:800;color:#6b4021}
+.xc-festive .xc-celebration-card h2{font-family:Georgia,"Times New Roman",serif;font-size:clamp(1.5rem,5vw,2.4rem);line-height:1.1;color:#781e25;margin:.45rem 0 .7rem}
+.xc-festive .xc-celebration-result{font-size:clamp(1rem,3vw,1.35rem);line-height:1.45;font-weight:750;margin:0;color:#542018}
+.xc-festive .xc-celebration-continue{min-height:44px;min-width:9rem;padding:.65rem 1.5rem;color:#36200d;background:linear-gradient(#ffe8a5,#dfa64b);border:1px solid #ffefbd;border-radius:999px;font-weight:800;cursor:pointer;box-shadow:0 0 18px #f4bd5b55}
+.xc-festive .xc-celebration-continue:focus-visible{outline:3px solid #fff4d0;outline-offset:3px}
+@keyframes xc-gift-enter{0%{opacity:0;transform:scale(.3) rotate(-13deg)}70%{opacity:1;transform:scale(1.08) rotate(3deg)}100%{transform:none}}
+@keyframes xc-lid{0%,15%{transform:none}30%{transform:translateY(-8%) rotate(-7deg)}100%{transform:translate(-17%,-155%) rotate(-18deg)}}
+@keyframes xc-rays{0%{opacity:0;rotate:-25deg;scale:.35}35%{opacity:.9}100%{opacity:.55;rotate:18deg;scale:1}}
+@keyframes xc-halo{0%{opacity:0;scale:.25}45%{opacity:1;scale:1.1}100%{opacity:.65;scale:1}}
+@keyframes xc-confetti{0%{opacity:0;transform:translate(0,0) scale(.2)}12%{opacity:1}72%{opacity:1}100%{opacity:0;transform:translate(var(--dx),var(--dy)) rotate(var(--turn)) scale(.65)}}
+@keyframes xc-card-rise{0%{opacity:0;transform:translateY(2rem) scale(.65)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.xc-festive .xc-celebration *{animation:none!important;transition:none!important}.xc-festive .xc-gift-lid{transform:translate(-17%,-155%) rotate(-18deg)}.xc-festive .xc-confetti{display:none}.xc-festive .xc-rays,.xc-festive .xc-halo{opacity:.5}}
 @media(prefers-reduced-motion:reduce){.xc-festive .xc-door,.xc-festive .xc-door *,.xc-festive .xc-reveal::after{animation:none!important;transition:none!important}}
 </style>
 HTML;
