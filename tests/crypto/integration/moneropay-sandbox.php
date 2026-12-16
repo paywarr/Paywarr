@@ -24,9 +24,10 @@ $stagePrimary='5'.str_repeat('B',94);
 $stageReceive='7'.str_repeat('B',94);
 $stageHash=hash('sha256','moneropay-sandbox-test');
 $sbHeight=101; $sbAmount=0; $sbOrder=''; $sbCreates=0; $sbPaid=false; $sbWalletAmount=0; $sbUnavailable=false;
-$sbTime='2026-12-15T00:00:00Z';
+$sbTime='2026-12-15T00:00:00.196900067Z';
+$sbStoredTime='2026-12-15T00:00:00.1969Z';
 $sbTransport=static function($method,$path,$data)use(
-    $stageReceive,$sbTime,$stageHash,&$sbCreates,&$sbAmount,&$sbOrder,&$sbPaid,&$sbUnavailable
+    $stageReceive,$sbTime,$sbStoredTime,$stageHash,&$sbCreates,&$sbAmount,&$sbOrder,&$sbPaid,&$sbUnavailable
 ){
     if ($path==='/health') return ['status'=>200,'services'=>['walletrpc'=>true,'postgresql'=>true]];
     if ($method==='POST'&&$path==='/receive') {
@@ -35,9 +36,9 @@ $sbTransport=static function($method,$path,$data)use(
     }
     checkCrypto($method==='GET'&&$path==='/receive/'.$stageReceive,'unexpected sandbox endpoint');
     if ($sbUnavailable) { throw new RuntimeException('fixture provider unavailable'); }
-    return ['description'=>$sbOrder,'created_at'=>$sbTime,'complete'=>$sbPaid,
+    return ['description'=>$sbOrder,'created_at'=>$sbStoredTime,'complete'=>$sbPaid,
         'amount'=>['expected'=>$sbAmount,'covered'=>['total'=>$sbPaid?$sbAmount:0,'unlocked'=>$sbPaid?$sbAmount:0]],
-        'transactions'=>$sbPaid?[['amount'=>$sbAmount,'confirmations'=>10,'locked'=>false,'double_spend_seen'=>false,'tx_hash'=>$stageHash]]:[]];
+        'transactions'=>$sbPaid?[['amount'=>$sbAmount,'confirmations'=>10,'locked'=>false,'double_spend_seen'=>false,'tx_hash'=>$stageHash]]:null];
 };
 $sbClient=new MoneroPayClient('https://sandbox.example',$sbTransport,'stagenet');
 $sbWalletTransport=static function($method,$params)use($stageReceive,$stagePrimary,$stageHash,&$sbHeight,&$sbWalletAmount){
