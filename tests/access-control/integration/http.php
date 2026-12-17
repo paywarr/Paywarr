@@ -64,7 +64,7 @@ $admit = function (User $user, bool $revoke = false) use ($store): void {
 $browser = function (?User $user) use ($base): CookieJar {
     $cookies = [];
     if ($user !== null) {
-        $session = UserSession::create(['user_id' => $user->id, 'last_activity' => now(), 'expires_at' => now()->addHour()]);
+        $session = UserSession::create(['user_id' => $user->id, 'last_activity' => now(), 'expires_at' => now()->addDays(2)]);
         // URL-encoded, as setcookie() sends it: PHP decodes cookie values on the way in.
         $cookies['paymenter_remember'] = rawurlencode(Crypt::encrypt(CookieValuePrefix::create('paymenter_remember', Crypt::getKey()) . $session->ulid, false));
     }
