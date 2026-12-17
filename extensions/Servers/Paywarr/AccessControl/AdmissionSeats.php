@@ -59,14 +59,19 @@ final class AdmissionSeats
         return $pools;
     }
 
-    /** Seats in use: active grants that have not expired and reservations that have not lapsed. */
+    /**
+     * Seats in use: active grants that have not expired and reservations.
+     * An unused invitation stops counting when its code expires; a payment
+     * attempt counts until AdmissionPayments has settled or released it under
+     * the pool lock, so a free place shown here can really be allocated.
+     */
     public function occupancy(string $pool, ?int $now = null): array
     {
         $now ??= time();
         $active = $this->seats()->where('pool', $pool)->where('state', 'active')
             ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', $now))->count();
         $reserved = $this->seats()->where('pool', $pool)->where('state', 'reserved')
-            ->where(fn ($q) => $q->whereNull('reserved_until')->orWhere('reserved_until', '>', $now))->count();
+            ->where(fn ($q) => $q->whereNotNull('invoice_id')->orWhereNull('reserved_until')->orWhere('reserved_until', '>', $now))->count();
 
         return ['active' => $active, 'reserved' => $reserved];
     }
@@ -131,7 +136,7 @@ final class AdmissionSeats
                 if ($live->pool !== 'ordinary' || $live->state !== 'reserved' || $live->invoice_id !== null) {
                     throw new DomainException('This identity already holds a seat.');
                 }
-                $this->seats()->where('id', $live->id)->update(['reserved_until' => max($until, (int) $live->reserved_until), 'updated_at' => now()]);
+                $this->seats()->where('id', $live->id)->update(['reserved_until' => max($until, (int) $live->reserved_until)] + $this->touch());
 
                 return;
             }
@@ -139,47 +144,91 @@ final class AdmissionSeats
         }, $now);
     }
 
-    /** Redemption: the invitation's reserved seat becomes the account's grant (a new one if it had lapsed). */
+    /**
+     * Redemption: the invitation's reserved seat becomes the account's grant.
+     * Only that seat: a code whose place was released (expired or revoked)
+     * never takes a new place on its own.
+     */
     public function activateInvitation(string $identity, int $userId, int $now): void
     {
         $this->allocate('ordinary', function () use ($identity, $userId, $now): void {
             $live = $this->live($identity);
-            if ($live !== null && ($live->pool !== 'ordinary' || $live->state !== 'reserved')) {
-                throw new DomainException('This identity already holds a seat.');
+            if ($live === null || $live->pool !== 'ordinary' || $live->state !== 'reserved' || $live->invoice_id !== null
+                || ($live->reserved_until !== null && (int) $live->reserved_until <= $now)) {
+                throw new DomainException('This invitation no longer holds a place.');
             }
-            $terms = $this->grantTerms('ordinary', $now);
-            if ($live !== null) {
-                $this->seats()->where('id', $live->id)->update($terms + ['state' => 'active', 'user_id' => $userId, 'reserved_until' => null, 'updated_at' => now()]);
-                $this->audit('seat.grant.ordinary', $identity);
-
-                return;
-            }
-            $this->insert($identity, $userId, 'ordinary', 'active', 'invitation', $now, $terms);
+            $this->seats()->where('id', $live->id)->update($this->grantTerms('ordinary', $now) + ['state' => 'active', 'user_id' => $userId, 'reserved_until' => null] + $this->touch());
+            $this->audit('seat.grant.ordinary', $identity);
         }, $now);
     }
 
-    /** An ordinary grant made directly by staff (keeping an existing customer, restoring, renewing): capacity applies. */
-    public function grantOrdinary(string $identity, int $userId, string $source, int $now): void
+    /**
+     * A grant made directly by staff (keeping an existing customer, restoring,
+     * renewing) in $pool: capacity applies, and a paid customer stays premium.
+     */
+    public function grant(string $pool, string $identity, int $userId, string $source, int $now): void
     {
-        $this->allocate('ordinary', function () use ($identity, $userId, $source, $now): void {
+        $this->allocate($pool, function () use ($pool, $identity, $userId, $source, $now): void {
             if ($this->live($identity) !== null) {
                 throw new DomainException('This identity already holds a seat.');
             }
-            $this->insert($identity, $userId, 'ordinary', 'active', $source, $now, $this->grantTerms('ordinary', $now));
+            $this->insert($identity, $userId, $pool, 'active', $source, $now, $this->grantTerms($pool, $now));
         }, $now);
     }
 
-    /** Releases the live seat of $identity (revocation, refund, staff release). */
+    /** The pool an identity last held a place in (ordinary when it never had one). */
+    public function lastPool(string $identity): string
+    {
+        return (string) ($this->seats()->where('identity', $identity)->orderByDesc('id')->value('pool') ?? 'ordinary');
+    }
+
+    /** Releases the live seat of $identity (revocation, refund). */
     public function release(string $identity, string $reason, ?int $now = null): bool
     {
         $now ??= time();
         $done = $this->seats()->where('live_identity', $identity)
-            ->update(['state' => 'released', 'live_identity' => null, 'released_at' => $now, 'release_reason' => $reason, 'updated_at' => now()]) === 1;
+            ->update(['state' => 'released', 'live_identity' => null, 'released_at' => $now, 'release_reason' => $reason] + $this->touch()) === 1;
         if ($done) {
             $this->audit('seat.release.' . $reason, $identity);
         }
 
         return $done;
+    }
+
+    /**
+     * Staff release one exact place, as they saw it ($version): an active
+     * grant. Unused invitations are withdrawn with Revoke (which also
+     * invalidates the code) and open payments end by their hold or a refund.
+     * Takes the account's lock first, like a purchase, so a checkout that
+     * already passed the admission check finishes before the place ends.
+     */
+    public function releaseExact(int $seatId, int $version, string $reason = 'staff'): void
+    {
+        if (!AdmissionSettings::canConfigure()) {
+            throw new DomainException('Permission required.');
+        }
+        $this->db()->transaction(function () use ($seatId, $version, $reason): void {
+            $seat = $this->seats()->where('id', $seatId)->first();
+            if ($seat === null || $seat->user_id === null) {
+                throw new DomainException('Refresh: this place changed.');
+            }
+            \App\Models\User::query()->lockForUpdate()->find((int) $seat->user_id);
+            $this->db()->table('properties')->where('model_type', 'paywarr')->where('model_id', 0)
+                ->where('key', AdmissionStore::userKey((int) $seat->user_id))->lockForUpdate()->first();
+            $now = time();
+            $changed = $this->seats()->where('id', $seatId)->where('version', $version)->where('state', 'active')->whereNotNull('live_identity')
+                ->update(['state' => 'released', 'live_identity' => null, 'released_at' => $now, 'release_reason' => $reason] + $this->touch());
+            if ($changed !== 1) {
+                throw new DomainException('Refresh: this place changed.');
+            }
+            $this->audit('seat.release.' . $reason, (string) $seat->identity, $version + 1);
+        });
+    }
+
+    /** Columns every change of a seat writes: the optimistic version staff actions compare. */
+    public function touch(): array
+    {
+        return ['version' => $this->db()->raw('version + 1'), 'updated_at' => now()];
     }
 
     /**
@@ -222,7 +271,7 @@ final class AdmissionSeats
             foreach ((clone $query)->pluck('identity') as $identity) {
                 $this->audit('seat.release.' . $reason, (string) $identity);
             }
-            $released += $query->update(['state' => 'released', 'live_identity' => null, 'released_at' => $now, 'release_reason' => $reason, 'updated_at' => now()]);
+            $released += $query->update(['state' => 'released', 'live_identity' => null, 'released_at' => $now, 'release_reason' => $reason] + $this->touch());
         }
 
         return $released;
@@ -303,6 +352,8 @@ final class AdmissionSeats
             if ($changed !== 1) {
                 throw new DomainException('Pool settings changed. Refresh and try again.');
             }
+            // Under the pool's lock: existing customers take their places before a first limit can refuse anyone.
+            $this->backfill(time());
             $this->audit('pool.' . $pool . '.' . ($capacity ?? 'unlimited') . '.' . ($validityDays ?? 'lifetime'), null, $version + 1);
         });
     }

@@ -78,6 +78,17 @@ final class ShopPortal
             $eligible = $verified && AdmissionPayments::eligible($user);
             $quote = $open ? AdmissionPayments::quote($verified ? $user : null, $settings) : null;
             $days = (new AdmissionSeats)->pools()['premium']['validity_days'];
+            $nonce = null;
+            if ($open && $eligible) {
+                // What this page shows is what can be invoiced: the offer is kept server-side, the form carries only its nonce.
+                $offer = AdmissionPayments::offer($user);
+                $quote = $offer;
+                $days = $offer['validity_days'];
+                $settings['terms'] = $offer['terms'];
+                $nonce = bin2hex(random_bytes(16));
+                $offers = array_filter((array) session()->get(AdmissionPayments::OFFERS, []), fn ($o) => is_array($o) && ($o['until'] ?? 0) > time());
+                session()->put(AdmissionPayments::OFFERS, array_slice($offers, -4, null, true) + [$nonce => $offer]);
+            }
         } catch (Throwable) {
             return response('Shop access is temporarily unavailable.', 503)->header('Cache-Control', 'private, no-store');
         }
@@ -86,7 +97,7 @@ final class ShopPortal
         }
         $copy = AdmissionCopy::texts();
         $html = view('wizarr::client.shop-buy', ['copy' => $copy, 'user' => $user, 'verified' => $verified, 'eligible' => $eligible,
-            'open' => $open, 'quote' => $quote, 'days' => $days, 'terms' => $settings['terms'],
+            'open' => $open, 'quote' => $quote, 'days' => $days, 'terms' => $settings['terms'], 'nonce' => $nonce,
             'impersonating' => session()->has('impersonating')])->render();
 
         return response()->view('layouts.app', ['slot' => new HtmlString($html), 'title' => $copy['buy_heading']])
@@ -98,14 +109,18 @@ final class ShopPortal
     {
         $user = Auth::user();
         $copy = AdmissionCopy::texts();
-        $total = $request->input('total');
-        if (!$user || $request->input('accept') !== '1' || !is_string($total)) {
-            return redirect()->route('extensions.wizarr.shop-access.buy')->with('shop_access_error', $copy['buy_error']);
+        $nonce = $request->input('offer');
+        $offers = (array) session()->get(AdmissionPayments::OFFERS, []);
+        $offer = is_string($nonce) ? ($offers[$nonce] ?? null) : null;
+        if (!$user || $request->input('accept') !== '1' || !is_array($offer)) {
+            return redirect()->route('extensions.wizarr.shop-access.buy')->with('shop_access_error', $copy['buy_changed']);
         }
         try {
-            $invoice = (new AdmissionPayments)->start($user, $total, $copy['buy_item']);
+            $invoice = (new AdmissionPayments)->start($user, $offer, $copy['buy_item']);
+            unset($offers[$nonce]);
+            session()->put(AdmissionPayments::OFFERS, $offers);
         } catch (Throwable $e) {
-            $message = $e instanceof \DomainException && str_contains($e->getMessage(), 'amount changed') ? $copy['buy_changed'] : $copy['buy_error'];
+            $message = $e instanceof OfferChanged ? $copy['buy_changed'] : $copy['buy_error'];
 
             return redirect()->route('extensions.wizarr.shop-access.buy')->with('shop_access_error', $message);
         }

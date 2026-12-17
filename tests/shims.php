@@ -293,6 +293,8 @@ namespace App\Models {
         {
             static::$creating[] = $listener;
         }
+
+        public static function saved(callable $listener): void {}
     }
 
     class ServiceUpgrade

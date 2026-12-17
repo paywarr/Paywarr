@@ -83,10 +83,11 @@ final class AdmissionCopy
             'buy_verify' => ['Verify before buying', 'Verify your email address before you buy access.', true],
             'buy_not_eligible' => ['Account cannot buy', 'This account cannot buy access. Contact support if you need help.', true],
             'buy_unavailable' => ['Paid access unavailable (off or full)', 'Paid access is not available right now.', false],
-            'buy_changed' => ['Amount changed', 'The amount has changed. Check it and confirm again.', false],
+            'buy_changed' => ['Offer changed', 'The offer has changed. Check the amount and terms and confirm again.', false],
             'buy_error' => ['Paid access error', 'Your payment could not be started. Refresh the page and try again.', false],
             'buy_item' => ['Invoice line description', 'Shop access', false],
             'buy_back' => ['Back to the access page link', 'Back', false],
+            'buy_gateway' => ['Payment method not accepted', 'This payment method cannot be used for shop access. Choose another one.', false],
             'buy_no_credit' => ['Account credit refused', 'Shop access cannot be paid with account credit. Choose another payment method.', false],
         ],
     ];

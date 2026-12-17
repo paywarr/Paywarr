@@ -31,8 +31,8 @@
             @if($copy['buy_intro'] !== '')<p class="pw-entry-copy">{{ $copy['buy_intro'] }}</p>@endif
             <p>{{ $copy['buy_total'] }}</p>
             <p class="pw-entry-amount" data-buy-total="{{ $quote['total'] }}">{{ $quote['total'] }} {{ $quote['currency'] }}</p>
-            @if((float) $quote['tax'] > 0)<p>{{ str_replace(':tax', $quote['tax'] . ' ' . $quote['currency'], $copy['buy_tax']) }}</p>@endif
-            @if(!$verified && $quote['tax_treatment'] === 'exclusive')<p>{{ $copy['buy_tax_later'] }}</p>@endif
+            @if((float) $quote['tax'] > 0)<p data-buy-tax="{{ $quote['tax'] }}">{{ str_replace(':tax', $quote['tax'] . ' ' . $quote['currency'], $copy['buy_tax']) }}</p>@endif
+            @if(!$verified && config('settings.tax_enabled', false))<p>{{ $copy['buy_tax_later'] }}</p>@endif
             <p>{{ $days === null ? $copy['buy_lifetime'] : str_replace(':days', (string) $days, $copy['buy_days']) }}</p>
             @if($terms !== '')<p class="pw-entry-copy" data-buy-terms>{{ $terms }}</p>@endif
             @if(!$user)
@@ -55,7 +55,7 @@
             @else
                 <form method="post" action="{{ route('extensions.wizarr.shop-access.buy.start') }}" class="pw-entry-form">
                     @csrf
-                    <input type="hidden" name="total" value="{{ $quote['total'] }}">
+                    <input type="hidden" name="offer" value="{{ $nonce }}">
                     <label class="pw-entry-check"><input type="checkbox" name="accept" value="1" required> <span>{{ $copy['buy_terms_accept'] }}</span></label>
                     <button class="pw-entry-primary" type="submit">{{ $copy['buy_button'] }}</button>
                 </form>

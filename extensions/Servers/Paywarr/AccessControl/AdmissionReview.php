@@ -14,11 +14,11 @@ final class AdmissionReview
     public function __construct(private readonly AdmissionStore $store) {}
 
     /** Permission checked on every page; list results never include answers or token digests. */
-    public function recent(?int $beforeId = null, int $limit = 25): array
+    public function recent(?int $beforeId = null, int $limit = 25, ?string $state = null): array
     {
         self::actor();
 
-        return $this->store->recent($beforeId, $limit);
+        return $this->store->recent($beforeId, $limit, $state);
     }
 
     public function pendingCount(): int
