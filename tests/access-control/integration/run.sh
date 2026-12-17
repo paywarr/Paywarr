@@ -52,3 +52,7 @@ grep -qx 'ADMISSION-ONBOARDING-INTEGRATION-OK' <<<"$out"
 out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/enforce.php\";"' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'ADMISSION-ENFORCEMENT-INTEGRATION-OK' <<<"$out"
+# Real HTTP through nginx and PHP-FPM, with a configured Wizarr server (Paywarr's routes registered).
+out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/http.php\";"' 2>&1)"
+printf '%s\n' "$out"
+grep -qx 'ADMISSION-HTTP-INTEGRATION-OK' <<<"$out"

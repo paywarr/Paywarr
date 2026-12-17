@@ -155,10 +155,13 @@ final class AdmissionStore
      * account whose email changed needs a new review ('pending'). Without an
      * account binding, the email's record decides (pending, invited, declined
      * or none); an approved record always has a binding. Read failures propagate.
+     * With $lock (inside a purchase transaction) the account binding is read
+     * FOR UPDATE, the lock replace() takes to approve or revoke, so a purchase
+     * and a revocation of the same account are serialized.
      */
-    public function forUser(int $userId, string $email): string
+    public function forUser(int $userId, string $email, bool $lock = false): string
     {
-        $binding = $this->binding($userId);
+        $binding = $this->binding($userId, $lock);
         if ($binding !== null && $binding['state'] === 'revoked') {
             return 'revoked';
         }

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace Paymenter\Extensions\Servers\Wizarr\AccessControl;
 
 use App\Exceptions\DisplayException;
+use App\Models\Category;
 use App\Models\Order;
 use App\Models\Service;
 use App\Models\ServiceUpgrade;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 /**
@@ -19,9 +21,17 @@ use Illuminate\Support\Facades\Auth;
  * before the row is written; Paymenter rolls the transaction back and shows
  * the message. Existing invoices, payments, renewals, cancellations and
  * tickets create none of these rows, so they keep working for anyone.
+ *
+ * The admission is read with the account binding locked (FOR UPDATE on
+ * MariaDB; SQLite serializes the writing transactions), so a revocation
+ * committing during the checkout either comes first and is seen, or waits.
  */
 final class AdmissionGuard
 {
+    public const ORDER = ['admin.orders.create'];
+    public const SERVICE = ['admin.services.create', 'admin.services.update'];
+    public const CHANGE = ['admin.services.update'];
+
     private static bool $registered = false;
 
     /** Called by Wizarr::boot(); once per process. */
@@ -31,41 +41,100 @@ final class AdmissionGuard
             return;
         }
         self::$registered = true;
-        Order::creating(fn (Order $order) => self::check($order->user_id));
-        Service::creating(fn (Service $service) => self::check($service->user_id));
+        Order::creating(fn (Order $order) => self::check($order->user_id, self::ORDER));
+        Service::creating(fn (Service $service) => self::check($service->user_id, self::SERVICE));
         if (class_exists(ServiceUpgrade::class)) {
-            ServiceUpgrade::creating(fn (ServiceUpgrade $upgrade) => self::check(Service::whereKey($upgrade->service_id)->value('user_id')));
+            ServiceUpgrade::creating(fn (ServiceUpgrade $upgrade) => self::check(Service::whereKey($upgrade->service_id)->value('user_id'), self::CHANGE));
+        }
+        // The shop's listing (Paymenter's home page and shop menu, in every theme) is the root categories;
+        // a service's own category (its product) is not listed this way and stays readable.
+        Category::addGlobalScope('paywarr-admission', function (Builder $query): void {
+            if (self::listing($query) && self::hidesShop()) {
+                $query->whereRaw('1 = 0');
+            }
+        });
+    }
+
+    /** Throws unless the purchase may go ahead. */
+    public static function check(mixed $ownerId, array $permissions): void
+    {
+        $refusal = self::refusal($ownerId, $permissions, true);
+        if ($refusal !== null) {
+            throw new DisplayException(StorefrontAccess::message($refusal));
         }
     }
 
     /**
-     * Throws unless the purchase may go ahead. An authenticated customer is
-     * always checked (also through Livewire or while an admin impersonates
-     * them). Without an authenticated user, a web request is checked against
-     * the owner; console and queue work (renewals, admin commands) is not.
+     * Null when a new purchase for $ownerId may go ahead, else the refusal.
+     * Public changes nothing. An authenticated customer is always checked
+     * (also through Livewire or while an admin impersonates them). Staff pass
+     * only with one of $permissions, the admin API only with a key holding
+     * one; otherwise a role is a customer. Without an authenticated user, a
+     * web request is checked against the owner; console and queue work
+     * (renewals, admin commands) is not.
+     *
+     * @param list<string> $permissions
      */
-    public static function check(mixed $ownerId): void
+    public static function refusal(mixed $ownerId, array $permissions, bool $lock = false): ?string
     {
-        $actor = Auth::user();
-        if ($actor instanceof User && StorefrontAccess::staff($actor)) {
-            return;
+        $store = new AdmissionStore;
+        $mode = $store->mode();
+        if ($mode === 'public') {
+            return null;
         }
-        if (!$actor instanceof User && app()->runningInConsole()) {
-            return;
+        $actor = Auth::user();
+        $actor = $actor instanceof User ? $actor : null;
+        if ($actor !== null && StorefrontAccess::staff($actor, $permissions)) {
+            return null;
+        }
+        if ($actor === null && (self::apiKeyAllows($permissions) || app()->runningInConsole())) {
+            return null;
         }
         $ownerId = is_numeric($ownerId) ? (int) $ownerId : 0;
-        $owner = $actor instanceof User && (int) $actor->id === $ownerId ? null : User::find($ownerId);
-        if (!$actor instanceof User && $owner === null) {
+        $owner = $actor !== null && (int) $actor->id === $ownerId ? null : User::find($ownerId);
+        if ($actor === null && $owner === null) {
             // A web request creating a purchase for nobody we know: refuse rather than guess.
-            if ((new AdmissionStore)->mode() !== 'public') {
-                throw new DisplayException(StorefrontAccess::message('unavailable'));
-            }
+            return 'unavailable';
+        }
+        $access = new StorefrontAccess($store);
 
-            return;
+        return $access->purchaseRefusal($actor, $owner, $lock);
+    }
+
+    /** Paymenter's admin API (AdminApi middleware) with a key holding one of $permissions. */
+    private static function apiKeyAllows(array $permissions): bool
+    {
+        if (!app()->bound('request')) {
+            return false;
         }
-        $refusal = (new StorefrontAccess(new AdmissionStore))->purchaseRefusal($actor instanceof User ? $actor : null, $owner);
-        if ($refusal !== null) {
-            throw new DisplayException(StorefrontAccess::message($refusal));
+        $granted = request()->attributes->get('api_key_permissions');
+
+        return is_array($granted) && array_intersect($permissions, $granted) !== [];
+    }
+
+    /** A query for the shop's root categories (whereNull parent_id), as Paymenter lists them. */
+    private static function listing(Builder $query): bool
+    {
+        foreach ($query->getQuery()->wheres as $where) {
+            if (($where['type'] ?? '') === 'Null' && in_array($where['column'] ?? '', ['parent_id', 'categories.parent_id'], true)) {
+                return true;
+            }
         }
+
+        return false;
+    }
+
+    /** Whether this web request's user may not see the shop; asked once per request. */
+    private static function hidesShop(): bool
+    {
+        if (app()->runningInConsole() || !app()->bound('request')) {
+            return false;
+        }
+        $attributes = request()->attributes;
+        if (!$attributes->has('paywarr.shop_hidden')) {
+            $attributes->set('paywarr.shop_hidden', (new StorefrontAccess(new AdmissionStore))->decide(Auth::user()) !== 'allow');
+        }
+
+        return (bool) $attributes->get('paywarr.shop_hidden');
     }
 }

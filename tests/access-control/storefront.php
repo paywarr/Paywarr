@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace App\Models {
     final class User
     {
-        public function __construct(public int $id, public string $email, public ?int $role_id = null, public ?string $email_verified_at = '2026-01-01') {}
+        public function __construct(public int $id, public string $email, public ?int $role_id = null, public ?string $email_verified_at = '2026-01-01', public array $permissions = []) {}
         public function hasVerifiedEmail(): bool { return $this->email_verified_at !== null; }
+        public function hasPermission(string $permission): bool { return $this->role_id !== null && (in_array('*', $this->permissions, true) || in_array($permission, $this->permissions, true)); }
     }
 }
 
@@ -19,9 +20,11 @@ namespace Paymenter\Extensions\Servers\Wizarr\AccessControl {
         public bool $broken = false;
         public array $reads = [];
         public function mode(): string { return $this->mode; }
-        public function forUser(int $userId, string $email): string
+        public array $locked = [];
+        public function forUser(int $userId, string $email, bool $lock = false): string
         {
             $this->reads[] = $userId;
+            $this->locked[] = $lock;
             if ($this->broken) {
                 throw new \RuntimeException('database gone');
             }
@@ -52,7 +55,9 @@ namespace {
     $access = new StorefrontAccess($store);
     $customer = new User(5, 'member@example.com');
     $other = new User(6, 'friend@example.com');
-    $staff = new User(1, 'admin@example.com', 1);
+    $staff = new User(1, 'admin@example.com', 1, '2026-01-01', ['*']);
+    $support = new User(8, 'support@example.com', 2, '2026-01-01', ['admin.tickets.view']);
+    $seller = new User(9, 'seller@example.com', 3, '2026-01-01', ['admin.services.update']);
     $unverified = new User(7, 'new@example.com', null, null);
 
     // Public: nothing changes, and admission is not even read.
@@ -73,6 +78,17 @@ namespace {
         $same('denied', $access->purchaseRefusal($other, null), "$mode: a revoked account cannot buy");
         $same('denied', $access->purchaseRefusal($customer, $other), "$mode: an approved account cannot buy for a revoked one");
         $same(null, $access->purchaseRefusal($staff, null), "$mode: staff buy");
+        $same('allow', $access->decide($seller), "$mode: a role that sells for customers sees the shop");
+        $same($entry, $access->decide($support), "$mode: a role without selling permissions is a customer");
+        $same(true, StorefrontAccess::staff($seller, ['admin.services.update']), "$mode: staff by permission");
+        $same(false, StorefrontAccess::staff($seller, ['admin.orders.create']), "$mode: not staff for another permission");
+        $same(false, StorefrontAccess::staff($support), "$mode: support role is not staff");
+        $store->locked = [];
+        $access->purchaseRefusal($customer, null);
+        $same([true], $store->locked, "$mode: the purchase reads the admission locked");
+        $store->locked = [];
+        $access->decide($customer);
+        $same([false], $store->locked, "$mode: a page view does not lock");
         foreach (['none' => $entry, 'pending' => 'pending', 'invited' => 'pending', 'declined' => 'denied', 'garbage' => 'unavailable'] as $admission => $decision) {
             $store->admission[5] = $admission;
             $same($decision, $access->decide($customer), "$mode: admission '$admission'");

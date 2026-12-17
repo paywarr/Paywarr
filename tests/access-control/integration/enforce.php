@@ -76,9 +76,25 @@ $gate = function (string $routeName): \Symfony\Component\HttpFoundation\Response
 
     return (new ShopGate)->handle($request, fn () => response('shop'));
 };
+/** Paymenter's ImpersonateMiddleware with $admin signed in and impersonating $target; returns 'bought' or the refusal. */
+$impersonate = function (User $admin, User $target, callable $purchase): string {
+    $request = Request::create('/cart', 'GET');
+    $session = app('session')->driver();
+    $session->start();
+    $session->put('impersonating', $target->id);
+    $request->setLaravelSession($session);
+    Auth::forgetUser();
+    Auth::setUser($admin);
+    $result = (new \App\Http\Middleware\ImpersonateMiddleware)->handle($request, fn () => response(purchase($purchase) ?? 'bought'))->getContent();
+    $session->forget('impersonating');
+    Auth::forgetUser();
+
+    return $result;
+};
 $order = fn (User $owner) => fn () => Order::create(['user_id' => $owner->id, 'currency_code' => $GLOBALS['itCurrency']]);
 
 $users = [];
+$roles = [];
 $catalog = [];
 $before = $modeRow()->first();
 try {
@@ -86,9 +102,15 @@ try {
     if (!DB::table('currencies')->where('code', $GLOBALS['itCurrency'])->exists()) {
         DB::table('currencies')->insert(['code' => 'USD']);
     }
-    $role = DB::table('roles')->value('id') ?? DB::table('roles')->insertGetId(['name' => "IT staff $tag", 'permissions' => '["*"]', 'created_at' => now(), 'updated_at' => now()]);
+    // Paymenter roles, each with only the permissions named (the admin's '*' role among them).
+    foreach (['all' => ['*'], 'orders' => ['admin.orders.create'], 'services' => ['admin.services.update'], 'support' => ['admin.tickets.view'],
+        'impersonator' => ['admin.users.impersonate']] as $name => $permissions) {
+        $roles[$name] = DB::table('roles')->insertGetId(['name' => "IT $name $tag", 'permissions' => json_encode($permissions), 'created_at' => now(), 'updated_at' => now()]);
+    }
     $users = ['approved' => $person('approved'), 'revoked' => $person('revoked'), 'none' => $person('none'),
-        'unverified' => $person('unverified', null, false), 'staff' => $person('staff', (int) $role)];
+        'unverified' => $person('unverified', null, false), 'staff' => $person('staff', $roles['all']), 'seller' => $person('seller', $roles['orders']),
+        'provisioner' => $person('provisioner', $roles['services']), 'support' => $person('support', $roles['support']),
+        'impersonator' => $person('impersonator', $roles['impersonator']), 'race' => $person('race')];
     $admit($users['approved']);
     $admit($users['revoked'], true);
     $admit($users['unverified']);
@@ -142,10 +164,23 @@ try {
         enforced(purchase($order($users['approved'])) === null, "$name: an approved customer checks out");
         enforced(purchase($order($users['revoked'])) !== null, "$name: an approved customer cannot buy for a revoked one");
 
-        // Impersonation (Paymenter's middleware: the admin's request runs as the customer).
-        Auth::setUser($users['staff']);
-        Auth::onceUsingId($users['revoked']->id);
-        enforced(purchase($order($users['revoked'])) !== null, "$name: an admin impersonating a revoked customer gets the customer's rights, not staff's");
+        // Impersonation, through Paymenter's own middleware: with admin.users.impersonate the request runs as the customer.
+        enforced($impersonate($users['staff'], $users['revoked'], $order($users['revoked'])) !== 'bought', "$name: an admin impersonating a revoked customer gets the customer's rights, not staff's");
+        enforced($impersonate($users['impersonator'], $users['approved'], $order($users['approved'])) === 'bought', "$name: impersonating an approved customer, the customer can buy");
+        enforced($impersonate($users['impersonator'], $users['revoked'], $order($users['revoked'])) !== 'bought', "$name: an impersonator without selling permissions cannot buy for a revoked customer");
+        enforced($impersonate($users['seller'], $users['revoked'], $order($users['revoked'])) === 'bought', "$name: without admin.users.impersonate the session is dropped and the seller acts as staff");
+
+        // Staff exceptions are per permission; any other role is a customer.
+        Auth::setUser($users['seller']);
+        enforced(purchase($order($users['revoked'])) === null, "$name: admin.orders.create may create an order for any customer");
+        enforced(purchase($service($users['revoked'])) !== null, "$name: admin.orders.create alone may not create a service for a revoked customer");
+        Auth::setUser($users['provisioner']);
+        enforced(purchase($service($users['revoked'])) === null, "$name: admin.services.update may give a service to any customer (Paywarr's admin pages)");
+        enforced(purchase($order($users['revoked'])) !== null, "$name: admin.services.update alone may not create an order for a revoked customer");
+        Auth::setUser($users['support']);
+        enforced(purchase($order($users['support'])) !== null, "$name: a support role without admission cannot buy for itself");
+        enforced(purchase($order($users['revoked'])) !== null, "$name: a support role cannot buy for a revoked customer");
+        enforced($gate('cart')->getStatusCode() === 302, "$name: a support role without admission is kept out of the cart page");
 
         Auth::setUser($users['staff']);
         enforced(purchase($order($users['revoked'])) === null, "$name: staff can still create an order for any customer");
@@ -158,6 +193,77 @@ try {
         enforced(purchase(fn () => ServiceUpgrade::create(['service_id' => $existing->id, 'plan_id' => 0, 'product_id' => $product, 'invoice_id' => 0])) !== null,
             "$name: a revoked customer cannot upgrade (a new purchase)");
     }
+
+    // Revocation racing a purchase: the checkout reads the account binding locked, so the two serialize.
+    // A second connection revokes while the checkout transaction is between its check and its insert.
+    $setMode('"application"');
+    $admit($users['race']);
+    $driver = DB::connection()->getDriverName();
+    config(['database.connections.it_race' => config('database.connections.' . config('database.default'))]);
+    $other = DB::connection('it_race');
+    if ($driver === 'sqlite') {
+        $other->getPdo()->exec('PRAGMA busy_timeout = 300');
+    } else {
+        $other->statement('SET SESSION innodb_lock_wait_timeout = 1');
+    }
+    Auth::setUser($users['race']);
+    $bought = $revoked = false;
+    $why = [];
+    DB::beginTransaction();
+    try {
+        AdmissionGuard::check($users['race']->id, AdmissionGuard::ORDER);
+        try {
+            $other->transaction(function () use ($other, $users): void {
+                $row = $other->table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', Store::userKey((int) $users['race']->id))->lockForUpdate()->first();
+                $binding = json_decode((string) $row->value, true);
+                $binding['state'] = 'revoked';
+                $other->table('properties')->where('id', $row->id)->update(['value' => json_encode($binding)]);
+            });
+            $revoked = true;
+        } catch (Throwable $e) {
+            $why[] = 'revoke: ' . $e->getMessage();
+        }
+        Order::create(['user_id' => $users['race']->id, 'currency_code' => $GLOBALS['itCurrency']]);
+        DB::commit();
+        $bought = true;
+    } catch (Throwable $e) {
+        DB::rollBack();
+        $why[] = 'purchase: ' . $e->getMessage();
+    }
+    DB::disconnect('it_race');
+    echo '        (' . $driver . ': ' . ($bought ? 'purchase committed' : 'purchase refused') . ', ' . ($revoked ? 'revocation committed' : 'revocation waited') . ")\n";
+    enforced(!($bought && $revoked), 'a purchase and a revocation of the same account never both commit across the check');
+    enforced($bought || $revoked, 'one of them goes through');
+    if ($revoked) {
+        enforced(purchase($order($users['race'])) !== null, 'after the revocation commits, the next purchase is refused');
+    }
+
+    // Yearly billing (Paywarr's "Save with yearly") is a new commitment; going back to monthly is not.
+    Auth::forgetUser();
+    $productModel = \App\Models\Product::findOrFail($product);
+    foreach ([[1, 'month', 10], [1, 'year', 100]] as [$period, $unit, $price]) {
+        $productModel->plans()->create(['name' => "$period $unit", 'type' => 'recurring', 'billing_period' => $period, 'billing_unit' => $unit])
+            ->prices()->create(['price' => $price, 'currency_code' => $GLOBALS['itCurrency']]);
+    }
+    $monthly = $productModel->plans()->where('billing_unit', 'month')->firstOrFail();
+    $subscription = fn (User $owner) => Service::create(['user_id' => $owner->id, 'product_id' => $product, 'plan_id' => $monthly->id, 'status' => 'active',
+        'currency_code' => $GLOBALS['itCurrency'], 'price' => 10, 'quantity' => 1, 'expires_at' => now()->addDays(10)]);
+    $paywarr = new \Paymenter\Extensions\Servers\Wizarr\Wizarr([]);
+    $revokedService = $subscription($users['revoked']);
+    $approvedService = $subscription($users['approved']);
+    $setMode(null);
+    Auth::setUser($users['revoked']);
+    enforced($paywarr->yearlyOffer($revokedService->fresh()) !== null, 'Public: the yearly offer is there (control)');
+    $setMode('"application"');
+    enforced($paywarr->yearlyOffer($revokedService->fresh()) === null, 'a revoked customer is not offered yearly billing');
+    try {
+        $paywarr->switchToYearly($revokedService->fresh(), ['plan' => $productModel->plans()->where('billing_unit', 'year')->first(), 'yearly' => 100.0]);
+        enforced(false, 'a revoked customer cannot switch to yearly');
+    } catch (DisplayException) {
+        enforced((int) $revokedService->fresh()->plan_id === (int) $monthly->id, 'a revoked customer cannot switch to yearly, even posting directly');
+    }
+    Auth::setUser($users['approved']);
+    enforced($paywarr->yearlyOffer($approvedService->fresh()) !== null, 'an approved customer is still offered yearly billing');
 
     // Fail closed.
     $setMode('"bogus"');
@@ -180,7 +286,12 @@ try {
         Order::where('user_id', $user->id)->delete();
         $user->delete();
     }
+    DB::table('roles')->whereIn('id', array_values($roles))->delete();
     if ($catalog) {
+        foreach (\App\Models\Plan::where('priceable_type', \App\Models\Product::class)->where('priceable_id', $catalog[1])->get() as $plan) {
+            $plan->prices()->delete();
+            $plan->delete();
+        }
         DB::table('products')->where('id', $catalog[1])->delete();
         DB::table('categories')->where('id', $catalog[0])->delete();
     }

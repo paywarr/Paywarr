@@ -154,6 +154,7 @@ test('boot: the shop gate is always on the web group; the Discord part only when
     ok(!$gate::$discord, 'Discord membership is off by default');
     ok($app->bound('wizarr.shopLocked'), 'theme can ask whether the shop is locked');
     ok(\App\Models\Order::$creating !== [] && \App\Models\Service::$creating !== [] && \App\Models\ServiceUpgrade::$creating !== [], 'purchases are checked in their transaction');
+    ok(isset(\App\Models\Category::$scopes['paywarr-admission']), 'the shop listing is filtered for customers who may not buy');
 
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext(discordSettings(['discord_gate_shop' => '1']))->boot();
