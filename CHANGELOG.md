@@ -1,14 +1,14 @@
 # Changelog
 
-The official public version series starts at 1.0.0. Earlier internal development releases are preserved in [the archived changelog](docs/legacy-changelog.md). The version reset does not downgrade the database or functionality.
+Paywarr continues its existing version series. Earlier releases remain available on GitHub and in [the historical changelog](docs/legacy-changelog.md). The one-off 1.0.0 release remains available as a historical version; 2.29.0 follows 2.28.0 and supersedes it and 1.0.0.
 
 ## Unreleased
 
-No changes beyond the first stable candidate are recorded here yet.
+No changes beyond 2.29.0 are recorded here yet.
 
-## 1.0.0
+## 2.29.0
 
-First official public stable release, pending successful release workflow and registry verification. The owner has approved direct stable publication without a public beta. Experimental payment functionality remains opt-in and is not approved for production funds.
+Continues the existing release numbering after 2.28.0. Includes the same application capabilities as the previously published 1.0.0, with updated version metadata, installation and release documentation. Experimental payment functionality remains opt-in and is not approved for production funds.
 
 ### Highlights
 
@@ -24,10 +24,14 @@ First official public stable release, pending successful release workflow and re
 ### Installation and limitations
 
 - AMD64 Docker release; Paymenter 1.5.9 baseline. Do not interpret newer upstream smoke tests as stable approval.
-- Stable image (once publication is verified): `ghcr.io/paywarr/paywarr:1.0.0`, `:stable` and `:latest`. Existing legacy users must follow the manual registry migration and backup instructions.
+- Stable image (once publication is verified): `ghcr.io/paywarr/paywarr:2.29.0`, `:stable` and `:latest`. Existing legacy users must follow the manual registry migration and backup instructions.
 - Live media provider and payment sandbox checks and real host backup/recovery are required release gates. External refunds/disputes, ambiguous Plex migrations and provider-specific Silo quotas/limits have documented constraints.
 - Real Monero Stagenet receipt/settlement acceptance is required separately; fixture and CI results do not prove live settlement. Do not enable mainnet or use real funds to test.
 - Back up the database, APP_KEY, uploads and previous image. Restore matching pre-upgrade data before downgrading. Existing calendar plans and opened doors must be preserved.
 - Report issues on GitHub with redacted logs. Use only content you may legally share and follow provider terms.
 
 See [README](README.md), [release readiness](docs/release-readiness.md) and [version reset and recovery](docs/public-version-reset.md). Publication requires successful exact-commit build/pull verification.
+
+## 1.0.0
+
+Historical stable release published on 2026-12-17 under a short-lived version reset. Superseded by 2.29.0; the original tag and image are retained. The application features are described in the 2.29.0 section above.
