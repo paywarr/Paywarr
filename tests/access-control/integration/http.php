@@ -228,7 +228,7 @@ try {
     served($guest->status() === 302 && $to($guest) === '/login', 'verification link in another browser: sign in first (not the shop landing)');
     $other = $proxied($jars['none'], $link);
     served($other->status() === 403 && str_contains($other->body(), 'data-verify-link="account"') && !$users['buyer']->fresh()->hasVerifiedEmail(),
-        'verification link opened while signed in as another account: explained, nothing verified');
+        'verification link opened while signed in as another account: explained, nothing verified [' . (preg_match('/data-verify-link="(\w+)"/', $other->body(), $v) ? $v[1] : substr(strip_tags($other->body()), 0, 200)) . ']');
     $bad = $proxied($jars['buyer'], preg_replace('/signature=[0-9a-f]{4}/', 'signature=0000', $link));
     served($bad->status() === 403 && str_contains($bad->body(), 'data-verify-link="invalid"') && !$users['buyer']->fresh()->hasVerifiedEmail(),
         'a changed verification link is refused with a page to request a new one');
