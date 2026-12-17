@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Real Paymenter properties table; this does not enable Access Control.
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+IMAGE="${1:-ghcr.io/paywarr/paywarr:2.29.0}"
+DB="${DB:-sqlite}"
+NAME="admission-it-$$"
+cleanup() {
+  local rc=$?
+  if (( rc != 0 )); then docker logs --tail 50 "$NAME" >&2 2>&1 || true; fi
+  docker rm -f -v "$NAME" "$NAME-db" >/dev/null 2>&1 || true
+  docker network rm "$NAME" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+docker network create "$NAME" >/dev/null
+db=()
+if [ "$DB" = mariadb ]; then
+  source "$ROOT/tools/ci-pull-image.sh"
+  ci_pull_image mariadb:11.4
+  docker run -d --name "$NAME-db" --network "$NAME" -e MARIADB_ROOT_PASSWORD=root-pass-it -e MARIADB_DATABASE=paymenter \
+    -e MARIADB_USER=paymenter -e MARIADB_PASSWORD=paymenter-pass-it mariadb:11.4 >/dev/null
+  for _ in $(seq 1 60); do
+    docker exec "$NAME-db" healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break
+    sleep 2
+  done
+  docker exec "$NAME-db" healthcheck.sh --connect --innodb_initialized
+  db=(-e DB_HOST="$NAME-db" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=paymenter-pass-it)
+elif [ "$DB" != sqlite ]; then
+  echo 'Unknown database fixture' >&2
+  exit 2
+fi
+docker run -d --name "$NAME" --network "$NAME" -e APP_URL=https://admission.example "${db[@]}" \
+  -v "$ROOT/extensions/Servers/Paywarr/AccessControl:/admission-src:ro" \
+  -v "$ROOT/tests/access-control/integration:/it:ro" "$IMAGE" >/dev/null
+for _ in $(seq 1 90); do
+  docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
+  sleep 2
+done
+docker exec "$NAME" paywarr-healthcheck >/dev/null
+# Quiesce unrelated writers for this sequential stale-snapshot fixture.
+docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
+out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/check.php\";"' 2>&1)"
+printf '%s\n' "$out"
+grep -qx 'ADMISSION-STORAGE-INTEGRATION-OK' <<<"$out"
