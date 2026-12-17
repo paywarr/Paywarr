@@ -119,8 +119,8 @@ Remaining risks:
 - Product lists on the front page of themes other than the bundled one show
   products until clicked (the purchase itself is still refused); themes can
   use `wizarr.shopLocked`.
-- The friend pass is closed in private modes, also for admitted members
-  (it is on the gated route list); widen if members should keep it.
+- The friend pass gives a non-member a free media week without a purchase;
+  in private modes only admitted members and staff can hand it out.
 - Paywarr's own routes (catalog, invitations, friend pass) are only covered by
   route name; the fixture has no Wizarr server, so they are not exercised over
   HTTP there.
