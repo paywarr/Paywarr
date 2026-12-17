@@ -1,8 +1,38 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const base = process.env.BASE;
 const shot = process.env.SHOTS;
 const button = (page, name) => page.getByRole('button', { name, exact: true });
+// No page-local palettes: these views must inherit the active theme's tokens.
+for (const view of ['client/shop-access', 'client/shop-application', 'admin/shop-access']) {
+  const html = fs.readFileSync(path.resolve(__dirname, '../../../extensions/Servers/Paywarr/resources/views', view + '.blade.php'), 'utf8');
+  for (const style of html.matchAll(/<style>([\s\S]*?)<\/style>/g)) {
+    assert.doesNotMatch(style[1], /#[\da-f]{3,8}\b|(?:rgb|hsl)a?\(\s*[\d.]/i, view);
+  }
+}
+async function themeTokenChanges(locator, token, value, css, property = 'backgroundColor') {
+  const colors = await locator.evaluate((element, args) => {
+    const body = document.body;
+    const previous = body.style.getPropertyValue(args.token);
+    const priority = body.style.getPropertyPriority(args.token);
+    const before = getComputedStyle(element)[args.property];
+    const probe = document.createElement('span');
+    try {
+      body.style.setProperty(args.token, args.value);
+      probe.style[args.property] = args.css;
+      body.appendChild(probe);
+      return { before, after: getComputedStyle(element)[args.property], expected: getComputedStyle(probe)[args.property] };
+    } finally {
+      probe.remove();
+      if (previous) body.style.setProperty(args.token, previous, priority);
+      else body.style.removeProperty(args.token);
+    }
+  }, {token, value, css, property});
+  assert.equal(colors.after, colors.expected, token + ' must control ' + property);
+  assert.notEqual(colors.before, colors.after, token + ' must update the view');
+}
 const snap = async (page, name) => {
   if (shot) await page.screenshot({path: shot + '/' + name + '.png', fullPage: true});
 };
@@ -22,6 +52,13 @@ async function login(page, email, fromPortal = false) {
   const decline = page.locator('#paywarr-ask button[data-on="0"]');
   if (await decline.isVisible()) await decline.click();
 }
+async function fillRegistration(page, email) {
+  await page.locator('#register input[name=first_name]').fill('New');
+  await page.locator('#register input[name=last_name]').fill('Customer');
+  await page.locator('#register input[name=email]').fill(email);
+  await page.locator('#register input[name=password]').fill('Portal-pass-12345');
+  await page.locator('#register input[name=password_confirm]').fill('Portal-pass-12345');
+}
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -35,11 +72,18 @@ async function login(page, email, fromPortal = false) {
   const admin = await pageFor(1440,1080);
   const guest = await pageFor(390,844);
   const customer = await pageFor(390,844);
+  const stale = await pageFor(390,844);
+  const registrant = await pageFor(390,844);
   try {
+    await stale.goto(base + '/register', {waitUntil:'networkidle'});
+    await stale.locator('#register').waitFor();
+    await fillRegistration(stale, 'stale-registration@example.com');
     await login(admin, 'admin@example.com');
     await admin.goto(base + '/admin/paywarr-shop-access', {waitUntil:'networkidle'});
     await admin.locator('[data-admission-admin]').waitFor();
     const settings = admin.locator('.pw-access-admin');
+    await themeTokenChanges(settings.locator('section').first(), '--studio-panel', 'rgb(27, 38, 49)', 'var(--studio-panel)');
+    await themeTokenChanges(button(admin, 'Save shop access'), '--studio-accent', 'rgb(38, 110, 178)', 'var(--studio-accent)');
     await settings.locator('select').selectOption('application');
     await settings.getByLabel('Accept applications').check();
     await settings.getByLabel('Questions, one per line').fill('Why join?');
@@ -47,8 +91,24 @@ async function login(page, email, fromPortal = false) {
     await button(admin, 'Save shop access').click();
     await settings.getByText('Live · Application only').waitFor();
     console.log('  ok    confirmed mode change in Filament');
+    const staleResponse = stale.waitForResponse(r => new URL(r.url()).pathname === '/paymenter/update' && r.request().method() === 'POST');
+    await stale.locator('#register').getByRole('button', {name:'Sign up', exact:true}).click();
+    assert.equal((await staleResponse).status(),403);
+    await stale.close();
+    await guest.goto(base + '/register', {waitUntil:'networkidle'});
+    assert.equal(new URL(guest.url()).pathname, '/shop-access');
+    assert.equal(await guest.locator('a[href$="/register"]').count(), 0);
+    await guest.locator('[data-private-navigation]').waitFor();
+    for (const url of ['/status','/coming-soon','/catalog','/cart','/paywarr/guide/plex']) {
+      await guest.goto(base + url, {waitUntil:'networkidle'});
+      assert.equal(new URL(guest.url()).pathname, '/shop-access', url);
+    }
+    console.log('  ok    direct URLs and stale registration are blocked');
     await guest.goto(base + '/', {waitUntil:'networkidle'});
     assert.equal(new URL(guest.url()).pathname, '/shop-access');
+    await themeTokenChanges(button(guest, 'Send application'), '--color-primary', '218 80% 47%', 'hsl(var(--color-primary))');
+    await themeTokenChanges(guest.locator('.pw-entry-panel'), '--color-background-secondary', '218 20% 27%', 'hsl(var(--color-background-secondary))');
+    await themeTokenChanges(guest.locator('[data-shop-access]').getByRole('link', {name:'Reset password', exact:true}), '--color-primary', '218 80% 47%', 'hsl(var(--color-primary))', 'color');
     await guest.locator('#entry-email').fill('apply@example.com');
     await guest.getByLabel('Why join?').fill('To join the club.');
     assert.ok(await guest.locator('[data-shop-access]').evaluate(e => e.scrollWidth <= e.clientWidth + 1));
@@ -78,6 +138,26 @@ async function login(page, email, fromPortal = false) {
     await button(admin,'Send invitation').click();
     await settings.locator('.pa-record').filter({hasText:'direct@example.com'}).waitFor();
     console.log('  ok    review, close applications and issue a direct invite');
+    await registrant.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await registrant.locator('#entry-register-email').fill('wrong-registration@example.com');
+    await registrant.locator('#entry-register-code').fill(process.env.TEST_REGISTRATION_CODE);
+    await button(registrant,'Continue to registration').click();
+    await registrant.getByRole('alert').filter({hasText:'Registration requires a valid shop invitation.'}).waitFor();
+    await registrant.locator('#entry-register-email').fill('new-registration@example.com');
+    await registrant.locator('#entry-register-code').fill(process.env.TEST_REGISTRATION_CODE);
+    await button(registrant,'Continue to registration').click();
+    await registrant.waitForURL(url => url.pathname === '/register');
+    await fillRegistration(registrant, 'wrong-registration@example.com');
+    await registrant.locator('#register').getByRole('button', {name:'Sign up', exact:true}).click();
+    await registrant.getByText('Registration requires a valid shop invitation.', {exact:true}).waitFor();
+    await fillRegistration(registrant, 'new-registration@example.com');
+    await registrant.locator('#register').getByRole('button', {name:'Sign up', exact:true}).click();
+    await registrant.waitForURL(url => url.pathname !== '/register');
+    await registrant.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await registrant.locator('[data-shop-access]').getByText('new-registration@example.com', {exact:true}).waitFor();
+    await registrant.goto(base + '/cart', {waitUntil:'networkidle'});
+    assert.notEqual(new URL(registrant.url()).pathname, '/cart');
+    console.log('  ok    invitation unlocks registration for only its own address, not purchases');
     await login(customer,'recipient@example.com',true);
     assert.equal(new URL(customer.url()).pathname,'/shop-access');
     await customer.locator('[data-admission-status=invited]').waitFor();
@@ -105,7 +185,7 @@ async function login(page, email, fromPortal = false) {
     assert.deepEqual(errors,[]);
     console.log('ADMISSION-BROWSER-OK');
   } catch (e) {
-    for (const [name,page] of Object.entries({admin,guest,customer})) {
+    for (const [name,page] of Object.entries({admin,guest,customer,registrant})) {
       console.error(name, new URL(page.url()).pathname, (await page.locator('body').innerText({timeout:1500}).catch(()=>'')).slice(-700));
     }
     console.error(errors);

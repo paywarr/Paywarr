@@ -191,5 +191,7 @@ Route::get('paywarr-sw.js', [Wizarr::class, 'serviceWorkerFile'])
 // Separate from free media invitations. Never pass a one-time secret in a URL.
 Route::get('shop-access', [\Paymenter\Extensions\Servers\Wizarr\AccessControl\ShopPortal::class, 'show'])
     ->middleware(['web', 'throttle:60,1,paywarr-admission-view'])->name('extensions.wizarr.shop-access');
+Route::post('shop-access/register', [\Paymenter\Extensions\Servers\Wizarr\AccessControl\ShopPortal::class, 'register'])
+    ->middleware(['web', 'guest', 'throttle:8,1,paywarr-admission-register'])->name('extensions.wizarr.shop-access.register');
 Route::post('shop-access/redeem', [\Paymenter\Extensions\Servers\Wizarr\AccessControl\ShopPortal::class, 'redeem'])
     ->middleware(['web', 'auth', 'throttle:8,1,paywarr-admission-redeem'])->name('extensions.wizarr.shop-access.redeem');

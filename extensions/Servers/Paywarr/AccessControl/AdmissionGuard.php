@@ -41,6 +41,7 @@ final class AdmissionGuard
             return;
         }
         self::$registered = true;
+        User::creating(fn (User $user) => AdmissionRegistration::check($user));
         Order::creating(fn (Order $order) => self::check($order->user_id, self::ORDER));
         Service::creating(fn (Service $service) => self::check($service->user_id, self::SERVICE));
         if (class_exists(ServiceUpgrade::class)) {
@@ -102,7 +103,7 @@ final class AdmissionGuard
     }
 
     /** Paymenter's admin API (AdminApi middleware) with a key holding one of $permissions. */
-    private static function apiKeyAllows(array $permissions): bool
+    public static function apiKeyAllows(array $permissions): bool
     {
         if (!app()->bound('request')) {
             return false;

@@ -41,6 +41,12 @@ function purchase(callable $fn): ?string
 
 AdmissionGuard::register();
 app('router')->pushMiddlewareToGroup('web', ShopGate::class);
+// This fixture installs the middleware without provisioning the extension.
+// The actual portal and all of its routes are tested by http.php with a server.
+if (!\Illuminate\Support\Facades\Route::has('extensions.wizarr.shop-access')) {
+    \Illuminate\Support\Facades\Route::get('/shop-access', fn () => response('private landing'))->name('extensions.wizarr.shop-access');
+    app('router')->getRoutes()->refreshNameLookups();
+}
 
 $tag = bin2hex(random_bytes(4));
 $store = new Store;
@@ -130,7 +136,7 @@ try {
         $setMode($value);
         Auth::forgetUser();
         $response = $http('/cart');
-        enforced($response->getStatusCode() === 302 && str_contains((string) $response->headers->get('Location'), '/login'), "$name: a guest asking for the cart is sent to sign in");
+        enforced($response->getStatusCode() === 302 && str_ends_with((string) $response->headers->get('Location'), '/shop-access'), "$name: a guest asking for the cart is sent to the private entry");
         if (\Illuminate\Support\Facades\Route::has('extensions.wizarr.catalog')) {
             $response = $http('/catalog');
             enforced($response->getStatusCode() === 302, "$name: Paywarr's catalog is closed to guests");
