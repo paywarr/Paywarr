@@ -146,11 +146,11 @@
                                             <button type="button" wire:click="releaseSeat({{ $seat->id }}, {{ $seat->version }})" wire:confirm="Release this place? Shop access stops; services, invoices and support stay.">Release</button>
                                         @endif
                                         @if($configure && $seat->state === 'active' && $seat->invoice_id)
-                                            <button type="button" class="pa-danger" wire:click="resolvePayment({{ $seat->id }}, 'refund')" wire:confirm="Record a refund made in the payment gateway and end this paid access?">Refunded</button>
+                                            <button type="button" class="pa-danger" wire:click="resolvePayment({{ $seat->id }}, 'refund', {{ $seat->version }})" wire:confirm="Record a refund made in the payment gateway and end this paid access?">Refunded</button>
                                         @endif
                                         @if($configure && $seat->state === 'review')
-                                            <button type="button" class="pa-primary" wire:click="resolvePayment({{ $seat->id }}, 'grant')" wire:confirm="Grant access for this payment? It needs a free place and a payment that checks out.">Grant</button>
-                                            <button type="button" wire:click="resolvePayment({{ $seat->id }}, 'refunded')" wire:confirm="Mark this payment as refunded or written off and close it for good?">Close as refunded</button>
+                                            <button type="button" class="pa-primary" wire:click="resolvePayment({{ $seat->id }}, 'grant', {{ $seat->version }})" wire:confirm="Grant access for this payment? It needs a free place and a payment that checks out.">Grant</button>
+                                            <button type="button" wire:click="resolvePayment({{ $seat->id }}, 'refunded', {{ $seat->version }})" wire:confirm="Mark this payment as refunded or written off and close it for good?">Close as refunded</button>
                                         @endif
                                     </span>
                                 </div>

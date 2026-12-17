@@ -69,8 +69,9 @@ final class AdmissionPayments
         if (function_exists('Livewire\\on')) {
             self::guardPaymentDialog();
         }
-        // A transaction entered or edited by staff is never proof of payment (it goes to review).
-        InvoiceTransaction::saved(static fn (InvoiceTransaction $transaction) => self::markManual((int) $transaction->invoice_id, Auth::user(), app()->runningInConsole()));
+        // Mark staff entries before the native created/updated observers can settle an invoice,
+        // including an autocommit write outside a Paymenter checkout transaction.
+        InvoiceTransaction::saving(static fn (InvoiceTransaction $transaction) => self::markManual((int) $transaction->invoice_id, Auth::user(), app()->runningInConsole()));
         Event::listen(\App\Events\Invoice\Paid::class, fn ($event) => $settle((int) $event->invoice->id));
         Event::listen(\App\Events\InvoiceTransaction\Created::class, fn ($event) => $settle((int) $event->invoiceTransaction->invoice_id));
         Event::listen(\App\Events\InvoiceTransaction\Updated::class, fn ($event) => $settle((int) $event->invoiceTransaction->invoice_id));
@@ -479,8 +480,8 @@ final class AdmissionPayments
 
             return 'review';
         };
-        $close = function (string $why) use ($update, $seats, $seat, $now): string {
-            $update(['state' => 'released', 'live_identity' => null, 'released_at' => $now, 'release_reason' => $why, 'resolved_at' => $now]);
+        $close = function (string $why, bool $terminal = true) use ($update, $seats, $seat, $now): string {
+            $update(['state' => 'released', 'live_identity' => null, 'released_at' => $now, 'release_reason' => $why, 'resolved_at' => $terminal ? $now : null]);
             $seats->audit('payment.' . $why, $seat->identity);
 
             return 'released';
@@ -520,7 +521,9 @@ final class AdmissionPayments
                 return $review('mismatch');
             }
             if ($invoice->status === 'cancelled') {
-                return $paid === 'none' ? $close('cancelled') : $review('cancelled');
+                // An externally payable invoice can still receive money after cancellation.
+                // Release capacity now but keep never-granted attempts eligible for late-payment review.
+                return $paid === 'none' ? $close('cancelled', false) : $review('cancelled');
             }
             if ((int) $seat->reserved_until > $now) {
                 return 'reserved';
@@ -627,21 +630,22 @@ final class AdmissionPayments
      * or written off outside Paywarr). Or end a paid grant after a refund the
      * gateway did not report ('refund'). Money used once is never used again.
      */
-    public function resolve(int $seatId, string $action): void
+    public function resolve(int $seatId, string $action, ?int $expectedVersion = null): void
     {
         if (!AdmissionSettings::canConfigure() || !in_array($action, ['grant', 'refunded', 'refund'], true)) {
             throw new DomainException('Permission required.');
         }
         $seats = new AdmissionSeats;
         $owner = DB::table('paywarr_admission_seats')->where('id', $seatId)->value('user_id');
-        DB::transaction(function () use ($owner, $seatId, $action, $seats): void {
+        DB::transaction(function () use ($owner, $seatId, $action, $seats, $expectedVersion): void {
             if ($owner !== null) {
                 User::query()->lockForUpdate()->find($owner);
             }
-            $seats->allocate('premium', function () use ($seatId, $action, $seats): void {
+            $seats->allocate('premium', function () use ($seatId, $action, $seats, $expectedVersion): void {
                 $seat = DB::table('paywarr_admission_seats')->where('id', $seatId)->lockForUpdate()->first();
                 $now = time();
-                if ($seat === null || $seat->pool !== 'premium' || $seat->invoice_id === null || $seat->resolved_at !== null) {
+                if ($seat === null || $seat->pool !== 'premium' || $seat->invoice_id === null || $seat->resolved_at !== null
+                    || ($expectedVersion !== null && (int) $seat->version !== $expectedVersion)) {
                     throw new DomainException('Refresh: this attempt is closed.');
                 }
                 $update = fn (array $values) => DB::table('paywarr_admission_seats')->where('id', $seat->id)->update($values + $seats->touch());

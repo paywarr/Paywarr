@@ -197,11 +197,11 @@ class PaywarrShopAccess extends Page
         }
     }
 
-    public function resolvePayment(int $seat, string $action): void
+    public function resolvePayment(int $seat, string $action, int $version): void
     {
         abort_unless(AdmissionSettings::canConfigure(), 403);
         try {
-            (new AdmissionPayments)->resolve($seat, $action);
+            (new AdmissionPayments)->resolve($seat, $action, $version);
             Notification::make()->title('Payment updated')->success()->send();
         } catch (Throwable $e) {
             Notification::make()->title('Not changed')->body($e instanceof \DomainException ? $e->getMessage() : 'Refresh and try again.')->danger()->send();

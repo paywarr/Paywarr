@@ -179,6 +179,24 @@ try {
     (new Payments)->reconcile();
     pay_ok($seat($invoice->id)->state === 'released' && $reviews($invoice->id) === 1, 'a resolved late payment stays closed');
 
+    // Cancellation frees a place, not the duty to review a late provider settlement.
+    $cancelled = $person('cancelled');
+    $cancelledInvoice = $buy($cancelled);
+    $cancelledInvoice->update(['status' => 'cancelled']);
+    (new Payments)->reconcile();
+    pay_ok($seat($cancelledInvoice->id)->state === 'released' && $seat($cancelledInvoice->id)->resolved_at === null,
+        'a cancelled never-granted invoice releases capacity but can still receive late money');
+    $paid($cancelledInvoice->id, 'cancelled-late');
+    (new Payments)->reconcile();
+    pay_ok($seat($cancelledInvoice->id)->state === 'review' && $reviews($cancelledInvoice->id) === 1 && $decide($cancelled) !== 'allow',
+        'a provider payment after cancellation reaches review exactly once');
+    $version = (int) $seat($cancelledInvoice->id)->version;
+    pay_ok(refused(fn () => (new Payments)->resolve((int) $seat($cancelledInvoice->id)->id, 'refunded', $version - 1)),
+        'a stale payment-review action cannot close the attempt');
+    (new Payments)->resolve((int) $seat($cancelledInvoice->id)->id, 'refunded', $version);
+    (new Payments)->reconcile();
+    pay_ok($seat($cancelledInvoice->id)->state === 'released' && $reviews($cancelledInvoice->id) === 1, 'a resolved cancellation stays closed');
+
     // 2. Premium holds count until reconciled; money after the hard deadline is never a silent grant.
     DB::table('paywarr_admission_seats')->where('pool', 'premium')->whereIn('state', ['reserved', 'active'])
         ->update(['state' => 'released', 'live_identity' => null, 'release_reason' => 'test', 'released_at' => time(), 'granted_at' => time()]);
@@ -229,6 +247,23 @@ try {
     pay_ok(Payments::markManual((int) $attempt->id, $admin, false), 'a transaction saved by staff in the admin panel marks the attempt');
     $paid($attempt->id, 'manual');
     pay_ok($seat($attempt->id)->state === 'review' && $decide($chooser) !== 'allow', 'money on a staff-marked attempt goes to review');
+    // Exercise the real model observer, not just markManual() in isolation. Simulate
+    // Paymenter's non-console admin request; no outer DB transaction protects event ordering.
+    $manualBuyer = $person('manual-web');
+    $manualInvoice = $buy($manualBuyer);
+    $consoleFlag = new ReflectionProperty(app(), 'isRunningInConsole');
+    $oldConsole = $consoleFlag->getValue(app());
+    try {
+        $consoleFlag->setValue(app(), false);
+        Auth::setUser($admin);
+        \App\Models\InvoiceTransaction::create(['invoice_id' => $manualInvoice->id, 'gateway_id' => $gateway,
+            'amount' => 12.50, 'transaction_id' => "manual-web-$tag", 'status' => \App\Enums\InvoiceTransactionStatus::Succeeded]);
+    } finally {
+        $consoleFlag->setValue(app(), $oldConsole);
+    }
+    pay_ok($seat($manualInvoice->id)->manual_at !== null && $seat($manualInvoice->id)->state === 'review'
+        && $decide($manualBuyer) !== 'allow' && $store->forUser((int) $manualBuyer->id, $manualBuyer->email) !== 'approved',
+        'a real staff model write cannot grant admission before the manual marker is set');
     $plain = $person('plain');
     $attempt = Invoice::find($buy($plain)->id);
     ExtensionHelper::addPayment($attempt->id, "ItPay$tag", 12.50, null, null);

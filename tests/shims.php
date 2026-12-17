@@ -295,6 +295,7 @@ namespace App\Models {
         }
 
         public static function saved(callable $listener): void {}
+        public static function saving(callable $listener): void {}
     }
 
     class ServiceUpgrade
