@@ -1,8 +1,8 @@
 <?xml version="1.0"?>
 <Container version="2">
   <Name>Paywarr</Name>
-  <Repository>ghcr.io/lolles1911/paywarr:latest</Repository>
-  <Registry>https://github.com/Lolles1911/paywarr/pkgs/container/paywarr</Registry>
+  <Repository>ghcr.io/paywarr/paywarr:stable</Repository>
+  <Registry>https://github.com/paywarr/Paywarr/pkgs/container/paywarr</Registry>
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
