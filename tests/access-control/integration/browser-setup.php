@@ -37,4 +37,12 @@ $gateway = DB::table('extensions')->insertGetId(['name' => 'Browser sandbox', 'e
     'enabled' => 0, 'created_at' => now(), 'updated_at' => now()]);
 AdmissionPayments::save(['mode' => 'limited', 'fee' => '9.00', 'currency' => $currency, 'tax' => 'none', 'terms' => 'One-time fee for shop access.',
     'hold_minutes' => 60, 'settle_hours' => 24, 'gateways' => [$gateway]], 1, null, 0, (new AdmissionSeats)->pools()['premium']['version']);
+// More places than one page of the admin list (25), for search, filters and paging.
+$hash = bcrypt('Portal-pass-12345');
+for ($i = 1; $i <= 45; $i++) {
+    $member = User::forceCreate(['first_name' => 'Bulk', 'last_name' => "Member $i", 'email' => "bulk-$i@example.com", 'password' => $hash, 'email_verified_at' => now()]);
+    $identity = \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore::key($member->email);
+    DB::table('paywarr_admission_seats')->insert(['identity' => $identity, 'live_identity' => $identity, 'user_id' => $member->id, 'pool' => 'ordinary',
+        'state' => 'active', 'source' => 'retained', 'granted_at' => time() - $i * 3600, 'created_at' => now(), 'updated_at' => now()]);
+}
 echo $invite['token'], ' ', $registration['token'], "\n";

@@ -8,7 +8,9 @@ use App\Models\User;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionCopy;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments;
@@ -28,6 +30,23 @@ class PaywarrShopAccess extends Page
     protected static ?string $slug = 'paywarr-shop-access';
     protected string $view = 'wizarr::admin.shop-access';
 
+    public const TABS = ['applications' => 'Applications & invitations', 'members' => 'Members & places', 'settings' => 'Access settings', 'texts' => 'Portal texts'];
+
+    public const SEAT_PAGE = 25;
+
+    /** The open tab; kept in the URL so a reload or a saved form returns to it. Drafts live in the properties below. */
+    #[Url(as: 'tab')]
+    public string $tab = 'applications';
+
+    // Applications & invitations: pending first.
+    public string $recordState = 'pending';
+
+    // Members & places: one searchable, paginated list.
+    public string $seatSearch = '';
+    public string $seatPool = 'all';
+    public string $seatState = 'current';
+    public int $seatPage = 1;
+
     public string $mode = 'public';
     public bool $accepting = false;
     public string $questions = '';
@@ -44,6 +63,8 @@ class PaywarrShopAccess extends Page
     public string $premiumCapacity = '';
     public string $premiumDays = '';
 
+    #[Locked]
+    public ?int $seatId = null;
     #[Locked]
     public array $poolVersions = [];
     #[Locked]
@@ -97,6 +118,9 @@ class PaywarrShopAccess extends Page
     public function mount(): void
     {
         abort_unless(self::canAccess(), 403);
+        if (!isset(self::TABS[$this->tab]) || (in_array($this->tab, ['settings', 'texts'], true) && !AdmissionSettings::canConfigure())) {
+            $this->tab = 'applications';
+        }
         $this->loadSettings();
         if (AdmissionSettings::canConfigure()) {
             $this->loadCopy();
@@ -161,18 +185,16 @@ class PaywarrShopAccess extends Page
         }
     }
 
-    /** Ends a customer's live seat (an unused invitation place, a grant) without changing the record's decision. */
-    public function releaseSeat(int $seat): void
+    /** Ends one exact active grant, as it was shown ($version), without changing the record's decision. */
+    public function releaseSeat(int $seat, int $version): void
     {
         abort_unless(AdmissionSettings::canConfigure(), 403);
-        $row = \Illuminate\Support\Facades\DB::table('paywarr_admission_seats')->where('id', $seat)->whereNotNull('live_identity')->first();
-        if ($row === null || $row->invoice_id !== null && $row->state === 'reserved') {
-            Notification::make()->title('Not released')->body('Refresh. An open payment is released by its hold or a refund.')->danger()->send();
-
-            return;
+        try {
+            (new AdmissionSeats)->releaseExact($seat, $version);
+            Notification::make()->title('Place released')->success()->send();
+        } catch (Throwable) {
+            Notification::make()->title('Not released')->body('This place changed. Review the current list.')->danger()->send();
         }
-        (new AdmissionSeats)->release($row->identity, 'staff');
-        Notification::make()->title('Place released')->success()->send();
     }
 
     public function resolvePayment(int $seat, string $action): void
@@ -183,6 +205,43 @@ class PaywarrShopAccess extends Page
             Notification::make()->title('Payment updated')->success()->send();
         } catch (Throwable $e) {
             Notification::make()->title('Not changed')->body($e instanceof \DomainException ? $e->getMessage() : 'Refresh and try again.')->danger()->send();
+        }
+    }
+
+    public function selectTab(string $tab): void
+    {
+        abort_unless(isset(self::TABS[$tab]) && (!in_array($tab, ['settings', 'texts'], true) || AdmissionSettings::canConfigure()), 403);
+        // Unsaved drafts stay in this component's state; only the visible panel changes.
+        $this->tab = $tab;
+    }
+
+    public function updated(string $property): void
+    {
+        if (in_array($property, ['seatSearch', 'seatPool', 'seatState'], true)) {
+            $this->seatPage = 1;
+        }
+        if ($property === 'recordState') {
+            $this->cursors = [];
+        }
+    }
+
+    public function seatPageTo(int $page): void
+    {
+        $this->seatPage = max(1, $page);
+    }
+
+    /** Opens the customer behind a place: the record of its identity, never a token. */
+    public function inspectSeat(int $seat): void
+    {
+        abort_unless(self::canAccess(), 403);
+        $row = DB::table('paywarr_admission_seats')->where('id', $seat)->first();
+        $this->seatId = $row === null ? null : (int) $row->id;
+        $this->selected = $this->selectedVersion = null;
+        $email = $row === null ? null : DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', $row->identity)->value('value');
+        $email = is_string($email) ? (json_decode($email, true)['email'] ?? null) : null;
+        if (is_string($email)) {
+            // A payment not yet granted has no record; the place alone is shown then.
+            $this->inspectAddress($email);
         }
     }
 
@@ -280,7 +339,9 @@ class PaywarrShopAccess extends Page
 
     private function pageOfRecords(): array
     {
-        return AdmissionActions::review()->recent($this->cursors === [] ? null : end($this->cursors));
+        $state = in_array($this->recordState, ['pending', 'invited', 'approved', 'declined', 'revoked'], true) ? $this->recordState : null;
+
+        return AdmissionActions::review()->recent($this->cursors === [] ? null : end($this->cursors), 25, $state);
     }
 
     public function inviteAddress(): void
@@ -386,35 +447,64 @@ class PaywarrShopAccess extends Page
         abort_unless(self::canAccess() && $user instanceof User, 403);
         $canUpdate = $user->hasPermission('admin.users.update');
         $record = $this->selected === null ? null : AdmissionActions::review()->inspect($this->selected);
+        $configure = AdmissionSettings::canConfigure();
 
         return [
-            'modes' => AdmissionSettings::MODES,
-            'configure' => AdmissionSettings::canConfigure(),
+            'tabs' => array_filter(self::TABS, fn ($key) => $configure || !in_array($key, ['settings', 'texts'], true), ARRAY_FILTER_USE_KEY),
+            'modes' => AdmissionSettings::MODES, 'configure' => $configure,
             'issue' => $canUpdate && $user->hasPermission('admin.users.create'),
-            'update' => $canUpdate, 'records' => $this->pageOfRecords(), 'detail' => $record,
-            'pending' => AdmissionActions::review()->pendingCount(), 'copyGroups' => AdmissionCopy::GROUPS,
+            'update' => $canUpdate, 'records' => $this->tab === 'applications' ? $this->pageOfRecords() : ['items' => [], 'next_cursor' => null],
+            'detail' => $record, 'pending' => AdmissionActions::review()->pendingCount(), 'copyGroups' => AdmissionCopy::GROUPS,
         ] + $this->capacityData();
     }
 
+    /** The summary and the places, read from the same seat state the storefront gate uses. */
     private function capacityData(): array
     {
+        $empty = ['seatDetail' => null, 'seatDetailEmail' => null, 'pools' => null, 'seatList' => collect(), 'seatTotal' => 0, 'seatEmails' => collect(), 'seatStatus' => null, 'liveSeat' => null,
+            'salesModes' => AdmissionPayments::MODES, 'salesMode' => 'off', 'currencies' => [], 'gateways' => [], 'taxNote' => ''];
         try {
             $seats = new AdmissionSeats;
+            $salesMode = AdmissionPayments::read()['mode'];
             $pools = [];
             foreach ($seats->pools() as $name => $pool) {
-                $pools[$name] = $pool + $seats->occupancy($name) + ['available' => $seats->available($name)];
+                $free = $seats->available($name);
+                $pools[$name] = $pool + $seats->occupancy($name) + ['available' => $free,
+                    'status' => $name === 'premium' && $salesMode === 'off' ? 'off' : ($free === null ? 'unlimited' : ($free > 0 ? 'open' : 'full'))];
             }
-            $list = \Illuminate\Support\Facades\DB::table('paywarr_admission_seats')->orderByRaw("state = 'review' desc")->orderByDesc('id')->limit(40)->get();
+            $query = DB::table('paywarr_admission_seats');
+            if (in_array($this->seatPool, AdmissionSeats::POOLS, true)) {
+                $query->where('pool', $this->seatPool);
+            }
+            match ($this->seatState) {
+                'current' => $query->whereIn('state', ['active', 'reserved', 'review']),
+                'attention' => $query->where(fn ($q) => $q->where('state', 'review')->orWhere(fn ($q) => $q->whereNotNull('invoice_id')->where('state', 'reserved'))),
+                'active', 'reserved', 'review', 'released' => $query->where('state', $this->seatState),
+                default => null,
+            };
+            $search = trim($this->seatSearch);
+            if ($search !== '') {
+                $ids = User::query()->where('email', 'like', '%' . str_replace(['%', '_'], ['\\%', '\\_'], $search) . '%')->limit(200)->pluck('id');
+                $identity = filter_var($search, FILTER_VALIDATE_EMAIL) ? AdmissionStore::key(AdmissionWorkflow::email($search)) : null;
+                $query->where(fn ($q) => $q->whereIn('user_id', $ids)->when($identity, fn ($q) => $q->orWhere('identity', $identity)));
+            }
+            $total = (clone $query)->count();
+            $this->seatPage = min($this->seatPage, max(1, (int) ceil($total / self::SEAT_PAGE)));
+            $list = $query->orderByRaw("state = 'review' desc")->orderByDesc('id')->offset(($this->seatPage - 1) * self::SEAT_PAGE)->limit(self::SEAT_PAGE)->get();
             $emails = User::query()->whereIn('id', $list->pluck('user_id')->filter())->pluck('email', 'id');
+            $tax = config('settings.tax_enabled', false) ? 'Paymenter tax is on (' . config('settings.tax_type', 'inclusive') . '): the fee is treated like a product price.' : 'Paymenter tax is off: the fee is the total.';
 
-            return ['pools' => $pools, 'seatList' => $list, 'seatEmails' => $emails, 'seatStatus' => $this->selected === null ? null : $seats->status(AdmissionStore::key($this->selected)),
+            $seatDetail = $this->seatId === null ? null : DB::table('paywarr_admission_seats')->where('id', $this->seatId)->first();
+
+            return ['seatDetail' => $seatDetail, 'seatDetailEmail' => $seatDetail?->user_id ? User::query()->whereKey($seatDetail->user_id)->value('email') : null,
+                'pools' => $pools, 'seatList' => $list, 'seatTotal' => $total, 'seatEmails' => $emails,
+                'seatStatus' => $this->selected === null ? null : $seats->status(AdmissionStore::key($this->selected)),
                 'liveSeat' => $this->selected === null ? null : $seats->live(AdmissionStore::key($this->selected)),
-                'salesModes' => AdmissionPayments::MODES, 'taxModes' => AdmissionPayments::TAX,
-                'currencies' => \Illuminate\Support\Facades\DB::table('currencies')->pluck('code')->all(),
-                'gateways' => \App\Models\Gateway::query()->pluck('name', 'id')->all()];
+                'salesModes' => AdmissionPayments::MODES, 'salesMode' => $salesMode,
+                'currencies' => DB::table('currencies')->pluck('code')->all(),
+                'gateways' => \App\Models\Gateway::query()->pluck('name', 'id')->all(), 'taxNote' => $tax];
         } catch (Throwable) {
-            return ['pools' => null, 'seatList' => collect(), 'seatEmails' => collect(), 'seatStatus' => null, 'liveSeat' => null,
-                'salesModes' => AdmissionPayments::MODES, 'taxModes' => AdmissionPayments::TAX, 'currencies' => [], 'gateways' => []];
+            return $empty;
         }
     }
 }

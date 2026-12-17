@@ -33,6 +33,12 @@ async function themeTokenChanges(locator, token, value, css, property = 'backgro
   assert.equal(colors.after, colors.expected, token + ' must control ' + property);
   assert.notEqual(colors.before, colors.after, token + ' must update the view');
 }
+const openTab = async (page, key) => {
+  await page.locator(`[data-tab=${key}]`).click();
+  await page.locator(`[data-panel=${key}]`).waitFor();
+  assert.equal(await page.locator(`[data-tab=${key}]`).getAttribute('aria-selected'), 'true');
+};
+const fits = async (page) => assert.ok(await page.locator('[data-admission-admin]').evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'no horizontal overflow');
 const snap = async (page, name) => {
   if (shot) await page.screenshot({path: shot + '/' + name + '.png', fullPage: true});
 };
@@ -83,16 +89,21 @@ async function fillRegistration(page, email) {
     await admin.goto(base + '/admin/paywarr-shop-access', {waitUntil:'networkidle'});
     await admin.locator('[data-admission-admin]').waitFor();
     const settings = admin.locator('.pw-access-admin');
+    await settings.locator('[data-access-summary]').waitFor();
+    assert.equal(await admin.locator('[role=tab]').count(), 4, 'one page, four tabs');
     await themeTokenChanges(settings.locator('section').first(), '--studio-panel', 'rgb(27, 38, 49)', 'var(--studio-panel)');
+    await openTab(admin, 'settings');
     await themeTokenChanges(button(admin, 'Save shop access'), '--studio-accent', 'rgb(38, 110, 178)', 'var(--studio-accent)');
     await settings.getByLabel('Access mode').selectOption('application');
     await settings.getByLabel('Accept applications').check();
     await settings.getByLabel('Questions, one per line').fill('Why join?');
     await settings.getByLabel('Type application to confirm').fill('application');
     await button(admin, 'Save shop access').click();
-    await settings.getByText('Live · Application only').waitFor();
+    await settings.locator('[data-summary-mode=application]').waitFor();
     console.log('  ok    confirmed mode change in Filament');
     const pendingBefore = Number(await settings.locator('[data-pending-count]').getAttribute('data-pending-count'));
+    await openTab(admin, 'texts');
+    assert.equal(await admin.locator('[data-panel=texts] details').count(), 0, 'text groups are always open');
     const copy = settings.locator('[data-portal-copy]');
     await copy.getByLabel('Application page heading').fill('Welcome to our community');
     await button(admin, 'Save portal texts').click();
@@ -126,6 +137,7 @@ async function fillRegistration(page, email) {
     console.log('  ok    mobile application submitted using native Livewire');
     await admin.reload({waitUntil:'networkidle'});
     await settings.locator(`[data-pending-count="${pendingBefore + 1}"]`).waitFor();
+    await openTab(admin, 'applications');
     await settings.locator('.pa-record').filter({hasText:'apply@example.com'}).click();
     await settings.getByText('To join the club.').waitFor();
     await snap(admin,'review-desktop');
@@ -138,12 +150,15 @@ async function fillRegistration(page, email) {
     await settings.getByText('To join the club.').waitFor({state:'detached'});
     await button(admin,'Issue new code').waitFor();
     console.log('  ok    decline, reopen and erase answers after approval');
+    await openTab(admin, 'settings');
     await settings.getByLabel('Accept applications').uncheck();
     await button(admin,'Save shop access').click();
     await admin.getByText('Shop access saved').first().waitFor();
     await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
     await guest.getByText('Applications are currently closed.', {exact:false}).waitFor();
     assert.equal(await guest.locator('#shop-application').count(),0);
+    await openTab(admin, 'applications');
+    await settings.locator('[data-panel=applications]').getByLabel('Status').selectOption('all');
     await settings.getByLabel('Recipient email').fill('direct@example.com');
     await button(admin,'Send invitation').click();
     await settings.locator('.pa-record').filter({hasText:'direct@example.com'}).waitFor();
@@ -180,6 +195,8 @@ async function fillRegistration(page, email) {
     assert.equal(new URL(customer.url()).pathname,'/cart');
     console.log('  ok    verified customer redeems invitation with applications closed');
     await admin.reload({waitUntil:'networkidle'});
+    assert.equal(new URL(admin.url()).searchParams.get('tab'), 'applications', 'the open tab survives a reload');
+    await settings.locator('[data-panel=applications]').getByLabel('Status').selectOption('all');
     await settings.locator('.pa-record').filter({hasText:'recipient@example.com'}).click();
     await button(admin,'Revoke').click();
     await settings.locator('.pa-record').filter({hasText:'recipient@example.com'}).locator('[data-state=revoked]').waitFor();
@@ -195,7 +212,7 @@ async function fillRegistration(page, email) {
     // Paid access (issue #151): browser-setup enabled one premium place with a fee.
     await admin.reload({waitUntil:'networkidle'});
     await settings.locator('[data-pool-count=premium][data-available="1"]').waitFor();
-    await copy.locator('summary', {hasText:'Paid access'}).click();
+    await openTab(admin, 'texts');
     await copy.getByLabel('Buy access link on the portal').fill('Become a member');
     await button(admin, 'Save portal texts').click();
     await admin.getByText('Portal texts saved').first().waitFor();
@@ -228,9 +245,10 @@ async function fillRegistration(page, email) {
     await guest.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     await guest.locator('[data-buy-unavailable]').waitFor();
     await admin.reload({waitUntil:'networkidle'});
-    await settings.locator('[data-pool-count=premium][data-reserved="1"][data-available="0"]').waitFor();
+    await settings.locator('[data-pool-count=premium][data-reserved="1"][data-available="0"][data-status=full]').waitFor();
+    await openTab(admin, 'members');
     await settings.locator('[data-seat=reserved][data-pool=premium]').waitFor();
-    await snap(admin,'capacity-desktop');
+    await openTab(admin, 'settings');
     await settings.locator('[data-paid-access]').getByLabel('Premium places').fill('2');
     await button(admin, 'Save paid access').click();
     await admin.getByText('Paid access saved').first().waitFor();
@@ -240,6 +258,48 @@ async function fillRegistration(page, email) {
     await customer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     await customer.locator('[data-buy-ineligible]').waitFor();
     console.log('  ok    an admitted customer cannot buy again');
+    // Members & places: more than one page, search, filters, paging and an exact release.
+    await openTab(admin, 'members');
+    const list = settings.locator('[data-seat-list]');
+    assert.ok(Number(await list.locator('[data-seat-total]').getAttribute('data-seat-total')) > 40);
+    assert.equal(await list.locator('.pa-seat').count(), 25);
+    await button(admin, 'Next').click();
+    await list.locator('[data-seat-page="2"]').waitFor();
+    await list.getByLabel('Search by email').fill('bulk-7@example.com');
+    await list.locator('[data-seat-total="1"]').waitFor();
+    await list.locator('.pa-seat').filter({hasText:'bulk-7@example.com'}).getByRole('button', {name:'Release', exact:true}).click();
+    await list.locator('[data-seat-total="0"]').waitFor();
+    await list.getByLabel('Status').selectOption('released');
+    await list.locator('.pa-seat[data-seat=released]').filter({hasText:'bulk-7@example.com'}).waitFor();
+    await list.getByLabel('Search by email').fill('');
+    await list.getByLabel('Status').selectOption('current');
+    await list.getByLabel('Pool').selectOption('premium');
+    await list.locator('[data-seat-total="1"]').waitFor();
+    await list.locator('.pa-seat[data-pool=premium]').filter({hasText:'buyer@example.com'}).getByRole('button').first().click();
+    await settings.locator('[data-seat-detail=reserved]').waitFor();
+    assert.doesNotMatch(await settings.locator('[data-panel=members]').innerText(), /[0-9a-f]{64}/, 'no token on the page');
+    await list.getByLabel('Pool').selectOption('all');
+    console.log('  ok    members: paging, search, filters, exact release and customer detail');
+    // An unsaved draft survives switching tabs.
+    await openTab(admin, 'texts');
+    await copy.getByLabel('Buy access link on the portal').fill('Draft kept across tabs');
+    await openTab(admin, 'members');
+    await openTab(admin, 'texts');
+    assert.equal(await copy.getByLabel('Buy access link on the portal').inputValue(), 'Draft kept across tabs');
+    console.log('  ok    tabs keep unsaved drafts');
+    // Screenshots of the summary and every tab, desktop and 390px mobile.
+    const adminMobile = await pageFor(390, 844);
+    await login(adminMobile, 'admin@example.com');
+    for (const [page, size] of [[admin, 'desktop'], [adminMobile, 'mobile']]) {
+      for (const key of ['applications', 'members', 'settings', 'texts']) {
+        await page.goto(base + '/admin/paywarr-shop-access?tab=' + key, {waitUntil:'networkidle'});
+        await page.locator(`[data-panel=${key}]`).waitFor();
+        await fits(page);
+        await snap(page, `admin-${key}-${size}`);
+      }
+    }
+    await adminMobile.close();
+    console.log('  ok    admin tabs fit on mobile and desktop (screenshots saved)');
     assert.deepEqual(errors,[]);
     console.log('ADMISSION-BROWSER-OK');
   } catch (e) {
