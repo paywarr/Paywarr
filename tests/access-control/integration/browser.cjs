@@ -1,4 +1,5 @@
 const { chromium } = require('playwright');
+const {execFileSync} = require('child_process');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -255,6 +256,41 @@ async function fillRegistration(page, email) {
     await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
     await guest.locator('[data-buy-entry]').waitFor();
     console.log('  ok    the buy entry hides when full and reappears with a free place');
+    // A new customer's whole way in: buy entry, registration, the link from Paymenter's verification
+    // mail opened in another browser (sign in first, then verified), and checkout.
+    const fresh = await pageFor(390,844);
+    await fresh.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    await fresh.locator('#buy-register-email').fill('fresh-buyer@example.com');
+    await button(fresh, 'Create account').click();
+    await fresh.waitForURL(url => url.pathname === '/register');
+    await fillRegistration(fresh, 'fresh-buyer@example.com');
+    await fresh.locator('#register').getByRole('button', {name:'Sign up', exact:true}).click();
+    await fresh.waitForURL(url => url.pathname !== '/register');
+    await fresh.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    await fresh.getByText('Verify your email address before you buy access.').waitFor();
+    const mailed = execFileSync('docker', ['exec', '-e', 'MAIL_TO=fresh-buyer@example.com', '-w', '/app', process.env.IT_CONTAINER, 'sh', '-ec',
+      '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \\"/it/mail-link.php\\";"']).toString().match(/^LINK (\S+)$/m)?.[1];
+    assert.ok(mailed && mailed.startsWith(base + '/email/verify/'), 'the verification mail holds a link: ' + mailed);
+    const phone = await pageFor(390,844);
+    await phone.goto(mailed, {waitUntil:'networkidle'});
+    assert.equal(new URL(phone.url()).pathname, '/login', 'another browser signs in first');
+    await phone.fill('input[type=email]', 'fresh-buyer@example.com');
+    await phone.fill('input[type=password]', 'Portal-pass-12345');
+    await phone.click('form button[type=submit]');
+    await phone.waitForURL(url => url.pathname !== '/login');
+    await phone.waitForLoadState('networkidle');
+    await phone.goto(mailed, {waitUntil:'networkidle'});
+    assert.notEqual(await phone.locator('[data-verify-link]').count(), 1, 'the link verifies after signing in');
+    await fresh.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    await fresh.locator('input[name=accept]').check();
+    await button(fresh, 'Continue to payment').click();
+    await fresh.waitForURL(url => /^\/invoices\/[^/]+$/.test(url.pathname));
+    await phone.goto(mailed.replace(/signature=./, 'signature=0'), {waitUntil:'networkidle'});
+    await phone.locator('[data-verify-link=invalid]').waitFor();
+    await snap(phone, 'verify-invalid-mobile');
+    await phone.close();
+    await fresh.close();
+    console.log('  ok    buy, register, verify from the mail in another browser, then checkout');
     await customer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     await customer.locator('[data-buy-ineligible]').waitFor();
     console.log('  ok    an admitted customer cannot buy again');
@@ -274,8 +310,8 @@ async function fillRegistration(page, email) {
     await list.getByLabel('Search by email').fill('');
     await list.getByLabel('Status').selectOption('current');
     await list.getByLabel('Pool').selectOption('premium');
-    await list.locator('[data-seat-total="1"]').waitFor();
-    await list.locator('.pa-seat[data-pool=premium]').filter({hasText:'buyer@example.com'}).getByRole('button').first().click();
+    await list.locator('[data-seat-total="2"]').waitFor();
+    await list.locator('.pa-seat[data-pool=premium]').filter({has:admin.getByRole('button', {name:'buyer@example.com', exact:true})}).getByRole('button').first().click();
     await settings.locator('[data-seat-detail=reserved]').waitFor();
     assert.doesNotMatch(await settings.locator('[data-panel=members]').innerText(), /[0-9a-f]{64}/, 'no token on the page');
     await list.getByLabel('Pool').selectOption('all');

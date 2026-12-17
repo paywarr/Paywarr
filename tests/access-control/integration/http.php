@@ -178,7 +178,18 @@ try {
     // The link is Paymenter's own (NotificationHelper::emailVerificationNotification).
     $setMode('"application"');
     $verifyLink = function (User $user, int $minutes = 60): string {
-        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addMinutes($minutes), ['id' => $user->getKey(), 'hash' => sha1($user->email)]);
+        if ($minutes === 60) {
+            // The link exactly as mailed: Paymenter's notification, read back from its email log.
+            try {
+                \App\Helpers\NotificationHelper::emailVerificationNotification($user);
+            } catch (Throwable) {
+                // Delivery is not under test; the log entry is written before the mail is queued.
+            }
+            preg_match('~https?://[^"\'\s<>]+/email/verify/[^"\'\s<>]+~', html_entity_decode((string) \App\Models\EmailLog::where('to', $user->email)->latest('id')->value('body')), $m);
+            $url = $m[0] ?? '';
+        } else {
+            $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addMinutes($minutes), ['id' => $user->getKey(), 'hash' => sha1($user->email)]);
+        }
         str_starts_with($url, 'https://admission.example/') || throw new RuntimeException("verification link not on APP_URL: $url");
 
         return (string) parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY);
@@ -224,6 +235,7 @@ try {
             DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', $key)->delete();
         }
         UserSession::where('user_id', $user->id)->delete();
+        \App\Models\EmailLog::where('user_id', $user->id)->delete();
         Order::where('user_id', $user->id)->delete();
         $user->forceFill(['role_id' => null])->save();
         $user->delete();

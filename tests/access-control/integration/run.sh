@@ -80,5 +80,5 @@ if [[ "${PORTAL_BROWSER:-0}" == 1 ]]; then
   read -r code registrationCode <<<"$codes"
   [[ "$code" =~ ^[0-9a-f]{64}$ && "$registrationCode" =~ ^[0-9a-f]{64}$ ]] || { echo 'Browser fixture failed' >&2; exit 1; }
   [ -z "${SHOTS:-}" ] || mkdir -p "$SHOTS"
-  TEST_CODE="$code" TEST_REGISTRATION_CODE="$registrationCode" BASE="$base" node "$ROOT/tests/access-control/integration/browser.cjs"
+  IT_CONTAINER="$NAME" TEST_CODE="$code" TEST_REGISTRATION_CODE="$registrationCode" BASE="$base" node "$ROOT/tests/access-control/integration/browser.cjs"
 fi
