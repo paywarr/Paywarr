@@ -215,9 +215,12 @@ async function fillRegistration(page, email) {
     const nativeCheckout = async (page, slug) => {
       await page.waitForURL(url => url.pathname === `/products/media-access/${slug}`);
       await button(page, 'Add to cart').click();
-      await page.waitForURL(url => url.pathname === `/products/media-access/${slug}/checkout`);
-      await button(page, 'Checkout').click();
-      await page.waitForURL(url => url.pathname === '/cart');
+      // Paymenter skips its configure step when the product has nothing to choose and adds it to the cart.
+      await page.waitForURL(url => url.pathname === '/cart' || url.pathname === `/products/media-access/${slug}/checkout`);
+      if (new URL(page.url()).pathname !== '/cart') {
+        await button(page, 'Checkout').click();
+        await page.waitForURL(url => url.pathname === '/cart');
+      }
       await button(page, 'Checkout').click();
       await page.waitForURL(url => /^\/invoices\/[^/]+$/.test(url.pathname)).catch(async e => {
         // Paymenter reports a refused checkout as a notification on the cart page.
