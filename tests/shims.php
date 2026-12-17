@@ -255,8 +255,36 @@ namespace App\Models {
         }
     }
 
+    class Order
+    {
+        /** Model "creating" listeners (AccessControl\AdmissionGuard). */
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+    }
+
+    class ServiceUpgrade
+    {
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+    }
+
     class Service
     {
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+
         public static function where($column, $operator, $value = null): ServiceQuery
         {
             return (new ServiceQuery)->where(...func_get_args());

@@ -70,7 +70,7 @@ final class StorefrontAccess
 
     private static function verified(User $user): bool
     {
-        return method_exists($user, 'hasVerifiedEmail') ? (bool) $user->hasVerifiedEmail() : $user->email_verified_at !== null;
+        return $user->hasVerifiedEmail();
     }
 
     /** What the customer is told: generic, so it does not reveal another account's state. */
