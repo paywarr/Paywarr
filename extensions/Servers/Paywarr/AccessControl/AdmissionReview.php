@@ -21,6 +21,13 @@ final class AdmissionReview
         return $this->store->recent($beforeId, $limit);
     }
 
+    public function pendingCount(): int
+    {
+        self::actor();
+
+        return $this->store->pendingCount();
+    }
+
     /** Read access is separate from permission to approve or revoke. */
     public function inspect(string $email): ?array
     {

@@ -10,6 +10,7 @@ use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionCopy;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow;
@@ -33,6 +34,10 @@ class PaywarrShopAccess extends Page
     public int $days = 7;
     public string $lookup = '';
     public string $account = '';
+    public array $copy = [];
+
+    #[Locked]
+    public int $copyRevision = 0;
 
     #[Locked]
     public int $revision = 0;
@@ -52,10 +57,62 @@ class PaywarrShopAccess extends Page
         return !session()->has('impersonating') && (bool) Auth::user()?->hasPermission('admin.users.viewAny');
     }
 
+    public static function getNavigationBadge(): ?string
+    {
+        if (!self::canAccess()) {
+            return null;
+        }
+        try {
+            $count = AdmissionActions::review()->pendingCount();
+
+            return $count > 0 ? (string) $count : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
+
+    public static function getNavigationBadgeTooltip(): ?string
+    {
+        return 'Pending access applications';
+    }
+
     public function mount(): void
     {
         abort_unless(self::canAccess(), 403);
         $this->loadSettings();
+        if (AdmissionSettings::canConfigure()) {
+            $this->loadCopy();
+        }
+    }
+
+    private function loadCopy(): void
+    {
+        $current = AdmissionCopy::read();
+        $this->copy = $current['texts'];
+        $this->copyRevision = $current['version'];
+    }
+
+    public function defaultCopy(): void
+    {
+        abort_unless(AdmissionSettings::canConfigure(), 403);
+        $this->copy = AdmissionCopy::defaults();
+    }
+
+    public function saveCopy(): void
+    {
+        abort_unless(AdmissionSettings::canConfigure(), 403);
+        try {
+            AdmissionCopy::save($this->copy, $this->copyRevision);
+            $this->loadCopy();
+            Notification::make()->title('Portal texts saved')->success()->send();
+        } catch (Throwable) {
+            $this->addError('copy', 'Could not save. Check the labels and refresh if another administrator changed the texts.');
+        }
     }
 
     private function loadSettings(): void
@@ -237,6 +294,7 @@ class PaywarrShopAccess extends Page
             'configure' => AdmissionSettings::canConfigure(),
             'issue' => $canUpdate && $user->hasPermission('admin.users.create'),
             'update' => $canUpdate, 'records' => $this->pageOfRecords(), 'detail' => $record,
+            'pending' => AdmissionActions::review()->pendingCount(), 'copyGroups' => AdmissionCopy::GROUPS,
         ];
     }
 }

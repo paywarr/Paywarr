@@ -91,6 +91,13 @@ async function fillRegistration(page, email) {
     await button(admin, 'Save shop access').click();
     await settings.getByText('Live · Application only').waitFor();
     console.log('  ok    confirmed mode change in Filament');
+    const pendingBefore = Number(await settings.locator('[data-pending-count]').getAttribute('data-pending-count'));
+    const copy = settings.locator('[data-portal-copy]');
+    await copy.getByLabel('Application page heading').fill('Welcome to our community');
+    await button(admin, 'Save portal texts').click();
+    await admin.getByText('Portal texts saved').first().waitFor();
+    await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await guest.locator('[data-shop-access]').getByRole('heading', {name:'Welcome to our community', exact:true}).waitFor();
     const staleResponse = stale.waitForResponse(r => new URL(r.url()).pathname === '/paymenter/update' && r.request().method() === 'POST');
     await stale.locator('#register').getByRole('button', {name:'Sign up', exact:true}).click();
     assert.equal((await staleResponse).status(),403);
@@ -117,12 +124,14 @@ async function fillRegistration(page, email) {
     await guest.getByText('If eligible,', {exact:false}).waitFor();
     console.log('  ok    mobile application submitted using native Livewire');
     await admin.reload({waitUntil:'networkidle'});
+    await settings.locator(`[data-pending-count="${pendingBefore + 1}"]`).waitFor();
     await settings.locator('.pa-record').filter({hasText:'apply@example.com'}).click();
     await settings.getByText('To join the club.').waitFor();
     await snap(admin,'review-desktop');
     await button(admin,'Decline').click();
     await button(admin,'Reopen for review').click();
     await button(admin,'Approve and invite').click();
+    await settings.locator(`[data-pending-count="${pendingBefore}"]`).waitFor();
     await button(admin,'Issue new code').waitFor();
     await button(admin,'Delete answers').click();
     await settings.getByText('To join the club.').waitFor({state:'detached'});

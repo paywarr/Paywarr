@@ -36,7 +36,7 @@ final class ShopApplication extends Component
     {
         $key = 'shop-apply:' . hash('sha256', (string) request()->ip());
         if (RateLimiter::tooManyAttempts($key, 5)) {
-            $this->addError('form', 'Please wait a few minutes before applying again.');
+            $this->addError('form', AdmissionCopy::texts()['application_throttled']);
 
             return;
         }
@@ -55,11 +55,11 @@ final class ShopApplication extends Component
         } catch (ValidationException $e) {
             throw $e;
         } catch (Throwable) {
-            $this->addError('form', 'We could not submit this application. Refresh the page and check the form.');
+            $this->addError('form', AdmissionCopy::texts()['application_error']);
 
             return;
         }
-        session()->flash('shop_access_notice', 'If eligible, your application will be reviewed. Check your email for an invitation.');
+        session()->flash('shop_access_notice', AdmissionCopy::texts()['application_sent']);
         $this->redirectRoute('extensions.wizarr.shop-access');
     }
 
@@ -70,6 +70,7 @@ final class ShopApplication extends Component
         return view('wizarr::client.shop-application', [
             'available' => $form['mode'] === 'application' && $form['open'] && $form['version'] === $this->revision,
             'questions' => $form['questions'],
+            'copy' => AdmissionCopy::texts(),
         ]);
     }
 }

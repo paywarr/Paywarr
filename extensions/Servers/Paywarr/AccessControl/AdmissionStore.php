@@ -92,6 +92,19 @@ final class AdmissionStore
         return $row === null ? null : self::decode((string) $row->value, $email);
     }
 
+    /** Count only pending applications, not invitations or other review states. */
+    public function pendingCount(): int
+    {
+        $query = DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)
+            ->where('name', 'Shop admission');
+        // Both supported engines validate the protected JSON before extracting state.
+        $state = DB::connection()->getDriverName() === 'sqlite'
+            ? "json_extract(value, '$.state')"
+            : "json_unquote(json_extract(value, '$.state'))";
+
+        return $query->whereRaw("case when json_valid(value) then $state else null end = ?", ['pending'])->count();
+    }
+
     /**
      * Bounded, newest-created-first administration list. Only identity and
      * decision metadata leave storage; use authorized inspect for answers.
