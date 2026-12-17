@@ -83,6 +83,9 @@ namespace {
         $same(true, StorefrontAccess::staff($seller, ['admin.services.update']), "$mode: staff by permission");
         $same(false, StorefrontAccess::staff($seller, ['admin.orders.create']), "$mode: not staff for another permission");
         $same(false, StorefrontAccess::staff($support), "$mode: support role is not staff");
+        $same($entry, $access->purchaseRefusal($seller, null, true, ['admin.orders.create']), "$mode: service-only staff needs admission to place an order");
+        $same($entry, $access->purchaseRefusal($seller, $customer, true, ['admin.orders.create']), "$mode: an approved recipient does not bypass the actor's admission");
+        $same(null, $access->purchaseRefusal($seller, null, true, ['admin.services.update']), "$mode: the exact selling permission still grants an exception");
         $store->locked = [];
         $access->purchaseRefusal($customer, null);
         $same([true], $store->locked, "$mode: the purchase reads the admission locked");

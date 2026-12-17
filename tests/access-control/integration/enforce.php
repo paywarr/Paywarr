@@ -174,9 +174,13 @@ try {
         Auth::setUser($users['seller']);
         enforced(purchase($order($users['revoked'])) === null, "$name: admin.orders.create may create an order for any customer");
         enforced(purchase($service($users['revoked'])) !== null, "$name: admin.orders.create alone may not create a service for a revoked customer");
+        enforced(purchase($service($users['seller'])) !== null, "$name: order-only staff cannot bypass admission to create its own service");
+        enforced(purchase($service($users['approved'])) !== null, "$name: order-only staff cannot bypass admission with an approved service owner");
         Auth::setUser($users['provisioner']);
         enforced(purchase($service($users['revoked'])) === null, "$name: admin.services.update may give a service to any customer (Paywarr's admin pages)");
         enforced(purchase($order($users['revoked'])) !== null, "$name: admin.services.update alone may not create an order for a revoked customer");
+        enforced(purchase($order($users['provisioner'])) !== null, "$name: service-only staff cannot bypass admission to place its own order");
+        enforced(purchase($order($users['approved'])) !== null, "$name: service-only staff cannot bypass admission with an approved order owner");
         Auth::setUser($users['support']);
         enforced(purchase($order($users['support'])) !== null, "$name: a support role without admission cannot buy for itself");
         enforced(purchase($order($users['revoked'])) !== null, "$name: a support role cannot buy for a revoked customer");

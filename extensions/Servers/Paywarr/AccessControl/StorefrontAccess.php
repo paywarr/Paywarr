@@ -25,8 +25,10 @@ final class StorefrontAccess
      * Whether the user may be served the restricted shop pages: 'allow' or
      * ShopAdmission's refusal. $lock reads the account binding FOR UPDATE
      * (only meaningful inside the purchase transaction).
+     *
+     * @param list<string> $staffPermissions
      */
-    public function decide(?User $user, bool $lock = false): string
+    public function decide(?User $user, bool $lock = false, array $staffPermissions = self::STAFF_PERMISSIONS): string
     {
         $mode = $this->store->mode();
         if ($mode === 'public') {
@@ -35,7 +37,7 @@ final class StorefrontAccess
         if ($user === null) {
             return ShopAdmission::decision($mode, false, false, false, null);
         }
-        if (self::staff($user)) {
+        if (self::staff($user, $staffPermissions)) {
             return ShopAdmission::decision($mode, true, true, true, null);
         }
         try {
@@ -51,15 +53,17 @@ final class StorefrontAccess
      * At the purchase boundary (inside the order/service transaction): null
      * when the purchase may go ahead, else the refusal. The acting customer
      * and, when someone else owns what is created, that owner both need
-     * admission (AdmissionGuard decides which staff and system work skip this).
+     * admission (AdmissionGuard supplies the permissions for the actual operation).
+     *
+     * @param list<string> $staffPermissions
      */
-    public function purchaseRefusal(?User $actor, ?User $owner, bool $lock = true): ?string
+    public function purchaseRefusal(?User $actor, ?User $owner, bool $lock = true, array $staffPermissions = self::STAFF_PERMISSIONS): ?string
     {
         foreach ([$actor, $owner] as $user) {
             if ($user === null) {
                 continue;
             }
-            $decision = $this->decide($user, $lock);
+            $decision = $this->decide($user, $lock, $staffPermissions);
             if ($decision !== 'allow') {
                 return $decision;
             }

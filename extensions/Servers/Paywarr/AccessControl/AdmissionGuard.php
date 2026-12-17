@@ -98,7 +98,7 @@ final class AdmissionGuard
         }
         $access = new StorefrontAccess($store);
 
-        return $access->purchaseRefusal($actor, $owner, $lock);
+        return $access->purchaseRefusal($actor, $owner, $lock, $permissions);
     }
 
     /** Paymenter's admin API (AdminApi middleware) with a key holding one of $permissions. */
