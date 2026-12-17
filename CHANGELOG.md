@@ -4,11 +4,11 @@ The official public version series starts at 1.0.0. Earlier internal development
 
 ## Unreleased
 
-No changes beyond the first beta candidate are recorded here yet.
+No changes beyond the first stable candidate are recorded here yet.
 
-## 1.0.0-beta.1 (planned prerelease)
+## 1.0.0
 
-**Testing only.** First planned public Paywarr 1.0 beta. Use a separate test installation, database, appdata and test accounts. No stable/latest promotion is implied.
+First official public stable release, pending successful release workflow and registry verification. The owner has approved direct stable publication without a public beta. Experimental payment functionality remains opt-in and is not approved for production funds.
 
 ### Highlights
 
@@ -23,11 +23,11 @@ No changes beyond the first beta candidate are recorded here yet.
 
 ### Installation and limitations
 
-- AMD64 Docker candidate; Paymenter 1.5.9 baseline. Do not interpret newer upstream smoke tests as stable approval.
-- Beta image (when published): `ghcr.io/paywarr/paywarr:beta` and immutable version tag `ghcr.io/paywarr/paywarr:1.0.0-beta.1`.
+- AMD64 Docker release; Paymenter 1.5.9 baseline. Do not interpret newer upstream smoke tests as stable approval.
+- Stable image (once publication is verified): `ghcr.io/paywarr/paywarr:1.0.0`, `:stable` and `:latest`. Existing legacy users must follow the manual registry migration and backup instructions.
 - Live media provider and payment sandbox checks and real host backup/recovery are required release gates. External refunds/disputes, ambiguous Plex migrations and provider-specific Silo quotas/limits have documented constraints.
 - Real Monero Stagenet receipt/settlement acceptance is required separately; fixture and CI results do not prove live settlement. Do not enable mainnet or use real funds to test.
 - Back up the database, APP_KEY, uploads and previous image. Restore matching pre-upgrade data before downgrading. Existing calendar plans and opened doors must be preserved.
 - Report issues on GitHub with redacted logs. Use only content you may legally share and follow provider terms.
 
-See [README](README.md), [release readiness](docs/release-readiness.md) and [version reset and recovery](docs/public-version-reset.md). This planned version becomes a published prerelease only after explicit approval and successful exact-commit build/pull verification.
+See [README](README.md), [release readiness](docs/release-readiness.md) and [version reset and recovery](docs/public-version-reset.md). Publication requires successful exact-commit build/pull verification.
