@@ -14,4 +14,5 @@ $user = User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Customer', 'e
     'password' => bcrypt('Portal-pass-12345'), 'email_verified_at' => now()]);
 // This disposable code stays in the test process and out of screenshots and logs.
 $invite = AdmissionActions::review()->issue($user->email, null, 2);
-echo $invite['token'], "\n";
+$registration = AdmissionActions::review()->issue('new-registration@example.com', null, 2);
+echo $invite['token'], ' ', $registration['token'], "\n";

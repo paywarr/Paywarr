@@ -26,14 +26,22 @@
         @endif
         @if(!$user)
             <p>{{ $apply ? 'Apply below or sign in to check your application.' : ($mode === 'invite' ? 'You need an invitation to shop here.' : 'Applications are currently closed.') }}
-                Already invited? Sign in with the email address that received your code.</p>
+                Already have an account? Sign in with the email address that received your code.</p>
             <div class="pw-entry-links">
                 <a class="pw-entry-primary" href="{{ route('login') }}">Sign in</a>
-                @unless(config('settings.registration_disabled'))
-                    <a href="{{ route('register') }}">Create an account</a>
-                @endunless
                 <a href="{{ route('password.request') }}">Reset password</a>
             </div>
+            @unless(config('settings.registration_disabled'))
+                <form method="post" action="{{ route('extensions.wizarr.shop-access.register') }}" class="pw-entry-form">
+                    @csrf
+                    <h2>Register with an invitation</h2>
+                    <label for="entry-register-email">Invited email address</label>
+                    <input id="entry-register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+                    <label for="entry-register-code">Invitation code</label>
+                    <input id="entry-register-code" name="invitation" type="password" autocomplete="one-time-code" maxlength="64" required>
+                    <button class="pw-entry-primary" type="submit">Continue to registration</button>
+                </form>
+            @endunless
         @else
             <p>{{ $user->email }}</p>
             @if(!$verified)

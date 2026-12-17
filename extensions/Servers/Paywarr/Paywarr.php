@@ -1236,6 +1236,7 @@ class Wizarr extends Server
         app('router')->pushMiddlewareToGroup('web', ShopGate::class);
         // Lets a theme hide the product list on the front page (see "For theme authors" in the README).
         app()->bind('wizarr.shopLocked', fn () => ShopGate::locked());
+        app()->bind('wizarr.guestLocked', fn () => ShopGate::guestLocked());
         // And every purchase again inside its transaction, whatever the page or theme.
         AccessControl\AdmissionGuard::register();
 

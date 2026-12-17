@@ -50,6 +50,17 @@ final class ShopPortal
             ->header('Referrer-Policy', 'no-referrer');
     }
 
+    public function register(Request $request)
+    {
+        $email = $request->input('email');
+        $token = $request->input('invitation');
+        if (is_string($email) && is_string($token) && AdmissionRegistration::start($email, trim($token))) {
+            return redirect()->route('register');
+        }
+
+        return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionRegistration::MESSAGE);
+    }
+
     public function redeem(Request $request)
     {
         $token = $request->input('invitation');

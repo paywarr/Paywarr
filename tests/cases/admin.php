@@ -33,6 +33,7 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
     $routes = array_map(fn ($r) => $r->method . ' ' . $r->uri . ' ' . $r->name, $canonical);
     $expected = [
         'GET shop-access extensions.wizarr.shop-access',
+        'POST shop-access/register extensions.wizarr.shop-access.register',
         'POST shop-access/redeem extensions.wizarr.shop-access.redeem',
         'GET paywarr/invitations/{code} extensions.wizarr.public-invite',
         'POST paywarr/invitations/{code} extensions.wizarr.public-invite.submit',
@@ -155,6 +156,7 @@ test('boot: the shop gate is always on the web group; the Discord part only when
     same(['web' => [$gate]], $app->make('router')->middlewareGroups, 'the gate is there for the private storefront (Public changes nothing)');
     ok(!$gate::$discord, 'Discord membership is off by default');
     ok($app->bound('wizarr.shopLocked'), 'theme can ask whether the shop is locked');
+    ok(\App\Models\User::$creating !== [], 'registration is checked at user creation');
     ok(\App\Models\Order::$creating !== [] && \App\Models\Service::$creating !== [] && \App\Models\ServiceUpgrade::$creating !== [], 'purchases are checked in their transaction');
     ok(isset(\App\Models\Category::$scopes['paywarr-admission']), 'the shop listing is filtered for customers who may not buy');
 

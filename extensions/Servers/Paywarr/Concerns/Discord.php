@@ -27,6 +27,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionRegistration;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
@@ -639,13 +641,20 @@ trait Discord
 
         if ($action === 'create') {
             [$first, $last] = $this->namesFromDiscord((string) ($raw['global_name'] ?? '') ?: (string) $account->getNickname());
-            $user = User::create([
-                'first_name' => $first,
-                'last_name' => $last,
-                'email' => $email,
-                // Never typed by anyone; "Forgot password" sets a real one if wanted.
-                'password' => Hash::make(Str::random(48)),
-            ]);
+            if (!AdmissionRegistration::allows($email)) {
+                return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionRegistration::MESSAGE);
+            }
+            try {
+                $user = User::create([
+                    'first_name' => $first,
+                    'last_name' => $last,
+                    'email' => $email,
+                    // Never typed by anyone; "Forgot password" sets a real one if wanted.
+                    'password' => Hash::make(Str::random(48)),
+                ]);
+            } catch (ValidationException) {
+                return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionRegistration::MESSAGE);
+            }
             // Discord has verified the address; asking again would only add a step.
             $user->forceFill(['email_verified_at' => now()])->save();
             $user->properties()->updateOrCreate(['key' => self::PROP_DISCORD_ID], ['name' => 'Discord ID', 'value' => $discordId]);

@@ -149,6 +149,13 @@ namespace App\Models {
             return self::$all[(int) $id] ?? null;
         }
 
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            self::$creating[] = $listener;
+        }
+
         /** @var callable[] User::deleting() listeners, as Eloquent keeps them */
         public static array $deleting = [];
 

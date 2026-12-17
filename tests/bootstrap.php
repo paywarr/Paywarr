@@ -19,7 +19,7 @@ require __DIR__ . '/StubClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SiloClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/DiscordException.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/DiscordClient.php';
-foreach (['ShopAdmission', 'AdmissionWorkflow', 'AdmissionStore', 'StorefrontAccess', 'AdmissionGuard'] as $accessControl) {
+foreach (['ShopAdmission', 'AdmissionWorkflow', 'AdmissionStore', 'StorefrontAccess', 'AdmissionRegistration', 'AdmissionGuard'] as $accessControl) {
     require __DIR__ . '/../extensions/Servers/Paywarr/AccessControl/' . $accessControl . '.php';
 }
 require __DIR__ . '/../extensions/Servers/Paywarr/ShopGate.php';

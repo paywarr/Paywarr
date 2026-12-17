@@ -5,6 +5,7 @@ namespace Paymenter\Extensions\Servers\Wizarr;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionRegistration;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
 
@@ -17,9 +18,9 @@ use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
  * admitted accounts and staff get the shop pages; in Public nothing changes.
  * Then, when "Only Discord members can see the shop" is on, Discord
  * membership, exactly as before. Home takes unapproved customers to the
- * private landing. Every other page - login, account,
- * invoices, services, tickets, the Discord page itself, admin - is left
- * alone, so existing obligations stay reachable. Pages are only the first
+ * private landing. Unauthenticated visitors may reach only the admission,
+ * authentication and explicit integration routes. Signed-in customers retain
+ * their account, invoices, services, tickets and other existing obligations. Pages are only the first
  * line: purchases are checked again inside their transaction (AdmissionGuard).
  */
 class ShopGate
@@ -36,8 +37,44 @@ class ShopGate
     public const ADMISSION_ROUTES = [...self::GATED_ROUTES, 'extensions.wizarr.catalog', 'extensions.wizarr.public-invite', 'extensions.wizarr.public-invite.submit',
         'extensions.wizarr.pass', 'legacy.extensions.wizarr.pass'];
 
+    /** Explicit guest exceptions; not a prefix match or a customer-editable URL. */
+    private const GUEST_ROUTES = [
+        'extensions.wizarr.shop-access', 'extensions.wizarr.shop-access.register',
+        'login', '2fa', 'password.request', 'password.reset', 'oauth.redirect', 'oauth.handle',
+        'extensions.wizarr.discord.login', 'extensions.wizarr.discord.callback',
+        'legacy.extensions.wizarr.discord.login', 'legacy.extensions.wizarr.discord.callback',
+        // Static PWA resources and signed email preferences, not storefront pages.
+        'extensions.wizarr.sw', 'extensions.wizarr.app-manifest', 'extensions.wizarr.app-icon',
+        'legacy.extensions.wizarr.app-manifest', 'legacy.extensions.wizarr.app-icon',
+        'extensions.wizarr.mail.off', 'extensions.wizarr.mail.off.web', 'legacy.extensions.wizarr.mail.off', 'legacy.extensions.wizarr.mail.off.web',
+        'extensions.wizarr.news.off', 'legacy.extensions.wizarr.news.off',
+        // Verified / signed machine callbacks keep their existing authentication.
+        'extensions.gateways.stripe.webhook', 'extensions.gateways.paypal.webhook',
+        'extensions.gateways.paypal_ipn.notify', 'extensions.gateways.mollie.webhook',
+        'extensions.paywarr-crypto.notify', 'extensions.wizarr.discord.interactions', 'legacy.extensions.wizarr.discord.interactions',
+        'extensions.wizarr.mail.off.now', 'legacy.extensions.wizarr.mail.off.now',
+    ];
+
+    private const GUEST_COMPONENTS = ['auth.login', 'auth.tfa', 'auth.password.request', 'auth.password.reset', 'components.locale-switch', 'paywarr-shop-application'];
+
     public function handle(Request $request, Closure $next)
     {
+        if (self::guestLocked()) {
+            if ($request->routeIs('register')) {
+                if (!AdmissionRegistration::allows()) {
+                    return redirect()->route('extensions.wizarr.shop-access');
+                }
+                return $next($request)->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow');
+            } elseif ($request->routeIs('paymenter.livewire.update', 'livewire.update')) {
+                // Livewire verifies the signed snapshot itself. Restrict its guest component
+                // names as well so pre-lock storefront snapshots cannot run arbitrary actions.
+                if (!self::guestComponentsAllowed($request)) {
+                    abort(403);
+                }
+            } elseif (!$request->routeIs(...self::GUEST_ROUTES)) {
+                return redirect()->route('extensions.wizarr.shop-access');
+            }
+        }
         // The private landing replaces the home product list for all themes.
         if ($request->routeIs('home') && (new StorefrontAccess(new AdmissionStore))->decide(Auth::user()) !== 'allow') {
             return redirect()->route('extensions.wizarr.shop-access');
@@ -60,6 +97,33 @@ class ShopGate
             'join' => $this->toDiscordPage(Wizarr::t('The subscriptions are for members of our Discord only. Join the server, then check again.')),
             default => $this->toDiscordPage(Wizarr::t("We can't check your Discord membership right now. Please try again shortly.")),
         };
+    }
+
+    private static function guestComponentsAllowed(Request $request): bool
+    {
+        $components = $request->input('components');
+        if (!is_array($components) || $components === []) {
+            return false;
+        }
+        foreach ($components as $component) {
+            $snapshot = is_array($component) ? ($component['snapshot'] ?? null) : null;
+            $data = is_string($snapshot) ? json_decode($snapshot, true) : null;
+            $name = $data['memo']['name'] ?? null;
+            if ($name === 'auth.register' && AdmissionRegistration::allows()) {
+                continue;
+            }
+            if (!in_array($name, self::GUEST_COMPONENTS, true)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** The theme uses this same decision to remove ordinary guest navigation. */
+    public static function guestLocked(): bool
+    {
+        return !Auth::check() && (new AdmissionStore)->mode() !== 'public';
     }
 
     /** Whether a theme should hide the product list (the binding "wizarr.shopLocked"). */

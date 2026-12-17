@@ -52,6 +52,13 @@ async function login(page, email, fromPortal = false) {
   const decline = page.locator('#paywarr-ask button[data-on="0"]');
   if (await decline.isVisible()) await decline.click();
 }
+async function fillRegistration(page, email) {
+  await page.locator('#register input[name=first_name]').fill('New');
+  await page.locator('#register input[name=last_name]').fill('Customer');
+  await page.locator('#register input[name=email]').fill(email);
+  await page.locator('#register input[name=password]').fill('Portal-pass-12345');
+  await page.locator('#register input[name=password_confirm]').fill('Portal-pass-12345');
+}
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
@@ -65,7 +72,12 @@ async function login(page, email, fromPortal = false) {
   const admin = await pageFor(1440,1080);
   const guest = await pageFor(390,844);
   const customer = await pageFor(390,844);
+  const stale = await pageFor(390,844);
+  const registrant = await pageFor(390,844);
   try {
+    await stale.goto(base + '/register', {waitUntil:'networkidle'});
+    await stale.locator('#register').waitFor();
+    await fillRegistration(stale, 'stale-registration@example.com');
     await login(admin, 'admin@example.com');
     await admin.goto(base + '/admin/paywarr-shop-access', {waitUntil:'networkidle'});
     await admin.locator('[data-admission-admin]').waitFor();
@@ -79,6 +91,19 @@ async function login(page, email, fromPortal = false) {
     await button(admin, 'Save shop access').click();
     await settings.getByText('Live · Application only').waitFor();
     console.log('  ok    confirmed mode change in Filament');
+    const staleResponse = stale.waitForResponse(r => new URL(r.url()).pathname === '/paymenter/update' && r.request().method() === 'POST');
+    await stale.locator('#register button[type=submit]').click();
+    assert.equal((await staleResponse).status(),403);
+    await stale.close();
+    await guest.goto(base + '/register', {waitUntil:'networkidle'});
+    assert.equal(new URL(guest.url()).pathname, '/shop-access');
+    assert.equal(await guest.locator('a[href$="/register"]').count(), 0);
+    await guest.locator('[data-private-navigation]').waitFor();
+    for (const url of ['/status','/coming-soon','/catalog','/cart','/paywarr/guide/plex']) {
+      await guest.goto(base + url, {waitUntil:'networkidle'});
+      assert.equal(new URL(guest.url()).pathname, '/shop-access', url);
+    }
+    console.log('  ok    direct URLs and stale registration are blocked');
     await guest.goto(base + '/', {waitUntil:'networkidle'});
     assert.equal(new URL(guest.url()).pathname, '/shop-access');
     await themeTokenChanges(button(guest, 'Send application'), '--color-primary', '218 80% 47%', 'hsl(var(--color-primary))');
@@ -113,6 +138,26 @@ async function login(page, email, fromPortal = false) {
     await button(admin,'Send invitation').click();
     await settings.locator('.pa-record').filter({hasText:'direct@example.com'}).waitFor();
     console.log('  ok    review, close applications and issue a direct invite');
+    await registrant.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await registrant.locator('#entry-register-email').fill('wrong-registration@example.com');
+    await registrant.locator('#entry-register-code').fill(process.env.TEST_REGISTRATION_CODE);
+    await button(registrant,'Continue to registration').click();
+    await registrant.getByRole('alert').filter({hasText:'Registration requires a valid shop invitation.'}).waitFor();
+    await registrant.locator('#entry-register-email').fill('new-registration@example.com');
+    await registrant.locator('#entry-register-code').fill(process.env.TEST_REGISTRATION_CODE);
+    await button(registrant,'Continue to registration').click();
+    await registrant.waitForURL(url => url.pathname === '/register');
+    await fillRegistration(registrant, 'wrong-registration@example.com');
+    await registrant.locator('#register button[type=submit]').click();
+    await registrant.getByText('Registration requires a valid shop invitation.', {exact:true}).waitFor();
+    await fillRegistration(registrant, 'new-registration@example.com');
+    await registrant.locator('#register button[type=submit]').click();
+    await registrant.waitForURL(url => url.pathname !== '/register');
+    await registrant.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await registrant.getByText('new-registration@example.com', {exact:true}).last().waitFor();
+    await registrant.goto(base + '/cart', {waitUntil:'networkidle'});
+    assert.notEqual(new URL(registrant.url()).pathname, '/cart');
+    console.log('  ok    invitation unlocks registration for only its own address, not purchases');
     await login(customer,'recipient@example.com',true);
     assert.equal(new URL(customer.url()).pathname,'/shop-access');
     await customer.locator('[data-admission-status=invited]').waitFor();

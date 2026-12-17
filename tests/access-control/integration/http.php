@@ -133,6 +133,7 @@ try {
     $setMode(null);
     served(str_contains($get('', '/')->body(), $category->name), 'Public: the home page lists the shop (control for the checks below)');
     served($get('', '/cart')->status() === 200, 'Public: a guest gets the cart');
+    served($get('', '/register')->status() === 200, 'Public: native registration is unchanged');
     $probe = $get($jars['revoked'], '/paywarr/friend-pass');
     served($passes($probe), 'Public: the friend pass page is not gated');
 
@@ -142,13 +143,20 @@ try {
         served($refused($get('', '/'), '/shop-access'), "$name: home takes a guest to the private landing");
         $landing = $get('', '/shop-access');
         served($landing->status() === 200 && str_contains($landing->body(), 'data-shop-access') && !str_contains($landing->body(), $category->name), "$name: private landing has no products");
+        foreach (['/register', '/status', '/coming-soon', '/paywarr/guide/plex', '/wizarr/guide/plex', '/paywarr/poster/0123456789abcdef'] as $path) {
+            served($refused($get('', $path), '/shop-access'), "$name: direct $path is locked");
+        }
+        foreach (['/login', '/password/request'] as $path) {
+            served($get('', $path)->status() === 200, "$name: $path stays reachable");
+        }
         served($refused($get($jars['revoked'], '/'), '/shop-access'), "$name: a revoked customer goes to the private landing");
         served(str_contains($get($jars['approved'], '/')->body(), $category->name), "$name: an approved customer's home page lists the shop");
         served(str_contains($get($jars['staff'], '/')->body(), $category->name), "$name: staff who sell see the shop");
 
         foreach (['/products/admission-' . $tag => 'category', '/cart' => 'cart', '/catalog' => 'catalog', '/paywarr/invitations/ABCDEFGH' . strtoupper($tag) => 'shared invitation',
             '/paywarr/friend-pass' => 'friend pass', '/wizarr/friend-pass' => 'friend pass (old address)'] as $path => $page) {
-            served($refused($get('', $path), '/login'), "$name: $page - a guest is sent to sign in");
+            $guestResponse = $note($get('', $path));
+            served($guestResponse->status() === 302 && in_array($to($guestResponse), ['/login', '/shop-access'], true), "$name: $page - guest cannot access it");
             served($refused($get($jars['revoked'], $path), '/dashboard'), "$name: $page - a revoked customer is refused");
             served($refused($get($jars['none'], $path), '/dashboard'), "$name: $page - an account without admission is refused");
             served($passes($get($jars['approved'], $path)), "$name: $page - an approved customer gets through");
