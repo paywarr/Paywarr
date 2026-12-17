@@ -32,12 +32,14 @@ final class AdmissionSeats
 
     public function __construct(private readonly ?string $connection = null) {}
 
-    private function db(): Connection
+    /** @return Connection */
+    private function db()
     {
         return DB::connection($this->connection);
     }
 
-    private function seats(): Builder
+    /** @return Builder */
+    private function seats()
     {
         return $this->db()->table('paywarr_admission_seats');
     }

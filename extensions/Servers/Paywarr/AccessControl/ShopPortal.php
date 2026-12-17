@@ -70,7 +70,7 @@ final class ShopPortal
         $user = Auth::user();
         try {
             if (($attempt = AdmissionPayments::openAttempt($user)) !== null) {
-                return redirect()->route('invoices.show', $attempt->invoice_id);
+                return redirect()->route('invoices.show', \App\Models\Invoice::findOrFail($attempt->invoice_id));
             }
             $settings = AdmissionPayments::read();
             $open = AdmissionPayments::open();

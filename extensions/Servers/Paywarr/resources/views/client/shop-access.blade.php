@@ -65,7 +65,7 @@
             @endif
             @if($attempt)
                 @if($copy['buy_pending'] !== '')<p class="pw-entry-copy">{{ $copy['buy_pending'] }}</p>@endif
-                <div class="pw-entry-links"><a class="pw-entry-primary" data-buy-resume href="{{ route('invoices.show', $attempt->invoice_id) }}">{{ $copy['buy_resume'] }}</a></div>
+                <div class="pw-entry-links"><a class="pw-entry-primary" data-buy-resume href="{{ route('invoices.show', \App\Models\Invoice::find($attempt->invoice_id) ?? $attempt->invoice_id) }}">{{ $copy['buy_resume'] }}</a></div>
             @endif
             <div class="pw-entry-links"><a href="{{ route('dashboard') }}">{{ $copy['account_link'] }}</a><a href="{{ route('tickets') }}">{{ $copy['support_link'] }}</a></div>
         @endif
