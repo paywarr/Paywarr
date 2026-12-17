@@ -22,7 +22,7 @@ final class AdmissionStore
      * Read the protected mode without a cache or fallback to ordinary settings.
      * Only a successful read of an absent row means public (existing installs).
      * Invalid, ambiguous or unreadable configuration fails closed.
-     * No activation/write path is provided until storefront enforcement exists.
+     * AdmissionSettings writes this row with a permission and version check.
      */
     public function mode(): string
     {
