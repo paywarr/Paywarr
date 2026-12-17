@@ -17,6 +17,7 @@ function checkAdmission(bool $condition, string $what): void
 }
 
 $email = 'admission-' . bin2hex(random_bytes(6)) . '@example.com';
+$emails = [$email];
 $store = new Store;
 $row = fn () => DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', Store::key($email));
 $at = time();
@@ -42,6 +43,47 @@ try {
     $revoked = Flow::revoke($approved, 9, $at + 2);
     checkAdmission($store->replace($approved, $revoked), 'persist revocation');
     checkAdmission($store->find($email) === $revoked, 'revocation survives new read');
+
+    // Revocation is bound to the account (user ID), not to an email address:
+    // the revoked user changes their verified email and redeems a new invitation.
+    $moved = 'moved-' . bin2hex(random_bytes(6)) . '@example.com';
+    $emails[] = $moved;
+    $fresh = Flow::invite('application', null, $moved, 9, $token, $at, $at + 3600);
+    checkAdmission($store->create($fresh), 'direct invitation for the new address');
+    $bypass = false;
+    try {
+        $bypass = $store->replace($fresh, Flow::redeem($fresh, $moved, 12, true, $token, $at + 3));
+    } catch (DomainException) {
+    }
+    checkAdmission(!$bypass, 'a revoked account cannot redeem another invitation after an email change');
+    checkAdmission($store->forUser(12, $moved) === 'revoked' && $store->forUser(12, $email) === 'revoked', 'revocation follows the user ID across emails');
+
+    // An approved account that changes its email needs a new review (no silent transfer, no fresh application path).
+    $third = 'third-' . bin2hex(random_bytes(6)) . '@example.com';
+    $emails[] = $third;
+    $invite3 = Flow::invite('invite', null, $third, 9, $token, $at, $at + 3600);
+    checkAdmission($store->create($invite3), 'direct invitation in Invite Only');
+    $approved3 = Flow::redeem($invite3, $third, 21, true, $token, $at + 4);
+    checkAdmission($store->replace($invite3, $approved3), 'redeem the direct invitation');
+    checkAdmission($store->forUser(21, $third) === 'approved', 'approved account');
+    checkAdmission($store->forUser(21, 'changed-' . $third) === 'pending', 'changed email needs review');
+    checkAdmission($store->forUser(22, $third) === 'none', 'another account with the same email gets nothing');
+
+    // One account, two invitations for two addresses: only the first redemption binds the account.
+    $fourth = 'fourth-' . bin2hex(random_bytes(6)) . '@example.com';
+    $emails[] = $fourth;
+    $invite4 = Flow::invite('application', null, $fourth, 9, $token, $at, $at + 3600);
+    checkAdmission($store->create($invite4), 'second invitation');
+    $second4 = false;
+    try {
+        $second4 = $store->replace($invite4, Flow::redeem($invite4, $fourth, 21, true, $token, $at + 5));
+    } catch (DomainException) {
+    }
+    checkAdmission(!$second4 && $store->find($fourth)['state'] === 'invited', 'an approved account cannot bind a second identity without review');
+
+    // Revoking the approved record revokes the account, whatever its email.
+    checkAdmission($store->replace($approved3, Flow::revoke($approved3, 9, $at + 6)), 'revoke the account');
+    checkAdmission($store->forUser(21, $third) === 'revoked' && $store->forUser(21, $fourth) === 'revoked', 'revoked account');
     $row()->update(['value' => '{broken']);
     $failed = false;
     try {
@@ -52,5 +94,7 @@ try {
     checkAdmission($failed, 'corrupt row cannot become missing approval');
 } finally {
     $row()->delete();
+    DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)
+        ->where(fn ($q) => $q->whereIn('key', array_map([Store::class, 'key'], $emails))->orWhereIn('key', ['shop_admission:user:12', 'shop_admission:user:21']))->delete();
 }
 echo "ADMISSION-STORAGE-INTEGRATION-OK\n";
