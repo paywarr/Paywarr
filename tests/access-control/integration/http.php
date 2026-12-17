@@ -173,6 +173,39 @@ try {
 
     require __DIR__ . '/portal.php';
 
+    // Email verification behind a TLS-terminating reverse proxy (Cloudflare Tunnel, nginx): APP_URL is
+    // https, the request reaches the app as plain http from the proxy, and Trusted Proxies is empty.
+    // The link is Paymenter's own (NotificationHelper::emailVerificationNotification).
+    $setMode('"application"');
+    $verifyLink = function (User $user, int $minutes = 60): string {
+        $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addMinutes($minutes), ['id' => $user->getKey(), 'hash' => sha1($user->email)]);
+        str_starts_with($url, 'https://admission.example/') || throw new RuntimeException("verification link not on APP_URL: $url");
+
+        return (string) parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY);
+    };
+    $proxied = fn (string $cookie, string $path) => $note(Http::withHeaders(array_filter(['Cookie' => $cookie, 'Host' => 'admission.example',
+        'X-Forwarded-Proto' => 'https', 'X-Forwarded-For' => '203.0.113.9']))->withoutRedirecting()->get($base . $path));
+    $users['buyer'] = $person('buyer');
+    $users['buyer']->forceFill(['email_verified_at' => null])->save();
+    $jars['buyer'] = $browser($users['buyer']);
+    $link = $verifyLink($users['buyer']);
+    $guest = $proxied('', $link);
+    served($guest->status() === 302 && $to($guest) === '/login', 'verification link in another browser: sign in first (not the shop landing)');
+    $other = $proxied($jars['none'], $link);
+    served($other->status() === 403 && str_contains($other->body(), 'data-verify-link="account"') && !$users['buyer']->fresh()->hasVerifiedEmail(),
+        'verification link opened while signed in as another account: explained, nothing verified');
+    $bad = $proxied($jars['buyer'], preg_replace('/signature=[0-9a-f]{4}/', 'signature=0000', $link));
+    served($bad->status() === 403 && str_contains($bad->body(), 'data-verify-link="invalid"') && !$users['buyer']->fresh()->hasVerifiedEmail(),
+        'a changed verification link is refused with a page to request a new one');
+    $old = $proxied($jars['buyer'], $verifyLink($users['buyer'], -5));
+    served($old->status() === 403 && str_contains($old->body(), 'data-verify-link="expired"') && !$users['buyer']->fresh()->hasVerifiedEmail(),
+        'an expired verification link says so and offers a new one');
+    $ok = $proxied($jars['buyer'], $link);
+    served($ok->status() === 302 && $users['buyer']->fresh()->hasVerifiedEmail(),
+        'the mailed verification link works behind an https proxy without Trusted Proxies (private shop, not yet admitted)');
+    served($proxied($jars['buyer'], $link)->status() === 302, 'opening the link again after verification is harmless');
+    $setMode(null);
+
     // Paymenter's admin API: a key with orders.create may still create an order for a revoked customer; a web request may not.
     $plain = bin2hex(random_bytes(24));
     $key = ApiKey::forceCreate(['name' => "HTTP $tag", 'permissions' => ['admin.orders.create'], 'token' => hash('sha256', $plain), 'type' => 'admin', 'user_id' => $users['staff']->id, 'enabled' => true]);
