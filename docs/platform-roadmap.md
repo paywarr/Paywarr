@@ -17,6 +17,23 @@ A self-hosted commerce and service-management platform for lawful digital servic
 - Keep all new behavior opt-in until migration and rollback gates pass. No automatic changes to production customers, payment credentials, or live Monero settings.
 - Respect provider terms and content rights. No claims of compliance or commercial permission from software support alone.
 
+## Mandatory reuse-first gate
+
+Owner decision 2026-12-17: do not recreate functionality already available in Paywarr or Paymenter.
+
+Before each implementation slice, inspect the actual Paywarr source and the pinned supported Paymenter source (currently 1.5.9), including models, extension hooks, events, jobs, permissions, admin pages, migrations and existing tests where relevant. Do not rely solely on product documentation or a newer upstream version. Record the reviewed revision and file/method references in the PR.
+
+Classify each proposed capability as **reuse unchanged**, **extend existing**, or **new — demonstrated gap**. Prefer the first two. A new component needs evidence of the missing capability, explanation of why existing extension points are insufficient, and regression tests. If the supported upstream implementation cannot be inspected, mark the relevant design decision unverified and defer duplicating that behavior.
+
+- Service Engine: retain native Paymenter service lifecycle, billing events and jobs and existing Paywarr grant ownership/retry paths. Add only proven missing coordination or recovery safeguards; review existing persistence and job facilities before introducing a journal. The isolated operation-policy prototype is not a second subscription engine.
+- Action Center: extend existing Checks, Status, failed jobs, notifications and monitoring sources. No parallel health checks, notification store or duplicate admin menu unless a documented gap warrants it.
+- Automation: inventory Paymenter scheduling, event hooks, queues and existing Paywarr mail, reminders, campaigns and Seasons rules first; reuse their execution paths rather than creating duplicate jobs.
+- Customer experience: improve and consolidate native customer pages, invoices, credits and support, and existing Paywarr features; do not build a parallel ledger, wallet, helpdesk or account system.
+- Plugins: extend existing Paymenter extension mechanisms and existing Paywarr plugins/themes where possible; no independent plugin loader or marketplace until a gap analysis justifies it.
+- API and Clubarr remain paused.
+
+Remove or revise proposed roadmap components if the audit shows they are redundant. No production behavior changes on the strength of a proposed design alone.
+
 ## Delivery phases
 
 | Phase | Deliverable | Exit gate |
