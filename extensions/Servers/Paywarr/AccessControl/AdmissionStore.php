@@ -16,6 +16,35 @@ use Illuminate\Support\Facades\DB;
  */
 final class AdmissionStore
 {
+    public const MODE_KEY = 'shop_admission:mode';
+
+    /**
+     * Read the protected mode without a cache or fallback to ordinary settings.
+     * Only a successful read of an absent row means public (existing installs).
+     * Invalid, ambiguous or unreadable configuration fails closed.
+     * No activation/write path is provided until storefront enforcement exists.
+     */
+    public function mode(): string
+    {
+        try {
+            $row = DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)
+                ->where('key', self::MODE_KEY)->first(['value']);
+            if ($row === null) {
+                return 'public';
+            }
+
+            return match ($row->value) {
+                '"public"' => 'public',
+                '"application"' => 'application',
+                '"invite"' => 'invite',
+                default => 'unavailable',
+            };
+        } catch (\Throwable) {
+            return 'unavailable';
+        }
+    }
+
+
     public static function key(string $email): string
     {
         return 'shop_admission:' . hash('sha256', AdmissionWorkflow::email($email));
