@@ -24,6 +24,13 @@ namespace Paymenter\Extensions\Servers\Wizarr\AccessControl {
     {
         public array $rows = [];
         public bool $conflict = false;
+        public string $currentMode = 'application';
+        public function mode(): string { return $this->currentMode; }
+        public function recent(?int $beforeId, int $limit): array
+        {
+            $items = array_map(fn ($row) => array_intersect_key($row, array_flip(['email', 'state', 'version'])), array_values($this->rows));
+            return ['items' => array_slice($items, 0, $limit), 'next_cursor' => null];
+        }
         public function find(string $email): ?array { return $this->rows[AdmissionWorkflow::email($email)] ?? null; }
         public function create(array $record): bool
         {
@@ -50,6 +57,13 @@ namespace {
     require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/AdmissionWorkflow.php';
     require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/AdmissionReview.php';
 
+    final class ReviewSessionFixture
+    {
+        public static bool $impersonating = false;
+        public function has(string $key): bool { return $key === 'impersonating' && self::$impersonating; }
+    }
+    function session(): ReviewSessionFixture { return new ReviewSessionFixture; }
+
     function denied(callable $fn): void
     {
         try { $fn(); } catch (\DomainException) { return; }
@@ -68,37 +82,52 @@ namespace {
     $update = 'admin.users.update';
     foreach ([null, new User(1, []), new User(2, [$view]), new User(3, [$create, $update])] as $actor) {
         Auth::$actor = $actor;
-        denied(fn () => $review->issue('application', $email, null, 7));
+        denied(fn () => $review->issue($email, null, 7));
     }
     checkReview($store->rows === [], 'unauthorized issuance must not write');
     Auth::$actor = new User(9, [$view, $create, $update]);
-    $issued = $review->issue('application', $email, null, 7);
+    $store->currentMode = 'unavailable';
+    denied(fn () => $review->issue($email, null, 7));
+    checkReview($store->rows === [], 'unreadable protected mode cannot issue');
+    $store->currentMode = 'application';
+    ReviewSessionFixture::$impersonating = true;
+    denied(fn () => $review->issue($email, null, 7));
+    denied(fn () => $review->recent());
+    ReviewSessionFixture::$impersonating = false;
+    $issued = $review->issue($email, null, 7);
     checkReview(preg_match('/\A[a-f0-9]{64}\z/', $issued['token']) === 1, 'trusted random token');
     $row = $store->find($email);
     checkReview($row['actor'] === 9 && $row['token_hash'] === hash('sha256', $issued['token']), 'server actor and digest persisted');
     checkReview(!array_key_exists('token_hash', $review->inspect($email)), 'review output excludes token digest');
-    denied(fn () => $review->issue('application', $email, null, 7));
-    denied(fn () => $review->issue('application', $email, 0, 7));
-    denied(fn () => $review->issue('application', $email, 1, 31));
+    denied(fn () => $review->issue($email, null, 7));
+    denied(fn () => $review->issue($email, 0, 7));
+    denied(fn () => $review->issue($email, 1, 31));
     $store->conflict = true;
-    denied(fn () => $review->issue('application', $email, 1, 7));
+    denied(fn () => $review->issue($email, 1, 7));
     checkReview($store->find($email) === $row, 'conflict returns no new token and preserves record');
     $store->conflict = false;
-    $reissued = $review->issue('invite', $email, 1, 7);
+    $store->currentMode = 'invite';
+    $reissued = $review->issue($email, 1, 7);
     checkReview($issued['token'] !== $reissued['token'], 'replacement token is fresh');
     denied(fn () => $review->revoke($email, 1));
     $review->revoke($email, 2);
     checkReview($store->find($email)['state'] === 'revoked', 'current version revoked');
-    denied(fn () => $review->issue('application', $email, 3, 7));
+    denied(fn () => $review->issue($email, 3, 7));
     $second = 'applicant@example.com';
     $store->create(AdmissionWorkflow::apply('application', true, $second, ['Why?' => 'Join'], time()));
     Auth::$actor = new User(10, [$view]);
     checkReview($review->inspect($second)['answers'] === ['Why?' => 'Join'], 'authorized review read');
+    $page = $review->recent();
+    checkReview(count($page['items']) === 2, 'authorized list');
+    foreach ($page['items'] as $item) {
+        checkReview(!isset($item['answers']) && !isset($item['token_hash']), 'list excludes answers and token digest');
+    }
     denied(fn () => $review->decline($second, 1));
     Auth::$actor = new User(11, [$view, $update]);
     $review->decline($second, 1);
     checkReview($store->find($second)['state'] === 'declined', 'decline uses existing permission');
     Auth::$actor = null;
     denied(fn () => $review->inspect($second));
+    denied(fn () => $review->recent());
     echo "Access Control admin review checks passed.\n";
 }
