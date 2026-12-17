@@ -1,0 +1,53 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Paymenter\Extensions\Servers\Wizarr\AccessControl;
+
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
+use Throwable;
+
+final class ShopPortal
+{
+    public function show()
+    {
+        $store = new AdmissionStore;
+        $mode = $store->mode();
+        if ($mode === 'public') {
+            return redirect()->route('home');
+        }
+        $user = Auth::user();
+        $verified = $user !== null && $user->hasVerifiedEmail();
+        try {
+            $settings = AdmissionSettings::read();
+            $status = $verified ? $store->forUser((int) $user->id, $user->email) : 'none';
+            $allowed = (new StorefrontAccess($store))->decide($user) === 'allow';
+            if ($allowed) {
+                return redirect()->route('home');
+            }
+            $apply = $settings['mode'] === 'application' && $settings['open'] && $status === 'none'
+                && ($user === null || $verified) && !session()->has('impersonating');
+        } catch (Throwable) {
+            return response('Shop access is temporarily unavailable.', 503)->header('Cache-Control', 'private, no-store');
+        }
+
+        $html = view('wizarr::client.shop-access', compact('mode', 'user', 'verified', 'status', 'apply'))->render();
+
+        return response()->view('layouts.app', ['slot' => new HtmlString($html), 'title' => 'Shop access'])
+            ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')
+            ->header('Referrer-Policy', 'no-referrer');
+    }
+
+    public function redeem(Request $request)
+    {
+        $token = $request->input('invitation');
+        if (is_string($token) && (new AdmissionOnboarding(new AdmissionStore))->redeem(trim($token))) {
+            return redirect()->route('home')->with('notification', ['type' => 'success', 'message' => 'Shop access granted.']);
+        }
+
+        return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error',
+            'This code could not be used. Check the email address, expiry and latest invitation.');
+    }
+}

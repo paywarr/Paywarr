@@ -37,6 +37,10 @@ class ShopGate
 
     public function handle(Request $request, Closure $next)
     {
+        // The private landing replaces the home product list for all themes.
+        if ($request->routeIs('home') && (new StorefrontAccess(new AdmissionStore))->decide(Auth::user()) !== 'allow') {
+            return redirect()->route('extensions.wizarr.shop-access');
+        }
         if (!$request->routeIs(...self::ADMISSION_ROUTES)) {
             return $next($request);
         }

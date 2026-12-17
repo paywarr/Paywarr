@@ -131,7 +131,9 @@ try {
     foreach (['"application"' => 'Application Only', '"invite"' => 'Invite Only'] as $value => $name) {
         $setMode($value);
         // Product exposure: Paymenter's home page and shop menu, whatever the theme renders them with.
-        served(!str_contains($get('', '/')->body(), $category->name), "$name: a guest's home page lists no products");
+        served($refused($get('', '/'), '/shop-access'), "$name: home takes a guest to the private landing");
+        $landing = $get('', '/shop-access');
+        served($landing->status() === 200 && str_contains($landing->body(), 'data-shop-access') && !str_contains($landing->body(), $category->name), "$name: private landing has no products");
         served(!str_contains($get($jars['revoked'], '/')->body(), $category->name), "$name: a revoked customer's home page lists no products");
         served(str_contains($get($jars['approved'], '/')->body(), $category->name), "$name: an approved customer's home page lists the shop");
         served(str_contains($get($jars['staff'], '/')->body(), $category->name), "$name: staff who sell see the shop");
@@ -152,6 +154,8 @@ try {
             served($get($jars['revoked'], $path)->status() === 200, "$name: a revoked customer keeps $path");
         }
     }
+
+    require __DIR__ . '/portal.php';
 
     // Paymenter's admin API: a key with orders.create may still create an order for a revoked customer; a web request may not.
     $plain = bin2hex(random_bytes(24));

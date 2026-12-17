@@ -32,6 +32,8 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
     $canonical = array_values(array_filter($registered, fn ($route) => !str_starts_with($route->name, 'legacy.')));
     $routes = array_map(fn ($r) => $r->method . ' ' . $r->uri . ' ' . $r->name, $canonical);
     $expected = [
+        'GET shop-access extensions.wizarr.shop-access',
+        'POST shop-access/redeem extensions.wizarr.shop-access.redeem',
         'GET paywarr/invitations/{code} extensions.wizarr.public-invite',
         'POST paywarr/invitations/{code} extensions.wizarr.public-invite.submit',
         'GET paywarr/dashboard/more extensions.wizarr.dashboard.more',

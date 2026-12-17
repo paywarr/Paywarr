@@ -20,8 +20,9 @@ cp -r "$ROOT/extensions/Servers/Paywarr" "$WORK/Wizarr"
 mv "$WORK/Wizarr/Paywarr.php" "$WORK/Wizarr/Wizarr.php"
 chmod -R a+rX "$WORK"
 db=()
+source "$ROOT/tools/ci-pull-image.sh"
+ci_pull_image "$IMAGE"
 if [ "$DB" = mariadb ]; then
-  source "$ROOT/tools/ci-pull-image.sh"
   ci_pull_image mariadb:11.4
   docker run -d --name "$NAME-db" --network "$NAME" -e MARIADB_ROOT_PASSWORD=root-pass-it -e MARIADB_DATABASE=paymenter \
     -e MARIADB_USER=paymenter -e MARIADB_PASSWORD=paymenter-pass-it mariadb:11.4 >/dev/null
@@ -56,3 +57,4 @@ grep -qx 'ADMISSION-ENFORCEMENT-INTEGRATION-OK' <<<"$out"
 out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/http.php\";"' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'ADMISSION-HTTP-INTEGRATION-OK' <<<"$out"
+grep -qx 'ADMISSION-PORTAL-INTEGRATION-OK' <<<"$out"

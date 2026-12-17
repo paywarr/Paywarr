@@ -1126,6 +1126,9 @@ class Wizarr extends Server
         Security\Security::register();
         require __DIR__ . '/routes.php';
         View::addNamespace('wizarr', __DIR__ . '/resources/views');
+        if (class_exists(\Livewire\Livewire::class)) {
+            \Livewire\Livewire::component('paywarr-shop-application', AccessControl\ShopApplication::class);
+        }
         // Once: the shop-wide settings from the server(s) to Paywarr → Settings.
         self::migrateSettings();
 

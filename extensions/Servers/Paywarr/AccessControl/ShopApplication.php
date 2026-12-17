@@ -1,0 +1,75 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Paymenter\Extensions\Servers\Wizarr\AccessControl;
+
+use App\Traits\Captchable;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Validation\ValidationException;
+use Livewire\Attributes\Locked;
+use Livewire\Component;
+use Throwable;
+
+/** Uses the same CAPTCHA component and validation as Paymenter registration. */
+final class ShopApplication extends Component
+{
+    use Captchable;
+
+    #[Locked]
+    public int $revision;
+
+    public string $email = '';
+
+    public array $answers = [];
+
+    public function mount(): void
+    {
+        $form = AdmissionSettings::read();
+        $this->revision = $form['version'];
+        $this->answers = array_fill(0, count($form['questions']), '');
+        $this->email = (string) Auth::user()?->email;
+    }
+
+    public function submit(): void
+    {
+        $key = 'shop-apply:' . hash('sha256', (string) request()->ip());
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            $this->addError('form', 'Please wait a few minutes before applying again.');
+
+            return;
+        }
+        RateLimiter::hit($key, 300);
+        $this->validate(['email' => 'required|string|email|max:254', 'answers' => 'array|max:5',
+            'answers.*' => 'required|string|max:1000', 'captcha' => 'nullable|string|max:8192']);
+        try {
+            $this->captcha();
+            $user = Auth::user();
+            if (session()->has('impersonating') || ($user !== null && (!$user->hasVerifiedEmail()
+                || AdmissionWorkflow::email($user->email) !== AdmissionWorkflow::email($this->email)
+                || (new AdmissionStore)->forUser((int) $user->id, $user->email) !== 'none'))) {
+                throw new \DomainException('Account unavailable.');
+            }
+            AdmissionSettings::submit($this->email, $this->answers, $this->revision);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (Throwable) {
+            $this->addError('form', 'We could not submit this application. Refresh the page and check the form.');
+
+            return;
+        }
+        session()->flash('shop_access_notice', 'If eligible, your application will be reviewed. Check your email for an invitation.');
+        $this->redirectRoute('extensions.wizarr.shop-access');
+    }
+
+    public function render()
+    {
+        $form = AdmissionSettings::read();
+
+        return view('wizarr::client.shop-application', [
+            'available' => $form['mode'] === 'application' && $form['open'] && $form['version'] === $this->revision,
+            'questions' => $form['questions'],
+        ]);
+    }
+}

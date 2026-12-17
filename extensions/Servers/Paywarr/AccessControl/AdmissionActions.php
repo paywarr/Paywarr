@@ -38,7 +38,6 @@ final class AdmissionActions
                 'approve', 'decline' => ($current['state'] ?? '') === 'pending',
                 'resend' => ($current['state'] ?? '') === 'invited',
                 'revoke' => in_array($current['state'] ?? '', ['approved', 'invited'], true),
-                default => false,
             }) {
                 throw new DomainException('Refresh and review the current decision.');
             }
@@ -74,7 +73,7 @@ final class AdmissionActions
                 throw new DomainException('Account needs manual review.');
             }
             $invite = self::review()->issue($email, null, 1);
-            $record = $store->find($email);
+            $record = (new AdmissionStore)->find($email);
             if ($record === null || !$store->replace($record, AdmissionWorkflow::redeem($record, $email, $userId, true, $invite['token'], time()))) {
                 throw new DomainException('Account changed.');
             }
