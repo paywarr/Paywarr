@@ -197,11 +197,13 @@ try {
         } else {
             $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addMinutes($minutes), ['id' => $user->getKey(), 'hash' => sha1($user->email)]);
         }
-        str_starts_with($url, rtrim((string) config('app.url'), '/') . '/') || throw new RuntimeException("verification link not on APP_URL: $url");
+        str_starts_with($url, rtrim(url('/'), '/') . '/') || throw new RuntimeException("verification link not on APP_URL: $url");
 
         return (string) parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY);
     };
-    $site = (string) config('app.url');
+    // The address links are made with (Paymenter forces APP_URL as the root).
+    $site = rtrim(url('/'), '/');
+    $appUrl = config('app.url');
     // End to end through nginx. With an https APP_URL (the MariaDB run) the request arrives as plain
     // http from the proxy, as with Cloudflare Tunnel; the browser run has an http APP_URL.
     $proxied = fn (string $cookie, string $path) => $note(Http::withHeaders(array_filter(['Cookie' => $cookie, 'Host' => (string) parse_url($site, PHP_URL_HOST),
@@ -237,7 +239,7 @@ try {
     served($arrived->hasValidSignatureWhileIgnoring(), 'the "signed" middleware check now accepts it');
     $tampered = \Illuminate\Http\Request::create(preg_replace('/signature=[0-9a-f]{4}/', 'signature=0000', str_replace('https://', 'http://', $signed)));
     served(!$tampered->hasValidSignatureWhileIgnoring(), 'a changed signature is still refused');
-    config(['app.url' => $site]);
+    config(['app.url' => $appUrl]);
     \Illuminate\Support\Facades\URL::forceRootUrl($site);
     \Illuminate\Support\Facades\URL::forceScheme(str_starts_with($site, 'https://') ? 'https' : null);
 
