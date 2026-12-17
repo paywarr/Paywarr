@@ -13,12 +13,11 @@ use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow;
-use Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
 use Throwable;
 
 class PaywarrShopAccess extends Page
 {
-    use InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-lock-line';
     protected static ?string $navigationLabel = 'Shop access';
@@ -72,7 +71,7 @@ class PaywarrShopAccess extends Page
     public function saveAccess(): void
     {
         abort_unless(AdmissionSettings::canConfigure(), 403);
-        $this->validate(['mode' => 'required|in:public,application,invite', 'questions' => 'string|max:4005']);
+        $this->validate(['mode' => ['required', 'in:public,application,invite'], 'questions' => ['string', 'max:4005']]);
         if ($this->mode !== $this->activeMode && $this->confirmation !== $this->mode) {
             $this->addError('confirmation', 'Type the selected mode exactly to confirm the change.');
 
@@ -134,7 +133,7 @@ class PaywarrShopAccess extends Page
     public function inviteAddress(): void
     {
         abort_unless(self::canAccess(), 403);
-        $this->validate(['address' => 'required|email|max:254', 'days' => 'required|integer|min:1|max:30']);
+        $this->validate(['address' => ['required', 'email', 'max:254'], 'days' => ['required', 'integer', 'min:1', 'max:30']]);
         $this->completeDecision('invite', $this->address, null);
     }
 
@@ -172,7 +171,7 @@ class PaywarrShopAccess extends Page
     {
         abort_unless(AdmissionSettings::canConfigure(), 403);
         $this->preview = null;
-        $this->validate(['account' => 'required|integer|min:1']);
+        $this->validate(['account' => ['required', 'integer', 'min:1']]);
         $user = User::find((int) $this->account);
         if (!$user || !$user->hasVerifiedEmail()) {
             $this->addError('account', 'Enter the ID of an existing verified customer.');
@@ -209,14 +208,15 @@ class PaywarrShopAccess extends Page
 
     protected function getViewData(): array
     {
-        abort_unless(self::canAccess(), 403);
-        $canUpdate = (bool) Auth::user()?->hasPermission('admin.users.update');
+        $user = Auth::user();
+        abort_unless(self::canAccess() && $user instanceof User, 403);
+        $canUpdate = $user->hasPermission('admin.users.update');
         $record = $this->selected === null ? null : AdmissionActions::review()->inspect($this->selected);
 
         return [
             'modes' => AdmissionSettings::MODES,
             'configure' => AdmissionSettings::canConfigure(),
-            'issue' => $canUpdate && (bool) Auth::user()?->hasPermission('admin.users.create'),
+            'issue' => $canUpdate && $user->hasPermission('admin.users.create'),
             'update' => $canUpdate, 'records' => $this->pageOfRecords(), 'detail' => $record,
         ];
     }

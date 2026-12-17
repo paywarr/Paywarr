@@ -36,7 +36,13 @@ elif [ "$DB" != sqlite ]; then
   echo 'Unknown database fixture' >&2
   exit 2
 fi
-docker run -d --name "$NAME" --network "$NAME" -e APP_URL=https://admission.example "${db[@]}" \
+base="https://admission.example"
+ports=()
+if [[ "${PORTAL_BROWSER:-0}" == 1 ]]; then
+  base="http://127.0.0.1:8898"
+  ports=(-p "127.0.0.1:8898:80")
+fi
+docker run -d --name "$NAME" --network "$NAME" "${ports[@]}" -e APP_URL="$base" "${db[@]}" \
   -v "$WORK/Wizarr:/app/extensions/Servers/Wizarr:ro" \
   -v "$ROOT/tests/access-control/integration:/it:ro" "$IMAGE" >/dev/null
 for _ in $(seq 1 90); do
@@ -58,3 +64,10 @@ out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su
 printf '%s\n' "$out"
 grep -qx 'ADMISSION-HTTP-INTEGRATION-OK' <<<"$out"
 grep -qx 'ADMISSION-PORTAL-INTEGRATION-OK' <<<"$out"
+if [[ "${PORTAL_BROWSER:-0}" == 1 ]]; then
+  docker exec "$NAME" paywarr-admin Admin Test admin@example.com 'Portal-pass-12345' 1 >/dev/null
+  code="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/browser-setup.php\";"' | tail -n1)"
+  [[ "$code" =~ ^[0-9a-f]{64}$ ]] || { echo 'Browser fixture failed' >&2; exit 1; }
+  [ -z "${SHOTS:-}" ] || mkdir -p "$SHOTS"
+  TEST_CODE="$code" BASE="$base" node "$ROOT/tests/access-control/integration/browser.cjs"
+fi

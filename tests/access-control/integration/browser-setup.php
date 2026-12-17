@@ -1,0 +1,17 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\Server;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
+
+Server::firstOrCreate(['extension' => 'Wizarr'], ['name' => 'Access preview', 'type' => 'server', 'enabled' => true]);
+$admin = User::where('email', 'admin@example.com')->firstOrFail();
+Auth::setUser($admin);
+$user = User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Customer', 'email' => 'recipient@example.com',
+    'password' => bcrypt('Portal-pass-12345'), 'email_verified_at' => now()]);
+// This disposable code stays in the test process and out of screenshots and logs.
+$invite = AdmissionActions::review()->issue($user->email, null, 2);
+echo $invite['token'], "\n";
