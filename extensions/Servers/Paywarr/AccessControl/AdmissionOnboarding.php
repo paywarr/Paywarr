@@ -50,7 +50,12 @@ final class AdmissionOnboarding
 
                 // Store binds the account and consumes the invitation together.
                 // Existing or revoked account bindings cannot be overridden.
-                return $this->store->replace($record, $next);
+                if (!$this->store->replace($record, $next)) {
+                    return false;
+                }
+                AdmissionSettings::audit('redeem', $email, $next['version']);
+
+                return true;
             });
         } catch (Throwable) {
             // Expected conflicts, bad tokens, corrupt state or DB failures all

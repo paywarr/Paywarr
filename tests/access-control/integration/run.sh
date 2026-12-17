@@ -10,12 +10,19 @@ cleanup() {
   if (( rc != 0 )); then docker logs --tail 50 "$NAME" >&2 2>&1 || true; fi
   docker rm -f -v "$NAME" "$NAME-db" >/dev/null 2>&1 || true
   docker network rm "$NAME" >/dev/null 2>&1 || true
+  [ -z "${WORK:-}" ] || rm -rf "$WORK"
 }
 trap cleanup EXIT
 docker network create "$NAME" >/dev/null
+# This checkout's Paywarr as the image has it: the server extension under Wizarr, its main file as Wizarr.php.
+WORK="$(mktemp -d)"
+cp -r "$ROOT/extensions/Servers/Paywarr" "$WORK/Wizarr"
+mv "$WORK/Wizarr/Paywarr.php" "$WORK/Wizarr/Wizarr.php"
+chmod -R a+rX "$WORK"
 db=()
+source "$ROOT/tools/ci-pull-image.sh"
+ci_pull_image "$IMAGE"
 if [ "$DB" = mariadb ]; then
-  source "$ROOT/tools/ci-pull-image.sh"
   ci_pull_image mariadb:11.4
   docker run -d --name "$NAME-db" --network "$NAME" -e MARIADB_ROOT_PASSWORD=root-pass-it -e MARIADB_DATABASE=paymenter \
     -e MARIADB_USER=paymenter -e MARIADB_PASSWORD=paymenter-pass-it mariadb:11.4 >/dev/null
@@ -29,8 +36,14 @@ elif [ "$DB" != sqlite ]; then
   echo 'Unknown database fixture' >&2
   exit 2
 fi
-docker run -d --name "$NAME" --network "$NAME" -e APP_URL=https://admission.example "${db[@]}" \
-  -v "$ROOT/extensions/Servers/Paywarr/AccessControl:/admission-src:ro" \
+base="https://admission.example"
+ports=()
+if [[ "${PORTAL_BROWSER:-0}" == 1 ]]; then
+  base="http://127.0.0.1:8898"
+  ports=(-p "127.0.0.1:8898:80")
+fi
+docker run -d --name "$NAME" --network "$NAME" "${ports[@]}" -e APP_URL="$base" "${db[@]}" \
+  -v "$WORK/Wizarr:/app/extensions/Servers/Wizarr:ro" \
   -v "$ROOT/tests/access-control/integration:/it:ro" "$IMAGE" >/dev/null
 for _ in $(seq 1 90); do
   docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
@@ -43,3 +56,18 @@ out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su
 printf '%s\n' "$out"
 grep -qx 'ADMISSION-STORAGE-INTEGRATION-OK' <<<"$out"
 grep -qx 'ADMISSION-ONBOARDING-INTEGRATION-OK' <<<"$out"
+out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/enforce.php\";"' 2>&1)"
+printf '%s\n' "$out"
+grep -qx 'ADMISSION-ENFORCEMENT-INTEGRATION-OK' <<<"$out"
+# Real HTTP through nginx and PHP-FPM, with a configured Wizarr server (Paywarr's routes registered).
+out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/http.php\";"' 2>&1)"
+printf '%s\n' "$out"
+grep -qx 'ADMISSION-HTTP-INTEGRATION-OK' <<<"$out"
+grep -qx 'ADMISSION-PORTAL-INTEGRATION-OK' <<<"$out"
+if [[ "${PORTAL_BROWSER:-0}" == 1 ]]; then
+  docker exec "$NAME" paywarr-admin Admin Test admin@example.com 'Portal-pass-12345' 1 >/dev/null
+  code="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/browser-setup.php\";"' | tail -n1)"
+  [[ "$code" =~ ^[0-9a-f]{64}$ ]] || { echo 'Browser fixture failed' >&2; exit 1; }
+  [ -z "${SHOTS:-}" ] || mkdir -p "$SHOTS"
+  TEST_CODE="$code" BASE="$base" node "$ROOT/tests/access-control/integration/browser.cjs"
+fi

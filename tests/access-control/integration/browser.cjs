@@ -1,0 +1,116 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const base = process.env.BASE;
+const shot = process.env.SHOTS;
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const snap = async (page, name) => {
+  if (shot) await page.screenshot({path: shot + '/' + name + '.png', fullPage: true});
+};
+async function login(page, email, fromPortal = false) {
+  if (fromPortal) {
+    await page.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await page.locator('[data-shop-access]').getByRole('link', {name:'Sign in', exact:true}).click();
+    await page.waitForURL(url => url.pathname === '/login');
+  } else {
+    await page.goto(base + '/login', {waitUntil:'networkidle'});
+  }
+  await page.fill('input[type=email]', email);
+  await page.fill('input[type=password]', 'Portal-pass-12345');
+  await page.click('form button[type=submit]');
+  await page.waitForURL(url => url.pathname !== '/login');
+  await page.waitForLoadState('networkidle');
+  const decline = page.locator('#paywarr-ask button[data-on="0"]');
+  if (await decline.isVisible()) await decline.click();
+}
+(async () => {
+  const browser = await chromium.launch();
+  const errors = [];
+  const pageFor = async (width, height) => {
+    const page = await browser.newPage({viewport:{width,height}});
+    page.setDefaultTimeout(12000);
+    page.on('response', r => { if (r.status() >= 500) errors.push(r.status() + ' ' + new URL(r.url()).pathname); });
+    page.on('dialog', d => d.accept());
+    return page;
+  };
+  const admin = await pageFor(1440,1080);
+  const guest = await pageFor(390,844);
+  const customer = await pageFor(390,844);
+  try {
+    await login(admin, 'admin@example.com');
+    await admin.goto(base + '/admin/paywarr-shop-access', {waitUntil:'networkidle'});
+    await admin.locator('[data-admission-admin]').waitFor();
+    const settings = admin.locator('.pw-access-admin');
+    await settings.locator('select').selectOption('application');
+    await settings.getByLabel('Accept applications').check();
+    await settings.getByLabel('Questions, one per line').fill('Why join?');
+    await settings.getByLabel('Type application to confirm').fill('application');
+    await button(admin, 'Save shop access').click();
+    await settings.getByText('Live · Application only').waitFor();
+    console.log('  ok    confirmed mode change in Filament');
+    await guest.goto(base + '/', {waitUntil:'networkidle'});
+    assert.equal(new URL(guest.url()).pathname, '/shop-access');
+    await guest.locator('#entry-email').fill('apply@example.com');
+    await guest.getByLabel('Why join?').fill('To join the club.');
+    assert.ok(await guest.locator('[data-shop-access]').evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+    await snap(guest,'application-mobile');
+    await button(guest,'Send application').click();
+    await guest.getByText('If eligible,', {exact:false}).waitFor();
+    console.log('  ok    mobile application submitted using native Livewire');
+    await admin.reload({waitUntil:'networkidle'});
+    await settings.locator('.pa-record').filter({hasText:'apply@example.com'}).click();
+    await settings.getByText('To join the club.').waitFor();
+    await snap(admin,'review-desktop');
+    await button(admin,'Decline').click();
+    await button(admin,'Reopen for review').click();
+    await button(admin,'Approve and invite').click();
+    await button(admin,'Issue new code').waitFor();
+    await button(admin,'Delete answers').click();
+    await settings.getByText('To join the club.').waitFor({state:'detached'});
+    await button(admin,'Issue new code').waitFor();
+    console.log('  ok    decline, reopen and erase answers after approval');
+    await settings.getByLabel('Accept applications').uncheck();
+    await button(admin,'Save shop access').click();
+    await admin.getByText('Shop access saved').first().waitFor();
+    await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await guest.getByText('Applications are currently closed.', {exact:false}).waitFor();
+    assert.equal(await guest.locator('#shop-application').count(),0);
+    await settings.getByLabel('Recipient email').fill('direct@example.com');
+    await button(admin,'Send invitation').click();
+    await settings.locator('.pa-record').filter({hasText:'direct@example.com'}).waitFor();
+    console.log('  ok    review, close applications and issue a direct invite');
+    await login(customer,'recipient@example.com',true);
+    assert.equal(new URL(customer.url()).pathname,'/shop-access');
+    await customer.locator('[data-admission-status=invited]').waitFor();
+    await snap(customer,'invitation-mobile');
+    await customer.locator('#entry-invitation').fill(process.env.TEST_CODE);
+    await button(customer,'Use invitation').click();
+    await customer.waitForURL(url => url.pathname === '/');
+    const cart = await customer.goto(base + '/cart');
+    assert.equal(cart.status(),200);
+    assert.equal(new URL(customer.url()).pathname,'/cart');
+    console.log('  ok    verified customer redeems invitation with applications closed');
+    await admin.reload({waitUntil:'networkidle'});
+    await settings.locator('.pa-record').filter({hasText:'recipient@example.com'}).click();
+    await button(admin,'Revoke').click();
+    await settings.locator('.pa-record').filter({hasText:'recipient@example.com'}).locator('[data-state=revoked]').waitFor();
+    await customer.goto(base + '/cart');
+    assert.equal(new URL(customer.url()).pathname,'/dashboard');
+    await customer.goto(base + '/shop-access');
+    await customer.locator('[data-admission-status=revoked]').waitFor();
+    await button(admin,'Restore shop access').click();
+    await settings.locator('.pa-record').filter({hasText:'recipient@example.com'}).locator('[data-state=approved]').waitFor();
+    await customer.goto(base + '/cart');
+    assert.equal(new URL(customer.url()).pathname,'/cart');
+    console.log('  ok    explicit restoration works in an existing session');
+    assert.deepEqual(errors,[]);
+    console.log('ADMISSION-BROWSER-OK');
+  } catch (e) {
+    for (const [name,page] of Object.entries({admin,guest,customer})) {
+      console.error(name, new URL(page.url()).pathname, (await page.locator('body').innerText({timeout:1500}).catch(()=>'')).slice(-700));
+    }
+    console.error(errors);
+    throw e;
+  } finally {
+    await browser.close();
+  }
+})().catch(err => {console.error(err.message.replace(/[0-9a-f]{64}/g, '[redacted]'));process.exitCode=1;});

@@ -6,8 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow as Flow;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore as Store;
 
-require_once '/admission-src/AdmissionWorkflow.php';
-require_once '/admission-src/AdmissionStore.php';
+// Loaded by Paymenter's autoloader from this checkout's Paywarr (run.sh mounts it as the Wizarr extension).
 
 function checkAdmission(bool $condition, string $what): void
 {

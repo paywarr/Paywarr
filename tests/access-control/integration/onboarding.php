@@ -9,7 +9,7 @@ use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionOnboarding;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore as Store;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow as Flow;
 
-require_once '/admission-src/AdmissionOnboarding.php';
+// Loaded by Paymenter's autoloader from this checkout's Paywarr (run.sh mounts it as the Wizarr extension).
 
 $store = new Store;
 $onboarding = new AdmissionOnboarding($store);
