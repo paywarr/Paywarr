@@ -51,3 +51,9 @@ Verified invoice paid -> validate product and ownership -> request service activ
 Work on feature branches targeting develop. Keep docs, README, changelog, migration and rollback notes synchronized with shipped changes; release notes describe publicly delivered changes, not discarded private experiments. Every behavioral change requires a failing characterization/regression test first, then implementation and full CI. Dev builds follow the existing pipeline; beta/stable require separate exact-candidate verification and explicit approval. The published v2.29.0 stable remains unchanged while this roadmap is developed. No release or live enablement is implied by approval of this plan.
 
 See [foundation inventory](platform-foundation.md), [release readiness](release-readiness.md), [development](development.md), [MoneroPay transition](moneropay-transition.md).
+
+## Working designs
+
+- [Service Engine journal ADR](service-engine-adr.md) — pure decision policy implemented; persistence and runtime integration pending.
+- [Clubarr Integration API contract](clubarr-integration-contract.md) — design draft only, review jointly before any API implementation.
+- [Automation Engine and Action Center](automation-action-center.md) — design draft only; dependent on the verified Service Engine.
