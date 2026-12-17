@@ -24,7 +24,7 @@ final class AdmissionWorkflow
         return $email;
     }
 
-    /** @param array<string, string> $answers Server-owned question snapshot. */
+    /** @param array<array-key, mixed> $answers Server-owned question snapshot; validate at runtime. */
     public static function apply(string $mode, bool $open, string $email, array $answers, int $now): array
     {
         if ($mode !== 'application' || !$open || count($answers) > 5 || $now < 1) {
