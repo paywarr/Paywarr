@@ -190,12 +190,27 @@ try {
         } else {
             $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addMinutes($minutes), ['id' => $user->getKey(), 'hash' => sha1($user->email)]);
         }
-        str_starts_with($url, 'https://admission.example/') || throw new RuntimeException("verification link not on APP_URL: $url");
+        str_starts_with($url, rtrim((string) config('app.url'), '/') . '/') || throw new RuntimeException("verification link not on APP_URL: $url");
 
         return (string) parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY);
     };
-    $proxied = fn (string $cookie, string $path) => $note(Http::withHeaders(array_filter(['Cookie' => $cookie, 'Host' => 'admission.example',
-        'X-Forwarded-Proto' => 'https', 'X-Forwarded-For' => '203.0.113.9']))->withoutRedirecting()->get($base . $path));
+    // The cause, in process: a link signed for https://APP_URL, arriving as http:// from an untrusted proxy.
+    $site = (string) config('app.url');
+    \Illuminate\Support\Facades\URL::forceRootUrl('https://admission.example');
+    $signed = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => 1, 'hash' => sha1('x')]);
+    config(['app.url' => 'https://admission.example']);
+    $arrived = \Illuminate\Http\Request::create(str_replace('https://', 'http://', $signed), 'GET', [], [], [], ['REMOTE_ADDR' => '192.168.1.235', 'HTTP_X_FORWARDED_PROTO' => 'https']);
+    served(!\Illuminate\Support\Facades\URL::hasValidSignature($arrived) && \Illuminate\Support\Facades\URL::alternateHasValidSignature($arrived),
+        "cause: Laravel's own check refuses the proxied link that Paymenter's APP_URL check accepts");
+    served($arrived->hasValidSignatureWhileIgnoring(), 'the "signed" middleware check now accepts it');
+    $tampered = \Illuminate\Http\Request::create(preg_replace('/signature=[0-9a-f]{4}/', 'signature=0000', str_replace('https://', 'http://', $signed)));
+    served(!$tampered->hasValidSignatureWhileIgnoring(), 'a changed signature is still refused');
+    config(['app.url' => $site]);
+    \Illuminate\Support\Facades\URL::forceRootUrl($site);
+    // End to end through nginx. With an https APP_URL (the MariaDB run) the request arrives as plain
+    // http from the proxy, as with Cloudflare Tunnel; the browser run has an http APP_URL.
+    $proxied = fn (string $cookie, string $path) => $note(Http::withHeaders(array_filter(['Cookie' => $cookie, 'Host' => (string) parse_url($site, PHP_URL_HOST),
+        'X-Forwarded-Proto' => (string) parse_url($site, PHP_URL_SCHEME), 'X-Forwarded-For' => '203.0.113.9']))->withoutRedirecting()->get($base . $path));
     $users['buyer'] = $person('buyer');
     $users['buyer']->forceFill(['email_verified_at' => null])->save();
     $jars['buyer'] = $browser($users['buyer']);
@@ -213,7 +228,7 @@ try {
         'an expired verification link says so and offers a new one');
     $ok = $proxied($jars['buyer'], $link);
     served($ok->status() === 302 && $users['buyer']->fresh()->hasVerifiedEmail(),
-        'the mailed verification link works behind an https proxy without Trusted Proxies (private shop, not yet admitted)');
+        'the mailed verification link verifies (' . parse_url($site, PHP_URL_SCHEME) . ' APP_URL through the proxy, no Trusted Proxies, private shop, not yet admitted)');
     served($proxied($jars['buyer'], $link)->status() === 302, 'opening the link again after verification is harmless');
     $setMode(null);
 

@@ -42,8 +42,6 @@ class ShopGate
         'extensions.wizarr.shop-access', 'extensions.wizarr.shop-access.register',
         'extensions.wizarr.shop-access.buy', 'extensions.wizarr.shop-access.buy.register',
         'login', '2fa', 'password.request', 'password.reset', 'oauth.redirect', 'oauth.handle',
-        // Paymenter's "auth" then sends a guest to log in and back to the link (opened in another browser).
-        'verification.verify',
         'extensions.wizarr.discord.login', 'extensions.wizarr.discord.callback',
         'legacy.extensions.wizarr.discord.login', 'legacy.extensions.wizarr.discord.callback',
         // Static PWA resources and signed email preferences, not storefront pages.
