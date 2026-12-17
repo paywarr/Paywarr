@@ -201,21 +201,7 @@ try {
 
         return (string) parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY);
     };
-    // The cause, in process: a link signed for https://APP_URL, arriving as http:// from an untrusted proxy.
     $site = (string) config('app.url');
-    \Illuminate\Support\Facades\URL::forceRootUrl('https://admission.example');
-    \Illuminate\Support\Facades\URL::forceScheme('https');
-    $signed = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => 1, 'hash' => sha1('x')]);
-    config(['app.url' => 'https://admission.example']);
-    $arrived = \Illuminate\Http\Request::create(str_replace('https://', 'http://', $signed), 'GET', [], [], [], ['REMOTE_ADDR' => '192.168.1.235', 'HTTP_X_FORWARDED_PROTO' => 'https']);
-    served(!\Illuminate\Support\Facades\URL::hasValidSignature($arrived) && \Illuminate\Support\Facades\URL::alternateHasValidSignature($arrived),
-        "cause: Laravel's own check refuses the proxied link that Paymenter's APP_URL check accepts");
-    served($arrived->hasValidSignatureWhileIgnoring(), 'the "signed" middleware check now accepts it');
-    $tampered = \Illuminate\Http\Request::create(preg_replace('/signature=[0-9a-f]{4}/', 'signature=0000', str_replace('https://', 'http://', $signed)));
-    served(!$tampered->hasValidSignatureWhileIgnoring(), 'a changed signature is still refused');
-    config(['app.url' => $site]);
-    \Illuminate\Support\Facades\URL::forceRootUrl($site);
-    \Illuminate\Support\Facades\URL::forceScheme(str_starts_with($site, 'https://') ? 'https' : null);
     // End to end through nginx. With an https APP_URL (the MariaDB run) the request arrives as plain
     // http from the proxy, as with Cloudflare Tunnel; the browser run has an http APP_URL.
     $proxied = fn (string $cookie, string $path) => $note(Http::withHeaders(array_filter(['Cookie' => $cookie, 'Host' => (string) parse_url($site, PHP_URL_HOST),
@@ -224,8 +210,6 @@ try {
     $users['buyer']->forceFill(['email_verified_at' => null])->save();
     $jars['buyer'] = $browser($users['buyer']);
     $link = $verifyLink($users['buyer']);
-    $probe = \Illuminate\Http\Request::create($base . $link);
-    echo '  info  link ' . preg_replace('/signature=\w+/', 'signature=…', $link) . ' app.url ' . config('app.url') . ' url() ' . url('/x') . ' in-process valid ' . var_export($probe->hasValidSignatureWhileIgnoring(), true) . "\n";
     $guest = $proxied('', $link);
     served($guest->status() === 302 && $to($guest) === '/login', 'verification link in another browser: sign in first (not the shop landing)');
     $other = $proxied($jars['none'], $link);
@@ -242,6 +226,20 @@ try {
         'the mailed verification link verifies (' . parse_url($site, PHP_URL_SCHEME) . ' APP_URL through the proxy, no Trusted Proxies, private shop, not yet admitted)');
     served($proxied($jars['buyer'], $link)->status() === 302, 'opening the link again after verification is harmless');
     $setMode(null);
+    // The cause, in process: a link signed for https://APP_URL, arriving as http:// from an untrusted proxy.
+    \Illuminate\Support\Facades\URL::forceRootUrl('https://admission.example');
+    \Illuminate\Support\Facades\URL::forceScheme('https');
+    $signed = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => 1, 'hash' => sha1('x')]);
+    config(['app.url' => 'https://admission.example']);
+    $arrived = \Illuminate\Http\Request::create(str_replace('https://', 'http://', $signed), 'GET', [], [], [], ['REMOTE_ADDR' => '192.168.1.235', 'HTTP_X_FORWARDED_PROTO' => 'https']);
+    served(!\Illuminate\Support\Facades\URL::hasValidSignature($arrived) && \Illuminate\Support\Facades\URL::alternateHasValidSignature($arrived),
+        "cause: Laravel's own check refuses the proxied link that Paymenter's APP_URL check accepts");
+    served($arrived->hasValidSignatureWhileIgnoring(), 'the "signed" middleware check now accepts it');
+    $tampered = \Illuminate\Http\Request::create(preg_replace('/signature=[0-9a-f]{4}/', 'signature=0000', str_replace('https://', 'http://', $signed)));
+    served(!$tampered->hasValidSignatureWhileIgnoring(), 'a changed signature is still refused');
+    config(['app.url' => $site]);
+    \Illuminate\Support\Facades\URL::forceRootUrl($site);
+    \Illuminate\Support\Facades\URL::forceScheme(str_starts_with($site, 'https://') ? 'https' : null);
 
     // Paymenter's admin API: a key with orders.create may still create an order for a revoked customer; a web request may not.
     $plain = bin2hex(random_bytes(24));
