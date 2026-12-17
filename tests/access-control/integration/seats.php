@@ -144,7 +144,7 @@ try {
     $grant = $live($redeemer);
     seat_ok($grant?->state === 'active' && (int) $grant->user_id === $redeemer->id && (int) $grant->expires_at > time() + 29 * 86400, 'the seat becomes an active grant with the configured validity');
     DB::table('paywarr_admission_seats')->where('id', $grant->id)->update(['expires_at' => time() - 1]);
-    seat_ok($decide($redeemer) === 'revoked', 'an expired grant is refused on the next guarded request, before any reconcile');
+    seat_ok($decide($redeemer) === 'denied', 'an expired grant is refused on the next guarded request, before any reconcile');
     seat_ok($seats->occupancy('ordinary')['active'] === DB::table('paywarr_admission_seats')->where('pool', 'ordinary')->where('state', 'active')->count() - 1, 'counts exclude an expired grant');
     (new Payments)->reconcile();
     seat_ok(DB::table('paywarr_admission_seats')->where('id', $grant->id)->value('release_reason') === 'expired', 'reconcile releases it, audited as expired');
@@ -155,7 +155,7 @@ try {
     seat_ok($decide($redeemer) === 'allow', 'staff renew an expired grant with a new seat');
     $record = $store->find($redeemer->email);
     $store->maintain($redeemer->email, $record['version'], 'release');
-    seat_ok($decide($redeemer) === 'revoked' && $live($redeemer) === null, 'staff release a place: access ends, the seat is free');
+    seat_ok($decide($redeemer) === 'denied' && $live($redeemer) === null, 'staff release a place: access ends, the seat is free');
     $pool('ordinary', null, null);
 
     // Last ordinary seat, two connections: exactly one allocation.
