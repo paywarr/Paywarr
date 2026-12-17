@@ -29,7 +29,7 @@ $user = User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Customer', 'e
 $invite = AdmissionActions::review()->issue($user->email, null, 2);
 $registration = AdmissionActions::review()->issue('new-registration@example.com', null, 2);
 // Premium Access V2: two services (Paymenter servers) with one product each, one shared place,
-// a disabled gateway row so the native invoice page lists no real payment method.
+// a disabled row of a gateway Paymenter ships (Paymenter's cart loads every gateway's class); nothing is paid.
 User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Buyer', 'email' => 'buyer@example.com',
     'password' => bcrypt('Portal-pass-12345'), 'email_verified_at' => now()]);
 $currency = DB::table('currencies')->value('code');
@@ -37,7 +37,7 @@ if ($currency === null) {
     DB::table('currencies')->insert(['code' => 'XTS', 'name' => 'Test currency', 'prefix' => '', 'suffix' => ' XTS', 'format' => '1,000.00']);
     $currency = 'XTS';
 }
-$gateway = DB::table('extensions')->insertGetId(['name' => 'Browser sandbox', 'extension' => 'BrowserSandbox', 'type' => 'gateway',
+$gateway = DB::table('extensions')->insertGetId(['name' => 'Browser sandbox', 'extension' => 'PayPal_IPN', 'type' => 'gateway',
     'enabled' => 0, 'created_at' => now(), 'updated_at' => now()]);
 $category = Category::create(['name' => 'Media access', 'slug' => 'media-access']);
 $offered = [];
