@@ -21,6 +21,16 @@ final class AdmissionStore
         return 'shop_admission:' . hash('sha256', AdmissionWorkflow::email($email));
     }
 
+    /** The account-bound authority: one row per Paymenter user ID, written with each approval or revocation. */
+    public static function userKey(int $userId): string
+    {
+        if ($userId < 1) {
+            throw new DomainException('Invalid admission account.');
+        }
+
+        return 'shop_admission:user:' . $userId;
+    }
+
     public static function encode(array $record): string
     {
         self::validate($record);
@@ -70,6 +80,31 @@ final class AdmissionStore
         }
     }
 
+    /**
+     * The admission of an authenticated account, from its user ID first: a
+     * revoked account stays revoked whatever email it has now, and an approved
+     * account whose email changed needs a new review ('pending'). Without an
+     * account binding, the email's record decides (pending, invited, declined
+     * or none); an approved record always has a binding. Read failures propagate.
+     */
+    public function forUser(int $userId, string $email): string
+    {
+        $binding = $this->binding($userId);
+        if ($binding !== null && $binding['state'] === 'revoked') {
+            return 'revoked';
+        }
+        if ($binding !== null && $binding['email_key'] !== self::key($email)) {
+            return 'pending';
+        }
+        $record = $this->find($email);
+        if ($record === null) {
+            return 'none';
+        }
+        $admission = AdmissionWorkflow::admission($record, $userId, $email);
+
+        return $admission === 'approved' && $binding === null ? 'pending' : $admission;
+    }
+
     /** Compare-and-swap: stale approval, redemption or revocation returns false. */
     public function replace(array $expected, array $next): bool
     {
@@ -89,7 +124,63 @@ final class AdmissionStore
             throw new DomainException('Invalid admission transition.');
         }
 
-        return $this->row($expected['email'])->where('value', $old)->update([
+        if ($next['user_id'] === null) {
+            return $this->swap($expected['email'], $old, $new);
+        }
+
+        // Approval or revocation of an account: the record and the account binding change together, or neither does.
+        try {
+            return DB::transaction(function () use ($expected, $next, $old, $new): bool {
+                $userId = $next['user_id'];
+                $current = $this->binding($userId, true);
+                $emailKey = self::key($next['email']);
+                if ($next['state'] === 'approved' && $current !== null) {
+                    throw new DomainException('Admission requires a separate review.');
+                }
+                if (!$this->swap($expected['email'], $old, $new)) {
+                    return false;
+                }
+                $value = json_encode(['user_id' => $userId, 'email_key' => $emailKey, 'state' => $next['state'], 'updated_at' => $next['updated_at']], JSON_THROW_ON_ERROR);
+                if ($current === null) {
+                    DB::table('properties')->insert(['key' => self::userKey($userId), 'model_type' => 'paywarr', 'model_id' => 0,
+                        'name' => 'Shop admission account', 'value' => $value, 'created_at' => now(), 'updated_at' => now()]);
+                } elseif ($this->bindingRow($userId)->where('value', $current['raw'])->update(['value' => $value, 'updated_at' => now()]) !== 1) {
+                    throw new StaleAdmission;
+                }
+
+                return true;
+            });
+        } catch (StaleAdmission|UniqueConstraintViolationException) {
+            return false;
+        }
+    }
+
+    /** @return array{user_id: int, email_key: string, state: string, updated_at: int, raw: string}|null */
+    private function binding(int $userId, bool $lock = false): ?array
+    {
+        $query = $this->bindingRow($userId);
+        $raw = ($lock ? $query->lockForUpdate() : $query)->value('value');
+        if ($raw === null) {
+            return null;
+        }
+        $binding = json_decode((string) $raw, true, 4, JSON_THROW_ON_ERROR);
+        if (!is_array($binding) || ($binding['user_id'] ?? null) !== $userId || !is_string($binding['email_key'] ?? null)
+            || preg_match('/\Ashop_admission:[a-f0-9]{64}\z/', $binding['email_key']) !== 1
+            || !in_array($binding['state'] ?? null, ['approved', 'revoked'], true) || !is_int($binding['updated_at'] ?? null)) {
+            throw new DomainException('Invalid admission account.');
+        }
+
+        return $binding + ['raw' => (string) $raw];
+    }
+
+    private function bindingRow(int $userId): Builder
+    {
+        return DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', self::userKey($userId));
+    }
+
+    private function swap(string $email, string $old, string $new): bool
+    {
+        return $this->row($email)->where('value', $old)->update([
             'value' => $new, 'updated_at' => now(),
         ]) === 1;
     }
@@ -134,3 +225,6 @@ final class AdmissionStore
         }
     }
 }
+
+/** @internal Rolls back a half-written approval or revocation. */
+final class StaleAdmission extends \RuntimeException {}
