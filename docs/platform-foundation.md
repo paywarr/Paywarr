@@ -21,7 +21,6 @@ Status: started 2026-12-17; source/documentation inventory only. No runtime test
 2. Add characterization tests for any uncovered lifecycle invariants (begin with duplicate provisioning and provider failure/recovery). Observe RED for a genuine uncovered bug before any fix, and GREEN afterward; preserve existing passing behavior. Do not invent a second service model.
 3. Propose a provider-neutral contract that wraps existing direct operations without altering defaults; test contract against current adapters. Record an ADR including data ownership, idempotency and rollback before introducing persistence.
 4. Introduce feature-flagged operation journaling only after reviewing existing data storage and native Paymenter hooks. Add reversible migration and both database integration tests. Shadow comparisons must perform no external mutations.
-5. Start Clubarr API contract design independently of implementation; do not activate an integration until both sides agree on grants, identity and lifecycle semantics.
 
 ## Regression matrix
 
@@ -78,7 +77,7 @@ Reviewed the published 2.29.0 source at `7b98d126ae0ccad3b09fe91f51c38e0bca6d6b1
 - Provider capabilities explicitly differentiate local invitation creation, remote invitation creation, accepted access, disable/enable versus revoke/reinvite and supported reconciliation. Reuse MediaAccessClient via a legacy lifecycle adapter; never call an existing and new adapter to mutate the same grant.
 - Candidate durable journal states: pending, running, succeeded, retryable_failure, manual_review, permanent_failure, superseded. Ambiguous writes require proof of remote result or manual review. A failed provider read is unknown, not revoked.
 - Future persistence ADR must specify unique operation identity, short transactional reservation, leases/fencing and stale generation protection, provider reconciliation strategy, redacted audit and recovery. No database lock held across external I/O; no claim of exactly-once remote behavior without a provider contract.
-- Rollout: characterization -> contract tests -> opt-in journal and read-only shadow comparisons -> migration/rollback tests -> opt-in legacy adapter; Clubarr API remains separately scoped. Do not introduce customer-facing behavior in phase 0.
+- Rollout: characterization -> contract tests -> opt-in journal and read-only shadow comparisons -> migration/rollback tests -> opt-in legacy adapter. Do not introduce customer-facing behavior in phase 0.
 
 Still open: all callers (including customer claim/admin/maintenance and direct provider account writes), exact per-provider reconciliation capabilities, shared-grant behavior and real concurrency tests. No new runtime tests were run in this review.
 
@@ -99,7 +98,7 @@ The isolated [operation policy](../extensions/Servers/Paywarr/ServiceEngine/Oper
 
 - [x] Pure operation identity, generation and dispatch/outcome decisions.
 - [x] [Journal ADR draft](service-engine-adr.md), including cross-target conflicts, fencing and rollback.
-- [x] [Phase 2 API contract draft](clubarr-integration-contract.md) and [phase 3/4 design draft](automation-action-center.md).
+- [x] [Phase 3/4 design draft](automation-action-center.md).
 - [ ] Independent review of ADR and actual lifecycle callers; characterize concurrent/unknown write failures using real SQLite/MariaDB and provider stubs.
 - [ ] Durable journal, provider adapters and shadow projection; no production enablement yet.
 
