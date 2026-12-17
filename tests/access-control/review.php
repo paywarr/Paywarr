@@ -22,6 +22,7 @@ namespace Paymenter\Extensions\Servers\Wizarr\AccessControl {
     // In-memory boundary double; actual persistence is verified by the DB matrix.
     final class AdmissionStore
     {
+        public static function key(string $email): string { return 'shop_admission:' . hash('sha256', $email); }
         public array $rows = [];
         public bool $conflict = false;
         public string $currentMode = 'application';

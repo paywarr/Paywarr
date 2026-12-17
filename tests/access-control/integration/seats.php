@@ -283,7 +283,9 @@ try {
     // Revocation during payment: the payment cannot grant.
     $sixth = $person('sixth');
     $invoice6 = (new Payments)->start($sixth, '12.50', 'Shop access');
-    $store->create(Flow::decline(Flow::apply('application', true, $sixth->email, [], time()), (int) $admin->id, time())) || throw new RuntimeException('decline');
+    $applied = Flow::apply('application', true, $sixth->email, [], time());
+    $store->create($applied) || throw new RuntimeException('apply');
+    $store->replace($applied, Flow::decline($applied, (int) $admin->id, time())) || throw new RuntimeException('decline');
     ExtensionHelper::addPayment($invoice6->id, "ItGateway$tag", 12.50, null, "it-declined-$tag");
     seat_ok(DB::table('paywarr_admission_seats')->where('invoice_id', $invoice6->id)->value('state') === 'review' && $decide($sixth) !== 'allow',
         'a payment after a decline is not granted (review and refund)');
