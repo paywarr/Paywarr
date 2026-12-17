@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Models\Category;
+use App\Models\Product;
 use App\Models\Server;
 use App\Models\Setting;
 use App\Models\User;
@@ -26,8 +28,8 @@ $user = User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Customer', 'e
 // This disposable code stays in the test process and out of screenshots and logs.
 $invite = AdmissionActions::review()->issue($user->email, null, 2);
 $registration = AdmissionActions::review()->issue('new-registration@example.com', null, 2);
-// Paid access (issue #151): one premium place, a fee in the first currency, a disabled
-// gateway row so the native invoice page lists no real payment method.
+// Premium Access V2: two services (Paymenter servers) with one product each, one shared place,
+// a disabled gateway row so the native invoice page lists no real payment method.
 User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Buyer', 'email' => 'buyer@example.com',
     'password' => bcrypt('Portal-pass-12345'), 'email_verified_at' => now()]);
 $currency = DB::table('currencies')->value('code');
@@ -37,8 +39,18 @@ if ($currency === null) {
 }
 $gateway = DB::table('extensions')->insertGetId(['name' => 'Browser sandbox', 'extension' => 'BrowserSandbox', 'type' => 'gateway',
     'enabled' => 0, 'created_at' => now(), 'updated_at' => now()]);
-AdmissionPayments::save(['mode' => 'limited', 'fee' => '9.00', 'currency' => $currency, 'tax' => 'none', 'terms' => 'One-time fee for shop access.',
-    'hold_minutes' => 60, 'settle_hours' => 24, 'gateways' => [$gateway]], 1, null, 0, (new AdmissionSeats)->pools()['premium']['version']);
+$category = Category::create(['name' => 'Media access', 'slug' => 'media-access']);
+$offered = [];
+foreach (['Plex' => 'plex-access', 'Jellyfin' => 'jellyfin-access'] as $name => $slug) {
+    $server = Server::create(['name' => $name, 'extension' => 'BrowserMedia', 'type' => 'server', 'enabled' => true]);
+    $product = Product::create(['name' => "$name access", 'slug' => $slug, 'category_id' => $category->id, 'server_id' => $server->id]);
+    $plan = $product->plans()->create(['name' => 'Monthly', 'type' => 'recurring', 'billing_period' => 1, 'billing_unit' => 'month']);
+    $plan->prices()->create(['currency_code' => $currency, 'price' => 9.00]);
+    $offered[] = (int) $product->id;
+}
+AdmissionPayments::save(['mode' => 'on', 'products' => $offered, 'capacity' => 'shared', 'limits' => [], 'multiple' => false,
+    'terms' => 'Access follows the service you buy.', 'hold_minutes' => 60, 'settle_hours' => 24, 'gateways' => [$gateway]],
+    1, AdmissionPayments::read()['version'], (new AdmissionSeats)->pools()['premium']['version']);
 // More places than one page of the admin list (25), for search, filters and paging.
 $hash = bcrypt('Portal-pass-12345');
 for ($i = 1; $i <= 45; $i++) {

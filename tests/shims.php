@@ -156,6 +156,8 @@ namespace App\Models {
             self::$creating[] = $listener;
         }
 
+        public static function created(callable $listener): void {}
+
         /** @var callable[] User::deleting() listeners, as Eloquent keeps them */
         public static array $deleting = [];
 
@@ -284,6 +286,12 @@ namespace App\Models {
         }
     }
 
+    /** Premium Access binds its place to the checkout's invoice line (AccessControl\PremiumAccess). */
+    class InvoiceItem
+    {
+        public static function created(callable $listener): void {}
+    }
+
     /** Paid shop access refuses account credit on its invoices (AccessControl\AdmissionPayments). */
     class InvoiceTransaction
     {
@@ -310,7 +318,14 @@ namespace App\Models {
 
     class Service
     {
+        public const STATUS_PENDING = 'pending';
+        public const STATUS_CANCELLED = 'cancelled';
         public static array $creating = [];
+
+        /** Premium Access lifecycle listeners (AccessControl\PremiumAccess); not exercised by the scenarios. */
+        public static function created(callable $listener): void {}
+        public static function updated(callable $listener): void {}
+        public static function deleted(callable $listener): void {}
 
         public static function creating(callable $listener): void
         {

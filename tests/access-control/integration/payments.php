@@ -15,7 +15,11 @@ use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionGuard;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionOnboarding;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments as Payments;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow as Flow;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\OfferChanged;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\Server;
+use App\Models\Service;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats as Seats;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore as Store;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
@@ -42,6 +46,7 @@ if (!function_exists('refused')) {
 }
 
 Payments::register();
+AdmissionGuard::register();
 $tag = bin2hex(random_bytes(4));
 $store = new Store;
 $seats = new Seats;
@@ -56,7 +61,7 @@ $seat = fn (int $invoiceId) => DB::table('paywarr_admission_seats')->where('invo
 $reviews = fn (int $invoiceId) => DB::table('properties')->where('name', 'Shop access event')
     ->where('value', 'like', '%payment.review%')->where('value', 'like', '%' . DB::table('paywarr_admission_seats')->where('invoice_id', $invoiceId)->value('identity') . '%')->count();
 $gatewayIds = [];
-$extra = ['currency' => null, 'tax' => null];
+$made = ['servers' => [], 'products' => [], 'category' => null];
 $legacy = function (User $user) use ($store): void {
     $token = bin2hex(random_bytes(32));
     $at = time() - 86400;
@@ -76,62 +81,148 @@ try {
     $admin = $person('admin', 1);
     Auth::setUser($admin);
     $prop(Payments::KEY)->delete();
-    $sales = ['mode' => 'limited', 'fee' => '12.50', 'currency' => $currency, 'tax' => 'none', 'terms' => "Terms $tag",
-        'hold_minutes' => 30, 'settle_hours' => 24, 'gateways' => [$gateway]];
-    Payments::save($sales, 5, 30, 0, $seats->pools()['premium']['version']);
-    $buy = fn (User $user) => (new Payments)->start($user, Payments::offer($user), 'Shop access');
-    $save = fn (array $changes, ?int $cap = 5, ?int $days = 30) => Payments::save($changes + $sales, $cap, $days, Payments::read()['version'], $seats->pools()['premium']['version']);
+    // Premium Access V2: Paymenter products of two services (Paymenter servers; any extension, named by staff).
+    $category = Category::create(['name' => "IT premium $tag", 'slug' => "it-premium-$tag"]);
+    $made['category'] = $category;
+    $service = function (string $name) use ($tag, $category, $currency, &$made): array {
+        $server = Server::create(['name' => "$name $tag", 'extension' => "ItMedia$tag", 'type' => 'server', 'enabled' => true]);
+        $made['servers'][] = $server;
+        $product = Product::create(['name' => "$name plan $tag", 'slug' => strtolower("$name-$tag"), 'category_id' => $category->id, 'server_id' => $server->id]);
+        $made['products'][] = $product;
+        $plan = $product->plans()->create(['name' => 'Monthly', 'type' => 'recurring', 'billing_period' => 1, 'billing_unit' => 'month']);
+        $plan->prices()->create(['currency_code' => $currency, 'price' => 12.50]);
+        $free = $product->plans()->create(['name' => 'Free', 'type' => 'free']);
 
-    // 4b. Native tax parity: Paymenter's tax rules, the same on the offer and the native invoice (first: Paymenter caches the rate per request).
-    $taxed = $person('taxed');
-    $extra['tax'] = DB::table('tax_rates')->insertGetId(['name' => "IT VAT $tag", 'rate' => 25, 'country' => 'all', 'created_at' => now(), 'updated_at' => now()]);
-    config(['settings.tax_enabled' => true, 'settings.tax_type' => 'exclusive']);
-    $offer = Payments::offer($taxed);
-    pay_ok($offer['tax_rate'] === '25.00' && $offer['tax'] === '3.13' && $offer['total'] === '15.63', 'the offer applies Paymenter\'s exclusive tax to the fee');
-    $invoice = $buy($taxed);
-    pay_ok((string) $invoice->items()->value('price') === '15.63' || (float) $invoice->items()->value('price') === 15.63, 'the native invoice charges the offered total');
-    pay_ok(number_format((float) Invoice::find($invoice->id)->formattedTotal->tax, 2, '.', '') === $offer['tax'], 'the native invoice shows the same tax as the offer');
-    config(['settings.tax_type' => 'inclusive']);
-    $inclusive = Payments::quote($taxed, Payments::read());
-    pay_ok($inclusive['total'] === '12.50' && $inclusive['tax'] === '2.50', 'inclusive tax is part of the fee, as for native prices');
-    config(['settings.tax_enabled' => false]);
-    DB::table('paywarr_admission_seats')->where('invoice_id', $invoice->id)->update(['reserved_until' => time() - 1]);
-    (new Payments)->reconcile();
+        return ['server' => $server, 'product' => $product, 'plan' => $plan, 'free' => $free];
+    };
+    $plex = $service('Plex');
+    $jelly = $service('Jellyfin');
+    $loose = Product::create(['name' => "Loose $tag", 'slug' => "loose-$tag", 'category_id' => $category->id, 'server_id' => $plex['server']->id]);
+    $made['products'][] = $loose;
+    $sales = ['mode' => 'on', 'products' => [(int) $plex['product']->id, (int) $jelly['product']->id], 'capacity' => 'shared', 'limits' => [], 'multiple' => false,
+        'terms' => "Terms $tag", 'hold_minutes' => 30, 'settle_hours' => 24, 'gateways' => [$gateway]];
+    // Paid access is off by default; a V1 fee setting reads as off and keeps its places.
+    pay_ok(Payments::read()['mode'] === 'off', 'Premium Access is off by default');
+    $prop(Payments::KEY)->delete();
+    DB::table('properties')->insert(['key' => Payments::KEY, 'model_type' => 'paywarr', 'model_id' => 0, 'name' => 'Shop paid access', 'created_at' => now(), 'updated_at' => now(),
+        'value' => json_encode(['mode' => 'limited', 'fee' => '12.50', 'currency' => $currency, 'terms' => 'V1', 'hold_minutes' => 30, 'settle_hours' => 24, 'gateways' => [$gateway], 'version' => 3])]);
+    $v1 = Payments::read();
+    pay_ok($v1['mode'] === 'off' && $v1['version'] === 3 && $v1['gateways'] === [$gateway] && $v1['products'] === [], 'V1 settings read as off with their gateways and revision kept');
+    Payments::save($sales, 5, 3, $seats->pools()['premium']['version']);
+    $save = fn (array $changes, ?int $cap = 5) => Payments::save($changes + $sales, $cap, Payments::read()['version'], $seats->pools()['premium']['version']);
+    pay_ok(refused(fn () => $save(['products' => [(int) $loose->id + 100000]])), 'only existing products of a service can be offered');
 
-    // 4a. What was shown is what can be invoiced.
+    /**
+     * Paymenter's checkout as Cart::checkout writes it (order, invoice, service, invoice line), as the
+     * signed-in customer: the same model events the native checkout fires. The browser test uses the real cart.
+     */
+    $checkout = function (User $user, array $what, ?object $plan = null) use ($currency, $admin): Invoice {
+        $plan ??= $what['plan'];
+        Auth::setUser($user);
+        try {
+            return DB::transaction(function () use ($user, $what, $plan, $currency): Invoice {
+                $order = Order::create(['user_id' => $user->id, 'currency_code' => $currency]);
+                $invoice = Invoice::create(['user_id' => $user->id, 'due_at' => now()->addDays(7), 'currency_code' => $currency]);
+                $price = $plan->type === 'free' ? 0 : 12.50;
+                $service = $order->services()->create(['user_id' => $user->id, 'currency_code' => $currency, 'product_id' => $what['product']->id,
+                    'plan_id' => $plan->id, 'price' => $price, 'quantity' => 1]);
+                $invoice->items()->create(['reference_id' => $service->id, 'reference_type' => Service::class, 'price' => $price, 'quantity' => 1, 'description' => 'IT']);
+
+                return $invoice;
+            });
+        } finally {
+            Auth::setUser($admin);
+        }
+    };
+    $choose = fn (User $user, array $what) => PremiumAccess::choose($user, (int) $what['product']->id) ?? throw new RuntimeException('choice refused');
+    $buy = function (User $user, ?array $what = null) use ($checkout, $choose, $plex): Invoice {
+        $choose($user, $what ?? $plex);
+
+        return $checkout($user, $what ?? $plex);
+    };
+
+    // V2: choice, eligibility, capacity per service, several services, service lifecycle.
     $shopper = $person('shopper');
-    $shown = Payments::offer($shopper);
+    pay_ok(refused(fn () => $checkout($shopper, $plex)), 'a premium product cannot be checked out without choosing it on the access page');
+    $choose($shopper, $plex);
     $save(['terms' => "Changed terms $tag"]);
-    pay_ok(refused(fn () => (new Payments)->start($shopper, $shown, 'Shop access')), 'changed terms refuse an offer shown before');
-    $shown = Payments::offer($shopper);
-    $save([], 5, 60);
-    pay_ok(refused(fn () => (new Payments)->start($shopper, $shown, 'Shop access')), 'a changed validity refuses the old offer');
-    $extra['currency'] = 'XT' . strtoupper(substr($tag, 0, 1));
-    DB::table('currencies')->insert(['code' => $extra['currency'], 'name' => 'IT currency', 'prefix' => '', 'suffix' => '', 'format' => '1,000.00']);
-    $shown = Payments::offer($shopper);
-    $save(['currency' => $extra['currency']]);
-    try {
-        (new Payments)->start($shopper, $shown, 'Shop access');
-        $why = null;
-    } catch (Throwable $e) {
-        $why = $e;
-    }
-    pay_ok($why instanceof OfferChanged, 'the same amount in another currency refuses the old offer');
-    $save(['currency' => $currency]);
-    $shown = Payments::offer($shopper);
-    pay_ok(refused(fn () => (new Payments)->start($shopper, ['total' => '1.00'] + $shown, 'Shop access')), 'a tampered offer refuses');
-    pay_ok(refused(fn () => (new Payments)->start($shopper, ['until' => time() - 1] + $shown, 'Shop access')), 'an expired offer refuses');
-    $inFlight = (new Payments)->start($shopper, $shown, 'Shop access');
-    $save(['mode' => 'off']);
-    pay_ok((new Payments)->start($shopper, $shown, 'Shop access')->id === $inFlight->id, 'an attempt in flight stays resumable after the offer changed');
-    $late = $person('afteroff');
-    pay_ok(refused(fn () => (new Payments)->start($late, $shown, 'Shop access')) && refused(fn () => (new Payments)->start($late, Payments::offer($late), 'Shop access')),
-        'with sales off nothing new is invoiced');
-    $save(['mode' => 'limited']);
-    DB::table('paywarr_admission_seats')->where('invoice_id', $inFlight->id)->update(['reserved_until' => time() - 1]);
+    $sales['terms'] = "Changed terms $tag";
+    pay_ok(refused(fn () => $checkout($shopper, $plex)), 'changed terms refuse a choice made before');
+    pay_ok(refused(fn () => $checkout($shopper, ['product' => $loose, 'plan' => $plex['plan']])) && Order::where('user_id', $shopper->id)->doesntExist(),
+        'a product that is not on offer stays closed to a customer who is not admitted');
+    $choose($shopper, $plex);
+    pay_ok(refused(fn () => $checkout($shopper, $plex, $plex['free'])), 'a free plan never buys a place');
+    $first = $checkout($shopper, $plex);
+    $s = $seat($first->id);
+    pay_ok($s !== null && $s->state === 'reserved' && $s->scope === Seats::scope((int) $plex['server']->id) && (int) $s->service_id === (int) Service::where('order_id', Order::where('user_id', $shopper->id)->value('id'))->value('id'),
+        'the native checkout reserves a place of the chosen service for exactly its service and invoice');
+    pay_ok(json_decode((string) $s->terms, true)['price'] === '12.50', 'the place keeps the invoice line Paymenter wrote');
+    pay_ok(refused(fn () => $buy($shopper, $jelly)), 'one service at a time unless several are allowed');
+    ExtensionHelper::addPayment($first->id, "ItPay$tag", 12.50, null, "first-$tag");
+    pay_ok($seat($first->id)->state === 'active' && $decide($shopper) === 'allow' && $store->forUser((int) $shopper->id, $shopper->email) === 'approved',
+        'the confirmed payment opens the shop');
+    pay_ok(Service::find($s->service_id)->status !== 'cancelled', 'Paymenter keeps provisioning the paid service');
+    pay_ok(refused(fn () => $buy($shopper, $jelly)), 'a customer with one service cannot buy a second while several are not allowed');
+    $save(['multiple' => true]);
+    $sales['multiple'] = true;
+    $second = $buy($shopper, $jelly);
+    ExtensionHelper::addPayment($second->id, "ItPay$tag", 12.50, null, "second-$tag");
+    pay_ok($seat($second->id)->state === 'active' && DB::table('paywarr_admission_seats')->where('live_identity', Store::key($shopper->email))->count() === 2,
+        'with several services allowed a customer holds a place in each');
+    $more = $checkout($shopper, $plex);
+    pay_ok($seat($more->id) === null, 'more of a service the customer already holds is an ordinary purchase without a new place');
+    Service::find($s->service_id)->update(['status' => 'cancelled']);
     (new Payments)->reconcile();
+    pay_ok($seat($first->id)->state === 'released' && $seat($first->id)->release_reason === 'service-ended' && $decide($shopper) === 'allow',
+        'a cancelled service frees its place; the other service keeps the shop open');
+    Service::find($seat($second->id)->service_id)->delete();
+    (new Payments)->reconcile();
+    pay_ok($seat($second->id)->state === 'released' && $decide($shopper) !== 'allow', 'when the last bought service ends the shop closes again');
+
+    // Capacity per service: a full service refuses inside the checkout; another stays open.
+    $save(['capacity' => 'service', 'limits' => [(string) $plex['server']->id => 1, (string) $jelly['server']->id => null]], null);
+    $sales['capacity'] = 'service';
+    $sales['limits'] = [(string) $plex['server']->id => 1, (string) $jelly['server']->id => null];
+    $p1 = $person('plexone');
+    $hold1 = $buy($p1);
+    $p2 = $person('plextwo');
+    pay_ok(refused(fn () => $buy($p2)) && Order::where('user_id', $p2->id)->doesntExist(), 'a full service refuses and rolls the whole checkout back');
+    $catalog = PremiumAccess::catalog();
+    pay_ok($catalog[(int) $plex['server']->id]['full'] && $catalog[(int) $jelly['server']->id]['free'] === null && Payments::open(), 'the catalog shows the full service and the open one');
+    $j2 = $buy($p2, $jelly);
+    pay_ok($seat($j2->id)->state === 'reserved', 'another service with room still sells');
+    // Ordinary customers are not touched: an admitted customer buys an offered product without a place.
+    $ordinaryMember = $person('ordinary');
+    $legacy($ordinaryMember);
+    $plain = $checkout($ordinaryMember, $plex);
+    pay_ok($seat($plain->id) === null, 'a customer admitted by an invitation buys offered products as before, without a place');
+    foreach ([$hold1, $j2] as $open) {
+        DB::table('paywarr_admission_seats')->where('invoice_id', $open->id)->update(['reserved_until' => time() - 1]);
+    }
+    (new Payments)->reconcile();
+    pay_ok($seat($hold1->id)->release_reason === 'abandoned' && Service::find($seat($hold1->id)->service_id)->status === 'cancelled',
+        'an abandoned purchase cancels its unpaid service and frees the place');
+    // Revocation ends every bought place.
+    $both = $person('both');
+    $b1 = $buy($both);
+    ExtensionHelper::addPayment($b1->id, "ItPay$tag", 12.50, null, "both1-$tag");
+    $b2 = $buy($both, $jelly);
+    ExtensionHelper::addPayment($b2->id, "ItPay$tag", 12.50, null, "both2-$tag");
+    $seats->release(Store::key($both->email), 'revoked');
+    pay_ok($seat($b1->id)->state === 'released' && $seat($b2->id)->state === 'released' && $decide($both) !== 'allow', 'a revocation releases the places of every service');
+    $save(['capacity' => 'shared', 'limits' => [], 'multiple' => false], 5);
     $sales = Payments::read();
     unset($sales['version']);
+
+    // Preserved V1 places: a one-time fee on a line without a product settles as before.
+    $veteran = $person('v1buyer');
+    $v1Invoice = Invoice::create(['user_id' => $veteran->id, 'currency_code' => $currency, 'due_at' => now(), 'status' => 'pending']);
+    $v1Invoice->items()->create(['description' => 'Shop access', 'quantity' => 1, 'price' => '12.50']);
+    $seats->insert(Store::key($veteran->email), (int) $veteran->id, 'premium', 'reserved', 'payment', time(), ['reserved_until' => time() + 600, 'invoice_id' => $v1Invoice->id,
+        'terms' => json_encode(['fee' => '12.50', 'currency' => $currency, 'tax_type' => 'none', 'tax_rate' => '0.00', 'tax' => '0.00', 'total' => '12.50', 'user_id' => (int) $veteran->id,
+            'identity' => Store::key($veteran->email), 'terms_hash' => hash('sha256', 'V1'), 'validity_days' => 30, 'gateways' => [$gateway], 'settings_version' => 3, 'terms' => 'V1', 'settle_until' => time() + 3600])]);
+    ExtensionHelper::addPayment($v1Invoice->id, "ItPay$tag", 12.50, null, "v1-$tag");
+    pay_ok($seat($v1Invoice->id)->state === 'active' && $seat($v1Invoice->id)->expires_at !== null && $decide($veteran) === 'allow', 'an open V1 fee payment is still granted with its own validity after the upgrade');
 
     $paid = function (int $invoiceId, string $ref) use ($tag): void {
         ExtensionHelper::addPayment($invoiceId, "ItPay$tag", 12.50, null, "$ref-$tag");
@@ -149,7 +240,7 @@ try {
     pay_ok($reviews($invoice->id) === 0 && $decide($finite) !== 'allow', 'no review is opened for consumed money and access stays ended');
     pay_ok(refused(fn () => (new Payments)->resolve((int) $seat($invoice->id)->id, 'grant')), 'consumed money cannot be granted again');
     $renewal = $buy($finite);
-    pay_ok($renewal->id !== $invoice->id, 'access again needs a new fee on a new invoice');
+    pay_ok($renewal->id !== $invoice->id, 'access again needs a new purchase on a new invoice');
     DB::table('paywarr_admission_seats')->where('invoice_id', $renewal->id)->update(['reserved_until' => time() - 1]);
 
     $revoked = $person('revoked');
@@ -386,14 +477,20 @@ try {
         $prop(Store::userKey((int) $user->id))->delete();
         $user->delete();
     }
+    $services = DB::table('services')->whereIn('user_id', $ids)->pluck('id');
+    DB::table('services')->whereIn('id', $services)->delete();
+    DB::table('orders')->whereIn('user_id', $ids)->delete();
+    DB::table('properties')->where('model_type', 'paywarr')->where('key', 'like', PremiumAccess::CHOICE . '%')->delete();
+    foreach (array_reverse($made['products']) as $product) {
+        DB::table('prices')->whereIn('plan_id', $product->plans()->pluck('id'))->delete();
+        $product->plans()->delete();
+        $product->delete();
+    }
+    foreach ($made['servers'] as $server) {
+        $server->delete();
+    }
+    $made['category']?->delete();
     DB::table('extensions')->whereIn('id', $gatewayIds)->delete();
     $prop(Seats::BACKFILLED)->delete();
-    config(['settings.tax_enabled' => false]);
-    if ($extra['tax']) {
-        DB::table('tax_rates')->where('id', $extra['tax'])->delete();
-    }
-    if ($extra['currency']) {
-        DB::table('currencies')->where('code', $extra['currency'])->delete();
-    }
 }
 echo "ADMISSION-PAYMENTS-INTEGRATION-OK\n";
