@@ -167,6 +167,25 @@ class PaywarrShopAccess extends Page
         }
     }
 
+    public function maintainRecord(string $action): void
+    {
+        abort_unless(AdmissionSettings::canConfigure() && $this->selected !== null && $this->selectedVersion !== null, 403);
+        $email = $this->selected;
+        try {
+            (new AdmissionStore)->maintain($email, $this->selectedVersion, $action);
+        } catch (Throwable) {
+            Notification::make()->title('No changes saved')->body('Review the latest record and verify the original account and email.')->danger()->send();
+
+            return;
+        }
+        $this->inspectAddress($email);
+        Notification::make()->title(match ($action) {
+            'reopen' => 'Returned to review',
+            'restore' => 'Shop access restored',
+            default => 'Application answers deleted',
+        })->success()->send();
+    }
+
     public function previewAccount(): void
     {
         abort_unless(AdmissionSettings::canConfigure(), 403);

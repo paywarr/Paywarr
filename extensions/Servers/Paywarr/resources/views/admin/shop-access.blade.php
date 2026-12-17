@@ -66,6 +66,15 @@
                                 @if($update && in_array($detail['state'], ['invited', 'approved'], true))
                                     <button type="button" class="pa-danger" wire:click="reviewDecision('revoke')" wire:confirm="Withdraw shop access or the unused code? Existing services and invoices will be kept.">Revoke</button>
                                 @endif
+                                @if($configure && $detail['user_id'] === null && in_array($detail['state'], ['declined', 'revoked'], true))
+                                    <button type="button" wire:click="maintainRecord('reopen')" wire:confirm="Return this record to review? No invitation or access will be granted.">Reopen for review</button>
+                                @endif
+                                @if($configure && $detail['state'] === 'revoked' && $detail['user_id'])
+                                    <button type="button" class="pa-primary" wire:click="maintainRecord('restore')" wire:confirm="Restore shop access immediately for verified account #{{ $detail['user_id'] }}?">Restore shop access</button>
+                                @endif
+                                @if($configure && $detail['answers'] && $detail['state'] !== 'pending')
+                                    <button type="button" class="pa-danger" wire:click="maintainRecord('erase')" wire:confirm="Permanently delete the saved questions and answers? The decision and shop access will stay unchanged.">Delete answers</button>
+                                @endif
                             </div>
                         @endif
                     </section>

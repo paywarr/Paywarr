@@ -60,8 +60,14 @@ async function login(page, email, fromPortal = false) {
     await settings.locator('.pa-record').filter({hasText:'apply@example.com'}).click();
     await settings.getByText('To join the club.').waitFor();
     await snap(admin,'review-desktop');
+    await button(admin,'Decline').click();
+    await button(admin,'Reopen for review').click();
     await button(admin,'Approve and invite').click();
     await button(admin,'Issue new code').waitFor();
+    await button(admin,'Delete answers').click();
+    await settings.getByText('To join the club.').waitFor({state:'detached'});
+    await button(admin,'Issue new code').waitFor();
+    console.log('  ok    decline, reopen and erase answers after approval');
     await settings.getByLabel('Accept applications').uncheck();
     await button(admin,'Save shop access').click();
     await admin.getByText('Shop access saved').first().waitFor();
@@ -91,6 +97,11 @@ async function login(page, email, fromPortal = false) {
     assert.equal(new URL(customer.url()).pathname,'/dashboard');
     await customer.goto(base + '/shop-access');
     await customer.locator('[data-admission-status=revoked]').waitFor();
+    await button(admin,'Restore shop access').click();
+    await settings.locator('.pa-record').filter({hasText:'recipient@example.com'}).locator('[data-state=approved]').waitFor();
+    await customer.goto(base + '/cart');
+    assert.equal(new URL(customer.url()).pathname,'/cart');
+    console.log('  ok    explicit restoration works in an existing session');
     assert.deepEqual(errors,[]);
     console.log('ADMISSION-BROWSER-OK');
   } catch (e) {

@@ -96,8 +96,33 @@ try {
     served($store->find($applicant)['token_hash'] !== $first['token_hash'], 'reissue rotates secret');
     AdmissionActions::decide('revoke', $applicant, 3);
     served($store->find($applicant)['state'] === 'revoked', 'admin revokes an unclaimed code');
+    $denied(fn () => $store->maintain($applicant, 4, 'restore'), 'revoked unclaimed code cannot become an approved account');
+    $store->maintain($applicant, 4, 'reopen');
+    $denied(fn () => $store->maintain($applicant, 5, 'erase'), 'pending review preserves answers');
+    AdmissionActions::decide('decline', $applicant, 5);
+    $store->maintain($applicant, 6, 'reopen');
+    served($store->find($applicant)['state'] === 'pending' && $store->find($applicant)['token_hash'] === null, 'reopening grants no access or code');
+    AdmissionActions::decide('approve', $applicant, 7);
+    $beforeErase = $store->find($applicant);
+    $store->maintain($applicant, 8, 'erase');
+    $afterErase = $store->find($applicant);
+    served($afterErase['answers'] === [] && $afterErase['token_hash'] === $beforeErase['token_hash']
+        && $afterErase['expires_at'] === $beforeErase['expires_at'], 'deleting answers preserves invitation and expiry');
+    $denied(fn () => $store->maintain($applicant, 8, 'erase'), 'stale cleanup refused');
+    AdmissionActions::decide('revoke', $direct->email, $store->find($direct->email)['version']);
+    $rev = $store->find($direct->email)['version'];
+    Auth::setUser($users['staff']);
+    $denied(fn () => $store->maintain($direct->email, $rev, 'restore'), 'seller cannot restore an account');
+    Auth::setUser($users['reviewer']);
+    $direct->forceFill(['email_verified_at' => null])->save();
+    $denied(fn () => $store->maintain($direct->email, $rev, 'restore'), 'unverified account cannot be restored');
+    $direct->forceFill(['email_verified_at' => now()])->save();
+    $store->maintain($direct->email, $rev, 'restore');
+    served($store->forUser((int) $direct->id, $direct->email) === 'approved', 'matching verified account restored');
+    $denied(fn () => $store->maintain($direct->email, $rev, 'restore'), 'stale restoration refused');
     $events = DB::table('properties')->where('name', 'Shop access event')->pluck('value')->implode(' ');
-    served(str_contains($events, '"action":"revoke"') && !str_contains($events, $applicant)
+    served(str_contains($events, '"action":"restore"') && str_contains($events, '"action":"erase"')
+        && str_contains($events, '"action":"reopen"') && str_contains($events, '"action":"revoke"') && !str_contains($events, $applicant)
         && !str_contains($events, $invite['token']) && !str_contains($events, 'Why join?'), 'audit retains decisions without email, answers or secret');
     AdmissionSettings::save('public', false, '', 3, 'public');
     served($get('', '/cart')->status() === 200 && $refused($get('', '/shop-access'), '/'), 'public rollback restores original storefront');

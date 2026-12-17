@@ -27,7 +27,15 @@ Open **Paywarr → Access → Shop access** at `/admin/paywarr-shop-access`. Use
 
 The Tests workflow runs `tests/access-control/integration/run.sh` with `DB=sqlite` and `DB=mariadb`. It mounts the candidate extension in disposable Paymenter containers, exercises real HTTP routes, native sessions, stale decisions, protected settings, invitation redemption, a captured mail transport, revocation and public rollback. The SQLite job additionally runs Playwright with `PORTAL_BROWSER=1`. Chromium checks the desktop review page, mobile application and invitation forms, native login, closing applications, direct invitations, redemption and revocation. Screenshots are saved in the `shop-access-preview` workflow artifact with disposable identities and empty code fields.
 
-Before production, check external SMTP and CAPTCHA delivery, actual OAuth/Discord providers, the deployed themes, real upgrade and restore procedures, billing webhooks, and data retention. The fixture does not certify external services. Separate product previews, automatic deletion and an operator UI for restoring previously revoked identities remain outside this draft.
+Before production, check external SMTP and CAPTCHA delivery, actual OAuth/Discord providers, the deployed themes, real upgrade and restore procedures, billing webhooks, and data retention. The fixture does not certify external services. Separate product previews and automatic deletion remain outside this draft.
+
+## Phase 6 — review corrections and data retention
+
+Administrators with the shop configuration permissions can select a record and confirm one of three independent actions. Each operation checks the record version, writes an audit event and commits atomically. No mail is sent by these actions.
+
+- **Reopen for review** returns a declined application or a withdrawn, unused invitation to pending review. It grants no access. Use **Approve and invite** separately to send a fresh code.
+- **Restore shop access** immediately reinstates the original verified account only when the account ID, current email and revoked binding still match. Changes of identity need separate review.
+- **Delete answers** permanently removes the question and answer snapshot from a reviewed record. It preserves the email, account, decision, invitation expiry, access and audit history. Pending reviews keep their answers. Existing database backups retain their own copies until their scheduled expiry.
 
 ## Reuse-first audit
 
