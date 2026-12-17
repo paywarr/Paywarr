@@ -109,7 +109,10 @@ try {
     $v1 = Payments::read();
     pay_ok($v1['mode'] === 'off' && $v1['version'] === 3 && $v1['gateways'] === [$gateway] && $v1['products'] === [], 'V1 settings read as off with their gateways and revision kept');
     Payments::save($sales, 5, 3, $seats->pools()['premium']['version']);
-    $save = fn (array $changes, ?int $cap = 5) => Payments::save($changes + $sales, $cap, Payments::read()['version'], $seats->pools()['premium']['version']);
+    // By reference: later steps change $sales and every save starts from the current settings.
+    $save = function (array $changes, ?int $cap = 5) use (&$sales, $seats): void {
+        Payments::save($changes + $sales, $cap, Payments::read()['version'], $seats->pools()['premium']['version']);
+    };
     pay_ok(refused(fn () => $save(['products' => [(int) $loose->id + 100000]])), 'only existing products of a service can be offered');
 
     /**
@@ -204,19 +207,9 @@ try {
         'an abandoned purchase cancels its unpaid service and frees the place');
     // Revocation ends every bought place.
     $both = $person('both');
-    $diagnose = function (string $step, callable $fn) use ($both, $plex, $jelly, $store) {
-        try {
-            return $fn();
-        } catch (Throwable $e) {
-            echo "  diag  $step: " . $e->getMessage() . ' eligible(plex)=' . var_export(Payments::eligible($both, (int) $plex['server']->id), true)
-                . ' eligible(jelly)=' . var_export(Payments::eligible($both, (int) $jelly['server']->id), true) . ' status=' . $store->forUser((int) $both->id, $both->email)
-                . ' settings=' . json_encode(Payments::read()) . ' seats=' . json_encode(DB::table('paywarr_admission_seats')->where('user_id', $both->id)->get(['id', 'state', 'scope', 'live_identity', 'release_reason'])) . "\n";
-            throw $e;
-        }
-    };
-    $b1 = $diagnose('b1', fn () => $buy($both));
+    $b1 = $buy($both);
     ExtensionHelper::addPayment($b1->id, "ItPay$tag", 12.50, null, "both1-$tag");
-    $b2 = $diagnose('b2', fn () => $buy($both, $jelly));
+    $b2 = $buy($both, $jelly);
     ExtensionHelper::addPayment($b2->id, "ItPay$tag", 12.50, null, "both2-$tag");
     $seats->release(Store::key($both->email), 'revoked');
     pay_ok($seat($b1->id)->state === 'released' && $seat($b2->id)->state === 'released' && $decide($both) !== 'allow', 'a revocation releases the places of every service');
