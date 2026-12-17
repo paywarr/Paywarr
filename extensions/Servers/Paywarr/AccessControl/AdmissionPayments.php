@@ -71,7 +71,9 @@ final class AdmissionPayments
         }
         // Mark staff entries before the native created/updated observers can settle an invoice,
         // including an autocommit write outside a Paymenter checkout transaction.
-        InvoiceTransaction::saving(static fn (InvoiceTransaction $transaction) => self::markManual((int) $transaction->invoice_id, Auth::user(), app()->runningInConsole()));
+        InvoiceTransaction::saving(static function (InvoiceTransaction $transaction): void {
+            self::markManual((int) $transaction->invoice_id, Auth::user(), app()->runningInConsole());
+        });
         Event::listen(\App\Events\Invoice\Paid::class, fn ($event) => $settle((int) $event->invoice->id));
         Event::listen(\App\Events\InvoiceTransaction\Created::class, fn ($event) => $settle((int) $event->invoiceTransaction->invoice_id));
         Event::listen(\App\Events\InvoiceTransaction\Updated::class, fn ($event) => $settle((int) $event->invoiceTransaction->invoice_id));
