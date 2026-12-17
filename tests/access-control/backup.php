@@ -35,13 +35,14 @@ namespace {
         $key => '{"state":"revoked"}',
         strtoupper($key) => '{"state":"approved"}',
         'shop_admission:account:123' => '{"state":"revoked"}',
+        'shop_admission:mode' => '"invite"',
         'help' => '["normal"]',
         'settings' => '{"api_key":"secret","welcome_text":"Hello"}',
     ], '2.29.0');
     if ($backup['data'] !== ['help' => ['normal'], 'settings' => ['welcome_text' => 'Hello']]) {
         throw new \RuntimeException('Admission records leaked into ordinary JSON backup');
     }
-    foreach ([$key, strtoupper($key), 'shop_admission:account:123'] as $protected) {
+    foreach ([$key, strtoupper($key), 'shop_admission:account:123', 'shop_admission:mode'] as $protected) {
         BackupFixture::$writes = [];
         $rejected = false;
         try {
