@@ -23,6 +23,22 @@ $row = fn () => DB::table('properties')->where('model_type', 'paywarr')->where('
 $at = time();
 $token = bin2hex(random_bytes(32));
 try {
+    // A genuinely absent setting defaults to public; malformed or unknown
+    // values must not accidentally unlock a restricted storefront.
+    $modeRow = fn () => DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', Store::MODE_KEY);
+    checkAdmission(!$modeRow()->exists(), 'isolated mode fixture');
+    checkAdmission($store->mode() === 'public', 'unset mode defaults to public');
+    try {
+        DB::table('properties')->insert(['key' => Store::MODE_KEY, 'model_type' => 'paywarr', 'model_id' => 0,
+            'name' => 'Shop admission mode', 'value' => '"invite"', 'created_at' => now(), 'updated_at' => now()]);
+        foreach (['"invite"' => 'invite', '"application"' => 'application', '"public"' => 'public',
+            '"PUBLIC"' => 'unavailable', 'null' => 'unavailable', '{}' => 'unavailable', '{broken' => 'unavailable'] as $raw => $expectedMode) {
+            $modeRow()->update(['value' => $raw]);
+            checkAdmission($store->mode() === $expectedMode, 'strict stored admission mode: ' . $raw);
+        }
+    } finally {
+        $modeRow()->delete();
+    }
     checkAdmission($store->find($email) === null, 'missing record');
     $pending = Flow::apply('application', true, $email, ['Question?' => 'Answer'], $at);
     checkAdmission($store->create($pending), 'insert application');
