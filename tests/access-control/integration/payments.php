@@ -204,9 +204,19 @@ try {
         'an abandoned purchase cancels its unpaid service and frees the place');
     // Revocation ends every bought place.
     $both = $person('both');
-    $b1 = $buy($both);
+    $diagnose = function (string $step, callable $fn) use ($both, $plex, $jelly, $store) {
+        try {
+            return $fn();
+        } catch (Throwable $e) {
+            echo "  diag  $step: " . $e->getMessage() . ' eligible(plex)=' . var_export(Payments::eligible($both, (int) $plex['server']->id), true)
+                . ' eligible(jelly)=' . var_export(Payments::eligible($both, (int) $jelly['server']->id), true) . ' status=' . $store->forUser((int) $both->id, $both->email)
+                . ' settings=' . json_encode(Payments::read()) . ' seats=' . json_encode(DB::table('paywarr_admission_seats')->where('user_id', $both->id)->get(['id', 'state', 'scope', 'live_identity', 'release_reason'])) . "\n";
+            throw $e;
+        }
+    };
+    $b1 = $diagnose('b1', fn () => $buy($both));
     ExtensionHelper::addPayment($b1->id, "ItPay$tag", 12.50, null, "both1-$tag");
-    $b2 = $buy($both, $jelly);
+    $b2 = $diagnose('b2', fn () => $buy($both, $jelly));
     ExtensionHelper::addPayment($b2->id, "ItPay$tag", 12.50, null, "both2-$tag");
     $seats->release(Store::key($both->email), 'revoked');
     pay_ok($seat($b1->id)->state === 'released' && $seat($b2->id)->state === 'released' && $decide($both) !== 'allow', 'a revocation releases the places of every service');

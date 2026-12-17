@@ -38,6 +38,9 @@ final class PremiumAccess
     /** Services being created as premium purchases in this request (claim → reserve). */
     private static array $claimed = [];
 
+    /** @var array<int, true> services whose place this process reserved and whose invoice line is still to come */
+    private static array $reserved = [];
+
     private static bool $registered = false;
 
     /** Paymenter model events; called by AdmissionGuard::register(). */
@@ -76,7 +79,7 @@ final class PremiumAccess
             $id = (int) $product->server_id;
             if (!isset($services[$id])) {
                 $free = self::free($id, $settings);
-                $services[$id] = ['id' => $id, 'name' => (string) ($product->server?->name ?? 'Service ' . $id), 'free' => $free, 'full' => $free !== null && $free <= 0, 'products' => []];
+                $services[$id] = ['id' => $id, 'name' => (string) ($product->server->name ?? 'Service ' . $id), 'free' => $free, 'full' => $free !== null && $free <= 0, 'products' => []];
             }
             $services[$id]['products'][] = $product;
         }
@@ -282,6 +285,7 @@ final class PremiumAccess
                     'settings_version' => $settings['version'], 'settle_until' => $now + $settings['settle_hours'] * 3600];
                 $seats->insert($identity, (int) $user->id, 'premium', 'reserved', 'payment', $now, ['reserved_until' => $now + $settings['hold_minutes'] * 60,
                     'scope' => $scope, 'service_id' => (int) $service->id, 'terms' => json_encode($terms, JSON_THROW_ON_ERROR)]);
+                self::$reserved[(int) $service->id] = true;
             }, $now, $settings['capacity'] === 'shared');
         } catch (PoolFull) {
             throw new DisplayException($full);
@@ -291,9 +295,11 @@ final class PremiumAccess
     /** InvoiceItem::created: the checkout's invoice line of a reserved service binds the place to that invoice. */
     public static function attach(InvoiceItem $item): void
     {
-        if ($item->reference_type !== Service::class) {
+        // Only the line of a place this checkout just reserved: other invoices (renewals, upgrades) are never touched.
+        if ($item->reference_type !== Service::class || !isset(self::$reserved[(int) $item->reference_id])) {
             return;
         }
+        unset(self::$reserved[(int) $item->reference_id]);
         $seat = DB::table('paywarr_admission_seats')->where('service_id', $item->reference_id)->where('state', 'reserved')->whereNull('invoice_id')->first();
         if ($seat === null) {
             return;
@@ -308,7 +314,14 @@ final class PremiumAccess
     /** A bought service ended: settle its place after commit (the scheduler retries). */
     public static function serviceEnded(int $serviceId): void
     {
-        $invoiceId = DB::table('paywarr_admission_seats')->where('service_id', $serviceId)->whereNotNull('invoice_id')->orderByDesc('id')->value('invoice_id');
+        try {
+            $invoiceId = DB::table('paywarr_admission_seats')->where('service_id', $serviceId)->whereNotNull('invoice_id')->orderByDesc('id')->value('invoice_id');
+        } catch (Throwable $e) {
+            // Never block Paymenter's own service change; the scheduler's reconcile settles the place.
+            report($e);
+
+            return;
+        }
         if ($invoiceId === null) {
             return;
         }
