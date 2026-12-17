@@ -1,0 +1,96 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Models {
+    final class User
+    {
+        public function __construct(public int $id, public string $email, public ?int $role_id = null, public ?string $email_verified_at = '2026-01-01') {}
+        public function hasVerifiedEmail(): bool { return $this->email_verified_at !== null; }
+    }
+}
+
+namespace Paymenter\Extensions\Servers\Wizarr\AccessControl {
+    // Boundary double: the real mode()/forUser() run on SQLite and MariaDB (integration/enforce.php).
+    final class AdmissionStore
+    {
+        public string $mode = 'public';
+        public array $admission = [];
+        public bool $broken = false;
+        public array $reads = [];
+        public function mode(): string { return $this->mode; }
+        public function forUser(int $userId, string $email): string
+        {
+            $this->reads[] = $userId;
+            if ($this->broken) {
+                throw new \RuntimeException('database gone');
+            }
+
+            return $this->admission[$userId] ?? 'none';
+        }
+    }
+}
+
+namespace {
+    use App\Models\User;
+    use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
+    use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
+
+    require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/ShopAdmission.php';
+    require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/StorefrontAccess.php';
+
+    $passed = 0;
+    $same = function (mixed $expected, mixed $actual, string $what) use (&$passed): void {
+        if ($expected !== $actual) {
+            fwrite(STDERR, "FAIL $what: expected " . var_export($expected, true) . ', got ' . var_export($actual, true) . "\n");
+            exit(1);
+        }
+        $passed++;
+    };
+
+    $store = new AdmissionStore;
+    $access = new StorefrontAccess($store);
+    $customer = new User(5, 'member@example.com');
+    $other = new User(6, 'friend@example.com');
+    $staff = new User(1, 'admin@example.com', 1);
+    $unverified = new User(7, 'new@example.com', null, null);
+
+    // Public: nothing changes, and admission is not even read.
+    $same('allow', $access->decide(null), 'public: guests see the shop');
+    $same('allow', $access->decide($customer), 'public: customers see the shop');
+    $same(null, $access->purchaseRefusal($customer, null), 'public: customers buy');
+    $same([], $store->reads, 'public: no admission read');
+
+    foreach (['application' => 'apply', 'invite' => 'invite_required'] as $mode => $entry) {
+        $store->mode = $mode;
+        $store->admission = [5 => 'approved', 6 => 'revoked', 7 => 'approved'];
+        $same($entry, $access->decide(null), "$mode: a guest is sent to sign in");
+        $same('allow', $access->decide($customer), "$mode: an approved, verified account");
+        $same('denied', $access->decide($other), "$mode: a revoked account");
+        $same('verify_email', $access->decide($unverified), "$mode: approved but email not verified");
+        $same('allow', $access->decide($staff), "$mode: staff");
+        $same(null, $access->purchaseRefusal($customer, null), "$mode: an approved account buys");
+        $same('denied', $access->purchaseRefusal($other, null), "$mode: a revoked account cannot buy");
+        $same('denied', $access->purchaseRefusal($customer, $other), "$mode: an approved account cannot buy for a revoked one");
+        $same(null, $access->purchaseRefusal($staff, null), "$mode: staff buy");
+        foreach (['none' => $entry, 'pending' => 'pending', 'invited' => 'pending', 'declined' => 'denied', 'garbage' => 'unavailable'] as $admission => $decision) {
+            $store->admission[5] = $admission;
+            $same($decision, $access->decide($customer), "$mode: admission '$admission'");
+        }
+    }
+
+    // Fail closed.
+    $store->mode = 'unavailable';
+    $same('unavailable', $access->decide($customer), 'an unreadable mode refuses');
+    $same('unavailable', $access->decide(null), 'an unreadable mode refuses guests');
+    $same('unavailable', $access->purchaseRefusal($customer, null), 'an unreadable mode refuses purchases');
+    $store->mode = 'application';
+    $store->broken = true;
+    $same('unavailable', $access->decide($customer), 'an unreadable admission refuses');
+    $same('unavailable', $access->purchaseRefusal($customer, null), 'an unreadable admission refuses purchases');
+
+    $same('Verify your email address before you buy.', StorefrontAccess::message('verify_email'), 'message: verify');
+    $same(StorefrontAccess::message('denied'), StorefrontAccess::message('apply'), 'messages do not tell a revoked account from a new one');
+
+    echo "$passed passed, 0 failed\n";
+}

@@ -31,6 +31,7 @@ jobs:
           php tests/access-control/storage.php
           php tests/access-control/backup.php
           php tests/access-control/review.php
+          php tests/access-control/storefront.php
 
       - name: Paywarr Seasons (effects and the Christmas calendar)
         run: php tests/seasons/run.php
