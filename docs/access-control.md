@@ -237,6 +237,17 @@ restore, revoke, payment review and refunds — all with optimistic versions),
 grouped as price, places and validity, payment) and *Portal texts*. The open tab
 is kept in the URL; unsaved drafts survive switching tabs.
 
+**Email verification.** Buying needs a verified address; nothing is
+approved or charged before it. Paymenter's *Verify Email* link works behind a
+TLS-terminating reverse proxy without Trusted Proxies (see
+`Security/VerificationLink.php`: Laravel's `signed` middleware compared the
+signature with `http://…` and refused every mailed link with 403, while
+Paymenter's own check against `APP_URL` passed). Opened in another browser,
+the link asks the customer to log in and then verifies; opened while signed in
+as another account, or when changed or expired, it shows what to do instead of
+a bare 403. Tests: `http.php` (https `APP_URL`, plain http through the proxy,
+the link read from Paymenter's email log) and the browser journey.
+
 **Downgrade.** Not supported once paid access was used: without the seat tables
 every approved account is admitted again, including expired or refunded paid
 ones. Revoke those first, or keep the release with these migrations.

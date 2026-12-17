@@ -86,6 +86,12 @@ Customers must be able to reach Paymenter over HTTPS. Add the proxy's IP under
 **Admin → Settings → Security** (trusted proxies); otherwise Paymenter builds
 wrong links. `APP_URL` must be the public `https://` address.
 
+Signed links (Paymenter's *Verify Email*, Paywarr's mail links) are checked
+against `APP_URL` as well as the address a request arrived on, so they also
+work when the proxy (for example Cloudflare Tunnel, which connects from the
+host running `cloudflared`) is not yet trusted. Trusted proxies are still
+needed for correct client IPs and rate limits.
+
 ## Set up in Paymenter
 
 The admin dashboard lists Paywarr's pages by task, in the same five groups as the sidebar: customers, servers and products, mail and help, offers and events, status and maintenance.
