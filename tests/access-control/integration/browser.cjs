@@ -256,6 +256,9 @@ async function fillRegistration(page, email) {
     await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
     await guest.locator('[data-buy-entry]').waitFor();
     console.log('  ok    the buy entry hides when full and reappears with a free place');
+    await customer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    await customer.locator('[data-buy-ineligible]').waitFor();
+    console.log('  ok    an admitted customer cannot buy again');
     // A new customer's whole way in: buy entry, registration, the link from Paymenter's verification
     // mail opened in another browser (sign in first, then verified), and checkout.
     const fresh = await pageFor(390,844);
@@ -292,9 +295,6 @@ async function fillRegistration(page, email) {
     await phone.close();
     await fresh.close();
     console.log('  ok    buy, register, verify from the mail in another browser, then checkout');
-    await customer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
-    await customer.locator('[data-buy-ineligible]').waitFor();
-    console.log('  ok    an admitted customer cannot buy again');
     // Members & places: more than one page, search, filters, paging and an exact release.
     await openTab(admin, 'members');
     const list = settings.locator('[data-seat-list]');
