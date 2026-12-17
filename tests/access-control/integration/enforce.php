@@ -68,6 +68,14 @@ $admit = function (User $user, bool $revoke = false) use ($store): void {
 $http = function (string $path): \Symfony\Component\HttpFoundation\Response {
     return app(\Illuminate\Contracts\Http\Kernel::class)->handle(Request::create($path, 'GET'));
 };
+$gate = function (string $routeName): \Symfony\Component\HttpFoundation\Response {
+    $request = Request::create('/' . $routeName, 'GET');
+    $route = new \Illuminate\Routing\Route('GET', '/' . $routeName, []);
+    $route->name($routeName);
+    $request->setRouteResolver(fn () => $route);
+
+    return (new ShopGate)->handle($request, fn () => response('shop'));
+};
 $order = fn (User $owner) => fn () => Order::create(['user_id' => $owner->id, 'currency_code' => $GLOBALS['itCurrency']]);
 
 $users = [];
@@ -108,10 +116,18 @@ try {
             echo "  -     $name: Paywarr's routes are not registered in this fixture (no Wizarr server); the catalog is covered by ShopGate::ADMISSION_ROUTES\n";
         }
 
+        // Signed in: ShopGate itself on the named shop route (a fixture request carries no session to sign in with).
         Auth::setUser($users['revoked']);
-        $response = $http('/cart');
-        $where = (string) $response->headers->get('Location');
-        enforced($response->getStatusCode() === 302 && !str_contains($where, '/cart'), "$name: a revoked customer is kept out of the cart page (" . $response->getStatusCode() . " -> $where)");
+        $response = $gate('cart');
+        enforced($response->getStatusCode() === 302 && str_ends_with((string) $response->headers->get('Location'), '/dashboard'), "$name: a revoked customer is kept out of the cart page");
+        Auth::setUser($users['approved']);
+        enforced($gate('cart')->getContent() === 'shop', "$name: an approved customer gets the cart page");
+        Auth::setUser($users['unverified']);
+        enforced(str_contains((string) $gate('products.checkout')->headers->get('Location'), 'verif'), "$name: an unverified customer is sent to verify their email");
+        Auth::setUser($users['staff']);
+        enforced($gate('cart')->getContent() === 'shop', "$name: staff get the cart page");
+        Auth::setUser($users['revoked']);
+        enforced($gate('dashboard')->getContent() === 'shop' && $gate('invoices.show')->getContent() === 'shop', "$name: a revoked customer keeps the dashboard and invoices");
         $orders = Order::where('user_id', $users['revoked']->id)->count();
         enforced(purchase($order($users['revoked'])) !== null, "$name: a revoked customer's checkout is refused in the transaction (direct or Livewire request, any theme)");
         enforced(purchase($service($users['revoked'])) !== null, "$name: a service for a revoked customer (Paywarr invitation or gift flow) is refused");
