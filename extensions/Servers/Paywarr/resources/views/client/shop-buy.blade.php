@@ -18,6 +18,11 @@
 .pw-entry .pw-entry-form{border-top:1px solid var(--line);margin-top:.7rem;padding-top:1.4rem}
 .pw-entry [role=alert],.pw-entry [role=status]{border-inline-start:3px solid var(--accent);padding:.55rem .9rem;background:color-mix(in srgb,var(--accent) 8%,transparent)}
 .pw-entry [role=alert]{border-color:var(--error)}
+.pw-entry .pw-buy-service{border:1px solid var(--line);border-radius:1rem;padding:1rem;display:flex;flex-direction:column;gap:.7rem}
+.pw-entry .pw-buy-service header{display:flex;justify-content:space-between;gap:.6rem;flex-wrap:wrap;align-items:baseline}
+.pw-entry .pw-buy-product{display:flex;flex-direction:column;gap:.35rem;border-top:1px solid var(--line);padding-top:.7rem}
+.pw-entry .pw-buy-plans{display:flex;flex-wrap:wrap;gap:.3rem .9rem;font-size:.9rem}
+.pw-entry button.pw-entry-primary{border:0;cursor:pointer;align-self:flex-start}
 </style>
 <div class="pw-entry" data-shop-buy>
     <section class="pw-entry-panel" aria-labelledby="buy-heading">
@@ -29,36 +34,60 @@
             <p data-buy-unavailable>{{ $copy['buy_unavailable'] }}</p>
         @else
             @if($copy['buy_intro'] !== '')<p class="pw-entry-copy">{{ $copy['buy_intro'] }}</p>@endif
-            <p>{{ $copy['buy_total'] }}</p>
-            <p class="pw-entry-amount" data-buy-total="{{ $quote['total'] }}">{{ $quote['total'] }} {{ $quote['currency'] }}</p>
-            @if((float) $quote['tax'] > 0)<p data-buy-tax="{{ $quote['tax'] }}">{{ str_replace(':tax', $quote['tax'] . ' ' . $quote['currency'], $copy['buy_tax']) }}</p>@endif
-            @if(!$verified && config('settings.tax_enabled', false))<p>{{ $copy['buy_tax_later'] }}</p>@endif
-            <p>{{ $days === null ? $copy['buy_lifetime'] : str_replace(':days', (string) $days, $copy['buy_days']) }}</p>
-            @if($terms !== '')<p class="pw-entry-copy" data-buy-terms>{{ $terms }}</p>@endif
+            @if($chosen)
+                <div class="pw-buy-service" data-buy-chosen="{{ $chosen->id }}">
+                    <h2>{{ $copy['buy_chosen'] }}</h2>
+                    <p><strong>{{ $chosen->name }}</strong></p>
+                    @if($user && $verified && $eligible)
+                        <a class="pw-entry-primary" data-buy-continue href="{{ route('products.show', ['category' => $chosen->category, 'product' => $chosen]) }}">{{ $copy['buy_continue'] }}</a>
+                    @endif
+                </div>
+            @endif
             @if(!$user)
                 @if($copy['buy_signin'] !== '')<p class="pw-entry-copy">{{ $copy['buy_signin'] }}</p>@endif
                 <div class="pw-entry-links"><a class="pw-entry-primary" href="{{ route('login') }}">{{ $copy['sign_in'] }}</a></div>
-                @unless(config('settings.registration_disabled'))
-                    <form method="post" action="{{ route('extensions.wizarr.shop-access.buy.register') }}" class="pw-entry-form">
-                        @csrf
-                        <h2>{{ $copy['buy_register_heading'] }}</h2>
-                        <label for="buy-register-email">{{ $copy['register_email'] }}</label>
-                        <input id="buy-register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
-                        <button class="pw-entry-primary" type="submit">{{ $copy['buy_register_button'] }}</button>
-                    </form>
-                @endunless
+                @if($chosen)
+                    @unless(config('settings.registration_disabled'))
+                        <form method="post" action="{{ route('extensions.wizarr.shop-access.buy.register') }}" class="pw-entry-form">
+                            @csrf
+                            <h2>{{ $copy['buy_register_heading'] }}</h2>
+                            <label for="buy-register-email">{{ $copy['register_email'] }}</label>
+                            <input id="buy-register-email" name="email" type="email" autocomplete="email" maxlength="254" required>
+                            <button class="pw-entry-primary" type="submit">{{ $copy['buy_register_button'] }}</button>
+                        </form>
+                    @endunless
+                @endif
             @elseif(!$verified)
-                <p class="pw-entry-copy">{{ $copy['buy_verify'] }}</p>
+                <p class="pw-entry-copy" data-buy-verify>{{ $copy['buy_verify'] }}</p>
                 <a href="{{ route('verification.notice') }}">{{ $copy['verify_link'] }}</a>
             @elseif(!$eligible)
                 <p class="pw-entry-copy" data-buy-ineligible>{{ $copy['buy_not_eligible'] }}</p>
-            @else
-                <form method="post" action="{{ route('extensions.wizarr.shop-access.buy.start') }}" class="pw-entry-form">
-                    @csrf
-                    <input type="hidden" name="offer" value="{{ $nonce }}">
-                    <label class="pw-entry-check"><input type="checkbox" name="accept" value="1" required> <span>{{ $copy['buy_terms_accept'] }}</span></label>
-                    <button class="pw-entry-primary" type="submit">{{ $copy['buy_button'] }}</button>
-                </form>
+            @endif
+            @if($terms !== '')<p class="pw-entry-copy" data-buy-terms>{{ $terms }}</p>@endif
+            @if(!$user || !$verified || $eligible)
+                @foreach($catalog as $service)
+                    <section class="pw-buy-service" data-buy-service="{{ $service['id'] }}" aria-label="{{ $service['name'] }}">
+                        <header><h2>{{ $service['name'] }}</h2>
+                            <span data-buy-free="{{ $service['free'] ?? 'unlimited' }}">{{ $service['full'] ? $copy['buy_service_full'] : ($service['free'] === null ? '' : str_replace(':count', (string) $service['free'], $copy['buy_service_free'])) }}</span>
+                        </header>
+                        @foreach($service['products'] as $product)
+                            <form method="post" action="{{ route('extensions.wizarr.shop-access.buy.start') }}" class="pw-buy-product" data-buy-product="{{ $product->id }}">
+                                @csrf
+                                <input type="hidden" name="product" value="{{ $product->id }}">
+                                <strong>{{ $product->name }}</strong>
+                                <span class="pw-buy-plans">
+                                    @foreach($product->plans as $plan)
+                                        <span data-buy-plan="{{ $plan->id }}">{{ $plan->name }}: {{ $plan->price($currency) }}</span>
+                                    @endforeach
+                                </span>
+                                @unless($service['full'])
+                                    <label class="pw-entry-check"><input type="checkbox" name="accept" value="1" required> <span>{{ $copy['buy_terms_accept'] }}</span></label>
+                                    <button class="pw-entry-primary" type="submit">{{ $copy['buy_choose'] }}</button>
+                                @endunless
+                            </form>
+                        @endforeach
+                    </section>
+                @endforeach
             @endif
         @endif
         <div class="pw-entry-links"><a href="{{ route('extensions.wizarr.shop-access') }}">{{ $copy['buy_back'] }}</a></div>

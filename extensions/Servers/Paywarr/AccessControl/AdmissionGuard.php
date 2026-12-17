@@ -42,8 +42,10 @@ final class AdmissionGuard
         }
         self::$registered = true;
         User::creating(fn (User $user) => AdmissionRegistration::check($user));
-        Order::creating(fn (Order $order) => self::check($order->user_id, self::ORDER));
-        Service::creating(fn (Service $service) => self::check($service->user_id, self::SERVICE));
+        // Premium Access: a customer who is not admitted may buy a chosen premium product (PremiumAccess reserves its place).
+        Order::creating(fn (Order $order) => PremiumAccess::allowsOrder($order->user_id) || self::check($order->user_id, self::ORDER));
+        Service::creating(fn (Service $service) => PremiumAccess::claim($service) || self::check($service->user_id, self::SERVICE));
+        PremiumAccess::register();
         if (class_exists(ServiceUpgrade::class)) {
             ServiceUpgrade::creating(fn (ServiceUpgrade $upgrade) => self::check(Service::whereKey($upgrade->service_id)->value('user_id'), self::CHANGE));
         }

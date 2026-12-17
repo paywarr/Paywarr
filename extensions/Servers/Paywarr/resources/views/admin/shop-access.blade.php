@@ -133,7 +133,7 @@
                                 <div class="pa-seat" data-seat="{{ $seat->state }}" data-pool="{{ $seat->pool }}" wire:key="seat-{{ $seat->id }}-{{ $seat->version }}">
                                     <span>
                                         <button type="button" class="pa-link" wire:click="inspectSeat({{ $seat->id }})">{{ $seat->user_id ? ($seatEmails[$seat->user_id] ?? 'Account #' . $seat->user_id) : 'Unused invitation' }}</button><br>
-                                        <small>{{ ucfirst($seat->pool) }} · {{ ucfirst($seat->source) }}
+                                        <small>{{ ucfirst($seat->pool) }}@if(str_starts_with((string) $seat->scope, 'service:')) · {{ $serviceNames[(int) substr($seat->scope, 8)] ?? 'Service' }}@endif · {{ ucfirst($seat->source) }}
                                             @if($seat->invoice_id) · <a href="{{ url('admin/invoices/' . $seat->invoice_id . '/edit') }}">Invoice #{{ $seat->invoice_id }}</a>@endif
                                             @if($seat->state === 'active') · {{ $seat->expires_at ? 'until ' . gmdate('M j, Y', $seat->expires_at) . ' UTC' : 'until revoked' }}@endif
                                             @if($seat->state === 'reserved' && $seat->reserved_until) · held until {{ gmdate('M j, H:i', $seat->reserved_until) }} UTC @endif
@@ -242,47 +242,76 @@
                                     <button class="pa-primary" type="submit" wire:loading.attr="disabled">Save ordinary places</button>
                                 </form>
                             </section>
-                            <section data-paid-access>
-                                <h2>Paid access</h2>
-                                <p>A one-time fee for shop access on a native Paymenter invoice. It buys no product; ending access keeps services, invoices and support.</p>
-                                <form wire:submit="saveSales">
-                                    <label>Paid access<select wire:model.live="sales.mode">
-                                        @foreach($salesModes as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
-                                    </select></label>
-                                    @if(($sales['mode'] ?? 'off') !== 'off')
-                                        <fieldset><legend>Price</legend>
-                                            <label>Fee<input type="text" inputmode="decimal" wire:model="sales.fee"></label>
-                                            <label>Currency<select wire:model="sales.currency"><option value="">Choose</option>
-                                                @foreach($currencies as $code)<option value="{{ $code }}">{{ $code }}</option>@endforeach
-                                            </select></label>
-                                            <p data-tax-note>{{ $taxNote }}</p>
-                                        </fieldset>
-                                        <fieldset><legend>Places and validity</legend>
-                                            @if(($sales['mode'] ?? 'off') === 'limited')
-                                                <label>Premium places<input type="number" min="0" wire:model="premiumCapacity" required></label>
-                                            @endif
-                                            @error('premiumCapacity') <p role="alert">{{ $message }}</p> @enderror
-                                            <label>Paid access lasts (days)<input type="number" min="1" wire:model="premiumDays" placeholder="Until revoked"></label>
-                                        </fieldset>
-                                        <fieldset><legend>Payment</legend>
-                                            <label>Place held for an unpaid invoice (minutes)<input type="number" min="5" max="1440" wire:model="sales.hold_minutes"></label>
-                                            <label>Wait for pending payments at most (hours)<input type="number" min="1" max="720" wire:model="sales.settle_hours"></label>
-                                            <div class="pa-stack" role="group" aria-label="Accepted gateways"><strong>Accepted gateways</strong>
-                                                @foreach($gateways as $id => $name)
-                                                    <label class="pa-row"><input type="checkbox" value="{{ $id }}" wire:model="sales.gateways"> {{ $name }}</label>
-                                                @endforeach
-                                                <small>Customers can only choose these; account credit is never accepted. Money that still arrives another way goes to payment review.</small>
-                                            </div>
-                                        </fieldset>
-                                        <label>Terms shown before payment<textarea rows="4" maxlength="4000" wire:model="sales.terms"></textarea></label>
-                                    @endif
-                                    @error('sales') <p role="alert">{{ $message }}</p> @enderror
-                                    <p>{{ $salesMode === 'off' ? 'Paid access is off: no buy entry is shown.' : 'Changes apply to new offers. Current grants and open payments keep the terms the customer accepted; turning paid access off keeps them too.' }}</p>
-                                    <button class="pa-primary" type="submit" wire:loading.attr="disabled">Save paid access</button>
-                                </form>
-                            </section>
                         @endif
                     </div>
+                </div>
+            @elseif($tab === 'premium')
+                <div class="pa-columns">
+                    <section data-paid-access>
+                        <h2>Premium Access</h2>
+                        <p>Customers who are not admitted buy one of the Paymenter products you choose here, with its own plans, prices and billing periods, through Paymenter's checkout. Paymenter provisions the service when the payment is confirmed; the shop opens then and stays open as long as the service. Cancelling or ending the service frees its place.</p>
+                        <form wire:submit="saveSales">
+                            <label>Premium Access<select wire:model.live="sales.mode">
+                                @foreach($salesModes as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                            </select></label>
+                            @if(($sales['mode'] ?? 'off') !== 'off')
+                                <fieldset data-premium-products><legend>Services and products</legend>
+                                    @forelse($productOptions as $serverId => $service)
+                                        <div class="pa-stack" role="group" aria-label="{{ $service['name'] }}" data-premium-service="{{ $serverId }}"><strong>{{ $service['name'] }}</strong>
+                                            @foreach($service['products'] as $id => $name)
+                                                <label class="pa-row"><input type="checkbox" value="{{ $id }}" wire:model.live="sales.products"> {{ $name }}</label>
+                                            @endforeach
+                                        </div>
+                                    @empty
+                                        <p>No product belongs to a service yet. Create products with a server in Paymenter first.</p>
+                                    @endforelse
+                                    <small>Services are your Paymenter servers, named as there (for example Plex, Emby, Jellyfin or Silo).</small>
+                                </fieldset>
+                                <fieldset data-premium-capacity><legend>Places</legend>
+                                    <label>Capacity<select wire:model.live="sales.capacity">
+                                        @foreach(\Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments::CAPACITY as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                                    </select></label>
+                                    @if(($sales['capacity'] ?? 'shared') === 'shared')
+                                        <label>Premium places for all services<input type="number" min="0" wire:model="premiumCapacity" placeholder="Unlimited"></label>
+                                        @error('premiumCapacity') <p role="alert">{{ $message }}</p> @enderror
+                                    @else
+                                        @foreach($productOptions as $serverId => $service)
+                                            @if(array_intersect(array_map('strval', array_keys($service['products'])), (array) ($sales['products'] ?? [])))
+                                                <label>Places for {{ $service['name'] }}<input type="number" min="0" wire:model="premiumLimits.{{ $serverId }}" placeholder="Unlimited"></label>
+                                            @endif
+                                        @endforeach
+                                    @endif
+                                    <label class="pa-row"><input type="checkbox" wire:model="sales.multiple"> Customers may buy more than one service</label>
+                                    <small>Empty means unlimited. Lowering a limit never removes anyone; it only stops new purchases.</small>
+                                </fieldset>
+                                <fieldset><legend>Payment</legend>
+                                    <label>Place held for an unpaid invoice (minutes)<input type="number" min="5" max="1440" wire:model="sales.hold_minutes"></label>
+                                    <label>Wait for pending payments at most (hours)<input type="number" min="1" max="720" wire:model="sales.settle_hours"></label>
+                                    <div class="pa-stack" role="group" aria-label="Accepted gateways"><strong>Accepted gateways</strong>
+                                        @foreach($gateways as $id => $name)
+                                            <label class="pa-row"><input type="checkbox" value="{{ $id }}" wire:model="sales.gateways"> {{ $name }}</label>
+                                        @endforeach
+                                        <small>Customers can only choose these for the first invoice; account credit is never accepted. Money that still arrives another way goes to payment review. Renewals are ordinary invoices.</small>
+                                    </div>
+                                </fieldset>
+                                <label>Terms the customer accepts when choosing<textarea rows="4" maxlength="4000" wire:model="sales.terms"></textarea></label>
+                            @endif
+                            @error('sales') <p role="alert">{{ $message }}</p> @enderror
+                            <p>{{ $salesMode === 'off' ? 'Premium Access is off: no buy entry is shown.' : 'Changes apply to new purchases. Current places and open payments keep the terms the customer accepted; turning Premium Access off keeps them too.' }}</p>
+                            <button class="pa-primary" type="submit" wire:loading.attr="disabled">Save Premium Access</button>
+                        </form>
+                    </section>
+                    <section data-premium-services>
+                        <h2>Places per service</h2>
+                        @forelse($services as $id => $service)
+                            <p data-premium-count="{{ $id }}" data-active="{{ $service['active'] }}" data-reserved="{{ $service['reserved'] }}" data-available="{{ $service['free'] ?? 'unlimited' }}" data-status="{{ $service['status'] }}">
+                                <strong>{{ $service['name'] }}</strong>: {{ $service['active'] }} in use · {{ $service['reserved'] }} held · {{ $service['free'] === null ? '' : $service['free'] . ' free · ' }}{{ ucfirst($service['status']) }}
+                            </p>
+                        @empty
+                            <p>No service is on offer.</p>
+                        @endforelse
+                        <p>Payments that need a decision are in Members &amp; places, filter Payment review.</p>
+                    </section>
                 </div>
             @else
                 <section data-portal-copy>

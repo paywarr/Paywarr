@@ -19,30 +19,30 @@ use Illuminate\Support\Facades\Event;
 use Throwable;
 
 /**
- * Optional paid shop admission (issue #151) on Paymenter's own invoices.
+ * Premium Access: optional paid shop admission on Paymenter's own products,
+ * invoices and gateways.
  *
- * A one-time fee, separate from any product: Paymenter's invoice, payment
- * page and gateways take the money; nothing here charges, stores card data or
- * creates an order or service. The invoice line has no reference, so
- * Paymenter's paid-invoice processing does nothing with it.
+ * V2 (PremiumAccess): staff choose Paymenter products; the services are the
+ * products' Paymenter servers (Plex, Emby, Jellyfin, Silo or any other
+ * connection, by its name). A customer who is not admitted chooses one, buys
+ * it through Paymenter's own product page, cart and checkout, and a place of
+ * that service is reserved inside the checkout transaction (capacity shared
+ * by all services or per service). Paymenter provisions the service when the
+ * invoice is paid, as for any order; the place turns into shop admission only
+ * when the invoice's own succeeded transactions, from an allowed gateway and
+ * not account credit, add up to exactly its one line, for its owner. The place
+ * lives as long as the service: cancelling or deleting it frees the place.
  *
- * Flow: a verified, signed-in customer who is not admitted confirms the final
- * amount; a premium seat is reserved (capacity checked under the pool lock)
- * and one invoice is created for exactly that seat, with the terms snapshot.
- * The seat turns into a grant only when the invoice's own succeeded
- * transactions, from an allowed gateway and not account credit, add up to
- * exactly the snapshot amount in its currency, for its owner. Everything else
- * (partial, wrong amount, late, after a revocation) waits or goes to staff
- * review; nothing is granted on a redirect or an unpaid invoice.
+ * V1 places (a one-time fee on an invoice line without a product) keep their
+ * terms and are settled by the same state machine until they end.
  */
 final class AdmissionPayments
 {
     public const KEY = 'shop_admission:sales';
 
-    public const MODES = ['off' => 'Off', 'unlimited' => 'One-time fee, unlimited seats', 'limited' => 'One-time fee, limited premium seats'];
+    public const MODES = ['off' => 'Off', 'on' => 'On: customers may buy the products below'];
 
-    /** Session key of the offers shown to the customer (AdmissionPayments::offer), by nonce. */
-    public const OFFERS = 'paywarr.admission_offers';
+    public const CAPACITY = ['shared' => 'One limit for all services', 'service' => 'A limit per service'];
 
     private static bool $registered = false;
 
@@ -146,18 +146,30 @@ final class AdmissionPayments
         return DB::table('paywarr_admission_seats')->where('invoice_id', $invoiceId)->whereNull('manual_at')->update(['manual_at' => time()]) === 1;
     }
 
-    /** @return array{mode:string, fee:string, currency:string, terms:string, hold_minutes:int, settle_hours:int, gateways:list<int>, version:int} */
+    /**
+     * The settings; V1 settings (a one-time fee) read as off, since nothing is
+     * chosen to sell yet. Their places and open payments are kept.
+     *
+     * @return array{mode:string, products:list<int>, capacity:string, limits:array<string,?int>, multiple:bool, terms:string, hold_minutes:int, settle_hours:int, gateways:list<int>, version:int}
+     */
     public static function read(bool $lock = false): array
     {
         $query = self::row();
         $row = ($lock ? $query->lockForUpdate() : $query)->first(['value']);
+        $defaults = ['mode' => 'off', 'products' => [], 'capacity' => 'shared', 'limits' => [], 'multiple' => false, 'terms' => '',
+            'hold_minutes' => 60, 'settle_hours' => 72, 'gateways' => []];
         if ($row === null) {
-            return ['mode' => 'off', 'fee' => '0.00', 'currency' => '', 'terms' => '',
-                'hold_minutes' => 60, 'settle_hours' => 72, 'gateways' => [], 'version' => 0];
+            return $defaults + ['version' => 0];
         }
         $data = json_decode((string) $row->value, true, 8, JSON_THROW_ON_ERROR);
+        $data = is_array($data) ? $data : [];
+        $version = is_int($data['version'] ?? null) && $data['version'] > 0 ? $data['version'] : throw new DomainException('Invalid paid access settings.');
+        if (!array_key_exists('products', $data)) {
+            // V1: a fee without products. Off until staff choose products; terms, hold and gateways carry over.
+            $data = ['mode' => 'off'] + array_intersect_key($data, array_flip(['terms', 'hold_minutes', 'settle_hours', 'gateways'])) + $defaults;
+        }
 
-        return self::validate(is_array($data) ? $data : []) + ['version' => is_int($data['version'] ?? null) && $data['version'] > 0 ? $data['version'] : throw new DomainException('Invalid paid access settings.')];
+        return self::validate($data) + ['version' => $version];
     }
 
     private static function row(): Builder
@@ -165,45 +177,55 @@ final class AdmissionPayments
         return DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', self::KEY);
     }
 
-    /** Staff-chosen values only: the fee, currency and gateways must exist in Paymenter; nothing is assumed. */
+    /** Staff-chosen values only: products with a server and gateways that exist in Paymenter; nothing is assumed. */
     public static function validate(array $data): array
     {
         $mode = $data['mode'] ?? null;
-        $fee = $data['fee'] ?? null;
-        $currency = $data['currency'] ?? null;
+        $products = $data['products'] ?? null;
         $gateways = $data['gateways'] ?? null;
-        if (!isset(self::MODES[$mode]) || !is_string($data['terms'] ?? null)
-            || strlen($data['terms']) > 4000 || preg_match('//u', $data['terms']) !== 1
+        $limits = $data['limits'] ?? [];
+        $list = fn ($v) => is_array($v) && array_is_list($v) && array_filter($v, 'is_int') === $v;
+        if (!isset(self::MODES[$mode]) || !isset(self::CAPACITY[$data['capacity'] ?? null]) || !is_bool($data['multiple'] ?? null)
+            || !is_string($data['terms'] ?? null) || strlen($data['terms']) > 4000 || preg_match('//u', $data['terms']) !== 1
             || !is_int($data['hold_minutes'] ?? null) || $data['hold_minutes'] < 5 || $data['hold_minutes'] > 1440
             || !is_int($data['settle_hours'] ?? null) || $data['settle_hours'] < 1 || $data['settle_hours'] > 720
-            || !is_string($fee) || preg_match('/\A\d{1,10}\.\d{2}\z/', $fee) !== 1 || !is_string($currency)
-            || !is_array($gateways) || !array_is_list($gateways) || array_filter($gateways, 'is_int') !== $gateways) {
+            || !$list($products) || !$list($gateways) || !is_array($limits)) {
             throw new DomainException('Invalid paid access settings.');
         }
-        if ($mode !== 'off' && ((float) $fee <= 0 || $gateways === [] || !DB::table('currencies')->where('code', $currency)->exists()
+        $products = array_values(array_unique($products));
+        $servers = \App\Models\Product::query()->whereIn('id', $products)->whereNotNull('server_id')->pluck('server_id', 'id')->all();
+        if ($mode !== 'off' && ($products === [] || count($servers) !== count($products) || $gateways === []
             || Gateway::whereIn('id', $gateways)->count() !== count(array_unique($gateways)))) {
-            throw new DomainException('Paid access needs a fee, an existing currency and at least one gateway.');
+            throw new DomainException('Premium Access needs at least one product of a service and at least one gateway.');
+        }
+        $clean = [];
+        foreach (array_unique(array_map('intval', $servers)) as $server) {
+            $limit = $limits[(string) $server] ?? $limits[$server] ?? null;
+            if ($limit !== null && (!is_int($limit) || $limit < 0 || $limit > 1000000)) {
+                throw new DomainException('Invalid paid access settings.');
+            }
+            $clean[(string) $server] = $limit;
         }
 
-        // Tax follows Paymenter's own settings (AdmissionPayments::quote); there is no separate tax setting here.
-        return ['mode' => $mode, 'fee' => $fee, 'currency' => $currency, 'terms' => trim($data['terms']),
-            'hold_minutes' => $data['hold_minutes'], 'settle_hours' => $data['settle_hours'], 'gateways' => array_values(array_unique($gateways))];
+        // Prices, billing periods and tax are the products' own in Paymenter; nothing is priced here.
+        return ['mode' => $mode, 'products' => $products, 'capacity' => $data['capacity'], 'limits' => $clean, 'multiple' => $data['multiple'],
+            'terms' => trim($data['terms']), 'hold_minutes' => $data['hold_minutes'], 'settle_hours' => $data['settle_hours'],
+            'gateways' => array_values(array_unique($gateways))];
     }
 
     /**
-     * Saves the paid access settings and the premium pool (limit, validity) together.
+     * Saves Premium Access and the premium pool's shared limit together
+     * ($sharedCapacity: null unlimited; per service the pool has no limit and
+     * $settings['limits'] apply). Places live as long as their service.
      * Turning sales off keeps current grants and open payment attempts.
      */
-    public static function save(array $settings, ?int $premiumCapacity, ?int $validityDays, int $version, int $poolVersion): void
+    public static function save(array $settings, ?int $sharedCapacity, int $version, int $poolVersion): void
     {
         if (!AdmissionSettings::canConfigure()) {
             throw new DomainException('Configuration denied.');
         }
         $settings = self::validate($settings);
-        if ($settings['mode'] === 'limited' && $premiumCapacity === null) {
-            throw new DomainException('A limited premium pool needs a number of seats.');
-        }
-        DB::transaction(function () use ($settings, $premiumCapacity, $validityDays, $version, $poolVersion): void {
+        DB::transaction(function () use ($settings, $sharedCapacity, $version, $poolVersion): void {
             if (self::read(true)['version'] !== $version) {
                 throw new DomainException('Paid access settings changed. Refresh and try again.');
             }
@@ -214,17 +236,25 @@ final class AdmissionPayments
             } else {
                 self::row()->update(['value' => $json, 'updated_at' => now()]);
             }
-            (new AdmissionSeats)->configure('premium', $settings['mode'] === 'limited' ? $premiumCapacity : null, $validityDays, $poolVersion);
-            AdmissionSettings::audit('sales.' . $settings['mode'], null, $version + 1);
+            (new AdmissionSeats)->configure('premium', $settings['capacity'] === 'shared' ? $sharedCapacity : null, null, $poolVersion);
+            AdmissionSettings::audit('sales.' . $settings['mode'] . '.' . $settings['capacity'], null, $version + 1);
         });
     }
 
-    /** Whether paid access is offered at all right now (mode on, private shop, a premium seat free). */
+    /** Whether paid access is offered at all right now (on, private shop, a service with a free place). */
     public static function open(): bool
     {
         try {
-            return in_array((new AdmissionStore)->mode(), ['application', 'invite'], true)
-                && self::read()['mode'] !== 'off' && (new AdmissionSeats)->hasRoom('premium');
+            if (!in_array((new AdmissionStore)->mode(), ['application', 'invite'], true) || ($settings = self::read())['mode'] === 'off') {
+                return false;
+            }
+            foreach (PremiumAccess::catalog($settings) as $service) {
+                if (!$service['full']) {
+                    return true;
+                }
+            }
+
+            return false;
         } catch (Throwable) {
             return false;
         }
@@ -242,127 +272,41 @@ final class AdmissionPayments
     }
 
     /**
-     * Whether $user may start buying: verified, not impersonated, not staff
-     * acting as someone else, and not admitted (or holding an invitation, a
-     * decline or a revocation, which need staff). An expired grant may buy again.
+     * Whether $user may start buying (a place of service $serverId, or of any
+     * service): verified, not impersonated, nothing in payment review, and not
+     * admitted (or holding an invitation, a decline or a revocation, which
+     * need staff). An expired grant may buy again. A customer admitted only by
+     * bought places may buy another service when staff allow several; a
+     * customer admitted otherwise simply uses the shop.
      */
-    public static function eligible(User $user): bool
+    public static function eligible(User $user, ?int $serverId = null, ?array $settings = null): bool
     {
         $store = new AdmissionStore;
         if (!$user->hasVerifiedEmail() || (app()->bound('request') && request()->hasSession() && session()->has('impersonating'))) {
             return false;
         }
+        $settings ??= self::read();
         $status = $store->forUser((int) $user->id, (string) $user->email);
         $seats = new AdmissionSeats;
-
         $identity = AdmissionStore::key((string) $user->email);
-        // A payment waiting for a staff decision is settled first: no second fee meanwhile.
+        // A payment waiting for a staff decision is settled first: no second purchase meanwhile; a V1 place is one place.
         if ($seats->live($identity) !== null || DB::table('paywarr_admission_seats')->where('identity', $identity)->where('state', 'review')->exists()) {
+            return false;
+        }
+        $held = DB::table('paywarr_admission_seats')->where('live_identity', $identity)->where('scope', 'like', 'service:%')->pluck('scope')->all();
+        if ($serverId !== null && in_array(AdmissionSeats::scope($serverId), $held, true)) {
+            return false;
+        }
+        if ($held !== [] && !$settings['multiple']) {
             return false;
         }
 
         return match ($status) {
             'none', 'pending' => true,
-            'approved' => $seats->status($identity) === 'expired',
+            // Admitted only by bought places (all ended, or more services allowed); never an ordinary customer.
+            'approved' => $seats->status($identity) === 'expired' || ($held !== [] && $settings['multiple']),
             default => false,
         };
-    }
-
-    /**
-     * The amount the customer pays: the staff fee with Paymenter's own tax
-     * rules (Settings::tax for this customer, tax_enabled, tax_type), exactly
-     * as a native product price, so the portal, the invoice, its PDF and the
-     * receipt agree. Exclusive tax is added to the fee; inclusive tax is part of it.
-     *
-     * @return array{fee:string, currency:string, tax_type:string, tax_rate:string, tax:string, total:string}
-     */
-    public static function quote(?User $user, ?array $settings = null): array
-    {
-        $settings ??= self::read();
-        $rate = null;
-        if (config('settings.tax_enabled', false) && $user !== null) {
-            $rate = Settings::tax($user) ?: null;
-        }
-        $currency = \App\Models\Currency::query()->find($settings['currency']);
-        $price = new \App\Classes\Price(['price' => (float) $settings['fee'], 'currency' => $currency], apply_exclusive_tax: true, tax: $rate ?? 0);
-
-        return ['fee' => $settings['fee'], 'currency' => $settings['currency'],
-            'tax_type' => $rate === null ? 'none' : (string) config('settings.tax_type', 'inclusive'),
-            'tax_rate' => number_format((float) ($rate->rate ?? 0), 2, '.', ''),
-            'tax' => number_format((float) $price->tax, 2, '.', ''), 'total' => number_format((float) $price->price, 2, '.', '')];
-    }
-
-    /**
-     * The offer the customer sees and confirms: amount, currency, tax, terms,
-     * validity, gateways and the settings revision, bound to the account and
-     * valid for a short time. Kept in the server-side session; the form only
-     * carries its nonce. start() takes it and compares it with a fresh offer
-     * under the locks, so nothing the customer did not see can be invoiced.
-     */
-    public static function offer(User $user): array
-    {
-        $settings = self::read();
-
-        return self::quote($user, $settings) + ['user_id' => (int) $user->id, 'identity' => AdmissionStore::key((string) $user->email),
-            'terms' => $settings['terms'], 'terms_hash' => hash('sha256', $settings['terms']),
-            'validity_days' => (new AdmissionSeats)->pools()['premium']['validity_days'], 'gateways' => $settings['gateways'],
-            'settings_version' => $settings['version'], 'until' => time() + 1800];
-    }
-
-    /** The fields of an offer that must not change between showing and invoicing. */
-    private static function binding(array $offer): array
-    {
-        return array_intersect_key($offer, array_flip(['fee', 'currency', 'tax_type', 'tax_rate', 'tax', 'total', 'user_id', 'identity',
-            'terms_hash', 'validity_days', 'gateways', 'settings_version']));
-    }
-
-    /**
-     * Reserves a premium seat and creates its one invoice for the confirmed
-     * $offer, or returns the open attempt (a retry or a second tab never makes
-     * a second invoice or seat). A changed or expired offer refuses.
-     */
-    public function start(User $user, array $offer, string $description): Invoice
-    {
-        if (($open = self::openAttempt($user)) !== null) {
-            return Invoice::findOrFail($open->invoice_id);
-        }
-        if ((int) ($offer['user_id'] ?? 0) !== (int) $user->id || (int) ($offer['until'] ?? 0) < time()) {
-            throw new OfferChanged;
-        }
-        $now = time();
-        $seats = new AdmissionSeats;
-
-        return DB::transaction(function () use ($user, $offer, $now, $seats, $description): Invoice {
-            // Lock order: the customer, the sales settings, then the pool (Payments::save: settings, then pool).
-            $fresh = User::query()->lockForUpdate()->findOrFail($user->id);
-            $settings = self::read(true);
-            if ($settings['mode'] === 'off' || !in_array((new AdmissionStore)->mode(), ['application', 'invite'], true) || !$fresh->hasVerifiedEmail()) {
-                throw new DomainException('Paid access is unavailable.');
-            }
-
-            return $seats->allocate('premium', function () use ($fresh, $settings, $offer, $now, $seats, $description): Invoice {
-                $this->expireHolds($now);
-                if (($open = self::openAttempt($fresh)) !== null) {
-                    return Invoice::findOrFail($open->invoice_id);
-                }
-                $current = ['terms' => $settings['terms'], 'gateways' => $settings['gateways'], 'settings_version' => $settings['version'],
-                    'terms_hash' => hash('sha256', $settings['terms']), 'validity_days' => $seats->pools()['premium']['validity_days'],
-                    'user_id' => (int) $fresh->id, 'identity' => AdmissionStore::key((string) $fresh->email)] + self::quote($fresh, $settings);
-                if (self::binding($current) != self::binding($offer) || self::binding($offer) === []) {
-                    throw new OfferChanged;
-                }
-                if (!self::eligible($fresh)) {
-                    throw new DomainException('Paid access is unavailable.');
-                }
-                $invoice = Invoice::create(['user_id' => $fresh->id, 'currency_code' => $current['currency'], 'due_at' => now(), 'status' => 'pending']);
-                $invoice->items()->create(['description' => $description, 'quantity' => 1, 'price' => $current['total']]);
-                $terms = self::binding($current) + ['terms' => $settings['terms'], 'settle_until' => $now + $settings['settle_hours'] * 3600];
-                $seats->insert($current['identity'], (int) $fresh->id, 'premium', 'reserved', 'payment', $now, ['reserved_until' => $now + $settings['hold_minutes'] * 60,
-                    'invoice_id' => $invoice->id, 'terms' => json_encode($terms, JSON_THROW_ON_ERROR)]);
-
-                return $invoice;
-            }, $now);
-        }, 3);
     }
 
     /** The snapshot terms of an admission invoice, or null for any other invoice. */
@@ -419,9 +363,21 @@ final class AdmissionPayments
         if ($seat->manual_at !== null && $succeeded->isNotEmpty()) {
             return 'mismatch';
         }
-        if ((int) $invoice->user_id !== (int) $seat->user_id || $invoice->currency_code !== $terms['currency']
-            || $items->count() !== 1 || $cents($items[0]->price) !== $cents($terms['total']) || (int) $items[0]->quantity !== 1
-            || $items[0]->reference_type !== null) {
+        if (($terms['kind'] ?? 'fee') === 'product') {
+            // One line for exactly the reserved service, as Paymenter's checkout wrote it (price with tax, quantity).
+            $line = $items[0] ?? null;
+            $due = $line === null ? 0 : $cents($line->price) * (int) $line->quantity;
+            if ($items->count() !== 1 || $line->reference_type !== \App\Models\Service::class || (int) $line->reference_id !== (int) $seat->service_id
+                || !isset($terms['price']) || $cents($line->price) !== $cents($terms['price']) || (int) $line->quantity !== (int) ($terms['quantity'] ?? 0)) {
+                return 'mismatch';
+            }
+        } else {
+            $due = $cents($terms['total']);
+            if ($items->count() !== 1 || $cents($items[0]->price) !== $due || (int) $items[0]->quantity !== 1 || $items[0]->reference_type !== null) {
+                return 'mismatch';
+            }
+        }
+        if ((int) $invoice->user_id !== (int) $seat->user_id || $invoice->currency_code !== $terms['currency'] || $due <= 0) {
             return 'mismatch';
         }
         $allowed = $succeeded->filter(fn ($t) => !$t->is_credit_transaction && in_array((int) $t->gateway_id, $terms['gateways'], true)
@@ -432,8 +388,8 @@ final class AdmissionPayments
         $paid = $allowed->sum(fn ($t) => $cents($t->amount));
 
         return match (true) {
-            $paid === $cents($terms['total']) => 'paid',
-            $paid > $cents($terms['total']) => 'mismatch',
+            $paid === $due => 'paid',
+            $paid > $due => 'mismatch',
             $paid > 0 => 'partial',
             default => 'none',
         };
@@ -540,7 +496,7 @@ final class AdmissionPayments
                 // Part of the money arrived and the hold is over: a person refunds or completes it.
                 return $review('partial');
             }
-            $this->cancel($invoice);
+            $this->cancel($invoice, $seat);
             $update(['state' => 'released', 'live_identity' => null, 'released_at' => $now, 'release_reason' => 'abandoned']);
             $seats->audit('payment.abandoned', $seat->identity);
 
@@ -549,6 +505,11 @@ final class AdmissionPayments
         if ($seat->state === 'released' && $paid !== 'none') {
             // Paid after the attempt lapsed, was cancelled or sales stopped, never granted: review, once.
             return $review('late');
+        }
+        if ($seat->state === 'active' && $seat->service_id !== null
+            && in_array(\App\Models\Service::query()->whereKey($seat->service_id)->value('status') ?? 'deleted', ['cancelled', 'deleted'], true)) {
+            // The bought service ended (cancelled, terminated or deleted): its place is free again.
+            return $close('service-ended');
         }
         if ($seat->state === 'active') {
             if ($invoice->status === 'paid' && ($paid === 'paid' || ($terms['accepted'] ?? null) === self::fingerprint($invoice))) {
@@ -565,12 +526,18 @@ final class AdmissionPayments
         return (string) $seat->state;
     }
 
-    private function cancel(Invoice $invoice): void
+    private function cancel(Invoice $invoice, object $seat): void
     {
         if ($invoice->status === 'pending') {
             // Paymenter offers no payment for a cancelled invoice; a gateway that still settles it lands in review.
             $invoice->status = 'cancelled';
             $invoice->save();
+        }
+        $service = $seat->service_id === null ? null : \App\Models\Service::query()->find($seat->service_id);
+        if ($service !== null && $service->status === \App\Models\Service::STATUS_PENDING) {
+            // The unpaid order of an abandoned purchase ends with it; nothing was provisioned.
+            $service->status = \App\Models\Service::STATUS_CANCELLED;
+            $service->save();
         }
     }
 
@@ -589,7 +556,7 @@ final class AdmissionPayments
                 continue;
             }
             if ($invoice !== null) {
-                $this->cancel($invoice);
+                $this->cancel($invoice, $seat);
             }
             DB::table('paywarr_admission_seats')->where('id', $seat->id)->where('state', 'reserved')->update(['state' => 'released', 'live_identity' => null,
                 'released_at' => $now, 'release_reason' => 'abandoned'] + (new AdmissionSeats)->touch());
@@ -668,7 +635,7 @@ final class AdmissionPayments
                 }
                 $invoice = Invoice::query()->lockForUpdate()->find($seat->invoice_id);
                 $user = User::query()->find($seat->user_id);
-                if ($invoice === null || $user === null || AdmissionStore::key((string) $user->email) !== $seat->identity || $seats->live($seat->identity) !== null) {
+                if ($invoice === null || $user === null || AdmissionStore::key((string) $user->email) !== $seat->identity || $seats->live($seat->identity, (string) $seat->scope) !== null) {
                     throw new DomainException('This payment cannot be granted. Refund it instead.');
                 }
                 if ($seat->granted_at !== null) {
