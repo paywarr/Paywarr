@@ -268,9 +268,10 @@ async function fillRegistration(page, email) {
     await fresh.waitForURL(url => url.pathname !== '/register');
     await fresh.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     await fresh.getByText('Verify your email address before you buy access.').waitFor();
-    const mailed = execFileSync('docker', ['exec', '-e', 'MAIL_TO=fresh-buyer@example.com', '-w', '/app', process.env.IT_CONTAINER, 'sh', '-ec',
-      '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \\"/it/mail-link.php\\";"']).toString().match(/^LINK (\S+)$/m)?.[1];
-    assert.ok(mailed && mailed.startsWith(base + '/email/verify/'), 'the verification mail holds a link: ' + mailed);
+    const mailOut = execFileSync('docker', ['exec', '-e', 'MAIL_TO=fresh-buyer@example.com', '-w', '/app', process.env.IT_CONTAINER, 'sh', '-ec',
+      '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \\"/it/mail-link.php\\";"']).toString();
+    const mailed = mailOut.match(/^LINK (\S+)$/m)?.[1];
+    assert.ok(mailed && mailed.startsWith(base + '/email/verify/'), 'the verification mail holds a link: ' + mailOut.replace(/signature=\w+/g, 'signature=…'));
     const phone = await pageFor(390,844);
     await phone.goto(mailed, {waitUntil:'networkidle'});
     assert.equal(new URL(phone.url()).pathname, '/login', 'another browser signs in first');
