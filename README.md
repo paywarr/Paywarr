@@ -28,15 +28,15 @@ subscription ends.
 
 ## Release channels
 
-Paywarr starts its official public version series at **1.0.0**, with **1.0.0-beta.1** planned first. Earlier internal versions are preserved in the [legacy changelog](docs/legacy-changelog.md). The version reset does not downgrade the database or functionality.
+Paywarr starts its official public version series at **1.0.0**, with **1.0.0** selected for direct stable publication. Earlier internal versions are preserved in the [legacy changelog](docs/legacy-changelog.md). The version reset does not downgrade the database or functionality.
 
 
 | Channel | Docker image | Status |
 |---|---|---|
 | Legacy stable | `ghcr.io/lolles1911/paywarr:latest` | Previous internal release; kept for migration and recovery |
-| Public Stable | `ghcr.io/paywarr/paywarr:latest` (also `:stable`) | Planned from 1.0.0; do not install until release is announced |
+| Public Stable | `ghcr.io/paywarr/paywarr:latest` (also `:stable`) | 1.0.0 candidate; use only after verified release announcement |
 | Dev | `ghcr.io/paywarr/paywarr:dev` | AMD64, development/testing only; automatically built after green CI; 1.0.0-dev.<revision> after the reset |
-| Beta | `ghcr.io/paywarr/paywarr:beta` | Planned 1.0.0-beta.1 opt-in prerelease; do not install until a beta release is announced |
+| Beta | `ghcr.io/paywarr/paywarr:beta` | Optional future prereleases; no beta published for 1.0.0 |
 
 Use a separate container, database, appdata and test accounts for Dev/Beta. Never share stable data with a test channel. The current development baseline is Paymenter 1.5.9; passing smoke checks on a newer upstream version does not constitute release approval. See [release readiness and known limitations](docs/release-readiness.md).
 
@@ -47,7 +47,7 @@ for the shop’s address.
 
 ### Unraid
 
-The existing stable image can be installed manually using the template below. A Community Applications listing is being prepared; do not assume it is available until announced. The dedicated [Unraid template repository](https://github.com/paywarr/Paywarr-Unraid) will be the catalog source when published.
+The legacy stable image can be installed manually using the template below. For public 1.0.0, use the new registry only after verified publication and follow the manual migration instructions. A Community Applications listing is being prepared; do not assume it is available until announced. The dedicated [Unraid template repository](https://github.com/paywarr/Paywarr-Unraid) will be the catalog source when published.
 
 1. Open the **Terminal** and add the template:
 
