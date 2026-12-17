@@ -43,6 +43,10 @@ try {
     served($get($browser($users['retain']), '/cart')->status() === 200, 'retained verified customer keeps the shop');
     $landing = $note($get('', '/shop-access'));
     served($landing->status() === 200 && str_contains($landing->body(), 'Why join?') && str_contains($landing->body(), 'id="shop-application"'), 'guest sees server-owned questions');
+    $adminPage = $note($get($browser($users['reviewer']), '/admin/paywarr-shop-access'));
+    served($adminPage->status() === 200 && str_contains($adminPage->body(), 'data-admission-admin'), 'admin review page renders for authorized reviewers');
+    $sellerPage = $get($jars['staff'], '/admin/paywarr-shop-access');
+    served(in_array($sellerPage->status(), [302, 403], true) && !str_contains($sellerPage->body(), 'data-admission-admin'), 'seller cannot access application details');
     $applicant = $users['applicant']->email;
     $denied(fn () => AdmissionSettings::submit($applicant, ['Other question' => 'A', 'B'], 1), 'client cannot supply question labels');
     AdmissionSettings::submit($applicant, ['A', 'B'], 1);

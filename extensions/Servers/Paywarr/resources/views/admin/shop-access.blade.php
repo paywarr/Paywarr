@@ -1,0 +1,149 @@
+<x-filament-panels::page>
+    <style>
+    .pw-access-admin{--pa-line:#d8dfe7;--pa-panel:#fff;--pa-soft:#f6f8fa;--pa-mute:#546274;--pa-accent:#08655c;--pa-alert:#a33131;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start;gap:1.2rem;font-size:.92rem;line-height:1.5}
+    .dark .pw-access-admin{--pa-line:#374451;--pa-panel:#171e27;--pa-soft:#202a35;--pa-mute:#b6c4d2;--pa-accent:#84ddc9;--pa-alert:#ffaaa5}
+    .pw-access-admin section,.pw-access-admin form,.pw-access-admin .pa-stack{display:flex;flex-direction:column;gap:.8rem;min-width:0}
+    .pw-access-admin section{border:1px solid var(--pa-line);background:var(--pa-panel);padding:clamp(.95rem,2vw,1.45rem);border-radius:1rem;overflow-wrap:anywhere}
+    .pw-access-admin h2{font-size:1.07rem;font-weight:650}
+    .pw-access-admin .pa-row{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+    .pw-access-admin .pa-row>*{min-width:0}
+    .pw-access-admin input:not([type=checkbox]),.pw-access-admin textarea,.pw-access-admin select{color:inherit;background:var(--pa-soft);width:100%;border:1px solid var(--pa-line);border-radius:.5rem;padding:.65rem;min-width:0;font:inherit}
+    .pw-access-admin select{color-scheme:light dark}
+    .pw-access-admin label{display:grid;gap:.35rem;font-weight:500}
+    .pw-access-admin .pa-row input:not([type=checkbox]){flex:1 1 11rem}
+    .pw-access-admin button{cursor:pointer;min-height:40px;padding:.55rem .9rem;border-radius:.55rem;font-weight:600;background:var(--pa-soft);border:1px solid var(--pa-line)}
+    .pw-access-admin :focus-visible{outline:2px solid var(--pa-accent);outline-offset:3px}
+    .pw-access-admin button.pa-primary{background:var(--pa-accent);color:var(--pa-panel);border-color:transparent}
+    .pw-access-admin p,.pw-access-admin small{color:var(--pa-mute)}
+    .pw-access-admin .pa-danger,.pw-access-admin [role=alert]{color:var(--pa-alert)}
+    .pw-access-admin .pa-list{display:grid;gap:.45rem}
+    .pw-access-admin button.pa-record{display:flex;text-align:start;justify-content:space-between;align-items:center;gap:.45rem;flex-wrap:wrap;font-weight:500;max-width:100%;min-width:0}
+    .pw-access-admin .pa-record[aria-pressed=true]{border-color:var(--pa-accent)}
+    .pw-access-admin .pa-state{font-size:.8rem;color:var(--pa-accent);border-radius:20px;padding:3px 9px;background:color-mix(in srgb,var(--pa-accent) 10%,transparent)}
+    .pw-access-admin .pa-state[data-state=revoked],.pw-access-admin .pa-state[data-state=declined]{color:var(--pa-alert)}
+    .pw-access-admin dd{white-space:pre-wrap;margin:.15rem 0 .7rem}
+    .pw-access-admin dt{font-weight:600}
+    @media(max-width:1050px){.pw-access-admin{grid-template-columns:minmax(0,1fr)}}
+    </style>
+    <div class="pw-access-admin" data-admission-admin>
+        <div class="pa-stack">
+            <section>
+                <div class="pa-row"><h2>Applications and invitations</h2><span class="pa-state">Live · {{ $modes[$activeMode] }}</span></div>
+                <form wire:submit="searchAddress">
+                    <div class="pa-row">
+                        <input type="email" placeholder="Find by exact email" aria-label="Find by exact email" wire:model="lookup" required>
+                        <button type="submit">Find</button>
+                    </div>
+                    @error('lookup') <p role="alert">{{ $message }}</p> @enderror
+                </form>
+                @if($detail)
+                    <section wire:key="decision-{{ $detail['version'] }}-{{ hash('sha256', $detail['email']) }}">
+                        <div class="pa-row"><strong>{{ $detail['email'] }}</strong><span class="pa-state" data-state="{{ $detail['state'] }}">{{ ucfirst($detail['state']) }}</span></div>
+                        <p>Updated {{ date('M j, Y H:i', $detail['updated_at']) }}
+                            @if($detail['user_id']) · Account #{{ $detail['user_id'] }} @endif
+                        </p>
+                        @if($detail['expires_at'])
+                            <p>{{ $detail['expires_at'] <= time() ? 'Expired' : 'Expires' }} {{ gmdate('M j, H:i', $detail['expires_at']) }} UTC</p>
+                        @endif
+                        @if($detail['answers'])
+                            <dl>
+                                @foreach($detail['answers'] as $question => $answer)
+                                    <dt>{{ $question }}</dt><dd>{{ $answer }}</dd>
+                                @endforeach
+                            </dl>
+                        @endif
+                        @if($detail['version'] !== $selectedVersion)
+                            <p role="alert">This record changed. Select it again to review the latest version.</p>
+                        @else
+                            <div class="pa-row">
+                                @if($detail['state'] === 'pending')
+                                    @if($issue)<button type="button" class="pa-primary" wire:click="reviewDecision('approve')" wire:confirm="Approve this application and email an invitation code?">Approve and invite</button>@endif
+                                    @if($update)<button type="button" class="pa-danger" wire:click="reviewDecision('decline')" wire:confirm="Decline this application and notify the applicant?">Decline</button>@endif
+                                @endif
+                                @if($issue && $detail['state'] === 'invited')
+                                    <button type="button" class="pa-primary" wire:click="reviewDecision('resend')" wire:confirm="Replace the previous code and send a new one?">Issue new code</button>
+                                @endif
+                                @if($update && in_array($detail['state'], ['invited', 'approved'], true))
+                                    <button type="button" class="pa-danger" wire:click="reviewDecision('revoke')" wire:confirm="Withdraw shop access or the unused code? Existing services and invoices will be kept.">Revoke</button>
+                                @endif
+                            </div>
+                        @endif
+                    </section>
+                @endif
+                <div class="pa-list">
+                    @forelse($records['items'] as $item)
+                        <button type="button" class="pa-record" wire:click="inspectAddress(@js($item['email']))" aria-pressed="{{ $selected === $item['email'] ? 'true' : 'false' }}">
+                            <span>{{ $item['email'] }}<br><small>{{ date('M j, Y H:i', $item['created_at']) }}</small></span>
+                            <span class="pa-state" data-state="{{ $item['state'] }}">{{ $item['expires_at'] && $item['expires_at'] <= time() ? 'Expired' : ucfirst($item['state']) }}</span>
+                        </button>
+                    @empty
+                        <p>No applications or invitations on this page.</p>
+                    @endforelse
+                </div>
+                <div class="pa-row">
+                    @if($cursors)<button type="button" wire:click="changePage(false)">Newer</button>@endif
+                    @if($records['next_cursor'])<button type="button" wire:click="changePage(true)">Older</button>@endif
+                </div>
+            </section>
+            @if($configure)
+                <section>
+                    <h2>Keep an existing customer</h2>
+                    <p>Preview a verified Paymenter account before closing the shop. You can revoke its access later.</p>
+                    <form wire:submit="previewAccount">
+                        <div class="pa-row">
+                            <input type="number" min="1" wire:model="account" placeholder="Paymenter user ID" aria-label="Paymenter user ID" required>
+                            <button type="submit">Preview account</button>
+                        </div>
+                        @error('account') <p role="alert">{{ $message }}</p> @enderror
+                    </form>
+                    @if($preview)
+                        <strong>#{{ $preview['id'] }} · {{ $preview['email'] }}</strong>
+                        <button type="button" wire:click="retainAccount" wire:confirm="Give this verified account access to the shop?">Keep shop access</button>
+                    @endif
+                </section>
+            @endif
+        </div>
+        <div class="pa-stack">
+            @if($issue)
+                <section>
+                    <h2>Direct invitation</h2>
+                    <p>No application needed, even when the form is closed. An invitation grants permission to shop only.</p>
+                    <form wire:submit="inviteAddress">
+                        <label>Recipient email<input type="email" wire:model="address" required maxlength="254"></label>
+                        @error('address') <p role="alert">{{ $message }}</p> @enderror
+                        <label>Code lifetime in days<input type="number" min="1" max="30" wire:model="days" required></label>
+                        @error('days') <p role="alert">{{ $message }}</p> @enderror
+                        @if($activeMode === 'public')<p>Codes can only be redeemed in a private shop.</p>@endif
+                        <button class="pa-primary" type="submit" wire:loading.attr="disabled">Send invitation</button>
+                    </form>
+                </section>
+            @endif
+            @if($configure)
+                <section>
+                    <h2>Storefront settings</h2>
+                    <form wire:submit="saveAccess">
+                        <label>Access mode
+                            <select wire:model.live="mode">
+                                @foreach($modes as $value => $label)
+                                    <option value="{{ $value }}">{{ $label }}</option>
+                                @endforeach
+                            </select>
+                        </label>
+                        @if($mode === 'application')
+                            <label class="pa-row"><input type="checkbox" wire:model="accepting"> Accept applications</label>
+                            <label>Questions, one per line<textarea wire:model="questions" rows="4" placeholder="Why would you like to join?"></textarea></label>
+                            <p>Up to five questions. Each answer is required.</p>
+                        @endif
+                        @error('questions') <p role="alert">{{ $message }}</p> @enderror
+                        @if($mode !== $activeMode)
+                            <p role="alert">{{ $mode === 'public' ? 'Anyone will be able to browse and buy under normal checkout rules.' : 'Only approved customers and authorized staff can shop. Existing customers are not automatically approved. Invoices and support remain available.' }}</p>
+                            <label>Type {{ $mode }} to confirm<input type="text" autocomplete="off" wire:model="confirmation" required></label>
+                        @endif
+                        @error('confirmation') <p role="alert">{{ $message }}</p> @enderror
+                        <button class="pa-primary" type="submit" wire:loading.attr="disabled">Save shop access</button>
+                    </form>
+                </section>
+            @endif
+        </div>
+    </div>
+</x-filament-panels::page>

@@ -88,7 +88,15 @@ $post = function (string $cookie, string $path, array $form) use ($get, $base) {
     preg_match('/name="csrf-token" content="([^"]+)"/', (string) $page->body(), $m);
     return Http::withHeaders(['Cookie' => $GLOBALS['itWithCookies']($cookie, $page)])->withoutRedirecting()->asForm()->post($base . $path, $form + ['_token' => $m[1] ?? '']);
 };
-$to = fn ($response) => (string) parse_url((string) $response->header('Location'), PHP_URL_PATH);
+$to = static function ($response): string {
+    $location = (string) $response->header('Location');
+    // Laravel generates the home URL without a trailing slash.
+    if ($location === '' || !in_array(parse_url($location, PHP_URL_HOST), [null, '127.0.0.1', 'admission.example'], true)) {
+        return '';
+    }
+
+    return (string) parse_url($location, PHP_URL_PATH) ?: '/';
+};
 $GLOBALS['itSeen'] = [];
 $note = function ($response) use ($to) {
     $GLOBALS['itSeen'][] = $response->status() . ($response->status() === 302 ? ' -> ' . $to($response) : '');
