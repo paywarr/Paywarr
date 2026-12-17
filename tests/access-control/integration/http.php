@@ -27,6 +27,10 @@ function served(bool $condition, string $what): void
 {
     if (!$condition) {
         $seen = $GLOBALS['itSeen'] ?? [];
+        $logs = glob(storage_path('logs/*.log')) ?: [];
+        foreach (array_slice(file((string) end($logs)) ?: [], -15) as $line) {
+            echo '        log: ' . substr(trim($line), 0, 300) . "\n";
+        }
         throw new RuntimeException($what . ' (got ' . (end($seen) ?: 'nothing') . ')');
     }
     echo "  ok    $what\n";
@@ -101,6 +105,11 @@ try {
     $users['staff']->forceFill(['role_id' => $role])->save();
     $guest = $browser(null);
     $jars = array_map($browser, $users);
+    // The cookie as the app reads it: through its own EncryptCookies middleware.
+    $raw = rawurldecode((string) $jars['approved']->getCookieByName('paymenter_remember')?->getValue());
+    $read = app(\Illuminate\Cookie\Middleware\EncryptCookies::class)->handle(\Illuminate\Http\Request::create('/', 'GET', [], ['paymenter_remember' => $raw]),
+        fn ($request) => response((string) $request->cookie('paymenter_remember')))->getContent();
+    served($read !== '' && UserSession::where('ulid', $read)->exists(), 'the remember cookie decrypts to a valid user session');
 
     // Public (no mode row): the shop is listed and open, as today.
     $setMode(null);
