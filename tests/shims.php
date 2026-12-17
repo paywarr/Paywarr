@@ -284,6 +284,20 @@ namespace App\Models {
         }
     }
 
+    /** Paid shop access refuses account credit on its invoices (AccessControl\AdmissionPayments). */
+    class InvoiceTransaction
+    {
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+
+        public static function saved(callable $listener): void {}
+        public static function saving(callable $listener): void {}
+    }
+
     class ServiceUpgrade
     {
         public static array $creating = [];
@@ -497,11 +511,40 @@ namespace Illuminate\Support\Facades {
         /** Paywarr's own property reads (Access Control's mode): no row, so Public. */
         public static function table(string $table): object
         {
-            return new class {
+            return new class($table) {
+                public function __construct(private string $table) {}
                 public function where(...$args): static { return $this; }
+                public function whereIn(...$args): static { return $this; }
+                public function whereNull(...$args): static { return $this; }
+                public function whereNotNull(...$args): static { return $this; }
+                public function orWhere(...$args): static { return $this; }
+                public function orderBy(...$args): static { return $this; }
                 public function lockForUpdate(): static { return $this; }
                 public function first($columns = []): mixed { return null; }
                 public function value($column): mixed { return null; }
+                public function exists(): bool { return false; }
+                public function count(): int { return 0; }
+                public function pluck(...$args): array { return []; }
+                public function insert(array $values): bool { return true; }
+                public function insertGetId(array $values): int { return 1; }
+                public function update(array $values): int { return 1; }
+                // Seat pools (issue #151) exist and are unlimited: capacity never refuses in unit tests.
+                public function get($columns = []): array
+                {
+                    return $this->table === 'paywarr_admission_pools'
+                        ? [(object) ['pool' => 'ordinary', 'capacity' => null, 'validity_days' => null, 'version' => 0],
+                            (object) ['pool' => 'premium', 'capacity' => null, 'validity_days' => null, 'version' => 0]]
+                        : [];
+                }
+            };
+        }
+
+        public static function connection(?string $name = null): object
+        {
+            return new class {
+                public function table(string $table): object { return DB::table($table); }
+                public function transaction(callable $callback, int $attempts = 1): mixed { return DB::transaction($callback); }
+                public function raw(string $value): string { return $value; }
             };
         }
 

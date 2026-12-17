@@ -26,8 +26,8 @@
             <p role="alert">{{ session('shop_access_error') }}</p>
         @endif
         @if(!$user)
-            @php($intro = $copy[$apply ? 'intro_open' : ($mode === 'invite' ? 'intro_invite' : 'intro_closed')])
-            @if($intro !== '')<p class="pw-entry-copy">{{ $intro }}</p>@endif
+            @php($intro = $copy[$apply ? 'intro_open' : ($full ? 'apply_full' : ($mode === 'invite' ? 'intro_invite' : 'intro_closed'))])
+            @if($intro !== '')<p class="pw-entry-copy" @if($full) data-ordinary-full @endif>{{ $intro }}</p>@endif
             @if($copy['intro_signin'] !== '')<p class="pw-entry-copy">{{ $copy['intro_signin'] }}</p>@endif
             <div class="pw-entry-links">
                 <a class="pw-entry-primary" href="{{ route('login') }}">{{ $copy['sign_in'] }}</a>
@@ -51,8 +51,8 @@
                 <a href="{{ route('verification.notice') }}">{{ $copy['verify_link'] }}</a>
             @else
                 <p data-admission-status="{{ $status }}">{{ $copy[match ($status) {
-                    'pending', 'invited', 'expired', 'declined', 'revoked' => 'status_' . $status,
-                    default => $apply ? 'status_apply' : 'status_invite',
+                    'pending', 'invited', 'expired', 'declined', 'revoked', 'lapsed' => 'status_' . $status,
+                    default => $apply ? 'status_apply' : ($full ? 'apply_full' : 'status_invite'),
                 }] }}</p>
                 @if(in_array($status, ['none', 'pending', 'invited'], true) && !session()->has('impersonating'))
                     <form method="post" action="{{ route('extensions.wizarr.shop-access.redeem') }}" class="pw-entry-form">
@@ -63,7 +63,14 @@
                     </form>
                 @endif
             @endif
+            @if($attempt)
+                @if($copy['buy_pending'] !== '')<p class="pw-entry-copy">{{ $copy['buy_pending'] }}</p>@endif
+                <div class="pw-entry-links"><a class="pw-entry-primary" data-buy-resume href="{{ route('invoices.show', \App\Models\Invoice::find($attempt->invoice_id) ?? $attempt->invoice_id) }}">{{ $copy['buy_resume'] }}</a></div>
+            @endif
             <div class="pw-entry-links"><a href="{{ route('dashboard') }}">{{ $copy['account_link'] }}</a><a href="{{ route('tickets') }}">{{ $copy['support_link'] }}</a></div>
+        @endif
+        @if($buy)
+            <div class="pw-entry-links pw-entry-form"><a class="pw-entry-primary" data-buy-entry href="{{ route('extensions.wizarr.shop-access.buy') }}">{{ $copy['buy_link'] }}</a></div>
         @endif
         @if($apply && !session('shop_access_notice'))
             @livewire('paywarr-shop-application')

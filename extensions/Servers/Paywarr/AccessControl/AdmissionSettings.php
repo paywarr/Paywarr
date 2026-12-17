@@ -118,7 +118,9 @@ final class AdmissionSettings
     {
         DB::transaction(function () use ($email, $answers, $version): void {
             $settings = self::read(true);
+            // A full ordinary pool closes the form; pending applications already sent stay for review.
             if ($settings['mode'] !== 'application' || !$settings['open'] || $settings['version'] !== $version
+                || !(new AdmissionSeats)->hasRoom('ordinary')
                 || !array_is_list($answers) || count($answers) !== count($settings['questions'])) {
                 throw new DomainException('Application form changed.');
             }

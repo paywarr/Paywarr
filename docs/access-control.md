@@ -160,3 +160,88 @@ Remaining risks:
 In **Admin → Shop access → Portal texts and appearance**, administrators with the full shop configuration permission can edit the portal title, descriptions, labels, buttons, status messages and submission notices for application and invite-only modes. The preview uses the active theme; no independent palette or HTML is accepted. Restore defaults loads a draft that must be saved. Texts are versioned separately from admission settings and changing them does not invalidate existing application forms or codes. Native Paymenter account forms, CAPTCHA, validation and mail templates remain managed by Paymenter.
 
 The navigation badge and Applications and invitations count show only pending applications, not issued codes or approved, declined or revoked records. Counts require the same review permission as the application list, and update on page rendering. Existing admission enforcement is unchanged.
+
+## Capacity pools and paid access (issue #151)
+
+Off by default. Both pools start unlimited and paid access starts `off`, so an
+upgraded shop behaves exactly as before until staff change a setting.
+
+**Storage.** Additive migrations (`extensions/Servers/Paywarr/migrations`, run
+by the image entrypoint and `install.sh`) add `paywarr_admission_pools` (limit,
+validity, optimistic version) and `paywarr_admission_seats` (with a version per
+seat, `resolved_at` for closed payment attempts and `manual_at` for staff-entered
+money). The admission record and account binding stay the only authority for
+*who* is admitted; a seat counts capacity and carries the grant's terms. One
+live seat per identity and one invoice per attempt are unique in the database.
+
+**Ordinary pool** (invitations, approvals, retained and restored customers):
+
+- Approval or a direct invitation reserves a seat until the code expires; a
+  re-sent code keeps it; revoking the invitation releases it. Redemption turns
+  exactly that reservation into the grant: a code whose place was released never
+  takes a new place.
+- A full pool hides the application form and refuses new applications, approvals
+  and invitations; pending applications stay in review and are not seats.
+- Existing customers: every approved account receives a `grandfathered` seat
+  before the first limit is stored (under the pool's lock), even above it.
+  Lowering a limit never revokes anyone.
+
+**Premium pool and paid access.** The buy entry appears only in a private mode,
+with sales on and a free premium place; when full only that entry disappears.
+An open attempt can always be resumed.
+
+1. The buy page shows the offer: fee with Paymenter's own tax rules
+   (`tax_enabled`, `tax_type`, the customer's rate — exactly as a product price,
+   so portal, invoice, PDF and receipt agree), currency, terms, validity and the
+   accepted gateways. The offer is kept in the server-side session, bound to the
+   account and valid for 30 minutes; the form carries only its nonce.
+2. Under the customer lock, the settings lock and the premium pool lock the
+   offer is compared with a fresh one; any change (amount, currency, tax, terms,
+   validity, gateways, settings revision, sales turned off) refuses with "offer
+   changed". Then one place is held and one invoice created (one line without a
+   service, upgrade or credit reference). A retry returns the same attempt.
+3. Paymenter's invoice page lists only the offer's gateways and saved methods,
+   and its pay call is refused server-side for any other gateway, account credit,
+   or an attempt that is closed or past its deadline. Ordinary invoices are not
+   touched.
+4. One state machine (`AdmissionPayments::settle`) runs after commit on payment
+   events, from the scheduler (every five minutes, in chunks, one failing attempt
+   does not stop the rest) and from staff actions; lock order is customer, pool,
+   invoice, seat, admission. A held attempt counts as occupied until this state
+   machine releases it, so the free count shown is what can be allocated.
+5. A grant needs the invoice paid and its succeeded transactions — from accepted
+   gateways, with a provider reference, no credit, none entered by staff — to
+   equal the snapshot exactly, before the settlement deadline. Late money, money
+   after a decline or revocation, partial money after the hold, a mark-paid
+   without money, another gateway or an edited invoice go to **payment review**,
+   once. A pending payment keeps the hold, never beyond the settlement window.
+6. Money is used once. A grant that expires, is released, revoked or refunded is
+   terminal; a review closed as refunded is terminal. Neither is reviewed or
+   granted again; access again needs a new fee. If the money of an active grant
+   changes (extra, edited or staff-entered transactions), access pauses for review;
+   staff may accept it as it is (kept until the money changes again). A refund or
+   chargeback the gateway reports ends the paid grant. A deleted native invoice
+   closes its attempt.
+
+Ending access (expiry, release, refund, revocation) never cancels services or
+touches invoices and support. Turning sales off keeps grants and open attempts.
+
+**Admin.** One *Shop access* page with an always visible summary (mode, pending
+applications, ordinary and premium places in use / held / free with open, full,
+unlimited or off — the same numbers the gate uses) and four tabs:
+*Applications & invitations* (status filter, pending first, search, direct
+invitation), *Members & places* (all places with search, pool and status filters
+and paging; customer and place detail; release of one exact place, renew,
+restore, revoke, payment review and refunds — all with optimistic versions),
+*Access settings* (mode, applications, ordinary limit and validity, paid access
+grouped as price, places and validity, payment) and *Portal texts*. The open tab
+is kept in the URL; unsaved drafts survive switching tabs.
+
+**Downgrade.** Not supported once paid access was used: without the seat tables
+every approved account is admitted again, including expired or refunded paid
+ones. Revoke those first, or keep the release with these migrations.
+
+**Tests.** `tests/access-control/integration/seats.php` and `payments.php` run on
+SQLite and MariaDB; `browser.cjs` covers the portal on mobile and every admin
+tab on desktop and at 390px (screenshots in the `shop-access-preview` artifact).
+Live gateways still need a sandbox run before paid access is exposed.

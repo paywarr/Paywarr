@@ -33,6 +33,9 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
     $routes = array_map(fn ($r) => $r->method . ' ' . $r->uri . ' ' . $r->name, $canonical);
     $expected = [
         'GET shop-access extensions.wizarr.shop-access',
+        'GET shop-access/buy extensions.wizarr.shop-access.buy',
+        'POST shop-access/buy extensions.wizarr.shop-access.buy.start',
+        'POST shop-access/buy/register extensions.wizarr.shop-access.buy.register',
         'POST shop-access/register extensions.wizarr.shop-access.register',
         'POST shop-access/redeem extensions.wizarr.shop-access.redeem',
         'GET paywarr/invitations/{code} extensions.wizarr.public-invite',

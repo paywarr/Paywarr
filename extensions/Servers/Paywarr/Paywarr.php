@@ -1239,6 +1239,7 @@ class Wizarr extends Server
         app()->bind('wizarr.guestLocked', fn () => ShopGate::guestLocked());
         // And every purchase again inside its transaction, whatever the page or theme.
         AccessControl\AdmissionGuard::register();
+        AccessControl\AdmissionPayments::register();
 
         // The theme's front page: what each subscription includes (see Storefront).
         app()->bind('wizarr.storefront', fn () => $this->storefront());
@@ -1378,6 +1379,14 @@ class Wizarr extends Server
                 $this->remindWatchParties();
                 if ((int) date('i') % 5 === 0) {
                     $this->runCapacity();
+                }
+                if ((int) date('i') % 5 === 2 && \Illuminate\Support\Facades\Schema::hasTable('paywarr_admission_seats')) {
+                    // Shop admission seats: lapsed holds and grants, late or refunded payments (also on every payment event).
+                    try {
+                        (new AccessControl\AdmissionPayments)->reconcile();
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
                 }
             })
                 ->everyMinute()

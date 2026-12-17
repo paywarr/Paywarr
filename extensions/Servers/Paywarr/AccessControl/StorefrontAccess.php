@@ -16,7 +16,7 @@ use Throwable;
  */
 final class StorefrontAccess
 {
-    public function __construct(private readonly AdmissionStore $store) {}
+    public function __construct(private readonly AdmissionStore $store, private ?AdmissionSeats $seats = null) {}
 
     /** Staff who may sell for customers: they see and use the shop whatever the mode. */
     public const STAFF_PERMISSIONS = ['admin.orders.create', 'admin.services.create', 'admin.services.update'];
@@ -42,6 +42,10 @@ final class StorefrontAccess
         }
         try {
             $admission = $this->store->forUser((int) $user->id, (string) $user->email, $lock);
+            // An admission whose seat expired or was released no longer opens the shop (issue #151).
+            if ($admission === 'approved' && ($this->seats ??= new AdmissionSeats)->status(AdmissionStore::key((string) $user->email)) !== null) {
+                $admission = 'revoked';
+            }
         } catch (Throwable) {
             $admission = 'unavailable';
         }
