@@ -219,7 +219,10 @@ async function fillRegistration(page, email) {
       await button(page, 'Checkout').click();
       await page.waitForURL(url => url.pathname === '/cart');
       await button(page, 'Checkout').click();
-      await page.waitForURL(url => /^\/invoices\/[^/]+$/.test(url.pathname));
+      await page.waitForURL(url => /^\/invoices\/[^/]+$/.test(url.pathname)).catch(async e => {
+        // Paymenter reports a refused checkout as a notification on the cart page.
+        throw new Error('checkout stayed on the cart: ' + (await page.locator('body').innerText()).slice(0, 1200).replace(/\s+/g, ' '));
+      });
     };
     await admin.reload({waitUntil:'networkidle'});
     await settings.locator('[data-pool-count=premium][data-available="1"]').waitFor();
