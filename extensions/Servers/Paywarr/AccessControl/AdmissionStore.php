@@ -44,7 +44,6 @@ final class AdmissionStore
         }
     }
 
-
     public static function key(string $email): string
     {
         return 'shop_admission:' . hash('sha256', AdmissionWorkflow::email($email));
@@ -90,6 +89,47 @@ final class AdmissionStore
         $row = $this->row($email)->first(['value']);
 
         return $row === null ? null : self::decode((string) $row->value, $email);
+    }
+
+    /**
+     * Bounded, newest-created-first administration list. Only identity and
+     * decision metadata leave storage; use authorized inspect for answers.
+     *
+     * @return array{items: list<array>, next_cursor: int|null}
+     */
+    public function recent(?int $beforeId = null, int $limit = 25): array
+    {
+        if ($limit < 1 || $limit > 100 || ($beforeId !== null && $beforeId < 1)) {
+            throw new DomainException('Invalid admission page.');
+        }
+        $query = DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)
+            ->where('name', 'Shop admission');
+        if ($beforeId !== null) {
+            $query->where('id', '<', $beforeId);
+        }
+
+        $rows = $query->orderByDesc('id')->limit($limit + 1)->get(['id', 'key', 'value']);
+        $items = [];
+        $cursor = null;
+        foreach ($rows as $row) {
+            if (count($items) === $limit) {
+                return ['items' => $items, 'next_cursor' => $cursor];
+            }
+
+            $record = json_decode((string) $row->value, true, 32, JSON_THROW_ON_ERROR);
+            if (!is_array($record)) {
+                throw new DomainException('Invalid admission record.');
+            }
+            self::validate($record);
+            if ($row->key !== self::key($record['email'])) {
+                throw new DomainException('Admission identity mismatch.');
+            }
+
+            $items[] = array_intersect_key($record, array_flip(['email', 'state', 'version', 'created_at', 'updated_at', 'user_id', 'expires_at']));
+            $cursor = (int) $row->id;
+        }
+
+        return ['items' => $items, 'next_cursor' => null];
     }
 
     /** Returns false on a duplicate; never replaces an existing record. */

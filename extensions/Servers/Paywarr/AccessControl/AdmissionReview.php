@@ -13,6 +13,14 @@ final class AdmissionReview
 {
     public function __construct(private readonly AdmissionStore $store) {}
 
+    /** Permission checked on every page; list results never include answers or token digests. */
+    public function recent(?int $beforeId = null, int $limit = 25): array
+    {
+        self::actor();
+
+        return $this->store->recent($beforeId, $limit);
+    }
+
     /** Read access is separate from permission to approve or revoke. */
     public function inspect(string $email): ?array
     {
@@ -26,13 +34,13 @@ final class AdmissionReview
     }
 
     /**
-     * Trusted server caller supplies current mode. Null expected version means
+     * Read the current mode from protected storage. Null expected version means
      * direct invite for a new identity only. Plain token is returned once after
      * persistence for future delivery; never include it in logs or list views.
      *
      * @return array{token: string, expires_at: int, version: int}
      */
-    public function issue(string $mode, string $email, ?int $expectedVersion, int $days): array
+    public function issue(string $email, ?int $expectedVersion, int $days): array
     {
         $actor = self::actor('admin.users.create', 'admin.users.update');
         if ($days < 1 || $days > 30) {
@@ -41,7 +49,7 @@ final class AdmissionReview
         $current = $this->expected($email, $expectedVersion);
         $now = time();
         $token = bin2hex(random_bytes(32));
-        $next = AdmissionWorkflow::invite($mode, $current, $email, $actor, $token, $now, $now + $days * 86400);
+        $next = AdmissionWorkflow::invite($this->store->mode(), $current, $email, $actor, $token, $now, $now + $days * 86400);
         $saved = $current === null ? $this->store->create($next) : $this->store->replace($current, $next);
         if (!$saved) {
             throw new DomainException('Admission changed. Refresh and review again.');
@@ -86,7 +94,7 @@ final class AdmissionReview
     private static function actor(string ...$permissions): int
     {
         $user = Auth::user();
-        if (!$user instanceof User || (int) $user->id < 1) {
+        if (!$user instanceof User || (int) $user->id < 1 || session()->has('impersonating')) {
             throw new DomainException('Admission review is not permitted.');
         }
         foreach (['admin.users.viewAny', ...$permissions] as $permission) {
