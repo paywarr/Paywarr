@@ -24,6 +24,9 @@ jobs:
       - name: Scenarios (extension against the Wizarr, Discord and Seerr stub)
         run: bash tests/run.sh
 
+      - name: Service Engine operation policy
+        run: php tests/service-engine/run.php
+
       - name: Paywarr Seasons (effects and the Christmas calendar)
         run: php tests/seasons/run.php
 
