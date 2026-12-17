@@ -135,7 +135,7 @@ try {
             $response = $http('/catalog');
             enforced($response->getStatusCode() === 302, "$name: Paywarr's catalog is closed to guests");
         } else {
-            echo "  -     $name: Paywarr's routes are not registered in this fixture (no Wizarr server); the catalog is covered by ShopGate::ADMISSION_ROUTES\n";
+            echo "  -     $name: no Wizarr server in this process; Paywarr's catalog, invitations and friend pass are checked over HTTP (http.php)\n";
         }
 
         // Signed in: ShopGate itself on the named shop route (a fixture request carries no session to sign in with).

@@ -108,19 +108,49 @@ activates it.
   to an existing service that create none of these rows (yearly billing,
   server switch) stay open to a revoked customer; an upgrade does not.
 
-Verified on real SQLite and MariaDB (`integration/enforce.php`) and in unit
-tests (`storefront.php`).
+### Hardening
+
+- **Revocation race.** Inside the purchase transaction the account binding is
+  read with `forUser(..., lock: true)` (`FOR UPDATE`), the row `replace()`
+  locks to approve or revoke. On MariaDB a revocation waits for the checkout,
+  or the checkout reads the committed revocation. SQLite serializes writing
+  transactions: a revocation cannot commit while the checkout's read
+  transaction is open, and a checkout whose snapshot went stale cannot commit
+  either. Tested with a second connection revoking between check and insert;
+  on both databases the purchase committed and the revocation waited.
+- **Staff by permission.** A role passes only with the permission for what it
+  creates: `admin.orders.create` for orders, `admin.services.create` or
+  `admin.services.update` for services (Paywarr's admin pages use update),
+  `admin.services.update` for upgrades. Any other role (support, impersonate
+  only) is a customer and needs admission. The shop pages are open to roles
+  with any of these three. Paymenter's admin API passes with a key holding
+  the permission.
+- **Impersonation** goes through Paymenter's `ImpersonateMiddleware`: with
+  `admin.users.impersonate` the request is the customer's, so the customer's
+  admission applies; without it the session is dropped and the admin acts
+  as themselves.
+- **Yearly billing** is a new commitment: `yearlyOffer()` offers nothing and
+  `switchToYearly()` refuses for customers who may not buy. "Keep paying
+  monthly" stays open. **Server switches** stay open: they create no invoice
+  or service, move only to an equal or cheaper choice, and a dearer one goes
+  through Upgrade, which is refused.
+- **Product exposure.** A global scope on `Category` empties root-category
+  listings (`whereNull('parent_id')`) for web visitors who may not buy. That
+  covers Paymenter's home page and shop menu in every theme. A service's own
+  category (`$service->product->category`) is not a listing and still loads.
+  Category, product, cart, catalog, shared-invitation and friend-pass routes
+  are refused by `ShopGate`, also for direct form posts.
+
+Verified on real SQLite and MariaDB (`integration/enforce.php`, and
+`integration/http.php` over nginx and PHP-FPM with a configured Wizarr
+server) and in unit tests (`storefront.php`).
 
 Remaining risks:
-- The admission read is not locked against a revoke committing at the same
-  moment; a purchase racing a revoke may complete once.
-- A future Paywarr or third-party job that creates a service while a customer
-  is the authenticated user would be checked against that customer.
-- Product lists on the front page of themes other than the bundled one show
-  products until clicked (the purchase itself is still refused); themes can
-  use `wizarr.shopLocked`.
-- The friend pass gives a non-member a free media week without a purchase;
-  in private modes only admitted members and staff can hand it out.
-- Paywarr's own routes (catalog, invitations, friend pass) are only covered by
-  route name; the fixture has no Wizarr server, so they are not exercised over
-  HTTP there.
+- A theme or extension that queries products or child categories directly
+  (not through root categories) can still list them; buying them is refused.
+- Purchase paths that create services outside a database transaction get the
+  check without the lock (none known in Paymenter 1.5.9 or Paywarr).
+- A future job that creates a service while a customer is the authenticated
+  user is checked against that customer.
+- On SQLite a revocation that loses the race fails with "database is locked"
+  and must be retried by the admin (no data is changed).
