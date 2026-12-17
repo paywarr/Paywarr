@@ -160,3 +160,80 @@ Remaining risks:
 In **Admin → Shop access → Portal texts and appearance**, administrators with the full shop configuration permission can edit the portal title, descriptions, labels, buttons, status messages and submission notices for application and invite-only modes. The preview uses the active theme; no independent palette or HTML is accepted. Restore defaults loads a draft that must be saved. Texts are versioned separately from admission settings and changing them does not invalidate existing application forms or codes. Native Paymenter account forms, CAPTCHA, validation and mail templates remain managed by Paymenter.
 
 The navigation badge and Applications and invitations count show only pending applications, not issued codes or approved, declined or revoked records. Counts require the same review permission as the application list, and update on page rendering. Existing admission enforcement is unchanged.
+
+## Capacity pools and paid access (issue #151)
+
+Off by default. Both pools start unlimited and paid access starts `off`, so an
+upgraded shop behaves exactly as before until staff change a setting.
+
+**Storage.** An additive migration (`extensions/Servers/Paywarr/migrations`,
+run by the image entrypoint and `install.sh`) adds `paywarr_admission_pools`
+(limit, validity, optimistic version) and `paywarr_admission_seats`. The
+admission record and account binding stay the only authority for *who* is
+admitted; a seat only counts capacity and carries the grant's terms (expiry,
+payment snapshot). `live_identity` is unique while a seat is reserved or active,
+so one verified identity never holds two seats; `invoice_id` is unique.
+
+**Ordinary pool** (invitations, approvals, retained and restored customers):
+
+- Approval or a direct invitation reserves a seat until the code expires; a
+  re-sent code keeps the same seat; revoking an unused code releases it.
+- Redemption turns the reservation into an active grant with the pool's
+  validity (empty: until revoked).
+- A full pool hides the application form and refuses new applications (also a
+  stale form or a direct POST); pending applications stay in review and are not
+  seats. Staff approval and direct invitations are refused while full.
+- At the first allocation after the upgrade every approved account receives a
+  `grandfathered` active seat and every open invitation a reserved one, even
+  above a newly set limit. Lowering a limit never revokes anyone.
+
+**Premium pool** (paid access): `unlimited` or `limited` (staff set the number;
+nothing is assumed). The buy entry appears only in a private mode, with sales
+on and a free premium seat; when full only that entry disappears. An open
+attempt can always be resumed from the portal.
+
+**Payment.** Paymenter's own invoice, payment page and gateways. The invoice has
+one line without a service, upgrade or credit reference, so Paymenter's paid
+invoice processing ignores it.
+
+1. A verified, signed-in, not-admitted customer sees the final amount (fee,
+   currency, explicit tax treatment with Paymenter's tax rate) and accepts the
+   terms. A new customer gets a short native registration window for their
+   address; registration grants nothing.
+2. Under the customer lock and the premium pool lock a seat is reserved with a
+   bounded hold and one invoice is created; amount, currency, tax, terms,
+   validity and the allowed gateways are snapshotted. A retry returns the same
+   attempt.
+3. `Invoice\Paid` and transaction events trigger a fresh locked settlement after
+   commit; the hourly scheduler (every five minutes) reconciles. Admission is
+   granted only when the invoice is paid and its succeeded transactions, from
+   allowed gateways and not account credit, equal the snapshot exactly for the
+   bound customer.
+4. Account credit is refused before any balance is used. A manual mark-paid,
+   another gateway, a changed invoice, an overpayment, a payment after a
+   decline or revocation, or a payment after the hold lapsed goes to **review**
+   (staff grant it if a seat is free, or record the refund). Nothing is granted
+   on a redirect or a processing payment.
+5. A processing payment keeps the hold for at most the configured settlement
+   window; an untouched expired hold cancels the invoice (Paymenter no longer
+   offers it for payment) and releases the seat.
+6. A refund or chargeback that the gateway reports (succeeded payments no longer
+   cover the amount, or the invoice is cancelled) ends the paid grant and frees
+   the seat. Staff can also record a refund made outside Paywarr.
+
+Ending access (expiry, release, refund, revocation) never cancels services or
+touches invoices and support. Turning sales off keeps grants and open attempts.
+Expiry is checked on every guarded request and purchase, before reconciliation.
+
+**Admin.** *Shop access* shows in-use / held / free counts per pool and the
+pending applications separately, the limits and validity, paid access settings,
+the latest seats with source, expiry and state, and explicit release, renew,
+refund and review actions. Every change is audited with the identity digest,
+never an address or code. All customer-facing texts are in *Portal texts*.
+
+**Tests.** `tests/access-control/integration/seats.php` runs on SQLite and
+MariaDB (defaults, backfill, lowered limits, full-pool refusals, reissue,
+expiry and release, a last-seat race on two connections, the payment cases
+above with Paymenter's `addPayment`); `browser.cjs` covers the buy entry on
+mobile and the admin counts on desktop. Live gateways still need a sandbox
+run before paid access is exposed.

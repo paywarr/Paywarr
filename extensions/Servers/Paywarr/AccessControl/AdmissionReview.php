@@ -57,6 +57,8 @@ final class AdmissionReview
         $now = time();
         $token = bin2hex(random_bytes(32));
         $next = AdmissionWorkflow::invite($this->store->mode(), $current, $email, $actor, $token, $now, $now + $days * 86400);
+        // The ordinary pool: a new invitation reserves a seat, a re-sent one keeps it; refused when full.
+        (new AdmissionSeats)->reserveInvitation(AdmissionStore::key($email), $next['expires_at'], $now);
         $saved = $current === null ? $this->store->create($next) : $this->store->replace($current, $next);
         if (!$saved) {
             throw new DomainException('Admission changed. Refresh and review again.');
@@ -85,6 +87,9 @@ final class AdmissionReview
         $next = $revoke ? AdmissionWorkflow::revoke($current, $actor, time()) : AdmissionWorkflow::decline($current, $actor, time());
         if (!$this->store->replace($current, $next)) {
             throw new DomainException('Admission changed. Refresh and review again.');
+        }
+        if ($revoke) {
+            (new AdmissionSeats)->release(AdmissionStore::key($email), 'revoked');
         }
     }
 

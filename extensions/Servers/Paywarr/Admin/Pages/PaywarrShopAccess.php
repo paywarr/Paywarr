@@ -11,6 +11,8 @@ use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Locked;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionCopy;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow;
@@ -35,6 +37,17 @@ class PaywarrShopAccess extends Page
     public string $lookup = '';
     public string $account = '';
     public array $copy = [];
+    // Capacity and paid access: empty number fields mean unlimited or until revoked.
+    public string $ordinaryCapacity = '';
+    public string $ordinaryDays = '';
+    public array $sales = [];
+    public string $premiumCapacity = '';
+    public string $premiumDays = '';
+
+    #[Locked]
+    public array $poolVersions = [];
+    #[Locked]
+    public int $salesRevision = 0;
 
     #[Locked]
     public int $copyRevision = 0;
@@ -87,6 +100,89 @@ class PaywarrShopAccess extends Page
         $this->loadSettings();
         if (AdmissionSettings::canConfigure()) {
             $this->loadCopy();
+            $this->loadCapacity();
+        }
+    }
+
+    private function loadCapacity(): void
+    {
+        try {
+            $pools = (new AdmissionSeats)->pools();
+            $sales = AdmissionPayments::read();
+        } catch (Throwable) {
+            return;
+        }
+        $this->poolVersions = array_map(fn ($pool) => $pool['version'], $pools);
+        $this->ordinaryCapacity = (string) ($pools['ordinary']['capacity'] ?? '');
+        $this->ordinaryDays = (string) ($pools['ordinary']['validity_days'] ?? '');
+        $this->premiumCapacity = (string) ($pools['premium']['capacity'] ?? '');
+        $this->premiumDays = (string) ($pools['premium']['validity_days'] ?? '');
+        $this->salesRevision = $sales['version'];
+        unset($sales['version']);
+        $sales['gateways'] = array_map('strval', $sales['gateways']);
+        $this->sales = $sales;
+    }
+
+    private static function optional(string $value): ?int
+    {
+        return trim($value) === '' ? null : (int) $value;
+    }
+
+    public function saveOrdinary(): void
+    {
+        abort_unless(AdmissionSettings::canConfigure(), 403);
+        $this->validate(['ordinaryCapacity' => ['nullable', 'integer', 'min:0', 'max:1000000'], 'ordinaryDays' => ['nullable', 'integer', 'min:1', 'max:36500']]);
+        try {
+            (new AdmissionSeats)->configure('ordinary', self::optional($this->ordinaryCapacity), self::optional($this->ordinaryDays), $this->poolVersions['ordinary'] ?? -1);
+            $this->loadCapacity();
+            Notification::make()->title('Ordinary places saved')->body('Nobody loses access when you lower the limit; only new places stop.')->success()->send();
+        } catch (Throwable) {
+            $this->addError('ordinaryCapacity', 'Could not save. Refresh if another administrator changed the limits.');
+        }
+    }
+
+    public function saveSales(): void
+    {
+        abort_unless(AdmissionSettings::canConfigure(), 403);
+        $this->validate(['premiumCapacity' => ['nullable', 'integer', 'min:0', 'max:1000000'], 'premiumDays' => ['nullable', 'integer', 'min:1', 'max:36500'],
+            'sales.fee' => ['required', 'regex:/\A\d{1,10}(\.\d{1,2})?\z/'], 'sales.hold_minutes' => ['required', 'integer'], 'sales.settle_hours' => ['required', 'integer']]);
+        $sales = $this->sales;
+        $sales['fee'] = number_format((float) $sales['fee'], 2, '.', '');
+        $sales['hold_minutes'] = (int) $sales['hold_minutes'];
+        $sales['settle_hours'] = (int) $sales['settle_hours'];
+        $sales['gateways'] = array_values(array_map('intval', array_filter((array) ($sales['gateways'] ?? []), 'is_numeric')));
+        $sales['currency'] = (string) ($sales['currency'] ?? '');
+        try {
+            AdmissionPayments::save($sales, self::optional($this->premiumCapacity), self::optional($this->premiumDays), $this->salesRevision, $this->poolVersions['premium'] ?? -1);
+            $this->loadCapacity();
+            Notification::make()->title('Paid access saved')->body('Current grants and open payments are kept.')->success()->send();
+        } catch (Throwable $e) {
+            $this->addError('sales', $e instanceof \DomainException ? $e->getMessage() : 'Could not save. Refresh and try again.');
+        }
+    }
+
+    /** Ends a customer's live seat (an unused invitation place, a grant) without changing the record's decision. */
+    public function releaseSeat(int $seat): void
+    {
+        abort_unless(AdmissionSettings::canConfigure(), 403);
+        $row = \Illuminate\Support\Facades\DB::table('paywarr_admission_seats')->where('id', $seat)->whereNotNull('live_identity')->first();
+        if ($row === null || $row->invoice_id !== null && $row->state === 'reserved') {
+            Notification::make()->title('Not released')->body('Refresh. An open payment is released by its hold or a refund.')->danger()->send();
+
+            return;
+        }
+        (new AdmissionSeats)->release($row->identity, 'staff');
+        Notification::make()->title('Place released')->success()->send();
+    }
+
+    public function resolvePayment(int $seat, string $action): void
+    {
+        abort_unless(AdmissionSettings::canConfigure(), 403);
+        try {
+            (new AdmissionPayments)->resolve($seat, $action);
+            Notification::make()->title('Payment updated')->success()->send();
+        } catch (Throwable $e) {
+            Notification::make()->title('Not changed')->body($e instanceof \DomainException ? $e->getMessage() : 'Refresh and try again.')->danger()->send();
         }
     }
 
@@ -238,6 +334,8 @@ class PaywarrShopAccess extends Page
         $this->inspectAddress($email);
         Notification::make()->title(match ($action) {
             'reopen' => 'Returned to review',
+            'release' => 'Place released',
+            'renew' => 'Shop access renewed',
             'restore' => 'Shop access restored',
             default => 'Application answers deleted',
         })->success()->send();
@@ -295,6 +393,28 @@ class PaywarrShopAccess extends Page
             'issue' => $canUpdate && $user->hasPermission('admin.users.create'),
             'update' => $canUpdate, 'records' => $this->pageOfRecords(), 'detail' => $record,
             'pending' => AdmissionActions::review()->pendingCount(), 'copyGroups' => AdmissionCopy::GROUPS,
-        ];
+        ] + $this->capacityData();
+    }
+
+    private function capacityData(): array
+    {
+        try {
+            $seats = new AdmissionSeats;
+            $pools = [];
+            foreach ($seats->pools() as $name => $pool) {
+                $pools[$name] = $pool + $seats->occupancy($name) + ['available' => $seats->available($name)];
+            }
+            $list = \Illuminate\Support\Facades\DB::table('paywarr_admission_seats')->orderByRaw("state = 'review' desc")->orderByDesc('id')->limit(40)->get();
+            $emails = User::query()->whereIn('id', $list->pluck('user_id')->filter())->pluck('email', 'id');
+
+            return ['pools' => $pools, 'seatList' => $list, 'seatEmails' => $emails, 'seatStatus' => $this->selected === null ? null : $seats->status(AdmissionStore::key($this->selected)),
+                'liveSeat' => $this->selected === null ? null : $seats->live(AdmissionStore::key($this->selected)),
+                'salesModes' => AdmissionPayments::MODES, 'taxModes' => AdmissionPayments::TAX,
+                'currencies' => \Illuminate\Support\Facades\DB::table('currencies')->pluck('code')->all(),
+                'gateways' => \App\Models\Gateway::query()->pluck('name', 'id')->all()];
+        } catch (Throwable) {
+            return ['pools' => null, 'seatList' => collect(), 'seatEmails' => collect(), 'seatStatus' => null, 'liveSeat' => null,
+                'salesModes' => AdmissionPayments::MODES, 'taxModes' => AdmissionPayments::TAX, 'currencies' => [], 'gateways' => []];
+        }
     }
 }

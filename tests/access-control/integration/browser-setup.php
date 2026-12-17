@@ -7,7 +7,10 @@ use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats;
 
 // The HTTP fixture deliberately exercises Paymenter's default theme. The
 // Chromium fixture also verifies the Paywarr theme's private navigation.
@@ -21,4 +24,17 @@ $user = User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Customer', 'e
 // This disposable code stays in the test process and out of screenshots and logs.
 $invite = AdmissionActions::review()->issue($user->email, null, 2);
 $registration = AdmissionActions::review()->issue('new-registration@example.com', null, 2);
+// Paid access (issue #151): one premium place, a fee in the first currency, a disabled
+// gateway row so the native invoice page lists no real payment method.
+User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Buyer', 'email' => 'buyer@example.com',
+    'password' => bcrypt('Portal-pass-12345'), 'email_verified_at' => now()]);
+$currency = DB::table('currencies')->value('code');
+if ($currency === null) {
+    DB::table('currencies')->insert(['code' => 'XTS', 'prefix' => '', 'suffix' => ' XTS', 'format' => '1,000.00']);
+    $currency = 'XTS';
+}
+$gateway = DB::table('extensions')->insertGetId(['name' => 'Browser sandbox', 'extension' => 'BrowserSandbox', 'type' => 'gateway',
+    'enabled' => 0, 'created_at' => now(), 'updated_at' => now()]);
+AdmissionPayments::save(['mode' => 'limited', 'fee' => '9.00', 'currency' => $currency, 'tax' => 'none', 'terms' => 'One-time fee for shop access.',
+    'hold_minutes' => 60, 'settle_hours' => 24, 'gateways' => [$gateway]], 1, null, 0, (new AdmissionSeats)->pools()['premium']['version']);
 echo $invite['token'], ' ', $registration['token'], "\n";

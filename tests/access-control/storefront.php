@@ -11,10 +11,33 @@ namespace App\Models {
     }
 }
 
+namespace Illuminate\Support\Facades {
+    // Seat rows of an admitted identity (issue #151): 'none' (approved before capacity), 'active' or 'expired'.
+    final class DB
+    {
+        public static string $seat = 'none';
+
+        public static function connection(?string $name = null): object
+        {
+            return new class {
+                public function table(string $table): object
+                {
+                    return new class {
+                        private bool $active = false;
+                        public function where($column, ...$args): static { $this->active = $this->active || $column === 'state'; return $this; }
+                        public function exists(): bool { return DB::$seat !== 'none' && (!$this->active || DB::$seat === 'active'); }
+                    };
+                }
+            };
+        }
+    }
+}
+
 namespace Paymenter\Extensions\Servers\Wizarr\AccessControl {
     // Boundary double: the real mode()/forUser() run on SQLite and MariaDB (integration/enforce.php).
     final class AdmissionStore
     {
+        public static function key(string $email): string { return 'shop_admission:' . hash('sha256', $email); }
         public string $mode = 'public';
         public array $admission = [];
         public bool $broken = false;
@@ -41,6 +64,7 @@ namespace {
 
     require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/ShopAdmission.php';
     require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/StorefrontAccess.php';
+    require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/AdmissionSeats.php';
 
     $passed = 0;
     $same = function (mixed $expected, mixed $actual, string $what) use (&$passed): void {
@@ -96,6 +120,13 @@ namespace {
             $store->admission[5] = $admission;
             $same($decision, $access->decide($customer), "$mode: admission '$admission'");
         }
+        $store->admission[5] = 'approved';
+        foreach (['none' => 'allow', 'active' => 'allow', 'expired' => 'denied'] as $seat => $decision) {
+            \Illuminate\Support\Facades\DB::$seat = $seat;
+            $same($decision, $access->decide($customer), "$mode: approved with seat '$seat'");
+            $same($decision === 'allow' ? null : 'denied', $access->purchaseRefusal($customer, null), "$mode: purchase with seat '$seat'");
+        }
+        \Illuminate\Support\Facades\DB::$seat = 'none';
     }
 
     // Fail closed.

@@ -77,6 +77,7 @@ final class AdmissionActions
             }
             $invite = self::review()->issue($email, null, 1);
             $record = (new AdmissionStore)->find($email);
+            (new AdmissionSeats)->activateInvitation(AdmissionStore::key($email), $userId, time());
             if ($record === null || !$store->replace($record, AdmissionWorkflow::redeem($record, $email, $userId, true, $invite['token'], time()))) {
                 throw new DomainException('Account changed.');
             }

@@ -68,7 +68,8 @@ final class ShopApplication extends Component
         $form = AdmissionSettings::read();
 
         return view('wizarr::client.shop-application', [
-            'available' => $form['mode'] === 'application' && $form['open'] && $form['version'] === $this->revision,
+            'available' => $form['mode'] === 'application' && $form['open'] && $form['version'] === $this->revision
+                && (new AdmissionSeats)->hasRoom('ordinary'),
             'questions' => $form['questions'],
             'copy' => AdmissionCopy::texts(),
         ]);

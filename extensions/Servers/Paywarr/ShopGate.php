@@ -40,6 +40,7 @@ class ShopGate
     /** Explicit guest exceptions; not a prefix match or a customer-editable URL. */
     private const GUEST_ROUTES = [
         'extensions.wizarr.shop-access', 'extensions.wizarr.shop-access.register',
+        'extensions.wizarr.shop-access.buy', 'extensions.wizarr.shop-access.buy.register',
         'login', '2fa', 'password.request', 'password.reset', 'oauth.redirect', 'oauth.handle',
         'extensions.wizarr.discord.login', 'extensions.wizarr.discord.callback',
         'legacy.extensions.wizarr.discord.login', 'legacy.extensions.wizarr.discord.callback',

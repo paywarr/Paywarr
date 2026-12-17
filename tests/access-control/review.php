@@ -56,6 +56,8 @@ namespace {
 
     require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/AdmissionWorkflow.php';
     require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/AdmissionReview.php';
+    require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/AdmissionSeats.php';
+    require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/PoolFull.php';
 
     final class ReviewSessionFixture
     {

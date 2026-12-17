@@ -47,6 +47,32 @@ final class AdmissionRegistration
         }
     }
 
+    /**
+     * A new customer who chose to buy access: native registration for this
+     * address while paid access is open. The account gets no admission;
+     * buying it needs a verified address and a confirmed payment afterwards.
+     */
+    public static function startPurchase(string $email): bool
+    {
+        if (!self::sessionAvailable()) {
+            return false;
+        }
+        session()->forget(self::SESSION);
+        try {
+            $email = AdmissionWorkflow::email($email);
+            if (config('settings.registration_disabled') || !AdmissionPayments::open()
+                || User::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
+                return false;
+            }
+            session()->regenerate();
+            session()->put(self::SESSION, ['email' => $email, 'digest' => 'purchase', 'until' => time() + 1800]);
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     /** Every registration page load and every account insert rechecks protected storage. */
     public static function allows(?string $email = null): bool
     {
@@ -64,6 +90,11 @@ final class AdmissionRegistration
                 || !is_int($grant['until'] ?? null) || $grant['until'] <= time()
                 || ($email !== null && AdmissionWorkflow::email($email) !== $grant['email'])) {
                 return false;
+            }
+
+            if ($grant['digest'] === 'purchase') {
+                // Still open on submit: a full premium pool or sales turned off closes registration again.
+                return AdmissionPayments::open();
             }
 
             return self::matches($store->find($grant['email']), $grant['digest']);

@@ -78,6 +78,26 @@ final class AdmissionWorkflow
         return $next;
     }
 
+    /**
+     * Admission bought by the account itself (AdmissionPayments, after a verified
+     * payment): from no record, a pending application or an open invitation.
+     * Never over a decline or a revocation, which stay staff decisions.
+     */
+    public static function purchase(?array $current, string $email, int $userId, int $now): array
+    {
+        $email = self::email($email);
+        if ($userId < 1 || $now < 1 || ($current !== null && ($current['email'] !== $email || !in_array($current['state'], ['pending', 'invited'], true)))) {
+            throw new DomainException('Admission requires a separate review.');
+        }
+        $next = self::advance($current ?? self::initial($email, [], $now), 'approved', $userId, $now);
+        if ($current === null) {
+            $next['version'] = 1;
+        }
+        $next['user_id'] = $userId;
+
+        return $next;
+    }
+
     public static function decline(array $record, int $actor, int $now): array
     {
         if ($record['state'] !== 'pending') {

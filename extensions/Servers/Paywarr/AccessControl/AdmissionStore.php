@@ -230,6 +230,23 @@ final class AdmissionStore
                 if ($this->bindingRow($userId)->where('value', $binding['raw'])->update(['value' => $value, 'updated_at' => now()]) !== 1) {
                     throw new DomainException('Account binding changed.');
                 }
+                // A restored admission is a new ordinary grant: the pool's limit applies.
+                (new AdmissionSeats)->grantOrdinary(self::key($email), $userId, 'restored', time());
+            } elseif ($action === 'release' && $state === 'approved' && (new AdmissionSeats)->live(self::key($email)) !== null) {
+                // Ends the grant (frees its seat) without revoking the decision; renew gives a new one.
+                $record['version']--;
+                (new AdmissionSeats)->release(self::key($email), 'staff', time());
+                AdmissionSettings::audit($action, $email, $record['version']);
+
+                return;
+            } elseif ($action === 'renew' && $state === 'approved' && $userId !== null
+                && (new AdmissionSeats)->status(self::key($email)) === 'expired') {
+                // An expired grant renewed by staff: a new ordinary seat with the pool's current validity.
+                $record['version']--;
+                (new AdmissionSeats)->grantOrdinary(self::key($email), $userId, 'renewal', time());
+                AdmissionSettings::audit($action, $email, $record['version']);
+
+                return;
             } else {
                 throw new DomainException('Unavailable action.');
             }
@@ -238,6 +255,42 @@ final class AdmissionStore
             }
             AdmissionSettings::audit($action, $email, $record['version']);
         }, 3);
+    }
+
+    /**
+     * A verified payment admits its own account (AdmissionPayments::settle):
+     * record and account binding change together. An account already approved
+     * for this address (an expired grant bought again) keeps its record.
+     * False for a revoked or re-addressed account, a decline, or a changed record.
+     */
+    public function grantPurchase(string $email, int $userId, int $now): bool
+    {
+        return DB::transaction(function () use ($email, $userId, $now): bool {
+            $binding = $this->binding($userId, true);
+            $record = $this->find($email);
+            if ($binding !== null) {
+                return $binding['state'] === 'approved' && $binding['email_key'] === self::key($email)
+                    && ($record['state'] ?? null) === 'approved' && $record['user_id'] === $userId;
+            }
+            try {
+                $next = AdmissionWorkflow::purchase($record, $email, $userId, $now);
+            } catch (DomainException) {
+                return false;
+            }
+            $json = self::encode($next);
+            if ($record === null) {
+                DB::table('properties')->insert(['key' => self::key($email), 'model_type' => 'paywarr', 'model_id' => 0,
+                    'name' => 'Shop admission', 'value' => $json, 'created_at' => now(), 'updated_at' => now()]);
+            } elseif (!$this->swap($email, self::encode($record), $json)) {
+                throw new StaleAdmission;
+            }
+            DB::table('properties')->insert(['key' => self::userKey($userId), 'model_type' => 'paywarr', 'model_id' => 0, 'name' => 'Shop admission account',
+                'value' => json_encode(['user_id' => $userId, 'email_key' => self::key($email), 'state' => 'approved', 'updated_at' => $next['updated_at']], JSON_THROW_ON_ERROR),
+                'created_at' => now(), 'updated_at' => now()]);
+            AdmissionSettings::audit('purchase', $email, $next['version']);
+
+            return true;
+        });
     }
 
     /** Compare-and-swap: stale approval, redemption or revocation returns false. */

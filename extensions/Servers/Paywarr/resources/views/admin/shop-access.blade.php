@@ -18,6 +18,7 @@
     .pw-access-admin .pa-danger,.pw-access-admin [role=alert]{color:var(--pa-alert)}
     .pw-access-admin .pa-list{display:grid;gap:.45rem}
     .pw-access-admin button.pa-record{display:flex;text-align:start;justify-content:space-between;align-items:center;gap:.45rem;flex-wrap:wrap;font-weight:500;max-width:100%;min-width:0}
+    .pw-access-admin .pa-seat{display:flex;justify-content:space-between;align-items:center;gap:.45rem;flex-wrap:wrap;padding:.55rem .9rem;border:1px solid var(--pa-line);border-radius:.55rem;min-width:0}
     .pw-access-admin .pa-record[aria-pressed=true]{border-color:var(--pa-accent)}
     .pw-access-admin .pa-state{font-size:.8rem;color:var(--pa-accent);border-radius:20px;padding:3px 9px;background:color-mix(in srgb,var(--pa-accent) 10%,transparent)}
     .pw-access-admin .pa-state[data-state=revoked],.pw-access-admin .pa-state[data-state=declined]{color:var(--pa-alert)}
@@ -42,6 +43,11 @@
                         <p>Updated {{ date('M j, Y H:i', $detail['updated_at']) }}
                             @if($detail['user_id']) · Account #{{ $detail['user_id'] }} @endif
                         </p>
+                        @if($detail['state'] === 'approved' && $seatStatus === 'expired')
+                            <p role="alert" data-seat-status="expired">Access ended: the place expired or was released.</p>
+                        @elseif($liveSeat && $liveSeat->expires_at)
+                            <p data-seat-expires>Access until {{ gmdate('M j, Y H:i', $liveSeat->expires_at) }} UTC</p>
+                        @endif
                         @if($detail['expires_at'])
                             <p>{{ $detail['expires_at'] <= time() ? 'Expired' : 'Expires' }} {{ gmdate('M j, H:i', $detail['expires_at']) }} UTC</p>
                         @endif
@@ -72,6 +78,12 @@
                                 @if($configure && $detail['state'] === 'revoked' && $detail['user_id'])
                                     <button type="button" class="pa-primary" wire:click="maintainRecord('restore')" wire:confirm="Restore shop access immediately for verified account #{{ $detail['user_id'] }}?">Restore shop access</button>
                                 @endif
+                                @if($configure && $detail['state'] === 'approved' && $liveSeat)
+                                    <button type="button" wire:click="maintainRecord('release')" wire:confirm="End this customer's place now? Shop access stops; services, invoices and support stay. You can renew it later.">Release place</button>
+                                @endif
+                                @if($configure && $detail['state'] === 'approved' && $seatStatus === 'expired' && !$liveSeat)
+                                    <button type="button" class="pa-primary" wire:click="maintainRecord('renew')" wire:confirm="Give this customer a new ordinary place with the current validity?">Renew access</button>
+                                @endif
                                 @if($configure && $detail['answers'] && $detail['state'] !== 'pending')
                                     <button type="button" class="pa-danger" wire:click="maintainRecord('erase')" wire:confirm="Permanently delete the saved questions and answers? The decision and shop access will stay unchanged.">Delete answers</button>
                                 @endif
@@ -94,6 +106,40 @@
                     @if($records['next_cursor'])<button type="button" wire:click="changePage(true)">Older</button>@endif
                 </div>
             </section>
+            @if($configure && $pools)
+                <section data-seat-list>
+                    <h2>Places</h2>
+                    <p>Newest first; payments that need a decision on top. Releasing a place stops shop access only.</p>
+                    <div class="pa-list">
+                        @forelse($seatList as $seat)
+                            <div class="pa-seat" data-seat="{{ $seat->state }}" data-pool="{{ $seat->pool }}">
+                                <span>{{ $seat->user_id ? ($seatEmails[$seat->user_id] ?? 'Account #' . $seat->user_id) : 'Unused invitation' }}<br>
+                                    <small>{{ ucfirst($seat->pool) }} · {{ ucfirst($seat->source) }}
+                                        @if($seat->invoice_id) · <a href="{{ url('admin/invoices/' . $seat->invoice_id . '/edit') }}">Invoice #{{ $seat->invoice_id }}</a>@endif
+                                        @if($seat->state === 'active') · {{ $seat->expires_at ? 'until ' . gmdate('M j, Y', $seat->expires_at) . ' UTC' : 'until revoked' }}@endif
+                                        @if($seat->state === 'reserved' && $seat->reserved_until) · held until {{ gmdate('M j, H:i', $seat->reserved_until) }} UTC @endif
+                                        @if($seat->release_reason) · {{ ucfirst($seat->release_reason) }}@endif
+                                    </small></span>
+                                <span class="pa-row">
+                                    <span class="pa-state" data-state="{{ $seat->state === 'review' ? 'declined' : $seat->state }}">{{ ucfirst($seat->state) }}</span>
+                                    @if($seat->live_identity && !($seat->invoice_id && $seat->state === 'reserved'))
+                                        <button type="button" wire:click="releaseSeat({{ $seat->id }})" wire:confirm="Release this place? Shop access stops; services, invoices and support stay.">Release</button>
+                                    @endif
+                                    @if($seat->state === 'active' && $seat->invoice_id)
+                                        <button type="button" class="pa-danger" wire:click="resolvePayment({{ $seat->id }}, 'refund')" wire:confirm="Record a refund made in the payment gateway and end this paid access?">Refunded</button>
+                                    @endif
+                                    @if($seat->state === 'review')
+                                        <button type="button" class="pa-primary" wire:click="resolvePayment({{ $seat->id }}, 'grant')" wire:confirm="Grant access for this payment? It needs a free place and a fully paid invoice.">Grant</button>
+                                        <button type="button" wire:click="resolvePayment({{ $seat->id }}, 'refunded')" wire:confirm="Mark this payment as refunded in the gateway and close it?">Refunded</button>
+                                    @endif
+                                </span>
+                            </div>
+                        @empty
+                            <p>No places in use yet.</p>
+                        @endforelse
+                    </div>
+                </section>
+            @endif
             @if($configure)
                 <section>
                     <h2>Keep an existing customer</h2>
@@ -152,6 +198,59 @@
                         <button class="pa-primary" type="submit" wire:loading.attr="disabled">Save shop access</button>
                     </form>
                 </section>
+                @if($pools)
+                <section data-capacity>
+                    <h2>Places</h2>
+                    <div class="pa-row">
+                        @foreach($pools as $name => $pool)
+                            <span class="pa-state" data-pool-count="{{ $name }}" data-active="{{ $pool['active'] }}" data-reserved="{{ $pool['reserved'] }}" data-available="{{ $pool['available'] ?? 'unlimited' }}">
+                                {{ ucfirst($name) }}: {{ $pool['active'] }} in use · {{ $pool['reserved'] }} held · {{ $pool['available'] === null ? 'unlimited' : $pool['available'] . ' free' }}
+                            </span>
+                        @endforeach
+                        <span class="pa-state" data-pending-indicator>{{ $pending }} pending applications (not counted)</span>
+                    </div>
+                    <form wire:submit="saveOrdinary">
+                        <label>Ordinary places (invitations and approvals)<input type="number" min="0" wire:model="ordinaryCapacity" placeholder="Unlimited"></label>
+                        @error('ordinaryCapacity') <p role="alert">{{ $message }}</p> @enderror
+                        <label>Ordinary access lasts (days)<input type="number" min="1" wire:model="ordinaryDays" placeholder="Until revoked"></label>
+                        @error('ordinaryDays') <p role="alert">{{ $message }}</p> @enderror
+                        <p>Empty means unlimited or until revoked; 0 places stops new ones. A full pool hides the application form; existing customers keep access.</p>
+                        <button class="pa-primary" type="submit" wire:loading.attr="disabled">Save ordinary places</button>
+                    </form>
+                </section>
+                <section data-paid-access>
+                    <h2>Paid access</h2>
+                    <p>A one-time fee for shop access, paid on a native invoice. It buys no product, and ending access keeps services, invoices and support.</p>
+                    <form wire:submit="saveSales">
+                        <label>Paid access<select wire:model.live="sales.mode">
+                            @foreach($salesModes as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                        </select></label>
+                        <label>Fee<input type="text" inputmode="decimal" wire:model="sales.fee"></label>
+                        <label>Currency<select wire:model="sales.currency"><option value="">Choose</option>
+                            @foreach($currencies as $code)<option value="{{ $code }}">{{ $code }}</option>@endforeach
+                        </select></label>
+                        <label>Tax<select wire:model="sales.tax">
+                            @foreach($taxModes as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                        </select></label>
+                        @if(($sales['mode'] ?? 'off') === 'limited')
+                            <label>Premium places<input type="number" min="0" wire:model="premiumCapacity" required></label>
+                        @endif
+                        @error('premiumCapacity') <p role="alert">{{ $message }}</p> @enderror
+                        <label>Paid access lasts (days)<input type="number" min="1" wire:model="premiumDays" placeholder="Until revoked"></label>
+                        <label>Place held for an unpaid invoice (minutes)<input type="number" min="5" max="1440" wire:model="sales.hold_minutes"></label>
+                        <label>Wait for pending payments at most (hours)<input type="number" min="1" max="720" wire:model="sales.settle_hours"></label>
+                        <fieldset class="pa-stack"><legend>Accepted gateways (others and account credit go to review)</legend>
+                            @foreach($gateways as $id => $name)
+                                <label class="pa-row"><input type="checkbox" value="{{ $id }}" wire:model="sales.gateways"> {{ $name }}</label>
+                            @endforeach
+                        </fieldset>
+                        <label>Terms shown before payment<textarea rows="4" maxlength="4000" wire:model="sales.terms"></textarea></label>
+                        @error('sales') <p role="alert">{{ $message }}</p> @enderror
+                        <p>Turning paid access off keeps current grants and open payments.</p>
+                        <button class="pa-primary" type="submit" wire:loading.attr="disabled">Save paid access</button>
+                    </form>
+                </section>
+                @endif
                 <section data-portal-copy>
                     <h2>Portal texts and appearance</h2>
                     <p>Customize the public access page. It uses your active theme. Text is plain text, not HTML.</p>

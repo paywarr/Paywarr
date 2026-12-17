@@ -6,7 +6,7 @@ const base = process.env.BASE;
 const shot = process.env.SHOTS;
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 // No page-local palettes: these views must inherit the active theme's tokens.
-for (const view of ['client/shop-access', 'client/shop-application', 'admin/shop-access']) {
+for (const view of ['client/shop-access', 'client/shop-application', 'client/shop-buy', 'admin/shop-access']) {
   const html = fs.readFileSync(path.resolve(__dirname, '../../../extensions/Servers/Paywarr/resources/views', view + '.blade.php'), 'utf8');
   for (const style of html.matchAll(/<style>([\s\S]*?)<\/style>/g)) {
     assert.doesNotMatch(style[1], /#[\da-f]{3,8}\b|(?:rgb|hsl)a?\(\s*[\d.]/i, view);
@@ -74,6 +74,7 @@ async function fillRegistration(page, email) {
   const customer = await pageFor(390,844);
   const stale = await pageFor(390,844);
   const registrant = await pageFor(390,844);
+  const buyer = await pageFor(390,844);
   try {
     await stale.goto(base + '/register', {waitUntil:'networkidle'});
     await stale.locator('#register').waitFor();
@@ -84,7 +85,7 @@ async function fillRegistration(page, email) {
     const settings = admin.locator('.pw-access-admin');
     await themeTokenChanges(settings.locator('section').first(), '--studio-panel', 'rgb(27, 38, 49)', 'var(--studio-panel)');
     await themeTokenChanges(button(admin, 'Save shop access'), '--studio-accent', 'rgb(38, 110, 178)', 'var(--studio-accent)');
-    await settings.locator('select').selectOption('application');
+    await settings.getByLabel('Access mode').selectOption('application');
     await settings.getByLabel('Accept applications').check();
     await settings.getByLabel('Questions, one per line').fill('Why join?');
     await settings.getByLabel('Type application to confirm').fill('application');
@@ -191,10 +192,58 @@ async function fillRegistration(page, email) {
     await customer.goto(base + '/cart');
     assert.equal(new URL(customer.url()).pathname,'/cart');
     console.log('  ok    explicit restoration works in an existing session');
+    // Paid access (issue #151): browser-setup enabled one premium place with a fee.
+    await admin.reload({waitUntil:'networkidle'});
+    await settings.locator('[data-pool-count=premium][data-available="1"]').waitFor();
+    await copy.locator('summary', {hasText:'Paid access'}).click();
+    await copy.getByLabel('Buy access link on the portal').fill('Become a member');
+    await button(admin, 'Save portal texts').click();
+    await admin.getByText('Portal texts saved').first().waitFor();
+    await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await guest.locator('[data-buy-entry]').filter({hasText:'Become a member'}).click();
+    await guest.waitForURL(url => url.pathname === '/shop-access/buy');
+    await guest.locator('[data-buy-total="9.00"]').waitFor();
+    await guest.locator('[data-buy-terms]').waitFor();
+    assert.ok(await guest.locator('[data-shop-buy]').evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+    await themeTokenChanges(guest.locator('.pw-entry-panel'), '--color-background-secondary', '218 20% 27%', 'hsl(var(--color-background-secondary))');
+    await snap(guest,'buy-guest-mobile');
+    console.log('  ok    guests see the buy entry with editable text and the final amount');
+    await login(buyer, 'buyer@example.com');
+    await buyer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    await buyer.locator('input[name=accept]').check();
+    await button(buyer, 'Continue to payment').click();
+    await buyer.waitForURL(url => /^\/invoices\/\d+$/.test(url.pathname));
+    const invoicePath = new URL(buyer.url()).pathname;
+    await buyer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    assert.equal(new URL(buyer.url()).pathname, invoicePath, 'a second visit resumes the same invoice');
+    await buyer.goto(base + '/cart', {waitUntil:'networkidle'});
+    assert.notEqual(new URL(buyer.url()).pathname, '/cart', 'an unpaid attempt grants nothing');
+    await buyer.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await buyer.locator('[data-buy-resume]').waitFor();
+    assert.equal(await buyer.locator('[data-buy-entry]').count(), 0);
+    console.log('  ok    one invoice per attempt, resumable, no access before payment');
+    await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    assert.equal(await guest.locator('[data-buy-entry]').count(), 0, 'full premium pool hides the buy entry');
+    await guest.locator('[data-shop-access]').getByRole('link', {name:'Sign in', exact:true}).waitFor();
+    await guest.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    await guest.locator('[data-buy-unavailable]').waitFor();
+    await admin.reload({waitUntil:'networkidle'});
+    await settings.locator('[data-pool-count=premium][data-reserved="1"][data-available="0"]').waitFor();
+    await settings.locator('[data-seat=reserved][data-pool=premium]').waitFor();
+    await snap(admin,'capacity-desktop');
+    await settings.locator('[data-paid-access]').getByLabel('Premium places').fill('2');
+    await button(admin, 'Save paid access').click();
+    await admin.getByText('Paid access saved').first().waitFor();
+    await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await guest.locator('[data-buy-entry]').waitFor();
+    console.log('  ok    the buy entry hides when full and reappears with a free place');
+    await customer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    await customer.locator('[data-buy-ineligible]').waitFor();
+    console.log('  ok    an admitted customer cannot buy again');
     assert.deepEqual(errors,[]);
     console.log('ADMISSION-BROWSER-OK');
   } catch (e) {
-    for (const [name,page] of Object.entries({admin,guest,customer,registrant})) {
+    for (const [name,page] of Object.entries({admin,guest,customer,registrant,buyer})) {
       console.error(name, new URL(page.url()).pathname, (await page.locator('body').innerText({timeout:1500}).catch(()=>'')).slice(-700));
     }
     console.error(errors);

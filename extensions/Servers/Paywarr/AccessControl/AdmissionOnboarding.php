@@ -50,8 +50,11 @@ final class AdmissionOnboarding
 
                 // Store binds the account and consumes the invitation together.
                 // Existing or revoked account bindings cannot be overridden.
+                // The invitation's reserved ordinary seat becomes the account's grant (refused if it lapsed and the pool is full).
+                // Before the record changes, so the one-time seat backfill still sees the open invitation.
+                (new AdmissionSeats)->activateInvitation(AdmissionStore::key($email), (int) $user->id, time());
                 if (!$this->store->replace($record, $next)) {
-                    return false;
+                    throw new StaleAdmission;
                 }
                 AdmissionSettings::audit('redeem', $email, $next['version']);
 
