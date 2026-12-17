@@ -192,7 +192,7 @@ try {
             } finally {
                 config(['settings.mail_disable' => $mailOff]);
             }
-            preg_match('~https?://[^"\'\s<>]+/email/verify/[^"\'\s<>]+~', html_entity_decode((string) \App\Models\EmailLog::where('to', $user->email)->latest('id')->value('body')), $m);
+            preg_match('~https?://[^"\'\s<>]+/email/verify/[^"\'\s<>]+~', html_entity_decode((string) \App\Models\EmailLog::where('to', $user->email)->where('body', 'like', '%/email/verify/%')->latest('id')->value('body')), $m);
             $url = $m[0] ?? '';
         } else {
             $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addMinutes($minutes), ['id' => $user->getKey(), 'hash' => sha1($user->email)]);
