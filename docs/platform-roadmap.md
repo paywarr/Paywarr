@@ -1,0 +1,53 @@
+# Paywarr platform roadmap
+
+Status: proposed implementation plan, approved direction 2026-12-17. This is not a release announcement. Existing supported functionality and release gates remain in force.
+
+## Vision
+
+A self-hosted commerce and service-management platform for lawful digital services, subscriptions and memberships. Paywarr owns the commercial workflow; Clubarr owns access management when selected as a provider. Either product remains independently deployable. Direct media integrations remain supported and no customer is forced to migrate.
+
+## Architecture decisions
+
+- Retain Paymenter as the billing/invoice/service system of record on the pinned supported baseline. Do not fork or duplicate its ledger, gateway, checkout or subscription model as part of this roadmap.
+- Extract cohesive capabilities incrementally from the existing Paywarr extension. Introduce stable, versioned contracts before moving existing functionality. No big-bang rewrite.
+- Separate payment confirmation, desired service state and observed provider state. A paid invoice is not proof of successful provisioning. Reconcile independently and surface failures.
+- Use explicit per-service ownership, provider capability checks, durable idempotency keys, transactions/outbox where appropriate, bounded retry/backoff, audit trails and manual review of ambiguous external operations. Never revoke access solely because a provider is unreachable.
+- Keep provider-specific behavior behind adapters; direct Plex/Jellyfin/Emby/Silo and optional Clubarr adapters must not both manage the same grant.
+- Keep themes responsible for presentation; plugins use documented hooks/contracts, permissions and localization. Existing Seasons, Stats and themes remain compatible.
+- Keep all new behavior opt-in until migration and rollback gates pass. No automatic changes to production customers, payment credentials, or live Monero settings.
+- Respect provider terms and content rights. No claims of compliance or commercial permission from software support alone.
+
+## Delivery phases
+
+| Phase | Deliverable | Exit gate |
+| --- | --- | --- |
+| 0 – Foundation | Inventory existing lifecycle, billing, tests and extension points; characterize behavior; record baseline and release blockers | Current scenarios and exact candidate CI recorded; regression gaps explicitly tracked |
+| 1 – Service Engine | Provider-neutral lifecycle contract and registry; desired/observed state, durable operation journal, reconciliation; legacy adapter first | Duplicate/concurrent requests, timeouts, shared grants, upgrades and rollback proven on SQLite and MariaDB; old path remains default |
+| 2 – Integration API and Clubarr | Versioned API, scoped credentials, signed replay-resistant events, provider adapter, dry run and explicit account mapping | Contract tests in both repositories; no duplicate provisioning; sandbox outage/recovery tests; existing direct adapters unchanged |
+| 3 – Automation Engine | Typed event/condition/action registry, durable workflow runs, retries, audit, test mode; visual editor after execution engine | Duplicate/out-of-order events, bounded loops, timeouts, disabled flows, secret redaction, permissions and preview verified |
+| 4 – Action Center | Unified actionable incidents from billing, provisioning, integration health, capacity, quotas and Stats | Deduplication, acknowledgement, assignment and resolution; no automated sanctions from uncertain playback signals |
+| 5 – Customer Experience | Consolidated subscription, notification, rewards and support centers; existing gifts/referrals/Seasons reused; evaluate wallet/credits | Accessible responsive UI, ownership tests, localized states, ledger integrity and consent; no stored-value rollout without separate accounting/legal assessment |
+| 6 – Plugin Ecosystem | Versioned SDK, compatibility manifest, extension points, example plugins, lifecycle/update checks; curated catalog later | Compatibility tests, permission/secret model, integrity checks, disable/uninstall/recovery; no arbitrary untrusted code execution promise |
+| 7 – Optional expansion | General digital-service providers, multi-store/tenant evaluation and mobile/PWA enhancements | Separate product decision and threat model; tenant isolation before multi-tenant launch |
+
+Phases 0–2 are the priority. Start from the verified v2.29.0 stable baseline; all existing releases remain intact. Parallel work is allowed for independent tests, documentation and UI discovery, not for incompatible changes to the same payment/access path.
+
+## Service Engine MVP
+
+Reuse Paymenter service IDs and lifecycle hooks. Define explicit operations (provision, suspend, resume, terminate, reconcile; renew/update only where supported). Model provider and external identifiers separately from the service ID. Proposed operation states: pending, running, succeeded, retryable failure, manual review, permanent failure. Actual service states and migration mapping must be derived from the existing implementation before schema changes. An unknown provider result must not be blindly repeated.
+
+Acceptance scenarios: duplicate paid event; same customer with two subscriptions or shared libraries; payment after suspension; failed revoke; identity mismatch; provider timeout after remote success; worker crash; retry after restart; cancellation racing renewal; trial conversion preserving history; full vs partial refund; account deletion with failed external cleanup; migration and rollback without silently removing access.
+
+## Clubarr boundary
+
+Paywarr owns catalog, checkout, invoices, verified payments, refunds and commercial service lifecycle. Clubarr owns memberships, entitlement and server access for Clubarr-managed services. Integration is optional, initially read-only discovery and dry-run mapping, then explicit opt-in writes. Define API version, account/service mapping, scope, idempotency, event IDs, timestamp/replay window, retry and reconciliation behavior jointly with Clubarr before shipping. Keep tokens out of URLs/logs; rotate/revoke credentials. No cross-database reads or shared secrets in source.
+
+## Automation example
+
+Verified invoice paid -> validate product and ownership -> request service activation -> wait for confirmed provider outcome -> send one welcome notification -> schedule renewal reminder. Failure -> actionable incident, safe retry or human review. Flow authors must not be able to bypass billing or authorization invariants. Use allowlisted actions and bounded executions; no arbitrary shell/URL execution in MVP.
+
+## Release policy
+
+Work on feature branches targeting develop. Keep docs, README, changelog, migration and rollback notes synchronized with shipped changes; release notes describe publicly delivered changes, not discarded private experiments. Every behavioral change requires a failing characterization/regression test first, then implementation and full CI. Dev builds follow the existing pipeline; beta/stable require separate exact-candidate verification and explicit approval. The published v2.29.0 stable remains unchanged while this roadmap is developed. No release or live enablement is implied by approval of this plan.
+
+See [foundation inventory](platform-foundation.md), [release readiness](release-readiness.md), [development](development.md), [MoneroPay transition](moneropay-transition.md).
