@@ -92,7 +92,7 @@ async function fillRegistration(page, email) {
     await settings.getByText('Live · Application only').waitFor();
     console.log('  ok    confirmed mode change in Filament');
     const staleResponse = stale.waitForResponse(r => new URL(r.url()).pathname === '/paymenter/update' && r.request().method() === 'POST');
-    await stale.locator('#register button[type=submit]').click();
+    await stale.locator('#register').getByRole('button', {name:'Sign up', exact:true}).click();
     assert.equal((await staleResponse).status(),403);
     await stale.close();
     await guest.goto(base + '/register', {waitUntil:'networkidle'});
@@ -148,10 +148,10 @@ async function fillRegistration(page, email) {
     await button(registrant,'Continue to registration').click();
     await registrant.waitForURL(url => url.pathname === '/register');
     await fillRegistration(registrant, 'wrong-registration@example.com');
-    await registrant.locator('#register button[type=submit]').click();
+    await registrant.locator('#register').getByRole('button', {name:'Sign up', exact:true}).click();
     await registrant.getByText('Registration requires a valid shop invitation.', {exact:true}).waitFor();
     await fillRegistration(registrant, 'new-registration@example.com');
-    await registrant.locator('#register button[type=submit]').click();
+    await registrant.locator('#register').getByRole('button', {name:'Sign up', exact:true}).click();
     await registrant.waitForURL(url => url.pathname !== '/register');
     await registrant.goto(base + '/shop-access', {waitUntil:'networkidle'});
     await registrant.getByText('new-registration@example.com', {exact:true}).last().waitFor();
