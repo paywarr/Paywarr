@@ -212,7 +212,7 @@ async function fillRegistration(page, email) {
     await buyer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     await buyer.locator('input[name=accept]').check();
     await button(buyer, 'Continue to payment').click();
-    await buyer.waitForURL(url => /^\/invoices\/\d+$/.test(url.pathname));
+    await buyer.waitForURL(url => /^\/invoices\/[^/]+$/.test(url.pathname));
     const invoicePath = new URL(buyer.url()).pathname;
     await buyer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     assert.equal(new URL(buyer.url()).pathname, invoicePath, 'a second visit resumes the same invoice');

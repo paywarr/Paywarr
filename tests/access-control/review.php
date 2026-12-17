@@ -15,6 +15,36 @@ namespace Illuminate\Support\Facades {
     {
         public static ?\App\Models\User $actor = null;
         public static function user(): ?\App\Models\User { return self::$actor; }
+        public static function id(): mixed { return self::$actor?->id; }
+    }
+
+    // Seat storage (issue #151) with unlimited pools: the real queries run in integration/seats.php.
+    final class DB
+    {
+        public static function connection(?string $name = null): object
+        {
+            return new class {
+                public function transaction(callable $callback, int $attempts = 1): mixed { return $callback(); }
+                public function raw(string $value): string { return $value; }
+                public function table(string $table): object
+                {
+                    return new class($table) {
+                        public function __construct(private string $table) {}
+                        public function __call(string $method, array $args): mixed
+                        {
+                            return match ($method) {
+                                'exists' => false, 'count' => 0, 'first', 'value' => null, 'pluck' => [], 'insert' => true, 'insertGetId' => 1,
+                                'update' => 1,
+                                'get' => $this->table === 'paywarr_admission_pools'
+                                    ? [(object) ['pool' => 'ordinary', 'capacity' => null, 'validity_days' => null, 'version' => 0],
+                                        (object) ['pool' => 'premium', 'capacity' => null, 'validity_days' => null, 'version' => 0]] : [],
+                                default => $this,
+                            };
+                        }
+                    };
+                }
+            };
+        }
     }
 }
 
@@ -49,6 +79,9 @@ namespace Paymenter\Extensions\Servers\Wizarr\AccessControl {
 }
 
 namespace {
+    if (!function_exists('now')) {
+        function now(): string { return date('Y-m-d H:i:s'); }
+    }
     use App\Models\User;
     use Illuminate\Support\Facades\Auth;
     use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionReview;
