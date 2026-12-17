@@ -1227,12 +1227,14 @@ class Wizarr extends Server
             // No database yet (installing): nothing is planned.
         }
 
-        if ($this->discordConfigured() && $this->truthy($this->config('discord_gate_shop'))) {
-            ShopGate::$extension = $this;
-            app('router')->pushMiddlewareToGroup('web', ShopGate::class);
-            // Lets a theme hide the product list on the front page (see "For theme authors" in the README).
-            app()->bind('wizarr.shopLocked', fn () => $this->shopAccessForCurrentUser() !== 'allow');
-        }
+        // The shop's pages: the private storefront (Access Control; Public changes nothing) and, when on, Discord membership.
+        ShopGate::$extension = $this;
+        ShopGate::$discord = $this->discordConfigured() && $this->truthy($this->config('discord_gate_shop'));
+        app('router')->pushMiddlewareToGroup('web', ShopGate::class);
+        // Lets a theme hide the product list on the front page (see "For theme authors" in the README).
+        app()->bind('wizarr.shopLocked', fn () => ShopGate::locked());
+        // And every purchase again inside its transaction, whatever the page or theme.
+        AccessControl\AdmissionGuard::register();
 
         // The theme's front page: what each subscription includes (see Storefront).
         app()->bind('wizarr.storefront', fn () => $this->storefront());
