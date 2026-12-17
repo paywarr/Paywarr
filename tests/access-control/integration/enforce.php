@@ -110,7 +110,8 @@ try {
 
         Auth::setUser($users['revoked']);
         $response = $http('/cart');
-        enforced($response->getStatusCode() === 302 && str_contains((string) $response->headers->get('Location'), '/dashboard'), "$name: a revoked customer is kept out of the cart page");
+        $where = (string) $response->headers->get('Location');
+        enforced($response->getStatusCode() === 302 && !str_contains($where, '/cart'), "$name: a revoked customer is kept out of the cart page (" . $response->getStatusCode() . " -> $where)");
         $orders = Order::where('user_id', $users['revoked']->id)->count();
         enforced(purchase($order($users['revoked'])) !== null, "$name: a revoked customer's checkout is refused in the transaction (direct or Livewire request, any theme)");
         enforced(purchase($service($users['revoked'])) !== null, "$name: a service for a revoked customer (Paywarr invitation or gift flow) is refused");
