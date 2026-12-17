@@ -76,3 +76,51 @@ Local PHP 8.4: test script failed before class existed; 34 scenarios passed afte
 - `AdmissionReview::issue(string $email, ?int $expectedVersion, int $days)` now reads the protected mode internally and rejects impersonation alongside existing permission checks. Do not send a mode or actor ID from the browser. Direct invites remain independent of application-form availability. `AdmissionReview::recent(?int $beforeId, int $limit)` is a permission-checked keyset-paginated list of admission metadata (max 100 records). Answers remain in authorized detail inspection only; token hashes never leave the review boundary. User/account binding rows and settings are not included.
 - Added real native user onboarding and list fixtures to the existing SQLite/MariaDB CI matrix, and admin test-double coverage for list permission, invalid mode and impersonation. These latest commits require fresh CI. The previous mode-read head `34b153b` passed Tests and both admission integration DB jobs; its Develop candidate had a separate Seasons/MariaDB image-pull EOF, not an admission assertion failure.
 - Remaining UI work: role-protected admin page, server-owned application questions, application submission with native CAPTCHA/throttling, private status and invitation redemption page, mail/reissue and audit/retention. Activation, explicit grandfathering/recovery and end-to-end coverage remain mandatory before exposing any locked shop.
+
+## Phase 3 — storefront and checkout enforcement (branch `feature/access-control-enforcement`)
+
+Built on `AdmissionStore::mode()` and `AdmissionStore::forUser()`; nothing
+writes the mode row, so every install stays Public until a later phase
+activates it.
+
+- `StorefrontAccess` decides per request, uncached, through
+  `ShopAdmission::decision`. Staff means a Paymenter role (`role_id`). An
+  unreadable mode or admission is `unavailable` (fail closed).
+- `ShopGate` is always on the `web` group. In Application Only and Invite Only
+  it refuses the shop pages (`category.show`, `products.show`,
+  `products.checkout`, `cart`) and Paywarr's catalog, shared-invitation and
+  friend-pass pages to anyone not admitted: guests go to sign-in, unverified
+  accounts to email verification, others to the dashboard. The Discord gate
+  then runs exactly as before. `wizarr.shopLocked` is true when either refuses.
+- `AdmissionGuard` checks inside the purchase transaction, on Eloquent
+  `creating` for `Order`, `Service` and `ServiceUpgrade` (any product). It
+  throws `DisplayException`, so Paymenter's checkout and upgrade roll back and
+  show the message — whatever the theme, Livewire call or Paywarr flow
+  (shared invitation, gift, referral, trial) created the row.
+  - A signed-in customer is checked, and the owner too when someone else owns
+    the row. While an admin impersonates, `Auth::user()` is the customer, so
+    the customer's admission applies.
+  - Staff (admin pages, admin API) are not restricted.
+  - Console and queue work without a user (renewals, jobs) is not
+    restricted. A web request without a user creating a row for an unknown
+    owner is refused outside Public.
+- Not touched: invoices, payments, renewals, cancellations, tickets. Changes
+  to an existing service that create none of these rows (yearly billing,
+  server switch) stay open to a revoked customer; an upgrade does not.
+
+Verified on real SQLite and MariaDB (`integration/enforce.php`) and in unit
+tests (`storefront.php`).
+
+Remaining risks:
+- The admission read is not locked against a revoke committing at the same
+  moment; a purchase racing a revoke may complete once.
+- A future Paywarr or third-party job that creates a service while a customer
+  is the authenticated user would be checked against that customer.
+- Product lists on the front page of themes other than the bundled one show
+  products until clicked (the purchase itself is still refused); themes can
+  use `wizarr.shopLocked`.
+- The friend pass is closed in private modes, also for admitted members
+  (it is on the gated route list); widen if members should keep it.
+- Paywarr's own routes (catalog, invitations, friend pass) are only covered by
+  route name; the fixture has no Wizarr server, so they are not exercised over
+  HTTP there.
