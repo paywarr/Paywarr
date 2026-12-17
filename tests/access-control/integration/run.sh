@@ -10,9 +10,15 @@ cleanup() {
   if (( rc != 0 )); then docker logs --tail 50 "$NAME" >&2 2>&1 || true; fi
   docker rm -f -v "$NAME" "$NAME-db" >/dev/null 2>&1 || true
   docker network rm "$NAME" >/dev/null 2>&1 || true
+  [ -z "${WORK:-}" ] || rm -rf "$WORK"
 }
 trap cleanup EXIT
 docker network create "$NAME" >/dev/null
+# This checkout's Paywarr as the image has it: the server extension under Wizarr, its main file as Wizarr.php.
+WORK="$(mktemp -d)"
+cp -r "$ROOT/extensions/Servers/Paywarr" "$WORK/Wizarr"
+mv "$WORK/Wizarr/Paywarr.php" "$WORK/Wizarr/Wizarr.php"
+chmod -R a+rX "$WORK"
 db=()
 if [ "$DB" = mariadb ]; then
   source "$ROOT/tools/ci-pull-image.sh"
@@ -30,7 +36,7 @@ elif [ "$DB" != sqlite ]; then
   exit 2
 fi
 docker run -d --name "$NAME" --network "$NAME" -e APP_URL=https://admission.example "${db[@]}" \
-  -v "$ROOT/extensions/Servers/Paywarr/AccessControl:/admission-src:ro" \
+  -v "$WORK/Wizarr:/app/extensions/Servers/Wizarr:ro" \
   -v "$ROOT/tests/access-control/integration:/it:ro" "$IMAGE" >/dev/null
 for _ in $(seq 1 90); do
   docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
@@ -42,3 +48,6 @@ docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-
 out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/check.php\";"' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'ADMISSION-STORAGE-INTEGRATION-OK' <<<"$out"
+out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/enforce.php\";"' 2>&1)"
+printf '%s\n' "$out"
+grep -qx 'ADMISSION-ENFORCEMENT-INTEGRATION-OK' <<<"$out"
