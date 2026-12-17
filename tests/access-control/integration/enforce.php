@@ -221,19 +221,21 @@ try {
             });
             $revoked = true;
         } catch (Throwable $e) {
-            $why[] = 'revoke: ' . $e->getMessage();
+            $why[] = 'revoke: ' . substr($e->getMessage(), 0, 160);
+            // A failed commit can leave SQLite's write lock with that connection: close it, as a crashed worker would.
+            DB::disconnect('it_race');
         }
         Order::create(['user_id' => $users['race']->id, 'currency_code' => $GLOBALS['itCurrency']]);
         DB::commit();
         $bought = true;
     } catch (Throwable $e) {
         DB::rollBack();
-        $why[] = 'purchase: ' . $e->getMessage();
+        $why[] = 'purchase: ' . substr($e->getMessage(), 0, 160);
     }
     DB::disconnect('it_race');
     echo '        (' . $driver . ': ' . ($bought ? 'purchase committed' : 'purchase refused') . ', ' . ($revoked ? 'revocation committed' : 'revocation waited') . ")\n";
     enforced(!($bought && $revoked), 'a purchase and a revocation of the same account never both commit across the check');
-    enforced($bought || $revoked, 'one of them goes through');
+    enforced($bought || $revoked, 'one of them goes through (' . implode('; ', $why) . ')');
     if ($revoked) {
         enforced(purchase($order($users['race'])) !== null, 'after the revocation commits, the next purchase is refused');
     }

@@ -26,7 +26,8 @@ use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow as Flow;
 function served(bool $condition, string $what): void
 {
     if (!$condition) {
-        throw new RuntimeException($what);
+        $seen = $GLOBALS['itSeen'] ?? [];
+        throw new RuntimeException($what . ' (got ' . (end($seen) ?: 'nothing') . ')');
     }
     echo "  ok    $what\n";
 }
@@ -60,7 +61,8 @@ $browser = function (?User $user) use ($base): CookieJar {
     $cookies = [];
     if ($user !== null) {
         $session = UserSession::create(['user_id' => $user->id, 'last_activity' => now(), 'expires_at' => now()->addHour()]);
-        $cookies['paymenter_remember'] = Crypt::encrypt(CookieValuePrefix::create('paymenter_remember', Crypt::getKey()) . $session->ulid, false);
+        // URL-encoded, as setcookie() sends it: PHP decodes cookie values on the way in.
+        $cookies['paymenter_remember'] = rawurlencode(Crypt::encrypt(CookieValuePrefix::create('paymenter_remember', Crypt::getKey()) . $session->ulid, false));
     }
 
     return CookieJar::fromArray($cookies, parse_url($base, PHP_URL_HOST));
@@ -72,8 +74,14 @@ $post = function (CookieJar $jar, string $path, array $form) use ($get) {
     return Http::withOptions(['cookies' => $jar, 'allow_redirects' => false])->asForm()->post('http://127.0.0.1' . $path, $form + ['_token' => $m[1] ?? '']);
 };
 $to = fn ($response) => (string) parse_url((string) $response->header('Location'), PHP_URL_PATH);
-$refused = fn ($response, string $where) => $response->status() === 302 && $to($response) === $where;
-$passes = fn ($response) => !($response->status() === 302 && in_array($to($response), ['/login', '/dashboard', '/email/verify'], true));
+$GLOBALS['itSeen'] = [];
+$note = function ($response) use ($to) {
+    $GLOBALS['itSeen'][] = $response->status() . ($response->status() === 302 ? ' -> ' . $to($response) : '');
+
+    return $response;
+};
+$refused = fn ($response, string $where) => $note($response)->status() === 302 && $to($response) === $where;
+$passes = fn ($response) => !($note($response)->status() === 302 && in_array($to($response), ['/login', '/dashboard', '/email/verify', '/'], true));
 
 $users = [];
 $made = [];
