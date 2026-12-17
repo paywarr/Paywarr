@@ -1,0 +1,47 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Paymenter\Extensions\Servers\Wizarr\AccessControl;
+
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Mail\Message;
+use Throwable;
+
+/**
+ * The ordinary Paywarr mail history stores the full body. Deliver this
+ * one-time code synchronously via Paymenter's mailer without body logging.
+ */
+final class AdmissionDelivery
+{
+    public static function send(string $email, string $action, ?string $code = null, ?int $expires = null): bool
+    {
+        try {
+            $mailer = config('mail.default');
+            if (config('settings.mail_disable') || in_array(config("mail.mailers.$mailer.transport"), ['log', 'array', 'failover', 'roundrobin'], true)) {
+                return false;
+            }
+            $site = rtrim((string) config('app.url'), '/');
+            if (parse_url($site, PHP_URL_SCHEME) !== 'https' || !parse_url($site, PHP_URL_HOST)) {
+                return false;
+            }
+            $subject = match ($action) {
+                'decline' => 'Your shop application',
+                'revoke' => 'Shop access updated',
+                default => 'Your invitation to the shop',
+            };
+            $body = match ($action) {
+                'decline' => 'Your application was not approved.',
+                'revoke' => 'Your shop access or invitation has been withdrawn. You can still manage existing services and invoices.',
+                default => "Sign in with this verified email address at $site/shop-access and paste the following single-use code.\n\n"
+                    . $code . "\n\nExpires " . gmdate('Y-m-d H:i', $expires) . " UTC. This invitation allows shopping only. It does not create a subscription.",
+            };
+
+            return Mail::raw($body, static function (Message $message) use ($email, $subject): void {
+                $message->to($email)->subject($subject);
+            }) !== null;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+}

@@ -88,7 +88,15 @@ $post = function (string $cookie, string $path, array $form) use ($get, $base) {
     preg_match('/name="csrf-token" content="([^"]+)"/', (string) $page->body(), $m);
     return Http::withHeaders(['Cookie' => $GLOBALS['itWithCookies']($cookie, $page)])->withoutRedirecting()->asForm()->post($base . $path, $form + ['_token' => $m[1] ?? '']);
 };
-$to = fn ($response) => (string) parse_url((string) $response->header('Location'), PHP_URL_PATH);
+$to = static function ($response): string {
+    $location = (string) $response->header('Location');
+    // Laravel generates the home URL without a trailing slash.
+    if ($location === '' || !in_array(parse_url($location, PHP_URL_HOST), [null, '127.0.0.1', 'admission.example'], true)) {
+        return '';
+    }
+
+    return (string) parse_url($location, PHP_URL_PATH) ?: '/';
+};
 $GLOBALS['itSeen'] = [];
 $note = function ($response) use ($to) {
     $GLOBALS['itSeen'][] = $response->status() . ($response->status() === 302 ? ' -> ' . $to($response) : '');
@@ -131,8 +139,10 @@ try {
     foreach (['"application"' => 'Application Only', '"invite"' => 'Invite Only'] as $value => $name) {
         $setMode($value);
         // Product exposure: Paymenter's home page and shop menu, whatever the theme renders them with.
-        served(!str_contains($get('', '/')->body(), $category->name), "$name: a guest's home page lists no products");
-        served(!str_contains($get($jars['revoked'], '/')->body(), $category->name), "$name: a revoked customer's home page lists no products");
+        served($refused($get('', '/'), '/shop-access'), "$name: home takes a guest to the private landing");
+        $landing = $get('', '/shop-access');
+        served($landing->status() === 200 && str_contains($landing->body(), 'data-shop-access') && !str_contains($landing->body(), $category->name), "$name: private landing has no products");
+        served($refused($get($jars['revoked'], '/'), '/shop-access'), "$name: a revoked customer goes to the private landing");
         served(str_contains($get($jars['approved'], '/')->body(), $category->name), "$name: an approved customer's home page lists the shop");
         served(str_contains($get($jars['staff'], '/')->body(), $category->name), "$name: staff who sell see the shop");
 
@@ -152,6 +162,8 @@ try {
             served($get($jars['revoked'], $path)->status() === 200, "$name: a revoked customer keeps $path");
         }
     }
+
+    require __DIR__ . '/portal.php';
 
     // Paymenter's admin API: a key with orders.create may still create an order for a revoked customer; a web request may not.
     $plain = bin2hex(random_bytes(24));

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Paymenter\Extensions\Servers\Wizarr\AccessControl;
 
+use App\Models\User;
 use DomainException;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -22,7 +23,7 @@ final class AdmissionStore
      * Read the protected mode without a cache or fallback to ordinary settings.
      * Only a successful read of an absent row means public (existing installs).
      * Invalid, ambiguous or unreadable configuration fails closed.
-     * No activation/write path is provided until storefront enforcement exists.
+     * AdmissionSettings writes this row with a permission and version check.
      */
     public function mode(): string
     {
@@ -175,6 +176,55 @@ final class AdmissionStore
         $admission = AdmissionWorkflow::admission($record, $userId, $email);
 
         return $admission === 'approved' && $binding === null ? 'pending' : $admission;
+    }
+
+    /** Explicit administrator maintenance, separate from ordinary invitation transitions. */
+    public function maintain(string $email, int $version, string $action): void
+    {
+        if (!AdmissionSettings::canConfigure()) {
+            throw new DomainException('Shop administration required.');
+        }
+
+        DB::transaction(function () use ($email, $version, $action): void {
+            $record = $this->find($email);
+            if ($record === null || $record['version'] !== $version || $version >= PHP_INT_MAX) {
+                throw new DomainException('Refresh the record.');
+            }
+            $old = self::encode($record);
+            $userId = $record['user_id'];
+            $state = $record['state'];
+            $record['version']++;
+            if ($action === 'erase' && $record['answers'] !== [] && $state !== 'pending') {
+                // Keep the decision timestamp, actor, identity and any unused invitation intact.
+                $record['answers'] = [];
+            } elseif ($action === 'reopen' && $userId === null && in_array($state, ['declined', 'revoked'], true)) {
+                $record['state'] = 'pending';
+                $record['actor'] = null;
+                $record['updated_at'] = max(time(), $record['updated_at']);
+            } elseif ($action === 'restore' && $state === 'revoked' && $userId !== null) {
+                // Follow the same lock order as checkout and redemption.
+                $user = User::query()->lockForUpdate()->find($userId);
+                $binding = $this->binding($userId, true);
+                if (!$user || !$user->hasVerifiedEmail() || AdmissionWorkflow::email($user->email) !== $record['email']
+                    || $binding === null || $binding['state'] !== 'revoked' || $binding['email_key'] !== self::key($email)) {
+                    throw new DomainException('Account identity needs review.');
+                }
+                $record['state'] = 'approved';
+                $record['actor'] = (int) auth()->id();
+                $record['updated_at'] = max(time(), $record['updated_at']);
+                $value = json_encode(['user_id' => $userId, 'email_key' => $binding['email_key'],
+                    'state' => 'approved', 'updated_at' => $record['updated_at']], JSON_THROW_ON_ERROR);
+                if ($this->bindingRow($userId)->where('value', $binding['raw'])->update(['value' => $value, 'updated_at' => now()]) !== 1) {
+                    throw new DomainException('Account binding changed.');
+                }
+            } else {
+                throw new DomainException('Unavailable action.');
+            }
+            if (!$this->swap($email, $old, self::encode($record))) {
+                throw new DomainException('Record changed.');
+            }
+            AdmissionSettings::audit($action, $email, $record['version']);
+        }, 3);
     }
 
     /** Compare-and-swap: stale approval, redemption or revocation returns false. */

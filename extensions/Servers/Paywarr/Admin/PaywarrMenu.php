@@ -28,7 +28,7 @@ final class PaywarrMenu
         'Customers' => [
             'Manage customer access, send invitations and review media accounts.',
             [P\PaywarrCustomers::class, P\PaywarrAtRisk::class, P\PaywarrFree::class, P\PaywarrPaid::class, P\PaywarrPrices::class,
-                P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class],
+                P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class, P\PaywarrShopAccess::class],
         ],
         'Viewing' => [
             'What customers watch: per customer, per server, rankings and trends (Paywarr Stats).',
@@ -57,7 +57,7 @@ final class PaywarrMenu
      */
     public const HUBS = [
         'Customers' => ['ri-group-line', [P\PaywarrCustomers::class, P\PaywarrAtRisk::class, P\PaywarrFree::class, P\PaywarrPaid::class, P\PaywarrPrices::class]],
-        'Access' => ['ri-door-open-line', [P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class]],
+        'Access' => ['ri-door-open-line', [P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class, P\PaywarrShopAccess::class]],
         'Viewing' => ['ri-bar-chart-2-line', [self::STATS . 'StatsCustomers', self::STATS . 'StatsServers', self::STATS . 'StatsTrends']],
         'Mail' => ['ri-mail-line', [P\PaywarrMails::class, P\PaywarrMailRecipients::class, P\PaywarrMessages::class, P\PaywarrMailSent::class, P\PaywarrMailDesign::class, P\PaywarrHelp::class, P\PaywarrWhatsNew::class]],
         'Offers' => ['ri-coupon-3-line', [P\PaywarrCampaigns::class, P\PaywarrCodes::class, P\PaywarrReferrals::class]],

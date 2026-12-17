@@ -20,8 +20,9 @@ cp -r "$ROOT/extensions/Servers/Paywarr" "$WORK/Wizarr"
 mv "$WORK/Wizarr/Paywarr.php" "$WORK/Wizarr/Wizarr.php"
 chmod -R a+rX "$WORK"
 db=()
+source "$ROOT/tools/ci-pull-image.sh"
+ci_pull_image "$IMAGE"
 if [ "$DB" = mariadb ]; then
-  source "$ROOT/tools/ci-pull-image.sh"
   ci_pull_image mariadb:11.4
   docker run -d --name "$NAME-db" --network "$NAME" -e MARIADB_ROOT_PASSWORD=root-pass-it -e MARIADB_DATABASE=paymenter \
     -e MARIADB_USER=paymenter -e MARIADB_PASSWORD=paymenter-pass-it mariadb:11.4 >/dev/null
@@ -35,7 +36,13 @@ elif [ "$DB" != sqlite ]; then
   echo 'Unknown database fixture' >&2
   exit 2
 fi
-docker run -d --name "$NAME" --network "$NAME" -e APP_URL=https://admission.example "${db[@]}" \
+base="https://admission.example"
+ports=()
+if [[ "${PORTAL_BROWSER:-0}" == 1 ]]; then
+  base="http://127.0.0.1:8898"
+  ports=(-p "127.0.0.1:8898:80")
+fi
+docker run -d --name "$NAME" --network "$NAME" "${ports[@]}" -e APP_URL="$base" "${db[@]}" \
   -v "$WORK/Wizarr:/app/extensions/Servers/Wizarr:ro" \
   -v "$ROOT/tests/access-control/integration:/it:ro" "$IMAGE" >/dev/null
 for _ in $(seq 1 90); do
@@ -56,3 +63,11 @@ grep -qx 'ADMISSION-ENFORCEMENT-INTEGRATION-OK' <<<"$out"
 out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/http.php\";"' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'ADMISSION-HTTP-INTEGRATION-OK' <<<"$out"
+grep -qx 'ADMISSION-PORTAL-INTEGRATION-OK' <<<"$out"
+if [[ "${PORTAL_BROWSER:-0}" == 1 ]]; then
+  docker exec "$NAME" paywarr-admin Admin Test admin@example.com 'Portal-pass-12345' 1 >/dev/null
+  code="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/browser-setup.php\";"' | tail -n1)"
+  [[ "$code" =~ ^[0-9a-f]{64}$ ]] || { echo 'Browser fixture failed' >&2; exit 1; }
+  [ -z "${SHOTS:-}" ] || mkdir -p "$SHOTS"
+  TEST_CODE="$code" BASE="$base" node "$ROOT/tests/access-control/integration/browser.cjs"
+fi
