@@ -16,7 +16,8 @@ use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
  * storefront (Access Control): in Application Only and Invite Only, only
  * admitted accounts and staff get the shop pages; in Public nothing changes.
  * Then, when "Only Discord members can see the shop" is on, Discord
- * membership, exactly as before. Every other page - home, login, account,
+ * membership, exactly as before. Home takes unapproved customers to the
+ * private landing. Every other page - login, account,
  * invoices, services, tickets, the Discord page itself, admin - is left
  * alone, so existing obligations stay reachable. Pages are only the first
  * line: purchases are checked again inside their transaction (AdmissionGuard).

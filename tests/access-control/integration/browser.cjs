@@ -6,8 +6,14 @@ const button = (page, name) => page.getByRole('button', { name, exact: true });
 const snap = async (page, name) => {
   if (shot) await page.screenshot({path: shot + '/' + name + '.png', fullPage: true});
 };
-async function login(page, email) {
-  await page.goto(base + '/login', {waitUntil:'networkidle'});
+async function login(page, email, fromPortal = false) {
+  if (fromPortal) {
+    await page.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await page.locator('[data-shop-access]').getByRole('link', {name:'Sign in', exact:true}).click();
+    await page.waitForURL(url => url.pathname === '/login');
+  } else {
+    await page.goto(base + '/login', {waitUntil:'networkidle'});
+  }
   await page.fill('input[type=email]', email);
   await page.fill('input[type=password]', 'Portal-pass-12345');
   await page.click('form button[type=submit]');
@@ -66,8 +72,9 @@ async function login(page, email) {
     await button(admin,'Send invitation').click();
     await settings.locator('.pa-record').filter({hasText:'direct@example.com'}).waitFor();
     console.log('  ok    review, close applications and issue a direct invite');
-    await login(customer,'recipient@example.com');
-    await customer.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await login(customer,'recipient@example.com',true);
+    assert.equal(new URL(customer.url()).pathname,'/shop-access');
+    await customer.locator('[data-admission-status=invited]').waitFor();
     await snap(customer,'invitation-mobile');
     await customer.locator('#entry-invitation').fill(process.env.TEST_CODE);
     await button(customer,'Use invitation').click();

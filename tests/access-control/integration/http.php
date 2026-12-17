@@ -142,7 +142,7 @@ try {
         served($refused($get('', '/'), '/shop-access'), "$name: home takes a guest to the private landing");
         $landing = $get('', '/shop-access');
         served($landing->status() === 200 && str_contains($landing->body(), 'data-shop-access') && !str_contains($landing->body(), $category->name), "$name: private landing has no products");
-        served(!str_contains($get($jars['revoked'], '/')->body(), $category->name), "$name: a revoked customer's home page lists no products");
+        served($refused($get($jars['revoked'], '/'), '/shop-access'), "$name: a revoked customer goes to the private landing");
         served(str_contains($get($jars['approved'], '/')->body(), $category->name), "$name: an approved customer's home page lists the shop");
         served(str_contains($get($jars['staff'], '/')->body(), $category->name), "$name: staff who sell see the shop");
 

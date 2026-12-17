@@ -26,11 +26,14 @@ final class AdmissionActions
         }
         $review = self::review();
         $review->inspect($email);
-        $key = 'paywarr-admission-mail:' . auth()->id();
-        if (RateLimiter::tooManyAttempts($key, 30)) {
-            throw new DomainException('Too many decisions.');
+        // A busy mail queue must never prevent an emergency revocation.
+        if ($action !== 'revoke') {
+            $key = 'paywarr-admission-mail:' . auth()->id();
+            if (RateLimiter::tooManyAttempts($key, 30)) {
+                throw new DomainException('Too many decisions.');
+            }
+            RateLimiter::hit($key, 60);
         }
-        RateLimiter::hit($key, 60);
         $issued = DB::transaction(function () use ($review, $action, $email, $version, $days): ?array {
             $current = $review->inspect($email);
             if (($current['version'] ?? null) !== $version || !match ($action) {

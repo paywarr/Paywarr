@@ -8,7 +8,7 @@ use App\Models\User;
 use DomainException;
 use Illuminate\Support\Facades\Auth;
 
-/** Internal admin operations. No routes, mail delivery or activation yet. */
+/** Permission boundary for review operations. Delivery is handled by AdmissionActions. */
 final class AdmissionReview
 {
     public function __construct(private readonly AdmissionStore $store) {}
@@ -36,7 +36,7 @@ final class AdmissionReview
     /**
      * Read the current mode from protected storage. Null expected version means
      * direct invite for a new identity only. Plain token is returned once after
-     * persistence for future delivery; never include it in logs or list views.
+     * persistence for delivery; never include it in logs or list views.
      *
      * @return array{token: string, expires_at: int, version: int}
      */

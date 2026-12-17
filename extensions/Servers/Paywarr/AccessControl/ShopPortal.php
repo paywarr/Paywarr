@@ -23,6 +23,12 @@ final class ShopPortal
         try {
             $settings = AdmissionSettings::read();
             $status = $verified ? $store->forUser((int) $user->id, $user->email) : 'none';
+            if ($status === 'invited' && $user !== null) {
+                $record = $store->find($user->email);
+                if (($record['expires_at'] ?? PHP_INT_MAX) <= time()) {
+                    $status = 'expired';
+                }
+            }
             $allowed = (new StorefrontAccess($store))->decide($user) === 'allow';
             if ($allowed) {
                 return redirect()->route('home');
@@ -33,6 +39,10 @@ final class ShopPortal
             return response('Shop access is temporarily unavailable.', 503)->header('Cache-Control', 'private, no-store');
         }
 
+        if ($user === null && !session()->has('url.intended')) {
+            // Return from native login or registration without replacing an invoice or support destination.
+            session()->put('url.intended', route('extensions.wizarr.shop-access', [], false));
+        }
         $html = view('wizarr::client.shop-access', compact('mode', 'user', 'verified', 'status', 'apply'))->render();
 
         return response()->view('layouts.app', ['slot' => new HtmlString($html), 'title' => 'Shop access'])

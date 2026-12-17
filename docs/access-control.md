@@ -1,6 +1,33 @@
 # Access Control — application and invitation-only storefront
 
-Status: phase 1 admission policy, phase 2 internal application/invitation workflow and storage adapter, and part of phase 4 internal administrator review implemented. SQLite and MariaDB stale-snapshot tests passed on 87bb6fe741a70284ec8557f9ca390fea76d965a3; later changes require fresh CI. No settings switch, public/admin routes, registration changes or customer access changes yet. Public behavior remains unchanged.
+**Draft for integration testing.** Phases 1–4 now work together on the shop access branch. Phase 5 includes database, HTTP and Chromium checks. Production rollout remains a separate decision. Existing installations stay Public until a permitted operator confirms a mode change. No automatic migration of customers, account creation or checkout occurs.
+
+## Phase 4 — managing shop access
+
+Open **Paywarr → Access → Shop access** at `/admin/paywarr-shop-access`. Use a staging installation with the Paywarr server extension loaded. The public entry point is `/shop-access`. In either private mode the home page sends people without shop access there. Existing sign-in, registration, recovery, verification, CAPTCHA and Discord rules still apply. An account by itself grants no shopping rights.
+
+| Mode | Customer experience | Administrator action |
+| --- | --- | --- |
+| Public | Normal storefront. The portal returns to the home page. | Review existing customers before changing modes. Codes can be prepared but only redeemed in a private shop. |
+| Application only | Guests or verified customers can apply when the form is open. Verified customers can check their own status. | Set up to five questions, open or close the form, approve and invite, decline or send a direct invitation. Closing the form leaves invitations available. |
+| Invite only | Sign in with a verified address and paste the most recent invitation code. The application form stays hidden. | Send a direct invitation, replace an unused code or revoke access. |
+
+- A reviewer needs `admin.users.viewAny`. Decisions require `admin.users.update`, and issuing codes also requires `admin.users.create`. Changing settings and retaining verified customers require all three plus `admin.settings.update`. Impersonation disables review, form submission and redemption.
+- The reviewer can search for an exact address or page through recent records. Lists omit answers and code digests. The detail view shows submitted answers. Approval sends an invitation. Only the verified recipient can activate it, once, within 1–30 days (default 7). Redemption binds the account ID and email. Reissue invalidates the previous code. A decline or revocation blocks a fresh direct invitation for that address.
+- Configure a canonical HTTPS site URL and an enabled mail transport. The mail body contains a code and a fixed portal link. The URL never carries the code. Delivery uses the native mailer after commit, outside Paywarr's full-body email history. Review external transport logging before use. If dispatch fails, the page warns the reviewer. Correct the settings, then use **Issue new code**. A successful dispatch only indicates acceptance by the transport.
+- The form uses the native CAPTCHA configuration, a submission limit and server-owned question labels. Generic guest responses prevent disclosure of previous applications. New answers cannot replace an existing submission. The review team handles follow-up through existing support.
+- Application addresses and answers are personal data. Records persist until explicitly maintained. The audit rows store the action, actor, time, record key and version without the raw address, code or answers. Treat hashed keys as identifying information. Generic Paywarr JSON exports and imports exclude protected admission data. Protect full database backups and define retention before production use.
+
+## Phase 5 — verification and rollout
+
+1. Rehearse on an isolated copy with a working admin account, a full database backup and test mail delivery. Confirm native registration policy, mail verification and any required Discord connection. If registration is disabled, use an existing verified account or native administrator provisioning. A shop invitation cannot bypass registration rules.
+2. Before restricting access, use **Keep an existing customer**. Preview the Paymenter user ID, verify the displayed address, then confirm **Keep shop access** individually. The server checks the current verified address again. Existing records, including revoked access, require separate review. Customers with active services receive no automatic exemption.
+3. In the staging UI select the mode and type its exact value (`application` or `invite`). Saving applies the new mode immediately there. Check a fresh guest session, an existing session, a newly issued code and a revoked account. Confirm that invoices, services and support still work. Check that closing applications leaves direct invitations usable.
+4. To reopen the shop deliberately, select Public, type `public` and save. This preserves application records and **allows normal public purchases**. If the shop must stay private, keep it in maintenance during a rollback. Restore the full matching database and application version together. Verify the protected mode, bindings and revocations before accepting traffic. A version without the guard cannot enforce a private shop. Never remove individual protected properties as a recovery method.
+
+The Tests workflow runs `tests/access-control/integration/run.sh` with `DB=sqlite` and `DB=mariadb`. It mounts the candidate extension in disposable Paymenter containers, exercises real HTTP routes, native sessions, stale decisions, protected settings, invitation redemption, a captured mail transport, revocation and public rollback. The SQLite job additionally runs Playwright with `PORTAL_BROWSER=1`. Chromium checks the desktop review page, mobile application and invitation forms, native login, closing applications, direct invitations, redemption and revocation. Screenshots are saved in the `shop-access-preview` workflow artifact with disposable identities and empty code fields.
+
+Before production, check external SMTP and CAPTCHA delivery, actual OAuth/Discord providers, the deployed themes, real upgrade and restore procedures, billing webhooks, and data retention. The fixture does not certify external services. Separate product previews, automatic deletion and an operator UI for restoring previously revoked identities remain outside this draft.
 
 ## Reuse-first audit
 
@@ -19,7 +46,7 @@ Reviewed Paywarr develop 35730b54bab316a1ef1fa501f4eabfe8579fd9f1 and Paymenter 
 
 No dedicated application/approval workflow identified in the inspected paths. Further review confirmed that Paywarr's PublicInvites grants a free subscription and ShopInvites supports existing media-account adoption; neither is shop admission. Preserve those workflows and reuse the native Paymenter properties table (v1.5.9 migration 2024_07_15_134515_create_properties_table.php, unique key/model_id/model_type) rather than adding a second authentication store or a new migration.
 
-## Product behavior
+## Original product goals
 
 - Public (default/off): preserve native storefront and current Discord requirements exactly.
 - Application only: public landing page with apply, login, and private application status. Admin reviews applications and may request information, approve or decline. Authorized administrators may also issue a direct invitation without a prior application or second approval. Closing the public application form does not disable direct administrator invitations.
@@ -29,7 +56,7 @@ No dedicated application/approval workflow identified in the inspected paths. Fu
 - Theme-independent access checks. Public landing must not expose restricted products through native home, Paywarr catalog, direct links, alternate theme, product feeds or stale Livewire state. Hiding navigation is not authorization. Public login, recovery, email verification, legal pages and payment callbacks remain reachable as appropriate.
 - The new policy is an additional requirement, not a replacement for existing Discord membership checks, product requirements, permissions, capacity, trial eligibility or native checkout rules.
 
-## Delivery slices
+## Original delivery plan
 
 1. **Admission policy** — pure policy and 34 regression scenarios. Public/off and explicit grandfathering preserve compatibility; unredeemed, pending, denied, revoked, unknown or invalid closed-mode state cannot enter the shop. Staff bypass only when authenticated. New approved users require verified email. Unknown mode fails closed. Null mode means explicitly unset, not an unsuccessful settings read; runtime must distinguish configuration failure. This policy alone cannot authorize an actual purchase.
 2. **Durable applications and invitation workflow** — confirm Paymenter native extension storage/migration mechanism; record minimal application data and configurable question snapshots, versioned decisions with authorized reviewer, timestamps and audit. Use transactional decisions, unique pending request per normalized identity, bounded submission rates/CAPTCHA, expiring single-use invitation bound to verified identity and user ID. Direct administrator invitations must work independently of public application availability. Record issuer, issue time, expiry, redemption and revocation; optional application reference only. Reuse the same invitation workflow after an application approval. A direct invitation must never silently override an explicit revocation; any restoration requires an authorized, audited decision. Generic public responses prevent account enumeration. Use native support/notification facilities where appropriate; do not duplicate helpdesk, authentication or email verification. Define data retention and deletion.
@@ -37,54 +64,19 @@ No dedicated application/approval workflow identified in the inspected paths. Fu
 4. **Admin and public UI** — settings for modes, configurable questions, open/close applications, review, approve/decline/revoke, mail and invitations, a Create invitation action available in both restricted modes even with public applications closed, theme-aware locked landing and application status. Product visibility is a separate explicit option; buying always requires admission in closed modes. Existing admin permissions and theme components; no duplicate menus.
 5. **Verification and rollout** — real Paymenter SQLite/MariaDB tests, concurrent decisions and redemption, direct invite without application in both restricted modes, direct invite with applications closed, wrong identity, expired/revoked/used invite, existing revocation and no automatic purchase, old sessions, direct Livewire checkout, standard and Discord/OAuth registration, alternative themes, direct links/catalog, existing obligations, admin operations, webhook processing, restart/rollback, upgrade from stable and browser mobile/desktop. No activation switch until the complete feature passes. No stable publication without separate approval.
 
-## Phase 2 implementation checkpoint
+## Admission storage and onboarding
 
-- AdmissionWorkflow: submit only while applications are open; authorized direct invitations in all three modes without an application; same issuance path for approved applications; decline, reissue, verified identity redemption and revoke. Store only SHA-256 token digests, never plaintext tokens. Proposed maximum validity is 30 days; token generation must use random_bytes(32) in the trusted caller. Direct invitations cannot silently override declined or revoked admission. Redemption binds approval to the Paymenter user ID and normalized verified email; changed identity needs review. No media access or purchase is created by admission.
-- AdmissionStore: individual versioned rows in the existing properties table; duplicate creation rejected and conditional update against the expected previous record prevents a stale administrator decision or stale redemption from overwriting a newer state. Validate record shape and storage size; database/read errors propagate instead of silently appearing as a missing record. Keys hash normalized email for indexing, not anonymization. Application answers and emails remain personal data; access, retention, backup/export handling and redacted audit need review before exposing this workflow.
-- Internal workflow and store are not authorization boundaries. Future controllers must obtain identity from the authenticated account, check verified email and current permissions, use cryptographically random tokens, check current mode and revalidate the record in the actual transaction. No route accepts these records from a browser. Need a user-ID-level revocation and email-change policy across identities, grandfathering and explicit audited restoration before activation; email-only lookup is insufficient for those cases.
-- Latest actor, state, time and version are recorded, not a complete append-only decision history. Add sanitized audit records and native mail delivery/retry handling before an admin can issue or resend invitations. Existing Paymenter terms, custom fields, password broker and email verification remain authoritative.
-- Next: verify stale decisions on actual SQLite and MariaDB; simultaneous-worker tests still required. Then design and implement the native onboarding handoff, public/admin endpoints, permission and privacy checks, and only afterwards enable storefront enforcement. No live lock until the entire flow is covered.
-
-## Phase 3/4 checkpoint
-
-- Added AdmissionReview as an internal administrator boundary: obtain the actor from native Auth, require admin.users.viewAny to inspect and admin.users.create plus admin.users.update to issue/reissue, require admin.users.update to decline or revoke. Each mutation rechecks the expected record version; no untrusted actor ID. Random token generated server-side; only the digest is stored, plaintext returned once for a future mail-delivery caller. No email has been sent, no UI, public routes or activation switch yet.
-- Reuse Paymenter v1.5.9 UserPolicy and config/permissions.php; current permission mapping is intentionally conservative and subject to independent review. Need real-auth integration tests (including role removal, impersonation and stale UI submissions). Local review suite uses a store double and native-auth doubles.
-- Guard generic Paywarr JSON backup export/restore against all shop_admission: keys, case-insensitively. Reject a protected restore before any write, preserve ordinary backup behavior. Full Paymenter database backups remain necessary; rehearse recovery and reconcile admission/identity state before allowing writes after restore.
-- Both native database fixtures passed on head 87bb6fe. PHPStan reported two already-narrowed is_string checks caused by inaccurate PHPDoc. Corrected input annotation to accept unvalidated values, preserving runtime checks. Fresh CI is required; no suppression added.
-- Audited Paymenter 1.5.9 native OrderObserver and Order/Creating event (called before order insertion), UserObserver and User/Creating event, ComponentWithProperties and native Register. These are candidate reuse points, not proof of complete coverage. Native Cart locks the user before order creation in its transaction; verify any other customer order/upgrade paths and all direct free/trial/gift/referral/public invitation service writers. Preserve approved native registration terms, CAPTCHA, custom properties, verified email and password reset. Do not copy upstream checkout or auth. Do not wire the lock before the identity, registration and revocation model is reviewed.
-- Mandatory open issues: stable user-ID-level admission and revocation across email changes, atomic verified redemption including account ownership, invitation delivery/privacy, safe activation/grandfathering and rollback, complete route/Livewire/write-path coverage, configurable public visibility, admin/public UI. See [independent review handoff](access-control-review.md).
- 
-## Review checkpoint (account binding)
-
-- Approval and revocation now also write an account row `shop_admission:user:<id>` in the same transaction as the record. `AdmissionStore::forUser()` is the lookup for enforcement. A revoked account stays revoked under any email, and an approved account whose email changes needs review. See [the review results](access-control-review.md#review-results-claude-2026-12-17).
-
-## Verification so far
-
-Local PHP 8.4: test script failed before class existed; 34 scenarios passed after implementation, both files syntax-checked and committed blobs matched local source. AdmissionWorkflow and AdmissionStore codec each failed locally before their implementation existed, then passed their focused PHP 8.4 test scripts. PHP syntax checks passed for those files and tests; committed source/test blob hashes matched local tested files. The Tests workflow runs the admission, workflow and codec suites on PHP 8.3, plus a separate SQLite/MariaDB integration matrix using the published 2.29.0 image and mounted candidate classes. The integration fixture tests duplicate creation and sequential competing stale snapshots, not simultaneous workers. Both database jobs passed on 87bb6fe; full Tests failed on PHPStan as described above. Backup isolation and administrator review tests failed before their implementations, then passed locally on PHP 8.4 with test doubles; committed blobs verified. Docker and PDO database drivers were unavailable locally. Updated full CI, real-auth and concurrent integration, runtime/browser checks remain unverified. No changes to production behavior.
-
-## Enforcement prerequisite — protected mode read
-
-- Claude's final review head `8b985f6e7dccea46f434c79f0651a3fbfacc0b2b` had successful Tests, Develop candidate, and Dev and beta channel workflows before this slice.
-- `AdmissionStore::mode()` reads the uncached native properties row `shop_admission:mode` (model_type paywarr, model_id 0). The canonical stored values are JSON strings `"public"`, `"application"`, and `"invite"`. A successful query with no row is the legacy public default. An invalid value or storage exception is `unavailable`, never public. The existing prefix guard excludes the mode from ordinary JSON export and rejects any attempted restore of it.
-- Added native SQLite/MariaDB fixture coverage of absent, valid, corrupt, and unknown modes plus simulated database failure; backup tests explicitly cover the mode key. Fresh CI is required; local PHP and Docker were unavailable.
-- No mode writer, setting switch, route, or runtime enforcement has been added. Activation still requires a permission-checked explicit transition, grandfathering and recovery plan (including rollback/full database restore), checkout transaction and link-flow enforcement, verified onboarding and UI. Do not write the mode key manually or merge/publish/enable the feature before that review.
-
-## Parallel implementation checkpoint — onboarding and administration
-
-- Claude owns storefront and checkout enforcement on a separate integration branch; keep this branch focused on the native account onboarding and review UI contract. Neither branch may activate the feature or publish a release independently.
-- `AdmissionOnboarding::redeem(string $token): bool` takes no browser-supplied identity or mode. It rejects impersonation, reloads and locks the native authenticated Paymenter user, requires `email_verified_at`, checks the protected restricted mode, and delegates the one-time token and account binding to the existing workflow/store within the transaction. Responses are intentionally generic; no media account, order or subscription is created. No route calls this class yet. Rate limiting, CSRF, native registration/verification handoff, safe token delivery, and verified-email change behavior still require runtime integration and review.
-- `AdmissionReview::issue(string $email, ?int $expectedVersion, int $days)` now reads the protected mode internally and rejects impersonation alongside existing permission checks. Do not send a mode or actor ID from the browser. Direct invites remain independent of application-form availability. `AdmissionReview::recent(?int $beforeId, int $limit)` is a permission-checked keyset-paginated list of admission metadata (max 100 records). Answers remain in authorized detail inspection only; token hashes never leave the review boundary. User/account binding rows and settings are not included.
-- Added real native user onboarding and list fixtures to the existing SQLite/MariaDB CI matrix, and admin test-double coverage for list permission, invalid mode and impersonation. These latest commits require fresh CI. The previous mode-read head `34b153b` passed Tests and both admission integration DB jobs; its Develop candidate had a separate Seasons/MariaDB image-pull EOF, not an admission assertion failure.
-- Remaining UI work: role-protected admin page, server-owned application questions, application submission with native CAPTCHA/throttling, private status and invitation redemption page, mail/reissue and audit/retention. Activation, explicit grandfathering/recovery and end-to-end coverage remain mandatory before exposing any locked shop.
+- `AdmissionStore::mode()` reads the uncached protected `shop_admission:mode` property. A successful read with an absent row means legacy Public. A storage exception or invalid value fails closed. `AdmissionSettings` atomically updates the mode, form and audit with a version check and explicit confirmation for mode changes.
+- `AdmissionWorkflow` validates transitions for a normalized email. `AdmissionStore` uses the unique native properties key, expected record and version to reject competing decisions. Only SHA-256 digests of random 32-byte invitation codes are stored. The review boundary removes digests from its results.
+- Approved and revoked users have a separate account binding. `AdmissionStore::forUser()` keeps a revoked account revoked after an email change. Approved accounts with changed email need review. See [the review results](access-control-review.md#review-results-claude-2026-12-17).
+- `AdmissionOnboarding::redeem()` reloads the native signed-in user under lock, requires verified email and a private mode, and consumes the invitation and writes the account binding and audit in one transaction. The web route uses an authenticated, CSRF-protected and throttled POST. The browser cannot supply an actor or account ID.
 
 ## Phase 3 — storefront and checkout enforcement (branch `feature/access-control-enforcement`)
 
-Built on `AdmissionStore::mode()` and `AdmissionStore::forUser()`; nothing
-writes the mode row, so every install stays Public until a later phase
-activates it.
+The checks use `AdmissionStore::mode()` and `AdmissionStore::forUser()` on each request.
 
 - `StorefrontAccess` decides per request, uncached, through
-  `ShopAdmission::decision`. Staff means a Paymenter role (`role_id`). An
+  `ShopAdmission::decision`. Staff need the selling permissions below. An
   unreadable mode or admission is `unavailable` (fail closed).
 - `ShopGate` is always on the `web` group. In Application Only and Invite Only
   it refuses the shop pages (`category.show`, `products.show`,
@@ -104,9 +96,8 @@ activates it.
   - Console and queue work without a user (renewals, jobs) is not
     restricted. A web request without a user creating a row for an unknown
     owner is refused outside Public.
-- Not touched: invoices, payments, renewals, cancellations, tickets. Changes
-  to an existing service that create none of these rows (yearly billing,
-  server switch) stay open to a revoked customer; an upgrade does not.
+- Invoices, payments, renewals, cancellations and tickets remain available.
+  See the separate rules below for annual billing, server switches and upgrades.
 
 ### Hardening
 

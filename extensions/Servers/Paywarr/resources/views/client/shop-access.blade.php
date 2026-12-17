@@ -44,6 +44,7 @@
                 <p data-admission-status="{{ $status }}">{{ match ($status) {
                     'pending' => 'Your access is awaiting review.',
                     'invited' => 'Your invitation is ready. Use the latest code sent to your email.',
+                    'expired' => 'Your invitation has expired. Contact support for a new code.',
                     'declined' => 'Your application was declined. Contact support if you need help.',
                     'revoked' => 'Shop access has been withdrawn. Your services, invoices and support remain available.',
                     default => $apply ? 'Apply below or use an invitation code.' : 'A direct invitation is required.',

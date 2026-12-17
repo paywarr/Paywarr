@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Mail;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow;
@@ -68,6 +70,24 @@ try {
     AdmissionSettings::save('invite', true, 'Hidden question?', 2, 'invite');
     $denied(fn () => AdmissionSettings::submit($users['none']->email, ['A'], 3), 'invite only rejects public applications');
     served(!str_contains($get('', '/shop-access')->body(), 'Hidden question?'), 'invite only hides form');
+    // Exercise the real mailer and capture the message only in this test process.
+    // No SMTP connection is made and no invitation appears in the job output.
+    $transport = new ArrayTransport;
+    Mail::extend('admission-fixture', static fn () => $transport);
+    config(['mail.default' => 'admission-fixture', 'mail.mailers.admission-fixture' => ['transport' => 'admission-fixture'],
+        'mail.from' => ['address' => 'shop@example.com', 'name' => 'Shop'], 'settings.mail_disable' => false,
+        'app.url' => 'https://admission.example']);
+    $recipient = $users['none'];
+    served(AdmissionActions::decide('invite', $recipient->email, null, 2), 'direct invitation reaches the native mail transport');
+    $message = $transport->messages()->sole()->getOriginalMessage();
+    $body = $message->getTextBody();
+    $saved = $store->find($recipient->email);
+    served($message->getTo()[0]->getAddress() === $recipient->email && str_contains($body, 'https://admission.example/shop-access')
+        && preg_match('/^[0-9a-f]{64}$/m', str_replace("\r", '', $body), $secret) === 1
+        && hash_equals($saved['token_hash'], hash('sha256', $secret[0]))
+        && !str_contains(json_encode($saved, JSON_THROW_ON_ERROR), $secret[0]), 'email delivers the secret once and the stored record contains only its digest');
+    served($refused($post($jars['none'], $url, ['invitation' => $secret[0]]), '/')
+        && $store->forUser((int) $recipient->id, $recipient->email) === 'approved', 'mailed code opens an invite-only shop for the intended account');
     config(['settings.mail_disable' => true]);
     served(!AdmissionActions::decide('approve', $applicant, 1), 'failed mail is visible to the reviewer');
     $first = $store->find($applicant);
