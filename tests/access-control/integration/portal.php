@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionCopy;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow;
 
@@ -29,10 +30,14 @@ $users['direct'] = $person('direct');
 $users['applicant'] = $person('applicant');
 $settingsRow = fn () => DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', AdmissionSettings::FORM);
 served(!$settingsRow()->exists(), 'isolated application configuration');
+$copyRow = fn () => DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', AdmissionCopy::KEY);
+served(!$copyRow()->exists(), 'isolated portal copy');
 $setMode(null);
 try {
     Auth::setUser($users['staff']);
     $denied(fn () => AdmissionSettings::save('application', true, 'Question', 0, 'application'), 'seller cannot change shop access');
+    $denied(fn () => AdmissionCopy::save(AdmissionCopy::defaults(), 0), 'seller cannot edit portal copy');
+    $denied(fn () => AdmissionActions::review()->pendingCount(), 'seller cannot count pending applications');
     Auth::setUser($users['reviewer']);
     $denied(fn () => AdmissionSettings::save('application', true, 'Question', 0, ''), 'changing mode requires explicit confirmation');
     $denied(fn () => AdmissionSettings::save('application', true, "Why?\nWhy?", 0, 'application'), 'duplicate questions refused');
@@ -49,10 +54,24 @@ try {
     served($adminPage->status() === 200 && str_contains($adminPage->body(), 'data-admission-admin'), 'admin review page renders for authorized reviewers');
     $sellerPage = $get($jars['staff'], '/admin/paywarr-shop-access');
     served(in_array($sellerPage->status(), [302, 403], true) && !str_contains($sellerPage->body(), 'data-admission-admin'), 'seller cannot access application details');
+    $custom = array_replace(AdmissionCopy::defaults(), ['title_application' => 'Join our community',
+        'intro_open' => '<script>unsafeCopy()</script>', 'application_button' => 'Request membership']);
+    AdmissionCopy::save($custom, 0);
+    $denied(fn () => AdmissionCopy::save(AdmissionCopy::defaults(), 0), 'stale portal text revision refused');
+    $badCopy = array_replace($custom, ['sign_in' => '']);
+    $denied(fn () => AdmissionCopy::save($badCopy, 1), 'required portal labels cannot be blank');
+    $customLanding = $get('', '/shop-access')->body();
+    served(str_contains($customLanding, 'Join our community') && str_contains($customLanding, 'Request membership')
+        && str_contains($customLanding, '&lt;script&gt;unsafeCopy()&lt;/script&gt;')
+        && !str_contains($customLanding, '<script>unsafeCopy()</script>'), 'custom copy renders escaped on portal and application form');
+    served(AdmissionSettings::read()['version'] === 1 && $store->mode() === 'application', 'copy editing keeps admission policy and form revision');
+    AdmissionCopy::save(AdmissionCopy::defaults(), 1);
+    $pendingBefore = AdmissionActions::review()->pendingCount();
     $applicant = $users['applicant']->email;
     $denied(fn () => AdmissionSettings::submit($applicant, ['Other question' => 'A', 'B'], 1), 'client cannot supply question labels');
     AdmissionSettings::submit($applicant, ['A', 'B'], 1);
     AdmissionSettings::submit($applicant, ['Changed', 'B'], 1);
+    served(AdmissionActions::review()->pendingCount() === $pendingBefore + 1, 'pending badge counts each application once');
     served($store->find($applicant)['answers'] === ['Why join?' => 'A', 'What do you expect?' => 'B'], 'duplicate does not overwrite answers');
     served(str_contains($get($browser($users['applicant']), '/shop-access')->body(), 'data-admission-status="pending"'), 'verified applicant sees pending status');
     AdmissionSettings::save('application', false, '', 1, '');
@@ -90,6 +109,7 @@ try {
         && $store->forUser((int) $recipient->id, $recipient->email) === 'approved', 'mailed code opens an invite-only shop for the intended account');
     config(['settings.mail_disable' => true]);
     served(!AdmissionActions::decide('approve', $applicant, 1), 'failed mail is visible to the reviewer');
+    served(AdmissionActions::review()->pendingCount() === $pendingBefore, 'issued invitations do not count as pending applications');
     $first = $store->find($applicant);
     served($first['state'] === 'invited', 'mail failure leaves an invitation for reissue');
     AdmissionActions::decide('resend', $applicant, 2);
@@ -129,6 +149,7 @@ try {
 } finally {
     Auth::forgetUser();
     $settingsRow()->delete();
+    $copyRow()->delete();
     $users['reviewer']->forceFill(['role_id' => null])->save();
     DB::table('roles')->where('id', $adminRole)->delete();
     $setMode('"invite"');

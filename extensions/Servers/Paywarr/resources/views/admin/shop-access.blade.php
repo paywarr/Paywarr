@@ -28,7 +28,7 @@
     <div class="pw-access-admin" data-admission-admin>
         <div class="pa-stack">
             <section>
-                <div class="pa-row"><h2>Applications and invitations</h2><span class="pa-state">Live · {{ $modes[$activeMode] }}</span></div>
+                <div class="pa-row"><h2>Applications and invitations</h2><span class="pa-state">Live · {{ $modes[$activeMode] }}</span><span class="pa-state" data-pending-count="{{ $pending }}">{{ $pending }} pending</span></div>
                 <form wire:submit="searchAddress">
                     <div class="pa-row">
                         <input type="email" placeholder="Find by exact email" aria-label="Find by exact email" wire:model="lookup" required>
@@ -150,6 +150,39 @@
                         @endif
                         @error('confirmation') <p role="alert">{{ $message }}</p> @enderror
                         <button class="pa-primary" type="submit" wire:loading.attr="disabled">Save shop access</button>
+                    </form>
+                </section>
+                <section data-portal-copy>
+                    <h2>Portal texts and appearance</h2>
+                    <p>Customize the public access page. It uses your active theme. Text is plain text, not HTML.</p>
+                    <form wire:submit="saveCopy">
+                        @foreach($copyGroups as $group => $fields)
+                            <details wire:key="portal-copy-{{ $loop->index }}" @if($loop->first) open @endif>
+                                <summary class="font-semibold cursor-pointer">{{ $group }}</summary>
+                                <div class="pa-stack pt-3">
+                                    @foreach($fields as $key => $field)
+                                        <label>{{ $field[0] }}
+                                            @if($field[2])
+                                                <textarea rows="3" maxlength="4000" wire:model.blur="copy.{{ $key }}"></textarea>
+                                            @else
+                                                <input type="text" maxlength="800" required wire:model.blur="copy.{{ $key }}">
+                                            @endif
+                                        </label>
+                                    @endforeach
+                                </div>
+                            </details>
+                        @endforeach
+                        <section aria-label="Portal preview">
+                            <h2>{{ $copy[$mode === 'invite' ? 'title_invite' : 'title_application'] ?? '' }}</h2>
+                            <p style="white-space:pre-wrap">{{ $copy[$mode === 'invite' ? 'intro_invite' : ($accepting ? 'intro_open' : 'intro_closed')] ?? '' }}</p>
+                            <p style="white-space:pre-wrap">{{ $copy['intro_signin'] ?? '' }}</p>
+                            <div class="pa-row"><span class="pa-primary">{{ $copy['sign_in'] ?? '' }}</span><span>{{ $copy['register_heading'] ?? '' }}</span></div>
+                        </section>
+                        @error('copy') <p role="alert">{{ $message }}</p> @enderror
+                        <div class="pa-row">
+                            <button class="pa-primary" type="submit" wire:loading.attr="disabled">Save portal texts</button>
+                            <button type="button" wire:click="defaultCopy" wire:confirm="Load default texts into the draft? Save to publish them.">Restore defaults</button>
+                        </div>
                     </form>
                 </section>
             @endif

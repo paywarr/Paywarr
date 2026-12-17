@@ -153,3 +153,10 @@ Remaining risks:
   user is checked against that customer.
 - On SQLite a revocation that loses the race fails with "database is locked"
   and must be retried by the admin (no data is changed).
+
+
+## Portal personalization and pending applications
+
+In **Admin → Shop access → Portal texts and appearance**, administrators with the full shop configuration permission can edit the portal title, descriptions, labels, buttons, status messages and submission notices for application and invite-only modes. The preview uses the active theme; no independent palette or HTML is accepted. Restore defaults loads a draft that must be saved. Texts are versioned separately from admission settings and changing them does not invalidate existing application forms or codes. Native Paymenter account forms, CAPTCHA, validation and mail templates remain managed by Paymenter.
+
+The navigation badge and Applications and invitations count show only pending applications, not issued codes or approved, declined or revoked records. Counts require the same review permission as the application list, and update on page rendering. Existing admission enforcement is unchanged.
