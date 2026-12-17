@@ -16,6 +16,7 @@ $onboarding = new AdmissionOnboarding($store);
 $email = 'onboarding-' . bin2hex(random_bytes(6)) . '@example.com';
 $other = 'other-' . $email;
 $token = bin2hex(random_bytes(32));
+$otherToken = bin2hex(random_bytes(32));
 $modeRow = fn () => DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', Store::MODE_KEY);
 checkAdmission(!$modeRow()->exists(), 'isolated onboarding fixture');
 $user = null;
@@ -26,8 +27,18 @@ try {
     ]));
     $now = time();
     $invited = Flow::invite('invite', null, $email, 9, $token, $now, $now + 3600);
-    $otherRecord = Flow::invite('invite', null, $other, 9, $token, $now, $now + 3600);
+    $otherRecord = Flow::invite('invite', null, $other, 9, $otherToken, $now, $now + 3600);
     checkAdmission($store->create($invited) && $store->create($otherRecord), 'create onboarding invitations');
+
+    // The administration listing excludes the mode and binding rows and
+    // returns bounded pages without application answers or token digests.
+    $page = $store->recent(null, 1);
+    checkAdmission(count($page['items']) === 1 && $page['items'][0]['email'] === $other && $page['next_cursor'] !== null, 'newest-first bounded admission list');
+    $older = $store->recent($page['next_cursor'], 1);
+    checkAdmission(count($older['items']) === 1 && $older['items'][0]['email'] === $email && $older['next_cursor'] === null, 'cursor gets the next admission only');
+    foreach ([$page['items'][0], $older['items'][0]] as $item) {
+        checkAdmission(!array_key_exists('token_hash', $item) && !array_key_exists('answers', $item), 'list excludes answer and token data');
+    }
 
     Auth::forgetUser();
     checkAdmission(!$onboarding->redeem($token), 'guest cannot redeem');
@@ -47,7 +58,7 @@ try {
     session()->put('impersonating', $user->id);
     checkAdmission(!$onboarding->redeem($token), 'impersonation cannot consume a customer invitation');
     session()->forget('impersonating');
-    checkAdmission(!$onboarding->redeem(str_repeat('b', 64)), 'wrong token is denied');
+    checkAdmission(!$onboarding->redeem($otherToken), 'token for another email is denied');
     checkAdmission($store->find($email) === $invited, 'denied attempts do not change invitation');
 
     checkAdmission($onboarding->redeem($token), 'verified native user redeems in application mode');
@@ -57,7 +68,7 @@ try {
     checkAdmission($store->replace($approved, Flow::revoke($approved, 9, time())), 'revoke previously approved account');
     DB::table('users')->where('id', $user->id)->update(['email' => $other, 'email_verified_at' => now()]);
     $modeRow()->update(['value' => '"invite"']);
-    checkAdmission(!$onboarding->redeem($token), 'revoked account cannot redeem another invitation after verified email change');
+    checkAdmission(!$onboarding->redeem($otherToken), 'revoked account cannot redeem another invitation after verified email change');
     checkAdmission($store->find($other) === $otherRecord, 'denied re-redemption preserves new invitation');
     checkAdmission(!DB::table('orders')->where('user_id', $user->id)->exists(), 'admission creates no orders');
 } finally {
