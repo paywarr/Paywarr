@@ -154,7 +154,7 @@ async function fillRegistration(page, email) {
     await registrant.locator('#register').getByRole('button', {name:'Sign up', exact:true}).click();
     await registrant.waitForURL(url => url.pathname !== '/register');
     await registrant.goto(base + '/shop-access', {waitUntil:'networkidle'});
-    await registrant.getByText('new-registration@example.com', {exact:true}).last().waitFor();
+    await registrant.locator('[data-shop-access]').getByText('new-registration@example.com', {exact:true}).waitFor();
     await registrant.goto(base + '/cart', {waitUntil:'networkidle'});
     assert.notEqual(new URL(registrant.url()).pathname, '/cart');
     console.log('  ok    invitation unlocks registration for only its own address, not purchases');
@@ -185,7 +185,7 @@ async function fillRegistration(page, email) {
     assert.deepEqual(errors,[]);
     console.log('ADMISSION-BROWSER-OK');
   } catch (e) {
-    for (const [name,page] of Object.entries({admin,guest,customer})) {
+    for (const [name,page] of Object.entries({admin,guest,customer,registrant})) {
       console.error(name, new URL(page.url()).pathname, (await page.locator('body').innerText({timeout:1500}).catch(()=>'')).slice(-700));
     }
     console.error(errors);
