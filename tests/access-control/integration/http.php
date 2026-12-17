@@ -173,6 +173,76 @@ try {
 
     require __DIR__ . '/portal.php';
 
+    // Email verification behind a TLS-terminating reverse proxy (Cloudflare Tunnel, nginx): APP_URL is
+    // https, the request reaches the app as plain http from the proxy, and Trusted Proxies is empty.
+    // The link is Paymenter's own (NotificationHelper::emailVerificationNotification).
+    $setMode('"application"');
+    $verifyLink = function (User $user, int $minutes = 60): string {
+        if ($minutes === 60) {
+            // The link exactly as mailed: Paymenter's notification, read back from its email log.
+            $mailOff = config('settings.mail_disable');
+            config(['settings.mail_disable' => false]);
+            try {
+                \App\Models\NotificationTemplate::where('key', 'email_verification')->where('enabled', true)->exists() || throw new RuntimeException('no enabled email_verification template');
+                \App\Helpers\NotificationHelper::emailVerificationNotification($user);
+            } catch (RuntimeException $e) {
+                throw $e;
+            } catch (Throwable) {
+                // Delivery is not under test; the log entry is written before the mail is queued.
+            } finally {
+                config(['settings.mail_disable' => $mailOff]);
+            }
+            preg_match('~https?://[^"\'\s<>]+/email/verify/[^"\'\s<>]+~', html_entity_decode((string) \App\Models\EmailLog::where('to', $user->email)->where('body', 'like', '%/email/verify/%')->latest('id')->value('body')), $m);
+            $url = $m[0] ?? '';
+        } else {
+            $url = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addMinutes($minutes), ['id' => $user->getKey(), 'hash' => sha1($user->email)]);
+        }
+        str_starts_with($url, rtrim(url('/'), '/') . '/') || throw new RuntimeException("verification link not on APP_URL: $url");
+
+        return (string) parse_url($url, PHP_URL_PATH) . '?' . parse_url($url, PHP_URL_QUERY);
+    };
+    // The address links are made with (Paymenter forces APP_URL as the root).
+    $site = rtrim(url('/'), '/');
+    $appUrl = config('app.url');
+    // End to end through nginx. With an https APP_URL (the MariaDB run) the request arrives as plain
+    // http from the proxy, as with Cloudflare Tunnel; the browser run has an http APP_URL.
+    $proxied = fn (string $cookie, string $path) => $note(Http::withHeaders(array_filter(['Cookie' => $cookie, 'Host' => (string) parse_url($site, PHP_URL_HOST),
+        'X-Forwarded-Proto' => (string) parse_url($site, PHP_URL_SCHEME), 'X-Forwarded-For' => '203.0.113.9']))->withoutRedirecting()->get($base . $path));
+    $users['buyer'] = $person('buyer');
+    $users['buyer']->forceFill(['email_verified_at' => null])->save();
+    $jars['buyer'] = $browser($users['buyer']);
+    $link = $verifyLink($users['buyer']);
+    $guest = $proxied('', $link);
+    served($guest->status() === 302 && $to($guest) === '/login', 'verification link in another browser: sign in first (not the shop landing)');
+    $other = $proxied($jars['none'], $link);
+    served($other->status() === 403 && str_contains($other->body(), 'data-verify-link="account"') && !$users['buyer']->fresh()->hasVerifiedEmail(),
+        'verification link opened while signed in as another account: explained, nothing verified [' . (preg_match('/data-verify-link="(\w+)"/', $other->body(), $v) ? $v[1] : substr(strip_tags($other->body()), 0, 200)) . ']');
+    $bad = $proxied($jars['buyer'], preg_replace('/signature=[0-9a-f]{4}/', 'signature=0000', $link));
+    served($bad->status() === 403 && str_contains($bad->body(), 'data-verify-link="invalid"') && !$users['buyer']->fresh()->hasVerifiedEmail(),
+        'a changed verification link is refused with a page to request a new one');
+    $old = $proxied($jars['buyer'], $verifyLink($users['buyer'], -5));
+    served($old->status() === 403 && str_contains($old->body(), 'data-verify-link="expired"') && !$users['buyer']->fresh()->hasVerifiedEmail(),
+        'an expired verification link says so and offers a new one');
+    $ok = $proxied($jars['buyer'], $link);
+    served($ok->status() === 302 && $users['buyer']->fresh()->hasVerifiedEmail(),
+        'the mailed verification link verifies (' . parse_url($site, PHP_URL_SCHEME) . ' APP_URL through the proxy, no Trusted Proxies, private shop, not yet admitted)');
+    served($proxied($jars['buyer'], $link)->status() === 302, 'opening the link again after verification is harmless');
+    $setMode(null);
+    // The cause, in process: a link signed for https://APP_URL, arriving as http:// from an untrusted proxy.
+    \Illuminate\Support\Facades\URL::forceRootUrl('https://admission.example');
+    \Illuminate\Support\Facades\URL::forceScheme('https');
+    $signed = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => 1, 'hash' => sha1('x')]);
+    config(['app.url' => 'https://admission.example']);
+    $arrived = \Illuminate\Http\Request::create(str_replace('https://', 'http://', $signed), 'GET', [], [], [], ['REMOTE_ADDR' => '192.168.1.235', 'HTTP_X_FORWARDED_PROTO' => 'https']);
+    served(!\Illuminate\Support\Facades\URL::hasValidSignature($arrived) && \Illuminate\Support\Facades\URL::alternateHasValidSignature($arrived),
+        "cause: Laravel's own check refuses the proxied link that Paymenter's APP_URL check accepts");
+    served($arrived->hasValidSignatureWhileIgnoring(), 'the "signed" middleware check now accepts it');
+    $tampered = \Illuminate\Http\Request::create(preg_replace('/signature=[0-9a-f]{4}/', 'signature=0000', str_replace('https://', 'http://', $signed)));
+    served(!$tampered->hasValidSignatureWhileIgnoring(), 'a changed signature is still refused');
+    config(['app.url' => $appUrl]);
+    \Illuminate\Support\Facades\URL::forceRootUrl($site);
+    \Illuminate\Support\Facades\URL::forceScheme(str_starts_with($site, 'https://') ? 'https' : null);
+
     // Paymenter's admin API: a key with orders.create may still create an order for a revoked customer; a web request may not.
     $plain = bin2hex(random_bytes(24));
     $key = ApiKey::forceCreate(['name' => "HTTP $tag", 'permissions' => ['admin.orders.create'], 'token' => hash('sha256', $plain), 'type' => 'admin', 'user_id' => $users['staff']->id, 'enabled' => true]);
@@ -191,6 +261,7 @@ try {
             DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', $key)->delete();
         }
         UserSession::where('user_id', $user->id)->delete();
+        \App\Models\EmailLog::where('user_id', $user->id)->delete();
         Order::where('user_id', $user->id)->delete();
         $user->forceFill(['role_id' => null])->save();
         $user->delete();

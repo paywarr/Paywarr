@@ -15,6 +15,8 @@ use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats;
 // The HTTP fixture deliberately exercises Paymenter's default theme. The
 // Chromium fixture also verifies the Paywarr theme's private navigation.
 Setting::updateOrCreate(['key' => 'theme', 'settingable_type' => null], ['value' => 'paywarr']);
+// Mail on (delivery stays queued: the worker is stopped), so registration writes Paymenter's verification mail to its email log.
+Setting::updateOrCreate(['key' => 'mail_disable', 'settingable_type' => null], ['value' => '0']);
 Cache::forget('settings');
 Server::firstOrCreate(['extension' => 'Wizarr'], ['name' => 'Access preview', 'type' => 'server', 'enabled' => true]);
 $admin = User::where('email', 'admin@example.com')->firstOrFail();
