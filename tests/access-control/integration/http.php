@@ -119,6 +119,11 @@ try {
     $row = UserSession::where('user_id', $users['revoked']->id)->first();
     echo '        sign-in probe: ' . $probe->status() . ' ' . $probe->header('Location') . ' | session ip=' . var_export($row?->ip_address, true)
         . ' | set-cookie=' . implode(',', array_map(fn ($c) => strtok($c, '='), (array) $probe->headers()['Set-Cookie'] ?? [])) . ' | sent=' . substr((string) $probe->transferStats?->getRequest()->getHeaderLine('Cookie'), 0, 40) . "\n";
+    $raw = rawurldecode((string) $jars['revoked']->getCookieByName('paymenter_remember')?->getValue());
+    $inProcess = app(\Illuminate\Contracts\Http\Kernel::class)->handle(\Illuminate\Http\Request::create('http://127.0.0.1/paywarr/friend-pass', 'GET', [], ['paymenter_remember' => $raw]));
+    echo '        in-process probe: ' . $inProcess->getStatusCode() . ' ' . $inProcess->headers->get('Location') . ' | session ip=' . var_export(UserSession::where('user_id', $users['revoked']->id)->value('ip_address'), true)
+        . ' | header has %: ' . var_export(str_contains((string) $probe->transferStats?->getRequest()->getHeaderLine('Cookie'), '%'), true) . "\n";
+    \Illuminate\Support\Facades\Auth::forgetUser();
     served($passes($probe), 'Public: the friend pass page is not gated');
 
     foreach (['"application"' => 'Application Only', '"invite"' => 'Invite Only'] as $value => $name) {
