@@ -15,7 +15,6 @@ use App\Models\Product;
 use App\Models\Server;
 use App\Models\User;
 use App\Models\UserSession;
-use GuzzleHttp\Cookie\CookieJar;
 use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -60,22 +59,24 @@ $admit = function (User $user, bool $revoke = false) use ($store): void {
         $store->replace($approved, Flow::revoke($approved, 1, $at)) || throw new RuntimeException('revoke');
     }
 };
-/** A browser signed in as $user: Paymenter's remembered session, as its Login action sets it. */
-$browser = function (?User $user) use ($base): CookieJar {
-    $cookies = [];
-    if ($user !== null) {
-        $session = UserSession::create(['user_id' => $user->id, 'last_activity' => now(), 'expires_at' => now()->addDays(2)]);
-        // URL-encoded, as setcookie() sends it: PHP decodes cookie values on the way in.
-        $cookies['paymenter_remember'] = rawurlencode(Crypt::encrypt(CookieValuePrefix::create('paymenter_remember', Crypt::getKey()) . $session->ulid, false));
+/** A browser signed in as $user: its Cookie header, with Paymenter's remembered session as its Login action sets it. */
+$browser = function (?User $user): string {
+    if ($user === null) {
+        return '';
     }
+    $session = UserSession::create(['user_id' => $user->id, 'last_activity' => now(), 'expires_at' => now()->addDays(2)]);
 
-    return CookieJar::fromArray($cookies, parse_url($base, PHP_URL_HOST));
+    // URL-encoded, as setcookie() sends it: PHP decodes cookie values on the way in.
+    return 'paymenter_remember=' . rawurlencode(Crypt::encrypt(CookieValuePrefix::create('paymenter_remember', Crypt::getKey()) . $session->ulid, false));
 };
-$get = fn (CookieJar $jar, string $path) => Http::withOptions(['cookies' => $jar, 'allow_redirects' => false])->get($base . $path);
-$post = function (CookieJar $jar, string $path, array $form) use ($get) {
-    preg_match('/name="csrf-token" content="([^"]+)"/', (string) $get($jar, '/dashboard')->body(), $m);
+$get = fn (string $cookie, string $path) => Http::withHeaders($cookie === '' ? [] : ['Cookie' => $cookie])->withoutRedirecting()->get($base . $path);
+/** A form post with the session and CSRF token a page view gives (a stale form, a script). */
+$post = function (string $cookie, string $path, array $form) use ($get, $base) {
+    $page = $get($cookie, '/dashboard');
+    preg_match('/name="csrf-token" content="([^"]+)"/', (string) $page->body(), $m);
+    $pairs = array_map(fn (string $line) => strtok($line, ';'), (array) ($page->headers()['Set-Cookie'] ?? []));
 
-    return Http::withOptions(['cookies' => $jar, 'allow_redirects' => false])->asForm()->post('http://127.0.0.1' . $path, $form + ['_token' => $m[1] ?? '']);
+    return Http::withHeaders(['Cookie' => implode('; ', array_filter([$cookie, ...$pairs]))])->withoutRedirecting()->asForm()->post($base . $path, $form + ['_token' => $m[1] ?? '']);
 };
 $to = fn ($response) => (string) parse_url((string) $response->header('Location'), PHP_URL_PATH);
 $GLOBALS['itSeen'] = [];
@@ -103,40 +104,31 @@ try {
     $role = DB::table('roles')->insertGetId(['name' => "HTTP sellers $tag", 'permissions' => json_encode(['admin.orders.create']), 'created_at' => now(), 'updated_at' => now()]);
     $made['role'] = $role;
     $users['staff']->forceFill(['role_id' => $role])->save();
-    $guest = $browser(null);
     $jars = array_map($browser, $users);
     // The cookie as the app reads it: through its own EncryptCookies middleware.
-    $raw = rawurldecode((string) $jars['approved']->getCookieByName('paymenter_remember')?->getValue());
+    $raw = rawurldecode(substr($jars['approved'], strlen('paymenter_remember=')));
     $read = app(\Illuminate\Cookie\Middleware\EncryptCookies::class)->handle(\Illuminate\Http\Request::create('/', 'GET', [], ['paymenter_remember' => $raw]),
         fn ($request) => response((string) $request->cookie('paymenter_remember')))->getContent();
     served($read !== '' && UserSession::where('ulid', $read)->exists(), 'the remember cookie decrypts to a valid user session');
 
     // Public (no mode row): the shop is listed and open, as today.
     $setMode(null);
-    served(str_contains($get($browser(null), '/')->body(), $category->name), 'Public: the home page lists the shop (control for the checks below)');
-    served($get($browser(null), '/cart')->status() === 200, 'Public: a guest gets the cart');
+    served(str_contains($get('', '/')->body(), $category->name), 'Public: the home page lists the shop (control for the checks below)');
+    served($get('', '/cart')->status() === 200, 'Public: a guest gets the cart');
     $probe = $get($jars['revoked'], '/paywarr/friend-pass');
-    $row = UserSession::where('user_id', $users['revoked']->id)->first();
-    echo '        sign-in probe: ' . $probe->status() . ' ' . $probe->header('Location') . ' | session ip=' . var_export($row?->ip_address, true)
-        . ' | set-cookie=' . implode(',', array_map(fn ($c) => strtok($c, '='), (array) $probe->headers()['Set-Cookie'] ?? [])) . ' | sent=' . substr((string) $probe->transferStats?->getRequest()->getHeaderLine('Cookie'), 0, 40) . "\n";
-    $raw = rawurldecode((string) $jars['revoked']->getCookieByName('paymenter_remember')?->getValue());
-    $inProcess = app(\Illuminate\Contracts\Http\Kernel::class)->handle(\Illuminate\Http\Request::create('http://127.0.0.1/paywarr/friend-pass', 'GET', [], ['paymenter_remember' => $raw]));
-    echo '        in-process probe: ' . $inProcess->getStatusCode() . ' ' . $inProcess->headers->get('Location') . ' | session ip=' . var_export(UserSession::where('user_id', $users['revoked']->id)->value('ip_address'), true)
-        . ' | header has %: ' . var_export(str_contains((string) $probe->transferStats?->getRequest()->getHeaderLine('Cookie'), '%'), true) . "\n";
-    \Illuminate\Support\Facades\Auth::forgetUser();
     served($passes($probe), 'Public: the friend pass page is not gated');
 
     foreach (['"application"' => 'Application Only', '"invite"' => 'Invite Only'] as $value => $name) {
         $setMode($value);
         // Product exposure: Paymenter's home page and shop menu, whatever the theme renders them with.
-        served(!str_contains($get($browser(null), '/')->body(), $category->name), "$name: a guest's home page lists no products");
+        served(!str_contains($get('', '/')->body(), $category->name), "$name: a guest's home page lists no products");
         served(!str_contains($get($jars['revoked'], '/')->body(), $category->name), "$name: a revoked customer's home page lists no products");
         served(str_contains($get($jars['approved'], '/')->body(), $category->name), "$name: an approved customer's home page lists the shop");
         served(str_contains($get($jars['staff'], '/')->body(), $category->name), "$name: staff who sell see the shop");
 
         foreach (['/products/admission-' . $tag => 'category', '/cart' => 'cart', '/catalog' => 'catalog', '/paywarr/invitations/ABCDEFGH' . strtoupper($tag) => 'shared invitation',
             '/paywarr/friend-pass' => 'friend pass', '/wizarr/friend-pass' => 'friend pass (old address)'] as $path => $page) {
-            served($refused($get($browser(null), $path), '/login'), "$name: $page - a guest is sent to sign in");
+            served($refused($get('', $path), '/login'), "$name: $page - a guest is sent to sign in");
             served($refused($get($jars['revoked'], $path), '/dashboard'), "$name: $page - a revoked customer is refused");
             served($refused($get($jars['none'], $path), '/dashboard'), "$name: $page - an account without admission is refused");
             served($passes($get($jars['approved'], $path)), "$name: $page - an approved customer gets through");
