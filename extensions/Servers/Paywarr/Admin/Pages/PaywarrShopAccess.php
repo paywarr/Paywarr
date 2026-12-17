@@ -505,7 +505,7 @@ class PaywarrShopAccess extends Page
             // Every product of a service (a Paymenter server) can be offered; services are named as in Paymenter.
             $productOptions = [];
             foreach (\App\Models\Product::query()->with('server')->whereNotNull('server_id')->orderBy('name')->get() as $product) {
-                $productOptions[(int) $product->server_id] ??= ['name' => (string) ($product->server?->name ?? 'Service ' . $product->server_id), 'products' => []];
+                $productOptions[(int) $product->server_id] ??= ['name' => (string) ($product->server->name ?? 'Service ' . $product->server_id), 'products' => []];
                 $productOptions[(int) $product->server_id]['products'][(int) $product->id] = (string) $product->name;
             }
             $serviceNames = array_map(fn ($service) => $service['name'], $productOptions);

@@ -293,7 +293,8 @@ terms and validity.
 
 **Known limits.**
 
-- A coupon that makes the first invoice free grants no place.
+- A line priced at zero (a free plan or a full coupon) cannot buy a place: the
+  checkout is refused.
 - A payment in review still lets Paymenter provision the service; staff decide
   in payment review.
 - A suspended service keeps its place until it is cancelled.
