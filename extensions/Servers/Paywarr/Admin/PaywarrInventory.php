@@ -47,6 +47,7 @@ class PaywarrInventory
     public static function forget(): void
     {
         Cache::forget(self::KEY);
+        Cache::forget(self::KEY . ':down');
     }
 
     public static function services(): iterable

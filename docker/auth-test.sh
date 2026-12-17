@@ -13,7 +13,13 @@ NAME="paywarr-auth-$$"
 NET="$NAME-net"
 STATE="$(mktemp)"
 cleanup() {
+  local rc=$?
   docker logs "$NAME" > "${LOG:-/dev/null}" 2>&1 || true
+  if (( rc != 0 )); then
+    echo "Auth test failed; container diagnostics (disposable test data only):" >&2
+    docker logs --tail 60 "$NAME" >&2 2>&1 || true
+    docker exec "$NAME" sh -c 'for f in /app/storage/logs/*.log; do [ ! -f "$f" ] || tail -n 50 "$f"; done' >&2 || true
+  fi
   docker rm -f -v "$NAME" "$NAME-db" >/dev/null 2>&1 || true
   docker network rm "$NET" >/dev/null 2>&1 || true
   rm -f "$STATE"
@@ -22,6 +28,8 @@ trap cleanup EXIT
 
 args=(-e APP_URL="$BASE" -e SITE_NAME='Auth test' -e PAYWARR_TEST_WHOAMI=1 -p "127.0.0.1:$PORT:80")
 if [ "$DB" = mariadb ]; then
+  source "$(dirname "$0")/../tools/ci-pull-image.sh"
+  ci_pull_image mariadb:lts
   docker network create "$NET" >/dev/null
   docker run -d --name "$NAME-db" --network "$NET" -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=paymenter \
     -e MARIADB_USER=paymenter -e MARIADB_PASSWORD=secret mariadb:lts >/dev/null

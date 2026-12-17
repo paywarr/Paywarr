@@ -523,6 +523,21 @@ trait Grants
             $payload['expires_in_days'] = $lifetime;
         }
 
+        // Observe the saved Plex identity before interpreting numeric library IDs.
+        // This also catches manual connection changes before an inventory page opens.
+        $plexServerId = $additional ? (int) $this->grant - self::ADDITIONAL_SERVER_OFFSET : (int) ($service->product->server_id ?? 0);
+        $plexConnection = $this->grantConnection();
+        if ($plexServerId > 0 && $plexConnection->config('media_type') === 'plex') {
+            $plexClient = $plexConnection->primaryClient();
+            if ($plexClient instanceof \Paymenter\Extensions\Servers\Wizarr\PlexAccessClient) {
+                $host = (string) $plexConnection->config('host');
+                $before = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::snapshot($host);
+                $machine = (string) $plexClient->status()['machine'];
+                $inventory = $plexClient->libraries();
+                \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::observe($plexServerId, $host, $machine, $inventory, $before);
+            }
+        }
+
         $given = (string) (ExtensionHelper::getServiceProperties($service)[self::PROP_LIBRARIES] ?? '');
         $libraryIds = $this->idList($given !== '' ? $given : ($settings['library_ids'] ?? null));
         if ($additional) {
@@ -541,6 +556,26 @@ trait Grants
                 }
             }
             $libraryIds = array_values(array_intersect($libraryIds, $own));
+        }
+        // A Plex replacement can reuse section IDs for unrelated libraries.
+        // Do not issue access on a staged replacement using unreviewed settings.
+        if ($plexConnection->config('media_type') === 'plex' && ($staged = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::staged($plexServerId))) {
+            $plan = $plexConnection->adminPlexReplacement($plexServerId);
+            if (!$plan && ($staged['host'] ?? null) === strtolower(rtrim(trim((string) $plexConnection->config('host')), '/'))) {
+                throw new WizarrException('The verified replacement changed. Review the Plex connection before inviting.');
+            }
+            if ($plan) {
+                $productLibraries = $additional ? $libraryIds : self::idList($settings['library_ids'] ?? null);
+                if (!\Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::approvedProduct((int) $service->product->id, $plan, $productLibraries, $additional ? $plexServerId : 0)) {
+                    throw new WizarrException('Review the product library settings for the replacement Plex server before inviting.');
+                }
+                $review = json_decode((string) (ExtensionHelper::getServiceProperties($service)['paywarr_plex_replacement_review'] ?? ''), true);
+                $sorted = $libraryIds;
+                sort($sorted);
+                if (!$additional && $given !== '' && (($review['plan'] ?? null) !== $plan['id'] || ($review['libraries'] ?? null) !== $sorted)) {
+                    throw new WizarrException('Review this customer’s library settings for the replacement Plex server before inviting.');
+                }
+            }
         }
         if ($libraryIds) {
             $payload['library_ids'] = $libraryIds;
@@ -566,6 +601,24 @@ trait Grants
         $this->rememberUsers($service, []);
 
         return $invitation;
+    }
+
+    /** Refuse old or unmarked invitation codes once a verified replacement is configured. */
+    private function assertPlexReplacementInvitation(Service $service, string $code): void
+    {
+        $connection = $this->grantConnection();
+        if ($connection->config('media_type') !== 'plex') {
+            return;
+        }
+        $id = $this->isAdditionalGrant($this->grant) ? (int) $this->grant - self::ADDITIONAL_SERVER_OFFSET : (int) ($service->product->server_id ?? 0);
+        $plan = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::staged($id);
+        if (($plan['host'] ?? null) !== strtolower(rtrim(trim((string) $connection->config('host')), '/'))) {
+            return;
+        }
+        $client = $connection->primaryClient();
+        if (!$client instanceof \Paymenter\Extensions\Servers\Wizarr\PlexAccessClient || $client->status()['machine'] !== $plan['machine'] || $client->invitationMachine($code) !== $plan['machine']) {
+            throw new WizarrException('This Plex invitation needs recovery for the replacement server.', 409);
+        }
     }
 
     /**

@@ -120,7 +120,7 @@ Playwright.
 
 The tests are in the repository, not in the downloads on the Releases page;
 clone the repository to run them. GitHub runs both on every push and pull request
-([Actions](https://github.com/Lolles1911/paywarr/actions)). A release gets a
+([Actions](https://github.com/paywarr/Paywarr/actions)). A release gets a
 tag such as `v1.10.0`, pushed or made with **Draft a new release** on GitHub:
 the tag must match the version in `extensions/Servers/Paywarr/Paywarr.php`,
 and the tests must pass.

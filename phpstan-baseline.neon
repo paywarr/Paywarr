@@ -468,11 +468,6 @@ parameters:
 			count: 1
 			path: /app/extensions/Servers/Wizarr/Wizarr.php
 
-		-
-			message: '#^Cannot access property \$invoice on class\-string\|object\.$#'
-			identifier: property.nonObject
-			count: 1
-			path: /app/extensions/Servers/Wizarr/Wizarr.php
 
 		-
 			message: '#^Parameter \#1 \$array \(list\) of array_values is already a list, call has no effect\.$#'

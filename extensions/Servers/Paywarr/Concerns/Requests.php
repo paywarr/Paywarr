@@ -254,6 +254,14 @@ trait Requests
                 'label' => (string) ($source['service']->product->server->name ?? ($source['kind'] === 'silo' ? 'Silo' : ($source['service']->product->name ?? 'Seerr')))];
         }
 
+        // Separate pending grants can share a display name before either has a remote ID.
+        $counts = array_count_values(array_column($sources, 'label'));
+        foreach ($sources as $index => $source) {
+            if ($counts[$source['label']] > 1) {
+                $sources[$index]['label'] .= ' #' . $source['key'];
+            }
+        }
+
         return $sources;
     }
 
@@ -569,6 +577,7 @@ trait Requests
         $history = $this->requestHistory($data['mine'] ?? [], $data['history_filter'] ?? null);
         $cover = $data['results'][array_key_first($data['results'])]['poster'] ?? $data['rows'][0]['items'][0]['poster'] ?? null;
         $html = '<div id="paywarr-requests" class="container mt-14"><style>' . $this->requestsCss() . $this->requestWorkspaceCss() . '</style>'
+            . '<script>' . file_get_contents(__DIR__ . '/../resources/views/client/submit.js') . '</script>'
             . '<header class="pr-head pr-hero">'
             . ($cover ? '<img class="pr-hero-art" alt="" referrerpolicy="no-referrer" src="' . $e($cover) . '">' : '')
             . '<div><h1>' . $e(self::t('Requests')) . '</h1><p class="pr-muted">' . $e(self::t('Find a movie or show and ask for it to be added.')) . '</p></div>'
@@ -591,7 +600,7 @@ trait Requests
             }
         }
         if (!$data['ready']) {
-            return $html . '<p class="pr-card">' . $e(self::t('Your requests are being set up. Once you have created your user, they are ready within a few minutes.')) . '</p></div>';
+            return $html . '<p class="pr-card" role="status">' . $e(self::t('Your requests are being set up. Once you have created your user, they are ready within a few minutes.')) . '</p></div>';
         }
         $html .= '<nav class="pr-views" aria-label="' . $e(self::t('Request views')) . '">';
         foreach (['browse' => self::t('Find titles'), 'mine' => self::t('My requests')] as $key => $label) {
@@ -603,7 +612,7 @@ trait Requests
         if ($combined) {
             $accountCards .= '<div class="pr-grid pr-account-grid">';
             foreach ($data['accounts'] as $key => $account) {
-                $accountCards .= '<section class="pr-card"><h2><a href="' . $e($url(['library' => $key, 'view' => $view === 'mine' ? 'mine' : null, 'q' => $data['query']])) . '">' . $e($account['label']) . '</a></h2>';
+                $accountCards .= '<section class="pr-card"><h2><a href="' . $e($url(['library' => $key, 'view' => $view === 'mine' ? 'mine' : null, 'q' => $data['query']])) . '">' . $e($account['label']) . ' →</a></h2>';
                 if (!$account['ready']) {
                     $accountCards .= '<p class="pr-muted">' . $e(self::t('Requests are being set up.')) . '</p>';
                 } elseif ($account['errors']) {
@@ -620,7 +629,8 @@ trait Requests
             'requested', 'pending' => '<span class="pr-badge pr-b-info">' . $e(self::t('Requested')) . '</span>',
             'approved' => '<span class="pr-badge pr-b-info">' . $e(self::t('Approved')) . '</span>',
             'declined' => '<span class="pr-badge pr-b-bad">' . $e(self::t('Declined')) . '</span>',
-            'failed', 'cancelled' => '<span class="pr-badge pr-b-bad">' . $e(self::t('Not added')) . '</span>',
+            'cancelled' => '<span class="pr-badge pr-b-bad">' . $e(self::t('Cancelled')) . '</span>',
+            'failed' => '<span class="pr-badge pr-b-bad">' . $e(self::t('Not added')) . '</span>',
             default => '',
         };
         if ($view === 'mine') {
@@ -649,9 +659,12 @@ trait Requests
                     } : self::t('Movie');
                     $refund = '';
                     if (!empty($request['returned'])) {
-                        $refund = self::t('Credits returned: :n', ['n' => $request['returned']]);
+                        $unit = $request['type'] === 'tv' ? self::t('Season credits') : self::t('Movie credits');
+                        $refund = $unit . ' · ' . self::t('Credits returned: :n', ['n' => $request['returned']])
+                            . ' · ' . self::t('Unavailable at the check. This restored quota, not money. The request may remain active.');
                     } elseif (($request['returned'] ?? null) === null && !empty($request['refund_due'])) {
-                        $refund = self::t('Refund check: :date', ['date' => date(self::t('M j, Y'), $request['refund_due'])]);
+                        $refund = self::t('Refund check: :date', ['date' => date(self::t('M j, Y'), $request['refund_due'])])
+                            . ' · ' . self::t('Quota only. A later release may postpone this check.');
                     }
                     $html .= '<div class="pr-line"><span class="pr-thumb"><span class="pr-letter">' . $e(mb_strtoupper(mb_substr($request['title'] ?: '?', 0, 1))) . '</span>'
                         . ($request['poster'] ? '<img loading="lazy" alt="" referrerpolicy="no-referrer" src="' . $e($request['poster']) . '" onerror="this.remove()">' : '') . '</span>'
@@ -907,7 +920,7 @@ trait Requests
     {
         $services ??= Service::where('user_id', $topUp->user_id)->where('status', 'active')->with(['product.server', 'properties'])->get();
 
-        return $this->requestPackageTarget($services, (int) $topUp->id);
+        return $this->requestPackageTarget($services, (int) $topUp->user_id, time(), (int) $topUp->id);
     }
 
     /**
@@ -920,7 +933,7 @@ trait Requests
     {
         $now ??= time();
         $services ??= Service::where('user_id', $userId)->where('status', 'active')->with(['product.server', 'properties'])->get();
-        $target = $n > 0 ? $this->requestPackageTarget($services) : null;
+        $target = $n > 0 ? $this->requestPackageTarget($services, $userId, $now) : null;
         if ($target === null) {
             return null;
         }
@@ -936,10 +949,12 @@ trait Requests
     }
 
     /** The first active subscription whose request package has a limit (more can be added to it). */
-    private function requestPackageTarget(iterable $services, int $exceptId = 0): ?Service
+    private function requestPackageTarget(iterable $services, int $userId, int $now, int $exceptId = 0): ?Service
     {
         foreach ($services as $service) {
-            if ((int) $service->id === $exceptId || ($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {
+            if ($userId < 1 || (int) $service->user_id !== $userId
+                || ($service->expires_at !== null && strtotime((string) $service->expires_at) <= $now)
+                || (int) $service->id === $exceptId || ($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {
                 continue;
             }
             $ext = $this->forServiceServer($service);
@@ -973,11 +988,12 @@ trait Requests
         if (!empty($mine[self::PROP_TOPUP_TARGET])) {
             foreach ($services ?? Service::where('id', (int) $mine[self::PROP_TOPUP_TARGET])->with(['product.server', 'properties'])->get() as $candidate) {
                 if ((int) $candidate->id === (int) $mine[self::PROP_TOPUP_TARGET]) {
-                    $target = $candidate;
+                    $target = $this->requestPackageTarget([$candidate], (int) $topUp->user_id, $now, (int) $topUp->id);
                 }
             }
+        } else {
+            $target = $this->topUpTarget($topUp, $services);
         }
-        $target ??= $this->topUpTarget($topUp, $services);
         if ($target === null) {
             throw new DisplayException(self::t('Extra requests add to a subscription with a request package. You need one first.'));
         }

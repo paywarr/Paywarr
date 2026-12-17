@@ -170,12 +170,14 @@ class OwnClient implements MediaAccessClient
         $days = (int) ($payload['expires_in_days'] ?? 0);
         $libraries = array_values(array_map('intval', (array) ($payload['library_ids'] ?? [])));
 
-        return $this->locally(function (array $state) use ($days, $libraries) {
+        $metadata = $this->invitationMetadata();
+
+        return $this->locally(function (array $state) use ($days, $libraries, $metadata) {
             $id = (int) ($state['next_invitation'] ?? 1);
             $state['next_invitation'] = $id + 1;
             $code = strtolower(bin2hex(random_bytes(8)));
             $expires = $days > 0 ? time() + $days * 86400 : null;
-            $state['invitations'][$id] = ['code' => $code, 'libraries' => $libraries, 'expires' => $expires, 'created' => time(), 'used_by' => null];
+            $state['invitations'][$id] = ['code' => $code, 'libraries' => $libraries, 'expires' => $expires, 'created' => time(), 'used_by' => null] + $metadata;
             // Used and expired invitations are kept a month, then forgotten.
             $state['invitations'] = array_filter($state['invitations'], function (array $i): bool {
                 $over = !empty($i['used_by']) ? (int) ($i['used_at'] ?? 0) : (!empty($i['expires']) ? (int) $i['expires'] : PHP_INT_MAX);
@@ -185,6 +187,11 @@ class OwnClient implements MediaAccessClient
 
             return [$state, ['id' => $id, 'code' => $code, 'url' => $this->joinUrl($code), 'expires' => $expires ? gmdate('Y-m-d\TH:i:s\Z', $expires) : null, 'status' => 'pending']];
         });
+    }
+
+    protected function invitationMetadata(): array
+    {
+        return [];
     }
 
     public function deleteInvitation(int $id): void

@@ -41,7 +41,7 @@ trait Join
                 $ext = $this->forServiceServer($service);
                 $properties = ExtensionHelper::getServiceProperties($service);
                 foreach ($ext->grantKeys($properties) as $grant) {
-                    $found = $ext->withGrant($grant, function () use ($ext, $properties, $code) {
+                    $found = $ext->withGrant($grant, function () use ($ext, $properties, $code, $service) {
                         $view = $ext->grantView($properties);
                         $ext->assertGrantConnection($view);
                         $client = $ext->client();
@@ -50,7 +50,12 @@ trait Join
                             return null;
                         }
                         if ($opened['kind'] === 'invitation') {
-                            return hash_equals((string) ($view[self::PROP_INVITE_CODE] ?? ''), $code) ? $opened : null;
+                            if (!hash_equals((string) ($view[self::PROP_INVITE_CODE] ?? ''), $code)) {
+                                return null;
+                            }
+                            $ext->assertPlexReplacementInvitation($service, $code);
+
+                            return $opened;
                         }
                         $mine = array_column($ext->parseUsers((string) ($view[self::PROP_USERS] ?? '')), 'id');
 
@@ -69,7 +74,7 @@ trait Join
                     }
                 }
             } catch (Throwable $e) {
-                Log::warning('Paywarr: could not check an invitation for service ' . $service->id . ': ' . $e->getMessage());
+                Log::warning('Paywarr: could not check an invitation for service ' . $service->id . ': ' . $e::class);
             }
         }
 
@@ -102,7 +107,7 @@ trait Join
                 return $opened !== null && $opened['kind'] === 'invitation'
                     ? ['service' => $service, 'ext' => $ext, 'grant' => '', 'pass' => (string) $pass['id']] + $opened : null;
             } catch (Throwable $e) {
-                Log::warning('Paywarr: could not check friend pass ' . $pass['id'] . ': ' . $e->getMessage());
+                Log::warning('Paywarr: could not check friend pass ' . $pass['id'] . ': ' . $e::class);
 
                 return null;
             }
@@ -124,6 +129,9 @@ trait Join
         $ext = $target['ext'];
         $client = $ext->withGrant($target['grant'], function () use ($ext, $target) {
             $ext->assertGrantConnection(ExtensionHelper::getServiceProperties($target['service']));
+            if ($target['kind'] === 'invitation') {
+                $ext->assertPlexReplacementInvitation($target['service'], (string) ($target['code'] ?? ''));
+            }
 
             return $ext->client();
         });
@@ -165,7 +173,7 @@ trait Join
             $title = self::t('This link does not open here');
             $body = '<p>' . e(self::t('The link is used, expired, or for another account. Sign in with the mail address the link was sent to.')) . '</p>';
 
-            return response(view('layouts.app', ['slot' => new HtmlString($this->pageFrame($title, $body, '', '')), 'title' => $title]), 404);
+            return $this->joinResponse($title, $body, '', 404);
         }
         $target['code'] = $code;
         $e = fn ($v) => e((string) $v);
@@ -183,7 +191,7 @@ trait Join
             } catch (WizarrException $ex) {
                 $error = $ex->status === 422 || $ex->status === 409 ? $ex->getMessage() : self::t('We couldn\'t reach the media server right now. Please try again shortly.');
             } catch (Throwable $ex) {
-                report($ex);
+                Log::warning('Paywarr: media account setup failed: ' . $ex::class);
                 $error = self::t('We couldn\'t reach the media server right now. Please try again shortly.');
             }
         }
@@ -204,7 +212,7 @@ trait Join
                 $body .= '<a class="font-semibold" href="https://app.plex.tv/">' . $e(self::t('Open Plex')) . '</a>';
             }
 
-            return view('layouts.app', ['slot' => new HtmlString($this->pageFrame($title, $body, '', $error)), 'title' => $title]);
+            return $this->joinResponse($title, $body, $error);
         }
         if ($done !== null) {
             $body = '<p style="padding:1rem 1.2rem;border-radius:.9rem;background:rgba(34,197,94,.12);margin-bottom:1rem">'
@@ -228,6 +236,26 @@ trait Join
         }
         $title = $reset ? self::t('A new password') : self::t('Create your user');
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame($title, $body, '', $error)), 'title' => $title]);
+        return $this->joinResponse($title, $body, $error);
+    }
+
+    private function joinResponse(string $title, string $body, string $error, int $status = 200)
+    {
+        $identity = '<p class="pw-identity">' . e(self::t('Signed in as')) . ' <strong>' . e(Auth::user()->email) . '</strong></p>';
+        $content = $this->pageFrame($title, $identity . $body, '', $error);
+        $style = <<<'HTML'
+            <style>
+            .pw-join .container{max-width:34rem!important;padding:clamp(1rem,4vw,2rem);border-radius:1.4rem;border:1px solid hsl(var(--color-primary)/.3);background:linear-gradient(155deg,hsl(var(--color-primary)/.14),transparent 16rem);overflow-wrap:anywhere}
+            .pw-join .pw-identity{display:grid;gap:.2rem;padding:.8rem 0;margin-bottom:1rem;border-bottom:1px solid hsl(var(--color-neutral))}
+            .pw-join :is(input,button){min-height:44px;width:100%;min-width:0;font-size:1rem}
+            .pw-join label{min-width:0}
+            .pw-join :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+            </style>
+            HTML;
+
+        return response()->view('layouts.app', [
+            'slot' => new HtmlString($style . '<div class="pw-join">' . $content . '</div>'),
+            'title' => $title,
+        ], $status)->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
     }
 }

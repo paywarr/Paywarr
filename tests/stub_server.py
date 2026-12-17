@@ -200,6 +200,16 @@ class Handler(BaseHTTPRequestHandler):
         if path.startswith("/_test/"):
             return self.handle_test(path, body)
 
+        if path.startswith("/paging/"):
+            STATE["requests"].append({"method": method, "path": self.path})
+            if path.endswith("/admin/users"):
+                return self.send_json(200, {"items": [], "page": {"has_more": True, "next_cursor": "0"}})
+            if path.endswith("/streams"):
+                return self.send_json(200, {"login": True})
+            if path.endswith("/history"):
+                return self.send_json(200, {"data": [{"id": 1}, {"id": 2}]})
+            return self.send_json(200, {"data": [], "meta": {"nextCursor": "0"}})
+
         if path == "/tautulli/api/v2":
             query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
             status, payload, extra = stub_tautulli.handle(STATE, query)
@@ -354,6 +364,8 @@ class Handler(BaseHTTPRequestHandler):
 
         def media_state(entry: dict) -> dict:
             info = dict(entry.get("mediaInfo") or {})
+            if entry["mediaType"] == "tv" and st.get("delivered_seasons"):
+                info["seasons"] = [{"seasonNumber": n, "status": 5} for n in st["delivered_seasons"]]
             mine = [r for r in st["requests"] if r["media"]["tmdbId"] == entry["id"] and r["media"]["mediaType"] == entry["mediaType"] and r["status"] in (1, 2)]
             if mine:
                 info.setdefault("status", 2)
@@ -372,13 +384,15 @@ class Handler(BaseHTTPRequestHandler):
         def quota_of(u: dict, kind: str) -> dict:
             limit = u.get(kind + "QuotaLimit") if u.get(kind + "QuotaLimit") is not None else (3 if kind == "movie" else 1)
             days = u.get(kind + "QuotaDays") if u.get(kind + "QuotaDays") is not None else 7
-            mine = [r for r in st["requests"] if r["requestedBy"] == u["id"] and r["media"]["mediaType"] == ("movie" if kind == "movie" else "tv") and r["status"] != 3]
+            mine = [r for r in st["requests"] if r["requestedBy"] == u["id"] and r["media"]["mediaType"] == ("movie" if kind == "movie" else "tv") and r["status"] != 3 and not r.get("ignoreQuota")]
             used = len(mine) if kind == "movie" else sum(len(r["seasons"]) for r in mine)  # Seerr counts each season
             if not limit:
                 return {"used": used, "restricted": False}
             return {"days": days, "limit": limit, "used": used, "remaining": max(0, limit - used), "restricted": used >= limit}
 
         if method == "GET" and len(parts) == 3 and parts[0] == "user" and parts[2] == "quota":
+            if "quota_response" in st:
+                return self.send_json(200, st["quota_response"])
             u = find(int(parts[1]))
             return self.send_json(200, {"movie": quota_of(u, "movie"), "tv": quota_of(u, "tv")}) if u else self.send_json(404, {"message": "User not found."})
         if method == "GET" and path.startswith("/discover/"):
@@ -389,6 +403,8 @@ class Handler(BaseHTTPRequestHandler):
             hits = [with_state(r) for i in ids for r in SEERR_CATALOG if r["id"] == i]
             return self.send_json(200, {"page": 1, "totalPages": 1, "totalResults": len(hits), "results": hits})
         if method == "GET" and path == "/request":
+            if "history_response" in st:
+                return self.send_json(200, st["history_response"])
             q = parse_qs(self.path.partition("?")[2])
             by = int((q.get("requestedBy") or ["0"])[0])
             if by and acting != 1 and by != acting:
@@ -423,7 +439,7 @@ class Handler(BaseHTTPRequestHandler):
             q = quota_of(u, "movie" if kind == "movie" else "tv")
             if q.get("limit") and q["used"] + (1 if kind == "movie" else len(seasons)) > q["limit"]:
                 return self.send_json(403, {"message": "Quota exceeded."})
-            r = {"id": st["next_request"], "status": 1, "createdAt": now().isoformat(), "requestedBy": acting, "type": kind,
+            r = {"id": st["next_request"], "status": 1, "ignoreQuota": False, "createdAt": now().isoformat(), "requestedBy": acting, "type": kind,
                  "media": {"tmdbId": entry["id"], "mediaType": kind, "status": 2},
                  "seasons": [{"id": n, "seasonNumber": n, "status": 1} for n in seasons]}  # as entity/SeasonRequest
             st["next_request"] += 1
@@ -784,7 +800,7 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["discord"].update(body["discord"])
             if "plex" in body:
                 STATE["plex"].update(body["plex"])
-            for name in ("seerr", "seerr2", "seerr3"):
+            for name in ("seerr", "seerr2", "seerr3", "silo"):
                 if name in body:
                     STATE[name].update(body[name])
             return self.send_json(200, {"ok": True})

@@ -41,7 +41,16 @@ class SeasonsEventCards extends EventListPage
 
     public function getSubheading(): ?string
     {
-        return 'A card that shows by itself in its period: on the shop\'s front page (right under the top, for everyone), on the customer\'s dashboard (where the Christmas calendar\'s card is), or both. One card shows at a time: when periods overlap, the one that started last. A Halloween event with a button to Discord, a weekend to wish for titles, a New Year greeting with a link to Wrapped.';
+        return app()->getLocale() === 'da'
+            ? 'Vælg, hvor kortet skal vises. Hvis perioder overlapper, vises kun det aktive kort med den seneste startdato.'
+            : 'Choose where the card appears. If schedules overlap, only the active card with the latest start time appears.';
+    }
+
+    private function destinations(): array
+    {
+        return app()->getLocale() === 'da'
+            ? ['shop' => 'Butikkens forside', 'dashboard' => 'Kundens oversigt', 'both' => 'Begge']
+            : Events::WHERE;
     }
 
     protected function blank(): array
@@ -64,17 +73,17 @@ class SeasonsEventCards extends EventListPage
                         $fail('Use https://… or a path starting with /.');
                     }
                 }),
-            Select::make('where')->label('Where it shows')->options(Events::WHERE)->required(),
+            Select::make('where')->label('Where it shows')->options($this->destinations())->required(),
         ];
     }
 
     protected function columns(): array
     {
         return [
-            TextColumn::make('title')->label('Card')->description(fn (array $record) => mb_strimwidth((string) ($record['text'] ?? ''), 0, 90, '…'))
+            TextColumn::make('title')->label(app()->getLocale() === 'da' ? 'Kort' : 'Card')->wrap()->description(fn (array $record) => mb_strimwidth((string) ($record['text'] ?? ''), 0, 90, '…'))
                 ->prefix(fn (array $record) => ($record['emoji'] ?? '') !== '' ? $record['emoji'] . ' ' : ''),
-            TextColumn::make('where')->label('Where')->formatStateUsing(fn ($state) => Events::WHERE[$state] ?? $state),
-            TextColumn::make('link')->label('Button')->state(fn (array $record) => ($record['link'] ?? '') !== '' ? ($record['button'] ?: 'Read more') . ' → ' . $record['link'] : 'No button')->wrap(),
+            TextColumn::make('where')->label(app()->getLocale() === 'da' ? 'Vises på' : 'Where')->wrap()->formatStateUsing(fn ($state) => $this->destinations()[$state] ?? $state),
+            TextColumn::make('link')->label(app()->getLocale() === 'da' ? 'Knap' : 'Button')->state(fn (array $record) => ($record['link'] ?? '') !== '' ? ($record['button'] ?: 'Read more') . ' → ' . $record['link'] : (app()->getLocale() === 'da' ? 'Ingen knap' : 'No button'))->wrap(),
         ];
     }
 }

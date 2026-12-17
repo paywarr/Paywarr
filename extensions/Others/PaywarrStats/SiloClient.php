@@ -45,7 +45,12 @@ class SiloClient
      */
     public function history(string $accountId, int $max = 200, ?int $since = null): array
     {
+        if ($max <= 0) {
+            return [];
+        }
         $plays = [];
+        $sessions = [];
+        $pages = [];
         $cursor = null;
         do {
             $page = $this->call('/api/v2/admin/playback-history', array_filter([
@@ -53,13 +58,32 @@ class SiloClient
                 'limit' => min(200, $max - count($plays)),
                 'cursor' => $cursor,
             ]));
+            if (!is_array($page['items'] ?? null) || (!empty($page['page']['has_more']) && !isset($page['page']['next_cursor']))) {
+                throw new TracearrException('Invalid Silo history page.');
+            }
             foreach ($page['items'] ?? [] as $play) {
                 // Only this account's plays, whatever the filter did.
                 if ((string) ($play['user_id'] ?? '') === $accountId) {
+                    $id = $play['session_id'] ?? null;
+                    if (is_string($id) && $id !== '') {
+                        if (isset($sessions[$id])) {
+                            continue;
+                        }
+                        $sessions[$id] = true;
+                    }
                     $plays[] = $play;
+                    if (count($plays) >= $max) {
+                        return $plays;
+                    }
                 }
             }
             $cursor = !empty($page['page']['has_more']) ? ($page['page']['next_cursor'] ?? null) : null;
+            if ($cursor !== null) {
+                if (!is_string($cursor) || $cursor === '' || isset($pages[$cursor]) || count($pages) >= ceil($max / 200) + 10) {
+                    throw new TracearrException('Could not complete Silo history pagination.');
+                }
+                $pages[$cursor] = true;
+            }
             $last = end($page['items']) ?: [];
             if ($since !== null && ($ts = strtotime((string) ($last['started_at'] ?? ''))) !== false && $ts < $since) {
                 break;
@@ -72,15 +96,32 @@ class SiloClient
     /** Every account on Silo (id, username, role, enabled), in pages of up to 200. */
     public function accounts(int $max = 10000): array
     {
+        if ($max <= 0) {
+            return [];
+        }
         $accounts = [];
+        $seen = [];
         $cursor = null;
         do {
-            $page = $this->call('/api/v2/admin/users', array_filter(['limit' => 200, 'cursor' => $cursor]));
-            foreach ($page['items'] ?? [] as $account) {
-                $accounts[] = $account;
+            $page = $this->call('/api/v2/admin/users', array_filter(['limit' => 200, 'cursor' => $cursor], static fn ($value) => $value !== null));
+            if (!is_array($page['items'] ?? null) || !is_bool($page['page']['has_more'] ?? null)) {
+                throw new TracearrException('Invalid Silo account page.');
             }
-            $cursor = !empty($page['page']['has_more']) ? ($page['page']['next_cursor'] ?? null) : null;
-        } while ($cursor !== null && count($accounts) < $max);
+            foreach ($page['items'] as $account) {
+                $accounts[] = $account;
+                if (count($accounts) >= $max) {
+                    return $accounts;
+                }
+            }
+            if (!$page['page']['has_more']) {
+                break;
+            }
+            $cursor = $page['page']['next_cursor'] ?? null;
+            if (!is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= ceil($max / 200) + 10) {
+                throw new TracearrException('Could not complete Silo directory pagination.');
+            }
+            $seen[$cursor] = true;
+        } while (count($accounts) < $max);
 
         return $accounts;
     }
@@ -88,7 +129,32 @@ class SiloClient
     /** Every playback going on right now, all accounts (admin:monitor:read). */
     public function sessions(): array
     {
-        return $this->call('/api/v2/admin/sessions', ['limit' => 200])['items'] ?? [];
+        $sessions = [];
+        $seen = [];
+        $query = ['limit' => 200];
+        do {
+            $page = $this->call('/api/v2/admin/sessions', $query);
+            if (!is_array($page['items'] ?? null) || !array_is_list($page['items'])
+                || (array_key_exists('page', $page) && !is_bool($page['page']['has_more'] ?? null))) {
+                throw new TracearrException('Invalid Silo session page.');
+            }
+            foreach ($page['items'] as $session) {
+                $id = $session['session_id'] ?? null;
+                if (!is_string($id) || $id === '') {
+                    throw new TracearrException('Missing Silo session ID.');
+                }
+                $sessions[$id] ??= $session;
+            }
+            if (empty($page['page']['has_more'])) {
+                return array_values($sessions);
+            }
+            $cursor = $page['page']['next_cursor'] ?? null;
+            if (!is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 49) {
+                throw new TracearrException('Could not complete Silo session pagination.');
+            }
+            $seen[$cursor] = true;
+            $query['cursor'] = $cursor;
+        } while (true);
     }
 
     /** The most played titles and the most active profiles over the last $days days (1 to 30). */
@@ -179,7 +245,7 @@ class SiloClient
         $url = rtrim($this->baseUrl, '/') . $path . ($query ? '?' . http_build_query($query) : '');
         try {
             $response = Http::withHeaders(['Authorization' => 'Bearer ' . $this->apiKey, 'Accept' => 'application/json'] + $headers)
-                ->timeout($this->timeout)
+                ->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withoutRedirecting()
                 ->get($url);
         } catch (Throwable $e) {
             throw new TracearrException('Could not reach Silo at ' . rtrim($this->baseUrl, '/') . ': ' . $e->getMessage());

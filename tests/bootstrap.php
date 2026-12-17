@@ -29,6 +29,7 @@ require __DIR__ . '/../extensions/Servers/Paywarr/TautulliClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/ArrClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/PlexClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/PlexServerCredential.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/PlexReplacementPlan.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/OwnClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/PlexAccessClient.php';
 foreach (glob(__DIR__ . '/../extensions/Servers/Paywarr/Concerns/*.php') as $concern) {

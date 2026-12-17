@@ -35,14 +35,25 @@ class TracearrClient implements PlaySource
     public function users(): array
     {
         $users = [];
+        $seen = [];
         $cursor = null;
         do {
-            $page = $this->call('/users', array_filter(['pageSize' => 100, 'cursor' => $cursor]));
-            foreach ($page['data'] ?? [] as $user) {
+            $page = $this->call('/users', array_filter(['pageSize' => 100, 'cursor' => $cursor], static fn ($value) => $value !== null));
+            if (!is_array($page['data'] ?? null)) {
+                throw new TracearrException('Invalid Tracearr user page.');
+            }
+            foreach ($page['data'] as $user) {
                 $users[] = $user;
             }
             $cursor = $page['meta']['nextCursor'] ?? null;
-        } while ($cursor !== null && count($users) < 10000);
+            if ($cursor === null) {
+                break;
+            }
+            if (!is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 110) {
+                throw new TracearrException('Could not complete Tracearr directory pagination.');
+            }
+            $seen[$cursor] = true;
+        } while (count($users) < 10000);
 
         return $users;
     }
@@ -64,17 +75,7 @@ class TracearrClient implements PlaySource
      */
     public function history(int $since, int $max = 3000): array
     {
-        $plays = [];
-        $cursor = null;
-        do {
-            $page = $this->call('/history', array_filter(['pageSize' => 100, 'since' => gmdate('Y-m-d\TH:i:s\Z', $since), 'cursor' => $cursor]));
-            foreach ($page['data'] ?? [] as $play) {
-                $plays[] = $play;
-            }
-            $cursor = $page['meta']['nextCursor'] ?? null;
-        } while ($cursor !== null && count($plays) < $max);
-
-        return $plays;
+        return $this->historyPages('/history', ['since' => gmdate('Y-m-d\TH:i:s\Z', $since)], $max);
     }
 
     /** Plays and watch time (last 7 days, last 30 days, all time) and top genres. */
@@ -86,15 +87,48 @@ class TracearrClient implements PlaySource
     /** The latest plays, newest first: up to $max, in pages of 100. */
     public function userHistory(string $id, int $max = 200): array
     {
+        return $this->historyPages('/users/' . rawurlencode($id) . '/history', [], $max);
+    }
+
+    private function historyPages(string $path, array $query, int $max): array
+    {
+        if ($max <= 0) {
+            return [];
+        }
         $plays = [];
-        $cursor = null;
+        $seen = [];
+        $pages = [];
         do {
-            $page = $this->call('/users/' . rawurlencode($id) . '/history', array_filter(['pageSize' => min(100, $max - count($plays)), 'cursor' => $cursor]));
-            foreach ($page['data'] ?? [] as $play) {
+            $query['pageSize'] = min(100, $max - count($plays));
+            $page = $this->call($path, $query);
+            if (!is_array($page['data'] ?? null)) {
+                throw new TracearrException('Invalid Tracearr history page.');
+            }
+            foreach ($page['data'] as $play) {
+                // Public v2's id identifies a playback chain, not a title.
+                $id = $play['id'] ?? null;
+                if (is_string($id) && $id !== '') {
+                    $key = ($play['server_id'] ?? '') . '|' . $id;
+                    if (isset($seen[$key])) {
+                        continue;
+                    }
+                    $seen[$key] = true;
+                }
                 $plays[] = $play;
+                if (count($plays) >= $max) {
+                    return $plays;
+                }
             }
             $cursor = $page['meta']['nextCursor'] ?? null;
-        } while ($cursor !== null && count($plays) < $max);
+            if ($cursor === null) {
+                break;
+            }
+            if (!is_string($cursor) || $cursor === '' || isset($pages[$cursor]) || count($pages) >= ceil($max / 100) + 10) {
+                throw new TracearrException('Could not complete Tracearr history pagination.');
+            }
+            $pages[$cursor] = true;
+            $query['cursor'] = $cursor;
+        } while (true);
 
         return $plays;
     }
@@ -177,7 +211,7 @@ class TracearrClient implements PlaySource
         $url = rtrim($this->baseUrl, '/') . $base . $path;
         try {
             $response = Http::withHeaders(['Authorization' => 'Bearer ' . $this->apiKey, 'Accept' => 'application/json'])
-                ->timeout($this->timeout)
+                ->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withoutRedirecting()
                 ->get($url . ($query ? '?' . http_build_query($query) : ''));
         } catch (Throwable $e) {
             throw new TracearrException('Could not reach Tracearr at ' . $url . ': ' . $e->getMessage());

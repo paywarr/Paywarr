@@ -48,9 +48,14 @@ trait Playback
         $streams = [];
         $missing = [];
         $failure = null;
+        $nativeSilo = $this->configured('silo');
+        $mapping = $nativeSilo ? trim((string) $this->config('silo_live_server')) : '';
         if ($this->watchConfigured()) {
             try {
                 foreach ($this->client()->streams() as $raw) {
+                    if ($nativeSilo && PlaybackCheck::nativeCovers($raw, $mapping)) {
+                        continue;
+                    }
                     $show = (string) ($raw['show_title'] ?? '');
                     $streams[] = AdminOverview::tracearrPlayback($raw) + [
                         'type' => strtolower((string) ($raw['server_type'] ?? '')),
@@ -67,7 +72,7 @@ trait Playback
                 $missing[] = $this->client()->name();
             }
         }
-        if ($this->siloDirect()) {
+        if ($nativeSilo) {
             try {
                 foreach ($this->silo()->sessions() as $session) {
                     $series = (string) ($session['series_name'] ?? '');
@@ -75,7 +80,7 @@ trait Playback
                         'type' => 'silo',
                         'user_id' => (string) ($session['user_id'] ?? ''),
                         'username' => (string) ($session['username'] ?? ''),
-                        'server' => 'Silo',
+                        'server' => $mapping !== '' ? $mapping : 'Silo',
                         'title' => $series !== '' ? $series : (string) ($session['media_title'] ?? ''),
                         'sub' => $series !== '' ? (isset($session['season_number'], $session['episode_number']) ? sprintf('S%02dE%02d · ', $session['season_number'], $session['episode_number']) : '') . ((string) ($session['episode_name'] ?? '') ?: (string) ($session['media_title'] ?? '')) : '',
                         'device' => trim((string) ($session['client_label'] ?? '')) ?: trim((string) ($session['client_name'] ?? '')) ?: trim((string) ($session['device_platform'] ?? '')),
@@ -92,7 +97,7 @@ trait Playback
         }
         $mine = [];
         foreach ($streams as $stream) {
-            if (PlaybackCheck::mine($stream, $accounts)) {
+            if (PlaybackCheck::mine($stream, $accounts, $mapping !== '')) {
                 // Only what the page shows; the user's ID and name stay here.
                 $mine[] = array_diff_key($stream, ['user_id' => 1, 'username' => 1]) + ['advice' => PlaybackCheck::advice($stream, fn (string $text, array $replace = []) => self::t($text, $replace))];
             }
@@ -117,6 +122,9 @@ trait Playback
         }
         foreach ($check['missing'] as $source) {
             $html .= '<p class="ps-card ps-note">' . $e(self::t(':source can\'t be reached right now, so what plays there is missing here.', ['source' => $source])) . '</p>';
+        }
+        if ($check['streams'] === [] && $check['missing']) {
+            return $html . '</div>';
         }
         if ($check['streams'] === []) {
             return $html . '<p class="ps-card ps-note">' . $e(self::t('Nothing is playing on your user right now. Start something, wait a few seconds and press Check.')) . '</p></div>';

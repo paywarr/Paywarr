@@ -27,7 +27,13 @@ PORT="${PORT:-8897}"
 BASE="http://127.0.0.1:$PORT"
 WORK="$(mktemp -d)"
 cleanup() {
+  local rc=$?
   docker logs "$NAME" > "${LOG:-/dev/null}" 2>&1 || true
+  if (( rc != 0 )); then
+    echo "Seasons test failed; container diagnostics (disposable test data only):" >&2
+    docker logs --tail 60 "$NAME" >&2 2>&1 || true
+    docker exec "$NAME" sh -c 'for f in /app/storage/logs/*.log; do [ ! -f "$f" ] || tail -n 50 "$f"; done' >&2 || true
+  fi
   docker rm -f -v "$NAME" "$NAME-db" >/dev/null 2>&1 || true
   docker network rm "$NAME" >/dev/null 2>&1 || true
   rm -rf "$WORK"
@@ -44,6 +50,8 @@ chmod -R a+rX "$WORK" "$HERE"
 docker network create "$NAME" >/dev/null
 db=()
 if [ "$DB" = mariadb ]; then
+  source "$ROOT/tools/ci-pull-image.sh"
+  ci_pull_image mariadb:11.4
   docker run -d --name "$NAME-db" --network "$NAME" -e MARIADB_ROOT_PASSWORD=root-pass-it -e MARIADB_DATABASE=paymenter \
     -e MARIADB_USER=paymenter -e MARIADB_PASSWORD=paymenter-pass-it mariadb:11.4 >/dev/null
   for _ in $(seq 1 60); do
@@ -69,23 +77,54 @@ it() {
   local out
   out="$(docker exec "${env[@]}" -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/$0\";"' "$file" 2>&1)" \
     || { tail -n 15 <<<"$out" >&2; fail "$file stopped (above)"; }
-  tail -n1 <<<"$out"
+  local last
+  last="$(tail -n1 <<<"$out")"
+  # PsySH can return zero even when an evaluated expression throws.
+  if [[ "$file" = setup.php || "$file" = state.php ]]; then
+    jq -e 'type == "object"' <<<"$last" >/dev/null || { printf '%s\n' "$out" >&2; fail "$file did not return a JSON object"; }
+  fi
+  printf '%s\n' "$last"
 }
 artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' artisan "$@"; }
 state() { it state.php IT_USER="$user"; }
 days() { echo $(( ( $(date -d "$2" +%s) - $(date -d "$1" +%s) ) / 86400 )); }
 clear_pending() { artisan tinker --execute='\App\Models\Invoice::where("status", "pending")->each(function ($i) { $i->items()->delete(); $i->delete(); });' >/dev/null; }
 
+# The fixture is not a concurrency test. SQLite's startup worker and scheduler
+# can write while Laravel boots tinker (before setup.php sets busy_timeout).
+# Quiesce only those writers during fixture creation; restore both before
+# the first real assertion or parallel request. No retries of partial data.
+if [ "$DB" = sqlite ]; then
+  docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
+  for program in scheduler queue-worker; do
+    status="$(docker exec "$NAME" supervisorctl -c /etc/supervisord.conf status "$program" || true)"
+    grep -Eq "^$program[[:space:]]+STOPPED([[:space:]]|$)" <<<"$status" || fail "fixture writer did not stop: $status"
+  done
+fi
 ids="$(it setup.php)"
 user="$(jq -r .user <<<"$ids")"
 [ "$user" -ge 1 ] 2>/dev/null || fail "setup: $ids"
+if [ "$DB" = sqlite ]; then
+  docker exec "$NAME" supervisorctl -c /etc/supervisord.conf start queue-worker scheduler
+  for program in scheduler queue-worker; do
+    status="$(docker exec "$NAME" supervisorctl -c /etc/supervisord.conf status "$program")"
+    grep -Eq "^$program[[:space:]]+RUNNING([[:space:]]|$)" <<<"$status" || fail "fixture writer did not resume: $status"
+  done
+  pass "SQLite fixture isolated; queue and scheduler restored before concurrency tests"
+fi
+[ "$(it backup-restore.php)" = backup-rollback-ok ] || fail "Paywarr JSON restore did not roll back all writes"
+pass "Paywarr JSON restore: later write failure rolls back earlier changes"
 first="$(state)"
 renews="$(jq -r '.expires[0]' <<<"$first")"
 
 echo "Opening a door ($DB)"
 at=$(( $(date +%s) + 6 ))
-for _ in 1 2 3 4 5 6; do it open.php IT_USER="$user" IT_DOOR=1 IT_AT="$at" > "$WORK/open.$RANDOM" & done
-wait
+pids=()
+for i in 1 2 3 4 5 6; do
+  it open.php IT_USER="$user" IT_DOOR=1 IT_AT="$at" > "$WORK/open.$i" &
+  pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid" || fail "calendar open worker $pid failed"; done
 results="$(cat "$WORK"/open.* | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
 [ "$results" = " 1 opened; 5 refused:opened;" ] || fail "six opens at once: $results"
 now="$(state)"
@@ -119,8 +158,12 @@ clear_pending
 pass "a line made outside a transaction is left alone"
 
 at=$(( $(date +%s) + 6 ))
-for i in 0 1; do it invoice.php IT_SERVICE="$(jq -r ".services[$i]" <<<"$ids")" IT_AT="$at" IT_HOLD=2 > "$WORK/renew.$i" & done
-wait
+pids=()
+for i in 0 1; do
+  it invoice.php IT_SERVICE="$(jq -r ".services[$i]" <<<"$ids")" IT_AT="$at" IT_HOLD=2 > "$WORK/renew.$i" &
+  pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid" || fail "renewal worker $pid failed"; done
 now="$(state)"
 discounted="$(jq '[.pending_lines[] | select(.price == 90)] | length' <<<"$now")"
 [ "$discounted" = 1 ] || fail "two renewals at once should discount exactly one: $(cat "$WORK"/renew.*) $now"
@@ -134,7 +177,15 @@ pass "two renewals at the same time: one gets the discount, marked used on its i
 
 [ "$(it open.php IT_USER="$user" IT_DOOR=9)" = opened ] || fail "door 9 did not open"
 [ "$(jq -c '.discount | [.percent, .state]' <<<"$(state)")" = '[15,"waiting"]' ] || fail "door 9 should leave 15% waiting: $(state)"
-artisan app:cron-job >/dev/null 2>&1 || true
+# Isolate only this explicitly invoked daily job from competing background
+# writers on SQLite. Retain the existing invoice assertions and final log check.
+source "$HERE/cron-isolation.sh"
+cron_rc=0
+run_daily_cron >"$WORK/daily-cron.log" 2>&1 || cron_rc=$?
+if [ "$cron_rc" -ne 0 ]; then
+  cat "$WORK/daily-cron.log" >&2
+  echo "Daily cron returned $cron_rc; checking the native invoice and application logs." >&2
+fi
 now="$(state)"
 [ "$(jq -c '[.pending_lines[] | [.service, .price]]' <<<"$now")" = "[[$(jq -r '.services[0]' <<<"$ids"),85]]" ] || fail "Paymenter's daily run should invoice the renewal at 85: $now"
 jq -e '.pending_lines[0].text | contains("Christmas calendar: -15%")' <<<"$now" >/dev/null || fail "the line should say why it is cheaper: $now"
@@ -151,6 +202,11 @@ failed="$(it pool.php IT_USER="$user")"
 [ "$failed" = '[]' ] || fail "gift pool and Shuffle: $failed"
 pass "saving the rules keeps the pool; Shuffle leaves opened and greeting doors; a Random door gives a pool gift"
 
+echo "Calendar V2: reward library, draft and publish"
+failed="$(it draft.php IT_USER="$user")"
+[ "$failed" = '[]' ] || fail "reward library, draft and publish: $failed"
+pass "the starter library installs once; a shuffle goes into a draft; publishing keeps opened doors and doors whose day has come"
+
 echo "In a browser"
 docker exec "$NAME" paywarr-admin Admin Test admin@example.com 'Calendar-pass-12345' 1 >/dev/null
 [ "$(it open.php IT_USER="$user" IT_DOOR=5)" = opened ] || fail "door 5 (a friend code) did not open"
@@ -162,8 +218,14 @@ ev="$(it events.php IT_STEP=setup)"
 vote="$(jq -r .vote <<<"$ev" 2>/dev/null)"
 [ -n "$vote" ] && [ "$vote" != null ] || fail "events setup: $ev"
 at=$(( $(date +%s) + 6 ))
-for o in 0 2 1 0 2; do it events.php IT_STEP=vote IT_USER="$user" IT_VOTE="$vote" IT_OPTION="$o" IT_AT="$at" > "$WORK/vote.$RANDOM" & done
-wait
+pids=()
+i=0
+for o in 0 2 1 0 2; do
+  it events.php IT_STEP=vote IT_USER="$user" IT_VOTE="$vote" IT_OPTION="$o" IT_AT="$at" > "$WORK/vote.$i" &
+  pids+=("$!")
+  i=$((i + 1))
+done
+for pid in "${pids[@]}"; do wait "$pid" || fail "vote worker $pid failed"; done
 results="$(cat "$WORK"/vote.* | sort | uniq -c | tr -s ' ' | tr '\n' ';')"
 [ "$results" = " 1 voted; 4 voted_before;" ] || fail "five votes at once by one customer: $results"
 [ "$(it events.php IT_STEP=counts IT_VOTE="$vote" | jq 'add')" = 1 ] || fail "one vote should be counted"

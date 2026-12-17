@@ -45,6 +45,12 @@ trait DirectRequests
         return ['client' => new ArrClient($url, $key, 10), 'server' => hash('sha256', $url), 'root' => $root, 'profile' => $profile];
     }
 
+    private static function activeRequestService(Service $service): bool
+    {
+        return $service->status === 'active'
+            && ($service->expires_at === null || strtotime((string) $service->expires_at) > time());
+    }
+
     private function directRequestSources($user): array
     {
         if (!$user || (!$this->directArr('movie') && !$this->directArr('episode'))) {
@@ -53,7 +59,7 @@ trait DirectRequests
 
         $sources = [];
         foreach (Service::where('user_id', $user->id)->where('status', 'active')->with(['product.server', 'product.settings', 'properties', 'configs.configOption', 'configs.configValue'])->get() as $service) {
-            if ($service->product?->server?->extension !== 'Wizarr') {
+            if (!self::activeRequestService($service) || $service->product?->server?->extension !== 'Wizarr') {
                 continue;
             }
             $ext = $this->forServiceServer($service);
@@ -140,10 +146,25 @@ trait DirectRequests
         $this->saveDirectRequest($service, $key, $record);
     }
 
+    /** Completed records still count toward quota, but never need another provider read. */
+    private static function pendingDirect(array $records, ?string $resume = null): array
+    {
+        $pending = array_reverse(array_filter($records, static fn ($row) =>
+            in_array($row['state'] ?? null, ['queued', 'requested'], true)
+        ), true);
+        if ($resume !== null && isset($pending[$resume])) {
+            $offset = (int) array_search($resume, array_keys($pending), true);
+
+            return array_slice($pending, $offset, null, true) + array_slice($pending, 0, $offset, true);
+        }
+
+        return $pending;
+    }
+
     private function reconcileDirectRequests(Service $service, array $settings, array $properties): void
     {
-        if ($service->status !== 'active' || $this->directRequestPlan($settings, $properties) === null
-            || $this->directRecords($properties, (int) $service->user_id) === []) {
+        if (!self::activeRequestService($service) || $this->directRequestPlan($settings, $properties) === null
+            || self::pendingDirect($this->directRecords($properties, (int) $service->user_id)) === []) {
             return;
         }
 
@@ -151,18 +172,22 @@ trait DirectRequests
             $service->refresh();
             $settings = ExtensionHelper::settingsToArray($service->product?->settings ?? []);
             $properties = ExtensionHelper::getServiceProperties($service);
-            if ($service->status !== 'active' || !$this->usesDirectRequests($settings) || $this->directRequestPlan($settings, $properties) === null) {
+            if (!self::activeRequestService($service) || !$this->usesDirectRequests($settings) || $this->directRequestPlan($settings, $properties) === null) {
                 return;
             }
             $records = $this->directRecords($properties, (int) $service->user_id);
             $stopAt = microtime(true) + 25;
             $failedProviders = [];
-            foreach (array_reverse($records, true) as $key => $record) {
+            // Scheduling hint only. Re-read ownership, state and destination on every pass.
+            $cursor = 'paywarr:arr:resume:' . $service->id . ':' . $service->user_id;
+            $resume = Cache::get($cursor);
+            foreach (self::pendingDirect($records, is_string($resume) ? $resume : null) as $key => $record) {
                 if (microtime(true) >= $stopAt) {
-                    break;
+                    Cache::put($cursor, $key, 86400);
+
+                    return;
                 }
-                if (!in_array($record['state'], ['queued', 'requested'], true)
-                    || isset($failedProviders[$record['type']]) || !($arr = $this->directArr($record['type']))
+                if (isset($failedProviders[$record['type']]) || !($arr = $this->directArr($record['type']))
                     || $record['server'] !== $arr['server']) {
                     continue;
                 }
@@ -170,8 +195,11 @@ trait DirectRequests
                     $this->refreshDirectRequest($service, $key, $record, $arr, time());
                 } catch (Throwable $e) {
                     $failedProviders[$record['type']] = true;
-                    Log::warning('Paywarr could not check a direct request for service ' . $service->id . '.', ['error' => $e->getMessage()]);
+                    Log::warning('Paywarr could not check a direct request for service ' . $service->id . '.', ['exception_type' => $e::class]);
                 }
+            }
+            if ($resume !== null) {
+                Cache::forget($cursor);
             }
         });
     }
@@ -214,7 +242,7 @@ trait DirectRequests
                 }
             }
         } catch (Throwable $e) {
-            Log::warning('Paywarr could not load direct Requests.', ['error' => $e->getMessage()]);
+            Log::warning('Paywarr could not load direct Requests.', ['exception_type' => $e::class]);
             $error = self::t('Requests are temporarily unavailable. Try again in a moment.');
         }
 
@@ -228,6 +256,7 @@ trait DirectRequests
         return view('layouts.app', [
             'title' => self::t('Requests'),
             'slot' => new HtmlString(view('wizarr::client.direct-requests', [
+                'submitScript' => file_get_contents(__DIR__ . '/../resources/views/client/submit.js'),
                 'sources' => $sources, 'serviceId' => $serviceId, 'types' => array_keys($providers),
                 'type' => $type, 'query' => $query, 'series' => $series, 'results' => $results,
                 'quota' => $quota, 'days' => $source['plan']['days'], 'view' => $view, 'pending' => $pending,
@@ -266,7 +295,7 @@ trait DirectRequests
                 $settings = ExtensionHelper::settingsToArray($service->product->settings);
                 $properties = ExtensionHelper::getServiceProperties($service);
                 $plan = $ext->directRequestPlan($settings, $properties);
-                if ($service->status !== 'active' || (int) $service->user_id !== (int) $user->id || !$ext->usesDirectRequests($settings) || $plan === null) {
+                if (!self::activeRequestService($service) || (int) $service->user_id !== (int) $user->id || !$ext->usesDirectRequests($settings) || $plan === null) {
                     throw new DisplayException(self::t('This subscription no longer has access to Requests.'));
                 }
 
@@ -281,7 +310,7 @@ trait DirectRequests
         } catch (DisplayException $e) {
             return $back->with('direct_error', $e->getMessage());
         } catch (Throwable $e) {
-            Log::warning('Paywarr could not submit a direct request for service ' . $service->id . '.', ['error' => $e->getMessage()]);
+            Log::warning('Paywarr could not submit a direct request for service ' . $service->id . '.', ['exception_type' => $e::class]);
 
             return $back->with('direct_error', self::t('Requests are temporarily unavailable. Try again in a moment.'));
         }
@@ -336,7 +365,7 @@ trait DirectRequests
         try {
             $this->refreshDirectRequest($service, $key, $record, $arr, $now);
         } catch (Throwable $e) {
-            Log::warning('Paywarr queued a direct request for retry for service ' . $service->id . '.', ['error' => $e->getMessage()]);
+            Log::warning('Paywarr queued a direct request for retry for service ' . $service->id . '.', ['exception_type' => $e::class]);
 
             return self::t('Request queued. Paywarr will retry automatically.');
         }
@@ -346,8 +375,13 @@ trait DirectRequests
 
     private function directRelease(string $type, array $item): int
     {
-        $date = $type === 'movie' ? ($item['digitalRelease'] ?? $item['physicalRelease'] ?? '') : ($item['airDateUtc'] ?? '');
+        foreach ($type === 'movie' ? ['digitalRelease', 'physicalRelease'] : ['airDateUtc'] as $field) {
+            $time = strtotime((string) ($item[$field] ?? ''));
+            if ($time !== false) {
+                return $time;
+            }
+        }
 
-        return strtotime((string) $date) ?: 0;
+        return 0;
     }
 }

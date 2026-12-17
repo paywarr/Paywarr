@@ -135,6 +135,13 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     }
     same([], array_values(array_diff($files, $listed)), 'pages missing from the menu');
     same('Paywarr: Customers', $M::groupOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrCustomers'), 'a group');
+    foreach ($M::GROUPS as $title => [$description]) {
+        same($description, $M::groupDescription($title, 'en'), 'preserve English group description');
+        $da = $M::groupDescription($title, 'da');
+        ok($da !== '' && $da !== $description, 'Danish group description for ' . $title);
+    }
+    same('Adgang', $M::menuLabel('Access', 'da'), 'Danish access hub');
+    same('Custom', $M::menuLabel('Custom', 'da'), 'unknown labels survive');
     same('Paywarr: Setup and status', $M::groupOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrStatus'), 'another');
     same(['Customers', 'Viewing', 'Mail and offers', 'Setup and status'], array_keys($M::GROUPS), 'four groups, in this order');
     same('Paywarr: Viewing', $M::groupOf('Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\StatsServers'), 'Paywarr Stats\' pages, once');
@@ -213,7 +220,7 @@ test('admin theme: Paymenter files are only replaced where they are Paymenter\'s
     foreach ($lines as $line) {
         [$hash, $path] = preg_split('/\s+/', $line, 2);
         $listed[] = $path;
-        ok($hash === '-' || preg_match('/^[0-9a-f]{64}$/', $hash) === 1, $path . ': a checksum or "-"');
+        ok($hash === '-' || preg_match('/^[0-9a-f]{64}(,[0-9a-f]{64})*$/', $hash) === 1, $path . ': a checksum or "-"');
         ok(str_contains((string) file_get_contents($root . '/admin-theme/overrides/' . $path), 'Paywarr Admin Theme'), $path . ': marked as the theme\'s');
     }
     $files = [];
@@ -362,7 +369,7 @@ test('waiting list: in order, once per address; free seats mail the next, held 4
     same(2, $W::joinWaitlist(7, 'b@example.com', null, $now + 10), 'second');
     same(1, $W::joinWaitlist(7, 'a@example.com', null, $now + 20), 'the same address keeps its place');
     $all = $W::waitlist();
-    $ids = array_keys($all);
+    $ids = array_map('strval', array_keys($all));
     same(['mail' => [], 'drop' => []], $W::waitlistDue($all, [7 => 0], $now), 'full: nobody');
     same(['mail' => [$ids[0]], 'drop' => []], $W::waitlistDue($all, [7 => 1], $now), 'one seat: the first');
     $all[$ids[0]]['mailed'] = $now;
@@ -370,6 +377,17 @@ test('waiting list: in order, once per address; free seats mail the next, held 4
     same(['mail' => [$ids[1]], 'drop' => [$ids[0]]], $W::waitlistDue($all, [7 => 1], $now + 49 * 3600), 'after 48 hours: the next');
     \App\Models\Property::$rows = $keep;
 });
+
+test('waiting list: decimal-looking hexadecimal IDs remain strings even when PHP casts keys', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $now = 1_800_000_000;
+    $all = [
+        '1234567890' => ['id' => '1234567890', 'product' => 7, 'at' => $now - 49 * 3600, 'mailed' => $now - 49 * 3600],
+        '3869273994' => ['id' => '3869273994', 'product' => 7, 'at' => $now - 3600, 'mailed' => null],
+    ];
+    same(['mail' => ['3869273994'], 'drop' => ['1234567890']], $W::waitlistDue($all, [7 => 1], $now), 'opaque IDs are strings, independent of array key coercion');
+});
+
 test('my devices: streams now and devices in 30 days for the customer\'s own users only', function () {
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
     $accounts = ['jellyfin|anna' => true];
@@ -559,6 +577,32 @@ test('updates: the version in a file, and the changelog sections newer than what
     $log = "# Changelog\n\n## 1.38.0 (2026-11-26)\n\n- New A\n\n## 1.37.2 (2026-11-25)\n\n- Fix B\n\n## 1.37.1 (2026-11-25)\n\n- C\n";
     same(['1.38.0' => '- New A', '1.37.2' => '- Fix B'], $W::newerSections($log, '1.37.1'), 'only what is newer');
 });
+
+test('updates: Paymenter compatibility evidence is not release approval', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $record = ['version' => 'v1.6.1', 'result' => 'success', 'revision' => str_repeat('a', 40), 'run_id' => '123', 'checked_at' => '2026-12-12T10:00:00Z'];
+    same('candidate_passed', $W::paymenterCompatibilityState('1.6.1', ['tested' => ['1.5.9']], $record), 'test success is not release approval');
+    same('release_approved', $W::paymenterCompatibilityState('1.6.1', ['tested' => ['1.5.9', '1.6.1']], $record), 'separate release approval');
+    $record['result'] = 'failure';
+    same('blocked', $W::paymenterCompatibilityState('1.6.1', ['tested' => ['1.6.1']], $record), 'failed candidate takes priority');
+    same('unchecked', $W::paymenterCompatibilityState('1.7.0', [], $record), 'different version never inherits result');
+    same('unknown', $W::paymenterCompatibilityState(null, [], $record), 'unknown upstream');
+    same('blocked', $W::paymenterCompatibilityState('1.6.1', ['broken' => ['1.6.1']], []), 'explicitly blocked version');
+    $record['revision'] = 'invalid';
+    same('unchecked', $W::paymenterCompatibilityState('1.6.1', [], $record), 'malformed evidence ignored');
+});
+
+test('updates: preserve prerelease versions and stable channel boundaries', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    same('3.0.0-beta.1', $W::versionIn("version: '3.0.0-beta.1',"), 'beta version is not a stable version');
+    same(null, $W::versionIn("version: '3.0.0-beta.0',"), 'invalid beta version rejected');
+    same(null, $W::versionIn("version: '3.0.0-beta.1-extra',"), 'unknown suffix rejected');
+    $log = "# Changelog\n\n## 3.0.0-beta.2 (2026-12-11)\n\n- Beta fix\n\n## 3.0.0-beta.1\n\n- First beta\n\n## 2.28.0\n\n- Stable\n";
+    same(['3.0.0-beta.2' => '- Beta fix'], $W::newerSections($log, '3.0.0-beta.1'), 'full beta version ordering');
+    same([], $W::newerSections($log, '2.28.0'), 'stable never advertises an unreleased beta');
+    same('paywarr/Paywarr', $W::UPDATE_SOURCES['paywarr']['repo'], 'canonical organization repository');
+});
+
 test('backup: everything Paywarr keeps, without secrets; restoring keeps the keys you have', function () {
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
     $backup = $W::backupData(['campaigns' => '[{"id":"a"}]', 'settings' => json_encode(['news_day' => '5', 'discord_bot_token' => 'enc:x'])], '1.38.0');
@@ -578,6 +622,29 @@ test('backup: everything Paywarr keeps, without secrets; restoring keeps the key
     \App\Models\Property::$rows = $keep;
     $W::forgetGlobalSettings();
 });
+test('backup: malformed settings are rejected before changing any stored data', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $keep = \App\Models\Property::$rows;
+    try {
+        $W::storePut('settings', ['news_day' => '1', 'discord_bot_token' => 'enc:mine']);
+        $W::storePut('campaigns', [['id' => 'original']]);
+        $threw = false;
+        try {
+            $W::restoreBackup(['paywarr' => '2.28.0', 'data' => ['campaigns' => [['id' => 'changed']], 'settings' => 'invalid']]);
+        } catch (\App\Exceptions\DisplayException $e) {
+            $threw = true;
+        }
+        ok($threw, 'invalid settings must be rejected');
+        same(['news_day' => '1', 'discord_bot_token' => 'enc:mine'], $W::storeGet('settings'), 'existing settings and secret preserved');
+        same([['id' => 'original']], $W::storeGet('campaigns'), 'no partial restore');
+        same(1, $W::restoreBackup(['paywarr' => '2.28.0', 'data' => ['settings' => ['news_day' => '6', 'discord_bot_token' => 'enc:foreign']]]), 'valid settings restore');
+        same(['news_day' => '6', 'discord_bot_token' => 'enc:mine'], $W::storeGet('settings'), 'imported secret cannot override current secret');
+    } finally {
+        \App\Models\Property::$rows = $keep;
+        $W::forgetGlobalSettings();
+    }
+});
+
 test('silo through tracearr: silo users count once tracearr watches silo; posters and status follow', function () {
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
     $props = ['wizarr_users' => '7:Mette:silo,11:anna:jellyfin'];
@@ -1019,6 +1086,8 @@ test('dashboard: what needs doing, most urgent first, only the customer\'s own',
         $svc(4, 'active', '2026-12-01 09:00:00', [$prop('trial_ends_at', date(DATE_ATOM, $now + 10 * 86400))]),
         $svc(5, 'active', '2026-12-01 09:00:00', [$prop('trial_ends_at', date(DATE_ATOM, $now + 86400)), $prop('trial_converted_to', '9')]),
     ];
+    same("Expired", Wizarr::subscriptionState("active", $now - 1, $now), "never promise a past renewal");
+    same("Pending", Wizarr::subscriptionState("pending", null, $now), "pending is not active");
     $actions = $W::dashboardActions(null, $services, $invoices, $now);
     same(['danger', 'warning', 'warning', 'warning', 'party'], array_column($actions, 3), 'overdue invoice, waiting invoice, paused, trial ending, anniversary');
     ok(str_contains($actions[0][1], 'overdue') && $actions[0][2][1] === '/invoices/7', 'the overdue invoice with its own link');
@@ -1078,4 +1147,100 @@ test('front page: each subscription\'s servers, screens, trial, requests and the
     ok(str_contains($home, "->where('hidden', false)"), 'hidden products stay hidden');
     ok(str_contains($home, "prefers-reduced-motion: reduce"), 'nothing moves for visitors who asked for less motion');
     ok(!str_contains($home, '<details') && !preg_match('/->collaps/', $home), 'the questions are all open');
+});
+
+test('navigation: child links own their SPA flag and mobile menu controls are translated', function () {
+    $root = dirname(__DIR__, 2) . '/themes/paywarr';
+    $nav = file_get_contents($root . '/views/components/navigation/index.blade.php');
+    ok(str_contains($nav, ':spa="$child[\'spa\'] ?? true"'), 'honour the child setting even if the parent has none');
+    ok(str_contains($nav, 'x-bind:aria-expanded="slideOverOpen"'), 'announce the menu state');
+    ok(str_contains($nav, "addNamespace('paywarr-theme', base_path('themes/paywarr/lang'))"), 'Paymenter 1.5.9 needs the translation namespace even outside the home page');
+    ok(str_contains($nav, '@resize.window') && str_contains($nav, 'x-on:livewire:navigating.window'), 'dismiss mobile overlays on desktop or navigation');
+    ok(str_contains($nav, 'max-height:100dvh;overflow-y:auto'), 'scroll account actions on short screens');
+    foreach (['toggle_menu', 'open_user_menu', 'back_to_menu'] as $label) {
+        ok(str_contains($nav, "paywarr-theme::home.$label"), 'use translated control label');
+        foreach (['en', 'da'] as $locale) {
+            $messages = require "$root/lang/$locale/home.php";
+            ok(!empty($messages[$label]), "label for $locale");
+        }
+    }
+});
+
+test('my devices: isolate same-name streams and history by the recorded grant server', function () {
+    $ext = ext([]);
+    $service = service(42, 'anna@example.com');
+    $service->loadedProperties = ['wizarr_users:1' => '42:anna:jellyfin', 'wizarr_server:1' => 'North',
+        'wizarr_users:2' => '43:bob:jellyfin', 'wizarr_server:2' => 'South'];
+    $accounts = (new ReflectionMethod($ext, 'deviceAccounts'))->invoke($ext, [$service]);
+    $rows = [];
+    foreach (['north', 'South', ''] as $name) {
+        $rows[] = ['server_type' => 'jellyfin', 'server_name' => $name, 'id' => $name, 'username' => 'Anna',
+            'user' => ['username' => 'Anna'], 'device' => $name, 'started_at' => '2026-11-20T20:00:00Z'];
+    }
+    same(['north'], array_column($ext::streamsFor($rows, $accounts), 'id'), 'only the owned session can be stopped');
+    same(['north'], array_column($ext::devicesFrom($rows, $accounts), 'device'), 'only the owned history');
+});
+
+
+test('backup: failure during a later write rolls back earlier data and preserves secrets', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $keep = \App\Models\Property::$rows;
+    try {
+        $W::storePut('settings', ['news_day' => '1', 'discord_bot_token' => 'enc:mine']);
+        $W::storePut('campaigns', [['id' => 'original']]);
+        \App\Models\Property::$failWriteKey = 'settings';
+        $failed = false;
+        try {
+            $W::restoreBackup(['paywarr' => '2.28.0', 'data' => [
+                'campaigns' => [['id' => 'changed']], 'settings' => ['news_day' => '6'],
+            ]]);
+        } catch (\RuntimeException $e) {
+            same('simulated property write failure', $e->getMessage(), 'original write error');
+            $failed = true;
+        }
+        ok($failed, 'restore must fail');
+        same([['id' => 'original']], $W::storeGet('campaigns'), 'earlier write rolled back');
+        same(['news_day' => '1', 'discord_bot_token' => 'enc:mine'], $W::storeGet('settings'), 'existing secrets preserved');
+    } finally {
+        \App\Models\Property::$failWriteKey = null;
+        \App\Models\Property::$rows = $keep;
+        $W::forgetGlobalSettings();
+    }
+});
+
+
+test('switching: a failed finalization retains the move for a later retry', function () {
+    $now = time();
+    $service = chosen('');
+    $product = settings(['server_ids' => ['1', '4']]);
+    $service->product->settings = $product;
+    $service->properties()->updateOrCreate(['key' => 'wizarr_servers'], ['name' => 'x', 'value' => '1']);
+    ext()->createServer($service, $product, props($service));
+    ext()->switchServer($service, 'server:4', $now);
+    $before = $service->propertyArray();
+    stub('/_test/set', ['fail_next' => 100]);
+    same([], ext()->finishSwitches([$service], $now + 8 * 86400), 'not completed during outage');
+    $after = $service->propertyArray();
+    ok(ext()->switchRefusal($service, $now + 8 * 86400) !== null, 'move still protected');
+    $markers = array_filter($before, fn ($key) => str_contains($key, 'switch') && str_contains($key, 'keep'), ARRAY_FILTER_USE_KEY);
+    ok($markers !== [], 'fixture has move marker');
+    same($markers, array_intersect_key($after, $markers), 'original move marker retained');
+    stub('/_test/set', ['fail_next' => 0]);
+    same([1], ext()->finishSwitches([$service], $now + 8 * 86400 + 60), 'recovers next run');
+    same(['4'], ext()->grantKeys($service->propertyArray()), 'target grant only');
+});
+
+
+test('updates: Docker version metadata identifies prerelease channel without treating main as its update feed', function () {
+    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    same('2.28.0-dev.60d7e4f2996c', $W::installedImageVersion("paywarr=2.28.0-dev.60d7e4f2996c\nstats=v1.2.3\n", '2.28.0'), 'published dev identity');
+    same('3.0.0-beta.1', $W::installedImageVersion("paywarr=3.0.0-beta.1\n", '2.28.0'), 'beta image identity');
+    same('2.28.0', $W::installedImageVersion("paywarr=v2.28.0\n", '2.28.0'), 'legacy stable');
+    same('2.28.0', $W::installedImageVersion("paywarr=main\n", '2.28.0'), 'unversioned legacy image falls back');
+    same('dev', $W::installedImageVersion("paywarr=dev\n", '2.28.0'), 'unversioned developer build is not stable');
+    same('dev', $W::updateChannel('dev.' . str_repeat('a', 40)), 'local CI candidate');
+    same('dev', $W::updateChannel('2.28.0-dev.60d7e4f2996c'), 'published dev');
+    same('beta', $W::updateChannel('3.0.0-beta.1'), 'beta');
+    same('stable', $W::updateChannel('2.28.0'), 'stable');
+    same([], $W::newerSections("## 3.0.0\n- stable\n", '2.28.0-dev.60d7e4f2996c'), 'dev does not advertise stable updates');
 });

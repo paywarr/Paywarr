@@ -6,18 +6,21 @@
     $danish = app()->getLocale() === 'da';
     $hour = (int) now()->format('G');
     $greeting = $hour < 5 ? 'Good night' : ($hour < 12 ? 'Good morning' : ($hour < 18 ? 'Good afternoon' : 'Good evening'));
+    if ($danish) {
+        $greeting = $hour < 5 ? 'Godnat' : ($hour < 12 ? 'Godmorgen' : ($hour < 18 ? 'God eftermiddag' : 'Godaften'));
+    }
     $first = trim((string) ($user->first_name ?? '')) ?: $user->name;
 @endphp
 <div class="hub hub-dashboard">
     <x-navigation.breadcrumb />
     <header class="hub-welcome">
-        <div><h1>{{ $greeting }}, {{ $first }}</h1><p>{{ __('dashboard.dashboard_description') }}</p></div>
+        <div style="min-width:0;overflow-wrap:anywhere"><h1>{{ $greeting }}, {{ $first }}</h1><p>{{ __('dashboard.dashboard_description') }}</p></div>
     </header>
     {{-- Paywarr: what needs doing, Watch, posters, requests, stats, movie night and more (the customer's home). --}}
     {!! hook('pages.dashboard.paywarr') !!}
 
     {{-- The account: compact, at the bottom. --}}
-    <h2 class="hub-account-heading" style="margin:2rem 0 .8rem;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.7">Account</h2>
+    <h2 class="hub-account-heading" style="margin:2rem 0 .8rem;font-size:13px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;opacity:.7">{{ $danish ? 'Konto' : 'Account' }}</h2>
     <div class="hub-dashboard-grid">
         <a class="hub-tile hub-stat services" href="{{ route('services') }}" wire:navigate><h2>{{ __('dashboard.active_services') }}</h2><strong class="hub-number">{{ $active }}</strong></a>
         <a class="hub-tile hub-stat" href="{{ route('invoices') }}" wire:navigate><h2>{{ __('dashboard.unpaid_invoices') }}</h2><strong class="hub-number">{{ $pending }}</strong></a>

@@ -50,15 +50,22 @@ class TracearrClient implements PlaySource
     /** Every play since $since, newest first, up to $max: server_type, user.username, media_type, media_title, show_title, duration_ms, watched, started_at. */
     public function history(int $since, int $max = 3000): array
     {
+        if ($max <= 0) {
+            return [];
+        }
         $rows = [];
+        $seen = [];
         $cursor = null;
         do {
-            $page = $this->call('get', '/api/v2/public/history', array_filter(['pageSize' => 100, 'since' => gmdate('Y-m-d\TH:i:s\Z', $since), 'cursor' => $cursor]));
+            $page = $this->call('get', '/api/v2/public/history', array_filter(['pageSize' => 100, 'since' => gmdate('Y-m-d\TH:i:s\Z', $since), 'cursor' => $cursor], static fn ($value) => $value !== null));
             foreach ($page['data'] ?? [] as $row) {
                 $rows[] = $row;
             }
-            $cursor = $page['meta']['nextCursor'] ?? null;
-        } while ($cursor !== null && count($rows) < $max);
+            if (count($rows) >= $max) {
+                return array_slice($rows, 0, $max);
+            }
+            $cursor = self::nextCursor($page, $seen);
+        } while ($cursor !== null);
 
         return $rows;
     }
@@ -66,15 +73,22 @@ class TracearrClient implements PlaySource
     /** Tracearr's rule breaks since $since, newest first (up to $max): rule.name, user.username, server.type, created_at, severity. */
     public function violations(int $since, int $max = 500): array
     {
+        if ($max <= 0) {
+            return [];
+        }
         $rows = [];
+        $seen = [];
         $cursor = null;
         do {
-            $page = $this->call('get', '/api/v2/public/violations', array_filter(['pageSize' => 100, 'since' => gmdate('Y-m-d\TH:i:s\Z', $since), 'cursor' => $cursor]));
+            $page = $this->call('get', '/api/v2/public/violations', array_filter(['pageSize' => 100, 'since' => gmdate('Y-m-d\TH:i:s\Z', $since), 'cursor' => $cursor], static fn ($value) => $value !== null));
             foreach ($page['data'] ?? [] as $row) {
                 $rows[] = $row;
             }
-            $cursor = $page['meta']['nextCursor'] ?? null;
-        } while ($cursor !== null && count($rows) < $max);
+            if (count($rows) >= $max) {
+                return array_slice($rows, 0, $max);
+            }
+            $cursor = self::nextCursor($page, $seen);
+        } while ($cursor !== null);
 
         return $rows;
     }
@@ -82,10 +96,14 @@ class TracearrClient implements PlaySource
     /** Movies and shows added since $since, newest first (up to $max): title, year, media_type, added_at, server_type. */
     public function recentlyAdded(int $since, int $max = 300): array
     {
+        if ($max <= 0) {
+            return [];
+        }
         $rows = [];
+        $seen = [];
         $cursor = null;
         do {
-            $page = $this->call('get', '/api/v2/public/recently-added', array_filter(['pageSize' => 100, 'cursor' => $cursor]));
+            $page = $this->call('get', '/api/v2/public/recently-added', array_filter(['pageSize' => 100, 'cursor' => $cursor], static fn ($value) => $value !== null));
             foreach ($page['data'] ?? [] as $row) {
                 if ((strtotime((string) ($row['added_at'] ?? '')) ?: 0) < $since) {
                     return $rows; // newest first: the rest is older
@@ -94,8 +112,11 @@ class TracearrClient implements PlaySource
                     $rows[] = $row;
                 }
             }
-            $cursor = $page['meta']['nextCursor'] ?? null;
-        } while ($cursor !== null && count($rows) < $max);
+            if (count($rows) >= $max) {
+                return array_slice($rows, 0, $max);
+            }
+            $cursor = self::nextCursor($page, $seen);
+        } while ($cursor !== null);
 
         return $rows;
     }
@@ -126,10 +147,14 @@ class TracearrClient implements PlaySource
     /** Episodes added since $since (newest first, up to $max): title, server_type, grandparent_rating_key (the show), added_at. */
     public function recentlyAddedEpisodes(int $since, int $max = 1000): array
     {
+        if ($max <= 0) {
+            return [];
+        }
         $rows = [];
+        $seen = [];
         $cursor = null;
         do {
-            $page = $this->call('get', '/api/v2/public/recently-added', array_filter(['pageSize' => 100, 'cursor' => $cursor]));
+            $page = $this->call('get', '/api/v2/public/recently-added', array_filter(['pageSize' => 100, 'cursor' => $cursor], static fn ($value) => $value !== null));
             foreach ($page['data'] ?? [] as $row) {
                 if ((strtotime((string) ($row['added_at'] ?? '')) ?: 0) < $since) {
                     return $rows;
@@ -138,8 +163,11 @@ class TracearrClient implements PlaySource
                     $rows[] = $row;
                 }
             }
-            $cursor = $page['meta']['nextCursor'] ?? null;
-        } while ($cursor !== null && count($rows) < $max);
+            if (count($rows) >= $max) {
+                return array_slice($rows, 0, $max);
+            }
+            $cursor = self::nextCursor($page, $seen);
+        } while ($cursor !== null);
 
         return $rows;
     }
@@ -150,11 +178,25 @@ class TracearrClient implements PlaySource
         return $this->call('get', '/api/v2/public/libraries')['data'] ?? [];
     }
 
+    private static function nextCursor(array $page, array &$seen): ?string
+    {
+        $cursor = $page['meta']['nextCursor'] ?? null;
+        if ($cursor === null) {
+            return null;
+        }
+        if (!is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 199) {
+            throw new WizarrException('Could not complete Tracearr pagination.');
+        }
+        $seen[$cursor] = true;
+
+        return $cursor;
+    }
+
     private function call(string $method, string $path, array $data = []): array
     {
         $url = rtrim($this->baseUrl, '/') . $path;
         try {
-            $request = Http::withHeaders(['Authorization' => 'Bearer ' . $this->apiKey, 'Accept' => 'application/json'])->timeout($this->timeout);
+            $request = Http::withHeaders(['Authorization' => 'Bearer ' . $this->apiKey, 'Accept' => 'application/json'])->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withOptions(['allow_redirects' => false]);
             $response = $method === 'post' ? $request->post($url, $data) : $request->get($url . ($data ? '?' . http_build_query($data) : ''));
         } catch (Throwable $e) {
             throw new WizarrException('Could not reach Tracearr at ' . $url . ': ' . $e->getMessage());
@@ -167,6 +209,9 @@ class TracearrClient implements PlaySource
             throw new WizarrException('Tracearr answered ' . $status . ' for ' . strtoupper($method) . ' ' . $path . '.');
         }
         $body = $response->json();
+        if ($method === 'get' && !is_array($body['data'] ?? null)) {
+            throw new WizarrException('Invalid Tracearr response.');
+        }
 
         return is_array($body) ? $body : [];
     }

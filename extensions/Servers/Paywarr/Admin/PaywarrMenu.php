@@ -38,7 +38,7 @@ final class PaywarrMenu
             'Automatic emails, messages, the help page and what\'s new; promotions, referrals, movie nights, the Christmas calendar, event cards, effects, votes and feedback.',
             [P\PaywarrMails::class, P\PaywarrMailRecipients::class, P\PaywarrMessages::class, P\PaywarrMailSent::class,
                 P\PaywarrMailDesign::class, P\PaywarrHelp::class, P\PaywarrWhatsNew::class, P\PaywarrCampaigns::class, P\PaywarrCodes::class,
-                P\PaywarrReferrals::class, P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar',
+                P\PaywarrReferrals::class, P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar', self::SEASONS . 'SeasonsRewards', self::SEASONS . 'SeasonsWinners',
                 self::SEASONS . 'SeasonsEventCards', self::SEASONS . 'SeasonsEffects', self::SEASONS . 'SeasonsVotes', P\PaywarrSatisfaction::class],
         ],
         'Setup and status' => [
@@ -61,7 +61,7 @@ final class PaywarrMenu
         'Viewing' => ['ri-bar-chart-2-line', [self::STATS . 'StatsCustomers', self::STATS . 'StatsServers', self::STATS . 'StatsTrends']],
         'Mail' => ['ri-mail-line', [P\PaywarrMails::class, P\PaywarrMailRecipients::class, P\PaywarrMessages::class, P\PaywarrMailSent::class, P\PaywarrMailDesign::class, P\PaywarrHelp::class, P\PaywarrWhatsNew::class]],
         'Offers' => ['ri-coupon-3-line', [P\PaywarrCampaigns::class, P\PaywarrCodes::class, P\PaywarrReferrals::class]],
-        'Events' => ['ri-calendar-event-line', [P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar',
+        'Events' => ['ri-calendar-event-line', [P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar', self::SEASONS . 'SeasonsRewards', self::SEASONS . 'SeasonsWinners',
             self::SEASONS . 'SeasonsEventCards', self::SEASONS . 'SeasonsEffects', self::SEASONS . 'SeasonsVotes', P\PaywarrSatisfaction::class]],
         'Setup' => ['ri-settings-3-line', [P\PaywarrSettings::class, P\PaywarrLibraries::class, P\PaywarrChecks::class, P\PaywarrPlex::class, P\PaywarrWishes::class]],
         'Status' => ['ri-pulse-line', [P\PaywarrStatus::class, P\PaywarrNotices::class, P\PaywarrCapacity::class, P\PaywarrMediaOperations::class]],
@@ -76,12 +76,27 @@ final class PaywarrMenu
 
     public const PREFIX = 'Paywarr: ';
 
+    public static function menuLabel(string $label, ?string $locale = null): string
+    {
+        $locale ??= function_exists('app') ? (string) app()->getLocale() : 'en';
+        if ($locale !== 'da') {
+            return $label;
+        }
+
+        return [
+            'Customers' => 'Kunder', 'Viewing' => 'Afspilning', 'Access' => 'Adgang',
+            'Mail and offers' => 'Beskeder og tilbud', 'Mail' => 'Beskeder', 'Offers' => 'Tilbud',
+            'Events' => 'Begivenheder', 'Setup and status' => 'Opsætning og status',
+            'Setup' => 'Opsætning', 'Maintenance' => 'Vedligeholdelse',
+        ][$label] ?? $label;
+    }
+
     /** The sidebar group of a page, e.g. "Paywarr: Customers". */
     public static function groupOf(string $page): ?string
     {
         foreach (self::GROUPS as $group => [, $pages]) {
             if (in_array($page, $pages, true)) {
-                return self::PREFIX . $group;
+                return self::PREFIX . self::menuLabel($group);
             }
         }
 
@@ -146,7 +161,7 @@ final class PaywarrMenu
             }
         }
 
-        return [$item->label($hub)->icon(self::HUBS[$hub][0])->activeIcon(null)
+        return [$item->label(self::menuLabel($hub))->icon(self::HUBS[$hub][0])->activeIcon(null)
             ->isActiveWhen(fn (): bool => self::isOpen($shown))
             ->badge($total > 0 ? (string) $total : null, color: is_string($color) ? $color : null)
             ->badgeTooltip($tips ? implode(' · ', $tips) : null)];
@@ -260,11 +275,28 @@ final class PaywarrMenu
         return false;
     }
 
+    public static function groupDescription(string $title, string $locale): string
+    {
+        $description = self::GROUPS[$title][0] ?? '';
+        if ($locale !== 'da') {
+            return $description;
+        }
+
+        return match ($title) {
+            'Customers' => 'Administrer adgang, send invitationer og gennemgå mediekonti.',
+            'Viewing' => 'Se afspilninger pr. kunde og server, ranglister og tendenser i Paywarr Stats.',
+            'Mail and offers' => 'Administrer automatiske mails, beskeder, tilbud, julekalender, begivenheder, afstemninger og feedback.',
+            'Setup and status' => 'Tilslut servere, vælg biblioteker og indstil anmodninger. Kontrollér forbindelser, kapacitet, downloads, opdateringer og sikkerhedskopier.',
+            default => $description,
+        };
+    }
+
     /** The groups as sections of links, for the admin dashboard. Always open. */
     public static function dashboardLinks(): HtmlString|string
     {
         $groups = [];
-        foreach (self::GROUPS as $title => [$description, $pages]) {
+        $locale = (string) app()->getLocale();
+        foreach (self::GROUPS as $title => [, $pages]) {
             $links = [];
             foreach ($pages as $page) {
                 if (($url = self::urlOf($page)) !== null) {
@@ -272,7 +304,7 @@ final class PaywarrMenu
                 }
             }
             if ($links) {
-                $groups[] = ['title' => $title, 'description' => $description, 'links' => $links];
+                $groups[] = ['title' => self::menuLabel($title), 'description' => self::groupDescription($title, $locale), 'links' => $links];
             }
         }
         if ($groups === []) {
@@ -280,8 +312,14 @@ final class PaywarrMenu
         }
 
         return new HtmlString(Blade::render(<<<'BLADE'
-            <div style="display:grid;gap:1.5rem;margin-top:1.5rem">
+            <nav aria-label="Paywarr" style="display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem">
                 @foreach ($groups as $group)
+                    <a href="#pw-group-{{ $loop->index }}" style="display:inline-flex;align-items:center;min-height:44px;padding:.5rem .85rem;border:1px solid currentColor;border-radius:2rem;font-weight:600">{{ $group['title'] }} ↓</a>
+                @endforeach
+            </nav>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,28rem),1fr));gap:1rem;margin-top:1rem">
+                @foreach ($groups as $group)
+                    <div id="pw-group-{{ $loop->index }}" tabindex="-1" style="scroll-margin-top:6rem;min-width:0">
                     <x-filament::section :heading="'Paywarr: ' . $group['title']" :description="$group['description']" compact>
                         <div style="display:flex;flex-wrap:wrap;gap:.5rem">
                             @foreach ($group['links'] as $link)
@@ -289,6 +327,7 @@ final class PaywarrMenu
                             @endforeach
                         </div>
                     </x-filament::section>
+                    </div>
                 @endforeach
             </div>
             BLADE, ['groups' => $groups]));

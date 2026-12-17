@@ -2,6 +2,7 @@ name: Tests
 
 on:
   push:
+    # Develop pushes invoke this suite once through channel-build.yml.
     branches: [main]
   pull_request:
   workflow_call:
@@ -37,11 +38,34 @@ jobs:
         working-directory: tests/banner
         run: |
           npm install --no-save --no-package-lock playwright@1.49.1
-          npx playwright install --with-deps chromium
+          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
           bash run.sh
+          node monero-checkout.test.cjs
+          node monero-wallet.test.cjs
 
       - name: install.sh on a made-up Paymenter folder
         run: bash tests/install-test.sh
+
+      - name: SQLite daily cron writer isolation
+        run: bash tests/seasons/cron-isolation-test.sh
+
+      - name: Native MoneroPay gateway form
+        run: bash tests/monero-native-form-test.sh
+
+      - name: Retired crypto gateway selector
+        run: bash tests/gateway-selector-test.sh
+
+      - name: CI image pull retry contract
+        run: bash tests/ci-pull-test.sh
+
+      - name: Paymenter compatibility and recovery contracts
+        run: |
+          bash tests/paymenter-compatibility-policy-test.sh
+          bash tests/recovery-checkpoint-test.sh
+          bash tests/public-stable-policy-test.sh
+
+      - name: Single develop publication pipeline
+        run: bash tests/dev-pipeline-test.sh
 
       - name: Scripts parse
         run: |
@@ -53,7 +77,11 @@ jobs:
           bash -n tests/stats/run.sh
           bash -n tests/stats/integration/run.sh
           for f in $(find tests/stats -name '*.php'); do php -l "$f"; done
-          for f in $(find extensions/Others themes/paywarr -name '*.php'); do php -l "$f"; done
+          for f in $(find extensions/Others extensions/Gateways/PaywarrCrypto extensions/Gateways/PaywarrBTCPay extensions/Gateways/PaywarrMoneroPay themes/paywarr -name '*.php'); do php -l "$f"; done
+          node --check public/paywarr/monero-stage.js
+          node --check public/paywarr/monero-wallet.js
+          node --check tests/banner/monero-wallet.test.cjs
+          node --check tests/banner/monero-checkout.test.cjs
           node --check extensions/Others/PaywarrSeasons/seasons.js
           node --check tests/seasons/integration/browser.cjs
           node --check tests/seasons/integration/events.cjs
@@ -72,7 +100,8 @@ jobs:
           set -euo pipefail
           v="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
           [[ "$v" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
-          docker run --rm -v "$PWD:/src:ro" --entrypoint sh "ghcr.io/paymenter/paymenter:$v" /src/tools/phpstan.sh --error-format=github
+          base="$(bash tools/paymenter-build-ref.sh "$v" paymenter-compat.json paymenter-candidate.json dev)"
+          docker run --rm -v "$PWD:/src:ro" --entrypoint sh "$base" /src/tools/phpstan.sh --error-format=github
 
   # The Christmas calendar in a real Paymenter (the public image with this
   # checkout's Seasons and Paywarr), on MariaDB and on SQLite: doors opened at
@@ -81,6 +110,7 @@ jobs:
   seasons-integration:
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         db: [mariadb, sqlite]
     steps:
@@ -94,12 +124,21 @@ jobs:
         working-directory: tests/seasons/integration
         run: |
           npm install --no-save --no-package-lock playwright@1.49.1
-          npx playwright install --with-deps chromium
+          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
 
       - name: Christmas calendar in Paymenter (${{ matrix.db }})
         env:
           DB: ${{ matrix.db }}
-        run: bash tests/seasons/integration/run.sh
+          SHOT: ${{ runner.temp }}/shots/calendar.png
+        run: mkdir -p "$RUNNER_TEMP/shots" && bash tests/seasons/integration/run.sh
+
+      - name: Screenshots (${{ matrix.db }})
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: seasons-screenshots-${{ matrix.db }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
 
   # Paywarr Stats in a real Paymenter (the public image with this checkout's
   # Paywarr Stats mounted): routes, signing in, and who may open what.
@@ -112,7 +151,7 @@ jobs:
       - name: Playwright
         run: |
           npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.49.1
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" "$RUNNER_TEMP/pw/node_modules/.bin/playwright"
 
       - name: Paywarr Stats in Paymenter
         env:
@@ -122,3 +161,17 @@ jobs:
       - name: Paymenter's output
         if: failure()
         run: tail -100 "$RUNNER_TEMP/paymenter.log" || true
+
+  crypto-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, mariadb]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Native invoice checkout and reviewed credit
+        env:
+          DB: ${{ matrix.db }}
+        run: bash tests/crypto/integration/run.sh

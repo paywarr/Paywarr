@@ -133,14 +133,17 @@ test('boot also works when the scheduler already exists', function () {
 test('the scheduled task runs the retry', function () {
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext()->boot();
-    $service = service();
+    $service = wizarrService(1);
     $service->status = 'active';
     $service->properties()->updateOrCreate(['key' => 'wizarr_pending'], ['name' => 'x', 'value' => 'suspend']);
-    Service::$all = [$service];
+    $other = wizarrService(2, [], 'Pterodactyl');
+    $other->properties()->updateOrCreate(['key' => 'wizarr_pending'], ['name' => 'x', 'value' => 'suspend']);
+    Service::$all = [$service, $other];
 
     $event = $app->make(\Illuminate\Console\Scheduling\Schedule::class)->events[0];
     ($event->callback)();
     ok(!isset($service->propertyArray()['wizarr_pending']), 'stale marker on an active service dropped by the scheduled run');
+    same('suspend', $other->propertyArray()['wizarr_pending'], 'other extension untouched');
     Service::$all = [];
 });
 test('boot: the shop gate is only switched on when asked for', function () {
@@ -871,11 +874,20 @@ test('admin pages: a page with a form shows it, and a searchable select without 
         }
     }
 });
-test('Docker: the Paymenter in the image is one Paywarr was checked with', function () {
+test('Docker: the Paymenter pin is either the legacy version or a recorded immutable candidate', function () {
     $compat = json_decode((string) file_get_contents(dirname(__DIR__) . '/../paymenter-compat.json'), true);
     ok(is_array($compat) && is_array($compat['tested'] ?? null) && is_array($compat['broken'] ?? null), 'paymenter-compat.json reads');
     ok(preg_match('/^ARG PAYMENTER_VERSION=v(\d+\.\d+\.\d+)$/m', (string) file_get_contents(dirname(__DIR__) . '/../docker/Dockerfile'), $m) === 1, 'the Dockerfile names its Paymenter');
-    ok(in_array($m[1], $compat['tested'], true), 'Paymenter ' . $m[1] . ' is in "tested"');
+    ok(!in_array($m[1], $compat['broken'], true), 'Paymenter pin is not blocked');
+    if ($m[1] !== '1.5.9') {
+        $candidate = json_decode((string) file_get_contents(dirname(__DIR__) . '/../paymenter-candidate.json'), true);
+        same('v' . $m[1], $candidate['version'] ?? null, 'candidate version matches pin');
+        ok(preg_match('/^sha256:[0-9a-f]{64}$/D', (string) ($candidate['digest'] ?? '')) === 1, 'candidate upstream digest');
+        ok(preg_match('/^[0-9a-f]{40}$/D', (string) ($candidate['revision'] ?? '')) === 1, 'candidate source revision');
+        ok(preg_match('/^\d+$/D', (string) ($candidate['run_id'] ?? '')) === 1, 'candidate run ID');
+    } else {
+        ok(in_array($m[1], $compat['tested'], true), 'grandfathered Paymenter pin');
+    }
     ok(!str_contains((string) file_get_contents(dirname(__DIR__) . '/../docker/entrypoint.sh'), 'DB_PASSWORD='), 'the database password is never written to a file');
 });
 test('settings page: secrets are never filled into the form', function () {
@@ -968,4 +980,58 @@ test('Docker: the health check reads the front page (500 is unhealthy, maintenan
     $script = (string) file_get_contents(dirname(__DIR__) . '/../docker/healthcheck.sh');
     ok(str_contains($script, '200 | 503) exit 0'), 'only 200 and 503 are healthy');
     ok(!str_contains($script, '/status'), 'no fallback to /status');
+});
+
+test('checks: an unconfigured connection identifies the server and opens its settings', function () {
+    $inventory = ext()->adminInventory([(object) ['id' => 17, 'name' => 'Media', 'settings' => []]], []);
+    $row = ext()->adminHealth($inventory, [], [], [])[0];
+    same('Server "Media" needs a connection', $row['what'], 'no empty address or false outage');
+    same('server:17', $row['where'], 'go directly to the affected server');
+});
+
+
+test('alerts: failed delivery is retried and recovery is not forgotten before delivery', function () {
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $w = ext(['alert_webhook' => WEBHOOK]);
+    $sent = [];
+    $t = time();
+    $stuck = [waitingService(55, 3600)];
+    $w->reportHealth([], $stuck, recorder($sent, fail: true), $t);
+    ok($w->reportHealth([], $stuck, recorder($sent), $t + 3600) !== null, 'failed alert retried next hour');
+    same(null, $w->reportHealth([], $stuck, recorder($sent), $t + 7200), 'confirmed alert deduplicated');
+    $w->reportHealth([], [], recorder($sent, fail: true), $t + 10800);
+    same('**Paywarr: all good again.** The problems reported earlier are gone.', $w->reportHealth([], [], recorder($sent), $t + 14400), 'failed recovery retried');
+    same(null, $w->reportHealth([], [], recorder($sent), $t + 18000), 'confirmed recovery deduplicated');
+    same(4, count($sent), 'two attempts per notification');
+});
+
+test('page errors: failed notification and recovery are retried', function () {
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    $w = ext(['alert_webhook' => WEBHOOK]);
+    $t = time();
+    $sent = [];
+    for ($i = 0; $i < 5; $i++) {
+        $pe::record('GET', '/', 'error', $t);
+    }
+    $w->reportPageErrors(recorder($sent, fail: true), $t);
+    ok($w->reportPageErrors(recorder($sent), $t + 60) !== null, 'failed page alert retried');
+    same(null, $w->reportPageErrors(recorder($sent), $t + 120), 'confirmed alert deduplicated');
+    $w->reportPageErrors(recorder($sent, fail: true), $t + 1900);
+    ok(str_contains((string) $w->reportPageErrors(recorder($sent), $t + 1960), 'answer normally again'), 'failed recovery retried');
+    same(4, count($sent), 'two attempts per notification');
+});
+
+
+test('connection observations: successful and failed checks both carry an actual check time', function () {
+    $servers = [
+        (object) ['id' => 17, 'name' => 'Home', 'settings' => ['host' => $GLOBALS['STUB'], 'api_key' => 'stub-key']],
+        (object) ['id' => 18, 'name' => 'Unavailable', 'settings' => ['host' => 'http://127.0.0.1:1', 'api_key' => 'stub-key']],
+    ];
+    $before = time();
+    [$up, $down] = ext()->adminInventory($servers, []);
+    same([true, false], [$up['ok'], $down['ok']], 'actual results');
+    foreach ([$up, $down] as $observation) {
+        ok(is_int($observation['checked_at'] ?? null) && $observation['checked_at'] >= $before && $observation['checked_at'] <= time(), 'timestamp records actual observation, not render time');
+    }
 });

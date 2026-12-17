@@ -46,12 +46,13 @@ trait History
 
     private function historyForUser($user): array
     {
-        $key = 'paywarr-stats:history:v1:' . $user->id;
+        $accounts = $this->currentMediaAccounts($user);
+        $key = 'paywarr-stats:history:v2:' . $user->id . ':' . $this->viewingScope($accounts);
         $cached = Cache::get($key);
         if (is_array($cached)) {
             return $cached;
         }
-        $history = $this->historyFor($this->mediaAccounts(array_map(fn ($service) => $this->propertiesOf($service), $this->servicesOf($user))));
+        $history = $this->historyFor($accounts);
         Cache::put($key, $history, $history['missing'] === [] ? self::CACHE_SECONDS : self::EMPTY_CACHE_SECONDS);
 
         return $history;
@@ -88,7 +89,7 @@ trait History
                 foreach ($this->matchIdentities($others, $this->client()->users(), $this->tracearrServerNames(...)) as $id) {
                     $raw = $this->client()->userHistory($id, self::HISTORY_MAX_PLAYS);
                     $cut = $cut || count($raw) >= self::HISTORY_MAX_PLAYS;
-                    foreach ($this->ownPlays($id, $raw) as $play) {
+                    foreach ($this->normalizeTracearr($this->ownPlays($id, $raw)) as $play) {
                         $list[] = $this->historyRow($this->play($play));
                     }
                 }
@@ -103,6 +104,9 @@ trait History
                     $raw = $this->silo()->history((string) $id, self::HISTORY_MAX_PLAYS);
                     $cut = $cut || count($raw) >= self::HISTORY_MAX_PLAYS;
                     foreach ($raw as $play) {
+                        if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
+                            continue;
+                        }
                         $list[] = $this->historyRow($this->siloPlay($play));
                     }
                 }
@@ -189,6 +193,9 @@ trait History
                 . implode('', array_map(fn ($server) => $option($server, $server, $f['server']), $view['servers'])) . '</select></label>' : '')
             . '<button type="submit" class="ps-button">' . $e(self::t('Show')) . '</button></form>';
 
+        if ($view['total'] === 0 && $history['missing']) {
+            return $html . '</div>';
+        }
         if ($view['total'] === 0) {
             $html .= '<p class="ps-card ps-note ps-gap">' . $e(self::t($history['plays'] ? 'No plays match these filters.' : 'Nothing watched yet. Your statistics appear here once you start watching.')) . '</p>';
         } else {

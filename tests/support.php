@@ -232,6 +232,7 @@ function transaction(float $amount, float $refunded, $status = 'succeeded', bool
 function refundedInvoice(array $services, array $transactions, string $referenceType = \App\Models\Service::class): object
 {
     $invoice = (object) [
+        'id' => 100, 'user_id' => 1, 'status' => 'paid',
         'transactions' => $transactions,
         'items' => array_map(fn ($s) => (object) ['reference_type' => $referenceType, 'reference' => $s], $services),
     ];
@@ -240,6 +241,36 @@ function refundedInvoice(array $services, array $transactions, string $reference
     }
 
     return $transactions[0];
+}
+
+function refundService(int $id, array $settings = [], string $extension = 'Wizarr'): Service
+{
+    $original = wizarrService($id, $settings, $extension);
+    $service = new class($id, $original->user) extends Service {
+        public array $invoiceHistory = [['invoices.id' => 100, 'invoices.status' => 'paid']];
+
+        public function invoices(): object
+        {
+            return new class($this->invoiceHistory) {
+                public function __construct(private array $rows) {}
+
+                public function where(string $column, $value): static
+                {
+                    $this->rows = array_filter($this->rows, fn ($row) => $row[$column] === $value);
+
+                    return $this;
+                }
+
+                public function max(string $column): ?int
+                {
+                    return $this->rows ? max(array_column($this->rows, $column)) : null;
+                }
+            };
+        }
+    };
+    $service->product = $original->product;
+
+    return $service;
 }
 
 function wizarrService(int $id, array $serverSettings = [], string $extension = 'Wizarr'): \App\Models\Service

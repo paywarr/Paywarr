@@ -6,12 +6,12 @@
   <Network>bridge</Network>
   <Shell>sh</Shell>
   <Privileged>false</Privileged>
-  <Support>https://github.com/Lolles1911/paywarr/issues</Support>
-  <Project>https://github.com/Lolles1911/paywarr</Project>
+  <Support>https://github.com/paywarr/Paywarr/issues</Support>
+  <Project>https://github.com/paywarr/Paywarr</Project>
   <Overview>Paymenter with Paywarr, Paywarr Stats, Paywarr Seasons, Paywarr Theme and Paywarr Admin Theme. Connect directly to Plex, Jellyfin, Emby or Silo and manage media invitations and subscription access. Uses built-in SQLite or your MariaDB. After the first start, run paywarr-admin in the container console, then choose Add a media server on the admin dashboard.</Overview>
   <Category>MediaServer:Other Tools:</Category>
   <WebUI>http://[IP]:[PORT:80]/</WebUI>
-  <Icon>https://raw.githubusercontent.com/Lolles1911/paywarr/main/assets/logo.png</Icon>
+  <Icon>https://raw.githubusercontent.com/paywarr/Paywarr/main/assets/logo.png</Icon>
   <ExtraParams>--restart unless-stopped</ExtraParams>
   <Config Name="Web port" Target="80" Default="8095" Mode="tcp" Description="The port Paymenter answers on. Put a reverse proxy with https in front of it." Type="Port" Display="always" Required="true" Mask="false">8095</Config>
   <Config Name="Address (APP_URL)" Target="APP_URL" Default="" Mode="" Description="The https address your customers open, e.g. https://shop.example.com. Used the first time (after that it is a setting in Paymenter)." Type="Variable" Display="always" Required="true" Mask="false"></Config>

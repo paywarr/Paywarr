@@ -1,0 +1,48 @@
+/* A radio group keeps arrow navigation and touch selection working without scripts. */
+#paywarr-stats .ps-picker {
+    display: grid;
+    grid-template-columns: repeat(var(--ps-days), minmax(0, 1fr));
+    grid-template-rows: var(--ps-height) auto;
+    column-gap: clamp(1px, .34vw, 4px);
+}
+#paywarr-stats .ps-picker label {
+    grid-row: 1;
+    position: relative;
+    min-width: 0;
+    container-type: inline-size;
+}
+#paywarr-stats .ps-picker input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    z-index: 1;
+}
+#paywarr-stats .ps-picker label:has(:checked) {
+    outline: 2px solid hsl(var(--color-base));
+    outline-offset: 1px;
+    border-radius: .35rem;
+}
+#paywarr-stats .ps-picker label:focus-within {
+    outline: 3px solid hsl(var(--color-primary));
+    outline-offset: 2px;
+    z-index: 2;
+}
+#paywarr-stats .ps-day-detail {
+    display: none;
+    grid-area: 2 / 1 / 3 / -1;
+    margin-top: .9rem;
+    padding: .6rem .75rem;
+    background: hsl(var(--color-primary) / .12);
+    border-radius: .65rem;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+#paywarr-stats label:has(:checked) + .ps-day-detail { display: block; }
+#paywarr-stats .ps-n { display: none; }
+@container (min-width: 1.65rem) {
+    #paywarr-stats .ps-n { display: block; }
+}

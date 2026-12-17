@@ -199,6 +199,9 @@ trait SwitchServer
                 $ext->upgradeServer($service, $settings, ExtensionHelper::getServiceProperties($service));
                 $done[] = (int) $service->id;
             } catch (Throwable $e) {
+                // Finalization may have made partial remote progress. Keep the
+                // original move marker so the next run reconciles current grants.
+                $this->setProperty($service, self::PROP_SWITCH_KEEP, 'Moving: keeps the old server until the new user exists', $keep);
                 Log::warning('Paywarr: the move of service ' . $service->id . ' not finished, will retry: ' . $e->getMessage());
             }
         }

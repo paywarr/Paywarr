@@ -2,7 +2,7 @@
 
 # Paywarr
 
-[![Tests](https://github.com/Lolles1911/paywarr/actions/workflows/tests.yml/badge.svg)](https://github.com/Lolles1911/paywarr/actions/workflows/tests.yml)
+[![Tests](https://github.com/paywarr/Paywarr/actions/workflows/tests.yml/badge.svg)](https://github.com/paywarr/Paywarr/actions/workflows/tests.yml)
 
 **Subscriptions for your media server.** Paywarr is an extension for
 [Paymenter](https://paymenter.org): a customer pays, and gets an invitation to
@@ -19,12 +19,26 @@ subscription ends.
 3. The customer creates their user and presses **Open Jellyfin** (or Plex,
    Emby, Silo) on their dashboard.
 4. If a payment is late, access pauses; when the subscription ends, access is
-   removed. You don't have to do anything.
+   removed. Failed operations are retried where safe and may require administrator review.
 
 > Made for sharing the costs of a server with family and friends, a club, or
 > content you have the rights to share. Paywarr only automates who has access;
 > what you offer, and to whom, is your responsibility. Check your media
 > server's terms too: Plex, for example, does not allow charging for access.
+
+## Release channels
+
+Paywarr starts its official public version series at **1.0.0**, with **1.0.0** selected for direct stable publication. Earlier internal versions are preserved in the [legacy changelog](docs/legacy-changelog.md). The version reset does not downgrade the database or functionality.
+
+
+| Channel | Docker image | Status |
+|---|---|---|
+| Legacy stable | `ghcr.io/lolles1911/paywarr:latest` | Previous internal release; kept for migration and recovery |
+| Public Stable | `ghcr.io/paywarr/paywarr:latest` (also `:stable`) | 1.0.0 candidate; use only after verified release announcement |
+| Dev | `ghcr.io/paywarr/paywarr:dev` | AMD64, development/testing only; automatically built after green CI; 1.0.0-dev.<revision> after the reset |
+| Beta | `ghcr.io/paywarr/paywarr:beta` | Optional future prereleases; no beta published for 1.0.0 |
+
+Use a separate container, database, appdata and test accounts for Dev/Beta. Never share stable data with a test channel. The current development baseline is Paymenter 1.5.9; passing smoke checks on a newer upstream version does not constitute release approval. See [release readiness and known limitations](docs/release-readiness.md).
 
 ## Install
 
@@ -33,10 +47,12 @@ for the shop’s address.
 
 ### Unraid
 
+The legacy stable image can be installed manually using the template below. For public 1.0.0, use the new registry only after verified publication and follow the manual migration instructions. A Community Applications listing is being prepared; do not assume it is available until announced. The dedicated [Unraid template repository](https://github.com/paywarr/Paywarr-Unraid) will be the catalog source when published.
+
 1. Open the **Terminal** and add the template:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/Lolles1911/paywarr/main/docker/paywarr.xml \
+   curl -fsSL https://raw.githubusercontent.com/paywarr/Paywarr/main/docker/paywarr.xml \
      -o /boot/config/plugins/dockerMan/templates-user/my-Paywarr.xml
    ```
 
@@ -57,7 +73,7 @@ connection details. Then create a product. See the
 
 - **docker compose**: the image is `ghcr.io/lolles1911/paywarr` (Paymenter,
   Paywarr, Paywarr Stats, Paywarr Seasons, Paywarr Theme and Paywarr Admin Theme, SQLite built in) → [docker/README.md](docker/README.md)
-- **A Paymenter you already run**: `git clone https://github.com/Lolles1911/paywarr.git /opt/paywarr`
+- **A Paymenter you already run**: `git clone https://github.com/paywarr/Paywarr.git /opt/paywarr`
   and `bash /opt/paywarr/install.sh /opt/paymenter` → [Setting up Paywarr](docs/setup.md)
 
 ## What it looks like
@@ -89,13 +105,17 @@ The pictures are a demo shop with made-up customers.
 - **Status**: a notice when a server is down, planned maintenance with
   reminders and a "We are back at …" page.
 - **Admin pages**: customers, users, invitations, messages, monthly reports,
-  checks and updates. With Tracearr (or Tautulli for Plex),
-  a limit on streams at once.
+  checks and updates. Stream-limit support depends on the provider and monitoring integration.
+- **Server maintenance**: reconnect an existing Plex server record and review library mappings and affected subscriptions before recovering access after a replacement. See [Plex replacement](docs/plex-replacement.md).
+- **Compatibility protection**: development-channel candidate gates, separate Paymenter approval, backup and recovery documentation. Daily discovery requires deployment of the new workflow to the default branch.
 - **[Paywarr Stats](docs/stats.md)**: My stats
   for customers, and an overview for you (in the Docker image already).
 - **[Paywarr Seasons](docs/seasons.md)**: snow, leaves, hearts and fireworks
   through the year, and a [Christmas calendar](docs/christmas-calendar.md)
-  for subscribers.
+  with a reward library, adjustable odds, draft/publish workflow and festive customer design.
+- **[Experimental MoneroPay (XMR)](docs/moneropay-transition.md)**: opt-in native
+  Stagenet checkout for isolated test installations. Disabled by default;
+  mainnet production use is not approved. Real wallet/provider acceptance is a release gate.
 - **[Paywarr Theme and Paywarr Admin Theme](docs/theme.md)**: a dark
   graphite-and-blue shop and client area, and a Control Center for the admin
   with widgets and charts you can arrange.
@@ -119,11 +139,18 @@ The pictures are a demo shop with made-up customers.
 | [Media servers](docs/media-servers.md) | Direct connections for Plex, Jellyfin, Emby and Silo |
 | [Sign-in and session security](docs/sign-in-security.md) | The 2.11.1 fix: cause, upgrade, going back |
 | [For theme authors and developers](docs/development.md) | Themes, security, tests, files |
+| [Paymenter compatibility and recovery](docs/paymenter-compatibility.md) | Candidate checks, release approval and offline checkpoints |
+| [Plex replacement](docs/plex-replacement.md) | Reconnect and review access after changing a server |
+| [Release readiness](docs/release-readiness.md) | Supported scope, prerelease limitations and release checklist |
+| [MoneroPay transition](docs/moneropay-transition.md) | XMR-only crypto roadmap; retired Bitcart and BTCPay reconciliation |
 | [CHANGELOG](CHANGELOG.md) | What changed in each version |
 
 ## Updating
 
-Check **Paywarr → Updates** in admin or the [GitHub releases](https://github.com/Lolles1911/Paywarr/releases).
+The move from legacy 2.28.0 to public 1.0.0 is a **manual registry migration**, not an automatic semantic-version update. Do not change repositories or downgrade a database before the new stable image and upgrade path are verified. See [version reset and recovery](docs/public-version-reset.md).
+
+
+Check **Paywarr → Updates** in admin or the [GitHub releases](https://github.com/paywarr/Paywarr/releases).
 On Unraid, use **Docker → Check for Updates → Apply Update**. With Compose,
 run `docker compose pull && docker compose up -d`. If v2.2.0 or earlier
 cannot show the latest version in admin, the Docker update still works.
@@ -132,6 +159,10 @@ Without Docker:
 ```bash
 cd /opt/paywarr && git pull && bash install.sh /opt/paymenter
 ```
+
+## Support and security
+
+Report reproducible bugs or feature requests in [GitHub Issues](https://github.com/paywarr/Paywarr/issues). Include the Paywarr version, channel, database type, steps and redacted logs. Do not post passwords, API keys, payment details or customer data. Follow the repository's [security policy](SECURITY.md) for sensitive reports.
 
 ## License
 

@@ -11,7 +11,16 @@ IMAGE="$1"
 NAME="paywarr-smoke-$$"
 PORT="${PORT:-8899}"
 DATA="$(mktemp -d)"
-cleanup() { docker logs "$NAME" > "$DATA/container.log" 2>&1 || true; docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+cleanup() {
+  local status=$?
+  docker logs "$NAME" > "$DATA/container.log" 2>&1 || true
+  if [ "$status" -ne 0 ]; then
+    echo "Smoke container diagnostics (test data only):"
+    tail -n 80 "$DATA/container.log" || true
+    docker exec "$NAME" sh -c 'for f in /app/storage/logs/*.log; do [ -f "$f" ] && tail -n 100 "$f"; done' || true
+  fi
+  docker rm -f "$NAME" >/dev/null 2>&1 || true
+}
 trap cleanup EXIT
 
 docker run -d --name "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="http://127.0.0.1:$PORT" -e SITE_NAME=Smoke \
@@ -32,7 +41,8 @@ BASE="http://127.0.0.1:$PORT" PAYWARR_FRESH=1 node "$(dirname "$0")/smoke-test.c
 
 test "$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' sh tinker --execute='
 $readerRole = \App\Models\Role::create(["name" => "Subscription reader", "permissions" => ["admin.services.viewAny"]]);
-foreach (["reader" => $readerRole->id, "customer" => null] as $account => $roleId) {
+$overviewRole = \App\Models\Role::create(["name" => "Overview reader", "permissions" => ["admin.widgets.overview", "admin.services.viewAny"]]);
+foreach (["reader" => $readerRole->id, "overview" => $overviewRole->id, "customer" => null] as $account => $roleId) {
     \App\Models\User::create([
         "first_name" => ucfirst($account), "last_name" => "Smoke",
         "email" => $account . "@example.com", "password" => \Illuminate\Support\Facades\Hash::make("Smoke-pass-12345"),
@@ -76,6 +86,12 @@ for _ in 1 2 3 4 5; do
   sleep 2
 done
 [ "$moved" = yes ] || { echo "The theme's settings did not move to the Paywarr theme."; exit 1; }
+
+# An already configured Paywarr theme keeps its own values on a repeated migration.
+artisan tinker --execute='foreach (["theme" => "default", "paywarr_missing_theme" => "wafflehub", "theme_wafflehub_hero_title" => "Old headline must not replace new"] as $k => $v) { \App\Models\Setting::updateOrCreate(["key" => $k, "settingable_type" => null], ["value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+artisan paywarr:theme-check
+state="$(artisan tinker --execute='echo \App\Models\Setting::whereNull("settingable_type")->where("key", "theme_paywarr_hero_title")->value("value");')"
+[ "$state" = "Moved headline" ] || { echo "Repeated theme migration replaced the configured value."; exit 1; }
 
 # Old default colours (violet and pink) stored by an earlier Save are removed; a colour someone chose stays.
 artisan tinker --execute='foreach (["theme_paywarr_night-primary" => "hsl(266, 85%, 72%)", "theme_paywarr_night-secondary" => "hsl(325,80%,70%)", "theme_paywarr_night-muted" => "hsl(10, 20%, 50%)"] as $k => $v) { \App\Models\Setting::updateOrCreate(["key" => $k, "settingable_type" => null], ["value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null

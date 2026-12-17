@@ -15,6 +15,7 @@ require __DIR__ . '/../../extensions/Others/PaywarrStats/BusinessOverview.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PeopleStats.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/TitleKey.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PlaybackCheck.php';
+require __DIR__ . '/../../extensions/Others/PaywarrStats/PlaybackSessions.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/People.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/Wrapped.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/AccountCheck.php';
@@ -423,6 +424,7 @@ test('stats: when and where the customer watches, and streaks', function () {
     ok(str_contains(stats()->pageHtml($snapshot), '--ps-days:7'), 'shows seven dates by default');
     $month = stats()->pageHtml($snapshot, activityDays: 30);
     ok(str_contains($month, '--ps-days:30') && str_contains($month, 'View by date'), '30-day chart with a readable date table');
+    same(30, substr_count($month, 'name="ps-time"'), "each date selectable");
     same(0, stats()->insights([$play('2026-11-10 20:00:00', 5)], strtotime('2026-11-14 12:00:00'))['current_streak'], 'nothing since: no current streak');
     same(1, stats()->insights([$play('2026-11-13 20:00:00', 5)], strtotime('2026-11-14 12:00:00'))['current_streak'], 'yesterday still counts before today\'s first play');
 });
@@ -547,7 +549,11 @@ test('outage: a source that is down shows its last numbers and says from when, t
     $kept = array_values(array_filter(\Illuminate\Support\Facades\Cache::$ttl, fn ($ttl, $key) => str_starts_with($key, 'paywarr-stats:last:'), ARRAY_FILTER_USE_BOTH));
     same([30 * 86400, 30 * 86400], $kept, 'each source\'s answer kept 30 days');
 
-    $down = siloStats(['tracearr_url' => 'http://127.0.0.1:1'])->statsFor($accounts);
+    $moved = siloStats(['tracearr_url' => 'http://127.0.0.1:1'])->statsFor($accounts);
+    same(null, $moved['missing'][0]['at'], 'a new endpoint cannot inherit old viewing data');
+    stub('/_test/set', ['key' => 'temporarily-offline']);
+    $down = siloStats()->statsFor($accounts);
+    stub('/_test/set', ['key' => 'trr_pub_test']);
     same('ok', $down['state'], 'still a page');
     same(['Tracearr'], array_column($down['missing'], 'source'), 'Tracearr is the one missing');
     ok(abs($down['missing'][0]['at'] - time()) < 60, 'with when its numbers are from');
@@ -587,7 +593,8 @@ test('outage: numbers with a source missing are kept 1 minute, so the page recov
     $forUser = fn (PaywarrStats $stats) => (new ReflectionMethod(PaywarrStats::class, 'statsForUser'))->invoke($stats, (object) ['id' => 1]);
     $forUser(stats());
     \Illuminate\Support\Facades\Cache::forget('paywarr-stats:v4:1');
-    $down = $forUser(stats(['tracearr_url' => 'http://127.0.0.1:1']));
+    stub('/_test/set', ['key' => 'temporarily-offline']);
+    $down = $forUser(stats());
     same(['ok', ['Tracearr'], 60], [$down['state'], array_column($down['missing'], 'source'), \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:v4:1']], 'kept 1 minute');
 });
 
@@ -823,6 +830,11 @@ test('stats: real numbers are kept 10 minutes, "nothing yet" only 1, so a first 
     stub('/_test/clear-requests');
     $forUser(1);
     same([], state()['requests'], 'a kept answer asks Tracearr nothing');
+    $history = fn () => (new ReflectionMethod(PaywarrStats::class, 'historyForUser'))->invoke(stats(), (object) ['id' => 1]);
+    ok(count($history()['plays']) > 0, 'history warmed');
+    \App\Models\Service::$rows = [];
+    same('no_access', $forUser(1)['state'], 'revoked grant invalidates stats and poster lookup');
+    same([], $history()['plays'], 'revoked grant invalidates history');
 });
 
 test('stats: genres without plays are left out', function () {
@@ -957,6 +969,117 @@ test('overview: who streams right now, as the customers behind the users', funct
     ok(!in_array('http://evil.example.com/x', $overview['posters'], true), 'never an outside address');
 });
 
+
+test('Silo live: mapped native server and another Tracearr server with the same account', function () {
+    overviewFixture();
+    foreach ([0 => 'North', 1 => 'South'] as $i => $name) {
+        \App\Models\Service::$rows[$i]->properties = new \App\Models\PropertyList(['wizarr_users:1' => '7:mette:silo', 'wizarr_server:1' => $name]);
+    }
+    $servers = state()['servers'];
+    $streams = [];
+    foreach (['North', 'South'] as $name) {
+        $row = ['server_type' => 'silo', 'server_name' => $name, 'server_id' => strtolower($name)];
+        $servers[] = $row + ['status' => 'up'];
+        $streams[] = $row + ['username' => 'mette', 'media_title' => "Tracearr $name"];
+    }
+    stub('/_test/set', ['servers' => $servers, 'streams' => $streams]);
+    $ext = overviewStats(['silo_live_server' => 'North']);
+    $mine = fn ($name) => array_column($ext->playbackFor([['type' => 'silo', 'username' => 'mette', 'id' => '7', 'server' => $name]])['streams'], 'title');
+    same(['Tracearr South'], $mine('South'), 'never match native by ID across servers');
+    same(['Glass Harbor'], $mine('North'), 'suppress only the native duplicate');
+    same([], $mine(''), 'no attribution without server identity');
+    $overview = $ext->overview();
+    $live = array_column($overview['streams'], null, 'title');
+    same('mette@example.com', $live['Glass Harbor']['customer']['email'], 'mapped native owner');
+    same('ole@example.com', $live['Tracearr South']['customer']['email'], 'other server owner');
+    same(3, count($overview['streams']), 'two native and one Tracearr');
+    same('North', $live['Glass Harbor']['server'], 'native server label');
+});
+
+test('Silo live: a customer on page two sees only their own session', function () {
+    overviewFixture();
+    $silo = state()['silo'];
+    [$own, $other] = $silo['sessions'];
+    $silo['sessions'] = [];
+    foreach (range(1, 200) as $id) {
+        $silo['sessions'][] = ['session_id' => "other-$id"] + $other;
+    }
+    $silo['sessions'][] = $own;
+    $silo['sessions'][] = $own;
+    $silo['sessions'][] = ['session_id' => 'unknown', 'user_id' => ''] + $own;
+    stub('/_test/set', ['silo' => $silo]);
+    $ext = overviewStats();
+    $playback = $ext->playbackFor([['type' => 'silo', 'username' => 'mette', 'id' => '7', 'server' => 'Silo']]);
+    same(['Glass Harbor'], array_column($playback['streams'], 'title'), 'one owned session across pages');
+});
+
+test('Silo live: use the API v2 media item for the poster', function () {
+    overviewFixture();
+    $silo = state()['silo'];
+    unset($silo['sessions'][0]['content_id']);
+    $silo['sessions'][0]['media_item_id'] = '123';
+    stub('/_test/set', ['silo' => $silo]);
+    $overview = overviewStats()->overview();
+    $rows = array_column($overview['streams'], null, 'title');
+    same('silo:123', $overview['posters'][$rows['Glass Harbor']['poster'] - 1] ?? null, 'native poster');
+});
+
+test('Silo live: invalid page or cyclic cursor reports provider failure', function () {
+    foreach ([[], ['items' => [], 'page' => ['has_more' => true, 'next_cursor' => '1']]] as $response) {
+        overviewFixture();
+        $silo = state()['silo'];
+        $silo['session_response'] = $response;
+        stub('/_test/set', ['silo' => $silo]);
+        $result = overviewStats()->playbackFor([['type' => 'silo', 'id' => '7']]);
+        same(['Silo'], $result['missing'], 'partial outage alongside Tracearr');
+        ok(!str_contains(overviewStats()->playbackHtml($result), 'Nothing is playing'), 'missing provider cannot confirm idle playback');
+    }
+});
+
+test('Silo live: native sessions take precedence even when Tracearr monitors Silo', function () {
+    overviewFixture();
+    $servers = state()['servers'];
+    $servers[] = ['server_id' => 'silo-trace', 'server_name' => 'Silo', 'server_type' => 'silo', 'status' => 'up'];
+    $streams = state()['streams'];
+    $streams[] = ['server_type' => 'silo', 'server_name' => 'Silo', 'username' => 'mette', 'media_title' => 'Duplicate Tracearr session', 'state' => 'playing'];
+    stub('/_test/set', ['servers' => $servers, 'streams' => $streams]);
+    $ext = overviewStats();
+    ok($ext->tracearrHasSilo(), 'Tracearr monitors Silo');
+    $overview = $ext->overview();
+    $titles = array_column($overview['streams'], 'title');
+    ok(in_array('Glass Harbor', $titles, true) && in_array('Arrival Point', $titles, true), 'native Silo sessions in admin overview');
+    ok(!in_array('Duplicate Tracearr session', $titles, true), 'no duplicated Tracearr Silo stream');
+    ok(in_array('The Show', $titles, true), 'Jellyfin still via Tracearr');
+    $playback = $ext->playbackFor([['type' => 'silo', 'username' => 'mette', 'id' => '7', 'server' => 'Silo']]);
+    same(['Glass Harbor'], array_column($playback['streams'], 'title'), 'customer sees own native session by Silo account ID');
+    ok(in_array('silo:/api/v2/admin/sessions', array_column(state()['requests'], 'path'), true), 'native session endpoint queried');
+});
+
+test('Silo live: Tracearr-only installations keep their Silo sessions and other servers', function () {
+    overviewFixture();
+    $servers = state()['servers'];
+    $servers[] = ['server_id' => 'silo-trace', 'server_name' => 'Silo', 'server_type' => 'silo', 'status' => 'up'];
+    $streams = state()['streams'];
+    $streams[] = ['server_type' => 'silo', 'server_name' => 'Silo', 'username' => 'mette', 'media_title' => 'Silo via Tracearr', 'state' => 'playing'];
+    stub('/_test/set', ['servers' => $servers, 'streams' => $streams]);
+    $ext = stats(['silo_url' => '', 'silo_api_key' => '']);
+    ok($ext->tracearrHasSilo(), 'Tracearr supports Silo');
+    $titles = array_column($ext->overview()['streams'], 'title');
+    ok(in_array('Silo via Tracearr', $titles, true), 'Silo through Tracearr remains available');
+    ok(in_array('The Show', $titles, true), 'other Tracearr servers remain available');
+    $playback = $ext->playbackFor([['type' => 'silo', 'username' => 'mette', 'id' => '7', 'server' => 'Silo']]);
+    same(['Silo via Tracearr'], array_column($playback['streams'], 'title'), 'customer playback works without native Silo credentials');
+    ok(!in_array('silo:/api/v2/admin/sessions', array_column(state()['requests'], 'path'), true), 'no native request without configuration');
+});
+
+test('Silo live: native-only installations need no Tracearr connection', function () {
+    overviewFixture();
+    $ext = siloStats(['tracearr_url' => '', 'tracearr_api_key' => '', 'tautulli_url' => '', 'tautulli_api_key' => '']);
+    $titles = array_column($ext->overview()['streams'], 'title');
+    sort($titles);
+    same(['Arrival Point', 'Glass Harbor'], $titles, 'native live sessions independently');
+});
+
 test('overview: playback diagnostics use reported decisions, codecs and buffering signals', function () {
     overviewFixture();
     $streams = state()['streams'];
@@ -1003,6 +1126,28 @@ test('playback check: only the customer\'s own streams, never a namesake on anot
     same([], $ext->playbackFor([['type' => 'jellyfin', 'username' => 'ole', 'id' => '1', 'server' => 'Another Jellyfin']])['streams'], 'the same name on another server is someone else');
     same([], $ext->playbackFor([['type' => 'emby', 'username' => 'ole', 'id' => '1', 'server' => '']])['streams'], 'another kind of server');
     same('no_access', $ext->playbackFor([])['state'], 'no user yet');
+});
+
+
+test('playback check: unidentified stream server or type does not prove account ownership', function () {
+    $accounts = [['type' => 'jellyfin', 'username' => 'anna', 'id' => '7', 'server' => 'Home Jellyfin']];
+    $match = fn (array $stream) => \Paymenter\Extensions\Others\PaywarrStats\PlaybackCheck::mine($stream, $accounts);
+    same(true, $match(['type' => 'jellyfin', 'username' => 'anna', 'server' => 'Home Jellyfin']), 'matching server and type');
+    same(false, $match(['type' => 'jellyfin', 'username' => 'anna', 'server' => '']), 'unknown server cannot prove ownership');
+    same(false, $match(['type' => '', 'username' => 'anna', 'server' => 'Home Jellyfin']), 'unknown type cannot prove ownership');
+});
+test('stats: global history honours a small maximum and does not fetch another page', function () {
+    $plays = [];
+    for ($i = 0; $i < 120; $i++) {
+        $plays[] = ['media_title' => "Film $i", 'started_at' => '2026-10-10T20:00:00Z'];
+    }
+    stub('/_test/set', ['all_history' => $plays]);
+    stub('/_test/clear-requests');
+    $client = new TracearrClient($GLOBALS['STUB'], 'trr_pub_test');
+    same(['Film 0', 'Film 1', 'Film 2'], array_column($client->history(strtotime('2026-10-01 UTC'), 3), 'media_title'), 'hard result cap');
+    $calls = array_values(array_filter(state()['requests'], fn ($r) => $r['path'] === '/history'));
+    same(1, count($calls), 'one request');
+    same(3, (int) $calls[0]['query']['pageSize'], 'request only remaining rows');
 });
 
 test('playback check: why it is converted, in plain words, and what to do', function () {
@@ -1054,6 +1199,26 @@ test('overview: most watched titles, both sources together, with who watched the
     $history = array_values(array_filter(state()['requests'], fn ($r) => $r['path'] === '/history'));
     ok(isset($history[0]['query']['since']) && abs(strtotime($history[0]['query']['since']) - (time() - 30 * 86400)) < 120, 'Tracearr\'s history since 30 days ago');
     same([], array_values(array_filter(state()['requests'], fn ($r) => in_array($r['path'], ['/top-media', 'v1:/activity'], true) || str_ends_with($r['path'], '/stats'))), 'one history instead of top lists, activity and a call per user');
+});
+
+test('overview: dense daily play counts retain exact accessible dates and per-server counts', function () {
+    overviewFixture();
+    $ext = overviewStats();
+    $overview = $ext->overview();
+    $dates = array_keys($overview['days']);
+    $overview['days'][$dates[27]] = ['Silo' => 13, 'Wafflehub Jellyfin' => 2];
+    $overview['days'][$dates[28]] = ['Silo' => 76];
+    $overview['days'][$dates[29]] = ['Silo' => 123];
+    $html = $ext->adminHtml($overview);
+    ok(preg_match('~<details class="ps-day-details">.*?</details>~s', $html, $m) === 1, 'touch and keyboard accessible daily breakdown');
+    same(30, substr_count($m[0], '<th scope="row">'), 'all days retained including zero days');
+    foreach ([[$dates[27], '15', '13 Silo', '2 Wafflehub Jellyfin'], [$dates[28], '76', '76 Silo'], [$dates[29], '123', '123 Silo']] as $row) {
+        $date = date('M j, Y', strtotime(array_shift($row)));
+        ok(preg_match('~<tr><th scope="row">' . preg_quote($date, '~') . '</th>.*?</tr>~s', $m[0], $daily) === 1, 'date row ' . $date);
+        foreach ($row as $value) {
+            ok(str_contains($daily[0], $value), 'exact daily count ' . $value);
+        }
+    }
 });
 
 test('overview: media servers, with users, customers, streams, plays and status', function () {
@@ -1147,13 +1312,45 @@ test('overview: one source down still shows the other, with the reason', functio
     same([], overviewStats(['silo_url' => '', 'tracearr_url' => ''])->overview()['streams'], 'nothing set up: an empty overview, no error');
 });
 
+test('Tracearr history: repeated page boundary is counted once per server', function () {
+    $client = new TracearrClient($GLOBALS['STUB'], 'trr_pub_test');
+    $rows = array_map(fn ($n) => ['server_id' => 'a', 'id' => "play-$n"], range(1, 100));
+    $rows[] = $rows[99];
+    $rows[] = ['server_id' => 'b', 'id' => 'play-100'];
+    stub('/_test/set', ['history' => ['u' => $rows]]);
+    same(101, count($client->userHistory('u')), 'keep the second server');
+    same([], $client->userHistory('u', 0), 'zero limit');
+});
+
+test('overview: repeated hourly buckets count once, separate hours and sessions survive', function () {
+    global $STUB;
+    overviewFixture();
+    $silo = state()['silo'];
+    $hour = gmdate('Y-m-d', time() - 86400);
+    $bucket = ['hour' => $hour . 'T10:00:00Z', 'direct' => 72, 'remux' => 1, 'transcode' => 2];
+    $silo['buckets'] = [$bucket, $bucket, ['hour' => $hour . 'T11:00:00Z', 'direct' => 1]];
+    $plays = [];
+    for ($i = 1; $i <= 76; $i++) {
+        $plays[] = siloPlay('7', 'same', 'Same', $hour . 'T11:00:00Z', ['session_id' => "session-$i"]);
+    }
+    $silo['history'] = ['7' => [...$plays, $plays[0]]];
+    stub('/_test/set', ['silo' => $silo]);
+    $client = new \Paymenter\Extensions\Others\PaywarrStats\SiloClient($STUB . '/silo', 'sa_full');
+    same(76, count($client->history('7')), 'same title and timestamp with distinct session IDs');
+    $overview = overviewStats()->overview();
+    same(76, array_column($overview['servers'], 'plays', 'name')['Silo'], '75 plus one, no repeated bucket');
+    same(30, substr_count(overviewStats()->adminHtml($overview), 'name="ps-plays"'), "each server day selectable");
+});
+
 test('overview: kept for a minute', function () {
     overviewFixture();
     overviewStats()->overview();
-    same(60, \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:admin:v2'], 'a minute');
+    $keys = array_filter(array_keys(\Illuminate\Support\Facades\Cache::$ttl), fn ($key) => str_starts_with($key, 'paywarr-stats:admin:v3:'));
+    same(60, \Illuminate\Support\Facades\Cache::$ttl[end($keys)] ?? null, 'a minute');
     stub('/_test/clear-requests');
     overviewStats()->overview();
     same([], state()['requests'], 'asked nothing the second time');
+    same([], overviewStats(['silo_url' => '', 'tracearr_url' => ''])->overview()['streams'], 'changed sources discard cached streams');
 });
 
 test('stats: boot adds "My stats" for subscribers and "Stats overview" for staff', function () {
@@ -1515,19 +1712,55 @@ test('overview: more plays in 30 days than it reads is said', function () {
     same(null, siloStats()->overview()['incomplete'], 'not when all were read');
 });
 
+test('admin directory: bound repeated Tracearr and Silo cursors', function () {
+    global $STUB;
+    stub('/_test/set', ['repeat_cursor' => true, 'silo' => ['repeat_cursor' => true]]);
+    $silo = new \Paymenter\Extensions\Others\PaywarrStats\SiloClient($STUB . '/silo', 'sa_full');
+    $trace = new TracearrClient($STUB, 'trr_pub_test');
+    foreach ([fn () => $silo->accounts(), fn () => $trace->users()] as $load) {
+        stub('/_test/clear-requests');
+        try {
+            $load();
+            throw new RuntimeException('missed cursor cycle');
+        } catch (TracearrException $e) {
+            same(2, count(state()['requests']), 'stop on the first repeated cursor');
+        }
+    }
+});
+
+test('admin people: cache hits skip provider reads and outages recover sooner', function () {
+    overviewFixture();
+    $stats = siloStats();
+    $data = $stats->people();
+    ok(count($data['plays']) > 0, 'populated report');
+    stub('/_test/clear-requests');
+    same($data, $stats->people(), 'same snapshot');
+    same([], state()['requests'], 'no provider reads');
+    $changed = siloStats(['tracearr_api_key' => 'changed'])->people();
+    ok(!empty($changed['errors']), 'credential change bypasses cached report');
+    same(60, \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:people:v1'], 'retry after a minute');
+});
+
 test('admin data: a source that is down keeps its plays from the last time it answered, and says from when', function () {
     overviewFixture();
     $all = siloStats()->gatherPeople(\App\Models\Service::$rows, time());
     $count = fn (array $data, string $type) => count(array_filter($data['plays'], fn ($p) => ($p['server_type'] === 'silo') === ($type === 'silo')));
     ok($count($all, 'tracearr') > 0, 'Tracearr\'s plays read');
-    $down = siloStats(['tracearr_url' => 'http://127.0.0.1:1'])->gatherPeople(\App\Models\Service::$rows, time());
+    stub('/_test/set', ['history_down' => true]);
+    $down = siloStats()->gatherPeople(\App\Models\Service::$rows, time());
     same([$count($all, 'tracearr'), $count($all, 'silo')], [$count($down, 'tracearr'), $count($down, 'silo')], 'Tracearr\'s last plays and Silo\'s new ones');
     ok(str_contains($down['errors'][0] ?? '', 'Its plays are from ' . date('M j, ')), 'from when: ' . json_encode($down['errors']));
-    $siloDown = siloStats(['silo_url' => 'http://127.0.0.1:1'])->gatherPeople(\App\Models\Service::$rows, time());
+    stub('/_test/set', ['silo' => ['history_down' => true]]);
+    $siloDown = siloStats()->gatherPeople(\App\Models\Service::$rows, time());
     same($count($all, 'silo'), $count($siloDown, 'silo'), 'Silo the same way');
     // Older than the period: left out.
-    $later = siloStats(['tracearr_url' => 'http://127.0.0.1:1'])->gatherPeople(\App\Models\Service::$rows, time() + 61 * 86400);
+    $later = siloStats()->gatherPeople(\App\Models\Service::$rows, time() + 61 * 86400);
     same(0, $count($later, 'tracearr'), 'plays older than 60 days are not shown again');
+    $changed = siloStats(['tracearr_api_key' => 'rotated'])->gatherPeople(\App\Models\Service::$rows, time());
+    same([], $changed['plays'], 'no stale snapshot after credential change while both sources are down');
+    \App\Models\Service::$rows[0]->user_id = 'new-owner';
+    $changed = siloStats()->gatherPeople(\App\Models\Service::$rows, time());
+    same([], $changed['plays'], 'no stale attribution after transfer');
 });
 
 /* ---------- year in review ---------- */
@@ -1630,6 +1863,17 @@ function paywarrSettings(?array $settings): void
     \Paymenter\Extensions\Servers\Wizarr\Wizarr::$settings = $settings;
     (new ReflectionProperty(PaywarrStats::class, 'paywarrTracearr'))->setValue(null, null);
 }
+
+test('Tracearr: never mix a local URL or token with shop credentials', function () {
+    paywarrSettings(['tracearr_url' => 'https://shop.example', 'tracearr_api_key' => 'shop-key']);
+    try {
+        same(null, (new PaywarrStats(['tracearr_url' => 'https://local.example']))->config('tracearr_api_key'), 'no shop key to local server');
+        same(null, (new PaywarrStats(['tracearr_api_key' => 'local-key']))->config('tracearr_url'), 'no local key to shop server');
+        same('shop-key', (new PaywarrStats([]))->config('tracearr_api_key'), 'both empty inherit');
+    } finally {
+        paywarrSettings(null);
+    }
+});
 
 test('Tautulli: used when Paywarr\'s "Watch data from" says Tautulli and Paywarr Stats has no Tracearr of its own', function () {
     global $STUB;
@@ -1756,6 +2000,102 @@ test('admin: the pages share one item in Paywarr\'s menu, as tabs; on their own 
         $code = (string) file_get_contents($dir . 'Pages/' . $page . '.php');
         ok(str_contains($code, "\$navigationGroup = 'Paywarr Stats'"), $page . ': Paywarr Stats without Paywarr\'s menu');
         ok(str_contains($code, '$this->overviewAction()') && !str_contains($code, 'function getNavigationItems'), $page . ': the Stats overview as a button, not in the menu');
+    }
+});
+
+
+test('overview: consecutive Silo fragments through Tracearr are one play, not a replay', function () {
+    overviewFixture();
+    $start = time() - 7200;
+    $row = fn ($id, $offset, $progress, $extra = []) => $extra + [
+        'id' => $id, 'server_id' => 'silo-1', 'server_name' => 'Silo', 'server_type' => 'silo',
+        'user' => ['server_user_id' => '7', 'username' => 'mette'], 'media_type' => 'movie',
+        'rating_key' => 'movie-1', 'media_title' => 'Fragmented Film', 'device' => 'Living room TV',
+        'player' => 'Silo', 'platform' => 'tvOS', 'profile' => null,
+        'started_at' => gmdate('c', $start + $offset), 'stopped_at' => gmdate('c', $start + $offset + 150),
+        'duration_ms' => 150000, 'progress_ms' => $progress, 'total_duration_ms' => 7200000,
+        'watched' => false,
+    ];
+    $rows = [
+        $row('replay', 600, 150000),
+        $row('fragment-3', 310, 450000),
+        $row('fragment-2', 155, 300000),
+        $row('fragment-1', 0, 150000),
+    ];
+    stub('/_test/set', ['all_history' => $rows]);
+    $overview = stats()->overview();
+    $title = array_values(array_filter($overview['titles'], fn ($title) => $title['title'] === 'Fragmented Film'))[0];
+    same(2, $title['plays'], 'one continuous play and one restart');
+    same(600000, $title['watch_ms'], 'all actual watching time remains');
+});
+
+test('session normalization: different profiles, devices, titles and overlapping sessions stay separate', function () {
+    $base = [
+        'server_id' => 'silo-1', 'server_type' => 'silo', 'user' => ['server_user_id' => '7'],
+        'rating_key' => 'movie-1', 'media_type' => 'movie', 'device' => 'TV',
+        'started_at' => '2026-12-16T12:00:00Z', 'stopped_at' => '2026-12-16T12:02:30Z',
+        'duration_ms' => 150000, 'progress_ms' => 150000, 'total_duration_ms' => 7200000,
+    ];
+    $first = ['id' => 'a'] + $base;
+    $second = ['id' => 'b', 'started_at' => '2026-12-16T12:02:35Z', 'stopped_at' => '2026-12-16T12:05:05Z', 'progress_ms' => 300000] + $base;
+    $normalize = fn ($rows) => \Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::tracearr($rows);
+    same(1, count($normalize([$second, $first])), 'continuation');
+    foreach ([
+        ['profile' => 'Kids'], ['device' => 'Phone'], ['rating_key' => 'movie-2'],
+        ['user' => ['server_user_id' => '8']], ['server_id' => 'silo-2'],
+        ['started_at' => '2026-12-16T12:02:00Z'], ['progress_ms' => 150000],
+        ['started_at' => '2026-12-16T12:04:00Z', 'stopped_at' => '2026-12-16T12:06:30Z'],
+    ] as $change) {
+        same(2, count($normalize([$change + $second, $first])), 'keep independent plays: ' . json_encode($change));
+    }
+});
+
+
+test('overview: measured zero-second expired Silo sessions at EOF are not plays or watch time', function () {
+    overviewFixture();
+    $start = time() - 7200;
+    $row = fn ($id, $offset, $duration = 100000, $progress = 6507000) => [
+        'id' => $id, 'server_id' => 'silo-1', 'server_name' => 'Silo', 'server_type' => 'silo',
+        'user' => ['server_user_id' => 'trace-user-7', 'username' => 'display-name'],
+        'media_type' => 'movie', 'media_title' => 'Expired Film', 'rating_key' => 'movie-1',
+        'device' => 'Android', 'platform' => 'Android', 'player' => 'Samsung', 'state' => 'stopped',
+        'started_at' => gmdate('c', $start + $offset + 1), 'stopped_at' => gmdate('c', $start + $offset + intdiv($duration, 1000)),
+        'duration_ms' => $duration, 'progress_ms' => (string) $progress, 'total_duration_ms' => '6507000',
+        'watched' => $progress === 6507000, 'segment_count' => 1,
+    ];
+    $native = fn ($id, $offset, $extra = []) => siloPlay('7', 'movie-1', 'Expired Film', gmdate('c', $start + $offset + 100), $extra + [
+        'session_id' => $id, 'started_at' => gmdate('c', $start + $offset),
+        'duration_seconds' => 6507, 'start_position_seconds' => 6507, 'played_seconds' => 0,
+        'completed' => true, 'measured' => true, 'end_reason' => 'expired', 'device_platform' => 'android',
+    ]);
+    $traceRows = [$row('unmatched', 900), $row('real-short', 600), $row('ghost-2', 200), $row('ghost-1', 0)];
+    $nativeRows = [
+        $native('real', 600, ['played_seconds' => 99, 'start_position_seconds' => 6408]),
+        $native('ghost-b', 200), $native('ghost-a', 0),
+    ];
+    stub('/_test/set', [
+        'all_history' => $traceRows,
+        'servers' => [['server_id' => 'silo-1', 'server_name' => 'Silo', 'server_type' => 'silo']],
+        'identities' => [['id' => 'trace-identity', 'accounts' => [['server_id' => 'silo-1', 'server_type' => 'silo', 'server_user_id' => 'trace-user-7', 'external_user_id' => '7', 'username' => 'native-name']]]],
+        'silo' => ['history' => ['7' => $nativeRows]],
+    ]);
+    $overview = overviewStats()->overview();
+    $title = array_values(array_filter($overview['titles'], fn ($title) => $title['title'] === 'Expired Film'))[0];
+    same(2, $title['plays'], 'only the two positively verified zero-play sessions are excluded');
+    same(200000, $title['watch_ms'], 'verified zero-play wall time excluded, unmatched and genuine records retained');
+});
+
+test('native Silo EOF expiration needs positive measured zero-play evidence', function () {
+    $base = ['measured' => true, 'played_seconds' => 0, 'end_reason' => 'expired',
+        'completed' => true, 'start_position_seconds' => 6507, 'duration_seconds' => 6507];
+    $invalid = fn ($row) => \Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($row);
+    ok($invalid($base), 'observed ghost session');
+    foreach ([
+        ['measured' => false], ['played_seconds' => 1], ['played_seconds' => null],
+        ['end_reason' => 'stopped'], ['completed' => false], ['start_position_seconds' => 6400],
+        ['duration_seconds' => 0],
+    ] as $change) {
+        ok(!$invalid($change + $base), 'preserve uncertain or genuine play: ' . json_encode($change));
     }
 });
 

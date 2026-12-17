@@ -7,7 +7,8 @@
 # added too, for an image of your own with more extensions or a theme.
 # .github/workflows/docker.yml builds and publishes the image on a release.
 ARG PAYMENTER_VERSION=v1.5.9
-FROM ghcr.io/paymenter/paymenter:${PAYMENTER_VERSION}
+ARG PAYMENTER_BASE=ghcr.io/paymenter/paymenter:${PAYMENTER_VERSION}
+FROM ${PAYMENTER_BASE}
 
 # Security fixes first: Alpine's packages, and the PHP packages in
 # docker/php-security-updates.txt within the versions Paymenter allows.
@@ -30,12 +31,12 @@ ARG PAYWARR_VERSION=dev
 ARG EXTRAS=none
 LABEL org.opencontainers.image.title="Paywarr" \
       org.opencontainers.image.description="Paymenter with Paywarr, Paywarr Stats, Paywarr Seasons, Paywarr Theme and Paywarr Admin Theme: subscriptions for Jellyfin, Emby, Plex and Silo" \
-      org.opencontainers.image.source="https://github.com/Lolles1911/paywarr" \
+      org.opencontainers.image.source="https://github.com/paywarr/Paywarr" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${PAYWARR_VERSION}"
 
 COPY --chown=nginx:nginx extensions/Servers/Paywarr /app/extensions/Servers/Wizarr
-COPY tools/paymenter-server-label.sh tools/paymenter-dashboard-hook.sh tools/paymenter-product-form.sh tools/paymenter-config-options.sh tools/paymenter-customer-theme.sh tools/paymenter-auth-security.sh tools/paymenter-open-plans.sh /tmp/
+COPY tools/paymenter-server-label.sh tools/paymenter-dashboard-hook.sh tools/paymenter-product-form.sh tools/paymenter-config-options.sh tools/paymenter-customer-theme.sh tools/paymenter-auth-security.sh tools/paymenter-open-plans.sh tools/paymenter-gateway-options.sh tools/paymenter-monero-form.php /tmp/
 RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr/Wizarr.php \
  && sh /tmp/paymenter-server-label.sh /app \
  && sh /tmp/paymenter-dashboard-hook.sh /app \
@@ -44,10 +45,15 @@ RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr
  && sh /tmp/paymenter-customer-theme.sh /app \
  && sh /tmp/paymenter-auth-security.sh /app \
  && sh /tmp/paymenter-open-plans.sh /app \
- && rm /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh
+ && sh /tmp/paymenter-gateway-options.sh /app \
+ && php /tmp/paymenter-monero-form.php /app \
+ && rm /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh /tmp/paymenter-gateway-options.sh /tmp/paymenter-monero-form.php
 # Paywarr Stats, Paywarr Seasons (install it under Extensions) and the Paywarr theme (choose it under Settings → Theme).
 COPY --chown=nginx:nginx extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
 COPY --chown=nginx:nginx extensions/Others/PaywarrSeasons /app/extensions/Others/PaywarrSeasons
+COPY --chown=nginx:nginx extensions/Gateways/PaywarrCrypto /app/extensions/Gateways/PaywarrCrypto
+COPY --chown=nginx:nginx extensions/Gateways/PaywarrBTCPay /app/extensions/Gateways/PaywarrBTCPay
+COPY --chown=nginx:nginx extensions/Gateways/PaywarrMoneroPay /app/extensions/Gateways/PaywarrMoneroPay
 COPY --chown=nginx:nginx themes/paywarr /app/themes/paywarr
 COPY --chown=nginx:nginx public/paywarr /app/public/paywarr
 # Paywarr Admin Theme: its files, and the dashboard and list tabs where Paymenter's own files are unchanged.

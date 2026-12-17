@@ -5,7 +5,7 @@
 #   sh tools/paywarr-admin-theme.sh /app
 #
 # A Paymenter file is only replaced when it is exactly Paymenter's own
-# (admin-theme/originals.sha256) or a version of the theme's (it says
+# (admin-theme/originals.sha256; comma-separated reviewed hashes) or a version of the theme's (it says
 # "Paywarr Admin Theme"). Anything else (another
 # Paymenter version, a local change) is left as it is, with a line saying so;
 # the admin then works with Paymenter's own page there. The stylesheet and
@@ -25,7 +25,11 @@ while read -r original path; do
     now="$(sha256sum "$target" | cut -d' ' -f1)"
     if [ "$now" = "$(sha256sum "$theme" | cut -d' ' -f1)" ]; then continue; fi
     # An earlier version of the theme's file is replaced too.
-    if [ "$now" != "$original" ] && ! grep -q "Paywarr Admin Theme" "$target"; then
+    case ",$original," in
+      *",$now,"*) original_matches=true ;;
+      *) original_matches=false ;;
+    esac
+    if [ "$original_matches" != true ] && ! grep -q "Paywarr Admin Theme" "$target"; then
       echo "Paywarr Admin Theme: $path is not Paymenter's own; kept as it is."
       continue
     fi

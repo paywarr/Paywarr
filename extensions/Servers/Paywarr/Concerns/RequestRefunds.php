@@ -42,7 +42,10 @@ trait RequestRefunds
             return;
         }
         $origin = strtotime((string) ($receipt['createdAt'] ?? '')) ?: null;
-        $created = $origin ?? time();
+        if ($origin === null) {
+            throw new \UnexpectedValueException('Missing Seerr creation time.');
+        }
+        $created = $origin;
         $record = ['id' => $id, 'owner' => (int) $service->user_id, 'type' => $type, 'tmdb' => $tmdb, 'seasons' => $seasonIds,
             'created' => $created, 'origin' => $origin, 'due' => $created + $days * 86400, 'wait_days' => $days, 'returned' => null];
         $this->setProperty($service, $key, 'Request refund', json_encode($record, JSON_THROW_ON_ERROR));
@@ -82,7 +85,7 @@ trait RequestRefunds
                 continue;
             }
             if ($receipt['created'] + $window <= $now) {
-                $updates[$key] = $receipt + ['closed' => true];
+                $updates[$key] = ['closed' => true] + $receipt;
                 continue;
             }
             if ($receipt['due'] > $now) {
@@ -90,14 +93,25 @@ trait RequestRefunds
             }
             $remote = $seerr->ownRequest($user, $receipt['id']);
             $origin = strtotime((string) ($remote['createdAt'] ?? '')) ?: null;
-            if (!in_array((int) ($remote['status'] ?? 0), [1, 2, 4, 5], true) || !empty($remote['ignoreQuota'])
-                || ($receipt['origin'] !== null && $origin !== $receipt['origin'])
-                || (int) ($remote['media']['tmdbId'] ?? 0) !== $receipt['tmdb']
-                || ($remote['type'] ?? $remote['media']['mediaType'] ?? null) !== $receipt['type']) {
-                $updates[$key] = $receipt + ['closed' => true];
+            // A missing row or a changed identity cannot consume this receipt.
+            // Incomplete 200 responses are retryable, never proof of a charge.
+            if ($remote === null || ($remote['status'] ?? null) === 3 || ($remote['ignoreQuota'] ?? null) === true
+                || !empty($remote['is4k']) || $receipt['origin'] === null
+                || ($origin !== null && $origin !== $receipt['origin'])
+                || (isset($remote['media']['tmdbId']) && (int) $remote['media']['tmdbId'] !== $receipt['tmdb'])
+                || ($remote['type'] ?? $remote['media']['mediaType'] ?? $receipt['type']) !== $receipt['type']) {
+                $updates[$key] = ['closed' => true] + $receipt;
                 continue;
             }
+            if ($origin === null || !isset($remote['media']['tmdbId']) || (!isset($remote['type']) && !isset($remote['media']['mediaType']))
+                || !in_array($remote['status'] ?? null, [1, 2, 4, 5], true) || ($remote['ignoreQuota'] ?? null) !== false
+                || ($receipt['type'] === 'tv' && !is_array($remote['seasons'] ?? null))) {
+                throw new \UnexpectedValueException('Incomplete Seerr quota evidence.');
+            }
             $seasons = array_intersect($receipt['seasons'], array_map('intval', array_column($remote['seasons'] ?? [], 'seasonNumber')));
+            if ($receipt['type'] === 'tv' && !$seasons) {
+                continue;
+            }
             if ($receipt['returned'] === null) {
                 $available = (int) ($remote['media']['status'] ?? 0);
                 if ($available < 1 || $available > 5) {
@@ -139,9 +153,10 @@ trait RequestRefunds
         $receipts = array_column($ext->requestRefunds($service, ExtensionHelper::getServiceProperties($service), $instance, (int) $source['user']), null, 'id');
         foreach ($history as &$request) {
             $receipt = $receipts[$request['id']] ?? null;
-            if ($receipt !== null && $receipt['tmdb'] === $request['tmdb'] && $receipt['type'] === $request['type']) {
+            if ($receipt !== null && $receipt['origin'] !== null && strtotime((string) $request['date']) === $receipt['origin']
+                && $receipt['tmdb'] === $request['tmdb'] && $receipt['type'] === $request['type']) {
                 $request['returned'] = $receipt['returned'];
-                $request['refund_due'] = empty($receipt['closed']) ? $receipt['due'] : null;
+                $request['refund_due'] = empty($receipt['closed']) && $request['status'] !== 'declined' && $receipt['returned'] === null ? $receipt['due'] : null;
             }
         }
 

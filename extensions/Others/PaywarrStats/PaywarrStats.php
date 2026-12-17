@@ -63,7 +63,7 @@ class PaywarrStats extends Extension
                 'type' => 'text',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:3000',
-                'description' => 'For Plex, Jellyfin and Emby. How Paymenter reaches Tracearr. Never shown to customers. Leave empty to use Paywarr\'s (Tracearr, or Tautulli when Paywarr -> Settings -> Connections -> Watch data says so), or if you only use Silo.',
+                'description' => 'For Plex, Jellyfin and Emby. How Paymenter reaches Tracearr. Never shown to customers. Leave both Tracearr fields empty to use Paywarr\'s (Tracearr, or Tautulli when Paywarr -> Settings -> Connections -> Watch data says so), or if you only use Silo.',
             ],
             [
                 'name' => 'tracearr_api_key',
@@ -79,7 +79,7 @@ class PaywarrStats extends Extension
                 'type' => 'text',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:8090',
-                'description' => 'For customers on Silo (a Silo server in Paywarr). Silo records plays itself, so no Tracearr is needed for them. Leave empty to use Paywarr\'s Silo server, or without Silo.',
+                'description' => 'For customers on Silo (a Silo server in Paywarr). Silo records plays itself, so no Tracearr is needed for them. Leave both Tracearr fields empty to use Paywarr\'s Silo server, or without Silo.',
             ],
             [
                 'name' => 'silo_api_key',
@@ -88,6 +88,13 @@ class PaywarrStats extends Extension
                 'required' => false,
                 'encrypted' => true,
                 'description' => 'Silo -> Admin -> API Keys (starts with "sa_"). Full access gives posters and genres; a key with only admin:monitor:read gives the rest. Leave empty to use the key of Paywarr\'s Silo server.',
+            ],
+            [
+                'name' => 'silo_live_server',
+                'label' => 'Native Silo server name for live playback',
+                'type' => 'text',
+                'required' => false,
+                'description' => 'For multiple Silo servers, enter the unique server name shared by Paywarr and Tracearr for the native endpoint. Other servers use Tracearr. Leave blank for a single Silo server.',
             ],
             [
                 'name' => 'remind_inactive_days',
@@ -107,15 +114,31 @@ class PaywarrStats extends Extension
         ];
     }
 
+    private bool $loadedEmptySettings = false;
+
+    /** Paymenter otherwise reloads the extension and its settings on each empty lookup. */
+    private function localSetting($key)
+    {
+        if ($this->loadedEmptySettings && empty($this->config)) {
+            return null;
+        }
+        $value = parent::config($key);
+        $this->loadedEmptySettings = empty($this->config);
+
+        return $value;
+    }
+
     /** Tracearr's address and key: these settings, or else Paywarr's (on a Wizarr server). */
     public function config($key)
     {
-        $value = parent::config($key);
-        if (in_array($key, ['tracearr_url', 'tracearr_api_key'], true) && trim((string) $value) === '') {
+        $value = $this->localSetting($key);
+        if (in_array($key, ['tracearr_url', 'tracearr_api_key'], true)
+            && trim((string) $this->localSetting('tracearr_url')) === ''
+            && trim((string) $this->localSetting('tracearr_api_key')) === '') {
             return self::paywarrTracearr()[$key] ?? $value;
         }
         // Silo: its own address and key, else Paywarr's Silo server (both from the same place).
-        if (in_array($key, ['silo_url', 'silo_api_key'], true) && trim((string) parent::config('silo_url')) === '' && trim((string) parent::config('silo_api_key')) === '') {
+        if (in_array($key, ['silo_url', 'silo_api_key'], true) && trim((string) $this->localSetting('silo_url')) === '' && trim((string) $this->localSetting('silo_api_key')) === '') {
             return self::paywarrSilo()[$key] ?? $value;
         }
 
@@ -343,7 +366,8 @@ class PaywarrStats extends Extension
     /** The overview, kept for a minute: "now playing" should be close to now. */
     public function overview(): array
     {
-        $cached = Cache::get('paywarr-stats:admin:v2');
+        $key = 'paywarr-stats:admin:v3:' . $this->viewingScope([]);
+        $cached = Cache::get($key);
         if (is_array($cached)) {
             return $cached;
         }
@@ -351,9 +375,11 @@ class PaywarrStats extends Extension
             $this->watchConfigured() ? $this->client() : null,
             $this->siloDirect() ? $this->silo() : null,
             (string) (config('app.timezone') ?: 'UTC'),
+            $this->configured('silo') ? $this->silo() : null,
+            $this->configured('silo') ? trim((string) $this->config('silo_live_server')) : '',
         ))->gather($this->customerIndex());
         $overview['business'] = $this->business($overview);
-        Cache::put('paywarr-stats:admin:v2', $overview, self::ADMIN_CACHE_SECONDS);
+        Cache::put($key, $overview, self::ADMIN_CACHE_SECONDS);
 
         return $overview;
     }
@@ -545,6 +571,13 @@ class PaywarrStats extends Extension
                 // Tracearr (3.3+) names Silo users by username, Silo itself by ID: both find them.
                 if ($account['type'] === 'silo') {
                     $index['silo|' . strtolower($account['username'])] = $index[$key];
+                    if ($account['server'] !== '') {
+                        foreach (['id' => $account['id'], 'name' => strtolower($account['username'])] as $kind => $value) {
+                            if ($value !== '') {
+                                $index[PlaybackCheck::siloKey($account['server'], $kind, $value)] = $customer;
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -785,30 +818,37 @@ class PaywarrStats extends Extension
         return $list;
     }
 
+    /** Re-read local grants before serving any personal cache, including posters. */
+    private function currentMediaAccounts($user): array
+    {
+        return $this->mediaAccounts(array_map(fn ($service) => $this->propertiesOf($service), $this->servicesOf($user)));
+    }
+
+    /** Partition even last-known data when an endpoint or credential changes. */
+    private function viewingScope(array $accounts): string
+    {
+        $watch = $this->watchKind();
+        $provider = $watch === 'tautulli' ? self::paywarrTracearr() : [];
+
+        return hash('sha256', serialize([
+            $accounts, $watch, $provider['tautulli_url'] ?? null, $provider['tautulli_api_key'] ?? null,
+            $this->config('tracearr_url'), $this->config('tracearr_api_key'),
+            $this->config('silo_url'), $this->config('silo_api_key'), $this->config('silo_live_server'),
+        ]));
+    }
+
     private function statsForUser($user): array
     {
-        // The version: entries stored by an older version have another shape.
+        $accounts = $this->currentMediaAccounts($user);
+        $scope = $this->viewingScope($accounts);
         $key = 'paywarr-stats:v4:' . $user->id;
         $cached = Cache::get($key);
-        if (is_array($cached)) {
-            return $cached;
+        if (is_array($cached) && ($cached['scope'] ?? null) === $scope) {
+            return $cached['data'];
         }
-        $stats = (function () use ($user) {
-            $services = Service::where('user_id', $user->id)
-                ->whereIn('status', ['active', 'suspended'])
-                ->with(['properties', 'product.server'])
-                ->get();
-            $lists = [];
-            foreach ($services as $service) {
-                if ($service->product?->server?->extension === 'Wizarr') {
-                    $lists[] = $service->properties->pluck('value', 'key')->all();
-                }
-            }
-
-            return $this->statsFor($this->mediaAccounts($lists));
-        })();
+        $stats = $this->statsFor($accounts);
         // "Nothing yet" is asked again sooner, so a first play shows up soon; and a source that was down.
-        Cache::put($key, $stats, ($stats['state'] ?? '') === 'ok' && empty($stats['missing']) ? self::CACHE_SECONDS : self::EMPTY_CACHE_SECONDS);
+        Cache::put($key, ['scope' => $scope, 'data' => $stats], ($stats['state'] ?? '') === 'ok' && empty($stats['missing']) ? self::CACHE_SECONDS : self::EMPTY_CACHE_SECONDS);
 
         return $stats;
     }
@@ -994,7 +1034,7 @@ class PaywarrStats extends Extension
         $missing = [];
         $failure = null;
         $read = function (string $source, callable $fetch) use (&$parts, &$missing, &$failure, $accounts): void {
-            $key = 'paywarr-stats:last:' . strtolower($source) . ':' . sha1((string) json_encode($accounts));
+            $key = 'paywarr-stats:last:' . strtolower($source) . ':' . $this->viewingScope($accounts);
             try {
                 $part = $fetch();
             } catch (Throwable $e) {
@@ -1201,7 +1241,7 @@ class PaywarrStats extends Extension
             foreach ($stats['top_genres'] ?? [] as $genre) {
                 $part['genres'][(string) $genre['genre']] = ($part['genres'][(string) $genre['genre']] ?? 0) + (int) $genre['plays'];
             }
-            foreach ($this->client()->userHistory($id) as $play) {
+            foreach ($this->normalizeTracearr($this->client()->userHistory($id)) as $play) {
                 $part['plays'][] = $this->play($play);
             }
             foreach ($this->client()->watchedMedia($id, 'show') as $show) {
@@ -1252,7 +1292,7 @@ class PaywarrStats extends Extension
         $part['from_plays'] = true;
         $now = time();
         $seen = [];
-        foreach ($this->ownPlays($id, $this->client()->userHistory($id, 1000)) as $raw) {
+        foreach ($this->normalizeTracearr($this->ownPlays($id, $this->client()->userHistory($id, 1000))) as $raw) {
             $play = $this->play($raw);
             $part['plays'][] = $play;
             $started = strtotime($play['started_at']) ?: 0;
@@ -1312,6 +1352,9 @@ class PaywarrStats extends Extension
         $movies = [];   // content ID => plays
         $series = [];   // lower-case title => details
         foreach ($raw as $play) {
+            if (PlaybackSessions::expiredWithoutPlayback($play)) {
+                continue;
+            }
             $part['plays'][] = $this->siloPlay($play);
             $item = (string) ($play['media_item_id'] ?? '');
             $title = (string) ($play['series_title'] ?? '');
@@ -1736,14 +1779,16 @@ class PaywarrStats extends Extension
         if ($max === 1 && array_sum($daily) === 0) {
             return $html . '<p class="ps-note ps-muted">' . $e(self::t('No recorded watch time in this period.')) . '</p></section>';
         }
-        $html .= '<div class="ps-activity-chart" style="--ps-days:' . count($daily) . '" aria-hidden="true">';
+        $html .= '<div class="ps-activity-chart ps-picker" style="--ps-days:' . count($daily) . '" role="radiogroup" aria-label="' . $e(self::t('Viewing activity')) . '">';
         $table = '';
         foreach ($daily as $date => $milliseconds) {
             $dateLabel = date(self::t('M j, Y'), strtotime($date));
             $timeLabel = $this->duration($milliseconds);
             $height = $milliseconds > 0 ? max(2, (int) round(100 * $milliseconds / $max)) : 0;
-            $html .= '<div class="ps-activity-day" title="' . $e($dateLabel . ' · ' . $timeLabel)
-                . '"><span style="height:' . $height . '%"></span></div>';
+            $tip = $e($dateLabel . ' · ' . $timeLabel);
+            $html .= '<label class="ps-activity-day" title="' . $tip . '"><input type="radio" name="ps-time" aria-label="' . $tip . '"'
+                . ($date === array_key_last($daily) ? ' checked' : '') . '><span style="height:' . $height . '%"></span></label>'
+                . '<span class="ps-day-detail ps-small">' . $tip . '</span>';
             $table .= '<tr><th scope="row">' . $e($dateLabel) . '</th><td>' . $e($timeLabel) . '</td></tr>';
         }
         $dateStyle = self::t('M j');
@@ -2003,20 +2048,24 @@ class PaywarrStats extends Extension
                 $totals[$name] = ($totals[$name] ?? 0) + $n;
             }
         }
-        $html .= $section('when-you-watch', self::t('Plays per day')) . '<div class="ps-card"><div class="ps-days">';
+        $html .= $section('when-you-watch', self::t('Plays per day')) . '<div class="ps-card ps-daily-card"><div class="ps-days ps-picker" style="--ps-days:' . count($overview['days']) . '" role="radiogroup" aria-label="' . $e(self::t('Plays per day')) . '">';
+        $dailyRows = '';
         foreach ($overview['days'] as $day => $perServer) {
             $sum = array_sum($perServer);
             $tip = date(self::t('M j, Y'), strtotime($day)) . ': ' . $sum . ($perServer ? ' (' . implode(', ', array_map(fn ($name, $n) => $n . ' ' . ($name !== '' ? $name : '?'), array_keys($perServer), $perServer)) . ')' : '');
-            $html .= '<div class="ps-col" title="' . $e($tip) . '"><span class="ps-tiny ps-n">' . ($sum > 0 ? $sum : '&nbsp;') . '</span><span class="ps-colbar ps-stack">';
+            $breakdown = implode(', ', array_map(fn ($name, $n) => $n . ' ' . ($name !== '' ? $name : '?'), array_keys($perServer), $perServer));
+            $dailyRows .= '<tr><th scope="row">' . $e(date(self::t('M j, Y'), strtotime($day))) . '</th><td>' . $sum . '</td><td>' . $e($breakdown ?: '—') . '</td></tr>';
+            $html .= '<label class="ps-col" title="' . $e($tip) . '"><input type="radio" name="ps-plays" aria-label="' . $e($tip) . '"'
+                . ($day === array_key_last($overview['days']) ? ' checked' : '') . '><span class="ps-tiny ps-n">' . ($sum > 0 ? $sum : '&nbsp;') . '</span><span class="ps-colbar ps-stack">';
             foreach ($perServer as $name => $n) {
                 $html .= '<span style="height:' . round(100 * $n / $max, 2) . '%;background:' . $colour((string) $name) . '"></span>';
             }
-            $html .= '</span></div>';
+            $html .= '</span></label><span class="ps-day-detail ps-small">' . $e($tip) . '</span>';
         }
         // Three dates under the bars, so they never run into each other on a phone.
         $dates = array_keys($overview['days']);
         $html .= '</div><div class="ps-axis ps-tiny">';
-        foreach ([$dates[0], $dates[intdiv(count($dates), 2)], end($dates)] as $day) {
+        foreach ($dates ? array_unique([$dates[0], $dates[intdiv(count($dates), 2)], end($dates)]) : [] as $day) {
             $html .= '<span>' . $e(date(self::t('j/n'), strtotime($day))) . '</span>';
         }
         $html .= '</div>';
@@ -2027,6 +2076,11 @@ class PaywarrStats extends Extension
                 $html .= '<span><span class="ps-dot" style="background:' . $colour((string) $name) . '"></span>' . $e(($name !== '' ? $name : '?') . ': ' . $n) . '</span>';
             }
             $html .= '</div>';
+        }
+        if ($dailyRows !== '') {
+            $html .= '<details class="ps-day-details"><summary>' . $e(self::t('View by date')) . '</summary><table><thead><tr><th scope="col">'
+                . $e(self::t('Date')) . '</th><th scope="col">' . $e(self::t('Plays')) . '</th><th scope="col">' . $e(self::t('Servers'))
+                . '</th></tr></thead><tbody>' . $dailyRows . '</tbody></table></details>';
         }
         $html .= '</div>';
 
@@ -2080,8 +2134,12 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-stream{position:relative;padding-top:2.3rem}'
             . '#paywarr-stats .ps-server{position:absolute;top:.6rem;left:.8rem;right:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;font-weight:700;letter-spacing:.02em;color:hsl(var(--color-primary))}'
             . '#paywarr-stats .ps-server .ps-ico{width:1em;height:1em;margin-right:.3rem}'
-            . '#paywarr-stats .ps-days{display:flex;align-items:flex-end;gap:.25rem;height:9rem}'
+            . '#paywarr-stats .ps-days{--ps-height:9rem}'
             . '#paywarr-stats .ps-days .ps-col{min-width:0}#paywarr-stats .ps-days .ps-colbar{max-width:none}'
+            . '#paywarr-stats .ps-daily-card{container-type:inline-size;min-width:0}#paywarr-stats .ps-days .ps-n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+            . '@media(max-width:1000px){#paywarr-stats .ps-days .ps-n{display:none}}@container(max-width:960px){#paywarr-stats .ps-days .ps-n{display:none}}'
+            . '#paywarr-stats .ps-day-details{margin-top:1rem;border-top:1px solid hsl(var(--color-neutral));padding-top:.75rem}#paywarr-stats .ps-day-details summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:600}'
+            . '#paywarr-stats .ps-day-details table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.8rem}#paywarr-stats .ps-day-details :is(th,td){text-align:left;padding:.55rem .3rem;overflow-wrap:anywhere;border-bottom:1px solid hsl(var(--color-neutral))}#paywarr-stats .ps-day-details th:first-child{width:33%}#paywarr-stats .ps-day-details :is(th,td):nth-child(2){width:18%;text-align:right}'
             . '#paywarr-stats .ps-axis{display:flex;justify-content:space-between;margin-top:.5rem}'
             . '#paywarr-stats .ps-rank{position:absolute;top:.4rem;left:.4rem;min-width:1.6rem;height:1.6rem;padding:0 .35rem;display:flex;align-items:center;justify-content:center;border-radius:9999px;font-weight:800;font-size:.8rem;background:hsl(var(--color-primary));color:hsl(var(--color-background))}'
             . '#paywarr-stats .ps-table{padding:.4rem 1.3rem}'
@@ -2097,7 +2155,7 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-stack{display:flex;flex-direction:column-reverse;justify-content:flex-start;overflow:hidden}'
             . '#paywarr-stats .ps-stack>span{display:block;width:100%;flex:none}'
             . '#paywarr-stats .ps-stack>span{border-radius:0}#paywarr-stats .ps-n{font-weight:700;opacity:.75;line-height:1}'
-            . '#paywarr-stats .ps-legend{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;margin-top:.8rem}'
+            . '#paywarr-stats .ps-legend{overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;margin-top:.8rem}'
             . '#paywarr-stats .ps-sub{margin:1.2rem 0 .2rem;font-size:.95rem;font-weight:700}';
     }
 
@@ -2118,11 +2176,16 @@ class PaywarrStats extends Extension
 
     private function css(): string
     {
-        return '#paywarr-stats{max-width:68rem;margin-left:auto;margin-right:auto;padding:0 1rem 3rem;color:hsl(var(--color-base))}'
+        return file_get_contents(__DIR__ . '/resources/day-picker.css')
+            . '#paywarr-stats{max-width:68rem;margin-left:auto;margin-right:auto;padding:0 1rem 3rem;color:hsl(var(--color-base))}'
             . '#paywarr-stats *{box-sizing:border-box}'
             . '#paywarr-stats h1{font-size:1.9rem;font-weight:800;margin:0}'
             . '#paywarr-stats h2{font-size:1rem;font-weight:700;margin:0 0 .9rem}'
             . '#paywarr-stats .ps-h{margin:2.25rem 0 1rem;font-size:1.15rem}'
+            . '#paywarr-stats.ps-personal .ps-head{padding:clamp(1rem,3vw,2rem);border-radius:1.35rem;border:1px solid hsl(var(--color-primary)/.32);background:linear-gradient(120deg,hsl(var(--color-primary)/.16),transparent);overflow-wrap:anywhere}'
+            . '#paywarr-stats.ps-personal .ps-note{border-inline-start:4px solid hsl(var(--color-primary));line-height:1.6}'
+            . '#paywarr-stats.ps-personal :focus-visible{outline:2px solid currentColor;outline-offset:3px}'
+            . '#paywarr-stats.ps-personal .ps-check{display:inline-flex;min-height:44px;align-items:center}'
             . '#paywarr-stats .ps-head{margin-bottom:1.5rem}'
             . '#paywarr-stats .ps-muted{color:hsl(var(--color-muted, var(--color-base)))}'
             . '#paywarr-stats .ps-small{font-size:.85rem}#paywarr-stats .ps-tiny{font-size:.75rem;color:hsl(var(--color-muted, var(--color-base)))}'
@@ -2211,7 +2274,7 @@ class PaywarrStats extends Extension
     /** 'tracearr', 'tautulli', or null when neither is set up. */
     private function watchKind(): ?string
     {
-        $own = trim((string) parent::config('tracearr_url')) !== '' && trim((string) parent::config('tracearr_api_key')) !== '';
+        $own = trim((string) $this->localSetting('tracearr_url')) !== '' && trim((string) $this->localSetting('tracearr_api_key')) !== '';
         $paywarr = self::paywarrTracearr();
         if (!$own && ($paywarr['play_source'] ?? '') === 'tautulli') {
             return trim((string) ($paywarr['tautulli_url'] ?? '')) !== '' && trim((string) ($paywarr['tautulli_api_key'] ?? '')) !== '' ? 'tautulli' : null;
@@ -2260,7 +2323,7 @@ class PaywarrStats extends Extension
             return false;
         }
         try {
-            return (bool) \Illuminate\Support\Facades\Cache::remember('paywarr-stats:tracearr-silo', 3600, function () {
+            return (bool) \Illuminate\Support\Facades\Cache::remember('paywarr-stats:tracearr-silo:' . $this->viewingScope([]), 3600, function () {
                 foreach ($this->client()->servers() as $server) {
                     if (strtolower((string) ($server['server_type'] ?? $server['type'] ?? '')) === 'silo') {
                         return 1;
@@ -2272,6 +2335,12 @@ class PaywarrStats extends Extension
         } catch (Throwable $e) {
             return false;
         }
+    }
+
+    /** Normalize history using native Silo evidence where configured. */
+    private function normalizeTracearr(array $rows): array
+    {
+        return PlaybackSessions::tracearr($rows, $this->client(), $this->configured('silo') ? $this->silo() : null, trim((string) $this->config('silo_live_server')));
     }
 
     /** Silo's own API for plays: set up, and Tracearr doesn't watch Silo. */
