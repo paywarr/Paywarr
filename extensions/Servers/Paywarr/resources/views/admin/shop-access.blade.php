@@ -48,7 +48,7 @@
                     @foreach($pools as $name => $pool)
                         <div><dt>{{ ucfirst($name) }} places</dt>
                             <dd data-pool-count="{{ $name }}" data-active="{{ $pool['active'] }}" data-reserved="{{ $pool['reserved'] }}" data-available="{{ $pool['available'] ?? 'unlimited' }}" data-status="{{ $pool['status'] }}">
-                                {{ $pool['active'] }} in use · {{ $pool['reserved'] }} held · {{ $pool['available'] === null ? 'unlimited' : $pool['available'] . ' free' }} · {{ ucfirst($pool['status']) }}
+                                {{ $pool['active'] }} in use · {{ $pool['reserved'] }} held · {{ $pool['available'] === null ? '' : $pool['available'] . ' free · ' }}{{ ucfirst($pool['status']) }}
                             </dd></div>
                     @endforeach
                 @else
