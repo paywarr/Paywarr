@@ -91,7 +91,7 @@ async function fillRegistration(page, email) {
     await admin.locator('[data-admission-admin]').waitFor();
     const settings = admin.locator('.pw-access-admin');
     await settings.locator('[data-access-summary]').waitFor();
-    assert.equal(await admin.locator('[role=tab]').count(), 4, 'one page, four tabs');
+    assert.equal(await admin.locator('[role=tab]').count(), 5, 'one page, five tabs');
     await themeTokenChanges(settings.locator('section').first(), '--studio-panel', 'rgb(27, 38, 49)', 'var(--studio-panel)');
     await openTab(admin, 'settings');
     await themeTokenChanges(button(admin, 'Save shop access'), '--studio-accent', 'rgb(38, 110, 178)', 'var(--studio-accent)');
