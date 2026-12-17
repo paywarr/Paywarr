@@ -72,7 +72,11 @@ final class AdmissionSeats
     /** Free seats in $pool: null when unlimited. */
     public function available(string $pool, ?int $now = null): ?int
     {
-        $capacity = $this->pools()[$pool]['capacity'] ?? throw new DomainException('Unknown pool.');
+        $pools = $this->pools();
+        if (!isset($pools[$pool])) {
+            throw new DomainException('Unknown pool.');
+        }
+        $capacity = $pools[$pool]['capacity'];
         if ($capacity === null) {
             return null;
         }

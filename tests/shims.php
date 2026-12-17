@@ -284,6 +284,17 @@ namespace App\Models {
         }
     }
 
+    /** Paid shop access refuses account credit on its invoices (AccessControl\AdmissionPayments). */
+    class InvoiceTransaction
+    {
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+    }
+
     class ServiceUpgrade
     {
         public static array $creating = [];
