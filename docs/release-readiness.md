@@ -1,6 +1,6 @@
 # Release readiness and supported scope
 
-Target prerelease: 1.0.0-beta.1 (not yet released). Official public stable starts at 1.0.0. Previous development images use 2.28.0-dev.<revision>; after the reset, new Dev images use 1.0.0-dev.<revision>. Legacy stable remains on the old registry until a separately verified manual migration.
+Target: direct public stable 1.0.0, approved by the owner on 2026-12-17. No public beta is required for this initial release. Publication remains pending exact-candidate automated verification. The owner reports completing practical testing; individual manual test evidence was not supplied to this review. Previous development images use 2.28.0-dev.<revision>; after the reset, new Dev images use 1.0.0-dev.<revision>. Legacy stable remains on the old registry until a separately verified manual migration.
 
 ## Checklist for every release
 
@@ -69,12 +69,12 @@ The default-branch legacy Paymenter schedule must be replaced with the reviewed 
 
 See [public version reset](public-version-reset.md) for registry isolation, archived history and the required order of release cleanup.
 
-## Before the first public beta
+## Before the first public stable release
 
 - Verify an isolated Unraid Dev installation and the provider/billing/recovery workflows above.
-- Publish accurate release notes, supported matrix and limitations; prepare matching prerelease metadata and tag.
-- Verify the exact beta candidate, public image digest and registry pull, without changing stable/latest or existing appdata.
-- Obtain explicit release approval.
+- Publish accurate release notes, supported matrix and limitations; prepare matching stable metadata and tag.
+- Verify the exact stable candidate, public image digest and registry pull through the existing gated workflow; only promote new-registry stable/latest after verification. Preserve legacy appdata and images.
+- Owner approved direct stable publication on 2026-12-17. This does not bypass the automated gates or approve live Monero settlement.
 - For Unraid Community Applications, validate the public template repository and complete the submission portal review. No catalog approval is implied by a green GitHub build.
 
 Report issues with version, platform, database type and redacted logs. Do not use production customer accounts or payment credentials in a beta test.
