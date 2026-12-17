@@ -28,15 +28,15 @@ subscription ends.
 
 ## Release channels
 
-Paywarr starts its official public version series at **1.0.0**, with **1.0.0** selected for direct stable publication. Earlier internal versions are preserved in the [legacy changelog](docs/legacy-changelog.md). The version reset does not downgrade the database or functionality.
+Paywarr continues the existing version series with **2.29.0** following 2.28.0. The previously published 1.0.0 and older releases remain available for history and recovery. See [release history and registry migration](docs/public-version-reset.md).
 
 
 | Channel | Docker image | Status |
 |---|---|---|
 | Legacy stable | `ghcr.io/lolles1911/paywarr:latest` | Previous internal release; kept for migration and recovery |
-| Public Stable | `ghcr.io/paywarr/paywarr:latest` (also `:stable`) | 1.0.0 candidate; use only after verified release announcement |
-| Dev | `ghcr.io/paywarr/paywarr:dev` | AMD64, development/testing only; automatically built after green CI; 1.0.0-dev.<revision> after the reset |
-| Beta | `ghcr.io/paywarr/paywarr:beta` | Optional future prereleases; no beta published for 1.0.0 |
+| Public Stable | `ghcr.io/paywarr/paywarr:latest` (also `:stable`) | Current official stable channel; 2.29.0 after successful release publication |
+| Dev | `ghcr.io/paywarr/paywarr:dev` | AMD64, development/testing only; automatically built after green CI; versioned dev builds |
+| Beta | `ghcr.io/paywarr/paywarr:beta` | Optional future prereleases |
 
 Use a separate container, database, appdata and test accounts for Dev/Beta. Never share stable data with a test channel. The current development baseline is Paymenter 1.5.9; passing smoke checks on a newer upstream version does not constitute release approval. See [release readiness and known limitations](docs/release-readiness.md).
 
@@ -47,7 +47,7 @@ for the shop’s address.
 
 ### Unraid
 
-The legacy stable image can be installed manually using the template below. For public 1.0.0, use the new registry only after verified publication and follow the manual migration instructions. A Community Applications listing is being prepared; do not assume it is available until announced. The dedicated [Unraid template repository](https://github.com/paywarr/Paywarr-Unraid) will be the catalog source when published.
+The template below uses the official stable registry. Existing legacy installations must follow the manual registry migration instructions and preserve their appdata. A Community Applications listing is being prepared; do not assume it is available until announced. The dedicated [Unraid template repository](https://github.com/paywarr/Paywarr-Unraid) will be the catalog source when published.
 
 1. Open the **Terminal** and add the template:
 
@@ -71,7 +71,7 @@ connection details. Then create a product. See the
 
 ### Other ways
 
-- **docker compose**: the image is `ghcr.io/lolles1911/paywarr` (Paymenter,
+- **docker compose**: the image is `ghcr.io/paywarr/paywarr:stable` (Paymenter,
   Paywarr, Paywarr Stats, Paywarr Seasons, Paywarr Theme and Paywarr Admin Theme, SQLite built in) → [docker/README.md](docker/README.md)
 - **A Paymenter you already run**: `git clone https://github.com/paywarr/Paywarr.git /opt/paywarr`
   and `bash /opt/paywarr/install.sh /opt/paymenter` → [Setting up Paywarr](docs/setup.md)
@@ -147,7 +147,7 @@ The pictures are a demo shop with made-up customers.
 
 ## Updating
 
-The move from legacy 2.28.0 to public 1.0.0 is a **manual registry migration**, not an automatic semantic-version update. Do not change repositories or downgrade a database before the new stable image and upgrade path are verified. See [version reset and recovery](docs/public-version-reset.md).
+The move from the legacy registry to the official registry is a **manual registry migration**. Version 2.29.0 resumes the existing version series. Do not change repositories or downgrade a database before the new stable image and upgrade path are verified. See [version reset and recovery](docs/public-version-reset.md).
 
 
 Check **Paywarr → Updates** in admin or the [GitHub releases](https://github.com/paywarr/Paywarr/releases).
