@@ -30,7 +30,7 @@ A self-hosted commerce and service-management platform for lawful digital servic
 | 6 – Plugin Ecosystem | Versioned SDK, compatibility manifest, extension points, example plugins, lifecycle/update checks; curated catalog later | Compatibility tests, permission/secret model, integrity checks, disable/uninstall/recovery; no arbitrary untrusted code execution promise |
 | 7 – Optional expansion | General digital-service providers, multi-store/tenant evaluation and mobile/PWA enhancements | Separate product decision and threat model; tenant isolation before multi-tenant launch |
 
-Phases 0–2 are the priority. Parallel work is allowed for independent tests, documentation and UI discovery, not for incompatible changes to the same payment/access path.
+Phases 0–2 are the priority. Start from the verified v2.29.0 stable baseline; all existing releases remain intact. Parallel work is allowed for independent tests, documentation and UI discovery, not for incompatible changes to the same payment/access path.
 
 ## Service Engine MVP
 
@@ -48,6 +48,6 @@ Verified invoice paid -> validate product and ownership -> request service activ
 
 ## Release policy
 
-Work on feature branches targeting develop. Keep docs, README, changelog, migration and rollback notes synchronized with shipped changes; release notes describe publicly delivered changes, not discarded private experiments. Every behavioral change requires a failing characterization/regression test first, then implementation and full CI. Dev builds follow the existing pipeline; beta/stable require separate exact-candidate verification and explicit approval. Do not defer existing beta readiness solely to deliver this longer roadmap. No release or live enablement is implied by approval of this plan.
+Work on feature branches targeting develop. Keep docs, README, changelog, migration and rollback notes synchronized with shipped changes; release notes describe publicly delivered changes, not discarded private experiments. Every behavioral change requires a failing characterization/regression test first, then implementation and full CI. Dev builds follow the existing pipeline; beta/stable require separate exact-candidate verification and explicit approval. The published v2.29.0 stable remains unchanged while this roadmap is developed. No release or live enablement is implied by approval of this plan.
 
 See [foundation inventory](platform-foundation.md), [release readiness](release-readiness.md), [development](development.md), [MoneroPay transition](moneropay-transition.md).
