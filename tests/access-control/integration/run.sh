@@ -7,7 +7,11 @@ DB="${DB:-sqlite}"
 NAME="admission-it-$$"
 cleanup() {
   local rc=$?
-  if (( rc != 0 )); then docker logs --tail 50 "$NAME" >&2 2>&1 || true; fi
+  if (( rc != 0 )); then
+    docker logs --tail 50 "$NAME" >&2 2>&1 || true
+    # The application's own errors (disposable test data only), first lines of each entry.
+    docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' 2>/dev/null | grep -E '^\[[0-9]{4}-|^#[0-9] ' | tail -n 40 | cut -c1-400 >&2 || true
+  fi
   docker rm -f -v "$NAME" "$NAME-db" >/dev/null 2>&1 || true
   docker network rm "$NAME" >/dev/null 2>&1 || true
   [ -z "${WORK:-}" ] || rm -rf "$WORK"
