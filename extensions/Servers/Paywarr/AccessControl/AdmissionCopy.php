@@ -69,7 +69,7 @@ final class AdmissionCopy
             'buy_heading' => ['Paid access page heading', 'Buy access', false],
             'buy_intro' => ['Premium Access introduction', 'Choose a service and a plan. Your shop access starts when the payment is confirmed and lasts as long as the service.', true],
             'buy_service_full' => ['Service without a free place', 'No free place right now.', false],
-            'buy_service_free' => ['Free places (:count is the number)', ':count places free', false],
+            'buy_service_free' => ['Free places (:count is the number)', 'Free places: :count', false],
             'buy_choose' => ['Choose product button', 'Choose', false],
             'buy_chosen' => ['Your choice heading', 'Your choice', false],
             'buy_continue' => ['Continue to the product button', 'Continue to checkout', false],
