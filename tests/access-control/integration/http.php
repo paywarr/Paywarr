@@ -224,6 +224,8 @@ try {
     $users['buyer']->forceFill(['email_verified_at' => null])->save();
     $jars['buyer'] = $browser($users['buyer']);
     $link = $verifyLink($users['buyer']);
+    $probe = \Illuminate\Http\Request::create($base . $link);
+    echo '  info  link ' . preg_replace('/signature=\w+/', 'signature=…', $link) . ' app.url ' . config('app.url') . ' url() ' . url('/x') . ' in-process valid ' . var_export($probe->hasValidSignatureWhileIgnoring(), true) . "\n";
     $guest = $proxied('', $link);
     served($guest->status() === 302 && $to($guest) === '/login', 'verification link in another browser: sign in first (not the shop landing)');
     $other = $proxied($jars['none'], $link);
