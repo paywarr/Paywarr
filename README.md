@@ -112,7 +112,10 @@ The pictures are a demo shop with made-up customers.
   for customers, and an overview for you (in the Docker image already).
 - **[Paywarr Seasons](docs/seasons.md)**: snow, leaves, hearts and fireworks
   through the year, and a [Christmas calendar](docs/christmas-calendar.md)
-  for subscribers.
+  with a reward library, adjustable odds, draft/publish workflow and festive customer design.
+- **[Experimental MoneroPay (XMR)](docs/moneropay-transition.md)**: opt-in native
+  Stagenet checkout for isolated test installations. Disabled by default;
+  mainnet production use is not approved. Real wallet/provider acceptance is a release gate.
 - **[Paywarr Theme and Paywarr Admin Theme](docs/theme.md)**: a dark
   graphite-and-blue shop and client area, and a Control Center for the admin
   with widgets and charts you can arrange.
