@@ -138,7 +138,7 @@ The pictures are a demo shop with made-up customers.
 | [For theme authors and developers](docs/development.md) | Themes, security, tests, files |
 | [Paymenter compatibility and recovery](docs/paymenter-compatibility.md) | Candidate checks, release approval and offline checkpoints |
 | [Plex replacement](docs/plex-replacement.md) | Reconnect and review access after changing a server |
-| [Release readiness](docs/release-readiness.md) | Supported scope and prerelease limitations |
+| [Release readiness](docs/release-readiness.md) | Supported scope, prerelease limitations and release checklist |
 | [MoneroPay transition](docs/moneropay-transition.md) | XMR-only crypto roadmap; retired Bitcart and BTCPay reconciliation |
 | [CHANGELOG](CHANGELOG.md) | What changed in each version |
 
