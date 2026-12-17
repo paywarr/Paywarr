@@ -113,4 +113,18 @@ try {
     DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)
         ->where(fn ($q) => $q->whereIn('key', array_map([Store::class, 'key'], $emails))->orWhereIn('key', ['shop_admission:user:12', 'shop_admission:user:21']))->delete();
 }
+// Simulate failure before the database query can complete: an unreadable
+// setting must differ from a successful read of a missing setting.
+$database = DB::getFacadeRoot();
+try {
+    DB::swap(new class {
+        public function table(string $name): never
+        {
+            throw new RuntimeException('Simulated database unavailable');
+        }
+    });
+    checkAdmission($store->mode() === 'unavailable', 'database failure must never default to public');
+} finally {
+    DB::swap($database);
+}
 echo "ADMISSION-STORAGE-INTEGRATION-OK\n";
