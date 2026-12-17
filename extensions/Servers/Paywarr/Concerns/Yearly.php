@@ -2,7 +2,9 @@
 
 namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
 
+use App\Exceptions\DisplayException;
 use App\Models\Service;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionGuard;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
@@ -46,6 +48,10 @@ trait Yearly
     public function yearlyOffer(Service $service): ?array
     {
         try {
+            // A yearly plan is a new commitment: only for customers who may buy (Access Control).
+            if (AdmissionGuard::refusal($service->user_id, AdmissionGuard::CHANGE) !== null) {
+                return null;
+            }
             $plan = $service->plan;
             if ($service->status !== 'active' || !empty($service->subscription_id) || !$plan || $plan->type !== 'recurring') {
                 return null;
@@ -74,6 +80,7 @@ trait Yearly
     /** Switches to the yearly plan; the next (or the waiting) renewal invoice is for a year. */
     public function switchToYearly(Service $service, array $offer): void
     {
+        AdmissionGuard::check($service->user_id, AdmissionGuard::CHANGE);
         $this->setProperty($service, self::PROP_YEARLY_FROM, 'Monthly before "Save with yearly"', $service->plan_id . '|' . $service->price . '|' . time());
         $service->plan_id = $offer['plan']->id;
         $service->setRelation('plan', $offer['plan']);
@@ -169,8 +176,12 @@ trait Yearly
         if (request()->isMethod('post')) {
             $service = Service::where('user_id', $user->id)->find((int) request()->input('service'));
             if ($service && request()->input('do') === 'switch' && ($offer = $this->yearlyOffer($service))) {
-                $this->switchToYearly($service, $offer);
-                $notice = self::t('Done: from your next renewal you pay for a year at a time.');
+                try {
+                    $this->switchToYearly($service, $offer);
+                    $notice = self::t('Done: from your next renewal you pay for a year at a time.');
+                } catch (DisplayException $e) {
+                    $error = $e->getMessage();
+                }
             } elseif ($service && request()->input('do') === 'undo' && $this->keepMonthly($service)) {
                 $notice = self::t('You keep paying monthly.');
             } else {

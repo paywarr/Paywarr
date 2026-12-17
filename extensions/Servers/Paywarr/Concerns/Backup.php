@@ -17,6 +17,9 @@ trait Backup
         $rows ??= \App\Models\Property::where('model_type', 'paywarr')->where('model_id', 0)->pluck('value', 'key')->all();
         $data = [];
         foreach ($rows as $key => $value) {
+            if (self::isAdmissionBackupKey((string) $key)) {
+                continue; // Only the full Paymenter database backup contains admission data.
+            }
             $decoded = json_decode((string) $value, true);
             $data[$key] = $decoded ?? $value;
         }
@@ -39,6 +42,11 @@ trait Backup
         if (array_key_exists('settings', $backup['data']) && !is_array($backup['data']['settings'])) {
             throw new \App\Exceptions\DisplayException('This backup contains invalid settings. Nothing was restored.');
         }
+        foreach (array_keys($backup['data']) as $key) {
+            if (self::isAdmissionBackupKey((string) $key)) {
+                throw new \App\Exceptions\DisplayException('Shop admission data requires a full Paymenter database restore. Nothing was restored.');
+            }
+        }
         $count = \Illuminate\Support\Facades\DB::transaction(function () use ($backup): int {
             $count = 0;
             foreach ($backup['data'] as $key => $value) {
@@ -59,5 +67,10 @@ trait Backup
         \Illuminate\Support\Facades\Cache::forget('paywarr:settings-moved');
 
         return $count;
+    }
+
+    private static function isAdmissionBackupKey(string $key): bool
+    {
+        return str_starts_with(strtolower($key), 'shop_admission:');
     }
 }

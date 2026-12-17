@@ -1126,6 +1126,9 @@ class Wizarr extends Server
         Security\Security::register();
         require __DIR__ . '/routes.php';
         View::addNamespace('wizarr', __DIR__ . '/resources/views');
+        if (class_exists(\Livewire\Livewire::class)) {
+            \Livewire\Livewire::component('paywarr-shop-application', AccessControl\ShopApplication::class);
+        }
         // Once: the shop-wide settings from the server(s) to Paywarr → Settings.
         self::migrateSettings();
 
@@ -1227,12 +1230,14 @@ class Wizarr extends Server
             // No database yet (installing): nothing is planned.
         }
 
-        if ($this->discordConfigured() && $this->truthy($this->config('discord_gate_shop'))) {
-            ShopGate::$extension = $this;
-            app('router')->pushMiddlewareToGroup('web', ShopGate::class);
-            // Lets a theme hide the product list on the front page (see "For theme authors" in the README).
-            app()->bind('wizarr.shopLocked', fn () => $this->shopAccessForCurrentUser() !== 'allow');
-        }
+        // The shop's pages: the private storefront (Access Control; Public changes nothing) and, when on, Discord membership.
+        ShopGate::$extension = $this;
+        ShopGate::$discord = $this->discordConfigured() && $this->truthy($this->config('discord_gate_shop'));
+        app('router')->pushMiddlewareToGroup('web', ShopGate::class);
+        // Lets a theme hide the product list on the front page (see "For theme authors" in the README).
+        app()->bind('wizarr.shopLocked', fn () => ShopGate::locked());
+        // And every purchase again inside its transaction, whatever the page or theme.
+        AccessControl\AdmissionGuard::register();
 
         // The theme's front page: what each subscription includes (see Storefront).
         app()->bind('wizarr.storefront', fn () => $this->storefront());

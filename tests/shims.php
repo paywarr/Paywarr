@@ -255,8 +255,47 @@ namespace App\Models {
         }
     }
 
+    class Category
+    {
+        /** Global scopes (AccessControl\AdmissionGuard's shop listing). */
+        public static array $scopes = [];
+
+        public static function addGlobalScope(string $name, callable $scope): void
+        {
+            static::$scopes[$name] = $scope;
+        }
+    }
+
+    class Order
+    {
+        /** Model "creating" listeners (AccessControl\AdmissionGuard). */
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+    }
+
+    class ServiceUpgrade
+    {
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+    }
+
     class Service
     {
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+
         public static function where($column, $operator, $value = null): ServiceQuery
         {
             return (new ServiceQuery)->where(...func_get_args());
@@ -448,6 +487,17 @@ namespace App\Helpers {
 namespace Illuminate\Support\Facades {
     class DB
     {
+        /** Paywarr's own property reads (Access Control's mode): no row, so Public. */
+        public static function table(string $table): object
+        {
+            return new class {
+                public function where(...$args): static { return $this; }
+                public function lockForUpdate(): static { return $this; }
+                public function first($columns = []): mixed { return null; }
+                public function value($column): mixed { return null; }
+            };
+        }
+
         public static function transaction(callable $callback): mixed
         {
             $snapshot = \App\Models\Property::$rows;
