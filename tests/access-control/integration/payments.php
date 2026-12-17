@@ -107,7 +107,7 @@ try {
     $save([], 5, 60);
     pay_ok(refused(fn () => (new Payments)->start($shopper, $shown, 'Shop access')), 'a changed validity refuses the old offer');
     $extra['currency'] = 'XT' . strtoupper(substr($tag, 0, 1));
-    DB::table('currencies')->insertOrIgnore(['code' => $extra['currency'], 'prefix' => '', 'suffix' => '', 'format' => '1,000.00']);
+    DB::table('currencies')->insert(['code' => $extra['currency'], 'name' => 'IT currency', 'prefix' => '', 'suffix' => '', 'format' => '1,000.00']);
     $shown = Payments::offer($shopper);
     $save(['currency' => $extra['currency']]);
     try {

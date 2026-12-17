@@ -442,7 +442,7 @@ final class AdmissionPayments
         $rows = $invoice->transactions()->orderBy('id')->get()->map(fn ($t) => $t->id . ':' . number_format((float) $t->amount, 2, '.', '') . ':'
             . ($t->status instanceof \BackedEnum ? $t->status->value : (string) $t->status) . ':' . (int) $t->gateway_id . ':' . (int) $t->is_credit_transaction);
 
-        return hash('sha256', $invoice->currency_code . '|' . $invoice->items()->get()->map(fn ($i) => $i->price . 'x' . $i->quantity)->implode(',') . '|' . $rows->implode(','));
+        return hash('sha256', $invoice->status . '|' . $invoice->currency_code . '|' . $invoice->items()->get()->map(fn ($i) => $i->price . 'x' . $i->quantity)->implode(',') . '|' . $rows->implode(','));
     }
 
     /**
@@ -546,7 +546,7 @@ final class AdmissionPayments
             return $review('late');
         }
         if ($seat->state === 'active') {
-            if ($paid === 'paid' && $invoice->status === 'paid' || ($terms['accepted'] ?? null) === self::fingerprint($invoice)) {
+            if ($invoice->status === 'paid' && ($paid === 'paid' || ($terms['accepted'] ?? null) === self::fingerprint($invoice))) {
                 return 'active';
             }
             if ($paid === 'mismatch') {

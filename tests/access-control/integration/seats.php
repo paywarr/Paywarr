@@ -193,7 +193,7 @@ try {
     // Paid admission on Paymenter's invoices.
     $currency = DB::table('currencies')->value('code');
     if ($currency === null) {
-        DB::table('currencies')->insert(['code' => 'XTS', 'prefix' => '', 'suffix' => ' XTS', 'format' => '1,000.00']);
+        DB::table('currencies')->insert(['code' => 'XTS', 'name' => 'Test currency', 'prefix' => '', 'suffix' => ' XTS', 'format' => '1,000.00']);
         $currency = $created['currency'] = 'XTS';
     }
     $gateway = $created['gateway'] = DB::table('extensions')->insertGetId(['name' => "IT gateway $tag", 'extension' => "ItGateway$tag", 'type' => 'gateway',

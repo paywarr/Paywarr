@@ -30,7 +30,7 @@ User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Buyer', 'email' => 'b
     'password' => bcrypt('Portal-pass-12345'), 'email_verified_at' => now()]);
 $currency = DB::table('currencies')->value('code');
 if ($currency === null) {
-    DB::table('currencies')->insert(['code' => 'XTS', 'prefix' => '', 'suffix' => ' XTS', 'format' => '1,000.00']);
+    DB::table('currencies')->insert(['code' => 'XTS', 'name' => 'Test currency', 'prefix' => '', 'suffix' => ' XTS', 'format' => '1,000.00']);
     $currency = 'XTS';
 }
 $gateway = DB::table('extensions')->insertGetId(['name' => 'Browser sandbox', 'extension' => 'BrowserSandbox', 'type' => 'gateway',
