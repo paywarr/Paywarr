@@ -115,7 +115,11 @@ try {
     $setMode(null);
     served(str_contains($get($browser(null), '/')->body(), $category->name), 'Public: the home page lists the shop (control for the checks below)');
     served($get($browser(null), '/cart')->status() === 200, 'Public: a guest gets the cart');
-    served($passes($get($jars['revoked'], '/paywarr/friend-pass')), 'Public: the friend pass page is not gated');
+    $probe = $get($jars['revoked'], '/paywarr/friend-pass');
+    $row = UserSession::where('user_id', $users['revoked']->id)->first();
+    echo '        sign-in probe: ' . $probe->status() . ' ' . $probe->header('Location') . ' | session ip=' . var_export($row?->ip_address, true)
+        . ' | set-cookie=' . implode(',', array_map(fn ($c) => strtok($c, '='), (array) $probe->headers()['Set-Cookie'] ?? [])) . ' | sent=' . substr((string) $probe->transferStats?->getRequest()->getHeaderLine('Cookie'), 0, 40) . "\n";
+    served($passes($probe), 'Public: the friend pass page is not gated');
 
     foreach (['"application"' => 'Application Only', '"invite"' => 'Invite Only'] as $value => $name) {
         $setMode($value);
