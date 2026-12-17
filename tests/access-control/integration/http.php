@@ -180,10 +180,17 @@ try {
     $verifyLink = function (User $user, int $minutes = 60): string {
         if ($minutes === 60) {
             // The link exactly as mailed: Paymenter's notification, read back from its email log.
+            $mailOff = config('settings.mail_disable');
+            config(['settings.mail_disable' => false]);
             try {
+                \App\Models\NotificationTemplate::where('key', 'email_verification')->where('enabled', true)->exists() || throw new RuntimeException('no enabled email_verification template');
                 \App\Helpers\NotificationHelper::emailVerificationNotification($user);
+            } catch (RuntimeException $e) {
+                throw $e;
             } catch (Throwable) {
                 // Delivery is not under test; the log entry is written before the mail is queued.
+            } finally {
+                config(['settings.mail_disable' => $mailOff]);
             }
             preg_match('~https?://[^"\'\s<>]+/email/verify/[^"\'\s<>]+~', html_entity_decode((string) \App\Models\EmailLog::where('to', $user->email)->latest('id')->value('body')), $m);
             $url = $m[0] ?? '';
@@ -197,6 +204,7 @@ try {
     // The cause, in process: a link signed for https://APP_URL, arriving as http:// from an untrusted proxy.
     $site = (string) config('app.url');
     \Illuminate\Support\Facades\URL::forceRootUrl('https://admission.example');
+    \Illuminate\Support\Facades\URL::forceScheme('https');
     $signed = \Illuminate\Support\Facades\URL::temporarySignedRoute('verification.verify', now()->addHour(), ['id' => 1, 'hash' => sha1('x')]);
     config(['app.url' => 'https://admission.example']);
     $arrived = \Illuminate\Http\Request::create(str_replace('https://', 'http://', $signed), 'GET', [], [], [], ['REMOTE_ADDR' => '192.168.1.235', 'HTTP_X_FORWARDED_PROTO' => 'https']);
@@ -207,6 +215,7 @@ try {
     served(!$tampered->hasValidSignatureWhileIgnoring(), 'a changed signature is still refused');
     config(['app.url' => $site]);
     \Illuminate\Support\Facades\URL::forceRootUrl($site);
+    \Illuminate\Support\Facades\URL::forceScheme(str_starts_with($site, 'https://') ? 'https' : null);
     // End to end through nginx. With an https APP_URL (the MariaDB run) the request arrives as plain
     // http from the proxy, as with Cloudflare Tunnel; the browser run has an http APP_URL.
     $proxied = fn (string $cookie, string $path) => $note(Http::withHeaders(array_filter(['Cookie' => $cookie, 'Host' => (string) parse_url($site, PHP_URL_HOST),

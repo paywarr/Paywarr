@@ -47,10 +47,7 @@ class VerificationLink
             });
         }
         try {
-            $handler = app(ExceptionHandler::class);
-            if (method_exists($handler, 'renderable')) {
-                $handler->renderable(fn (HttpExceptionInterface $e, $request) => $request instanceof Request ? self::page($e, $request) : null);
-            }
+            app(ExceptionHandler::class)->renderable(fn (HttpExceptionInterface $e, $request) => $request instanceof Request ? self::page($e, $request) : null);
         } catch (Throwable) {
             // Without it Paymenter's own 403 page is shown, as before.
         }
