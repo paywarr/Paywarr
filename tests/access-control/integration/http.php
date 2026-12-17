@@ -67,16 +67,26 @@ $browser = function (?User $user): string {
     $session = UserSession::create(['user_id' => $user->id, 'last_activity' => now(), 'expires_at' => now()->addDays(2)]);
 
     // URL-encoded, as setcookie() sends it: PHP decodes cookie values on the way in.
-    return 'paymenter_remember=' . rawurlencode(Crypt::encrypt(CookieValuePrefix::create('paymenter_remember', Crypt::getKey()) . $session->ulid, false));
+    $remember = 'paymenter_remember=' . rawurlencode(Crypt::encrypt(CookieValuePrefix::create('paymenter_remember', Crypt::getKey()) . $session->ulid, false));
+    // Like a returning browser: the first page (no "auth" middleware, which Laravel would order before
+    // Paymenter's ResolveUserSession) signs in from the cookie and starts the session used from then on.
+    return $GLOBALS['itWithCookies']($remember, $GLOBALS['itGet']($remember, '/'));
 };
-$get = fn (string $cookie, string $path) => Http::withHeaders($cookie === '' ? [] : ['Cookie' => $cookie])->withoutRedirecting()->get($base . $path);
+/** $cookie with the cookies $response sets, one value per name. */
+$GLOBALS['itWithCookies'] = function (string $cookie, $response): string {
+    $jar = [];
+    foreach (array_filter(array_merge(explode('; ', $cookie), array_map(fn (string $line) => (string) strtok($line, ';'), (array) ($response->headers()['Set-Cookie'] ?? [])))) as $pair) {
+        $jar[strtok($pair, '=')] = $pair;
+    }
+
+    return implode('; ', $jar);
+};
+$get = $GLOBALS['itGet'] = fn (string $cookie, string $path) => Http::withHeaders($cookie === '' ? [] : ['Cookie' => $cookie])->withoutRedirecting()->get($base . $path);
 /** A form post with the session and CSRF token a page view gives (a stale form, a script). */
 $post = function (string $cookie, string $path, array $form) use ($get, $base) {
     $page = $get($cookie, '/dashboard');
     preg_match('/name="csrf-token" content="([^"]+)"/', (string) $page->body(), $m);
-    $pairs = array_map(fn (string $line) => strtok($line, ';'), (array) ($page->headers()['Set-Cookie'] ?? []));
-
-    return Http::withHeaders(['Cookie' => implode('; ', array_filter([$cookie, ...$pairs]))])->withoutRedirecting()->asForm()->post($base . $path, $form + ['_token' => $m[1] ?? '']);
+    return Http::withHeaders(['Cookie' => $GLOBALS['itWithCookies']($cookie, $page)])->withoutRedirecting()->asForm()->post($base . $path, $form + ['_token' => $m[1] ?? '']);
 };
 $to = fn ($response) => (string) parse_url((string) $response->header('Location'), PHP_URL_PATH);
 $GLOBALS['itSeen'] = [];
@@ -106,7 +116,7 @@ try {
     $users['staff']->forceFill(['role_id' => $role])->save();
     $jars = array_map($browser, $users);
     // The cookie as the app reads it: through its own EncryptCookies middleware.
-    $raw = rawurldecode(substr($jars['approved'], strlen('paymenter_remember=')));
+    $raw = rawurldecode(substr(strtok($jars['approved'], ';'), strlen('paymenter_remember=')));
     $read = app(\Illuminate\Cookie\Middleware\EncryptCookies::class)->handle(\Illuminate\Http\Request::create('/', 'GET', [], ['paymenter_remember' => $raw]),
         fn ($request) => response((string) $request->cookie('paymenter_remember')))->getContent();
     served($read !== '' && UserSession::where('ulid', $read)->exists(), 'the remember cookie decrypts to a valid user session');
