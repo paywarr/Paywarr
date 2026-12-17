@@ -39,6 +39,7 @@ done
 docker exec "$NAME" paywarr-healthcheck >/dev/null
 # Quiesce unrelated writers for this sequential stale-snapshot fixture.
 docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
-out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/check.php\";"' 2>&1)"
+out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/check.php\"; require \"/it/onboarding.php\";"' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'ADMISSION-STORAGE-INTEGRATION-OK' <<<"$out"
+grep -qx 'ADMISSION-ONBOARDING-INTEGRATION-OK' <<<"$out"
