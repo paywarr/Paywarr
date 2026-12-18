@@ -20,3 +20,4 @@ html:not(.dark) .wh-v2 .hub-stat.services .hub-number { color: hsl(var(--color-s
 html:not(.dark) .wh-v2 .hub-service-badge { background: hsl(var(--color-warning) / .1); border-color: hsl(var(--color-warning) / .4); color: hsl(var(--color-warning)); }
 .wh-v2 .hub-fact-list > .flex > span:first-child, .wh-v2 main .font-semibold.flex > h4, .wh-v2 main .ag-button.\!w-fit { white-space: nowrap; }
 .pw-frame .bg-primary\/50 { background: hsl(var(--color-primary)); color: hsl(var(--color-on-primary)); }
+.wh-v2 main table th { white-space: nowrap; }
