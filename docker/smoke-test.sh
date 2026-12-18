@@ -104,6 +104,10 @@ artisan tinker --execute='\App\Models\Setting::whereNull("settingable_type")->wh
 # The customer's pages with Paywarr Theme V2 (no violet or pink left), its files loading.
 BASE="http://127.0.0.1:$PORT" PAYWARR_THEMED=1 node "$(dirname "$0")/smoke-test.cjs"
 
+# Paywarr Seasons is ready to install under Extensions.
+seasons="$(artisan tinker --execute='foreach (\App\Helpers\ExtensionHelper::getInstallableExtensions() as $e) { if ($e["name"] === "PaywarrSeasons") { echo "seasons ", $e["meta"]?->version; } }')"
+case "$seasons" in *"seasons "[0-9]*) ;; *) echo "Paywarr Seasons is not ready to install: $seasons"; exit 1 ;; esac
+
 # Every design with content: products, checkout, a service, an invoice, a ticket, Seasons and Stats.
 docker cp "$(dirname "$0")/theme-fixtures.php" "$NAME:/tmp/theme-fixtures.php" >/dev/null
 content="$(artisan tinker --execute='require "/tmp/theme-fixtures.php";' | tail -n 1)"
@@ -135,10 +139,6 @@ for source in "$(dirname "$0")"/../theme-packs/*/; do
 done
 [ "$themes_failed" = 0 ] || { echo "A customer design has problems (above)."; exit 1; }
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
-
-# Paywarr Seasons is ready to install under Extensions.
-seasons="$(artisan tinker --execute='foreach (\App\Helpers\ExtensionHelper::getInstallableExtensions() as $e) { if ($e["name"] === "PaywarrSeasons") { echo "seasons ", $e["meta"]?->version; } }')"
-case "$seasons" in *"seasons "[0-9]*) ;; *) echo "Paywarr Seasons is not ready to install: $seasons"; exit 1 ;; esac
 
 if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached" | sed -n '1,5p' | grep .; then
   echo "Errors in Paymenter's log (above)."; exit 1
