@@ -93,6 +93,42 @@ async function fillRegistration(page, email) {
     await stale.locator('#register').waitFor();
     await fillRegistration(stale, 'stale-registration@example.com');
     await login(admin, 'admin@example.com');
+    // Native Filament admin delete: a confirmed deletion must return to the
+    // Users list without a failed follow-up Livewire request or error toast.
+    await admin.setViewportSize({width:390,height:844});
+    const deleteFailures = [];
+    const observeDelete = response => {
+      const url = new URL(response.url());
+      if (url.origin === new URL(base).origin &&
+          (url.pathname === '/paymenter/update' || url.pathname.startsWith('/admin/users')) &&
+          response.status() >= 400) {
+        deleteFailures.push(response.status() + ' ' + url.pathname);
+      }
+    };
+    admin.on('response', observeDelete);
+    try {
+      await admin.goto(base + '/admin/users?search=delete-check%40example.com', {waitUntil:'networkidle'});
+      const row = admin.getByRole('row').filter({hasText:'delete-check@example.com'});
+      await row.waitFor();
+      await row.locator('a[href$="/edit"]').first().click();
+      await admin.waitForURL(url => /^\/admin\/users\/[^/]+\/edit$/.test(url.pathname));
+      await button(admin, 'Delete').click();
+      const confirmation = admin.locator('.fi-modal-window:visible').getByRole('button', {name:'Delete', exact:true});
+      await confirmation.click();
+      await admin.waitForURL(url => url.pathname === '/admin/users');
+      await admin.getByText('Deleted', {exact:true}).waitFor();
+      await admin.waitForLoadState('networkidle');
+      // Allow the post-redirect notification and any queued Livewire update to settle.
+      await admin.waitForTimeout(1000);
+      assert.equal(await admin.getByText('Error while loading page', {exact:true}).count(), 0, 'no erroneous deletion toast');
+      assert.deepEqual(deleteFailures, [], 'no failed follow-up request after deletion');
+      await admin.goto(base + '/admin/users?search=delete-check%40example.com', {waitUntil:'networkidle'});
+      assert.equal(await row.count(), 0, 'the deleted user is absent from the list');
+      console.log('  ok    native admin deletion returns to users without an error');
+    } finally {
+      admin.off('response', observeDelete);
+      await admin.setViewportSize({width:1440,height:1080});
+    }
     await admin.goto(base + '/admin/paywarr-shop-access', {waitUntil:'networkidle'});
     await admin.locator('[data-admission-admin]').waitFor();
     const settings = admin.locator('.pw-access-admin');
