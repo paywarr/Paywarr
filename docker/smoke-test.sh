@@ -120,6 +120,10 @@ shop_access() {
     echo $settings::read()["mode"];
   ')" = "$1"
 }
+dashboard_layout() {
+  artisan tinker --execute='foreach (["dashboard_layout" => ["string", "'"$2"'"], "dashboard_blocks" => ["array", array_values(array_filter(explode(",", "'"$3"'")))]] as $k => [$type, $v]) {
+    \App\Models\Setting::updateOrCreate(["key" => "theme_'"$1"'_$k", "settingable_type" => null], ["type" => $type, "value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+}
 themes_failed=0
 for source in "$(dirname "$0")"/../theme-packs/*/; do
   pack="$(basename "$source")"
@@ -132,6 +136,12 @@ for source in "$(dirname "$0")"/../theme-packs/*/; do
   ')"
   test "$selected" = "$pack"
   BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
+  # The dashboard in the layouts of the design's fields, with parts moved and left out.
+  for layout in single: rail:invoices,summary board:membership,tickets,subscriptions,invoices; do
+    dashboard_layout "$pack" "${layout%%:*}" "${layout#*:}"
+    BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_LAYOUT="$layout" node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
+  done
+  dashboard_layout "$pack" design ""
   # Shop Access: the same design while the shop is closed to guests.
   shop_access application
   BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_LOCKED=1 node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
@@ -141,6 +151,13 @@ done
 
 # Theme Studio, on the last design: who may use it, drafts, publishing.
 artisan tinker --execute='\App\Models\Extension::create(["extension" => "PaywarrThemeStudio", "type" => "other", "name" => "PaywarrThemeStudio", "enabled" => true]);' >/dev/null
+# Saving while another process keeps writing to the database, as the queue and the scheduler do.
+artisan tinker --execute='$end = microtime(true) + 15; while (microtime(true) < $end) { \Illuminate\Support\Facades\DB::table("settings")->where("key", "theme")->update(["updated_at" => now()]); usleep(2000); }' >/dev/null &
+writer=$!
+saved="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeStudio\Designs::class; sleep(2);
+  for ($i = 0; $i < 40; $i++) { $rev = $d::saveDraft("paywarr", ["hero_title" => "Draft $i"], null); if (!$rev || !$d::discardDraft("paywarr", $rev)) { throw new \RuntimeException("draft $i"); } } echo "drafts-saved";' | tail -n 1)"
+wait "$writer"
+case "$saved" in *drafts-saved) ;; *) echo "Theme Studio could not save while the database was in use: $saved"; exit 1 ;; esac
 BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" node "$(dirname "$0")/theme-studio-test.cjs"
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 

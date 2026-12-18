@@ -12,6 +12,10 @@ without it.
   in it can be clicked. Only you see it.
 - **Shape** has the corners, the space in the membership cards and the headline's
   type. Each starts as the design's own.
+- **Dashboard** has three layouts besides the design's own: one column, the
+  membership with a side column, and two columns of cards. Choose the parts and
+  drag them in order. A part you leave out is hidden, except "Membership and
+  extensions": it has the notices, the access and other extensions' cards.
 - **Colors** that are hard to read are named, and are not published. The design
   lists the pairs to check in its `theme.php`, under `contrast`.
 - **Use the defaults** fills in the design's defaults; publish to use them.
@@ -65,9 +69,10 @@ Read from Paymenter v1.5.9's source and the bundled designs
    `Setting` model. There is no second store.
 3. **The draft is in the extension's own settings** (`draft_<directory>`), which
    Paymenter never loads with the shop's settings.
-4. **The preview is one request.** Middleware puts the form's values, kept in the
-   staff member's session, in `config()` for an address with `?theme-studio`,
-   after the permission check. Nothing is written to the shared cache.
+4. **The preview is one request.** Middleware puts the form's values in `config()`
+   for an address with `?theme-studio=<mark>`, after the permission check. The
+   values are kept for a day in the cache, per staff member and mark. The shop's
+   settings and their cache are not touched.
 5. **No design is named in the code.** Nothing in Paywarr's server extension or
    in Paymenter is changed for it.
 
@@ -90,6 +95,10 @@ files.
   design replaces one by having a file with the same path.
 - A design's assets are in `public/<directory>` with a Vite manifest. The image
   puts its own copies of `themes/` and `extensions/` back on every start.
+
+- A design decides its own layouts and parts: `dashboard_layout` and
+  `dashboard_blocks` in `theme.php`, and `dashboard/arranged.blade.php`, which
+  includes only the parts on its own list.
 
 ## Later
 

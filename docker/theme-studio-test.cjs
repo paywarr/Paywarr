@@ -50,7 +50,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
   // Waits until the preview has loaded a page on which the check holds.
   const preview = (page, check, wanted) => page.waitForFunction(([source, value]) => {
     const inside = document.querySelector('iframe[title="Preview"]')?.contentWindow;
-    return inside?.document.readyState === 'complete' && inside.document.body.inert && new Function('w', 'value', `return (${source})(w, value)`)(inside, value);
+    return inside?.document.readyState === 'complete' && inside.document.body?.inert && new Function('w', 'value', `return (${source})(w, value)`)(inside, value);
   }, [check.toString(), wanted], { timeout: 20000 }).catch(async (e) => {
     const state = await page.evaluate(() => {
       const frame = document.querySelector('iframe[title="Preview"]');
@@ -84,6 +84,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
       await preview(admin, (w, value) => w.getComputedStyle(w.document.body).getPropertyValue('--pw-dash-card-padding').trim() === value, '28px 30px');
       await choose(admin, 'Headline on the front page and dashboard', 'serif');
       await preview(admin, (w, value) => w.getComputedStyle(w.document.querySelector('h1')).fontFamily.startsWith(value), 'Georgia');
+      await choose(admin, 'Dashboard layout', 'board');
       for (const [view, path] of [['home', '/'], ['dashboard', '/dashboard']]) {
         await choose(admin, 'Preview', view);
         for (const width of ['390', '820', '1280']) {
@@ -91,16 +92,24 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
           await preview(admin, (w, [at, wide, theme]) => w.location.pathname === at && w.innerWidth === wide && w.document.body.dataset.paywarrTheme === theme, [path, Number(width), design]);
           const frame = await (await admin.locator('iframe[title="Preview"]').elementHandle()).contentFrame();
           await frame.waitForLoadState('networkidle');
+          if (view === 'dashboard') assert.equal(await frame.locator('.hub-arranged-board .hub-block').count(), 5, `${design}: the layout in the preview`);
           for (const what of (await frame.evaluate(inspect)).filter((found) => !upstream.test(found) && !bell.test(found))) errors.push(`${design} ${path} ${width}px in the preview: ${what}`);
         }
       }
     }
+    // A part that is not on the design's list is refused.
+    await admin.getByLabel('Front page: headline').evaluate((el) => window.Livewire.find(el.closest('[wire\\:id]').getAttribute('wire:id')).set('data.dashboard_blocks', ['summary', 'layouts.app']));
+    await button(admin, 'Save draft').click();
+    await said(admin, 'Not saved: check these fields');
     // The preview belongs to the staff member, and to addresses that ask for it.
+    await choose(admin, 'Preview', 'home');
+    await preview(admin, (w, value) => w.location.pathname === value, '/');
+    const address = await admin.locator('iframe[title="Preview"]').getAttribute('src');
     assert.equal((await shop(admin)).design, pack, 'staff see the shop\'s own design outside the preview');
-    await admin.goto(base + '/?theme-studio=1', { waitUntil: 'networkidle' });
+    await admin.goto(address, { waitUntil: 'networkidle' });
     assert.equal(await admin.locator('body').getAttribute('data-paywarr-theme'), designs.filter((d) => d.startsWith('paywarr')).pop());
     for (const page of [guest, customer]) {
-      await page.goto(base + '/?theme-studio=1', { waitUntil: 'networkidle' });
+      await page.goto(address, { waitUntil: 'networkidle' });
       assert.equal(await page.locator('body').getAttribute('data-paywarr-theme'), pack, 'no preview without the permission');
       assert.equal(await page.evaluate(() => document.body.inert), false);
     }
@@ -154,6 +163,16 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await said(admin, 'defaults');
     assert.equal(await text.inputValue(), readable);
     assert.equal(await headline(admin).inputValue(), '');
+    await choose(admin, 'Corners of cards and panels', 'large');
+    await preview(admin, corners, '22px');
+    const earlier = await admin.locator('iframe[title="Preview"]').getAttribute('src');
+    await choose(admin, 'Corners of cards and panels', 'square');
+    await preview(admin, corners, '0px');
+    // Each address keeps its own values, so a page that loads slowly cannot change a newer preview.
+    const older = await admin.context().newPage();
+    await older.goto(earlier, { waitUntil: 'networkidle' });
+    assert.equal(await older.evaluate(() => getComputedStyle(document.body).getPropertyValue('--wh-radius').trim()), '22px');
+    await older.close();
     await choose(admin, 'Corners of cards and panels', 'large');
     await preview(admin, corners, '22px');
     await button(admin, 'Publish').click();

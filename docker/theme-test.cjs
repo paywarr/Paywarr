@@ -1,11 +1,12 @@
 // One customer design (PAYWARR_PACK) on the shop's, member's and extensions' pages at desktop, tablet
 // and phone width: loads, its own stylesheet, no overflow, readable text, named and reachable controls.
 // Reports every problem at once. PAYWARR_LOCKED=1: what a guest sees of a closed shop.
+// PAYWARR_LAYOUT="rail:invoices,summary": only the dashboard, in that layout with those parts chosen.
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const { BASE: base, PAYWARR_PACK: pack, PAYWARR_THEME_SHOTS: shots, PAYWARR_LOCKED: locked } = process.env;
+const { BASE: base, PAYWARR_PACK: pack, PAYWARR_THEME_SHOTS: shots, PAYWARR_LOCKED: locked, PAYWARR_LAYOUT: layout } = process.env;
 const [service, invoice, ticket] = (process.env.PAYWARR_THEME_IDS || '').split(' ');
 const guestPages = locked ? ['/shop-access', '/login', '/password/request'] : ['/', '/products/streaming', '/products/streaming/standard', '/login', '/register', '/password/request', '/status'];
 const memberPages = ['/dashboard', '/', '/products/streaming', '/products/streaming/standard', '/products/streaming/standard/checkout', '/cart',
@@ -114,19 +115,40 @@ if (require.main === module) (async () => {
   };
   const look = async (page) => (await page.evaluate(inspect)).filter((what) => !upstream.test(what));
   const size = (page, width) => page.setViewportSize({ width, height: width === 320 ? 800 : 1000 });
-  try {
-    const guest = await open();
+  const signIn = async () => {
+    const member = await open();
+    await member.goto(base + '/login', { waitUntil: 'networkidle' });
+    await member.fill('input[type=email]', 'customer@example.com');
+    await member.fill('input[type=password]', 'Smoke-pass-12345');
+    await member.click('form button[type=submit]');
+    await member.waitForURL((url) => url.pathname !== '/login');
+    return member;
+  };
+  const arranged = async () => {
+    const [name, parts] = layout.split(':');
+    const wanted = parts ? parts.split(',') : ['summary', 'membership', 'subscriptions', 'invoices', 'tickets'];
+    if (!wanted.includes('membership')) wanted.push('membership');
+    // The side column keeps the chosen order; the membership is before or after it.
+    if (name === 'rail') wanted[wanted[0] === 'membership' ? 'unshift' : 'push'](...wanted.splice(wanted.indexOf('membership'), 1));
+    const member = await signIn();
     for (const width of widths) {
+      await size(member, width);
+      await visit(member, '/dashboard', width, `${name}-layout`);
+      same(await member.locator(`.hub-arranged-${name}`).count(), 1, `the ${name} layout`, width);
+      same((await member.locator('.hub-block').evaluateAll((all) => all.map((el) => el.className.split('hub-block-')[1]))).join(), wanted.join(), 'the parts in their order', width);
+      same(await member.locator('.pw-dash').count(), 1, 'the dashboard hook', width);
+      same(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once on the dashboard', width);
+    }
+  };
+  try {
+    if (layout) await arranged();
+    const guest = await open();
+    for (const width of layout ? [] : widths) {
       await size(guest, width);
       for (const url of guestPages) await visit(guest, url, width, locked ? 'closed' : 'guest');
     }
-    if (!locked) {
-      const member = await open();
-      await member.goto(base + '/login', { waitUntil: 'networkidle' });
-      await member.fill('input[type=email]', 'customer@example.com');
-      await member.fill('input[type=password]', 'Smoke-pass-12345');
-      await member.click('form button[type=submit]');
-      await member.waitForURL((url) => url.pathname !== '/login');
+    if (!locked && !layout) {
+      const member = await signIn();
       await size(member, widths[0]);
       await member.goto(base + '/products/streaming/standard/checkout', { waitUntil: 'networkidle' });
       // A product without choices goes straight to the cart.
@@ -169,9 +191,9 @@ if (require.main === module) (async () => {
     await browser.close();
   }
   if (problems.size) {
-    console.error(`${pack}${locked ? ' (closed shop)' : ''}: ${problems.size} problems`);
+    console.error(`${pack}${locked ? ' (closed shop)' : layout ? ` (${layout})` : ''}: ${problems.size} problems`);
     for (const [what, where] of problems) console.error(`  ${what}\n      ${where.length}x: ${where.slice(0, 4).join('; ')}`);
     process.exit(1);
   }
-  console.log(`${pack}${locked ? ' (closed shop)' : ''}: every page passed at ${widths.join(', ')}px`);
+  console.log(`${pack}${locked ? ' (closed shop)' : layout ? ` (${layout})` : ''}: every page passed at ${widths.join(', ')}px`);
 })();

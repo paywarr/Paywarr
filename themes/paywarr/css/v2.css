@@ -125,6 +125,20 @@ body.wh-v2 { background:hsl(var(--color-background)); }
 .wh-v2 .hub-side-active {background:var(--wh-accent-tint)!important;color:var(--wh-accent-pale)}
 .wh-v2 .hub-side-profile {padding:14px;border-top:1px solid hsl(var(--color-neutral));margin-top:12px;overflow-wrap:anywhere;color:hsl(var(--color-muted))}
 @media(max-width:800px){.wh-v2 .hub-detail-grid{grid-template-columns:1fr}}
+/* The dashboard in the shop's own arrangement (dashboard/arranged.blade.php). */
+.wh-v2 .hub-arranged,.wh-v2 .hub-arranged-column{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;align-items:start}
+.wh-v2 .hub-arranged .hub-dashboard-grid,.wh-v2 .hub-arranged .hub-invoices{margin-block:0}
+.wh-v2 .hub-arranged .hub-account-heading{margin-top:0!important}
+@media(min-width:960px){
+  .wh-v2 .hub-arranged-board .hub-arranged-column{display:flex;flex-wrap:wrap;align-items:stretch}
+  .wh-v2 .hub-arranged-board .hub-block{display:grid;grid-template-columns:minmax(0,1fr);flex:1 1 calc(50% - 8px);min-width:0}
+  .wh-v2 .hub-arranged-board .hub-block-summary,.wh-v2 .hub-arranged-board .hub-block-membership{display:block;flex-basis:100%}
+}
+@media(min-width:1250px){
+  .wh-v2 .hub-arranged-rail{grid-template-columns:minmax(0,1fr) minmax(270px,31%)}
+  .wh-v2 .hub-arranged-rail:has(> .hub-arranged-side:first-child){grid-template-columns:minmax(270px,31%) minmax(0,1fr)}
+  .wh-v2 .hub-arranged-side .hub-dashboard-grid{grid-template-columns:minmax(0,1fr)}
+}
 
 /* dev.5: storefront, product detail and registration */
 .wh-v2 .hub-shop-heading {padding:24px 0;border-bottom:1px solid hsl(var(--color-neutral));margin-bottom:24px}

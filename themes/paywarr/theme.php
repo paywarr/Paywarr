@@ -90,6 +90,28 @@ return [
             'validation' => 'in:design,sans,display,serif',
         ],
 
+        // --- Dashboard (dashboard/arranged.blade.php) ----------------------
+        [
+            'name' => 'dashboard_layout',
+            'label' => 'Dashboard layout',
+            'type' => 'select',
+            'group' => 'Dashboard',
+            'options' => ['design' => 'The design\'s own', 'single' => 'One column', 'rail' => 'Membership with a side column', 'board' => 'Two columns of cards'],
+            'default' => 'design',
+            'validation' => 'in:design,single,rail,board',
+        ],
+        [
+            'name' => 'dashboard_blocks',
+            'label' => 'Dashboard parts, in this order',
+            'type' => 'select',
+            'group' => 'Dashboard',
+            'multiple' => true,
+            'options' => ['summary' => 'Account numbers', 'membership' => 'Membership and extensions', 'subscriptions' => 'My subscriptions', 'invoices' => 'Unpaid invoices', 'tickets' => 'Open tickets'],
+            'default' => [],
+            'database_type' => 'array',
+            'description' => 'For every layout but the design\'s own. Empty = all of them. A part you leave out is hidden, except "Membership and extensions": customers need its notices.',
+        ],
+
         // --- Same options as the default theme -----------------------------
         [
             'name' => 'direct_checkout',

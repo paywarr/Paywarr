@@ -110,6 +110,9 @@ class ThemeStudio extends Page implements HasForms
             unset($field['action']);
             $sections[$field['group'] ?? ($field['type'] === 'color' ? 'Colors' : 'Content and options')][] = $input = FilamentInput::convert($field)
                 ->live(onBlur: in_array($field['type'], ['text', 'textarea', 'markdown', 'email', 'number'], true));
+            if ($input instanceof Select && ($field['multiple'] ?? false)) {
+                $input->reorderable();
+            }
             if ($input instanceof ColorPicker) {
                 // Filament sends a color when its panel is used; this sends a typed one too.
                 $input->extraInputAttributes(['x-on:change' => 'setTimeout(() => $wire.$commit())']);
@@ -145,8 +148,7 @@ class ThemeStudio extends Page implements HasForms
 
     private function preview(array $values): void
     {
-        Preview::show($this->design, $values);
-        $this->previewed = substr(md5((string) json_encode($values)), 0, 12);
+        $this->previewed = Preview::show($this->design, $values);
     }
 
     private function previewHtml(): string

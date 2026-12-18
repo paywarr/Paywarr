@@ -157,10 +157,11 @@ final class Designs
     private static function unchanged(string $design, ?string $rev, callable $then): mixed
     {
         return DB::transaction(function () use ($design, $rev, $then) {
-            $extension = Extension::whereKey(self::extension()->getKey())->lockForUpdate()->firstOrFail();
+            // Write first: SQLite refuses a transaction that has read and then writes after someone else did.
+            Extension::where('extension', 'PaywarrThemeStudio')->where('type', 'other')->touch();
 
-            return (self::draft($design)['rev'] ?? null) === $rev ? $then($extension) : null;
-        });
+            return (self::draft($design)['rev'] ?? null) === $rev ? $then(self::extension()) : null;
+        }, 3);
     }
 
     private static function extension(): Extension

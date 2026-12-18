@@ -53,3 +53,13 @@ test('designs: the shape fields and the contrast pairs fit together, and the def
         ok((max($pair) + .05) / (min($pair) + .05) >= $lowest, "$text on $background");
     }
 });
+test('designs: the dashboard\'s parts are the same list in theme.php and in the view', function () {
+    $root = dirname(__DIR__, 2) . '/themes/paywarr/';
+    $fields = array_column((require $root . 'theme.php')['settings'], null, 'name');
+    preg_match('/\$views = \[(.+)\];/', (string) file_get_contents($root . 'views/dashboard/arranged.blade.php'), $m);
+    preg_match_all("/'(\w+)' => (?:'([\w.-]+)'|null)/", $m[1], $parts);
+    same(array_keys($fields['dashboard_blocks']['options']), $parts[1], 'parts');
+    foreach (array_filter($parts[2]) as $view) {
+        ok(is_file($root . 'views/' . str_replace('.', '/', $view) . '.blade.php'), $view);
+    }
+});
