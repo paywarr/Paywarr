@@ -151,6 +151,13 @@ done
 
 # Theme Studio, on the last design: who may use it, drafts, publishing.
 artisan tinker --execute='\App\Models\Extension::create(["extension" => "PaywarrThemeStudio", "type" => "other", "name" => "PaywarrThemeStudio", "enabled" => true]);' >/dev/null
+# Saving while another process keeps writing to the database, as the queue and the scheduler do.
+artisan tinker --execute='$end = microtime(true) + 15; while (microtime(true) < $end) { \Illuminate\Support\Facades\DB::table("settings")->where("key", "theme")->update(["updated_at" => now()]); usleep(2000); }' >/dev/null &
+writer=$!
+saved="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeStudio\Designs::class; sleep(2);
+  for ($i = 0; $i < 40; $i++) { $rev = $d::saveDraft("paywarr", ["hero_title" => "Draft $i"], null); if (!$rev || !$d::discardDraft("paywarr", $rev)) { throw new \RuntimeException("draft $i"); } } echo "drafts-saved";' | tail -n 1)"
+wait "$writer"
+case "$saved" in *drafts-saved) ;; *) echo "Theme Studio could not save while the database was in use: $saved"; exit 1 ;; esac
 BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" node "$(dirname "$0")/theme-studio-test.cjs"
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 

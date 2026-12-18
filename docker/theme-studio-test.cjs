@@ -50,7 +50,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
   // Waits until the preview has loaded a page on which the check holds.
   const preview = (page, check, wanted) => page.waitForFunction(([source, value]) => {
     const inside = document.querySelector('iframe[title="Preview"]')?.contentWindow;
-    return inside?.document.readyState === 'complete' && inside.document.body.inert && new Function('w', 'value', `return (${source})(w, value)`)(inside, value);
+    return inside?.document.readyState === 'complete' && inside.document.body?.inert && new Function('w', 'value', `return (${source})(w, value)`)(inside, value);
   }, [check.toString(), wanted], { timeout: 20000 }).catch(async (e) => {
     const state = await page.evaluate(() => {
       const frame = document.querySelector('iframe[title="Preview"]');
