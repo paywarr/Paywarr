@@ -98,7 +98,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
       }
     }
     // A part that is not on the design's list is refused.
-    await admin.locator('[wire\\:model*="data.hero_title"]').evaluate((el) => window.Livewire.find(el.closest('[wire\\:id]').getAttribute('wire:id')).set('data.dashboard_blocks', ['summary', 'layouts.app']));
+    await admin.getByLabel('Front page: headline').evaluate((el) => window.Livewire.find(el.closest('[wire\\:id]').getAttribute('wire:id')).set('data.dashboard_blocks', ['summary', 'layouts.app']));
     await button(admin, 'Save draft').click();
     await said(admin, 'Not saved: check these fields');
     // The preview belongs to the staff member, and to addresses that ask for it.
