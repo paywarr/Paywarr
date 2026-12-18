@@ -183,9 +183,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        db: [sqlite]
-        sw: [allow, block, noclaim, nofetch]
-        copy: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        db: [sqlite, mariadb]
     steps:
       - uses: actions/checkout@v4
       - name: Browser for the access portal
@@ -196,19 +194,14 @@ jobs:
       - name: Admission, onboarding, purchase enforcement and shop portal
         env:
           DB: ${{ matrix.db }}
-          HUNT_SW: ${{ matrix.sw }}
           PORTAL_BROWSER: ${{ matrix.db == 'sqlite' && '1' || '0' }}
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOTS: ${{ runner.temp }}/shop-access
-        run: |
-          f=extensions/Servers/Paywarr/Concerns/HomeScreen.php
-          if [ "$HUNT_SW" = noclaim ]; then sed -i "s/self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim());});//" "$f"; ! grep -q clients.claim "$f"; fi
-          if [ "$HUNT_SW" = nofetch ]; then sed -i "/self.addEventListener('fetch'/s/self.addEventListener('fetch'/self.addEventListener('unused'/" "$f"; grep -q "'unused'" "$f"; fi
-          bash tests/access-control/integration/run.sh
+        run: bash tests/access-control/integration/run.sh
       - uses: actions/upload-artifact@v4
         if: always() && matrix.db == 'sqlite'
         with:
-          name: shop-access-preview-${{ matrix.sw }}-${{ matrix.copy }}
+          name: shop-access-preview
           path: ${{ runner.temp }}/shop-access
           if-no-files-found: ignore
 
