@@ -5,29 +5,42 @@ namespace Paymenter\Extensions\Others\PaywarrThemeStudio;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Qirolab\Theme\Theme;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Customer pages with the values in the studio's form, for that staff member's
- * session and only where the address asks for it (?theme-studio). The values
- * are in this request's config(); nothing is written to settings or cache.
+ * Customer pages with the values in the studio's form, for that staff member
+ * and only where the address names them (?theme-studio=<mark>). The values are
+ * in this request's config(); the shop's settings and their cache stay as they are.
+ *
+ * Not in the session: a page that is still loading writes its older copy of the
+ * session last, and the newest values would be lost.
  */
 final class Preview
 {
     public const QUERY = 'theme-studio';
 
-    private const SESSION = 'paywarr-theme-studio.preview';
-
-    public static function show(string $design, array $values): void
+    /** Keeps the values for a day and returns their mark for the address. */
+    public static function show(string $design, array $values): string
     {
-        session()->put(self::SESSION, ['design' => $design, 'values' => $values]);
+        $preview = ['design' => $design, 'values' => $values];
+        $mark = substr(md5((string) json_encode($preview)), 0, 12);
+        Cache::put(self::key($mark), $preview, now()->addDay());
+
+        return $mark;
+    }
+
+    private static function key(string $mark): string
+    {
+        return 'paywarr-theme-studio:' . Auth::id() . ':' . $mark;
     }
 
     public function handle(Request $request, Closure $next): Response
     {
-        $preview = $request->isMethod('GET') && $request->query->has(self::QUERY) && Auth::user()?->hasPermission('admin.settings.update')
-            ? $request->session()->get(self::SESSION) : null;
+        $mark = $request->isMethod('GET') ? $request->query->all()[self::QUERY] ?? null : null;
+        $preview = is_string($mark) && preg_match('/^[a-f0-9]{12}$/D', $mark) && Auth::user()?->hasPermission('admin.settings.update')
+            ? Cache::get(self::key($mark)) : null;
         if (!is_array($preview) || !isset(Designs::all()[$preview['design']])) {
             return $next($request);
         }

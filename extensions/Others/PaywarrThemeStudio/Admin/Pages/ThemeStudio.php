@@ -148,8 +148,7 @@ class ThemeStudio extends Page implements HasForms
 
     private function preview(array $values): void
     {
-        Preview::show($this->design, $values);
-        $this->previewed = substr(md5((string) json_encode($values)), 0, 12);
+        $this->previewed = Preview::show($this->design, $values);
     }
 
     private function previewHtml(): string

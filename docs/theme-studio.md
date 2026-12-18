@@ -69,9 +69,10 @@ Read from Paymenter v1.5.9's source and the bundled designs
    `Setting` model. There is no second store.
 3. **The draft is in the extension's own settings** (`draft_<directory>`), which
    Paymenter never loads with the shop's settings.
-4. **The preview is one request.** Middleware puts the form's values, kept in the
-   staff member's session, in `config()` for an address with `?theme-studio`,
-   after the permission check. Nothing is written to the shared cache.
+4. **The preview is one request.** Middleware puts the form's values in `config()`
+   for an address with `?theme-studio=<mark>`, after the permission check. The
+   values are kept for a day in the cache, per staff member and mark. The shop's
+   settings and their cache are not touched.
 5. **No design is named in the code.** Nothing in Paywarr's server extension or
    in Paymenter is changed for it.
 

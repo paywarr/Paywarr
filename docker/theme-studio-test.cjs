@@ -102,11 +102,14 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await button(admin, 'Save draft').click();
     await said(admin, 'Not saved: check these fields');
     // The preview belongs to the staff member, and to addresses that ask for it.
+    await choose(admin, 'Preview', 'home');
+    await preview(admin, (w, value) => w.location.pathname === value, '/');
+    const address = await admin.locator('iframe[title="Preview"]').getAttribute('src');
     assert.equal((await shop(admin)).design, pack, 'staff see the shop\'s own design outside the preview');
-    await admin.goto(base + '/?theme-studio=1', { waitUntil: 'networkidle' });
+    await admin.goto(address, { waitUntil: 'networkidle' });
     assert.equal(await admin.locator('body').getAttribute('data-paywarr-theme'), designs.filter((d) => d.startsWith('paywarr')).pop());
     for (const page of [guest, customer]) {
-      await page.goto(base + '/?theme-studio=1', { waitUntil: 'networkidle' });
+      await page.goto(address, { waitUntil: 'networkidle' });
       assert.equal(await page.locator('body').getAttribute('data-paywarr-theme'), pack, 'no preview without the permission');
       assert.equal(await page.evaluate(() => document.body.inert), false);
     }
@@ -160,6 +163,16 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await said(admin, 'defaults');
     assert.equal(await text.inputValue(), readable);
     assert.equal(await headline(admin).inputValue(), '');
+    await choose(admin, 'Corners of cards and panels', 'large');
+    await preview(admin, corners, '22px');
+    const earlier = await admin.locator('iframe[title="Preview"]').getAttribute('src');
+    await choose(admin, 'Corners of cards and panels', 'square');
+    await preview(admin, corners, '0px');
+    // Each address keeps its own values, so a page that loads slowly cannot change a newer preview.
+    const older = await admin.context().newPage();
+    await older.goto(earlier, { waitUntil: 'networkidle' });
+    assert.equal(await older.evaluate(() => getComputedStyle(document.body).getPropertyValue('--wh-radius').trim()), '22px');
+    await older.close();
     await choose(admin, 'Corners of cards and panels', 'large');
     await preview(admin, corners, '22px');
     await button(admin, 'Publish').click();
