@@ -100,7 +100,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     // A part that is not on the design's list is refused.
     await admin.locator('[wire\\:model*="data.hero_title"]').evaluate((el) => window.Livewire.find(el.closest('[wire\\:id]').getAttribute('wire:id')).set('data.dashboard_blocks', ['summary', 'layouts.app']));
     await button(admin, 'Save draft').click();
-    await admin.locator('[data-validation-error]').first().waitFor();
+    await said(admin, 'Not saved: check these fields');
     // The preview belongs to the staff member, and to addresses that ask for it.
     assert.equal((await shop(admin)).design, pack, 'staff see the shop\'s own design outside the preview');
     await admin.goto(base + '/?theme-studio=1', { waitUntil: 'networkidle' });
@@ -154,7 +154,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await text.fill('red;} body{display:none');
     await button(admin, 'Publish').click();
     await confirm(admin, 'Confirm');
-    await admin.getByText('must be a valid color').first().waitFor();
+    await said(admin, 'must be a valid color');
     assert.deepEqual(await shop(guest), { design: pack, headline: 'Draft <b>headline</b>' }, 'nothing was published');
     await button(admin, 'Use the defaults').click();
     await said(admin, 'defaults');

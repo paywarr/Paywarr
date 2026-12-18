@@ -6,6 +6,7 @@ use App\Classes\FilamentInput;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -112,6 +113,10 @@ class ThemeStudio extends Page implements HasForms
             if ($input instanceof Select && ($field['multiple'] ?? false)) {
                 $input->reorderable();
             }
+            if ($input instanceof ColorPicker) {
+                // Filament sends a color when its panel is used; this sends a typed one too.
+                $input->extraInputAttributes(['x-on:change' => 'setTimeout(() => $wire.$commit())']);
+            }
         }
 
         return $schema->statePath('data')->components(array_map(
@@ -165,7 +170,10 @@ class ThemeStudio extends Page implements HasForms
     {
         return [
             Action::make('saveDraft')->label('Save draft')->color('gray')->action(function () {
-                $rev = Designs::saveDraft($this->design, $this->values(), $this->rev);
+                if (($values = $this->checked('Not saved')) === null) {
+                    return;
+                }
+                $rev = Designs::saveDraft($this->design, $values, $this->rev);
                 $this->done($rev !== null, 'Draft saved. Customers don\'t see it yet.');
             }),
             Action::make('discardDraft')->label('Discard draft')->color('danger')->link()->requiresConfirmation()
@@ -185,7 +193,9 @@ class ThemeStudio extends Page implements HasForms
                     Checkbox::make('activate')->label('Also make this the shop\'s design'),
                 ])
                 ->action(function (array $data) {
-                    $values = $this->values();
+                    if (($values = $this->checked('Not published')) === null) {
+                        return;
+                    }
                     if ($unreadable = Designs::unreadable($this->design, $values)) {
                         Notification::make()->title('Not published: hard to read')->body(implode('. ', $unreadable) . '.')->danger()->persistent()->send();
 
@@ -202,6 +212,18 @@ class ThemeStudio extends Page implements HasForms
         $this->authorizeChange();
 
         return Designs::clean($this->design, $this->form->getState());
+    }
+
+    /** The form's values; null after telling which fields are not valid, so a dialog doesn't stay open over them. */
+    private function checked(string $refused): ?array
+    {
+        try {
+            return $this->values();
+        } catch (ValidationException $e) {
+            Notification::make()->title($refused . ': check these fields')->body(e(implode(' ', $e->validator->errors()->all())))->danger()->persistent()->send();
+
+            return null;
+        }
     }
 
     private function authorizeChange(): void
