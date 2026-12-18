@@ -100,10 +100,36 @@ final class AdmissionSeats
         return $free === null || $free > 0;
     }
 
-    /** The live (reserved or active) seat of an identity, if any. */
-    public function live(string $identity): ?object
+    /**
+     * The live (reserved or active) seat of an identity in $scope: '' for an
+     * ordinary or one-time-fee place, 'service:<server id>' for a place bought
+     * with a product of that service (Premium Access V2).
+     */
+    public function live(string $identity, string $scope = ''): ?object
     {
-        return $this->seats()->where('live_identity', $identity)->first();
+        return $this->seats()->where('live_identity', $identity)->where('scope', $scope)->first();
+    }
+
+    /** Any live seat of an identity, whatever its scope. */
+    public function liveAny(string $identity): ?object
+    {
+        return $this->seats()->where('live_identity', $identity)->orderBy('id')->first();
+    }
+
+    /** The scope of a service's places. */
+    public static function scope(int $serverId): string
+    {
+        return 'service:' . $serverId;
+    }
+
+    /** Live places of $scope (a service): active grants and open payment attempts. */
+    public function occupancyScope(string $scope, ?int $now = null): int
+    {
+        $now ??= time();
+
+        return $this->seats()->where('scope', $scope)->whereNotNull('live_identity')
+            ->where(fn ($q) => $q->where('state', 'reserved')->orWhere(fn ($q) => $q->where('state', 'active')
+                ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', $now))))->count();
     }
 
     /**
@@ -182,12 +208,12 @@ final class AdmissionSeats
         return (string) ($this->seats()->where('identity', $identity)->orderByDesc('id')->value('pool') ?? 'ordinary');
     }
 
-    /** Releases the live seat of $identity (revocation, refund). */
+    /** Releases every live seat of $identity (revocation, staff release): all its services too. */
     public function release(string $identity, string $reason, ?int $now = null): bool
     {
         $now ??= time();
         $done = $this->seats()->where('live_identity', $identity)
-            ->update(['state' => 'released', 'live_identity' => null, 'released_at' => $now, 'release_reason' => $reason] + $this->touch()) === 1;
+            ->update(['state' => 'released', 'live_identity' => null, 'released_at' => $now, 'release_reason' => $reason] + $this->touch()) >= 1;
         if ($done) {
             $this->audit('seat.release.' . $reason, $identity);
         }

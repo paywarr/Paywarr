@@ -201,30 +201,36 @@ try {
     $other = DB::table('extensions')->insertGetId(['name' => "IT other $tag", 'extension' => "ItOther$tag", 'type' => 'gateway',
         'enabled' => 1, 'created_at' => now(), 'updated_at' => now()]);
     $created['other'] = $other;
-    $sales = ['mode' => 'limited', 'fee' => '12.50', 'currency' => $currency, 'tax' => 'none', 'terms' => "Terms $tag",
-        'hold_minutes' => 30, 'settle_hours' => 24, 'gateways' => [$gateway]];
+    // Premium Access is off by default; places bought before V2 (a fee on an invoice line without a product) keep settling.
     Auth::setUser($admin);
-    seat_ok(refused(fn () => Payments::save(['mode' => 'limited', 'fee' => '0.00'] + $sales, 1, null, 0, $seats->pools()['premium']['version'])), 'a fee of zero is refused');
-    Payments::save($sales, 2, null, 0, $seats->pools()['premium']['version']);
-    seat_ok(Payments::read()['version'] === 1 && $seats->pools()['premium']['capacity'] === 2, 'staff configure a limited premium pool');
-    seat_ok(refused(fn () => Payments::save($sales, 3, null, 0, $seats->pools()['premium']['version'])), 'a stale settings revision is refused');
-    seat_ok(Payments::open(), 'the buy entry is open while a premium seat is free');
+    seat_ok(Payments::read()['mode'] === 'off' && !Payments::open(), 'Premium Access is off by default and shows no buy entry');
+    seat_ok(refused(fn () => Payments::save(['mode' => 'on', 'products' => [], 'gateways' => [$gateway]] + Payments::read(), 2, 0, $seats->pools()['premium']['version'])),
+        'Premium Access cannot open without a product');
+    $pool('premium', 2);
+    // A V1 attempt as the V1 code wrote it: one fee line, a reserved premium place bound to that invoice.
+    $attempt = function (User $user) use ($seats, $currency, $gateway, $tag): Invoice {
+        return DB::transaction(function () use ($user, $seats, $currency, $gateway, $tag): Invoice {
+            $invoice = Invoice::create(['user_id' => $user->id, 'currency_code' => $currency, 'due_at' => now(), 'status' => 'pending']);
+            $invoice->items()->create(['description' => 'Shop access', 'quantity' => 1, 'price' => '12.50']);
+            $identity = Store::key($user->email);
+            $seats->allocate('premium', fn () => $seats->insert($identity, (int) $user->id, 'premium', 'reserved', 'payment', time(), ['reserved_until' => time() + 1800,
+                'invoice_id' => $invoice->id, 'terms' => json_encode(['fee' => '12.50', 'currency' => $currency, 'tax_type' => 'none', 'tax_rate' => '0.00', 'tax' => '0.00',
+                    'total' => '12.50', 'user_id' => (int) $user->id, 'identity' => $identity, 'terms_hash' => hash('sha256', "Terms $tag"), 'validity_days' => null,
+                    'gateways' => [$gateway], 'settings_version' => 1, 'terms' => "Terms $tag", 'settle_until' => time() + 86400])]));
+
+            return $invoice;
+        });
+    };
 
     $buyer = $person('buyer');
     $unverified = $person('unverified', false);
-    Auth::setUser($buyer);
-    seat_ok(refused(fn () => (new Payments)->start($unverified, Payments::offer($unverified), 'Shop access')), 'an unverified account cannot reserve');
-    seat_ok(refused(fn () => (new Payments)->start($old[0], Payments::offer($old[0]), 'Shop access')), 'an approved customer cannot buy again');
-    seat_ok(refused(fn () => (new Payments)->start($buyer, ['total' => '9.99'] + Payments::offer($buyer), 'Shop access')), 'a stale amount is refused');
-    $invoice = (new Payments)->start($buyer, Payments::offer($buyer), 'Shop access');
+    seat_ok(!Payments::eligible($unverified) && !Payments::eligible($old[0]) && Payments::eligible($buyer),
+        'only a verified account that is not admitted may buy');
+    $invoice = $attempt($buyer);
     $seat = DB::table('paywarr_admission_seats')->where('invoice_id', $invoice->id)->first();
-    seat_ok($seat->state === 'reserved' && $seat->pool === 'premium' && (int) $seat->user_id === $buyer->id, 'a premium seat is reserved for the exact invoice');
-    seat_ok($invoice->items()->count() === 1 && $invoice->items()->first()->reference_type === null && $invoice->status === 'pending', 'one native invoice line with no service, upgrade or credit reference');
-    seat_ok((new Payments)->start($buyer, Payments::offer($buyer), 'Shop access')->id === $invoice->id && DB::table('paywarr_admission_seats')->where('user_id', $buyer->id)->count() === 1,
-        'a retry returns the same attempt: no second invoice or hold');
+    seat_ok($seat->state === 'reserved' && $seat->pool === 'premium' && $seat->scope === '' && (int) $seat->user_id === $buyer->id, 'a V1 premium seat is reserved for the exact invoice');
+    seat_ok(!Payments::eligible($buyer), 'an open attempt blocks another purchase');
     seat_ok($decide($buyer) !== 'allow', 'a reservation alone grants nothing');
-    $terms = json_decode($seat->terms, true);
-    seat_ok($terms['total'] === '12.50' && $terms['currency'] === $currency && $terms['terms'] === "Terms $tag", 'amount, currency, tax and terms are snapshotted');
 
     // Credit is refused; a partial payment waits; the exact payment grants.
     seat_ok(refused(fn () => ExtensionHelper::addPayment($invoice->id, null, 12.50, null, null, InvoiceTransactionStatus::Succeeded, true)), 'account credit cannot pay an admission invoice');
@@ -238,22 +244,22 @@ try {
     (new Payments)->settle((int) $invoice->id);
     (new Payments)->reconcile();
     seat_ok(DB::table('paywarr_admission_seats')->where('user_id', $buyer->id)->count() === 1 && $decide($buyer) === 'allow', 'repeated callbacks and reconciles are idempotent');
-    seat_ok(refused(fn () => (new Payments)->start($buyer, Payments::offer($buyer), 'Shop access')), 'an admitted buyer cannot buy again');
+    seat_ok(!Payments::eligible($buyer), 'an admitted buyer cannot buy again');
 
     // The last premium seat: the entry closes; an open attempt can still be paid.
     $second = $person('second');
     $third = $person('third');
-    $invoice2 = (new Payments)->start($second, Payments::offer($second), 'Shop access');
-    seat_ok(!Payments::open(), 'with the premium pool full the buy entry disappears');
-    seat_ok(refused(fn () => (new Payments)->start($third, Payments::offer($third), 'Shop access')), 'a new attempt is refused when the pool is full');
+    $invoice2 = $attempt($second);
+    seat_ok($seats->available('premium') === 0, 'with the premium pool full no place is free');
+    seat_ok(refused(fn () => $attempt($third)) && Invoice::where('user_id', $third->id)->doesntExist(), 'a new attempt is refused and rolled back when the pool is full');
     seat_ok((int) Payments::openAttempt($second)?->invoice_id === $invoice2->id, 'the open attempt stays resumable');
-    seat_ok(AdmissionRegistration::startPurchase("seat-new-$tag@example.com") === false, 'purchase registration closes with the pool full');
+    seat_ok(AdmissionRegistration::startPurchase("seat-new-$tag@example.com") === false, 'purchase registration stays closed while Premium Access is off');
     // Abandoned: the hold lapses with no payment; the invoice is cancelled and the seat freed.
     DB::table('paywarr_admission_seats')->where('invoice_id', $invoice2->id)->update(['reserved_until' => time() - 1]);
     (new Payments)->reconcile();
     seat_ok(Invoice::find($invoice2->id)->status === 'cancelled' && DB::table('paywarr_admission_seats')->where('invoice_id', $invoice2->id)->value('release_reason') === 'abandoned',
         'an abandoned checkout is cancelled and releases its seat');
-    seat_ok(Payments::open(), 'the buy entry reappears when a seat frees');
+    seat_ok($seats->available('premium') === 1, 'the place frees again');
     // Late payment after release: review, never a silent extra seat.
     ExtensionHelper::addPayment($invoice2->id, "ItGateway$tag", 12.50, null, "it-late-$tag");
     seat_ok(DB::table('paywarr_admission_seats')->where('invoice_id', $invoice2->id)->value('state') === 'review' && $decide($second) !== 'allow',
@@ -264,17 +270,17 @@ try {
 
     // Wrong gateway (not allowed) or overpayment: review; wrong owner cannot appear (the seat is bound to its account).
     $pool('premium', null);
-    $invoice3 = (new Payments)->start($third, Payments::offer($third), 'Shop access');
+    $invoice3 = $attempt($third);
     ExtensionHelper::addPayment($invoice3->id, "ItOther$tag", 12.50, null, "it-other-$tag");
     seat_ok(DB::table('paywarr_admission_seats')->where('invoice_id', $invoice3->id)->value('state') === 'review' && $decide($third) !== 'allow',
         'a payment through a gateway that is not allowed goes to review');
     $fourth = $person('fourth');
-    $invoice4 = (new Payments)->start($fourth, Payments::offer($fourth), 'Shop access');
+    $invoice4 = $attempt($fourth);
     DB::table('invoice_items')->where('invoice_id', $invoice4->id)->update(['price' => '10.00']);
     ExtensionHelper::addPayment($invoice4->id, "ItGateway$tag", 12.50, null, "it-cur-$tag");
     seat_ok(DB::table('paywarr_admission_seats')->where('invoice_id', $invoice4->id)->value('state') === 'review', 'an invoice whose amount differs from the snapshot goes to review');
     $fifth = $person('fifth');
-    $invoice5 = (new Payments)->start($fifth, Payments::offer($fifth), 'Shop access');
+    $invoice5 = $attempt($fifth);
     Invoice::find($invoice5->id)->update(['status' => 'paid']);
     (new Payments)->settle((int) $invoice5->id);
     seat_ok(DB::table('paywarr_admission_seats')->where('invoice_id', $invoice5->id)->value('state') === 'review' && $decide($fifth) !== 'allow',
@@ -282,7 +288,7 @@ try {
 
     // Revocation during payment: the payment cannot grant.
     $sixth = $person('sixth');
-    $invoice6 = (new Payments)->start($sixth, Payments::offer($sixth), 'Shop access');
+    $invoice6 = $attempt($sixth);
     $applied = Flow::apply('application', true, $sixth->email, [], time());
     $store->create($applied) || throw new RuntimeException('apply');
     $store->replace($applied, Flow::decline($applied, (int) $admin->id, time())) || throw new RuntimeException('decline');
@@ -297,14 +303,13 @@ try {
         'a refund or chargeback reported by the gateway ends the paid access');
     seat_ok(Invoice::find($invoice->id) !== null && $store->forUser((int) $buyer->id, $buyer->email) === 'approved', 'the invoice and the account record are kept');
 
-    // Turning sales off keeps grants and open attempts.
+    // Premium Access stays off: grants and open attempts are kept.
     $seventh = $person('seventh');
-    $invoice7 = (new Payments)->start($seventh, Payments::offer($seventh), 'Shop access');
-    Payments::save(['mode' => 'off'] + $sales, null, null, Payments::read()['version'], $seats->pools()['premium']['version']);
+    $invoice7 = $attempt($seventh);
     seat_ok(!Payments::open() && $decide($second) === 'allow' && (int) Payments::openAttempt($seventh)?->invoice_id === $invoice7->id,
-        'disabling sales keeps current grants and in-flight attempts');
+        'with Premium Access off current grants and in-flight attempts are kept');
     ExtensionHelper::addPayment($invoice7->id, "ItGateway$tag", 12.50, null, "it-after-off-$tag");
-    seat_ok($decide($seventh) === 'allow', 'an attempt in flight when sales stopped still completes');
+    seat_ok($decide($seventh) === 'allow', 'an attempt in flight while Premium Access is off still completes');
 
     $audits = DB::table('properties')->where('name', 'Shop access event')->where('value', 'like', '%payment.%')->count();
     seat_ok($audits >= 5, 'payment decisions are audited');

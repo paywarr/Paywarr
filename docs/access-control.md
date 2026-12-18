@@ -226,15 +226,89 @@ An open attempt can always be resumed.
 Ending access (expiry, release, refund, revocation) never cancels services or
 touches invoices and support. Turning sales off keeps grants and open attempts.
 
+## Premium Access V2: services and products
+
+Premium Access V2 replaces the one-time fee with Paymenter's own catalogue. Staff
+offer ordinary Paymenter products. Customers who are not admitted buy one of
+them through the native product page, cart and checkout. Paid access stays
+**off** by default. Applications, invitations and admitted customers are not
+affected.
+
+**Reuse.** There is no parallel product system. Paymenter supplies the products,
+plans, prices, billing periods, tax, coupons, gateways, invoices and
+provisioning. A *service* is the Paymenter server of an offered product, named
+as in Paymenter: Plex, Emby, Jellyfin, Silo or any other server extension. No
+service is hardcoded.
+
+**Settings** (*Shop Access → Premium Access*):
+
+- on or off;
+- the offered products, grouped by service;
+- capacity: one shared limit (the premium pool) or a limit per service, where
+  empty means unlimited;
+- whether a customer may buy more than one service;
+- the gateways allowed for the first invoice;
+- the hold and settlement windows;
+- the terms.
+
+V1 settings (a fee) read as off and keep their revision and gateways.
+
+**The way in.**
+
+1. The access page lists each service with its products, plans, prices and free
+   places. The customer accepts the terms and chooses a product.
+2. The choice (product, service, terms hash) is kept in the session. For an
+   account it is also kept in a property, so it survives registration, email
+   verification and signing in from another browser.
+3. While the choice holds, only that product's page and the cart open for a
+   customer who is not admitted.
+4. In Paymenter's checkout transaction:
+   - `Service::creating` claims the purchase, and refuses a changed choice or
+     terms, a free plan, or a customer who is not eligible;
+   - `Service::created` reserves a place under the pool lock: the shared limit,
+     or the per-service count of reserved and active places;
+   - `InvoiceItem::created` binds the place to the invoice line and its amount.
+
+   A full service refuses and rolls back the whole checkout.
+5. The gateway rules of V1 apply to that first invoice.
+6. The same state machine grants after commit. It needs the invoice paid, by an
+   accepted gateway, to exactly the line's price × quantity.
+7. Paymenter provisions the service natively. The place then has no expiry: it
+   lasts as long as the service.
+
+**Release.** A place is released when its service is cancelled or deleted
+(`service-ended`), when the customer is revoked (all places), or when staff
+release it. An abandoned unpaid hold cancels its invoice and its pending
+service. Renewals are ordinary Paymenter invoices.
+
+**Several services.** Places are unique per identity *and* scope
+(`service:<server id>`, or empty for ordinary and V1 places). With *multiple* on,
+a customer admitted only through bought places may buy another service. Buying
+more of a service already held is an ordinary purchase without a new place.
+
+**Migration.** `2026_12_18_000001_add_paywarr_admission_seat_scope` adds `scope`
+and `service_id` and widens the live uniqueness to `(live_identity, scope)`.
+Existing places get scope `''`. Open V1 fee attempts still settle with their own
+terms and validity.
+
+**Known limits.**
+
+- A line priced at zero (a free plan or a full coupon) cannot buy a place: the
+  checkout is refused.
+- A payment in review still lets Paymenter provision the service; staff decide
+  in payment review.
+- A suspended service keeps its place until it is cancelled.
+
 **Admin.** One *Shop access* page with an always visible summary (mode, pending
 applications, ordinary and premium places in use / held / free with open, full,
-unlimited or off — the same numbers the gate uses) and four tabs:
+unlimited or off — the same numbers the gate uses) and five tabs:
 *Applications & invitations* (status filter, pending first, search, direct
 invitation), *Members & places* (all places with search, pool and status filters
 and paging; customer and place detail; release of one exact place, renew,
 restore, revoke, payment review and refunds — all with optimistic versions),
-*Access settings* (mode, applications, ordinary limit and validity, paid access
-grouped as price, places and validity, payment) and *Portal texts*. The open tab
+*Access settings* (mode, applications, ordinary limit and validity),
+*Premium Access* (services and products, places, payment, terms and the places per
+service) and *Portal texts*. The open tab
 is kept in the URL; unsaved drafts survive switching tabs.
 
 **Email verification.** Buying needs a verified address; nothing is
@@ -248,7 +322,9 @@ as another account, or when changed or expired, it shows what to do instead of
 a bare 403. Tests: `http.php` (https `APP_URL`, plain http through the proxy,
 the link read from Paymenter's email log) and the browser journey.
 
-**Downgrade.** Not supported once paid access was used: without the seat tables
+**Downgrade.** Not supported once paid access was used. Rolling back V2's scope
+migration needs at most one live place per customer, so release extra service
+places first. Without the seat tables
 every approved account is admitted again, including expired or refunded paid
 ones. Revoke those first, or keep the release with these migrations.
 

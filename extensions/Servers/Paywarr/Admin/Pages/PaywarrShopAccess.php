@@ -30,7 +30,10 @@ class PaywarrShopAccess extends Page
     protected static ?string $slug = 'paywarr-shop-access';
     protected string $view = 'wizarr::admin.shop-access';
 
-    public const TABS = ['applications' => 'Applications & invitations', 'members' => 'Members & places', 'settings' => 'Access settings', 'texts' => 'Portal texts'];
+    public const TABS = ['applications' => 'Applications & invitations', 'members' => 'Members & places', 'settings' => 'Access settings', 'premium' => 'Premium Access', 'texts' => 'Portal texts'];
+
+    /** Tabs only staff who configure shop access see. */
+    private const CONFIGURE_TABS = ['settings', 'premium', 'texts'];
 
     public const SEAT_PAGE = 25;
 
@@ -61,7 +64,8 @@ class PaywarrShopAccess extends Page
     public string $ordinaryDays = '';
     public array $sales = [];
     public string $premiumCapacity = '';
-    public string $premiumDays = '';
+    /** Per-service limits, by Paymenter server id ('' = unlimited). */
+    public array $premiumLimits = [];
 
     #[Locked]
     public ?int $seatId = null;
@@ -118,7 +122,7 @@ class PaywarrShopAccess extends Page
     public function mount(): void
     {
         abort_unless(self::canAccess(), 403);
-        if (!isset(self::TABS[$this->tab]) || (in_array($this->tab, ['settings', 'texts'], true) && !AdmissionSettings::canConfigure())) {
+        if (!isset(self::TABS[$this->tab]) || (in_array($this->tab, self::CONFIGURE_TABS, true) && !AdmissionSettings::canConfigure())) {
             $this->tab = 'applications';
         }
         $this->loadSettings();
@@ -140,10 +144,12 @@ class PaywarrShopAccess extends Page
         $this->ordinaryCapacity = (string) ($pools['ordinary']['capacity'] ?? '');
         $this->ordinaryDays = (string) ($pools['ordinary']['validity_days'] ?? '');
         $this->premiumCapacity = (string) ($pools['premium']['capacity'] ?? '');
-        $this->premiumDays = (string) ($pools['premium']['validity_days'] ?? '');
         $this->salesRevision = $sales['version'];
         unset($sales['version']);
+        $this->premiumLimits = array_map(fn ($limit) => $limit === null ? '' : (string) $limit, $sales['limits']);
+        unset($sales['limits']);
         $sales['gateways'] = array_map('strval', $sales['gateways']);
+        $sales['products'] = array_map('strval', $sales['products']);
         $this->sales = $sales;
     }
 
@@ -168,18 +174,21 @@ class PaywarrShopAccess extends Page
     public function saveSales(): void
     {
         abort_unless(AdmissionSettings::canConfigure(), 403);
-        $this->validate(['premiumCapacity' => ['nullable', 'integer', 'min:0', 'max:1000000'], 'premiumDays' => ['nullable', 'integer', 'min:1', 'max:36500'],
-            'sales.fee' => ['required', 'regex:/\A\d{1,10}(\.\d{1,2})?\z/'], 'sales.hold_minutes' => ['required', 'integer'], 'sales.settle_hours' => ['required', 'integer']]);
+        $this->validate(['premiumCapacity' => ['nullable', 'integer', 'min:0', 'max:1000000'], 'premiumLimits.*' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+            'sales.hold_minutes' => ['required', 'integer'], 'sales.settle_hours' => ['required', 'integer']]);
+        $ids = fn ($values) => array_values(array_map('intval', array_filter((array) $values, 'is_numeric')));
         $sales = $this->sales;
-        $sales['fee'] = number_format((float) $sales['fee'], 2, '.', '');
         $sales['hold_minutes'] = (int) $sales['hold_minutes'];
         $sales['settle_hours'] = (int) $sales['settle_hours'];
-        $sales['gateways'] = array_values(array_map('intval', array_filter((array) ($sales['gateways'] ?? []), 'is_numeric')));
-        $sales['currency'] = (string) ($sales['currency'] ?? '');
+        $sales['gateways'] = $ids($sales['gateways'] ?? []);
+        $sales['products'] = $ids($sales['products'] ?? []);
+        $sales['multiple'] = (bool) ($sales['multiple'] ?? false);
+        $sales['terms'] = (string) ($sales['terms'] ?? '');
+        $sales['limits'] = array_map(fn ($limit) => self::optional((string) $limit), $this->premiumLimits);
         try {
-            AdmissionPayments::save($sales, self::optional($this->premiumCapacity), self::optional($this->premiumDays), $this->salesRevision, $this->poolVersions['premium'] ?? -1);
+            AdmissionPayments::save($sales, self::optional($this->premiumCapacity), $this->salesRevision, $this->poolVersions['premium'] ?? -1);
             $this->loadCapacity();
-            Notification::make()->title('Paid access saved')->body('Current grants and open payments are kept.')->success()->send();
+            Notification::make()->title('Premium Access saved')->body('Current places and open payments are kept.')->success()->send();
         } catch (Throwable $e) {
             $this->addError('sales', $e instanceof \DomainException ? $e->getMessage() : 'Could not save. Refresh and try again.');
         }
@@ -210,7 +219,7 @@ class PaywarrShopAccess extends Page
 
     public function selectTab(string $tab): void
     {
-        abort_unless(isset(self::TABS[$tab]) && (!in_array($tab, ['settings', 'texts'], true) || AdmissionSettings::canConfigure()), 403);
+        abort_unless(isset(self::TABS[$tab]) && (!in_array($tab, self::CONFIGURE_TABS, true) || AdmissionSettings::canConfigure()), 403);
         // Unsaved drafts stay in this component's state; only the visible panel changes.
         $this->tab = $tab;
     }
@@ -450,7 +459,7 @@ class PaywarrShopAccess extends Page
         $configure = AdmissionSettings::canConfigure();
 
         return [
-            'tabs' => array_filter(self::TABS, fn ($key) => $configure || !in_array($key, ['settings', 'texts'], true), ARRAY_FILTER_USE_KEY),
+            'tabs' => array_filter(self::TABS, fn ($key) => $configure || !in_array($key, self::CONFIGURE_TABS, true), ARRAY_FILTER_USE_KEY),
             'modes' => AdmissionSettings::MODES, 'configure' => $configure,
             'issue' => $canUpdate && $user->hasPermission('admin.users.create'),
             'update' => $canUpdate, 'records' => $this->tab === 'applications' ? $this->pageOfRecords() : ['items' => [], 'next_cursor' => null],
@@ -462,10 +471,11 @@ class PaywarrShopAccess extends Page
     private function capacityData(): array
     {
         $empty = ['seatDetail' => null, 'seatDetailEmail' => null, 'pools' => null, 'seatList' => collect(), 'seatTotal' => 0, 'seatEmails' => collect(), 'seatStatus' => null, 'liveSeat' => null,
-            'salesModes' => AdmissionPayments::MODES, 'salesMode' => 'off', 'currencies' => [], 'gateways' => [], 'taxNote' => ''];
+            'salesModes' => AdmissionPayments::MODES, 'salesMode' => 'off', 'gateways' => [], 'services' => [], 'serviceNames' => [], 'productOptions' => []];
         try {
             $seats = new AdmissionSeats;
-            $salesMode = AdmissionPayments::read()['mode'];
+            $sales = AdmissionPayments::read();
+            $salesMode = $sales['mode'];
             $pools = [];
             foreach ($seats->pools() as $name => $pool) {
                 $free = $seats->available($name);
@@ -492,17 +502,31 @@ class PaywarrShopAccess extends Page
             $this->seatPage = min($this->seatPage, max(1, (int) ceil($total / self::SEAT_PAGE)));
             $list = $query->orderByRaw("state = 'review' desc")->orderByDesc('id')->offset(($this->seatPage - 1) * self::SEAT_PAGE)->limit(self::SEAT_PAGE)->get();
             $emails = User::query()->whereIn('id', $list->pluck('user_id')->filter())->pluck('email', 'id');
-            $tax = config('settings.tax_enabled', false) ? 'Paymenter tax is on (' . config('settings.tax_type', 'inclusive') . '): the fee is treated like a product price.' : 'Paymenter tax is off: the fee is the total.';
+            // Every product of a service (a Paymenter server) can be offered; services are named as in Paymenter.
+            $productOptions = [];
+            foreach (\App\Models\Product::query()->with('server')->whereNotNull('server_id')->orderBy('name')->get() as $product) {
+                $productOptions[(int) $product->server_id] ??= ['name' => (string) ($product->server->name ?? 'Service ' . $product->server_id), 'products' => []];
+                $productOptions[(int) $product->server_id]['products'][(int) $product->id] = (string) $product->name;
+            }
+            $serviceNames = array_map(fn ($service) => $service['name'], $productOptions);
+            // Per service: in use, held and free, from the same rows the checkout counts.
+            $services = [];
+            foreach (\Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess::catalog($sales) as $id => $service) {
+                $scope = AdmissionSeats::scope($id);
+                $services[$id] = ['name' => $service['name'], 'free' => $service['free'],
+                    'active' => DB::table('paywarr_admission_seats')->where('scope', $scope)->where('state', 'active')->count(),
+                    'reserved' => DB::table('paywarr_admission_seats')->where('scope', $scope)->where('state', 'reserved')->count(),
+                    'status' => $service['full'] ? 'full' : ($service['free'] === null ? 'unlimited' : 'open')];
+            }
 
             $seatDetail = $this->seatId === null ? null : DB::table('paywarr_admission_seats')->where('id', $this->seatId)->first();
 
             return ['seatDetail' => $seatDetail, 'seatDetailEmail' => $seatDetail?->user_id ? User::query()->whereKey($seatDetail->user_id)->value('email') : null,
                 'pools' => $pools, 'seatList' => $list, 'seatTotal' => $total, 'seatEmails' => $emails,
                 'seatStatus' => $this->selected === null ? null : $seats->status(AdmissionStore::key($this->selected)),
-                'liveSeat' => $this->selected === null ? null : $seats->live(AdmissionStore::key($this->selected)),
-                'salesModes' => AdmissionPayments::MODES, 'salesMode' => $salesMode,
-                'currencies' => DB::table('currencies')->pluck('code')->all(),
-                'gateways' => \App\Models\Gateway::query()->pluck('name', 'id')->all(), 'taxNote' => $tax];
+                'liveSeat' => $this->selected === null ? null : $seats->liveAny(AdmissionStore::key($this->selected)),
+                'salesModes' => AdmissionPayments::MODES, 'salesMode' => $salesMode, 'services' => $services, 'serviceNames' => $serviceNames,
+                'productOptions' => $productOptions, 'gateways' => \App\Models\Gateway::query()->pluck('name', 'id')->all()];
         } catch (Throwable) {
             return $empty;
         }

@@ -4,7 +4,8 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
-No changes beyond 2.29.0 are recorded here yet.
+- Premium Access V2 (off by default): customers who are not admitted choose a Paymenter product of a service (any Paymenter server, e.g. Plex, Emby, Jellyfin or Silo) and buy it through the native checkout. Capacity is shared or per service; staff choose whether several services may be bought. The place opens after a confirmed payment and is freed when the service ends or access is revoked. All settings are in Shop Access → Premium Access. V1 fee settings read as off; existing places are kept.
+- Paymenter's Verify Email link works behind an https reverse proxy without Trusted Proxies, and refused links explain what to do.
 
 ## 2.29.0
 

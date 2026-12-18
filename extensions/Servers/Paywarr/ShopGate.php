@@ -40,7 +40,7 @@ class ShopGate
     /** Explicit guest exceptions; not a prefix match or a customer-editable URL. */
     private const GUEST_ROUTES = [
         'extensions.wizarr.shop-access', 'extensions.wizarr.shop-access.register',
-        'extensions.wizarr.shop-access.buy', 'extensions.wizarr.shop-access.buy.register',
+        'extensions.wizarr.shop-access.buy', 'extensions.wizarr.shop-access.buy.start', 'extensions.wizarr.shop-access.buy.register',
         'login', '2fa', 'password.request', 'password.reset', 'oauth.redirect', 'oauth.handle',
         'extensions.wizarr.discord.login', 'extensions.wizarr.discord.callback',
         'legacy.extensions.wizarr.discord.login', 'legacy.extensions.wizarr.discord.callback',
@@ -84,7 +84,7 @@ class ShopGate
             return $next($request);
         }
         $admission = (new StorefrontAccess(new AdmissionStore))->decide(Auth::user());
-        if ($admission !== 'allow') {
+        if ($admission !== 'allow' && !\Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess::allowsPage($request, Auth::user())) {
             return $this->refuse($admission);
         }
         if (!self::$discord || self::$extension === null || !$request->routeIs(...self::GATED_ROUTES)) {

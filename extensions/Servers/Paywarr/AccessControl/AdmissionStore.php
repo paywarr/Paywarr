@@ -243,8 +243,8 @@ final class AdmissionStore
                 User::query()->lockForUpdate()->find($userId);
                 $this->binding($userId, true);
                 $seats = new AdmissionSeats;
-                $live = $seats->live(self::key($email));
-                if ($action === 'release' && $live !== null && $live->state === 'active') {
+                $live = $seats->liveAny(self::key($email));
+                if ($action === 'release' && $live !== null && $seats->status(self::key($email)) === null) {
                     // Ends the grant (frees its place) without revoking the decision; renew gives a new one.
                     $seats->release(self::key($email), 'staff', time());
                 } elseif ($action === 'renew' && $live === null && $seats->status(self::key($email)) === 'expired') {

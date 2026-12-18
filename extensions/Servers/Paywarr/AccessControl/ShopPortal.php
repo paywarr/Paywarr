@@ -61,7 +61,7 @@ final class ShopPortal
             ->header('Referrer-Policy', 'no-referrer');
     }
 
-    /** GET /shop-access/buy: the offer with the final amount, before anything is reserved. */
+    /** GET /shop-access/buy: the services and products on offer, and the customer's choice. */
     public function buy()
     {
         if (!in_array((new AdmissionStore)->mode(), ['application', 'invite'], true)) {
@@ -69,25 +69,19 @@ final class ShopPortal
         }
         $user = Auth::user();
         try {
-            if (($attempt = AdmissionPayments::openAttempt($user)) !== null) {
+            if (($attempt = AdmissionPayments::openAttempt($user)) !== null && $attempt->invoice_id !== null) {
                 return redirect()->route('invoices.show', \App\Models\Invoice::findOrFail($attempt->invoice_id));
             }
             $settings = AdmissionPayments::read();
+            $catalog = PremiumAccess::catalog($settings);
             $open = AdmissionPayments::open();
             $verified = $user !== null && $user->hasVerifiedEmail();
-            $eligible = $verified && AdmissionPayments::eligible($user);
-            $quote = $open ? AdmissionPayments::quote($verified ? $user : null, $settings) : null;
-            $days = (new AdmissionSeats)->pools()['premium']['validity_days'];
-            $nonce = null;
-            if ($open && $eligible) {
-                // What this page shows is what can be invoiced: the offer is kept server-side, the form carries only its nonce.
-                $offer = AdmissionPayments::offer($user);
-                $quote = $offer;
-                $days = $offer['validity_days'];
-                $settings['terms'] = $offer['terms'];
-                $nonce = bin2hex(random_bytes(16));
-                $offers = array_filter((array) session()->get(AdmissionPayments::OFFERS, []), fn ($o) => is_array($o) && ($o['until'] ?? 0) > time());
-                session()->put(AdmissionPayments::OFFERS, array_slice($offers, -4, null, true) + [$nonce => $offer]);
+            $eligible = $verified && AdmissionPayments::eligible($user, null, $settings);
+            $choice = PremiumAccess::choice($user);
+            $chosen = $choice === null ? null : PremiumAccess::offered($choice['product_id'], $settings);
+            if ($chosen !== null && ($choice['terms_hash'] !== hash('sha256', $settings['terms']) || ($catalog[(int) $chosen->server_id]['full'] ?? true))) {
+                // The terms changed or the service filled up since: the customer chooses again.
+                $chosen = null;
             }
         } catch (Throwable) {
             return response('Shop access is temporarily unavailable.', 503)->header('Cache-Control', 'private, no-store');
@@ -96,36 +90,36 @@ final class ShopPortal
             session()->put('url.intended', route('extensions.wizarr.shop-access.buy', [], false));
         }
         $copy = AdmissionCopy::texts();
+        $currency = session('currency', config('settings.default_currency'));
         $html = view('wizarr::client.shop-buy', ['copy' => $copy, 'user' => $user, 'verified' => $verified, 'eligible' => $eligible,
-            'open' => $open, 'quote' => $quote, 'days' => $days, 'terms' => $settings['terms'], 'nonce' => $nonce,
+            'open' => $open, 'catalog' => $catalog, 'chosen' => $chosen, 'terms' => $settings['terms'], 'currency' => $currency,
             'impersonating' => session()->has('impersonating')])->render();
 
         return response()->view('layouts.app', ['slot' => new HtmlString($html), 'title' => $copy['buy_heading']])
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 
-    /** POST /shop-access/buy: the confirmed amount reserves a seat and opens the native invoice. */
+    /**
+     * POST /shop-access/buy: the customer chooses a product and accepts the
+     * terms. A verified customer who may buy goes on to Paymenter's own product
+     * page; otherwise back here to sign in, register or verify first, with the
+     * choice kept.
+     */
     public function startBuy(Request $request)
     {
         $user = Auth::user();
         $copy = AdmissionCopy::texts();
-        $nonce = $request->input('offer');
-        $offers = (array) session()->get(AdmissionPayments::OFFERS, []);
-        $offer = is_string($nonce) ? ($offers[$nonce] ?? null) : null;
-        if (!$user || $request->input('accept') !== '1' || !is_array($offer)) {
+        $product = $request->input('product');
+        if ($request->input('accept') !== '1' || !is_string($product) || !ctype_digit($product)
+            || ($choice = PremiumAccess::choose($user, (int) $product)) === null) {
             return redirect()->route('extensions.wizarr.shop-access.buy')->with('shop_access_error', $copy['buy_changed']);
         }
-        try {
-            $invoice = (new AdmissionPayments)->start($user, $offer, $copy['buy_item']);
-            unset($offers[$nonce]);
-            session()->put(AdmissionPayments::OFFERS, $offers);
-        } catch (Throwable $e) {
-            $message = $e instanceof OfferChanged ? $copy['buy_changed'] : $copy['buy_error'];
-
-            return redirect()->route('extensions.wizarr.shop-access.buy')->with('shop_access_error', $message);
+        $chosen = PremiumAccess::offered($choice['product_id']);
+        if ($user === null || !$user->hasVerifiedEmail() || !AdmissionPayments::eligible($user, $choice['server_id']) || $chosen?->category === null) {
+            return redirect()->route('extensions.wizarr.shop-access.buy');
         }
 
-        return redirect()->route('invoices.show', $invoice);
+        return redirect()->route('products.show', ['category' => $chosen->category, 'product' => $chosen]);
     }
 
     /** POST /shop-access/buy/register: a new customer opens native registration to buy access. */

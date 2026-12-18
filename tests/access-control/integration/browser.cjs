@@ -91,7 +91,7 @@ async function fillRegistration(page, email) {
     await admin.locator('[data-admission-admin]').waitFor();
     const settings = admin.locator('.pw-access-admin');
     await settings.locator('[data-access-summary]').waitFor();
-    assert.equal(await admin.locator('[role=tab]').count(), 4, 'one page, four tabs');
+    assert.equal(await admin.locator('[role=tab]').count(), 5, 'one page, five tabs');
     await themeTokenChanges(settings.locator('section').first(), '--studio-panel', 'rgb(27, 38, 49)', 'var(--studio-panel)');
     await openTab(admin, 'settings');
     await themeTokenChanges(button(admin, 'Save shop access'), '--studio-accent', 'rgb(38, 110, 178)', 'var(--studio-accent)');
@@ -210,7 +210,23 @@ async function fillRegistration(page, email) {
     await customer.goto(base + '/cart');
     assert.equal(new URL(customer.url()).pathname,'/cart');
     console.log('  ok    explicit restoration works in an existing session');
-    // Paid access (issue #151): browser-setup enabled one premium place with a fee.
+    // Premium Access V2: browser-setup offers a Plex and a Jellyfin product with one shared place.
+    // The way in: choose a product on the access page, then Paymenter's own product page, cart and checkout.
+    const nativeCheckout = async (page, slug) => {
+      await page.waitForURL(url => url.pathname === `/products/media-access/${slug}`);
+      await button(page, 'Add to cart').click();
+      // Paymenter skips its configure step when the product has nothing to choose and adds it to the cart.
+      await page.waitForURL(url => url.pathname === '/cart' || url.pathname === `/products/media-access/${slug}/checkout`);
+      if (new URL(page.url()).pathname !== '/cart') {
+        await button(page, 'Checkout').click();
+        await page.waitForURL(url => url.pathname === '/cart');
+      }
+      await button(page, 'Checkout').click();
+      await page.waitForURL(url => /^\/invoices\/[^/]+$/.test(url.pathname)).catch(async e => {
+        // Paymenter reports a refused checkout as a notification on the cart page.
+        throw new Error('checkout stayed on the cart: ' + (await page.locator('body').innerText()).slice(0, 1200).replace(/\s+/g, ' '));
+      });
+    };
     await admin.reload({waitUntil:'networkidle'});
     await settings.locator('[data-pool-count=premium][data-available="1"]').waitFor();
     await openTab(admin, 'texts');
@@ -220,49 +236,63 @@ async function fillRegistration(page, email) {
     await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
     await guest.locator('[data-buy-entry]').filter({hasText:'Become a member'}).click();
     await guest.waitForURL(url => url.pathname === '/shop-access/buy');
-    await guest.locator('[data-buy-total="9.00"]').waitFor();
+    assert.equal(await guest.locator('[data-buy-service]').count(), 2, 'every offered service is listed');
+    await guest.locator('[data-buy-service]').filter({hasText:'Plex'}).locator('[data-buy-plan]').filter({hasText:'9.00'}).waitFor();
+    await guest.locator('[data-buy-service]').filter({hasText:'Jellyfin'}).locator('[data-buy-free="1"]').waitFor();
     await guest.locator('[data-buy-terms]').waitFor();
     assert.ok(await guest.locator('[data-shop-buy]').evaluate(e => e.scrollWidth <= e.clientWidth + 1));
     await themeTokenChanges(guest.locator('.pw-entry-panel'), '--color-background-secondary', '218 20% 27%', 'hsl(var(--color-background-secondary))');
     await snap(guest,'buy-guest-mobile');
-    console.log('  ok    guests see the buy entry with editable text and the final amount');
+    console.log('  ok    guests see each service with its Paymenter products, prices and free places');
+    await guest.goto(base + '/products/media-access/plex-access', {waitUntil:'networkidle'});
+    assert.notEqual(new URL(guest.url()).pathname, '/products/media-access/plex-access', 'the product page stays closed without a choice');
     await login(buyer, 'buyer@example.com');
+    await buyer.goto(base + '/products/media-access/plex-access', {waitUntil:'networkidle'});
+    assert.notEqual(new URL(buyer.url()).pathname, '/products/media-access/plex-access', 'an offered product is not a way around the access page');
     await buyer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
-    await buyer.locator('input[name=accept]').check();
-    await button(buyer, 'Continue to payment').click();
-    await buyer.waitForURL(url => /^\/invoices\/[^/]+$/.test(url.pathname));
+    const plexForm = buyer.locator('[data-buy-product]').filter({hasText:'Plex access'});
+    await plexForm.locator('input[name=accept]').check();
+    await plexForm.getByRole('button', {name:'Choose', exact:true}).click();
+    await nativeCheckout(buyer, 'plex-access');
     const invoicePath = new URL(buyer.url()).pathname;
     await buyer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     assert.equal(new URL(buyer.url()).pathname, invoicePath, 'a second visit resumes the same invoice');
     await buyer.goto(base + '/cart', {waitUntil:'networkidle'});
-    assert.notEqual(new URL(buyer.url()).pathname, '/cart', 'an unpaid attempt grants nothing');
+    assert.notEqual(new URL(buyer.url()).pathname, '/cart', 'an unpaid purchase grants nothing');
     await buyer.goto(base + '/shop-access', {waitUntil:'networkidle'});
     await buyer.locator('[data-buy-resume]').waitFor();
     assert.equal(await buyer.locator('[data-buy-entry]').count(), 0);
-    console.log('  ok    one invoice per attempt, resumable, no access before payment');
+    console.log('  ok    choose, product page, cart and checkout: one invoice, resumable, no access before payment');
     await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
-    assert.equal(await guest.locator('[data-buy-entry]').count(), 0, 'full premium pool hides the buy entry');
+    assert.equal(await guest.locator('[data-buy-entry]').count(), 0, 'the full shared limit hides the buy entry');
     await guest.locator('[data-shop-access]').getByRole('link', {name:'Sign in', exact:true}).waitFor();
     await guest.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     await guest.locator('[data-buy-unavailable]').waitFor();
     await admin.reload({waitUntil:'networkidle'});
     await settings.locator('[data-pool-count=premium][data-reserved="1"][data-available="0"][data-status=full]').waitFor();
     await openTab(admin, 'members');
-    await settings.locator('[data-seat=reserved][data-pool=premium]').waitFor();
-    await openTab(admin, 'settings');
-    await settings.locator('[data-paid-access]').getByLabel('Premium places').fill('2');
-    await button(admin, 'Save paid access').click();
-    await admin.getByText('Paid access saved').first().waitFor();
+    await settings.locator('.pa-seat[data-seat=reserved][data-pool=premium]').filter({hasText:'Plex'}).waitFor();
+    await openTab(admin, 'premium');
+    const premium = settings.locator('[data-paid-access]');
+    await settings.locator('[data-premium-services]').locator('[data-premium-count][data-reserved="1"]').filter({hasText:'Plex'}).waitFor();
+    await premium.getByLabel('Premium places for all services').fill('2');
+    await button(admin, 'Save Premium Access').click();
+    await admin.getByText('Premium Access saved').first().waitFor();
     await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
     await guest.locator('[data-buy-entry]').waitFor();
-    console.log('  ok    the buy entry hides when full and reappears with a free place');
+    console.log('  ok    the buy entry hides when full and reappears with a free place (Shop Access, Premium Access tab)');
     await customer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     await customer.locator('[data-buy-ineligible]').waitFor();
     console.log('  ok    an admitted customer cannot buy again');
-    // A new customer's whole way in: buy entry, registration, the link from Paymenter's verification
-    // mail opened in another browser (sign in first, then verified), and checkout.
+    // A new customer's whole way in: choice, registration, the link from Paymenter's verification
+    // mail opened in another browser (sign in first, then verified), and the native checkout.
     const fresh = await pageFor(390,844);
     await fresh.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    const jellyForm = fresh.locator('[data-buy-product]').filter({hasText:'Jellyfin access'});
+    await jellyForm.locator('input[name=accept]').check();
+    await jellyForm.getByRole('button', {name:'Choose', exact:true}).click();
+    await fresh.waitForURL(url => url.pathname === '/shop-access/buy');
+    await fresh.locator('[data-buy-chosen]').filter({hasText:'Jellyfin access'}).waitFor();
     await fresh.locator('#buy-register-email').fill('fresh-buyer@example.com');
     await button(fresh, 'Create account').click();
     await fresh.waitForURL(url => url.pathname === '/register');
@@ -271,6 +301,7 @@ async function fillRegistration(page, email) {
     await fresh.waitForURL(url => url.pathname !== '/register');
     await fresh.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     await fresh.getByText('Verify your email address before you buy access.').waitFor();
+    await fresh.locator('[data-buy-chosen]').filter({hasText:'Jellyfin access'}).waitFor();
     const mailOut = execFileSync('docker', ['exec', '-e', 'MAIL_TO=fresh-buyer@example.com', '-w', '/app', process.env.IT_CONTAINER, 'sh', '-ec',
       '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \\"/it/mail-link.php\\";"']).toString();
     const mailed = mailOut.match(/^LINK (\S+)$/m)?.[1];
@@ -285,16 +316,16 @@ async function fillRegistration(page, email) {
     await phone.waitForLoadState('networkidle');
     await phone.goto(mailed, {waitUntil:'networkidle'});
     assert.notEqual(await phone.locator('[data-verify-link]').count(), 1, 'the link verifies after signing in');
-    await fresh.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
-    await fresh.locator('input[name=accept]').check();
-    await button(fresh, 'Continue to payment').click();
-    await fresh.waitForURL(url => /^\/invoices\/[^/]+$/.test(url.pathname));
+    // The choice made before registering survived registration and verification in another browser.
+    await phone.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    await phone.locator('[data-buy-chosen]').filter({hasText:'Jellyfin access'}).locator('[data-buy-continue]').click();
+    await nativeCheckout(phone, 'jellyfin-access');
     await phone.goto(mailed.replace(/signature=./, 'signature=0'), {waitUntil:'networkidle'});
     await phone.locator('[data-verify-link=invalid]').waitFor();
     await snap(phone, 'verify-invalid-mobile');
     await phone.close();
     await fresh.close();
-    console.log('  ok    buy, register, verify from the mail in another browser, then checkout');
+    console.log('  ok    choose, register, verify from the mail in another browser, then the native checkout');
     // Members & places: more than one page, search, filters, paging and an exact release.
     await openTab(admin, 'members');
     const list = settings.locator('[data-seat-list]');
@@ -312,6 +343,7 @@ async function fillRegistration(page, email) {
     await list.getByLabel('Status').selectOption('current');
     await list.getByLabel('Pool').selectOption('premium');
     await list.locator('[data-seat-total="2"]').waitFor();
+    await list.locator('.pa-seat[data-pool=premium]').filter({hasText:'Jellyfin'}).waitFor();
     await list.locator('.pa-seat[data-pool=premium]').filter({has:admin.getByRole('button', {name:'buyer@example.com', exact:true})}).getByRole('button').first().click();
     await settings.locator('[data-seat-detail=reserved]').waitFor();
     assert.doesNotMatch(await settings.locator('[data-panel=members]').innerText(), /[0-9a-f]{64}/, 'no token on the page');
@@ -328,7 +360,7 @@ async function fillRegistration(page, email) {
     const adminMobile = await pageFor(390, 844);
     await login(adminMobile, 'admin@example.com');
     for (const [page, size] of [[admin, 'desktop'], [adminMobile, 'mobile']]) {
-      for (const key of ['applications', 'members', 'settings', 'texts']) {
+      for (const key of ['applications', 'members', 'settings', 'premium', 'texts']) {
         await page.goto(base + '/admin/paywarr-shop-access?tab=' + key, {waitUntil:'networkidle'});
         await page.locator(`[data-panel=${key}]`).waitFor();
         await fits(page);
