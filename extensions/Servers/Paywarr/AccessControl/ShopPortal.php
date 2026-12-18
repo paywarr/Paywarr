@@ -11,6 +11,26 @@ use Throwable;
 
 final class ShopPortal
 {
+    // A verification link may be opened in a different session. Keep the
+    // originating browser's intent separate from the single-request login flash.
+    private const WAITING = 'paywarr.waiting_for_verification';
+
+    public static function waiting(): bool
+    {
+        return Auth::check() && session(self::WAITING . '.user') === Auth::id();
+    }
+
+    /** Also follow verification while the customer is on Paymenter's resend page. */
+    public static function verificationFooter(): array
+    {
+        if (!request()->routeIs('extensions.wizarr.shop-access.buy', 'verification.notice')
+            || request()->has('change') || !self::waiting() || Auth::user()->hasVerifiedEmail()) {
+            return [];
+        }
+
+        return ['view' => new HtmlString(view('wizarr::client.shop-wait')->render())];
+    }
+
     public function show()
     {
         $store = new AdmissionStore;
@@ -68,6 +88,11 @@ final class ShopPortal
             return redirect()->route('home');
         }
         $user = Auth::user();
+        if (request()->has('verification_status')) {
+            // Status only. Never follow checkout redirects in a background request.
+            return response()->json(['verified' => self::waiting() && $user?->hasVerifiedEmail()])
+                ->header('Cache-Control', 'private, no-store');
+        }
         try {
             if (($attempt = AdmissionPayments::openAttempt($user)) !== null && $attempt->invoice_id !== null) {
                 return redirect()->route('invoices.show', \App\Models\Invoice::findOrFail($attempt->invoice_id));
@@ -79,8 +104,23 @@ final class ShopPortal
             $eligible = $verified && AdmissionPayments::eligible($user, null, $settings);
             $choice = PremiumAccess::choice($user);
             $chosen = $choice === null ? null : PremiumAccess::offered($choice['product_id'], $settings);
-            if ($chosen?->category && $eligible && session('paywarr.resume') && !request()->has('change') && !session()->has('shop_access_error')
+            $resume = session('paywarr.resume', false);
+            // The email tab can share this session. Its flash must not consume
+            // the original tab's intent before that tab returns to the cart.
+            if ($verified && !$resume && self::waiting()) {
+                $waiting = session()->pull(self::WAITING);
+                $resume = $waiting['choice'] === $choice;
+            } elseif ($user && !$verified && $chosen && !request()->has('change') && !session()->has('impersonating')) {
+                session()->put(self::WAITING, ['user' => $user->id, 'choice' => $choice]);
+            }
+            if ($chosen?->category && $eligible && $resume && !request()->has('change') && !session()->has('shop_access_error')
                 && AdmissionPayments::eligible($user, (int) $chosen->server_id, $settings)) {
+                // Paymenter auto-adds a single-plan product on checkout mount.
+                // A second tab sharing this cart must not add another copy.
+                if (\App\Classes\Cart::items()->contains('product_id', $chosen->id)) {
+                    return redirect()->route('cart');
+                }
+
                 return redirect()->route('products.checkout', ['category' => $chosen->category, 'product' => $chosen]);
             }
         } catch (Throwable) {

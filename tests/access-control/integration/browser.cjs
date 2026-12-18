@@ -339,6 +339,7 @@ async function fillRegistration(page, email) {
     await fresh.getByText('Verify your email address before you buy access.').waitFor();
     await fresh.locator('[data-buy-chosen]').filter({hasText:'Jellyfin access'}).waitFor();
     await snap(fresh, 'verification');
+    await fresh.locator('[data-premium-wait]').waitFor({state:'attached'});
     const checkState = verified => {
       const out = execFileSync('docker', ['exec', '-w', '/app', process.env.IT_CONTAINER, 'sh', '-ec',
         '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \\"/it/verification-state.php\\";"']).toString();
@@ -346,6 +347,10 @@ async function fillRegistration(page, email) {
       console.log('  ok    database email_verified_at set:', verified, 'and Jellyfin choice retained');
     };
     checkState(false);
+    const blocked = await fresh.request.get(base + '/products/media-access/jellyfin-access/checkout', {maxRedirects:0});
+    assert.equal(blocked.status(), 302, 'unverified customer cannot start product checkout');
+    const notice = await fresh.request.get(base + '/email/verify');
+    assert.match(await notice.text(), /data-premium-wait=/, 'the native resend page also follows verification');
     const mailOut = execFileSync('docker', ['exec', '-e', 'MAIL_TO=fresh-buyer@example.com', '-w', '/app', process.env.IT_CONTAINER, 'sh', '-ec',
       '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \\"/it/mail-link.php\\";"']).toString();
     const mailed = mailOut.match(/^LINK (\S+)$/m)?.[1];
@@ -364,15 +369,18 @@ async function fillRegistration(page, email) {
     checkState(true);
     await fresh.bringToFront();
     await fresh.waitForURL(url => url.pathname === '/cart');
+    await fresh.locator('.hub-cart-item').filter({hasText:'Jellyfin access'}).waitFor();
+    assert.equal(await fresh.locator('.hub-cart-item').count(), 1);
     await nativeCheckout(fresh, 'jellyfin-access');
+    const invoice = new URL(fresh.url()).pathname;
     await fresh.route('https://*.paypal.com/**', route => route.fulfill({status:200, body:'Gateway handoff'}));
-    await button(fresh, 'Pay').click();
     await fresh.getByText('Browser sandbox', {exact:true}).click();
     await fresh.locator('button[wire\\:click="processPayment"]').click();
     await fresh.waitForURL(url => url.hostname === 'www.sandbox.paypal.com');
     const payment = new URL(fresh.url());
     assert.equal(payment.pathname, '/cgi-bin/webscr');
     assert.equal(payment.searchParams.get('amount'), '9.00');
+    assert.equal(new URL(payment.searchParams.get('return')).pathname, invoice);
     assert.equal(payment.searchParams.get('business'), 'sandbox@example.com');
     console.log('  ok    original browser reaches PayPal IPN sandbox redirect');
     await phone.goto(mailed.replace('signature=', 'signature=0'), {waitUntil:'networkidle'});

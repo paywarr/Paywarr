@@ -265,6 +265,12 @@ V1 settings (a fee) read as off and keep their revision and gateways.
 3. Paymenter's login event moves the guest choice to the account. After login
    or successful email verification (including on another device), Paywarr
    checks availability and terms again and opens native product checkout.
+   The original browser retains its own pending choice while the mail link
+   can be opened in another session. The purchase and resend pages check
+   verification on return and every eight seconds while visible for up to
+   30 minutes. Refreshing the purchase page also works without JavaScript.
+   The status check never opens checkout. Only a normal page visit can resume
+   the same account and selection, subject to eligibility and capacity.
    Paymenter skips configuration for a single plan without options.
    While the choice holds, only that product's page and the cart open for a
    customer who is not admitted.
@@ -340,4 +346,7 @@ ones. Revoke those first, or keep the release with these migrations.
 **Tests.** `tests/access-control/integration/seats.php` and `payments.php` run on
 SQLite and MariaDB; `browser.cjs` covers the portal on mobile and every admin
 tab on desktop and at 390px (screenshots in the `shop-access-preview` artifact).
-Live gateways still need a sandbox run before paid access is exposed.
+The cross-browser test checks the database before and after verification,
+then follows the original browser to Paymenter's PayPal IPN sandbox redirect.
+Playwright intercepts that request. Provider processing and callbacks still
+need a sandbox run before paid access is exposed.
