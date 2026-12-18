@@ -12,3 +12,9 @@ html:not(.dark) :is(.text-yellow-300, .text-yellow-500, .text-yellow-600, .text-
 html:not(.dark) :is(.text-red-500, .text-red-600) { color: hsl(var(--color-error)); }
 html:not(.dark) :is(.fill-yellow-600) { fill: hsl(var(--color-warning)); }
 html:not(.dark) .text-gray-500 { color: hsl(var(--color-muted)); }
+html:not(.dark) body.wh-v2 {
+    --wh-accent-soft: color-mix(in srgb, hsl(var(--color-primary)) 88%, black);
+    --wh-accent-pale: color-mix(in srgb, hsl(var(--color-primary)) 72%, black);
+}
+html:not(.dark) .wh-v2 .hub-stat.services .hub-number { color: hsl(var(--color-success)); }
+html:not(.dark) .wh-v2 .hub-service-badge { background: hsl(var(--color-warning) / .1); border-color: hsl(var(--color-warning) / .4); color: hsl(var(--color-warning)); }

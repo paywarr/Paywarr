@@ -12,6 +12,7 @@ return function (): array {
         'danish' => $danish,
         'active' => $user->services()->where('status', 'active')->count(),
         'pending' => $user->invoices()->where('status', 'pending')->count(),
+        'tickets' => $user->tickets()->where('status', '!=', 'closed')->count(),
         'support' => !config('settings.tickets_disabled', false),
         'greeting' => ($danish ? ['Godnat', 'Godmorgen', 'God eftermiddag', 'Godaften'] : ['Good night', 'Good morning', 'Good afternoon', 'Good evening'])[$part],
         'first' => trim((string) ($user->first_name ?? '')) ?: $user->name,

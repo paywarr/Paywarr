@@ -25,7 +25,7 @@ return [
         'auth/register' => ["@include('parts.auth.register')", 'wire:submit.prevent="submit"'],
         'dashboard/heading' => ['data-pw-headline'],
         'dashboard/content' => ["hook('pages.dashboard.paywarr')", "@include('dashboard.account-summary')"],
-        'dashboard/account-summary' => ['data-pw-summary', '$active', '$pending', '$support'],
+        'dashboard/account-summary' => ['data-pw-summary', '$active', '$pending', '$tickets'],
         'services/index' => ['$services->links()', "__('services.no_services')"],
         'services/show' => ["@include('parts.service.alert')", "@include('parts.service.facts')", "@include('parts.service.actions')", "@include('parts.service.extension')"],
         'invoices/index' => ['$invoices->links()', "__('invoices.no_invoices')"],
@@ -36,5 +36,5 @@ return [
         'client/account/index' => ["@include('parts.account.profile')"],
     ],
     // A design arranges; it does not act, ask the database or decide. "wire:submit" is only for the two sign-in forms above.
-    'forbidden' => '/wire:(click|model|poll|init)|\$wire|\$this->|<script|\bDB::|App\\\\(Models|Helpers|Services)|->(where|update|save|create|delete|first)\(|style="[^"]*(position:|z-index)/',
+    'forbidden' => '/wire:(click|model|poll|init)|\$wire|\$this->|<script|\bDB::|App\\\\(Models|Helpers|Services)|->(where\w*|update|save|create|delete|first)\(|style="[^"]*(position:|z-index)/',
 ];
