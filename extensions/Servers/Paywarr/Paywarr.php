@@ -1197,6 +1197,7 @@ class Wizarr extends Server
         Event::listen('footer', fn () => $this->renderStatusBar());
         // "Send me news and offers by mail" on sign-up and Account (MailList).
         self::ensureMailListField();
+        Event::listen('footer', fn () => AccessControl\ShopPortal::verificationFooter());
         Event::listen('footer', fn () => $this->renderCheckoutOptIn());
         Event::listen('footer', fn () => $this->renderMailListAsk());
         // A friend's link: the note, and the code put in the cart (Loyalty).

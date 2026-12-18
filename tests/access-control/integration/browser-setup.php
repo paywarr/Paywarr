@@ -29,7 +29,7 @@ $user = User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Customer', 'e
 $invite = AdmissionActions::review()->issue($user->email, null, 2);
 $registration = AdmissionActions::review()->issue('new-registration@example.com', null, 2);
 // Premium Access V2: two services (Paymenter servers) with one product each, one shared place,
-// a disabled row of a gateway Paymenter ships (Paymenter's cart loads every gateway's class); nothing is paid.
+// Paymenter’s PayPal IPN gateway in test mode. Playwright intercepts the outbound redirect.
 User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Buyer', 'email' => 'buyer@example.com',
     'password' => bcrypt('Portal-pass-12345'), 'email_verified_at' => now()]);
 $currency = DB::table('currencies')->value('code');
@@ -38,7 +38,10 @@ if ($currency === null) {
     $currency = 'XTS';
 }
 $gateway = DB::table('extensions')->insertGetId(['name' => 'Browser sandbox', 'extension' => 'PayPal_IPN', 'type' => 'gateway',
-    'enabled' => 0, 'created_at' => now(), 'updated_at' => now()]);
+    'enabled' => 1, 'created_at' => now(), 'updated_at' => now()]);
+$sandbox = App\Models\Gateway::findOrFail($gateway);
+$sandbox->settings()->create(['key' => 'email', 'value' => 'sandbox@example.com']);
+$sandbox->settings()->create(['key' => 'test_mode', 'value' => '1']);
 $category = Category::create(['name' => 'Media access', 'slug' => 'media-access']);
 $offered = [];
 foreach (['Plex' => 'plex-access', 'Jellyfin' => 'jellyfin-access'] as $name => $slug) {

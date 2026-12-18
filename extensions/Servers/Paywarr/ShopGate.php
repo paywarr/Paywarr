@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionRegistration;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\ShopPortal;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
 
 /**
@@ -61,6 +62,9 @@ class ShopGate
 
     public function handle(Request $request, Closure $next)
     {
+        if ($request->routeIs('verification.notice') && ShopPortal::waiting() && Auth::user()->hasVerifiedEmail()) {
+            return redirect()->route('extensions.wizarr.shop-access.buy');
+        }
         if ($request->routeIs('verification.verify')) {
             // Let Paymenter validate the signature and fulfill verification first.
             $wasVerified = Auth::user()?->hasVerifiedEmail();
