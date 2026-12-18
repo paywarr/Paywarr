@@ -132,7 +132,13 @@ async function fillRegistration(page, email) {
       await listRequested;
       await modal.waitFor({state:'hidden'});
       const followUp = admin.waitForResponse(isUpdate);
-      await admin.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      // Now and then the list has loaded before the deletion and scrolling asks for nothing: refresh it instead.
+      const loaded = admin.getByText('No properties', {exact:true});
+      if (await loaded.count()) {
+        await loaded.first().evaluate(e => { window.Livewire.find(e.closest('[wire\\:id]').getAttribute('wire:id')).$refresh(); });
+      } else {
+        await admin.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      }
       assert.equal((await followUp).status(), 404, 'the old page asks for the deleted user');
       // Sending a toast is a Livewire round trip of its own.
       await admin.waitForTimeout(1500);
