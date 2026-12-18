@@ -76,3 +76,13 @@ changes the form controls, status colors and Paymenter's own pages with it.
 
 `version` in `theme-packs/contract.php` goes up when a design that followed the
 earlier version would no longer pass. Adding an optional part does not.
+
+## Pages a design does not draw itself
+
+Help, status, devices, statistics and other extensions' pages have their own markup. `theme-packs/common/common.css`
+gives them, the modals and Paymenter's framed pages one structure; a design sets the look in its `appearance.css`:
+
+- `--pw-plain-width`, `--pw-plain-padding`, `--pw-plain-title`: the page and its heading.
+- `--pw-modal-radius`: the corners of modals (otherwise the design's own radius).
+- `.pw-subtabs`: the links between the account pages, from `<x-navigation.account-tabs />`. Every design shows them,
+  in its frame for `kind="account"` and on `client/account/index`, where its menu does not.
