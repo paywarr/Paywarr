@@ -7,7 +7,7 @@
         @endif
         <a class="hub-product-link" href="{{ route('services') }}" wire:navigate>{{ __('dashboard.view_all') }} ↗</a>
     </section>
-    <section class="hub-tile hub-detail hub-invoices"><h2>{{ __('dashboard.unpaid_invoices') }}</h2><livewire:invoices.widget :limit="3" /><a class="hub-product-link" href="{{ route('invoices') }}" wire:navigate>{{ __('dashboard.view_all') }} ↗</a></section>
+    <section class="hub-tile hub-detail"><h2>{{ __('dashboard.unpaid_invoices') }}</h2><livewire:invoices.widget :limit="3" /><a class="hub-product-link" href="{{ route('invoices') }}" wire:navigate>{{ __('dashboard.view_all') }} ↗</a></section>
 </div>
 @if($support)
 <section class="hub-tile hub-detail hub-invoices"><h2>{{ __('dashboard.open_tickets') }}</h2><livewire:tickets.widget /><a class="hub-product-link" href="{{ route('tickets') }}" wire:navigate>{{ __('dashboard.view_all') }} ↗</a></section>

@@ -4,17 +4,19 @@
     --pw-dash-card-padding: clamp(16px, 2.4vw, 32px);
     --pw-dash-card-border: 1px solid hsl(var(--color-base) / .12);
     --pw-dash-grid-gap: 1.4rem;
+    --pw-dash-shortcut-radius: 8px;
     --pw-dash-shortcut-hover-transform: none;
     --pw-dash-watch-background: linear-gradient(115deg, var(--wh-accent-tint), var(--wh-surface) 72%);
 }
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub { max-width: 1540px; }
+.wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-tile { border-radius: var(--pw-dash-card-radius); }
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-welcome h1,
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-intro h1 {
     font-family: ui-sans-serif, system-ui, sans-serif; font-weight: 800; letter-spacing: -.04em; line-height: 1.05;
 }
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-welcome h1 { font-size: clamp(2rem, 5vw, 4.5rem); }
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-home .hub-intro {
-    grid-column: 1 / -1; min-height: clamp(250px, 35vw, 460px); border-radius: 8px;
+    grid-column: 1 / -1; min-height: clamp(250px, 35vw, 460px);
     align-items: flex-end; background: linear-gradient(105deg, var(--wh-surface) 25%, var(--wh-accent-tint));
 }
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-home .hub-account,

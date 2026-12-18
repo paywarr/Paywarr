@@ -60,7 +60,9 @@ const { chromium } = require('playwright');
     const shot = async (name, width) => {
       if (!screenshotDir) return;
       await fs.mkdir(screenshotDir, { recursive: true });
-      await page.screenshot({ path: path.join(screenshotDir, [pack, name, width].join('-') + '.png'), fullPage: true });
+      await page.screenshot({ path: path.join(screenshotDir, [pack, name, width].join('-') + '.png'), fullPage: true,
+        // Show what appears on scrolling, and what the mail question covers.
+        style: '#paywarr-ask{display:none!important}[data-pw-reveal]{opacity:1!important;translate:none!important;scale:none!important;transition:none!important}' });
     };
     try {
       await checkPage('/');
