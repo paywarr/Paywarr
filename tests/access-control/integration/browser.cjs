@@ -134,6 +134,9 @@ async function fillRegistration(page, email) {
       assert.equal(await toast.count(), 0, 'no error toast on the Users list');
       await admin.goto(base + '/admin/users?search=delete-check%40example.com', {waitUntil:'networkidle'});
       assert.equal(await row.count(), 0, 'the deleted user is absent from the list');
+      // The expected 404 also rejects Livewire's own promise: an object without an
+      // error name, which staff never see.
+      errors.splice(0, errors.length, ...errors.filter(error => !/^ on \/admin\/users\/[^/]+\/edit$/.test(error)));
       console.log('  ok    native admin deletion returns to users without an error');
     } finally {
       showList();
