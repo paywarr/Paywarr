@@ -6,6 +6,7 @@ use App\Classes\FilamentInput;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
@@ -107,8 +108,12 @@ class ThemeStudio extends Page implements HasForms
         foreach (Designs::fields($this->design) as $field) {
             // A field's own button expects Paymenter's Settings page.
             unset($field['action']);
-            $sections[$field['group'] ?? ($field['type'] === 'color' ? 'Colors' : 'Content and options')][] = FilamentInput::convert($field)
+            $sections[$field['group'] ?? ($field['type'] === 'color' ? 'Colors' : 'Content and options')][] = $input = FilamentInput::convert($field)
                 ->live(onBlur: in_array($field['type'], ['text', 'textarea', 'markdown', 'email', 'number'], true));
+            if ($input instanceof ColorPicker) {
+                // Filament sends a color when its panel is used; this sends a typed one too.
+                $input->extraInputAttributes(['x-on:change' => 'setTimeout(() => $wire.$commit())']);
+            }
         }
 
         return $schema->statePath('data')->components(array_map(
