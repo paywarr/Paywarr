@@ -2,8 +2,9 @@
 
 // The front page's content: texts from the design's fields, the subscriptions, the apps and the questions.
 // In a view: @php(extract((require base_path('themes/paywarr/data/storefront.php'))($categories)))
+require __DIR__ . '/texts.php';
+
 return function ($categories): array {
-    app('translator')->addNamespace('paywarr-theme', base_path('themes/paywarr/lang'));
     $h = 'paywarr-theme::home.';
     // An empty field means the default text, in the visitor's language (lang/).
     $title = theme('hero_title', '') ?: __($h . 'title', ['name' => config('app.name')]);

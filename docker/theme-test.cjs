@@ -50,6 +50,7 @@ const inspect = () => {
     }
     return layers.reverse().reduce((below, layer) => below.flatMap((b) => layer.map((top) => over(top, b))).slice(0, 64), [[255, 255, 255, 1]]);
   };
+  if (document.body.outerHTML.includes('paywarr-theme::')) found.push('a text is missing: ' + document.body.outerHTML.match(/paywarr-theme::[\w.]+/)[0]);
   if (document.documentElement.scrollWidth > innerWidth + 1) found.push(`the page is ${document.documentElement.scrollWidth}px wide`);
   for (const el of document.querySelectorAll('body *')) {
     if (!shown(el)) continue;

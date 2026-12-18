@@ -2,8 +2,9 @@
 
 // One product as a design shows it: its cheapest plan's price, what it includes, and where to buy it.
 // In a view: $card = (require base_path('themes/paywarr/data/product.php'))($product, $category)
+require __DIR__ . '/texts.php';
+
 return function ($product, $category): array {
-    app('translator')->addNamespace('paywarr-theme', base_path('themes/paywarr/lang'));
     $h = 'paywarr-theme::home.';
     // From Paywarr: what each subscription includes; without it, prices and descriptions only.
     $info = (app()->bound('wizarr.storefront') ? (array) app('wizarr.storefront') : [])[$product->id] ?? [];

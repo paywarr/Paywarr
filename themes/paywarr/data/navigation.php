@@ -2,9 +2,9 @@
 
 // The shop's and the member's links, as Paymenter and the extensions register them, sorted for a menu.
 // In a view: @php(extract((require base_path('themes/paywarr/data/navigation.php'))()))
+require __DIR__ . '/texts.php';
+
 return function (): array {
-    // Paymenter 1.5.9 does not register theme translations on its own.
-    app('translator')->addNamespace('paywarr-theme', base_path('themes/paywarr/lang'));
     // On a phone the top bar's links are listed above the dashboard's; a link
     // that is in both (Requests, My stats, Report a problem) is shown once.
     $topLinks = \App\Classes\Navigation::getLinks();
