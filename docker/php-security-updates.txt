@@ -4,3 +4,5 @@
 laravel/framework
 league/commonmark
 symfony/http-foundation
+# Only in Paymenter 1.6 (passkeys): the fixed symfony/http-kernel refuses its locked version.
+symfony/serializer

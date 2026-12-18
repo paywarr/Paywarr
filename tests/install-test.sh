@@ -21,6 +21,19 @@ bash "$ROOT/install.sh" "$PM" >/dev/null 2>&1 || true
 [ -f "$PM/extensions/Others/PaywarrSeasons/seasons.js" ] || fail "Seasons not installed"
 [ -f "$PM/extensions/Others/PaywarrStats/PaywarrStats.php" ] && diff -rq "$ROOT/extensions/Others/PaywarrStats" "$PM/extensions/Others/PaywarrStats" >/dev/null || fail "Stats not installed"
 [ "$(stat -c %a "$PM/extensions/Others/PaywarrSeasons/seasons.js")" = 644 ] || fail "files should be 644"
+for source in "$ROOT"/theme-packs/*/; do
+  name="$(basename "$source")"
+  pack="$PM/themes/$name"
+  public="$PM/public/$name"
+  cmp "$ROOT/theme-packs/$name/content.blade.php" "$pack/views/dashboard/content.blade.php"
+  cmp "$ROOT/themes/paywarr/views/products/checkout.blade.php" "$pack/views/products/checkout.blade.php"
+  cmp "$ROOT/themes/paywarr/views/layouts/app.blade.php" "$pack/views/layouts/app.blade.php"
+  cmp "$ROOT/theme-packs/$name/appearance.css" "$pack/css/appearance.css"
+  file="$(php -r '$m = json_decode(file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR); echo $m["themes/".$argv[2]."/css/appearance.css"]["file"];' "$public/manifest.json" "$name")"
+  cmp "$pack/css/appearance.css" "$public/$file"
+  grep -Fq '"src":"themes/'"$name"'/css/appearance.css"' "$public/manifest.json" || fail "$name: Vite needs src in the manifest"
+  php -r '$theme = require $argv[1]; if (empty($theme["name"]) || !in_array("night-primary", array_column($theme["settings"], "name"), true)) exit(1);' "$pack/theme.php"
+done
 leftovers
 echo "  ok    installs"
 

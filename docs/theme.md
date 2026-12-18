@@ -1,9 +1,39 @@
 # Paywarr Theme and Paywarr Admin Theme
 
-Two looks are built into the Docker image: **Paywarr Theme** for the shop and
-the client area, and **Paywarr Admin Theme** for Paymenter's admin. Nothing is
+The Docker image includes **Paywarr Theme** and four optional customer designs
+for the shop and client area, plus **Paywarr Admin Theme** for staff. Nothing is
 mounted or installed by hand, and both stay through restarts and image
 updates. `install.sh` installs them too, for an install without Docker.
+
+## Choose a customer design
+
+Open **Admin → Settings → Theme**, choose the directory name below and save.
+Reopen the Theme tab to configure that design's colors, logo display and home
+page options. Paymenter keeps those settings per theme. The choice applies to
+the entire storefront and member area.
+
+| Design | Directory in the selector | Dashboard layout |
+| --- | --- | --- |
+| Paywarr V2 | `paywarr` | Member activity followed by the account overview |
+| Premium Portal | `paywarr-premium-portal` | Membership activity with an account rail on wide screens |
+| Cinema | `paywarr-cinema` | Wide media shelves, larger artwork and a separate account section |
+| Bento | `paywarr-bento` | Compact summary tiles and a responsive board of member tasks |
+| Modern Commerce | `paywarr-modern-commerce` | Billing and services first, followed by member activity |
+
+Each design starts with the site's Paywarr color defaults and uses the same
+native screens for checkout, account access and support. Calendar content and
+media cards continue to come from enabled extensions. Select the previous
+theme in the same dropdown to switch back.
+
+Docker and `install.sh` assemble bundled packs from `theme-packs/`. Each pack
+owns its dashboard arrangement, stylesheet and Paymenter metadata. The
+packaging step includes the common Paywarr views and writes a real manifest
+for its content-hashed stylesheet. All packs use the installed `paywarr`
+base assets and settings schema. Keep that base alongside a pack when moving
+it to another installation.
+
+[Theme Studio](theme-studio.md) describes what a later plugin for editing
+designs can reuse.
 
 ## Paywarr Theme (the shop)
 
@@ -56,6 +86,36 @@ yourself is kept.
 A shop that chose the WaffleHub theme is switched to the Paywarr theme when
 the container starts, with its texts and colours. Upload a logo under
 Settings → General.
+
+### Customer dashboard styling for native themes
+
+Paywarr does not need a second theme engine. Continue selecting the active
+theme under Paymenter's **Settings → Theme**; each theme owns its own
+`theme.php`, views and assets. Keep the existing Paymenter routes, Livewire
+components, access guards and Paywarr hooks, especially
+`pages.dashboard.paywarr` / `pages.dashboard` and `paywarr.dashboard.cards`.
+The last hook lets extensions such as Paywarr Stats add their own cards.
+Keep the existing lazy loading of the customer-only dashboard data.
+
+The dashboard extension supplies a small neutral layout with CSS custom
+properties. A native theme can set these in its own stylesheet or colors
+view, without copying business logic or modifying Paymenter core:
+
+| Variables | Purpose |
+| --- | --- |
+| `--pw-dash-grid-template`, `--pw-dash-grid-gap` | Responsive dashboard grid, including lazily loaded cards |
+| `--pw-dash-card-radius`, `--pw-dash-card-padding`, `--pw-dash-card-border`, `--pw-dash-card-gap`, `--pw-dash-card-title-size` | Paywarr customer cards |
+| `--pw-dash-watch-background` | Watch-card background |
+| `--pw-dash-shortcut-template`, `--pw-dash-shortcut-gap`, `--pw-dash-shortcut-radius`, `--pw-dash-shortcut-padding` | Quick links |
+| `--pw-dash-shortcut-border`, `--pw-dash-shortcut-transition`, `--pw-dash-shortcut-hover-border`, `--pw-dash-shortcut-hover-transform` | Quick-link decoration (motion is disabled for reduced-motion users) |
+| `--pw-dash-action-radius`, `--pw-dash-action-padding` | Customer action notices |
+
+Paymenter's existing `--color-*` tokens supply semantic status and accent
+colors. No theme-specific palettes are needed in the dashboard PHP. Paywarr
+V2 declares its existing card shape and hover decoration in
+`themes/paywarr/views/layouts/colors.blade.php`; other themes inherit the
+neutral defaults. CSS variables are a presentation contract, not a way to
+change membership, payment or media-server access.
 
 ## Paywarr Admin Theme
 

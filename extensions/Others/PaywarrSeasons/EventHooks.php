@@ -24,6 +24,8 @@ final class EventHooks
 
     private static bool $styled = false;
 
+    private static bool $shownOnTop = false;
+
     public static function register(PaywarrSeasons $extension): void
     {
         if (self::$registered) {
@@ -37,15 +39,14 @@ final class EventHooks
             Route::get('/paywarr-seasons/preview', fn () => self::preview($extension))->middleware('throttle:60,1,paywarr-seasons-preview')->name('paywarr-seasons.preview');
         });
 
-        // Paywarr's theme has a place right under the top of the front page; other themes get the card where they show pages.home.
-        Event::listen('pages.home.top', fn () => self::shopCard());
-        Event::listen('pages.home', fn () => self::themeHasTop() ? [] : self::shopCard());
-        Event::listen('pages.dashboard', fn () => self::dashboard());
-    }
+        // Paywarr's themes have a place right under the top of the front page; other themes get the card where they show pages.home.
+        Event::listen('pages.home.top', function () {
+            self::$shownOnTop = true;
 
-    private static function themeHasTop(): bool
-    {
-        return (string) (function_exists('config') ? config('settings.theme', 'default') : 'default') === 'paywarr';
+            return self::shopCard();
+        });
+        Event::listen('pages.home', fn () => self::$shownOnTop ? [] : self::shopCard());
+        Event::listen('pages.dashboard', fn () => self::dashboard());
     }
 
     private static function shopCard(): array

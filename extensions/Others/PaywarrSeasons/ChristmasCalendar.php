@@ -793,7 +793,7 @@ class ChristmasCalendar
 
     /* ---------------- pages ---------------- */
 
-    private const RARITY_COLOURS = ['common' => '#9ca3af', 'uncommon' => '#22c55e', 'rare' => '#3b82f6', 'epic' => '#a855f7', 'legendary' => '#facc15'];
+    private const RARITY_COLOURS = ['common' => '#9ca3af', 'uncommon' => '#22c55e', 'rare' => '#60a5fa', 'epic' => '#c084fc', 'legendary' => '#facc15'];
 
     /** GET /christmas-calendar */
     public static function page()

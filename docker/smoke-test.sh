@@ -103,11 +103,42 @@ artisan tinker --execute='\App\Models\Setting::whereNull("settingable_type")->wh
 
 # The customer's pages with Paywarr Theme V2 (no violet or pink left), its files loading.
 BASE="http://127.0.0.1:$PORT" PAYWARR_THEMED=1 node "$(dirname "$0")/smoke-test.cjs"
-artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 
 # Paywarr Seasons is ready to install under Extensions.
 seasons="$(artisan tinker --execute='foreach (\App\Helpers\ExtensionHelper::getInstallableExtensions() as $e) { if ($e["name"] === "PaywarrSeasons") { echo "seasons ", $e["meta"]?->version; } }')"
 case "$seasons" in *"seasons "[0-9]*) ;; *) echo "Paywarr Seasons is not ready to install: $seasons"; exit 1 ;; esac
+
+# Every design with content: products, checkout, a service, an invoice, a ticket, Seasons and Stats.
+docker cp "$(dirname "$0")/theme-fixtures.php" "$NAME:/tmp/theme-fixtures.php" >/dev/null
+content="$(artisan tinker --execute='require "/tmp/theme-fixtures.php";' | tail -n 1)"
+case "$content" in "theme-content-ready "*) ;; *) echo "The design test content failed: $content"; exit 1 ;; esac
+shop_access() {
+  test "$(artisan tinker --execute='
+    \Illuminate\Support\Facades\Auth::setUser(\App\Models\User::where("email", "smoke@example.com")->firstOrFail());
+    $settings = \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings::class;
+    $settings::save("'"$1"'", true, "How did you hear about us?", $settings::read()["version"], "'"$1"'");
+    echo $settings::read()["mode"];
+  ')" = "$1"
+}
+themes_failed=0
+for source in "$(dirname "$0")"/../theme-packs/*/; do
+  pack="$(basename "$source")"
+  artisan app:settings:change theme "$pack"
+  artisan paywarr:theme-check
+  selected="$(artisan tinker --execute='
+    $current = config("settings.theme");
+    $options = \App\Classes\Settings::settings()["theme"][0]["options"];
+    if (in_array($current, $options, true)) echo $current;
+  ')"
+  test "$selected" = "$pack"
+  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
+  # Shop Access: the same design while the shop is closed to guests.
+  shop_access application
+  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_LOCKED=1 node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
+  shop_access public
+done
+[ "$themes_failed" = 0 ] || { echo "A customer design has problems (above)."; exit 1; }
+artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 
 if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached" | sed -n '1,5p' | grep .; then
   echo "Errors in Paymenter's log (above)."; exit 1

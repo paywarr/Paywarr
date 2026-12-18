@@ -21,7 +21,7 @@
     ];
 @endphp
 <div class="lg:px-4 lg:py-6 flex flex-col gap-2">
-    <div class="flex flex-col gap-2 md:hidden">
+    <div class="hub-menu-links flex flex-col gap-2 md:hidden">
         @foreach ($topLinks as $nav)
         @if (!empty($nav['children']))
         <div x-data="{ activeAccordion: {{ $nav['active'] ? 'true' : 'false' }} }"
@@ -118,7 +118,7 @@
             </div>
         </div>
         @else
-        <div class="{{ in_array(rtrim($nav['url'] ?? '', '/'), $topUrls, true) ? 'hidden md:flex' : 'flex' }} items-center rounded-lg {{ $nav['active'] ? 'hub-side-active bg-primary/5' : 'hover:bg-primary/5' }}">
+        <div class="{{ in_array(rtrim($nav['url'] ?? '', '/'), $topUrls, true) ? 'hub-menu-twin hidden md:flex' : 'flex' }} items-center rounded-lg {{ $nav['active'] ? 'hub-side-active bg-primary/5' : 'hover:bg-primary/5' }}">
             <x-navigation.link :href="$nav['url']"
                 :spa="$nav['spa'] ?? true"
                 class="w-full">

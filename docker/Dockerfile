@@ -56,6 +56,12 @@ COPY --chown=nginx:nginx extensions/Gateways/PaywarrBTCPay /app/extensions/Gatew
 COPY --chown=nginx:nginx extensions/Gateways/PaywarrMoneroPay /app/extensions/Gateways/PaywarrMoneroPay
 COPY --chown=nginx:nginx themes/paywarr /app/themes/paywarr
 COPY --chown=nginx:nginx public/paywarr /app/public/paywarr
+RUN --mount=type=bind,source=theme-packs,target=/tmp/pack-source \
+    --mount=type=bind,source=tools/build-theme-packs.sh,target=/tmp/build-theme-packs.sh \
+    sh /tmp/build-theme-packs.sh /tmp/pack-source /app/themes/paywarr /tmp/pw-packs \
+ && cp -R /tmp/pw-packs/themes/. /app/themes/ \
+ && cp -R /tmp/pw-packs/public/. /app/public/ \
+ && rm -rf /tmp/pw-packs
 # Paywarr Admin Theme: its files, and the dashboard and list tabs where Paymenter's own files are unchanged.
 COPY --chown=nginx:nginx public/paywarr-admin /app/public/paywarr-admin
 COPY admin-theme /tmp/paywarr-admin-theme/admin-theme

@@ -16,10 +16,11 @@
     {{-- Paywarr: the JavaScript is the default theme's own build, so it always
          matches this Paymenter version. Only the stylesheet is the Paywarr theme's. --}}
     @vite(['themes/default/js/app.js'], 'default')
-    @vite(['themes/' . config('settings.theme') . '/css/app.css'], config('settings.theme'))
+    @vite(['themes/paywarr/css/app.css'], 'paywarr')
     @include('layouts.colors')
     {{-- Paywarr: the V2 surfaces, after the colours. Built with a content hash in its name, so a new version is never cached. --}}
     @vite(['themes/paywarr/css/v2.css'], 'paywarr')
+    @includeIf('layouts.pack-styles')
 
     @if (config('settings.favicon'))
     <link rel="icon" href="{{ Storage::url(config('settings.favicon')) }}">
@@ -47,7 +48,7 @@
 
 {{-- Paywarr: dark only, so no light/dark switching; "theme" stays defined for anything that reads it. --}}
 @php($privateGuest = app()->bound('wizarr.guestLocked') && app('wizarr.guestLocked'))
-<body class="wh-v2 {{ (isset($sidebar) && $sidebar) ? 'hub-has-sidebar' : '' }} dark w-full bg-background text-base min-h-screen flex flex-col antialiased {{ theme('motion', true) ? 'ag-motion' : '' }}"
+<body data-paywarr-theme="{{ config('settings.theme') }}" class="wh-v2 {{ (isset($sidebar) && $sidebar) ? 'hub-has-sidebar' : '' }} dark w-full bg-background text-base min-h-screen flex flex-col antialiased {{ theme('motion', true) ? 'ag-motion' : '' }}"
     x-cloak
     x-data="{ theme: 'dark', isDark: true }"
 >

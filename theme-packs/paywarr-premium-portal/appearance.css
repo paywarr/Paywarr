@@ -1,0 +1,28 @@
+/* A reading column for membership activity and a compact account rail. */
+.wh-v2[data-paywarr-theme="paywarr-premium-portal"] {
+    --pw-dash-card-radius: 12px;
+    --wh-radius: var(--pw-dash-card-radius);
+    --pw-dash-action-radius: var(--pw-dash-card-radius);
+    --pw-dash-card-padding: clamp(16px, 2vw, 28px);
+    --pw-dash-card-gap: .85rem;
+    --pw-dash-grid-gap: 1.15rem;
+    --pw-dash-shortcut-radius: 8px;
+    --pw-dash-watch-background: linear-gradient(120deg, var(--wh-accent-tint), var(--wh-surface) 85%);
+}
+.portal-columns { display: grid; gap: clamp(20px, 3vw, 44px); align-items: start; }
+.portal-columns > * { min-width: 0; }
+.wh-v2 .portal-account { padding: 0 16px 16px; border: 1px solid var(--wh-line); border-radius: 12px; }
+.wh-v2 .portal-account .hub-dashboard-grid, .wh-v2 .portal-account .hub-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.wh-v2 .portal-account .hub-stat, .wh-v2 .portal-account .hub-detail {
+    border: 0; border-top: 1px solid var(--wh-line); border-radius: 0; padding: 16px 0; background: transparent;
+}
+.wh-v2 .portal-account .hub-stat { flex-direction: row; align-items: baseline; justify-content: space-between; }
+.wh-v2 .portal-account .hub-number { font-size: 1.65rem; font-variant-numeric: tabular-nums; }
+.wh-v2 .portal-account .hub-detail h2 { font-size: 1.05rem; }
+.wh-v2[data-paywarr-theme="paywarr-premium-portal"] .hub-welcome { padding-block: 20px; border-bottom: 1px solid var(--wh-line); }
+.wh-v2[data-paywarr-theme="paywarr-premium-portal"] .hub-welcome h1 { font-family: Georgia, serif; font-weight: 500; font-size: clamp(2rem, 4vw, 3.25rem); line-height: 1.15; }
+.wh-v2[data-paywarr-theme="paywarr-premium-portal"] .hub-home .hub-intro { border-inline-start: 4px solid var(--wh-accent); }
+.wh-v2[data-paywarr-theme="paywarr-premium-portal"] .hub-intro h1 { font-family: Georgia, serif; font-weight: 500; }
+@media (min-width: 1250px) {
+    .portal-columns { grid-template-columns: minmax(0, 1fr) minmax(270px, 31%); }
+}

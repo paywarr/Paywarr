@@ -25,5 +25,15 @@
         --color-warning: 38 92% 60%;
         --color-inactive: 215 10% 60%;
         --color-info: 200 100% 64%;
+
+        /* V2's customer dashboard presentation; the extension supplies neutral defaults. */
+        --pw-dash-card-radius: 22px;
+        --pw-dash-card-padding: 22px 24px;
+        --pw-dash-card-border: 1px solid hsl(var(--color-neutral));
+        --pw-dash-watch-background: radial-gradient(ellipse at 100% 0%, color-mix(in srgb, hsl(var(--color-primary)) 18%, hsl(var(--color-background-secondary))), hsl(var(--color-background-secondary)) 70%);
+        --pw-dash-shortcut-border: 1px solid hsl(var(--color-neutral));
+        --pw-dash-shortcut-transition: transform .15s, border-color .15s;
+        --pw-dash-shortcut-hover-border: hsl(var(--color-primary) / .6);
+        --pw-dash-shortcut-hover-transform: translateY(-2px);
     }
 </style>

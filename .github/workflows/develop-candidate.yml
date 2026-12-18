@@ -15,7 +15,12 @@ on:
       - 'docker/auth-test.cjs'
       - 'docker/smoke-test.sh'
       - 'docker/smoke-test.cjs'
+      - 'docker/theme-test.cjs'
+      - 'docker/theme-fixtures.php'
       - 'extensions/Servers/Paywarr/**'
+      - 'theme-packs/**'
+      - 'themes/paywarr/**'
+      - 'tools/build-theme-packs.sh'
   workflow_dispatch:
 
 permissions:
@@ -45,6 +50,8 @@ jobs:
     needs: tests
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      PAYWARR_THEME_SHOTS: ${{ github.workspace }}/theme-previews
     steps:
       - uses: actions/checkout@v4
         with:
@@ -82,3 +89,10 @@ jobs:
             echo "Fresh install, auth (SQLite/MariaDB), SQLite/MariaDB upgrade/rollback and critical vulnerability gate passed."
             echo "Not published. Registry evidence still required for public beta."
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Customer theme screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-theme-previews
+          path: ${{ github.workspace }}/theme-previews
+          if-no-files-found: ignore

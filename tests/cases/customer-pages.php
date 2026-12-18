@@ -1109,8 +1109,13 @@ test('dashboard: requests left in words; the old My page leads to the dashboard;
     foreach (['navigation/index', 'navigation/footer'] as $view) {
         ok(str_contains(file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/components/' . $view . '.blade.php'), "auth()->check() ? route('dashboard') : route('home')"), $view . ': the logo leads to the dashboard when signed in');
     }
-    $dashboard = file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/dashboard.blade.php');
-    ok(strpos($dashboard, "hook('pages.dashboard.paywarr')") < strpos($dashboard, 'livewire:invoices.widget'), 'Paywarr first, the account at the bottom');
+    $views = dirname(__DIR__, 2) . '/themes/paywarr/views/';
+    $dashboard = file_get_contents($views . 'dashboard.blade.php');
+    ok(str_contains($dashboard, "@include('dashboard.content')"), 'dashboard renders the active layout');
+    $content = file_get_contents($views . 'dashboard/content.blade.php');
+    $hook = strpos($content, "hook('pages.dashboard.paywarr')");
+    $details = strpos($content, "@include('dashboard.account-details')");
+    ok($hook !== false && $details !== false && $hook < $details, 'Paywarr first, the account at the bottom');
 });
 test('dashboard: staff get "Open admin" at the top, customers never', function () {
     $ext = (new ReflectionClass(\Paymenter\Extensions\Servers\Wizarr\Wizarr::class))->newInstanceWithoutConstructor();

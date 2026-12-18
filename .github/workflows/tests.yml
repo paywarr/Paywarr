@@ -59,6 +59,7 @@ jobs:
           bash run.sh
           node monero-checkout.test.cjs
           node monero-wallet.test.cjs
+          node dashboard-theme.test.cjs
 
       - name: install.sh on a made-up Paymenter folder
         run: bash tests/install-test.sh
