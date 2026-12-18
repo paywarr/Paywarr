@@ -1157,7 +1157,7 @@ test('front page: each subscription\'s servers, screens, trial, requests and the
 
 test('navigation: child links own their SPA flag and mobile menu controls are translated', function () {
     $root = dirname(__DIR__, 2) . '/themes/paywarr';
-    $nav = implode('', array_map('file_get_contents', [$root . '/views/components/navigation/index.blade.php', $root . '/views/components/navigation/scope.blade.php', $root . '/data/navigation.php', ...glob($root . '/views/parts/nav/*.blade.php')]));
+    $nav = implode('', array_map('file_get_contents', [$root . '/views/components/navigation/index.blade.php', $root . '/views/components/navigation/scope.blade.php', $root . '/data/navigation.php', $root . '/data/texts.php', ...glob($root . '/views/parts/nav/*.blade.php')]));
     ok(str_contains($nav, ':spa="$child[\'spa\'] ?? true"'), 'honour the child setting even if the parent has none');
     ok(str_contains($nav, 'x-bind:aria-expanded="slideOverOpen"'), 'announce the menu state');
     ok(str_contains($nav, "addNamespace('paywarr-theme', base_path('themes/paywarr/lang'))"), 'Paymenter 1.5.9 needs the translation namespace even outside the home page');

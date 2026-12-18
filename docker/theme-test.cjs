@@ -114,7 +114,7 @@ if (require.main === module) (async () => {
     if (!shots) return;
     await fs.mkdir(shots, { recursive: true });
     const file = [pack, who, address.replace(reset, '').replace(/^\/|\/$/g, '').replace(/\W+/g, '-') || 'shop', width].join('-');
-    await page.screenshot({ path: path.join(shots, file + '.png'), fullPage: true, style: '#paywarr-ask{display:none!important}' });
+    await page.screenshot({ path: path.join(shots, file + '.png'), fullPage: true, style: '#paywarr-ask,#wizarr-banner{display:none!important}' });
   };
   const look = async (page) => (await page.evaluate(inspect)).filter((what) => !upstream.test(what));
   const size = (page, width) => page.setViewportSize({ width, height: width === 320 ? 800 : 1000 });
