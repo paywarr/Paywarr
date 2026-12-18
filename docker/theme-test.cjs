@@ -129,7 +129,7 @@ if (require.main === module) (async () => {
     const wanted = parts ? parts.split(',') : ['summary', 'membership', 'subscriptions', 'invoices', 'tickets'];
     if (!wanted.includes('membership')) wanted.push('membership');
     // The side column keeps the chosen order; the membership is before or after it.
-    if (name === 'rail') wanted.sort((a, b) => (a === 'membership' ? -1 : b === 'membership' ? 1 : 0) * (wanted[0] === 'membership' ? 1 : -1));
+    if (name === 'rail') wanted[wanted[0] === 'membership' ? 'unshift' : 'push'](...wanted.splice(wanted.indexOf('membership'), 1));
     const member = await signIn();
     for (const width of widths) {
       await size(member, width);
