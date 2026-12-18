@@ -79,6 +79,7 @@ async function fillRegistration(page, email) {
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
+  const pending = new Map();
   const pageFor = async (width, height) => {
     const page = await browser.newPage({viewport:{width,height}});
     page.setDefaultTimeout(12000);
@@ -90,6 +91,10 @@ async function fillRegistration(page, email) {
     });
     page.on('response', r => { if (r.status() >= 500) errors.push(r.status() + ' ' + new URL(r.url()).pathname); });
     page.on('dialog', d => d.accept());
+    // Only this shop: waiting for networkidle must not depend on gravatar.com.
+    await page.route(url => url.origin !== new URL(base).origin, route => route.abort());
+    page.on('request', request => pending.set(request, Date.now()));
+    for (const end of ['requestfinished', 'requestfailed']) page.on(end, request => pending.delete(request));
     return page;
   };
   const admin = await pageFor(1440,1080);
@@ -103,6 +108,51 @@ async function fillRegistration(page, email) {
     await stale.locator('#register').waitFor();
     await fillRegistration(stale, 'stale-registration@example.com');
     await login(admin, 'admin@example.com');
+    // Delete a user on a phone. Filament keeps the deleted user's page alive until
+    // the Users list has loaded; scrolling there loads its Properties list, whose
+    // user is gone (404). That must not add an error to "Deleted".
+    await admin.setViewportSize({width:390,height:664});
+    const toast = admin.getByText('Error while loading page', {exact:true});
+    let showList;
+    const listHeld = new Promise(resolve => { showList = resolve; });
+    const isList = url => url.pathname === '/admin/users';
+    const isUpdate = response => new URL(response.url()).pathname === '/paymenter/update';
+    try {
+      await admin.goto(base + '/admin/users?search=delete-check%40example.com', {waitUntil:'networkidle'});
+      const row = admin.getByRole('row').filter({hasText:'delete-check@example.com'});
+      await row.waitFor();
+      await row.locator('a[href$="/edit"]').first().click();
+      await admin.waitForURL(url => /^\/admin\/users\/[^/]+\/edit$/.test(url.pathname));
+      await admin.waitForLoadState('networkidle');
+      await admin.route(isList, async route => { await listHeld; await route.continue(); });
+      await button(admin, 'Delete').click();
+      const modal = admin.locator('.fi-modal-window:visible');
+      const listRequested = admin.waitForRequest(request => isList(new URL(request.url())));
+      await modal.getByRole('button', {name:'Delete', exact:true}).click();
+      await listRequested;
+      await modal.waitFor({state:'hidden'});
+      const followUp = admin.waitForResponse(isUpdate);
+      await admin.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      assert.equal((await followUp).status(), 404, 'the old page asks for the deleted user');
+      // Sending a toast is a Livewire round trip of its own.
+      await admin.waitForTimeout(1500);
+      assert.equal(await toast.count(), 0, 'no error toast while the Users list loads');
+      showList();
+      await admin.waitForURL(isList);
+      await admin.getByText('Deleted', {exact:true}).waitFor();
+      await admin.waitForLoadState('networkidle');
+      assert.equal(await toast.count(), 0, 'no error toast on the Users list');
+      await admin.goto(base + '/admin/users?search=delete-check%40example.com', {waitUntil:'networkidle'});
+      assert.equal(await row.count(), 0, 'the deleted user is absent from the list');
+      // The expected 404 also rejects Livewire's own promise: an object without an
+      // error name, which staff never see.
+      errors.splice(0, errors.length, ...errors.filter(error => !/^ on \/admin\/users\/[^/]+\/edit$/.test(error)));
+      console.log('  ok    native admin deletion returns to users without an error');
+    } finally {
+      showList();
+      await admin.unroute(isList);
+      await admin.setViewportSize({width:1440,height:1080});
+    }
     await admin.goto(base + '/admin/paywarr-shop-access', {waitUntil:'networkidle'});
     await admin.locator('[data-admission-admin]').waitFor();
     const settings = admin.locator('.pw-access-admin');
@@ -457,6 +507,10 @@ async function fillRegistration(page, email) {
       console.error(name, new URL(page.url()).pathname, (await page.locator('body').innerText({timeout:1500}).catch(()=>'')).slice(-700));
     }
     console.error(errors);
+    for (const [request, since] of pending) {
+      const url = new URL(request.url());
+      console.error('unfinished after', Date.now() - since, 'ms:', request.method(), url.origin + url.pathname);
+    }
     throw e;
   } finally {
     await browser.close();

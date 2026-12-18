@@ -7,6 +7,8 @@ Paywarr continues its existing version series. Earlier releases remain available
 - Premium Access uses native registration with a single email entry, signed product selection and responsive purchase screens. Verified customers resume native checkout automatically, including in the original browser after verification in a separate browser. Existing invitation and payment checks remain in place.
 
 - Premium Access V2 (off by default): customers who are not admitted choose a Paymenter product of a service (any Paymenter server, e.g. Plex, Emby, Jellyfin or Silo) and buy it through the native checkout. Capacity is shared or per service; staff choose whether several services may be bought. The place opens after a confirmed payment and is freed when the service ends or access is revoked. All settings are in Shop Access → Premium Access. V1 fee settings read as off; existing places are kept.
+- Deleting a user in the admin no longer shows "Error while loading page" next to "Deleted" when the old page is scrolled while the Users list loads.
+- Customer pages no longer freeze now and then when going to the next page: the home-screen app's service worker leaves page loads to the browser. Without a connection the browser shows its own offline page.
 - Paymenter's Verify Email link works behind an https reverse proxy without Trusted Proxies, and refused links explain what to do.
 
 ## 2.29.0

@@ -563,6 +563,7 @@ test('most wanted: a request is a vote, others add theirs once, done when on the
     \App\Models\Property::$rows = $keep;
 });
 test('home-screen app: the manifest, and a square icon', function () {
+    ok(! str_contains(ext()->serviceWorkerFile()->content, "'fetch'"), 'the service worker leaves page loads to the browser');
     $m = ext()->appManifest();
     same(['standalone', '192x192', '512x512'], [$m['display'], $m['icons'][0]['sizes'], $m['icons'][1]['sizes']], 'installable as an app');
     $png = \Paymenter\Extensions\Servers\Wizarr\Wizarr::squareIcon(null, 192, '#0b0a14');

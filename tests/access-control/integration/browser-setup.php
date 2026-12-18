@@ -62,4 +62,6 @@ for ($i = 1; $i <= 45; $i++) {
     DB::table('paywarr_admission_seats')->insert(['identity' => $identity, 'live_identity' => $identity, 'user_id' => $member->id, 'pool' => 'ordinary',
         'state' => 'active', 'source' => 'retained', 'granted_at' => time() - $i * 3600, 'created_at' => now(), 'updated_at' => now()]);
 }
+// Disposable account for the native admin user-deletion browser scenario.
+User::forceCreate(['first_name' => 'Delete', 'last_name' => 'Check', 'email' => 'delete-check@example.com', 'password' => $hash, 'email_verified_at' => now()]);
 echo $invite['token'], ' ', $registration['token'], "\n";
