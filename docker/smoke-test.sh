@@ -104,6 +104,23 @@ artisan tinker --execute='\App\Models\Setting::whereNull("settingable_type")->wh
 # The customer's pages with Paywarr Theme V2 (no violet or pink left), its files loading.
 BASE="http://127.0.0.1:$PORT" PAYWARR_THEMED=1 node "$(dirname "$0")/smoke-test.cjs"
 
+# Products, a running service and an unpaid invoice, so every design shows its cards with content.
+test "$(artisan tinker --execute='
+$server = \App\Models\Server::firstOrFail();
+$user = \App\Models\User::where("email", "customer@example.com")->firstOrFail();
+$currency = \Illuminate\Support\Facades\DB::table("currencies")->value("code");
+$category = \App\Models\Category::create(["name" => "Streaming", "slug" => "streaming"]);
+foreach (["Basic" => 9, "Standard" => 14, "Family" => 19] as $name => $price) {
+    $product = \App\Models\Product::create(["name" => $name, "slug" => strtolower($name), "description" => "Movies and series for the household.", "category_id" => $category->id, "server_id" => $server->id]);
+    $plan = $product->plans()->create(["name" => "Monthly", "type" => "recurring", "billing_period" => 1, "billing_unit" => "month"]);
+    $plan->prices()->create(["currency_code" => $currency, "price" => $price]);
+}
+$service = \App\Models\Service::create(["user_id" => $user->id, "product_id" => $product->id, "plan_id" => $plan->id, "status" => "active", "price" => 19, "quantity" => 1, "currency_code" => $currency, "expires_at" => now()->addDays(20)]);
+$invoice = \App\Models\Invoice::create(["user_id" => $user->id, "currency_code" => $currency, "status" => "pending", "due_at" => now()->addDays(7)]);
+$invoice->items()->create(["reference_type" => \App\Models\Service::class, "reference_id" => $service->id, "price" => 19, "quantity" => 1, "description" => "Family"]);
+echo "theme-content-ready";
+')" = theme-content-ready
+
 for source in "$(dirname "$0")"/../theme-packs/*/; do
   pack="$(basename "$source")"
   artisan app:settings:change theme "$pack"

@@ -78,10 +78,14 @@ const { chromium } = require('playwright');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), pack + ' overflows at ' + width);
         await shot('dashboard', width);
         await checkPage('/');
+        assert.equal(await page.locator('article.pw-price').count(), 3, pack + ' product cards');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), pack + ' shop overflows at ' + width);
         await shot('shop', width);
       }
-      for (const url of ['/services', '/invoices', '/account']) await checkPage(url);
+      for (const url of ['/services', '/invoices', '/account']) {
+        await checkPage(url);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), pack + ' ' + url + ' overflows on mobile');
+      }
       assert.deepEqual(errors, [], pack + ' browser errors');
       console.log(pack + ' storefront, sign-in, member dashboard, billing, account and mobile checks passed');
     } finally {
