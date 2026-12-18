@@ -147,7 +147,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await button(admin, 'Publish').click();
     await confirm(admin, 'Confirm');
     await said(admin, 'Published');
-    assert.deepEqual(await shop(guest), before, 'the default headline is back');
+    await published(guest, before, 'the default headline is back');
     assert.equal(await guest.evaluate(() => getComputedStyle(document.body).getPropertyValue('--wh-radius').trim()), '22px', 'the corners are published');
 
     // Another design: its own values, and it becomes the shop's when asked to.
