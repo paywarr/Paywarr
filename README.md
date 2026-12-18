@@ -120,6 +120,12 @@ The pictures are a demo shop with made-up customers.
   graphite-and-blue shop and client area, and a Control Center for the admin
   with widgets and charts you can arrange.
 
+## Shop Access (development preview)
+
+On the development channel, administrators can restrict the storefront to approved applications or invitations. Public mode remains the default. Optional Premium Access (off by default) lets customers select an eligible Paymenter product and service, with shared or per-service capacity and native checkout. Customers enter their email once; after verification, the original purchase page can resume checkout automatically, including when the email link was opened in another browser. Admission requires confirmed payment. External payment and provider acceptance remain release gates; manual payment review has documented provisioning limitations.
+
+Configure this under **Paywarr → Access → Shop access → Premium Access**. See [access control](docs/access-control.md) for setup, capacity and rollout limitations. These development features are not a claim of stable availability.
+
 ## Documentation
 
 | | |
@@ -129,6 +135,7 @@ The pictures are a demo shop with made-up customers.
 | [Docker and Unraid](docker/README.md) | The image, docker compose, updating, moving an existing Paymenter |
 | [Running it for real](docs/running.md) | Backups, alerts, mail that arrives, the safety net |
 | [What customers see](docs/customers.md) | The access box, mails, reminders, status, languages |
+| [Shop Access (development)](docs/access-control.md) | Applications, invitations, premium access and capacity |
 | [Admin](docs/admin.md) | The Paywarr pages in Paymenter's admin |
 | [Discord](docs/discord.md) | Members only, roles, sign in with Discord, commands |
 | [Trials, gift cards and refunds](docs/subscriptions.md) | Trials, gift cards, refunds, deleting a customer |

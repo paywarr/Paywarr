@@ -21,11 +21,25 @@ jobs:
           php-version: '8.3'
           coverage: none
 
+      - name: Release documentation checks
+        run: |
+          bash tests/release-docs-test.sh
+          bash tools/release-docs.sh
+
       - name: Scenarios (extension against the Wizarr, Discord and Seerr stub)
         run: bash tests/run.sh
 
       - name: Service Engine operation policy
         run: php tests/service-engine/run.php
+
+      - name: Access Control admission and invitation workflow
+        run: |
+          php tests/access-control/run.php
+          php tests/access-control/workflow.php
+          php tests/access-control/storage.php
+          php tests/access-control/backup.php
+          php tests/access-control/review.php
+          php tests/access-control/storefront.php
 
       - name: Paywarr Seasons (effects and the Christmas calendar)
         run: php tests/seasons/run.php
@@ -164,6 +178,34 @@ jobs:
       - name: Paymenter's output
         if: failure()
         run: tail -100 "$RUNNER_TEMP/paymenter.log" || true
+
+  admission-integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, mariadb]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Browser for the access portal
+        if: matrix.db == 'sqlite'
+        run: |
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.49.1
+          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" "$RUNNER_TEMP/pw/node_modules/.bin/playwright"
+      - name: Admission, onboarding, purchase enforcement and shop portal
+        env:
+          DB: ${{ matrix.db }}
+          PORTAL_BROWSER: ${{ matrix.db == 'sqlite' && '1' || '0' }}
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS: ${{ runner.temp }}/shop-access
+        run: bash tests/access-control/integration/run.sh
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.db == 'sqlite'
+        with:
+          name: shop-access-preview
+          path: ${{ runner.temp }}/shop-access
+          if-no-files-found: ignore
 
   crypto-integration:
     runs-on: ubuntu-24.04

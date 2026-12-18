@@ -46,7 +46,11 @@
         </div>
     </div>
     @endif
-    @if(!config('settings.registration_disabled', false))
+    @if(app()->bound('wizarr.guestLocked') && app('wizarr.guestLocked'))
+    <div class="text-center rounded-md py-2 mt-6 text-sm">
+        <a class="text-primary hover:underline" href="{{ route('extensions.wizarr.shop-access') }}">Return to shop access</a>
+    </div>
+    @elseif(!config('settings.registration_disabled', false))
     <div class="text-base text-center rounded-md py-2 mt-6 text-sm">
         {{ __('auth.dont_have_account') }}
         <a class="text-sm text-secondary-500 text-secondary hover:underline" href="{{ route('register') }}"
