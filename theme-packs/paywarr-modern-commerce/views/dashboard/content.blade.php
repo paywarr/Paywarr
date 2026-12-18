@@ -1,7 +1,4 @@
-<div class="commerce-account">
-    @include('dashboard.account-summary')
-    @include('dashboard.account-details')
-</div>
-<div class="commerce-membership">
-    {!! hook('pages.dashboard.paywarr') !!}
+<div class="mc-overview">
+    <div>@include('dashboard.account-summary')<div class="mc-overview-more">@include('dashboard.account-details')</div></div>
+    <div>{!! hook('pages.dashboard.paywarr') !!}</div>
 </div>
