@@ -71,7 +71,7 @@ async function fillRegistration(page, email) {
   const errors = [];
   const pending = new Map();
   const pageFor = async (width, height) => {
-    const page = await browser.newPage({viewport:{width,height}});
+    const page = await browser.newPage({viewport:{width,height}, serviceWorkers:process.env.HUNT_SW || 'allow'});
     page.setDefaultTimeout(12000);
     page.on('pageerror', err => errors.push(err.name + ' on ' + new URL(page.url()).pathname));
     page.on('console', msg => {
@@ -440,6 +440,22 @@ async function fillRegistration(page, email) {
     assert.deepEqual(errors,[]);
     console.log('ADMISSION-BROWSER-OK');
   } catch (e) {
+    const within = (promise, ms) => Promise.race([promise, new Promise((_, no) => setTimeout(() => no(new Error('no answer')), ms))]);
+    console.error(execFileSync('sh', ['-c', 'uptime; ps -eo pid,pcpu,time,stat,wchan:24,args --sort=-pcpu | cut -c1-200 | head -16']).toString());
+    for (const [name,page] of Object.entries({guest,customer,registrant,buyer})) {
+      const alive = await within(page.evaluate(() => document.readyState + ' ' + document.visibilityState), 2000).catch(error => error.message);
+      console.error('HUNT', name, new URL(page.url()).pathname, alive);
+      if (!/no answer/.test(alive)) continue;
+      try {
+        const cdp = await within(page.context().newCDPSession(page), 3000);
+        cdp.on('ServiceWorker.workerVersionUpdated', v => console.error('SW', JSON.stringify(v.versions.map(x => [x.status, x.runningStatus]))));
+        cdp.on('Debugger.paused', v => console.error('JS', JSON.stringify(v.callFrames.slice(0, 8).map(f => [f.functionName, f.url, f.location.lineNumber, f.location.columnNumber]))));
+        for (const method of ['ServiceWorker.enable', 'Page.getFrameTree', 'Debugger.enable', 'Debugger.pause', 'Performance.getMetrics']) {
+          await within(cdp.send(method), 3000).then(v => console.error('CDP', method, JSON.stringify(v).slice(0, 300)), error => console.error('CDP', method, error.message));
+        }
+        await new Promise(done => setTimeout(done, 1000));
+      } catch (error) { console.error('CDP', error.message); }
+    }
     for (const [name,page] of Object.entries({admin,guest,customer,registrant,buyer})) {
       console.error(name, new URL(page.url()).pathname, (await page.locator('body').innerText({timeout:1500}).catch(()=>'')).slice(-700));
     }

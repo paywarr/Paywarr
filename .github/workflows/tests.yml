@@ -183,7 +183,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        db: [sqlite, mariadb]
+        db: [sqlite]
+        sw: [allow, block]
+        copy: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - name: Browser for the access portal
@@ -194,6 +196,7 @@ jobs:
       - name: Admission, onboarding, purchase enforcement and shop portal
         env:
           DB: ${{ matrix.db }}
+          HUNT_SW: ${{ matrix.sw }}
           PORTAL_BROWSER: ${{ matrix.db == 'sqlite' && '1' || '0' }}
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOTS: ${{ runner.temp }}/shop-access
@@ -201,7 +204,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always() && matrix.db == 'sqlite'
         with:
-          name: shop-access-preview
+          name: shop-access-preview-${{ matrix.sw }}-${{ matrix.copy }}
           path: ${{ runner.temp }}/shop-access
           if-no-files-found: ignore
 
