@@ -30,6 +30,14 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await page.goto(base + '/', { waitUntil: 'networkidle' });
     return { design: await page.locator('body').getAttribute('data-paywarr-theme'), headline: await page.locator('.hub-intro h1').innerText() };
   };
+  // Paymenter clears its settings cache just after it answers the save, so the next page may still be the old one.
+  const published = async (page, wanted, what) => {
+    for (let i = 0; i < 10; i++) {
+      if (JSON.stringify(await shop(page)) === JSON.stringify(wanted)) return;
+      await page.waitForTimeout(1000);
+    }
+    assert.deepEqual(await shop(page), wanted, what);
+  };
   const button = (page, name) => page.getByRole('button', { name, exact: true });
   const said = (page, text) => page.locator('.fi-no-notification', { hasText: text }).first().waitFor();
   const choose = (page, label, value) => page.getByLabel(label, { exact: true }).selectOption(value);
@@ -114,7 +122,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await button(admin, 'Publish').click();
     await confirm(admin, 'Confirm');
     await said(admin, 'Published');
-    assert.deepEqual(await shop(guest), { design: pack, headline: 'Draft <b>headline</b>' }, 'published, as plain text');
+    await published(guest, { design: pack, headline: 'Draft <b>headline</b>' }, 'published, as plain text');
 
     // Colors that cannot be read are named and not published; the defaults bring them back.
     const text = admin.getByLabel('Base - Text Color');
@@ -153,7 +161,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await admin.locator('.fi-modal-window').getByLabel('Also make this the shop\'s design').check();
     await confirm(admin, 'Confirm');
     await said(admin, 'Published');
-    assert.deepEqual(await shop(guest), { design: 'paywarr', headline: 'Other design' });
+    await published(guest, { design: 'paywarr', headline: 'Other design' });
     assert.deepEqual(errors, []);
   } catch (e) {
     console.error('Theme Studio:', errors.join('; '));
