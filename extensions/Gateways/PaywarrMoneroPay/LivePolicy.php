@@ -12,6 +12,18 @@ final class LivePolicy
 
     public static function deploymentEnabled(): bool
     {
-        return getenv('PAYWARR_MONEROPAY_LIVE_ENABLED')==='1';
+        return getenv('PAYWARR_MONEROPAY_LIVE_ENABLED')==='1' && getenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED')!=='1';
+    }
+    public static function sandboxDeploymentEnabled(): bool
+    {
+        return getenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED')==='1' && getenv('PAYWARR_MONEROPAY_LIVE_ENABLED')!=='1';
+    }
+
+    /** Explicitly opt in to exactly one network. Both switches on means neither is active. */
+    public static function network(array $config): ?string
+    {
+        if (self::enabled($config,self::deploymentEnabled())) { return 'mainnet'; }
+        if (($config['checkout_mode']??null)==='sandbox'&&self::sandboxDeploymentEnabled()) { return 'stagenet'; }
+        return null;
     }
 }

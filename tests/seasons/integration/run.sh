@@ -202,6 +202,11 @@ failed="$(it pool.php IT_USER="$user")"
 [ "$failed" = '[]' ] || fail "gift pool and Shuffle: $failed"
 pass "saving the rules keeps the pool; Shuffle leaves opened and greeting doors; a Random door gives a pool gift"
 
+echo "Calendar V2: reward library, draft and publish"
+failed="$(it draft.php IT_USER="$user")"
+[ "$failed" = '[]' ] || fail "reward library, draft and publish: $failed"
+pass "the starter library installs once; a shuffle goes into a draft; publishing keeps opened doors and doors whose day has come"
+
 echo "In a browser"
 docker exec "$NAME" paywarr-admin Admin Test admin@example.com 'Calendar-pass-12345' 1 >/dev/null
 [ "$(it open.php IT_USER="$user" IT_DOOR=5)" = opened ] || fail "door 5 (a friend code) did not open"

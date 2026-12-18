@@ -6,7 +6,7 @@ Theme](../docs/theme.md)**. The web
 server, the queue and the scheduler all run inside it, and the database is
 built in (SQLite) unless you give it your MariaDB.
 
-The existing legacy image remains `ghcr.io/lolles1911/paywarr:latest`. The first official public stable release will use `ghcr.io/paywarr/paywarr:1.0.0`, with matching `:stable` and `:latest` aliases. Do not switch until that image is verified and announced. Keep legacy images for recovery; see [the version reset](../docs/public-version-reset.md).
+The official stable image is `ghcr.io/paywarr/paywarr:stable` (also `:latest`). Version 2.29.0 resumes the original version series; its immutable tag is available after successful publication. The old `ghcr.io/lolles1911/paywarr:latest` is retained for recovery; see [registry migration](../docs/public-version-reset.md).
 
 ## Unraid
 
@@ -40,7 +40,7 @@ create a product. See [Setting up Paywarr](../docs/setup.md#set-up-in-paymenter)
 ```yaml
 services:
   paywarr:
-    image: ghcr.io/lolles1911/paywarr:latest
+    image: ghcr.io/paywarr/paywarr:stable
     restart: unless-stopped
     ports:
       - "8095:80"
@@ -143,6 +143,6 @@ anonymous pull. Only the current develop tip may promote the dev alias; a stale
 build must not update it. An explicit matching `dev-<12-character SHA>` tag is
 still available as a manual fallback; immutable versions are never overwritten.
 
-The beta channel still requires an explicitly approved matching `beta-vX.Y.Z-beta.N` tag (first planned: `beta-v1.0.0-beta.1`). Stable uses an explicit matching `vX.Y.Z` tag on main and the new registry. The legacy registry is retained for migration and rollback and is not written by the new stable publisher. Use separate appdata and databases for test channels. No automatic
+The beta channel still requires an explicitly approved matching `beta-vX.Y.Z-beta.N` tag. Stable uses an explicit matching `vX.Y.Z` tag on main and the new registry. The legacy registry is retained for migration and rollback and is not written by the new stable publisher. Use separate appdata and databases for test channels. No automatic
 beta/stable promotion occurs after a develop merge. The separate Develop candidate
 workflow remains a build-only validation; it does not publish images.

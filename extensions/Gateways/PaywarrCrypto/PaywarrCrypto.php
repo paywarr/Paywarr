@@ -68,7 +68,7 @@ final class PaywarrCrypto extends Gateway
         ]);
         Event::listen('navigation.dashboard', static fn () => [
             'name' => __('Legacy Bitcart payments'), 'route' => 'extensions.paywarr-crypto.admin',
-            'icon' => 'ri-secure-payment', 'priority' => 29,
+            'icon' => 'ri-secure-payment', 'priority' => 29, 'paywarr_section' => 'admin',
             'condition' => CryptoPages::canView(Auth::user()),
         ]);
 

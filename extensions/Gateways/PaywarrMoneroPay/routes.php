@@ -5,6 +5,9 @@ use Paymenter\Extensions\Gateways\PaywarrMoneroPay\StagePages;
 Route::middleware(['web','auth','throttle:30,1'])->group(function () {
     Route::get('/moneropay/checkout/{invoiceId}',[\Paymenter\Extensions\Gateways\PaywarrMoneroPay\LivePages::class,'index'])->whereNumber('invoiceId')->name('extensions.paywarr-moneropay.checkout');
     Route::get('/moneropay/status/{invoiceId}',[\Paymenter\Extensions\Gateways\PaywarrMoneroPay\LivePages::class,'status'])->whereNumber('invoiceId')->name('extensions.paywarr-moneropay.live-status');
+    Route::post('/moneropay/checkout/{invoiceId}/refresh',[\Paymenter\Extensions\Gateways\PaywarrMoneroPay\LivePages::class,'refresh'])->whereNumber('invoiceId')->middleware('throttle:6,1,monero-live-refresh')->name('extensions.paywarr-moneropay.live-refresh');
+    Route::get('/moneropay/wallet/{network}',[\Paymenter\Extensions\Gateways\PaywarrMoneroPay\WalletPages::class,'index'])->whereIn('network',['stagenet','mainnet'])->name('extensions.paywarr-moneropay.wallet');
+    Route::get('/moneropay/wallet/{network}/status',[\Paymenter\Extensions\Gateways\PaywarrMoneroPay\WalletPages::class,'status'])->whereIn('network',['stagenet','mainnet'])->middleware('throttle:4,1,monero-wallet-overview')->name('extensions.paywarr-moneropay.wallet-status');
     Route::get('/moneropay/config',[\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPages::class,'index'])->name('extensions.paywarr-moneropay.config');
     Route::post('/moneropay/config',[\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPages::class,'save'])->middleware('throttle:5,1')->name('extensions.paywarr-moneropay.config-save');
     Route::post('/moneropay/config/test',[\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPages::class,'test'])->middleware('throttle:5,1')->name('extensions.paywarr-moneropay.config-test');

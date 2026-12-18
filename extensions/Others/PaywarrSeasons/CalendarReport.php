@@ -110,4 +110,35 @@ class CalendarReport
             . 'Free days moved the subscription\'s renewal date; free requests are on the subscription (Paywarr\'s extra requests); codes are coupons in Paymenter. '
             . 'Doors opened before Paywarr Seasons 1.6 have no subscription noted.</p>';
     }
+    /**
+     * Winners and claims: one row per opened door of the customers given
+     * (each ['id', 'email', 'opened' => the year's opened doors]), newest
+     * first. A door is stored once per customer (key "user:door"), so a row
+     * can't be there twice.
+     *
+     * @return list<array{key: string, user_id: int, email: string, day: int, reward: string, rarity: string, at: int, status: string, type: string}>
+     */
+    public static function claims(array $users): array
+    {
+        $rows = [];
+        foreach ($users as $user) {
+            foreach ((array) ($user['opened'] ?? []) as $day => $o) {
+                if (!is_array($o) || (int) $day < 1 || (int) $day > 24) {
+                    continue;
+                }
+                $type = (string) ($o['type'] ?? 'note');
+                $rows[] = ['key' => (int) $user['id'] . ':' . (int) $day, 'user_id' => (int) $user['id'], 'email' => (string) ($user['email'] ?? ''), 'day' => (int) $day,
+                    'reward' => ChristmasCalendar::giftLabel($o), 'rarity' => Calendar::RARITIES[Calendar::rarity($o)], 'at' => (int) ($o['at'] ?? 0), 'type' => $type,
+                    'status' => match (true) {
+                        $type === 'note' => 'Greeting',
+                        ($o['code'] ?? '') !== '' => 'Given (code ' . $o['code'] . ')',
+                        ($o['got'] ?? '') === '' => 'Not given: no subscription',
+                        default => 'Given',
+                    }];
+            }
+        }
+        usort($rows, fn ($a, $b) => $b['at'] <=> $a['at'] ?: strcmp($a['key'], $b['key']));
+
+        return $rows;
+    }
 }

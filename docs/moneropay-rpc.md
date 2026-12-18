@@ -1,6 +1,6 @@
-# MoneroPay RPC configuration (0.5.0)
+# MoneroPay RPC configuration (0.6.0)
 
-Stagenet test payments never credit customer invoices. Keep mainnet checkout disabled until end-to-end verification is complete.
+Diagnostic Stagenet payments never credit customer invoices. The separate opt-in sandbox checkout below deliberately credits native invoices and activates services on a disposable test installation. Keep mainnet checkout disabled until end-to-end verification is complete.
 
 - API URL: the MoneroPay receive service, e.g. http://moneropay-stagenet:5000. Leave API credentials empty if the isolated internal service does not use authentication.
 - Wallet RPC URL: the actual listener, e.g. http://monero-wallet-rpc-stagenet:28081. Select HTTP Digest for native monero-wallet-rpc. Enter the wallet RPC user and password, not a seed, spend key or wallet file password.
@@ -8,7 +8,13 @@ Stagenet test payments never credit customer invoices. Keep mainnet checkout dis
 - Set PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS to the comma-separated exact internal Docker hostnames permitted over HTTP, e.g. moneropay-stagenet,monero-wallet-rpc-stagenet.
 - Only if a Stagenet daemon does not support HTTPS, the deployment may set PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS to its exact HTTP origin including port. That exception permits unauthenticated daemon reads only, not wallet/API endpoints or mainnet. Do not put credentials in the origin. A remote node is not a trusted production verifier.
 - Make the required Docker network membership persistent in the deployment. Do not publish wallet RPC or PostgreSQL ports on the host. For test wallets, limit network access to the authorized test applications; for production, expose only read-only verification methods via a protected proxy and dedicated view-only wallet.
-- Save, then Test saved connection. API, wallet and daemon results are separate. The wallet diagnostic discovers the public primary address without modifying the pinned address. Compare and save the complete primary address, then test again. Matching synchronized heights and the pinned address are required for verification.
+- On an existing gateway, use Save & test connection to save only Stagenet before running diagnostics. API, wallet and daemon results are separate. The wallet diagnostic discovers the public primary address without modifying the pinned address. Compare and save the complete primary address, then test again. Matching synchronized heights and the pinned address are required for verification.
 - Existing RPC_USER and RPC_PASSWORD are interpreted as wallet-only. Existing mainnet configurations must supply separate daemon credentials. Blank secret inputs preserve saved secrets. Clear saved switches explicitly clear the selected encrypted setting, overriding environment fallback; leave the paired username empty when disabling authentication.
 
 No mainnet activation or wallet spending functionality is introduced.
+
+## Full checkout sandbox
+
+Only use an isolated test installation without real customers or production accounting data. Set PAYWARR_MONEROPAY_SANDBOX_ENABLED=1 and leave PAYWARR_MONEROPAY_LIVE_ENABLED unset or 0. Both enabled at once disables both payment modes. In Admin → Extensions → Gateways → MoneroPay, select **Sandbox — Stagenet test checkout**, use a clear gateway name such as MoneroPay (XMR — Sandbox), and save the gateway. Save & test connection saves RPC settings only, not the checkout mode. Existing Stagenet RPC configuration is reused.
+
+Select a product, add it to the cart, check out, and select MoneroPay in the native invoice payment dialog. A clearly labeled Stagenet payment page displays the exact test amount, subaddress and QR. Sandbox uses a fictional fixed rate of 1,000 DKK/EUR/USD per test XMR, without CoinGecko. For example, 99 DKK requires 0.099 sXMR. Actual Stagenet blockchain receipt and independent wallet verification, including at least ten confirmations and unlocked funds, are still required. The normal invoice paid event activates services and dispatches provisioning jobs; the scheduled verification runs every five minutes. Sandbox records persist their network and identifiable transaction references. Never reuse a sandbox-paid database, credits, or provisioned accounts as production data; start production with clean data. Disable sandbox when testing is finished.

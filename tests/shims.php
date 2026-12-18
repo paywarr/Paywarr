@@ -149,6 +149,15 @@ namespace App\Models {
             return self::$all[(int) $id] ?? null;
         }
 
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            self::$creating[] = $listener;
+        }
+
+        public static function created(callable $listener): void {}
+
         /** @var callable[] User::deleting() listeners, as Eloquent keeps them */
         public static array $deleting = [];
 
@@ -255,8 +264,74 @@ namespace App\Models {
         }
     }
 
+    class Category
+    {
+        /** Global scopes (AccessControl\AdmissionGuard's shop listing). */
+        public static array $scopes = [];
+
+        public static function addGlobalScope(string $name, callable $scope): void
+        {
+            static::$scopes[$name] = $scope;
+        }
+    }
+
+    class Order
+    {
+        /** Model "creating" listeners (AccessControl\AdmissionGuard). */
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+    }
+
+    /** Premium Access binds its place to the checkout's invoice line (AccessControl\PremiumAccess). */
+    class InvoiceItem
+    {
+        public static function created(callable $listener): void {}
+    }
+
+    /** Paid shop access refuses account credit on its invoices (AccessControl\AdmissionPayments). */
+    class InvoiceTransaction
+    {
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+
+        public static function saved(callable $listener): void {}
+        public static function saving(callable $listener): void {}
+    }
+
+    class ServiceUpgrade
+    {
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+    }
+
     class Service
     {
+        public const STATUS_PENDING = 'pending';
+        public const STATUS_CANCELLED = 'cancelled';
+        public static array $creating = [];
+
+        /** Premium Access lifecycle listeners (AccessControl\PremiumAccess); not exercised by the scenarios. */
+        public static function created(callable $listener): void {}
+        public static function updated(callable $listener): void {}
+        public static function deleted(callable $listener): void {}
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+
         public static function where($column, $operator, $value = null): ServiceQuery
         {
             return (new ServiceQuery)->where(...func_get_args());
@@ -448,6 +523,46 @@ namespace App\Helpers {
 namespace Illuminate\Support\Facades {
     class DB
     {
+        /** Paywarr's own property reads (Access Control's mode): no row, so Public. */
+        public static function table(string $table): object
+        {
+            return new class($table) {
+                public function __construct(private string $table) {}
+                public function where(...$args): static { return $this; }
+                public function whereIn(...$args): static { return $this; }
+                public function whereNull(...$args): static { return $this; }
+                public function whereNotNull(...$args): static { return $this; }
+                public function orWhere(...$args): static { return $this; }
+                public function orderBy(...$args): static { return $this; }
+                public function lockForUpdate(): static { return $this; }
+                public function first($columns = []): mixed { return null; }
+                public function value($column): mixed { return null; }
+                public function exists(): bool { return false; }
+                public function count(): int { return 0; }
+                public function pluck(...$args): array { return []; }
+                public function insert(array $values): bool { return true; }
+                public function insertGetId(array $values): int { return 1; }
+                public function update(array $values): int { return 1; }
+                // Seat pools (issue #151) exist and are unlimited: capacity never refuses in unit tests.
+                public function get($columns = []): array
+                {
+                    return $this->table === 'paywarr_admission_pools'
+                        ? [(object) ['pool' => 'ordinary', 'capacity' => null, 'validity_days' => null, 'version' => 0],
+                            (object) ['pool' => 'premium', 'capacity' => null, 'validity_days' => null, 'version' => 0]]
+                        : [];
+                }
+            };
+        }
+
+        public static function connection(?string $name = null): object
+        {
+            return new class {
+                public function table(string $table): object { return DB::table($table); }
+                public function transaction(callable $callback, int $attempts = 1): mixed { return DB::transaction($callback); }
+                public function raw(string $value): string { return $value; }
+            };
+        }
+
         public static function transaction(callable $callback): mixed
         {
             $snapshot = \App\Models\Property::$rows;

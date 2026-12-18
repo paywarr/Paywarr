@@ -65,9 +65,9 @@ final class GatewayForm
     public static function components(): array
     {
         $components=[
-            Select::make('settings.checkout_mode')->label(__('Live checkout'))->required()
-                ->options(['disabled'=>__('Disabled — Stagenet only'),'verified_auto'=>__('Verified automatic settlement (experimental)')])
-                ->default('disabled')->helperText(__('Mainnet also requires the deployment activation switch.')),
+            Select::make('settings.checkout_mode')->label(__('Checkout mode'))->required()
+                ->options(['disabled'=>__('Disabled — diagnostic payments only'),'sandbox'=>__('Sandbox — Stagenet test checkout'),'verified_auto'=>__('Verified automatic settlement (experimental)')])
+                ->default('disabled')->helperText(__('Sandbox pays real invoices and activates services using test XMR. Use only a disposable test installation, with PAYWARR_MONEROPAY_SANDBOX_ENABLED=1 and Mainnet disabled. Mainnet requires its own deployment switch. Use Save changes to save checkout mode; Save & test connection saves RPC settings only.')),
         ];
         foreach (self::NETWORKS as $prefix=>$network) {
             $values=ConfigStore::values($network);
@@ -103,12 +103,30 @@ final class GatewayForm
                 }
             }
             $inputs[]=Actions::make([
-                Action::make('monero_test_'.$prefix)->label(__('Test saved connection'))->icon('heroicon-o-arrow-path')
+                Action::make('monero_wallet_'.$prefix)->label(__('Wallet overview'))->icon('heroicon-o-wallet')
                     ->visible(fn(?Gateway $record)=>$record!==null&&MoneroAccess::canConfigure(Auth::user()))
-                    ->action(fn()=>self::notify($network)),
+                    ->url(fn()=>route('extensions.paywarr-moneropay.wallet',['network'=>$network])),
+                Action::make('monero_test_'.$prefix)->label($prefix==='stage'?__('Save & test connection'):__('Test saved connection'))->icon('heroicon-o-arrow-path')
+                    ->visible(fn(?Gateway $record)=>$record!==null&&MoneroAccess::canConfigure(Auth::user()))
+                    ->action(function(Gateway $record,$livewire)use($network){
+                        if ($network==='stagenet') {
+                            abort_unless(MoneroAccess::canConfigure(Auth::user()),403);
+                            Gate::authorize('update',$record);
+                            abort_unless($record->extension==='PaywarrMoneroPay'&&$livewire->data['extension']===$record->extension,403);
+
+                            // Filament action data belongs to the action, not the gateway form.
+                            self::saveNetwork('stage',$livewire->data['settings'],(int)Auth::id());
+                            foreach (ConfigPolicy::SECRETS as $field) {
+                                $key=self::key('stage',$field);
+                                $livewire->data['settings'][$key]='';
+                                $livewire->data['settings']['clear_'.$key]=false;
+                            }
+                        }
+                        self::notify($network);
+                    }),
             ])->columnSpanFull();
             $components[]=Section::make($network==='stagenet'?__('Stagenet — test XMR'):__('Mainnet — real XMR'))
-                ->description($network==='stagenet'?__('Test payments never credit customer invoices. Save the settings before testing.'):__('Optional production configuration. Save the settings before testing.'))
+                ->description($network==='stagenet'?__('Diagnostic payments never credit invoices. Sandbox checkout can activate services on a test deployment. Save & test updates only Stagenet.'):__('Optional production configuration. Save the settings before testing.'))
                 ->schema($inputs)->columns(2)->collapsible()->collapsed($network==='mainnet')->columnSpanFull();
         }
         return $components;
@@ -117,27 +135,33 @@ final class GatewayForm
     public static function saveSettings(array $settings,int $actor): string
     {
         $mode=$settings['checkout_mode']??'disabled';
-        if (!in_array($mode,['disabled','verified_auto'],true)) {
+        if (!in_array($mode,['disabled','sandbox','verified_auto'],true)) {
             throw ValidationException::withMessages(['data.settings.checkout_mode'=>__('Invalid checkout mode.')]);
         }
         return DB::transaction(static function()use($settings,$actor,$mode){
-            foreach (self::NETWORKS as $prefix=>$network) {
-                $input=[]; $clear=[];
-                foreach (self::fields($prefix) as $field) {
-                    $key=self::key($prefix,$field);
-                    if (in_array($field,ConfigPolicy::SECRETS,true)&&($settings['clear_'.$key]??false)===true) { $clear[]=$field; }
-                    if (array_key_exists($key,$settings)) {
-                        $input[$field]=$settings[$key]??'';
-                    }
-                }
-                if ($input===[]&&$clear===[]) { continue; }
-                try { ConfigStore::save($network,$input,$actor,$clear); }
-                catch (\Throwable) {
-                    throw ValidationException::withMessages(['data.settings.'.$prefix.'_url'=>__('Configuration not saved. Check endpoint security, credentials and wallet network.')]);
-                }
+            foreach (array_keys(self::NETWORKS) as $prefix) {
+                self::saveNetwork($prefix,$settings,$actor);
             }
             return $mode;
         });
+    }
+
+    private static function saveNetwork(string $prefix,array $settings,int $actor): void
+    {
+        $network=self::NETWORKS[$prefix];
+        $input=[]; $clear=[];
+        foreach (self::fields($prefix) as $field) {
+            $key=self::key($prefix,$field);
+            if (in_array($field,ConfigPolicy::SECRETS,true)&&($settings['clear_'.$key]??false)===true) { $clear[]=$field; }
+            if (array_key_exists($key,$settings)) {
+                $input[$field]=$settings[$key]??'';
+            }
+        }
+        if ($input===[]&&$clear===[]) { return; }
+        try { ConfigStore::save($network,$input,$actor,$clear); }
+        catch (\Throwable) {
+            throw ValidationException::withMessages(['data.settings.'.$prefix.'_url'=>__('Configuration not saved. Check endpoint security, credentials and wallet network.')]);
+        }
     }
 
     // Called only by the native Filament create/edit record methods, before

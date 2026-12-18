@@ -123,7 +123,7 @@ if [ -f "$PAYMENTER/artisan" ] && command -v php >/dev/null 2>&1; then
   # As the user that owns storage/ (usually www-data): run as root, artisan can
   # leave root-owned files behind that the web server then cannot write.
   OWNER="$(stat -c %U "$PAYMENTER/storage")"
-  RELOAD="cd '$PAYMENTER' && php artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force && php artisan optimize:clear >/dev/null && php artisan queue:restart >/dev/null"
+  RELOAD="cd '$PAYMENTER' && php artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force && php artisan migrate --path=extensions/Servers/Wizarr/migrations --force && php artisan optimize:clear >/dev/null && php artisan queue:restart >/dev/null"
   if { [ "$(id -un)" = "$OWNER" ] && bash -c "$RELOAD"; } || su -s /bin/bash "$OWNER" -c "$RELOAD"; then
     echo "Paymenter reloaded (caches cleared, queue workers restarted)."
   else
