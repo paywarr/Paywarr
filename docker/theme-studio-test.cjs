@@ -30,7 +30,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
   };
   const shop = async (page) => {
     await page.goto(base + '/', { waitUntil: 'networkidle' });
-    return { design: await page.locator('body').getAttribute('data-paywarr-theme'), headline: await page.locator('.hub-intro h1').innerText() };
+    return { design: await page.locator('body').getAttribute('data-paywarr-theme'), headline: await page.locator('[data-pw-headline]').innerText() };
   };
   // Paymenter clears its settings cache just after it answers the save, so the next page may still be the old one.
   const published = async (page, wanted, what) => {

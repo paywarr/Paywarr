@@ -2,5 +2,24 @@
 
 $theme = require dirname(__DIR__) . '/paywarr/theme.php';
 $theme['name'] = 'Premium Portal';
+$theme['contract'] = 1;
+
+// Deep green with brass. A color saved in the admin wins over these.
+$colors = [
+    'night-primary' => 'hsl(41, 58%, 63%)',
+    'night-secondary' => 'hsl(35, 45%, 60%)',
+    'night-tertiary' => 'hsl(160, 22%, 42%)',
+    'night-on-primary' => 'hsl(164, 40%, 8%)',
+    'night-neutral' => 'hsl(162, 16%, 22%)',
+    'night-base' => 'hsl(44, 30%, 93%)',
+    'night-muted' => 'hsl(150, 9%, 70%)',
+    'night-inverted' => 'hsl(164, 34%, 7%)',
+    'night-background' => 'hsl(164, 34%, 7%)',
+    'night-background-secondary' => 'hsl(163, 26%, 11%)',
+];
+foreach ($theme['settings'] as &$field) {
+    $field['default'] = $colors[$field['name']] ?? $field['default'];
+}
+unset($field);
 
 return $theme;
