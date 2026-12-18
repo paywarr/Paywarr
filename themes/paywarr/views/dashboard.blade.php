@@ -16,8 +16,10 @@
     <header class="hub-welcome">
         <div style="min-width:0;overflow-wrap:anywhere"><h1>{{ $greeting }}, {{ $first }}</h1><p>{{ __('dashboard.dashboard_description') }}</p></div>
     </header>
-    @php($layout = theme('dashboard_layout', 'design'))
-    @includeWhen(!in_array($layout, ['single', 'rail', 'board'], true), 'dashboard.content')
-    @includeWhen(in_array($layout, ['single', 'rail', 'board'], true), 'dashboard.arranged')
+    @if(in_array($layout = theme('dashboard_layout', 'design'), ['single', 'rail', 'board'], true))
+    @include('dashboard.arranged')
+    @else
+    @include('dashboard.content')
+    @endif
     {!! hook('pages.dashboard') !!}
 </div>
