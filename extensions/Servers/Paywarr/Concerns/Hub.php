@@ -87,7 +87,7 @@ trait Hub
         foreach ($steps as $i => [$label, $done]) {
             $stepper .= '<li style="flex:1 1 9rem;display:flex;gap:.6rem;align-items:center;padding:.6rem .8rem;border-radius:.8rem;background:' . ($done ? 'rgba(34,197,94,.14)' : 'rgba(127,127,127,.12)') . '">'
                 . '<span style="width:1.6rem;height:1.6rem;border-radius:2rem;display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:.85rem;flex:none;'
-                . ($done ? 'background:#22c55e;color:#fff">✓' : 'border:2px solid rgba(127,127,127,.6)">' . ($i + 1)) . '</span><span style="font-weight:600">' . $e($label) . '</span></li>';
+                . ($done ? 'background:#22c55e;color:#052e16">✓' : 'border:2px solid rgba(127,127,127,.6)">' . ($i + 1)) . '</span><span style="font-weight:600">' . $e($label) . '</span></li>';
         }
         $stepper .= '</ol>';
         $shortcuts = [['📱', self::t('Apps and guides'), $this->routeOr('extensions.wizarr.help', '/paywarr/help')], ['🧭', self::t('My :name', ['name' => $this->siteName()]), $this->hubUrl()]];

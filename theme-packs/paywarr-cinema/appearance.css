@@ -22,7 +22,6 @@
 }
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-home .hub-account,
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-home .hub-guide { grid-column: 1 / -1; }
-.wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-home .hub-account { gap: 16px; }
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-home .pw-price-art { aspect-ratio: 16 / 10; }
 .cinema-membership, .cinema-account { min-width: 0; }
 .cinema-account { margin-block-start: 32px; border-top: 1px solid var(--wh-line); }

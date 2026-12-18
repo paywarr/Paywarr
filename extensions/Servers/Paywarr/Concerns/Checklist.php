@@ -120,7 +120,7 @@ trait Checklist
         foreach ($steps as [$label, $ok, $url]) {
             $rows .= '<a href="' . $e($url) . '" style="display:flex;gap:.7rem;align-items:center;padding:.55rem 0;border-top:1px solid hsl(var(--color-neutral)/.5);' . ($ok ? 'opacity:.6;text-decoration:line-through' : '') . '">'
                 . '<span style="width:1.4rem;height:1.4rem;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;'
-                . ($ok ? 'background:hsl(var(--color-primary));color:#fff">✓' : 'border:2px solid hsl(var(--color-neutral))">') . '</span><span>' . $e($label) . '</span></a>';
+                . ($ok ? 'background:hsl(var(--color-primary));color:hsl(var(--color-on-primary,0 0% 100%))">✓' : 'border:2px solid hsl(var(--color-neutral))">') . '</span><span>' . $e($label) . '</span></a>';
         }
         $close = $this->routeOr('extensions.wizarr.checklist.close', '/paywarr/checklist/close');
 
