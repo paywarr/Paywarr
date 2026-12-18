@@ -57,7 +57,7 @@ The 2026-12-12 candidate at 927545a09ed274a50ec614eb572fc3bd2fef7bf4 passed [tes
 
 | Area | Scope |
 |---|---|
-| Paymenter | 1.5.9 pinned; 1.6.1 smoke/auth reproduction passed earlier but is not approved as a stable upgrade. |
+| Paymenter | 1.6.1 pinned as a candidate (`paymenter-candidate.json`). It is not in `paymenter-compat.json`, so a stable release is refused until the owner approves it there. |
 | Database | SQLite or MariaDB; matching pre-update database, key and uploads are required for rollback. |
 | Media servers | Plex, Jellyfin, Emby and Silo have scenario coverage. Live provisioning, identity, suspension, recovery and revocation need authorized sandbox validation. |
 | Plex replacement | Review library mapping and affected subscriptions manually; ambiguous grants and existing accepted shares require individual review. |

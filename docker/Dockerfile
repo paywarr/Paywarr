@@ -6,7 +6,7 @@
 # in it). Anything in build/extras (extensions/, themes/, public/) is
 # added too, for an image of your own with more extensions or a theme.
 # .github/workflows/docker.yml builds and publishes the image on a release.
-ARG PAYMENTER_VERSION=v1.5.9
+ARG PAYMENTER_VERSION=v1.6.1
 ARG PAYMENTER_BASE=ghcr.io/paymenter/paymenter:${PAYMENTER_VERSION}
 FROM ${PAYMENTER_BASE}
 
