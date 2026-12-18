@@ -5,7 +5,7 @@
     .pw-access-admin section,.pw-access-admin form,.pw-access-admin .pa-stack{display:flex;flex-direction:column;gap:.8rem;min-width:0}
     .pw-access-admin section{border:1px solid var(--pa-line);background:var(--pa-panel);padding:clamp(.95rem,2vw,1.45rem);border-radius:1rem;overflow-wrap:anywhere}
     .pw-access-admin h2{font-size:1.07rem;font-weight:650}
-    .pw-access-admin .pa-row{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+    .pw-access-admin .pa-row{display:flex;flex-direction:row;align-items:center;gap:.7rem;flex-wrap:wrap}
     .pw-access-admin .pa-row>*{min-width:0}
     .pw-access-admin input:not([type=checkbox]),.pw-access-admin textarea,.pw-access-admin select{color:inherit;background:var(--pa-soft);width:100%;border:1px solid var(--pa-line);border-radius:.5rem;padding:.65rem;min-width:0;font:inherit}
     .pw-access-admin select{color-scheme:light dark}
@@ -26,18 +26,21 @@
     .pw-access-admin dd{white-space:pre-wrap;margin:.15rem 0 .7rem}
     .pw-access-admin dt{font-weight:600}
     .pw-access-admin .pa-columns{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:start;gap:1.2rem}
-    .pw-access-admin .pa-summary{display:flex;flex-wrap:wrap;gap:.5rem 1.2rem;align-items:center}
-    .pw-access-admin .pa-summary dl{display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;margin:0}
+    .pw-access-admin .pa-summary{padding-block:.75rem}
+    .pw-access-admin .pa-summary dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,11rem),1fr));gap:.4rem 1.2rem;margin:0}
     .pw-access-admin .pa-summary dt{font-weight:500;color:var(--pa-mute);font-size:.8rem}
     .pw-access-admin .pa-summary dd{margin:0;white-space:normal;font-weight:650}
     .pw-access-admin .pa-tabs{display:flex;gap:.4rem;overflow-x:auto;scrollbar-width:thin;border-bottom:1px solid var(--pa-line);padding-bottom:.4rem}
     .pw-access-admin .pa-tabs button{flex:0 0 auto;white-space:nowrap}
     .pw-access-admin .pa-tabs button[aria-selected=true]{background:var(--pa-accent);color:var(--pa-panel);border-color:transparent}
-    .pw-access-admin .pa-filters{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr));gap:.6rem}
+    .pw-access-admin .pa-filters{display:flex;flex-wrap:wrap;align-items:end;gap:.6rem}
+    .pw-access-admin .pa-filters>*{flex:1 1 8rem}
+    .pw-access-admin .pa-filters>:first-child{flex:2 1 16rem}
+    .pw-access-admin .pa-filters form{flex-wrap:nowrap}
+    .pw-access-admin .pa-filters :is(input,select,button){height:2.75rem;padding-block:0}
     .pw-access-admin fieldset{border:1px solid var(--pa-line);border-radius:.75rem;padding:.8rem;display:flex;flex-direction:column;gap:.7rem;min-width:0}
     .pw-access-admin legend{font-weight:650;padding:0 .3rem}
     @media(max-width:1050px){.pw-access-admin .pa-columns{grid-template-columns:minmax(0,1fr)}}
-    @media(max-width:640px){.pw-access-admin .pa-filters{grid-template-columns:minmax(0,1fr)}}
     </style>
     <div class="pw-access-admin" data-admission-admin>
         <section class="pa-summary" data-access-summary aria-label="Shop access summary">

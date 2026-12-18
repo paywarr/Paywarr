@@ -40,6 +40,16 @@ const openTab = async (page, key) => {
   assert.equal(await page.locator(`[data-tab=${key}]`).getAttribute('aria-selected'), 'true');
 };
 const fits = async (page) => assert.ok(await page.locator('[data-admission-admin]').evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'no horizontal overflow');
+// The search and filter controls share one height; on a desktop also one row.
+const filtersAlign = async (page, oneRow) => {
+  const boxes = await page.locator('.pa-filters').locator('input,select,button').evaluateAll(controls => controls.map(control => {
+    const box = control.getBoundingClientRect();
+    return {height: Math.round(box.height), bottom: Math.round(box.bottom)};
+  }));
+  assert.ok(boxes.length >= 3, 'search and filters are shown');
+  assert.deepEqual([...new Set(boxes.map(box => box.height))], [44], 'filter controls share one height');
+  if (oneRow) assert.equal(new Set(boxes.map(box => box.bottom)).size, 1, 'filter controls share one row');
+};
 const snap = async (page, name) => {
   if (shot) await page.screenshot({path: shot + '/' + name + '.png', fullPage: true});
 };
@@ -427,8 +437,16 @@ async function fillRegistration(page, email) {
         await page.goto(base + '/admin/paywarr-shop-access?tab=' + key, {waitUntil:'networkidle'});
         await page.locator(`[data-panel=${key}]`).waitFor();
         await fits(page);
+        if (key === 'applications' || key === 'members') await filtersAlign(page, size === 'desktop');
         await snap(page, `admin-${key}-${size}`);
       }
+    }
+    await adminMobile.setViewportSize({width:320,height:740});
+    for (const key of ['applications', 'members']) {
+      await adminMobile.goto(base + '/admin/paywarr-shop-access?tab=' + key, {waitUntil:'networkidle'});
+      await adminMobile.locator(`[data-panel=${key}]`).waitFor();
+      await fits(adminMobile);
+      await filtersAlign(adminMobile, false);
     }
     await adminMobile.close();
     console.log('  ok    admin tabs fit on mobile and desktop (screenshots saved)');
