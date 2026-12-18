@@ -7,6 +7,8 @@ on:
     branches: [develop]
     paths:
       - '.github/workflows/develop-candidate.yml'
+      - 'tools/verify-channel-image.sh'
+      - 'tests/parallel-image-gates-test.sh'
       - 'docker/upgrade-test.sh'
       - 'docker/upgrade-test.cjs'
       - 'docker/auth-test.sh'
@@ -66,32 +68,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Fresh install and authentication checks
+      - name: Exercise the publication verifier without registry writes
         run: |
           set -euo pipefail
           npm install --no-save --no-package-lock playwright@1.49.1
           bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
-          bash docker/smoke-test.sh paywarr:develop-candidate
-          bash docker/auth-test.sh paywarr:develop-candidate sqlite
-          bash docker/auth-test.sh paywarr:develop-candidate mariadb
-      - name: Upgrade and rollback from released v2.28.0 (SQLite and MariaDB)
-        env:
-          BASELINE: ghcr.io/lolles1911/paywarr:v2.28.0
-        run: |
-          set -euo pipefail
-          source tools/ci-pull-image.sh
-          ci_pull_image "$BASELINE"
-          digest="$(docker image inspect "$BASELINE" --format '{{index .RepoDigests 0}}')"
-          test -n "$digest"
-          echo "Baseline: $digest" >> "$GITHUB_STEP_SUMMARY"
-          bash docker/upgrade-test.sh "$digest" paywarr:develop-candidate sqlite
-          bash docker/upgrade-test.sh "$digest" paywarr:develop-candidate mariadb
-      - name: Block fixable critical vulnerabilities
-        run: |
-          set -euo pipefail
-          source tools/ci-pull-image.sh
-          ci_pull_image aquasec/trivy:0.58.1
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 paywarr:develop-candidate
+          docker tag paywarr:develop-candidate paywarr:channel-candidate
+          bash tools/verify-channel-image.sh
       - name: Verify and record candidate identity (not published)
         run: |
           set -euo pipefail

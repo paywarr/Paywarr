@@ -91,3 +91,15 @@ Still open: all callers (including customer claim/admin/maintenance and direct p
 - [ ] Complete characterization tests, including concurrency and unknown remote outcomes; run full gates.
 - [ ] Approve Service Engine contract and migration ADR.
 - [ ] Implement feature-flagged Service Engine first slice.
+
+## Phase 1A implementation progress
+
+The isolated [operation policy](../extensions/Servers/Paywarr/ServiceEngine/OperationPolicy.php) and its standalone contract tests are now implemented. The test script failed locally before the policy existed and passed after implementation (PHP 8.4); both files passed PHP syntax checks. The Tests workflow runs the new test on PHP 8.3. Full CI is required; the full repository suite could not be run locally in the network-isolated session. No existing runtime hooks were changed.
+
+- [x] Pure operation identity, generation and dispatch/outcome decisions.
+- [x] [Journal ADR draft](service-engine-adr.md), including cross-target conflicts, fencing and rollback.
+- [x] [Phase 3/4 design draft](automation-action-center.md).
+- [ ] Independent review of ADR and actual lifecycle callers; characterize concurrent/unknown write failures using real SQLite/MariaDB and provider stubs.
+- [ ] Durable journal, provider adapters and shadow projection; no production enablement yet.
+
+Phase 0 remains open for characterization and review; later phases are design only unless stated otherwise. An independent reviewer should examine target identity, shared grants, generation allocation and fencing before phase 1B persistence.
