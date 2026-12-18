@@ -10,8 +10,8 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Opens native registration for a guest holding the current invitation.
- * The session contains only the address, digest and a short-lived grant,
+ * Opens native registration for a current invitation or an available premium selection.
+ * An invitation grant contains only the address, digest and expiry,
  * never the secret. Registration does not redeem or approve the admission.
  */
 final class AdmissionRegistration
@@ -25,7 +25,7 @@ final class AdmissionRegistration
         if (!self::sessionAvailable()) {
             return false;
         }
-        session()->forget([self::SESSION, PremiumAccess::SESSION]);
+        session()->forget(self::SESSION);
         $store = new AdmissionStore;
         if (!in_array($store->mode(), ['application', 'invite'], true) || config('settings.registration_disabled')
             || preg_match('/\A[a-f0-9]{64}\z/', $token) !== 1) {
@@ -39,6 +39,7 @@ final class AdmissionRegistration
                 return false;
             }
             session()->regenerate();
+            session()->forget(PremiumAccess::SESSION);
             session()->put(self::SESSION, ['email' => $email, 'digest' => $digest, 'until' => time() + 1800]);
 
             return true;

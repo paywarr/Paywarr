@@ -135,7 +135,7 @@ final class PremiumAccess
         return $choice;
     }
 
-    /** The current choice of $user (the account's, else this session's), if the product is still offered. */
+    /** Read the account choice for customers and the session choice for guests. */
     public static function choice(?User $user): ?array
     {
         $choice = null;

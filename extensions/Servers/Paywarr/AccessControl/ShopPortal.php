@@ -86,7 +86,7 @@ final class ShopPortal
         } catch (Throwable) {
             return response('Shop access is temporarily unavailable.', 503)->header('Cache-Control', 'private, no-store');
         }
-        if ($user === null) {
+        if ($user === null && $chosen !== null) {
             session()->put('url.intended', route('extensions.wizarr.shop-access.buy', [], false));
         }
         $copy = AdmissionCopy::texts();
@@ -101,8 +101,8 @@ final class ShopPortal
 
     /**
      * POST /shop-access/buy: the customer chooses a product and accepts the
-     * terms. A verified customer who may buy goes on to Paymenter's own product
-     * page; otherwise back here to sign in, register or verify first, with the
+     * terms. A verified customer who may buy goes on to Paymenter's native product
+     * checkout; otherwise back here to sign in, register or verify first, with the
      * choice kept.
      */
     public function startBuy(Request $request)
@@ -125,7 +125,7 @@ final class ShopPortal
     }
 
     /** POST /shop-access/buy/register: a new customer opens native registration to buy access. */
-    public function buyRegister(Request $request)
+    public function buyRegister()
     {
         if (AdmissionRegistration::startPurchase()) {
             session()->put('url.intended', route('extensions.wizarr.shop-access.buy', [], false));
@@ -141,6 +141,10 @@ final class ShopPortal
         $email = $request->input('email');
         $token = $request->input('invitation');
         if (is_string($email) && is_string($token) && AdmissionRegistration::start($email, trim($token))) {
+            if (session('url.intended') === route('extensions.wizarr.shop-access.buy', [], false)) {
+                session()->forget('url.intended');
+            }
+
             return redirect()->route('register');
         }
 

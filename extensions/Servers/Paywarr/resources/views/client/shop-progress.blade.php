@@ -4,6 +4,7 @@
 .pw-progress li[aria-current]{border-color:hsl(var(--color-primary));font-weight:700}
 @media(max-width:400px){.pw-progress{grid-template-columns:1fr 1fr}}
 .pw-native-progress{width:min(100% - 2rem,49rem);margin:2rem auto 0}
+.wh-v2 main:has(>.pw-native-progress) .hub-order-heading .hub-flow{display:none}
 </style>
 <ol class="pw-progress" aria-label="Premium Access">
     @foreach(['Product','Account','Verify email','Payment'] as $label)

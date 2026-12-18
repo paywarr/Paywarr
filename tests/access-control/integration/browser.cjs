@@ -221,7 +221,7 @@ async function fillRegistration(page, email) {
     assert.equal(new URL(customer.url()).pathname,'/cart');
     console.log('  ok    explicit restoration works in an existing session');
     // Premium Access V2: browser-setup offers a Plex and a Jellyfin product with one shared place.
-    // The way in: choose a product on the access page, then Paymenter's own product page, cart and checkout.
+    // The way in: choose a product on the access page, then Paymenter's product checkout and cart.
     const nativeCheckout = async (page, slug) => {
       // Paymenter skips its configure step when the product has nothing to choose and adds it to the cart.
       await page.waitForURL(url => url.pathname === '/cart' || url.pathname === `/products/media-access/${slug}/checkout`);
@@ -230,6 +230,7 @@ async function fillRegistration(page, email) {
         await page.waitForURL(url => url.pathname === '/cart');
       }
       await page.locator('.pw-progress [aria-current=step]').filter({hasText:'Payment'}).waitFor();
+      assert.equal(await page.locator('.hub-flow:visible').count(), 0, 'only one checkout progress indicator');
       await snap(page, 'payment-' + slug);
       await button(page, 'Checkout').click();
       await page.waitForURL(url => /^\/invoices\/[^/]+$/.test(url.pathname)).catch(async e => {
@@ -268,6 +269,7 @@ async function fillRegistration(page, email) {
     await altered.locator('input[name=accept]').check();
     await altered.getByRole('button', {name:'Choose'}).click();
     await guest.locator('[data-shop-buy] [role=alert]').waitFor();
+    await guest.waitForLoadState('networkidle');
     assert.equal(await guest.locator('[data-buy-chosen]').count(), 0);
     await guest.goto(base + '/products/media-access/plex-access', {waitUntil:'networkidle'});
     assert.notEqual(new URL(guest.url()).pathname, '/products/media-access/plex-access', 'the product page stays closed without a choice');
