@@ -286,7 +286,7 @@ final class Events
     public static function styles(): string
     {
         return '<style>
-.pws-event{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;border-radius:1rem;padding:1.1rem 1.3rem;margin:1.5rem 0}
+.pws-event{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;border-radius:var(--wh-radius,1rem);padding:1.1rem 1.3rem;margin:1.5rem 0}
 .pws-event-emoji{font-size:2.2rem;line-height:1}
 .pws-event-body{flex:1 1 16rem;min-width:0}
 .pws-event h2{margin:0;font-size:1.15rem;font-weight:700}

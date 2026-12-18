@@ -5,6 +5,7 @@ Paywarr continues its existing version series. Earlier releases remain available
 ## Unreleased
 
 - Four optional shop designs under Settings → Theme: Premium Portal, Cinema, Bento and Modern Commerce. Each is a normal Paymenter theme with its own settings; the current theme stays selected.
+- Paywarr Theme: on a tablet the top bar's links are in the menu instead of running off the screen, and "Create ticket" fits on a phone. Error texts, badges, the current page in the side menu and the calendar's rare and epic gifts are easier to read, and the ticket editor's buttons have names.
 - Premium Access uses native registration with a single email entry, signed product selection and responsive purchase screens. Verified customers resume native checkout automatically, including in the original browser after verification in a separate browser. Existing invitation and payment checks remain in place.
 
 - Premium Access V2 (off by default): customers who are not admitted choose a Paymenter product of a service (any Paymenter server, e.g. Plex, Emby, Jellyfin or Silo) and buy it through the native checkout. Capacity is shared or per service; staff choose whether several services may be bought. The place opens after a confirmed payment and is freed when the service ends or access is revoked. All settings are in Shop Access → Premium Access. V1 fee settings read as off; existing places are kept.

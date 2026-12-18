@@ -1,13 +1,14 @@
 /* A reading column for membership activity and a compact account rail. */
 .wh-v2[data-paywarr-theme="paywarr-premium-portal"] {
     --pw-dash-card-radius: 12px;
+    --wh-radius: var(--pw-dash-card-radius);
+    --pw-dash-action-radius: var(--pw-dash-card-radius);
     --pw-dash-card-padding: clamp(16px, 2vw, 28px);
     --pw-dash-card-gap: .85rem;
     --pw-dash-grid-gap: 1.15rem;
     --pw-dash-shortcut-radius: 8px;
     --pw-dash-watch-background: linear-gradient(120deg, var(--wh-accent-tint), var(--wh-surface) 85%);
 }
-.wh-v2[data-paywarr-theme="paywarr-premium-portal"] .hub-tile { border-radius: var(--pw-dash-card-radius); }
 .portal-columns { display: grid; gap: clamp(20px, 3vw, 44px); align-items: start; }
 .portal-columns > * { min-width: 0; }
 .wh-v2 .portal-account { padding: 0 16px 16px; border: 1px solid var(--wh-line); border-radius: 12px; }

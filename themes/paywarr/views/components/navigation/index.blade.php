@@ -35,7 +35,7 @@
                     <span class="text-xl font-bold leading-none flex items-center">{{ config('app.name') }}</span>
                     @endif
                 </a>
-                <div class="md:flex hidden flex-row ml-6">
+                <div class="hub-top-links md:flex hidden flex-row ml-6">
                     @if(auth()->check())
                     <x-navigation.link :href="route('dashboard')" class="flex items-center p-3 hub-duplicate-top" :spa="true">
                         {{ __('navigation.dashboard') }}
@@ -164,6 +164,7 @@
         <template x-teleport="body">
             <div
                 x-show="slideOverOpen"
+                data-paywarr-menu
                 :data-paywarr-menu-open="slideOverOpen"
                 x-cloak
                 class="fixed left-0 right-0 top-16 w-full z-[99]"

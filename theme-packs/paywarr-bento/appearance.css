@@ -1,6 +1,8 @@
 /* A compact board of independent customer tasks. */
 .wh-v2[data-paywarr-theme="paywarr-bento"] {
     --pw-dash-card-radius: 20px;
+    --wh-radius: var(--pw-dash-card-radius);
+    --pw-dash-action-radius: var(--pw-dash-card-radius);
     --pw-dash-card-padding: clamp(16px, 2vw, 24px);
     --pw-dash-grid-template: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
     --pw-dash-grid-gap: .75rem;
@@ -16,7 +18,6 @@
 .wh-v2 .bento-details .hub-detail-grid { gap: 12px; }
 .wh-v2[data-paywarr-theme="paywarr-bento"] .hub-welcome { margin-bottom: 8px; }
 .wh-v2[data-paywarr-theme="paywarr-bento"] .hub-grid { gap: 12px; }
-.wh-v2[data-paywarr-theme="paywarr-bento"] .hub-home .hub-tile { border-radius: 20px; }
 @media (min-width: 960px) {
     .wh-v2[data-paywarr-theme="paywarr-bento"] .hub-home .hub-intro { grid-column: span 7; grid-row: span 2; }
     .wh-v2[data-paywarr-theme="paywarr-bento"] .hub-home .hub-account,

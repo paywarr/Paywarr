@@ -1,6 +1,8 @@
 /* Full-width media shelves. Artwork comes from the active shop and media servers. */
 .wh-v2[data-paywarr-theme="paywarr-cinema"] {
     --pw-dash-card-radius: 8px;
+    --wh-radius: var(--pw-dash-card-radius);
+    --pw-dash-action-radius: var(--pw-dash-card-radius);
     --pw-dash-card-padding: clamp(16px, 2.4vw, 32px);
     --pw-dash-card-border: 1px solid hsl(var(--color-base) / .12);
     --pw-dash-grid-gap: 1.4rem;
@@ -9,7 +11,6 @@
     --pw-dash-watch-background: linear-gradient(115deg, var(--wh-accent-tint), var(--wh-surface) 72%);
 }
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub { max-width: 1540px; }
-.wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-tile { border-radius: var(--pw-dash-card-radius); }
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-welcome h1,
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-intro h1 {
     font-family: ui-sans-serif, system-ui, sans-serif; font-weight: 800; letter-spacing: -.04em; line-height: 1.05;
@@ -21,8 +22,8 @@
 }
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-home .hub-account,
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-home .hub-guide { grid-column: 1 / -1; }
+.wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-home .hub-account { gap: 16px; }
 .wh-v2[data-paywarr-theme="paywarr-cinema"] .hub-home .pw-price-art { aspect-ratio: 16 / 10; }
-.wh-v2[data-paywarr-theme="paywarr-cinema"] .pw-price { border-radius: 8px; }
 .cinema-membership, .cinema-account { min-width: 0; }
 .cinema-account { margin-block-start: 32px; border-top: 1px solid var(--wh-line); }
 @media (min-width: 960px) {

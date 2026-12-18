@@ -124,7 +124,7 @@ trait Checklist
         }
         $close = $this->routeOr('extensions.wizarr.checklist.close', '/paywarr/checklist/close');
 
-        return ['view' => new HtmlString('<div class="bg-background-secondary border border-neutral" style="border-radius:1rem;padding:1.1rem 1.3rem;margin-top:1.5rem">'
+        return ['view' => new HtmlString('<div class="bg-background-secondary border border-neutral" style="border-radius:var(--wh-radius,1rem);padding:1.1rem 1.3rem;margin-top:1.5rem">'
             . '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem"><div><div style="font-weight:700;font-size:1.1rem">' . $e(self::t('Getting started')) . '</div>'
             . '<div style="opacity:.7;font-size:.9rem">' . $e(self::t(':done of :all done', ['done' => $done, 'all' => count($steps)])) . '</div></div>'
             . '<form method="post" action="' . $e($close) . '">' . csrf_field() . '<button type="submit" style="opacity:.6;font-size:.85rem">' . $e(self::t('Hide')) . '</button></form></div>'

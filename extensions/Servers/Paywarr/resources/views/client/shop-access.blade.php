@@ -1,7 +1,7 @@
 <style>
 .pw-entry{--accent:hsl(var(--color-primary));--on-accent:hsl(var(--color-on-primary,var(--color-inverted,var(--color-background))));--panel:hsl(var(--color-background-secondary));--line:hsl(var(--color-neutral));--muted:hsl(var(--color-muted,var(--color-base)));--ink:hsl(var(--color-base));--error:hsl(var(--color-error,var(--color-base)));width:min(100% - 2rem,49rem);margin:clamp(2rem,8vh,6rem) auto;color:var(--ink);line-height:1.55;overflow-wrap:anywhere}
 .pw-entry section,.pw-entry form{min-width:0;display:flex;flex-direction:column;gap:.8rem}
-.pw-entry .pw-entry-panel{padding:clamp(1.25rem,4vw,2.4rem);background:var(--panel);border:1px solid var(--line);border-radius:1.25rem;box-shadow:0 12px 40px hsl(var(--color-neutral)/.12)}
+.pw-entry .pw-entry-panel{padding:clamp(1.25rem,4vw,2.4rem);background:var(--panel);border:1px solid var(--line);border-radius:var(--wh-radius,1.25rem);box-shadow:0 12px 40px hsl(var(--color-neutral)/.12)}
 .pw-entry h1{font-size:clamp(1.65rem,4vw,2.35rem);line-height:1.16;font-weight:700;letter-spacing:-.03em}
 .pw-entry h2{font-size:1.2rem;font-weight:650}
 .pw-entry p{color:var(--muted);font-size:.94rem}

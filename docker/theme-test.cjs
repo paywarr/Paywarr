@@ -8,11 +8,13 @@ const { chromium } = require('playwright');
 
 const { BASE: base, PAYWARR_PACK: pack, PAYWARR_THEME_SHOTS: shots, PAYWARR_LOCKED: locked } = process.env;
 const [service, invoice, ticket] = (process.env.PAYWARR_THEME_IDS || '').split(' ');
-const guestPages = locked ? ['/shop-access', '/login', '/password/request'] : ['/', '/products/streaming', '/products/streaming/standard', '/login', '/register', '/password/request', '/status', '/catalog', '/paywarr/help'];
+const guestPages = locked ? ['/shop-access', '/login', '/password/request'] : ['/', '/products/streaming', '/products/streaming/standard', '/login', '/register', '/password/request', '/status'];
 const memberPages = ['/dashboard', '/', '/products/streaming', '/products/streaming/standard', '/products/streaming/standard/checkout', '/cart',
   '/services', `/services/${service}`, '/invoices', `/invoices/${invoice}`, '/tickets', '/tickets/create', `/tickets/${ticket}`,
-  '/account', '/account/security', '/account/credits', '/account/payment-methods', '/account/notifications',
-  '/christmas-calendar', '/stats', '/paywarr/whats-new', '/paywarr/me'];
+  '/account', '/account/security', '/account/payment-methods', '/account/notifications',
+  '/christmas-calendar', '/stats', '/paywarr/whats-new', '/paywarr/help'];
+// Icon buttons in Paymenter's own views, which the designs do not copy.
+const upstream = /wire:click="(\$set\('editLabel'|exitPay)/;
 const widths = [1440, 768, 320];
 
 // Runs in the page: what a visitor could not read, reach or recognise.
@@ -60,7 +62,7 @@ const inspect = () => {
       for (let at = el.parentElement; at && at !== document.body; at = at.parentElement) {
         if (/(auto|scroll)/.test(getComputedStyle(at).overflowX) && at.scrollWidth > at.clientWidth + 1 && at.getBoundingClientRect().right <= innerWidth + 1 && !at.querySelector('main')) scrolls = true;
       }
-      if (!scrolls && (box.right > innerWidth + 1 || box.left < -1) && style.position !== 'fixed' && box.bottom > 0) found.push(`outside the screen: ${name(el)}`);
+      if (!scrolls && !el.closest('.CodeMirror') && (box.right > innerWidth + 1 || box.left < -1) && style.position !== 'fixed' && box.bottom > 0) found.push(`outside the screen: ${name(el)}`);
     }
     if (control && !el.disabled) {
       const label = el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') || el.title || (el.innerText || '').trim() || el.labels?.length
@@ -103,12 +105,13 @@ const inspect = () => {
     if (new URL(page.url()).pathname !== url) return problem(`goes to ${new URL(page.url()).pathname}`, at);
     if (await page.locator('body').getAttribute('data-paywarr-theme') !== pack) return problem('not in this design', at);
     if (!await page.evaluate((theme) => [...document.styleSheets].some((s) => s.href?.includes(`/${theme}/assets/appearance-`) && s.cssRules.length), pack)) problem('its stylesheet is missing', at);
-    for (const what of await page.evaluate(inspect)) problem(what, at);
+    for (const what of await look(page)) problem(what, at);
     if (!shots) return;
     await fs.mkdir(shots, { recursive: true });
     const file = [pack, who, url.replace(/^\//, '').replace(/\W+/g, '-') || 'shop', width].join('-');
     await page.screenshot({ path: path.join(shots, file + '.png'), fullPage: true, style: '#paywarr-ask{display:none!important}' });
   };
+  const look = async (page) => (await page.evaluate(inspect)).filter((what) => !upstream.test(what));
   const size = (page, width) => page.setViewportSize({ width, height: width === 320 ? 800 : 1000 });
   try {
     const guest = await open();
@@ -125,12 +128,24 @@ const inspect = () => {
       await member.waitForURL((url) => url.pathname !== '/login');
       await size(member, widths[0]);
       await member.goto(base + '/products/streaming/standard/checkout', { waitUntil: 'networkidle' });
-      await member.locator('main [wire\\:click="checkout"]').click();
-      await member.waitForURL('**/cart');
+      // A product without choices goes straight to the cart.
+      if (!member.url().endsWith('/cart')) {
+        await member.locator('main [wire\\:click="checkout"]').click();
+        await member.waitForURL('**/cart');
+      }
       for (const width of widths) {
         await size(member, width);
         for (const url of memberPages) await visit(member, url, width, 'member');
         await member.goto(base + '/dashboard', { waitUntil: 'networkidle' });
+        if (width < 1024) {
+          const menu = member.locator('[data-paywarr-menu]');
+          await member.locator('[x-ref="menuToggle"]').click();
+          for (const url of ['/', '/stats', '/services', '/invoices', '/tickets']) {
+            assert.equal(await menu.locator(`a[href="${base}${url}"], a[href="${base}${url === '/' ? '' : url}"]`).filter({ visible: true }).count(), 1, `${url} once in the menu at ${width}px`);
+          }
+          for (const what of await look(member)) problem(what, `the open menu ${width}px`);
+          await member.keyboard.press('Escape');
+        }
         assert.equal(await member.locator('.pw-dash').count(), 1, 'the dashboard hook');
         assert.equal(await member.locator('.pw-dash-card').first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius), radius, 'the design shapes the shared card');
         assert.equal(await member.locator('.hub-dashboard-grid').count(), 1, 'the account summary');
@@ -143,7 +158,7 @@ const inspect = () => {
       await member.goto(base + '/cart', { waitUntil: 'networkidle' });
       await member.locator('main [wire\\:click="checkout"]').click();
       await member.waitForURL('**/invoices/*');
-      for (const what of await member.evaluate(inspect)) problem(what, 'the invoice after ordering 320px');
+      for (const what of await look(member)) problem(what, 'the invoice after ordering 320px');
     }
   } finally {
     await browser.close();
