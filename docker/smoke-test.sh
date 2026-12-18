@@ -104,23 +104,19 @@ artisan tinker --execute='\App\Models\Setting::whereNull("settingable_type")->wh
 # The customer's pages with Paywarr Theme V2 (no violet or pink left), its files loading.
 BASE="http://127.0.0.1:$PORT" PAYWARR_THEMED=1 node "$(dirname "$0")/smoke-test.cjs"
 
-# Products, a running service and an unpaid invoice, so every design shows its cards with content.
-test "$(artisan tinker --execute='
-$server = \App\Models\Server::firstOrFail();
-$user = \App\Models\User::where("email", "customer@example.com")->firstOrFail();
-$currency = \Illuminate\Support\Facades\DB::table("currencies")->value("code");
-$category = \App\Models\Category::create(["name" => "Streaming", "slug" => "streaming"]);
-foreach (["Basic" => 9, "Standard" => 14, "Family" => 19] as $name => $price) {
-    $product = \App\Models\Product::create(["name" => $name, "slug" => strtolower($name), "description" => "Movies and series for the household.", "category_id" => $category->id, "server_id" => $server->id]);
-    $plan = $product->plans()->create(["name" => "Monthly", "type" => "recurring", "billing_period" => 1, "billing_unit" => "month"]);
-    $plan->prices()->create(["currency_code" => $currency, "price" => $price]);
+# Every design with content: products, checkout, a service, an invoice, a ticket, Seasons and Stats.
+docker cp "$(dirname "$0")/theme-fixtures.php" "$NAME:/tmp/theme-fixtures.php" >/dev/null
+content="$(artisan tinker --execute='require "/tmp/theme-fixtures.php";' | tail -n 1)"
+case "$content" in "theme-content-ready "*) ;; *) echo "The design test content failed: $content"; exit 1 ;; esac
+shop_access() {
+  test "$(artisan tinker --execute='
+    \Illuminate\Support\Facades\Auth::setUser(\App\Models\User::where("email", "smoke@example.com")->firstOrFail());
+    $settings = \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings::class;
+    $settings::save("'"$1"'", true, "How did you hear about us?", $settings::read()["version"], "'"$1"'");
+    echo $settings::read()["mode"];
+  ')" = "$1"
 }
-$service = \App\Models\Service::create(["user_id" => $user->id, "product_id" => $product->id, "plan_id" => $plan->id, "status" => "active", "price" => 19, "quantity" => 1, "currency_code" => $currency, "expires_at" => now()->addDays(20)]);
-$invoice = \App\Models\Invoice::create(["user_id" => $user->id, "currency_code" => $currency, "status" => "pending", "due_at" => now()->addDays(7)]);
-$invoice->items()->create(["reference_type" => \App\Models\Service::class, "reference_id" => $service->id, "price" => 19, "quantity" => 1, "description" => "Family"]);
-echo "theme-content-ready";
-')" = theme-content-ready
-
+themes_failed=0
 for source in "$(dirname "$0")"/../theme-packs/*/; do
   pack="$(basename "$source")"
   artisan app:settings:change theme "$pack"
@@ -131,8 +127,13 @@ for source in "$(dirname "$0")"/../theme-packs/*/; do
     if (in_array($current, $options, true)) echo $current;
   ')"
   test "$selected" = "$pack"
-  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" node "$(dirname "$0")/smoke-test.cjs"
+  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
+  # Shop Access: the same design while the shop is closed to guests.
+  shop_access application
+  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_LOCKED=1 node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
+  shop_access public
 done
+[ "$themes_failed" = 0 ] || { echo "A customer design has problems (above)."; exit 1; }
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 
 # Paywarr Seasons is ready to install under Extensions.

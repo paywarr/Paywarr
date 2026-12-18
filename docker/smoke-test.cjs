@@ -40,59 +40,6 @@ const { chromium } = require('playwright');
     }
     return [...found].slice(0, 10);
   });
-  if (process.env.PAYWARR_PACK) {
-    const assert = require('node:assert/strict');
-    const fs = require('node:fs/promises');
-    const path = require('node:path');
-    const pack = process.env.PAYWARR_PACK;
-    const screenshotDir = process.env.PAYWARR_THEME_SHOTS;
-    const radius = (await fs.readFile(path.join(__dirname, '../theme-packs', pack, 'appearance.css'), 'utf8')).match(/--pw-dash-card-radius: ([^;]+);/)[1];
-    const checkPage = async (url) => {
-      const response = await page.goto(base + url, { waitUntil: 'domcontentloaded' });
-      assert.equal(response?.status(), 200, pack + ' ' + url);
-      assert.equal(new URL(page.url()).pathname, url, pack + ' unexpected redirect');
-      assert.equal(await page.locator('body').getAttribute('data-paywarr-theme'), pack);
-      const css = page.locator('link[rel="stylesheet"][href*="/' + pack + '/assets/appearance-"]');
-      assert.equal(await css.count(), 1, pack + ' appearance stylesheet');
-      await page.waitForFunction(theme => Array.from(document.styleSheets).some(sheet =>
-        sheet.href?.includes('/' + theme + '/assets/appearance-') && sheet.cssRules.length > 0), pack);
-    };
-    const shot = async (name, width) => {
-      if (!screenshotDir) return;
-      await fs.mkdir(screenshotDir, { recursive: true });
-      await page.screenshot({ path: path.join(screenshotDir, [pack, name, width].join('-') + '.png'), fullPage: true,
-        // Show what appears on scrolling, and what the mail question covers.
-        style: '#paywarr-ask{display:none!important}[data-pw-reveal]{opacity:1!important;translate:none!important;scale:none!important;transition:none!important}' });
-    };
-    try {
-      await checkPage('/');
-      await signIn(page, 'customer@example.com');
-      for (const width of [1440, 320]) {
-        await page.setViewportSize({ width, height: width === 320 ? 800 : 1000 });
-        await checkPage('/dashboard');
-        assert.equal(await page.locator('.pw-dash').count(), 1, pack + ' dashboard hook');
-        assert.equal(await page.locator('.pw-dash-card').first().evaluate(el => getComputedStyle(el).borderTopLeftRadius),
-          radius, pack + ' active theme overrides the shared card');
-        assert.equal(await page.locator('.hub-dashboard-grid').count(), 1, pack + ' account summary');
-        assert.ok(await page.locator('.hub-dashboard-grid a[href$="/invoices"]').isVisible(), pack + ' invoice link');
-        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), pack + ' overflows at ' + width);
-        await shot('dashboard', width);
-        await checkPage('/');
-        assert.equal(await page.locator('article.pw-price').count(), 3, pack + ' product cards');
-        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), pack + ' shop overflows at ' + width);
-        await shot('shop', width);
-      }
-      for (const url of ['/services', '/invoices', '/account']) {
-        await checkPage(url);
-        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), pack + ' ' + url + ' overflows on mobile');
-      }
-      assert.deepEqual(errors, [], pack + ' browser errors');
-      console.log(pack + ' storefront, sign-in, member dashboard, billing, account and mobile checks passed');
-    } finally {
-      await browser.close();
-    }
-    return;
-  }
   if (themed) {
     // The Paywarr theme is chosen: the customer's pages with Paywarr Theme V2.
     await signIn(page, 'customer@example.com');
