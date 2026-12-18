@@ -7,6 +7,7 @@ use App\Models\Setting;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Spatie\Color\Contrast;
 use Spatie\Color\Factory;
 use Throwable;
 
@@ -74,6 +75,27 @@ final class Designs
         }
 
         return $clean;
+    }
+
+    /**
+     * The color pairs the design lists under "contrast" in its theme.php
+     * ([text field, background field, lowest ratio]) that are too close to read.
+     *
+     * @return array<int, string>
+     */
+    public static function unreadable(string $design, array $values): array
+    {
+        $fields = self::fields($design);
+        $values = self::clean($design, $values);
+        $found = [];
+        foreach ((require base_path("themes/$design/theme.php"))['contrast'] ?? [] as [$text, $background, $lowest]) {
+            $ratio = Contrast::ratio(Factory::fromString($values[$text]), Factory::fromString($values[$background]));
+            if ($ratio < $lowest) {
+                $found[] = sprintf('"%s" on "%s" is %.1f:1, and needs %.1f:1', $fields[$text]['label'], $fields[$background]['label'], $ratio, $lowest);
+            }
+        }
+
+        return $found;
     }
 
     /** @return array{values: array<string, mixed>, rev: string, by: int, at: int}|null */

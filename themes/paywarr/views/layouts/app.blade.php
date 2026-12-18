@@ -21,6 +21,7 @@
     {{-- Paywarr: the V2 surfaces, after the colours. Built with a content hash in its name, so a new version is never cached. --}}
     @vite(['themes/paywarr/css/v2.css'], 'paywarr')
     @includeIf('layouts.pack-styles')
+    @include('layouts.shape')
 
     @if (config('settings.favicon'))
     <link rel="icon" href="{{ Storage::url(config('settings.favicon')) }}">

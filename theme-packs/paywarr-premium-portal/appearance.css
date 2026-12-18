@@ -11,7 +11,7 @@
 }
 .portal-columns { display: grid; gap: clamp(20px, 3vw, 44px); align-items: start; }
 .portal-columns > * { min-width: 0; }
-.wh-v2 .portal-account { padding: 0 16px 16px; border: 1px solid var(--wh-line); border-radius: 12px; }
+.wh-v2 .portal-account { padding: 0 16px 16px; border: 1px solid var(--wh-line); border-radius: var(--wh-radius); }
 .wh-v2 .portal-account .hub-dashboard-grid, .wh-v2 .portal-account .hub-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .wh-v2 .portal-account .hub-stat, .wh-v2 .portal-account .hub-detail {
     border: 0; border-top: 1px solid var(--wh-line); border-radius: 0; padding: 16px 0; background: transparent;
