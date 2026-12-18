@@ -108,6 +108,20 @@ trait CustomerLifecycle
         return false;
     }
 
+    /**
+     * The admin page of a deleted user stays alive until the Users list has
+     * loaded. What it still asks for (its lazy Properties list) is a 404, which
+     * Filament shows as "Error while loading page" next to "Deleted". From here
+     * on that page keeps quiet about 404s; the next page sets its own messages.
+     */
+    private static function afterUserDeleted(): void
+    {
+        $page = class_exists(\Livewire\Livewire::class) ? \Livewire\Livewire::current() : null;
+        if ($page instanceof \App\Admin\Resources\UserResource\Pages\EditUser) {
+            $page->js('if (window.filamentErrorNotifications) window.filamentErrorNotifications[404] = { isHidden: true }');
+        }
+    }
+
     /* ------------------------------------------------------------------
      | Refunds
      * ----------------------------------------------------------------- */

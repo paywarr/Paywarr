@@ -1220,6 +1220,7 @@ class Wizarr extends Server
         // Deleting a customer in Paymenter removes their services in the
         // database only, without any hook. Remove their access first.
         User::deleting(fn (User $user) => $this->beforeUserDeleted($user));
+        User::deleted(fn () => self::afterUserDeleted());
 
         // Maintenance mode (Maintenance): only while a notice with it is planned or on.
         try {
