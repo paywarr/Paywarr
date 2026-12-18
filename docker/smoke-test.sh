@@ -104,7 +104,8 @@ artisan tinker --execute='\App\Models\Setting::whereNull("settingable_type")->wh
 # The customer's pages with Paywarr Theme V2 (no violet or pink left), its files loading.
 BASE="http://127.0.0.1:$PORT" PAYWARR_THEMED=1 node "$(dirname "$0")/smoke-test.cjs"
 
-for pack in paywarr-premium-portal paywarr-cinema paywarr-bento paywarr-modern-commerce; do
+for source in "$(dirname "$0")"/../theme-packs/*/; do
+  pack="$(basename "$source")"
   artisan app:settings:change theme "$pack"
   artisan paywarr:theme-check
   selected="$(artisan tinker --execute='

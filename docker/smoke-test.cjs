@@ -46,6 +46,7 @@ const { chromium } = require('playwright');
     const path = require('node:path');
     const pack = process.env.PAYWARR_PACK;
     const screenshotDir = process.env.PAYWARR_THEME_SHOTS;
+    const radius = (await fs.readFile(path.join(__dirname, '../theme-packs', pack, 'appearance.css'), 'utf8')).match(/--pw-dash-card-radius: ([^;]+);/)[1];
     const checkPage = async (url) => {
       const response = await page.goto(base + url, { waitUntil: 'domcontentloaded' });
       assert.equal(response?.status(), 200, pack + ' ' + url);
@@ -56,6 +57,11 @@ const { chromium } = require('playwright');
       await page.waitForFunction(theme => Array.from(document.styleSheets).some(sheet =>
         sheet.href?.includes('/' + theme + '/assets/appearance-') && sheet.cssRules.length > 0), pack);
     };
+    const shot = async (name, width) => {
+      if (!screenshotDir) return;
+      await fs.mkdir(screenshotDir, { recursive: true });
+      await page.screenshot({ path: path.join(screenshotDir, [pack, name, width].join('-') + '.png'), fullPage: true });
+    };
     try {
       await checkPage('/');
       await signIn(page, 'customer@example.com');
@@ -63,19 +69,15 @@ const { chromium } = require('playwright');
         await page.setViewportSize({ width, height: width === 320 ? 800 : 1000 });
         await checkPage('/dashboard');
         assert.equal(await page.locator('.pw-dash').count(), 1, pack + ' dashboard hook');
-        const expectedRadius = {
-          'paywarr-premium-portal': '12px', 'paywarr-cinema': '8px',
-          'paywarr-bento': '20px', 'paywarr-modern-commerce': '6px',
-        };
         assert.equal(await page.locator('.pw-dash-card').first().evaluate(el => getComputedStyle(el).borderTopLeftRadius),
-          expectedRadius[pack], pack + ' active theme overrides the shared card');
+          radius, pack + ' active theme overrides the shared card');
         assert.equal(await page.locator('.hub-dashboard-grid').count(), 1, pack + ' account summary');
         assert.ok(await page.locator('.hub-dashboard-grid a[href$="/invoices"]').isVisible(), pack + ' invoice link');
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), pack + ' overflows at ' + width);
-        if (screenshotDir) {
-          await fs.mkdir(screenshotDir, { recursive: true });
-          await page.screenshot({ path: path.join(screenshotDir, pack + '-' + width + '.png') });
-        }
+        await shot('dashboard', width);
+        await checkPage('/');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), pack + ' shop overflows at ' + width);
+        await shot('shop', width);
       }
       for (const url of ['/services', '/invoices', '/account']) await checkPage(url);
       assert.deepEqual(errors, [], pack + ' browser errors');

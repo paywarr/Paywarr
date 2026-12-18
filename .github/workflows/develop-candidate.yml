@@ -46,6 +46,8 @@ jobs:
     needs: tests
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      PAYWARR_THEME_SHOTS: ${{ github.workspace }}/theme-previews
     steps:
       - uses: actions/checkout@v4
         with:
@@ -65,8 +67,6 @@ jobs:
         with:
           node-version: '22'
       - name: Fresh install and authentication checks
-        env:
-          PAYWARR_THEME_SHOTS: ${{ runner.temp }}/theme-previews
         run: |
           set -euo pipefail
           npm install --no-save --no-package-lock playwright@1.49.1
@@ -74,13 +74,6 @@ jobs:
           bash docker/smoke-test.sh paywarr:develop-candidate
           bash docker/auth-test.sh paywarr:develop-candidate sqlite
           bash docker/auth-test.sh paywarr:develop-candidate mariadb
-      - name: Customer theme screenshots
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: native-theme-previews
-          path: ${{ runner.temp }}/theme-previews
-          if-no-files-found: ignore
       - name: Upgrade and rollback from released v2.28.0 (SQLite and MariaDB)
         env:
           BASELINE: ghcr.io/lolles1911/paywarr:v2.28.0
@@ -111,3 +104,10 @@ jobs:
             echo "Fresh install, auth (SQLite/MariaDB), SQLite/MariaDB upgrade/rollback and critical vulnerability gate passed."
             echo "Not published. Registry evidence still required for public beta."
           } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Customer theme screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-theme-previews
+          path: ${{ github.workspace }}/theme-previews
+          if-no-files-found: ignore

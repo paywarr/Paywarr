@@ -25,5 +25,5 @@ for source do
     digest=$(sha256sum "$source/appearance.css")
     file="assets/appearance-${digest%% *}.css"
     cp "$source/appearance.css" "$assets/$file"
-    printf '{"themes/%s/css/appearance.css":{"file":"%s","isEntry":true}}\n' "$name" "$file" > "$assets/manifest.json"
+    printf '{"themes/%s/css/appearance.css":{"file":"%s","src":"themes/%s/css/appearance.css","isEntry":true}}\n' "$name" "$file" "$name" > "$assets/manifest.json"
 done
