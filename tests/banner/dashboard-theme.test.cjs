@@ -15,6 +15,8 @@ const card = hub.match(/style="(border-radius:var\(--pw-dash-card-radius,[^']+)'
 assert.ok(card, 'shared card styles were found');
 const v2 = read('themes/paywarr/views/layouts/colors.blade.php')
     .match(/<style>([\s\S]*?)<\/style>/)?.[1]
+    .replace(/@if\(\$light\)[\s\S]*?@else([\s\S]*?)@endif/g, '$1')
+    .replace(/\{\{\s*\$light \? 'light' : 'dark'\s*\}\}/g, 'dark')
     .replace(/\{\{\s*\$hsl\('[^']+',\s*'([^']+)'\)\s*\}\}/g, '$1');
 assert.ok(v2 && !v2.includes('{{'), 'V2 default tokens were found');
 

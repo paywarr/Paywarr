@@ -22,14 +22,15 @@ bash "$ROOT/install.sh" "$PM" >/dev/null 2>&1 || true
 [ -f "$PM/extensions/Others/PaywarrThemeStudio/PaywarrThemeStudio.php" ] || fail "Theme Studio not installed"
 [ -f "$PM/extensions/Others/PaywarrStats/PaywarrStats.php" ] && diff -rq "$ROOT/extensions/Others/PaywarrStats" "$PM/extensions/Others/PaywarrStats" >/dev/null || fail "Stats not installed"
 [ "$(stat -c %a "$PM/extensions/Others/PaywarrSeasons/seasons.js")" = 644 ] || fail "files should be 644"
-for source in "$ROOT"/theme-packs/*/; do
+for source in "$ROOT"/theme-packs/paywarr-*/; do
   name="$(basename "$source")"
   pack="$PM/themes/$name"
   public="$PM/public/$name"
-  cmp "$ROOT/theme-packs/$name/content.blade.php" "$pack/views/dashboard/content.blade.php"
-  cmp "$ROOT/themes/paywarr/views/products/checkout.blade.php" "$pack/views/products/checkout.blade.php"
+  (cd "$ROOT/theme-packs/$name/views" && find . -type f) | while read -r view; do cmp "$ROOT/theme-packs/$name/views/$view" "$pack/views/$view"; done
+  cmp "$ROOT/themes/paywarr/views/parts/checkout/submit.blade.php" "$pack/views/parts/checkout/submit.blade.php"
   cmp "$ROOT/themes/paywarr/views/layouts/app.blade.php" "$pack/views/layouts/app.blade.php"
-  cmp "$ROOT/theme-packs/$name/appearance.css" "$pack/css/appearance.css"
+  cat "$ROOT/theme-packs/common/common.css" "$ROOT/theme-packs/$name/appearance.css" | cmp - "$pack/css/appearance.css"
+  for font in "$ROOT/theme-packs/$name"/fonts/*; do [ ! -e "$font" ] || cmp "$font" "$public/assets/$(basename "$font")"; done
   file="$(php -r '$m = json_decode(file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR); echo $m["themes/".$argv[2]."/css/appearance.css"]["file"];' "$public/manifest.json" "$name")"
   cmp "$pack/css/appearance.css" "$public/$file"
   grep -Fq '"src":"themes/'"$name"'/css/appearance.css"' "$public/manifest.json" || fail "$name: Vite needs src in the manifest"

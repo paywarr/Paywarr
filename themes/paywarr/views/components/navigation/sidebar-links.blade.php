@@ -1,25 +1,4 @@
-@php
-    // On a phone the top bar's links are listed above the dashboard's; a link
-    // that is in both (Requests, My stats, Report a problem) is shown once.
-    $topLinks = \App\Classes\Navigation::getLinks();
-    $topUrls = collect($topLinks)->pluck('url')->filter()->map(fn ($url) => rtrim($url, '/'))->all();
-    $dashboardLinks = collect(\App\Classes\Navigation::getDashboardLinks())->filter(fn ($nav) => $nav['condition'] ?? true);
-    $staffLinks = $dashboardLinks->filter(fn ($nav) => ($nav['paywarr_section'] ?? '') === 'admin');
-    $memberLinks = $dashboardLinks->reject(fn ($nav) => ($nav['paywarr_section'] ?? '') === 'admin');
-    $accountUrl = rtrim(route('account'), '/');
-    $ticketUrl = rtrim(route('tickets'), '/');
-    $accountItems = $memberLinks->filter(fn ($nav) => collect($nav['children'] ?? [])->contains(fn ($child) => rtrim($child['url'] ?? '', '/') === $accountUrl));
-    $supportItems = $memberLinks->filter(fn ($nav) => rtrim($nav['url'] ?? '', '/') === $ticketUrl || ($nav['route'] ?? '') === 'extensions.wizarr.report');
-    $mainItems = $memberLinks->reject(fn ($nav) => $accountItems->containsStrict($nav) || $supportItems->containsStrict($nav));
-    $staffPanel = auth()->check() && auth()->user()->role_id !== null;
-    $danish = app()->getLocale() === 'da';
-    $sections = [
-        ['name' => $danish ? 'Medlemscenter' : 'Member center', 'links' => $mainItems],
-        ['name' => $danish ? 'Support' : 'Support', 'links' => $supportItems],
-        ['name' => $danish ? 'Konto' : 'Account', 'links' => $accountItems],
-        ['name' => $danish ? 'Administration' : 'Administration', 'links' => $staffLinks, 'staffPanel' => $staffPanel],
-    ];
-@endphp
+@php(extract((require base_path('themes/paywarr/data/navigation.php'))()))
 <div class="lg:px-4 lg:py-6 flex flex-col gap-2">
     <div class="hub-menu-links flex flex-col gap-2 md:hidden">
         @foreach ($topLinks as $nav)

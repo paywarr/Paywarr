@@ -1,0 +1,93 @@
+<?php
+
+/** The views of a design, without their comments. */
+function designViews(string $pack): array
+{
+    $views = [];
+    $root = dirname(__DIR__, 2) . "/theme-packs/$pack/views/";
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
+        $views[substr($file->getPathname(), strlen($root), -strlen('.blade.php'))] = (string) preg_replace('/\{\{--.*?--\}\}/s', '', (string) file_get_contents($file->getPathname()));
+    }
+
+    return $views;
+}
+
+test('designs: each one that follows the contract has its own version of every page, with all its parts', function () {
+    $root = dirname(__DIR__, 2);
+    $contract = require "$root/theme-packs/contract.php";
+    foreach ($contract['views'] as $view => $parts) {
+        ok(is_file("$root/themes/paywarr/views/$view.blade.php") || is_file("$root/theme-packs/common/views/$view.blade.php"), "$view: a design without it falls back");
+        foreach ($parts as $part) {
+            if (preg_match("/^@include\\('(parts\\.[a-z.]+)'\\)$/", $part, $m)) {
+                ok(is_file("$root/themes/paywarr/views/" . str_replace('.', '/', $m[1]) . '.blade.php'), "$m[1] exists");
+            }
+        }
+    }
+    $seen = [];
+    foreach (glob("$root/theme-packs/paywarr-*", GLOB_ONLYDIR) as $path) {
+        $pack = basename($path);
+        $views = designViews($pack);
+        foreach ($views as $view => $code) {
+            $allowed = in_array($view, ['auth/login', 'auth/register'], true) ? str_replace('wire:submit', '', $code) : $code;
+            ok(!preg_match($contract['forbidden'], $allowed, $found), "$pack/$view arranges only: " . ($found[0] ?? ''));
+            ok(in_array($view, ['auth/login', 'auth/register'], true) || !str_contains($code, 'wire:submit'), "$pack/$view: forms are shared parts");
+            preg_match_all("/@include\\('([a-z.-]+)'/", $code, $includes);
+            foreach ($includes[1] as $include) {
+                $file = str_replace('.', '/', $include);
+                ok(isset($views[$file]) || is_file("$root/themes/paywarr/views/$file.blade.php") || is_file("$root/theme-packs/common/views/$file.blade.php"), "$pack/$view includes $include");
+            }
+        }
+        // The views are read from the source, not through theme.php: that needs the installed Paywarr theme next to it.
+        if (!preg_match("/\\['contract'\\] = (\\d+);/", (string) file_get_contents("$path/theme.php"), $version)) {
+            continue;
+        }
+        same($contract['version'], (int) $version[1], "$pack: a known version of the contract");
+        foreach ($contract['views'] as $view => $parts) {
+            ok(isset($views[$view]), "$pack has its own $view");
+            foreach ($parts as $part) {
+                ok(str_contains($views[$view], $part), "$pack/$view keeps $part");
+            }
+            if (!str_starts_with($view, 'layouts/') && !str_starts_with($view, 'components/navigation') && !str_starts_with($view, 'dashboard/')) {
+                ok(preg_match('/^\s*(@(props|php)\(.*\)\s*\n\s*)*<[a-z]/', $views[$view]) === 1, "$pack/$view starts with an element, for Livewire");
+            }
+            if (!str_contains($view, 'components/')) {
+                ok(!str_contains($views[$view], 'paywarr-theme::') || str_contains($views[$view], "require base_path('themes/paywarr/data/"), "$pack/$view loads the shared texts it uses");
+            }
+            $shape = (string) preg_replace('/class="[^"]*"|\s+/', '', $views[$view]);
+            ok(!isset($seen[$view][$shape]), "$pack/$view is not " . ($seen[$view][$shape] ?? '') . "'s with other class names");
+            $seen[$view][$shape] = $pack;
+        }
+    }
+});
+
+/** Paymenter's helpers, from this test's values. */
+if (!function_exists('config')) {
+    function config($key, $default = null)
+    {
+        return $key === 'settings.theme' ? 'paywarr' : $default;
+    }
+}
+if (!function_exists('base_path')) {
+    function base_path($path = '')
+    {
+        return dirname(__DIR__, 2) . "/$path";
+    }
+}
+if (!function_exists('theme')) {
+    function theme($key, $default = null)
+    {
+        return $GLOBALS['__theme'][$key] ?? $default;
+    }
+}
+
+test('designs: light or dark follows the background color', function () {
+    $scheme = require dirname(__DIR__, 2) . '/themes/paywarr/data/scheme.php';
+    $was = $GLOBALS['__theme'] ?? [];
+    foreach (['hsl(220, 15%, 8%)' => false, 'hsl(40, 20%, 97%)' => true, '40 20% 97%' => true, '' => false, 'red' => false] as $color => $light) {
+        $GLOBALS['__theme'] = ['night-background' => $color];
+        same($light, $scheme(), "background \"$color\"");
+    }
+    $GLOBALS['__theme'] = [];
+    same('hsl(213, 85%, 65%)', (require dirname(__DIR__, 2) . '/themes/paywarr/data/color.php')('night-primary'), 'nothing saved: the default in the design\'s theme.php');
+    $GLOBALS['__theme'] = $was;
+});

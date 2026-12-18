@@ -1,3 +1,4 @@
+@php($record = (require base_path('themes/paywarr/data/records.php'))['invoice'])
 <div class="hub hub-page hub-invoices-index space-y-4">
     <x-navigation.breadcrumb />
 
@@ -9,7 +10,7 @@
             <div class="bg-secondary/10 p-2 rounded-lg">
                 <x-ri-bill-line class="size-5 text-secondary" />
             </div>
-            <span class="font-medium">{{ !$invoice->number && config('settings.invoice_proforma', false) ? __('invoices.proforma_invoice', ['id' => $invoice->id]) : __('invoices.invoice', ['id' => $invoice->number]) }}</span>
+            <span class="font-medium">{{ $record($invoice)['title'] }}</span>
             <span class="text-base/50 font-semibold">
                 <x-ri-circle-fill class="size-1 text-base/20" />
             </span>

@@ -6,6 +6,8 @@ on:
       - 'admin-theme/**'
       - 'tools/paywarr-admin-theme.sh'
       - 'docker/**'
+      - 'theme-packs/**'
+      - 'themes/**'
       - '.github/workflows/paymenter-161-reproduction.yml'
 
 permissions:

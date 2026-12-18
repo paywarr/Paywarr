@@ -125,7 +125,7 @@ dashboard_layout() {
     \App\Models\Setting::updateOrCreate(["key" => "theme_'"$1"'_$k", "settingable_type" => null], ["type" => $type, "value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 }
 themes_failed=0
-for source in "$(dirname "$0")"/../theme-packs/*/; do
+for source in "$(dirname "$0")"/../theme-packs/paywarr-*/; do
   pack="$(basename "$source")"
   artisan app:settings:change theme "$pack"
   artisan paywarr:theme-check

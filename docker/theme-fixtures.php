@@ -1,7 +1,7 @@
 <?php
 
-// Disposable shop content for docker/theme-test.cjs: products, a running service, an unpaid
-// invoice, a ticket, a test gateway, and Paywarr Seasons and Stats switched on.
+// Disposable shop content for docker/theme-test.cjs: products (one with a picture), services, paid and unpaid
+// invoices, a ticket with a conversation, a test gateway, and Paywarr Seasons and Stats switched on.
 use App\Models\Category;
 use App\Models\Extension;
 use App\Models\Gateway;
@@ -9,6 +9,7 @@ use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Server;
 use App\Models\Service;
+use App\Models\Setting;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
@@ -31,22 +32,56 @@ $gateway = Gateway::findOrFail(DB::table('extensions')->insertGetId(['name' => '
 $gateway->settings()->create(['key' => 'email', 'value' => 'sandbox@example.com']);
 $gateway->settings()->create(['key' => 'test_mode', 'value' => '1']);
 
+// A drawn picture, so designs are seen with and without artwork.
+$picture = imagecreatetruecolor(960, 540);
+for ($y = 0; $y < 540; $y++) {
+    imageline($picture, 0, $y, 960, $y, imagecolorallocate($picture, 30 + intdiv($y, 5), 58 + intdiv($y, 9), 96 + intdiv($y, 12)));
+}
+foreach ([[700, 150, 120, [244, 190, 92]], [180, 560, 520, [18, 32, 52]], [620, 610, 640, [11, 21, 37]]] as [$x, $y, $size, $rgb]) {
+    imagefilledellipse($picture, $x, $y, $size, $size, imagecolorallocate($picture, ...$rgb));
+}
+ob_start();
+imagepng($picture);
+Illuminate\Support\Facades\Storage::disk('public')->put('theme-fixture.png', ob_get_clean());
+
 $category = Category::create(['name' => 'Streaming', 'slug' => 'streaming', 'description' => 'Choose how many screens you need.']);
 foreach (['Basic' => 9, 'Standard' => 14, 'Family with every library' => 19] as $name => $price) {
     $product = Product::create(['name' => $name, 'slug' => Illuminate\Support\Str::slug($name), 'category_id' => $category->id, 'server_id' => $server->id,
+        'image' => $name === 'Standard' ? 'theme-fixture.png' : null,
         'description' => '<p>Movies and series for the household.</p><ul><li>Watch on TV and phone</li><li>Requests included</li></ul>']);
     $plan = $product->plans()->create(['name' => 'Monthly', 'type' => 'recurring', 'billing_period' => 1, 'billing_unit' => 'month']);
     $plan->prices()->create(['currency_code' => $currency, 'price' => $price]);
+    if ($name === 'Standard') { // A choice, so its checkout page has something to configure.
+        $product->plans()->create(['name' => 'Yearly', 'type' => 'recurring', 'billing_period' => 1, 'billing_unit' => 'year'])->prices()->create(['currency_code' => $currency, 'price' => 140]);
+    }
 }
+$product->upgrades()->attach(Product::where('name', 'Standard')->value('id'));
+Setting::updateOrCreate(['key' => 'credits_enabled', 'settingable_type' => null], ['value' => '1', 'type' => 'boolean']);
+Illuminate\Support\Facades\Cache::forget('settings');
 $service = Service::create(['user_id' => $user->id, 'product_id' => $product->id, 'plan_id' => $plan->id, 'status' => 'active',
     'price' => 19, 'quantity' => 1, 'currency_code' => $currency, 'expires_at' => now()->addDays(20)]);
 $invoice = Invoice::create(['user_id' => $user->id, 'currency_code' => $currency, 'status' => 'pending', 'due_at' => now()->addDays(7)]);
 $invoice->items()->create(['reference_type' => Service::class, 'reference_id' => $service->id, 'price' => 19, 'quantity' => 1, 'description' => $product->name]);
+// What a customer of some months has: earlier invoices, and subscriptions in other states.
+foreach ([1, 2] as $month) {
+    $paid = Invoice::create(['user_id' => $user->id, 'currency_code' => $currency, 'status' => 'paid', 'due_at' => now()->subMonths($month)]);
+    $paid->items()->create(['reference_type' => Service::class, 'reference_id' => $service->id, 'price' => 19, 'quantity' => 1, 'description' => $product->name]);
+}
+Illuminate\Database\Eloquent\Model::withoutEvents(function () use ($user, $currency) {
+    foreach (['Basic' => 'cancelled', 'Standard' => 'suspended'] as $name => $status) {
+        $product = Product::where('name', $name)->firstOrFail();
+        Service::create(['user_id' => $user->id, 'product_id' => $product->id, 'plan_id' => $product->plans()->firstOrFail()->id, 'status' => $status,
+            'price' => 9, 'quantity' => 1, 'currency_code' => $currency, 'expires_at' => now()->subDays(3)]);
+    }
+});
 $ticket = Ticket::create(['user_id' => $user->id, 'subject' => 'Playback stops on the living room TV', 'status' => 'open', 'priority' => 'medium']);
 $ticket->messages()->create(['user_id' => $user->id, 'message' => 'It stops after ten minutes.']);
+$ticket->messages()->create(['user_id' => User::where('email', 'smoke@example.com')->value('id') ?? $user->id, 'message' => "Thanks, we see it. Please try:\n\n1. Restart the app\n2. Choose **Original** quality"]);
+Ticket::create(['user_id' => $user->id, 'subject' => 'Change my email address', 'status' => 'closed', 'priority' => 'low'])
+    ->messages()->create(['user_id' => $user->id, 'message' => 'Done, thank you.']);
 
 EventStore::put('card', Events::clean('card', ['title' => 'Movie week', 'text' => 'A new film every evening.', 'emoji' => '🎬', 'button' => 'See more',
     'link' => '/dashboard', 'where' => 'both', 'starts' => time() - 3600, 'ends' => time() + 86400]));
 EventStore::put('vote', Events::clean('vote', ['question' => 'Which series comes next?', 'options' => ['Drama', 'Comedy'], 'subscribers' => false,
     'starts' => time() - 3600, 'ends' => time() + 86400]));
-echo 'theme-content-ready ', $service->getRouteKey(), ' ', $invoice->getRouteKey(), ' ', $ticket->getRouteKey();
+echo 'theme-content-ready ', $service->getRouteKey(), ' ', $invoice->getRouteKey(), ' ', $ticket->getRouteKey(), ' ', Illuminate\Support\Facades\Password::createToken($user);
