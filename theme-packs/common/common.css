@@ -19,7 +19,7 @@ html:not(.dark) body.wh-v2 {
 html:not(.dark) .wh-v2 .hub-stat.services .hub-number { color: hsl(var(--color-success)); }
 html:not(.dark) .wh-v2 .hub-service-badge { background: hsl(var(--color-warning) / .1); border-color: hsl(var(--color-warning) / .4); color: hsl(var(--color-warning)); }
 .wh-v2 .hub-fact-list > .flex > span:first-child, .wh-v2 main .font-semibold.flex > h4, .wh-v2 main .items-end > .ag-button { white-space: nowrap; }
-.pw-frame .bg-primary\/50 { background: hsl(var(--color-primary)); color: hsl(var(--color-on-primary)); }
+.pw-frame .bg-primary\/60 { background: hsl(var(--color-primary)); color: hsl(var(--color-on-primary)); }
 .wh-v2 main table th { white-space: nowrap; }
 html:not(.dark) .text-base\/50 { color: hsl(var(--color-muted)); }
 /* The Christmas calendar is a night scene in every design. */
