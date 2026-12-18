@@ -161,7 +161,8 @@ case "$saved" in *drafts-saved) ;; *) echo "Theme Studio could not save while th
 BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" node "$(dirname "$0")/theme-studio-test.cjs"
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 
-if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached" | sed -n '1,5p' | grep .; then
+# The queue may find SQLite busy when it picks its next job; it tries again by itself.
+if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached\|database is locked.*update \"jobs\" set \"reserved_at\"" | sed -n '1,5p' | grep .; then
   echo "Errors in Paymenter's log (above)."; exit 1
 fi
 echo "Smoke test passed: $(docker exec "$NAME" cat /app/paywarr-versions.txt | tr '\n' ' ')"
