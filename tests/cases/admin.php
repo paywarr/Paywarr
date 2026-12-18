@@ -32,6 +32,12 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
     $canonical = array_values(array_filter($registered, fn ($route) => !str_starts_with($route->name, 'legacy.')));
     $routes = array_map(fn ($r) => $r->method . ' ' . $r->uri . ' ' . $r->name, $canonical);
     $expected = [
+        'GET shop-access extensions.wizarr.shop-access',
+        'GET shop-access/buy extensions.wizarr.shop-access.buy',
+        'POST shop-access/buy extensions.wizarr.shop-access.buy.start',
+        'POST shop-access/buy/register extensions.wizarr.shop-access.buy.register',
+        'POST shop-access/register extensions.wizarr.shop-access.register',
+        'POST shop-access/redeem extensions.wizarr.shop-access.redeem',
         'GET paywarr/invitations/{code} extensions.wizarr.public-invite',
         'POST paywarr/invitations/{code} extensions.wizarr.public-invite.submit',
         'GET paywarr/dashboard/more extensions.wizarr.dashboard.more',
@@ -146,21 +152,26 @@ test('the scheduled task runs the retry', function () {
     same('suspend', $other->propertyArray()['wizarr_pending'], 'other extension untouched');
     Service::$all = [];
 });
-test('boot: the shop gate is only switched on when asked for', function () {
+test('boot: the shop gate is always on the web group; the Discord part only when asked for', function () {
+    $gate = \Paymenter\Extensions\Servers\Wizarr\ShopGate::class;
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext(discordSettings())->boot();
-    same([], $app->make('router')->middlewareGroups, 'off by default');
-    ok(!$app->bound('wizarr.shopLocked'), 'no theme flag');
+    same(['web' => [$gate]], $app->make('router')->middlewareGroups, 'the gate is there for the private storefront (Public changes nothing)');
+    ok(!$gate::$discord, 'Discord membership is off by default');
+    ok($app->bound('wizarr.shopLocked'), 'theme can ask whether the shop is locked');
+    ok(\App\Models\User::$creating !== [], 'registration is checked at user creation');
+    ok(\App\Models\Order::$creating !== [] && \App\Models\Service::$creating !== [] && \App\Models\ServiceUpgrade::$creating !== [], 'purchases are checked in their transaction');
+    ok(isset(\App\Models\Category::$scopes['paywarr-admission']), 'the shop listing is filtered for customers who may not buy');
 
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext(discordSettings(['discord_gate_shop' => '1']))->boot();
-    same(['web' => [\Paymenter\Extensions\Servers\Wizarr\ShopGate::class]], $app->make('router')->middlewareGroups, 'gate on the web group');
-    ok($app->bound('wizarr.shopLocked'), 'theme can ask whether the shop is locked');
-    same(['category.show', 'products.show', 'products.checkout', 'cart'], \Paymenter\Extensions\Servers\Wizarr\ShopGate::GATED_ROUTES, 'only the shop pages');
+    same(['web' => [$gate]], $app->make('router')->middlewareGroups, 'still one gate');
+    ok($gate::$discord, 'Discord membership on when asked for');
+    same(['category.show', 'products.show', 'products.checkout', 'cart'], $gate::GATED_ROUTES, 'Discord: only the shop pages');
 
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext(['discord_gate_shop' => '1'])->boot();
-    same([], $app->make('router')->middlewareGroups, 'never without working Discord settings');
+    ok(!$gate::$discord, 'never Discord without working Discord settings');
 });
 test('without Discord settings there is no Discord menu item', function () {
     freshBoot(scheduleAlreadyResolved: false);
@@ -701,12 +712,12 @@ test('maintenance mode: customers get "We are back at", admins, sign-in, /status
     same([], $W::maintenanceModes(), 'nothing planned');
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext()->boot();
-    same([], $app->make('router')->middlewareGroups, 'the gate is not there while nothing is planned');
+    same(['web' => [\Paymenter\Extensions\Servers\Wizarr\ShopGate::class]], $app->make('router')->middlewareGroups, 'the gate is not there while nothing is planned');
 
     $notice = ext()->addNotice('Moving the server', "New disks.\n<b>Sorry</b>", 'maintenance', [], $now + 600, $now + 3 * 3600, mode: true);
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext()->boot();
-    same(['web' => [\Paymenter\Extensions\Servers\Wizarr\MaintenanceGate::class]], $app->make('router')->middlewareGroups, 'planned: the gate is on the web group');
+    same(['web' => [\Paymenter\Extensions\Servers\Wizarr\MaintenanceGate::class, \Paymenter\Extensions\Servers\Wizarr\ShopGate::class]], $app->make('router')->middlewareGroups, 'planned: the gate is on the web group');
     $customer = new \App\Models\User('customer@example.com');
     same(null, $W::maintenanceBlocks($customer, 'dashboard', 'dashboard', '', $now), 'not started yet: open');
 

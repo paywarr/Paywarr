@@ -15,6 +15,7 @@ require __DIR__ . '/../../extensions/Others/PaywarrStats/BusinessOverview.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PeopleStats.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/TitleKey.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PlaybackCheck.php';
+require __DIR__ . '/../../extensions/Others/PaywarrStats/PlaybackSessions.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/People.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/Wrapped.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/AccountCheck.php';
@@ -1999,6 +2000,102 @@ test('admin: the pages share one item in Paywarr\'s menu, as tabs; on their own 
         $code = (string) file_get_contents($dir . 'Pages/' . $page . '.php');
         ok(str_contains($code, "\$navigationGroup = 'Paywarr Stats'"), $page . ': Paywarr Stats without Paywarr\'s menu');
         ok(str_contains($code, '$this->overviewAction()') && !str_contains($code, 'function getNavigationItems'), $page . ': the Stats overview as a button, not in the menu');
+    }
+});
+
+
+test('overview: consecutive Silo fragments through Tracearr are one play, not a replay', function () {
+    overviewFixture();
+    $start = time() - 7200;
+    $row = fn ($id, $offset, $progress, $extra = []) => $extra + [
+        'id' => $id, 'server_id' => 'silo-1', 'server_name' => 'Silo', 'server_type' => 'silo',
+        'user' => ['server_user_id' => '7', 'username' => 'mette'], 'media_type' => 'movie',
+        'rating_key' => 'movie-1', 'media_title' => 'Fragmented Film', 'device' => 'Living room TV',
+        'player' => 'Silo', 'platform' => 'tvOS', 'profile' => null,
+        'started_at' => gmdate('c', $start + $offset), 'stopped_at' => gmdate('c', $start + $offset + 150),
+        'duration_ms' => 150000, 'progress_ms' => $progress, 'total_duration_ms' => 7200000,
+        'watched' => false,
+    ];
+    $rows = [
+        $row('replay', 600, 150000),
+        $row('fragment-3', 310, 450000),
+        $row('fragment-2', 155, 300000),
+        $row('fragment-1', 0, 150000),
+    ];
+    stub('/_test/set', ['all_history' => $rows]);
+    $overview = stats()->overview();
+    $title = array_values(array_filter($overview['titles'], fn ($title) => $title['title'] === 'Fragmented Film'))[0];
+    same(2, $title['plays'], 'one continuous play and one restart');
+    same(600000, $title['watch_ms'], 'all actual watching time remains');
+});
+
+test('session normalization: different profiles, devices, titles and overlapping sessions stay separate', function () {
+    $base = [
+        'server_id' => 'silo-1', 'server_type' => 'silo', 'user' => ['server_user_id' => '7'],
+        'rating_key' => 'movie-1', 'media_type' => 'movie', 'device' => 'TV',
+        'started_at' => '2026-12-16T12:00:00Z', 'stopped_at' => '2026-12-16T12:02:30Z',
+        'duration_ms' => 150000, 'progress_ms' => 150000, 'total_duration_ms' => 7200000,
+    ];
+    $first = ['id' => 'a'] + $base;
+    $second = ['id' => 'b', 'started_at' => '2026-12-16T12:02:35Z', 'stopped_at' => '2026-12-16T12:05:05Z', 'progress_ms' => 300000] + $base;
+    $normalize = fn ($rows) => \Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::tracearr($rows);
+    same(1, count($normalize([$second, $first])), 'continuation');
+    foreach ([
+        ['profile' => 'Kids'], ['device' => 'Phone'], ['rating_key' => 'movie-2'],
+        ['user' => ['server_user_id' => '8']], ['server_id' => 'silo-2'],
+        ['started_at' => '2026-12-16T12:02:00Z'], ['progress_ms' => 150000],
+        ['started_at' => '2026-12-16T12:04:00Z', 'stopped_at' => '2026-12-16T12:06:30Z'],
+    ] as $change) {
+        same(2, count($normalize([$change + $second, $first])), 'keep independent plays: ' . json_encode($change));
+    }
+});
+
+
+test('overview: measured zero-second expired Silo sessions at EOF are not plays or watch time', function () {
+    overviewFixture();
+    $start = time() - 7200;
+    $row = fn ($id, $offset, $duration = 100000, $progress = 6507000) => [
+        'id' => $id, 'server_id' => 'silo-1', 'server_name' => 'Silo', 'server_type' => 'silo',
+        'user' => ['server_user_id' => 'trace-user-7', 'username' => 'display-name'],
+        'media_type' => 'movie', 'media_title' => 'Expired Film', 'rating_key' => 'movie-1',
+        'device' => 'Android', 'platform' => 'Android', 'player' => 'Samsung', 'state' => 'stopped',
+        'started_at' => gmdate('c', $start + $offset + 1), 'stopped_at' => gmdate('c', $start + $offset + intdiv($duration, 1000)),
+        'duration_ms' => $duration, 'progress_ms' => (string) $progress, 'total_duration_ms' => '6507000',
+        'watched' => $progress === 6507000, 'segment_count' => 1,
+    ];
+    $native = fn ($id, $offset, $extra = []) => siloPlay('7', 'movie-1', 'Expired Film', gmdate('c', $start + $offset + 100), $extra + [
+        'session_id' => $id, 'started_at' => gmdate('c', $start + $offset),
+        'duration_seconds' => 6507, 'start_position_seconds' => 6507, 'played_seconds' => 0,
+        'completed' => true, 'measured' => true, 'end_reason' => 'expired', 'device_platform' => 'android',
+    ]);
+    $traceRows = [$row('unmatched', 900), $row('real-short', 600), $row('ghost-2', 200), $row('ghost-1', 0)];
+    $nativeRows = [
+        $native('real', 600, ['played_seconds' => 99, 'start_position_seconds' => 6408]),
+        $native('ghost-b', 200), $native('ghost-a', 0),
+    ];
+    stub('/_test/set', [
+        'all_history' => $traceRows,
+        'servers' => [['server_id' => 'silo-1', 'server_name' => 'Silo', 'server_type' => 'silo']],
+        'identities' => [['id' => 'trace-identity', 'accounts' => [['server_id' => 'silo-1', 'server_type' => 'silo', 'server_user_id' => 'trace-user-7', 'external_user_id' => '7', 'username' => 'native-name']]]],
+        'silo' => ['history' => ['7' => $nativeRows]],
+    ]);
+    $overview = overviewStats()->overview();
+    $title = array_values(array_filter($overview['titles'], fn ($title) => $title['title'] === 'Expired Film'))[0];
+    same(2, $title['plays'], 'only the two positively verified zero-play sessions are excluded');
+    same(200000, $title['watch_ms'], 'verified zero-play wall time excluded, unmatched and genuine records retained');
+});
+
+test('native Silo EOF expiration needs positive measured zero-play evidence', function () {
+    $base = ['measured' => true, 'played_seconds' => 0, 'end_reason' => 'expired',
+        'completed' => true, 'start_position_seconds' => 6507, 'duration_seconds' => 6507];
+    $invalid = fn ($row) => \Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($row);
+    ok($invalid($base), 'observed ghost session');
+    foreach ([
+        ['measured' => false], ['played_seconds' => 1], ['played_seconds' => null],
+        ['end_reason' => 'stopped'], ['completed' => false], ['start_position_seconds' => 6400],
+        ['duration_seconds' => 0],
+    ] as $change) {
+        ok(!$invalid($change + $base), 'preserve uncertain or genuine play: ' . json_encode($change));
     }
 });
 

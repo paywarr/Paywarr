@@ -28,7 +28,7 @@ final class PaywarrMenu
         'Customers' => [
             'Manage customer access, send invitations and review media accounts.',
             [P\PaywarrCustomers::class, P\PaywarrAtRisk::class, P\PaywarrFree::class, P\PaywarrPaid::class, P\PaywarrPrices::class,
-                P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class],
+                P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class, P\PaywarrShopAccess::class],
         ],
         'Viewing' => [
             'What customers watch: per customer, per server, rankings and trends (Paywarr Stats).',
@@ -38,7 +38,7 @@ final class PaywarrMenu
             'Automatic emails, messages, the help page and what\'s new; promotions, referrals, movie nights, the Christmas calendar, event cards, effects, votes and feedback.',
             [P\PaywarrMails::class, P\PaywarrMailRecipients::class, P\PaywarrMessages::class, P\PaywarrMailSent::class,
                 P\PaywarrMailDesign::class, P\PaywarrHelp::class, P\PaywarrWhatsNew::class, P\PaywarrCampaigns::class, P\PaywarrCodes::class,
-                P\PaywarrReferrals::class, P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar',
+                P\PaywarrReferrals::class, P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar', self::SEASONS . 'SeasonsRewards', self::SEASONS . 'SeasonsWinners',
                 self::SEASONS . 'SeasonsEventCards', self::SEASONS . 'SeasonsEffects', self::SEASONS . 'SeasonsVotes', P\PaywarrSatisfaction::class],
         ],
         'Setup and status' => [
@@ -57,11 +57,11 @@ final class PaywarrMenu
      */
     public const HUBS = [
         'Customers' => ['ri-group-line', [P\PaywarrCustomers::class, P\PaywarrAtRisk::class, P\PaywarrFree::class, P\PaywarrPaid::class, P\PaywarrPrices::class]],
-        'Access' => ['ri-door-open-line', [P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class]],
+        'Access' => ['ri-door-open-line', [P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class, P\PaywarrShopAccess::class]],
         'Viewing' => ['ri-bar-chart-2-line', [self::STATS . 'StatsCustomers', self::STATS . 'StatsServers', self::STATS . 'StatsTrends']],
         'Mail' => ['ri-mail-line', [P\PaywarrMails::class, P\PaywarrMailRecipients::class, P\PaywarrMessages::class, P\PaywarrMailSent::class, P\PaywarrMailDesign::class, P\PaywarrHelp::class, P\PaywarrWhatsNew::class]],
         'Offers' => ['ri-coupon-3-line', [P\PaywarrCampaigns::class, P\PaywarrCodes::class, P\PaywarrReferrals::class]],
-        'Events' => ['ri-calendar-event-line', [P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar',
+        'Events' => ['ri-calendar-event-line', [P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar', self::SEASONS . 'SeasonsRewards', self::SEASONS . 'SeasonsWinners',
             self::SEASONS . 'SeasonsEventCards', self::SEASONS . 'SeasonsEffects', self::SEASONS . 'SeasonsVotes', P\PaywarrSatisfaction::class]],
         'Setup' => ['ri-settings-3-line', [P\PaywarrSettings::class, P\PaywarrLibraries::class, P\PaywarrChecks::class, P\PaywarrPlex::class, P\PaywarrWishes::class]],
         'Status' => ['ri-pulse-line', [P\PaywarrStatus::class, P\PaywarrNotices::class, P\PaywarrCapacity::class, P\PaywarrMediaOperations::class]],

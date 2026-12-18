@@ -8,6 +8,7 @@ require __DIR__ . '/shims.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/PaywarrSeasons.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Calendar.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/ChristmasCalendar.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Rewards.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/CalendarReport.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Events.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/EventStore.php';
@@ -17,6 +18,7 @@ use Paymenter\Extensions\Others\PaywarrSeasons\CalendarReport;
 use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\Events;
 use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
+use Paymenter\Extensions\Others\PaywarrSeasons\Rewards;
 
 $results = ['pass' => 0, 'fail' => []];
 
@@ -386,6 +388,175 @@ same(['effect' => '', 'why' => '2026-12-24: no effect'], seasons(['effect' => 'o
 same('christmas', seasons()->effectOnDate('2026-12-24')['effect'], 'the preview\'s date: automatic');
 $js = (string) file_get_contents(__DIR__ . '/../../extensions/Others/PaywarrSeasons/seasons.js');
 ok(str_contains($js, '(!S.cfg.preview && (reduce.matches || isOff()))'), 'the script honours less motion and the visitor\'s choice, except in the admin\'s preview');
+
+
+// Christmas Calendar V2: the reward library, the odds and the shuffle (Rewards).
+$starter = Rewards::starter();
+same(80, count($starter), 'the starter library has 80 rewards');
+same(['common' => 40, 'uncommon' => 18, 'rare' => 12, 'epic' => 7, 'legendary' => 3], Rewards::counts($starter), 'by rarity: 40, 18, 12, 7 and 3');
+ok(array_filter($starter, fn ($r) => Rewards::clean($r) !== $r) === [], 'every starter reward is valid and clean');
+ok(array_filter($starter, fn ($r) => !in_array($r['type'], Rewards::TYPES, true)) === [], 'only gifts the calendar can give (no upload credits or bonus points)');
+$mine = ['starter-days-cocoa' => ['name' => 'My cocoa', 'active' => false] + $starter['starter-days-cocoa'], 'own-1' => ['id' => 'own-1'] + $starter['starter-disc-5']];
+[$installed, $added] = Rewards::install($mine);
+same([79, 81, 'My cocoa', false], [$added, count($installed), $installed['starter-days-cocoa']['name'], $installed['starter-days-cocoa']['active']], 'installing keeps changed and turned-off rewards, adds the rest');
+same(0, Rewards::install($installed)[1], 'installing twice adds nothing');
+
+ok(!array_filter($starter, fn ($r) => $r['type'] === 'note'), 'all 80 starter rewards give a real gift');
+$oldNote = ['id' => 'starter-note-cocoa', 'type' => 'note', 'amount' => 0, 'value' => 0.0, 'name' => 'Cocoa tip', 'description' => 'A greeting', 'category' => 'Greetings', 'tags' => ['starter', 'tip']] + $starter['starter-days-cocoa'];
+[$upgraded, $added] = Rewards::install([$oldNote['id'] => $oldNote]);
+same('note', $upgraded[$oldNote['id']]['type'], 'upgrading never overwrites an existing reward');
+same(80, $added, 'real replacements have new IDs and can be installed alongside legacy greetings');
+$customNote = ['id' => 'my-greeting', 'type' => 'note', 'amount' => 0, 'value' => 0.0] + $starter['starter-days-cocoa'];
+$realSettings = Rewards::settings(null);
+$eligible = Rewards::eligible([$customNote['id'] => $customNote] + $starter, $realSettings, Calendar::DEFAULT_RULES);
+ok(!isset($eligible['my-greeting']), 'greetings are excluded by default even if they are active');
+ok(isset(Rewards::eligible([$customNote['id'] => $customNote], ['allow_greetings' => true] + $realSettings, Calendar::DEFAULT_RULES)['my-greeting']), 'greetings require explicit opt-in');
+$restricted = Rewards::eligible($starter, $realSettings, ['everyone' => true, 'off' => ['discount', 'friend']] + Calendar::DEFAULT_RULES);
+ok($restricted !== [], 'personal codes can still be selected for accounts without subscriptions');
+foreach ($restricted as $reward) {
+    $gift = Calendar::pick($reward, ['discount', 'friend'], false, fn () => 1);
+    same('code', $gift['type'], 'only usable personal codes remain under these rules');
+}
+same([], Rewards::eligible($starter, $realSettings, ['off' => ['days', 'requests', 'discount', 'code', 'friend']] + Calendar::DEFAULT_RULES), 'all real gifts disabled: no eligible rewards');
+
+same([null, null, null], [Rewards::clean(['id' => 'Bad Id'] + $starter['starter-days-cocoa']), Rewards::clean(['rarity' => ''] + $starter['starter-days-cocoa']),
+    Rewards::clean(['type' => 'upload_credits'] + $starter['starter-days-cocoa'])], 'a bad id, no rarity or an unknown type is refused');
+same(null, Rewards::clean(['icon' => '<b>x</b>'] + $starter['starter-days-cocoa']), 'an icon with markup is refused');
+same(9.0, Rewards::clean(['value' => '9'] + $starter['starter-days-cocoa'])['value'], 'a chosen value is kept');
+
+same(null, Rewards::oddsProblem(Rewards::DEFAULT_ODDS), 'the default odds add up to 100%');
+same(null, Rewards::oddsProblem(['common' => 52.5, 'uncommon' => 28.25, 'rare' => 13.25, 'epic' => 5, 'legendary' => 1]), 'decimals are fine');
+ok(Rewards::oddsProblem(['common' => 50, 'uncommon' => 28, 'rare' => 13, 'epic' => 5, 'legendary' => 1]) !== null, 'not 100%: refused');
+ok(Rewards::oddsProblem(['common' => 104, 'uncommon' => -4, 'rare' => 0, 'epic' => 0, 'legendary' => 0]) !== null, 'a negative percent: refused');
+ok(Rewards::oddsProblem(['common' => 'x'] + Rewards::DEFAULT_ODDS) !== null, 'not a number: refused');
+ok(Rewards::oddsProblem(['common' => 52.995, 'uncommon' => 28.005, 'rare' => 13, 'epic' => 5, 'legendary' => 1]) !== null, 'more than two decimals: refused');
+same(Rewards::DEFAULT_SETTINGS, Rewards::settings(null), 'no settings saved: the defaults');
+same(Rewards::DEFAULT_ODDS, Rewards::settings(['odds' => ['common' => 90] + Rewards::DEFAULT_ODDS])['odds'], 'odds that do not add up are never used');
+
+$random = function (int $seed) {
+    mt_srand($seed);
+
+    return fn (int $min, int $max) => mt_rand($min, $max);
+};
+$library = Rewards::install([])[0];
+$plan = Calendar::plan(null);
+$settings = Rewards::settings(null);
+$done = Rewards::shuffle($library, $settings, $plan, range(1, 24), $random(1));
+$ids = array_column($done['doors'], 'reward');
+same([24, 24], [count($done['doors']), count(array_unique($ids))], 'a shuffle fills 24 doors with 24 different rewards');
+ok(Calendar::rank(Calendar::rarity($done['doors'][24])) >= Calendar::rank('rare'), 'door 24 draws Rare or better by default');
+same([$starter[$ids[0]]['name'], $starter[$ids[0]]['icon']], [$done['doors'][1]['name'], $done['doors'][1]['icon']], 'a door carries the reward\'s name and icon');
+$changed = Calendar::plan($done['doors']);
+same($done['doors'], $changed, 'a door from the library survives the plan\'s cleaning (its snapshot)');
+ok(!in_array('note', array_column($done['doors'], 'type'), true), 'a full shuffle has no greeting-only doors');
+
+$kept = Rewards::shuffle($library, $settings, $done['doors'], [5], $random(2));
+same(array_diff_key($done['doors'], [5 => 1]), array_diff_key($kept['doors'], [5 => 1]), 'shuffling one door leaves the others');
+ok(!in_array($kept['doors'][5]['reward'], array_column(array_diff_key($done['doors'], [5 => 1]), 'reward'), true), 'and it never takes a reward another door has');
+
+foreach ([
+    'legacy door counts against budget' => [['max_value' => 1], [['type' => 'days', 'amount' => 2]]],
+    'fixed duplicates' => [[], [$done['doors'][1], $done['doors'][1]]],
+    'fixed doors over cap' => [['type_caps' => ['days' => 0]], [['type' => 'days', 'amount' => 1]]],
+    'minimum cannot override zero odds' => [['min' => ['rare' => 1, 'epic' => 0, 'legendary' => 0], 'odds' => ['common' => 100, 'rare' => 0]], []],
+] as $case => [$limits, $fixedDoors]) {
+    $refused = false;
+    try {
+        Rewards::shuffle($library, $limits + $settings, $fixedDoors, [3], $random(10));
+    } catch (RuntimeException $e) {
+        $refused = true;
+    }
+    ok($refused, $case);
+}
+
+$rules = ['min' => ['rare' => 3, 'epic' => 2, 'legendary' => 1]] + $settings;
+$min = Rewards::shuffle($library, $rules, $plan, range(1, 24), $random(3));
+$by = array_count_values(array_map(fn ($d) => Calendar::rarity($d), $min['doors']));
+ok(($by['rare'] ?? 0) >= 3 && ($by['epic'] ?? 0) >= 2 && ($by['legendary'] ?? 0) >= 1, 'minimum Rare, Epic and Legendary doors');
+$capped = Rewards::shuffle($library, ['type_caps' => ['days' => 2, 'note' => 0]] + $settings, $plan, range(1, 24), $random(4));
+$kinds = array_count_values(array_column($capped['doors'], 'type'));
+ok(($kinds['days'] ?? 0) <= 2 && !isset($kinds['note']), 'at most 2 free-day doors, no greetings');
+foreach ([60.0, 25.0] as $cap) {
+    try {
+        $budget = Rewards::shuffle($library, ['max_value' => $cap] + $settings, $plan, range(1, 24), $random(5));
+        ok(Rewards::value($budget['doors']) <= $cap, 'the budget of ' . $cap . ' holds');
+    } catch (RuntimeException $e) {
+        ok(str_contains($e->getMessage(), 'budget'), 'a budget the library can\'t meet is refused, never exceeded (' . $cap . ')');
+    }
+}
+$noLegendary = Rewards::shuffle($library, ['odds' => ['common' => 50, 'uncommon' => 0, 'rare' => 0, 'epic' => 0, 'legendary' => 50]] + $settings, $plan, range(1, 23), $random(6));
+ok($noLegendary['notes'] !== [], 'more Legendary draws than rewards: the others are noted, not hidden');
+same(24, count(array_unique(array_filter(array_column($noLegendary['doors'], 'reward')))) + 1, 'and every door still gets a different reward');
+$threw = null;
+try {
+    Rewards::shuffle(array_slice($library, 0, 10, true), $settings, $plan, range(1, 24), $random(7));
+} catch (RuntimeException $e) {
+    $threw = $e->getMessage();
+}
+ok($threw !== null, 'too few rewards for 24 doors without repeats: refused with a message');
+$threw = null;
+try {
+    Rewards::shuffle($library, ['min' => ['rare' => 0, 'epic' => 0, 'legendary' => 5]] + $settings, $plan, range(1, 24), $random(8));
+} catch (RuntimeException $e) {
+    $threw = $e->getMessage();
+}
+ok(str_contains((string) $threw, 'Legendary'), 'a minimum the library can\'t meet: refused, naming the rarity');
+$zero = Rewards::shuffle($library, ['odds' => ['common' => 100, 'uncommon' => 0, 'rare' => 0, 'epic' => 0, 'legendary' => 0]] + $settings, $plan, range(1, 23), $random(9));
+same(['common'], array_values(array_unique(array_map(fn ($d) => Calendar::rarity($d), array_diff_key($zero['doors'], [24 => 1])))), '0% means never drawn');
+same(['errors' => [], 'warnings' => []], Rewards::feasibility($library, $settings), 'the starter library can fill a calendar with the default odds');
+ok(Rewards::feasibility([], $settings)['errors'] !== [], 'an empty library cannot');
+ok(abs(array_sum(Rewards::distribution($done['doors'])) - 100) < 0.5, 'the calendar as drawn adds up to 100% (rounded)');
+$edited = ['name' => 'Renamed', 'amount' => 30] + $starter['starter-days-cocoa'];
+same($done['doors'], Rewards::shuffle([$edited['id'] => $edited] + $library, $settings, $done['doors'], [], $random(1))['doors'], 'editing a reward never changes a planned door');
+
+// Christmas Calendar V2, the customer's page: what an opened door shows, nothing about locked ones, the side cards.
+$secret = $ready;
+$secret[10] = ['type' => 'days', 'amount' => 7, 'rarity' => 'epic', 'name' => 'SECRET-PRIZE', 'icon' => '🦄', 'text' => 'SECRET-TEXT', 'reward' => 'starter-secret'];
+$html = ChristmasCalendar::doors($secret, [], $day('2026-12-04'), true, null, $url, 't');
+ok(!str_contains($html, 'SECRET') && !str_contains($html, '🦄') && !str_contains($html, 'starter-secret'), 'a locked door shows nothing of its reward (name, icon, text or id)');
+$html = ChristmasCalendar::doors($ready, [2 => ['type' => 'days', 'amount' => 3, 'rarity' => 'rare', 'name' => 'Three cosy days', 'icon' => '🛋️']], $day('2026-12-04'), true, 2, $url, 't');
+ok(str_contains($html, 'Three cosy days') && str_contains($html, '3 free day(s)') && str_contains($html, '🛋️') && str_contains($html, 'Rare'), 'an opened door: its icon, name, rarity and value');
+ok(str_contains($html, 'xc-reveal'), 'the door just opened has the reveal');
+$html = ChristmasCalendar::doors($ready, [2 => ['type' => 'days', 'amount' => 3, 'image' => Calendar::IMAGE_DIR . '/star.png']], $day('2026-12-04'), true, null, $url, 't', fn ($p) => '/storage/' . $p);
+ok(str_contains($html, 'src="/storage/' . Calendar::IMAGE_DIR . '/star.png"'), 'an opened door with a picture shows it');
+$won = ChristmasCalendar::winnings([1 => ['type' => 'note'], 5 => ['type' => 'days', 'amount' => 1], 3 => ['type' => 'code', 'amount' => 10]]);
+ok(str_contains($won, 'xc-won-list') && strpos($won, '>5<') < strpos($won, '>3<') && strpos($won, '>3<') < strpos($won, '>1<'), 'Your winnings: its own scroll box, the newest door first');
+ok(str_contains($won, '2 won'), 'Your winnings: how many gifts (a greeting is not one)');
+$hero = ChristmasCalendar::hero([1 => ['type' => 'note'], 2 => ['type' => 'note']], $day('2026-12-06'), ['catch_up' => false] + Calendar::DEFAULT_RULES);
+ok(str_contains($hero, '2 / 24') && str_contains($hero, '>3<') && str_contains($hero, 'aria-valuenow="2"'), 'the hero: 2 opened, 3 missed (doors 3 to 5), the progress bar');
+ok(str_contains(ChristmasCalendar::hero([], $day('2026-12-06'), Calendar::DEFAULT_RULES), 'Missed'), 'the hero shows Missed also when missed doors can be caught up');
+ok(str_contains(ChristmasCalendar::countdown($day('2026-11-20')), 'December 1'), 'Next door in, before December: the calendar opens December 1');
+ok(str_contains(ChristmasCalendar::countdown($day('2026-12-04')), 'data-left="43200"'), 'Next door in, December 4 at noon: 12 hours to door 5 (the shop\'s time)');
+ok(str_contains(ChristmasCalendar::countdown($day('2026-12-26')), 'Merry Christmas'), 'Next door in, after the 24th: all doors are out');
+$box = ChristmasCalendar::oddsBox(['common' => 53.0, 'uncommon' => 28.0, 'rare' => 13.0, 'epic' => 5.0, 'legendary' => 1.0], Calendar::DEFAULT_RULES);
+ok(str_contains($box, '53%') && str_contains($box, '1%') && str_contains($box, 'set before December'), 'The odds: the percents, and that the gifts are set in advance (not a new chance at each door)');
+$eve = ['type' => 'surprise', 'amount' => 0, 'choices' => [['type' => 'days', 'amount' => 7, 'weight' => 3], ['type' => 'days', 'amount' => 30, 'weight' => 1]]];
+same(['common' => 0.0, 'uncommon' => 0.0, 'rare' => 0.0, 'epic' => 75.0, 'legendary' => 25.0], Calendar::odds([24 => $eve], Calendar::DEFAULT_RULES), 'door 24 as a surprise: its own odds');
+ok(str_contains(ChristmasCalendar::oddsBox(Calendar::odds($ready, Calendar::DEFAULT_RULES), Calendar::DEFAULT_RULES, Calendar::odds([24 => $eve], Calendar::DEFAULT_RULES)), 'Door 24'), 'The odds: door 24\'s own, when it draws when opened');
+
+// Winners / Claims: one row per opened door, newest first, searchable.
+$claims = CalendarReport::claims([
+    ['id' => 7, 'email' => 'a@example.com', 'opened' => [1 => ['type' => 'days', 'amount' => 2, 'rarity' => 'uncommon', 'name' => 'Two days', 'at' => 100, 'got' => '2 free day(s)'], 2 => ['type' => 'note', 'at' => 300]]],
+    ['id' => 8, 'email' => 'b@example.com', 'opened' => [1 => ['type' => 'code', 'amount' => 10, 'at' => 200, 'code' => 'XMAS-1', 'got' => 'Your code'], 3 => ['type' => 'days', 'amount' => 1, 'at' => 400, 'got' => '']]],
+]);
+same([400, 300, 200, 100], array_column($claims, 'at'), 'claims: newest first');
+same(['Not given: no subscription', 'Greeting', 'Given (code XMAS-1)', 'Given'], array_column($claims, 'status'), 'claims: what happened to each');
+same(['Two days', 'Uncommon'], [$claims[3]['reward'], $claims[3]['rarity']], 'claims: the reward and its rarity');
+same('7:1', $claims[3]['key'], 'claims: one key per customer and door (no door twice)');
+
+// Danish: every line in lang/da.json is a text the code still uses, with the same :placeholders.
+$dir = __DIR__ . '/../../extensions/Others/PaywarrSeasons';
+$code = implode('', array_map('file_get_contents', [...glob($dir . '/*.php'), ...glob($dir . '/*.js')]));
+foreach (json_decode(file_get_contents($dir . '/lang/da.json'), true) as $english => $danish) {
+    ok(str_contains($code, $english) || str_contains($code, str_replace("'", "\\'", $english)), 'Danish line still used: ' . $english);
+    preg_match_all('/:[a-z]+/', $english, $a);
+    preg_match_all('/:[a-z]+/', $danish, $b);
+    $a = array_unique($a[0]);
+    $b = array_unique($b[0]);
+    sort($a);
+    sort($b);
+    same($a, $b, 'same placeholders in Danish: ' . $english);
+}
 
 foreach ($results['fail'] as $fail) {
     echo "  FAIL  $fail\n";

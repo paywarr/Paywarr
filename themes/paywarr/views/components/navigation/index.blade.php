@@ -3,6 +3,11 @@
     @php
         // Paymenter 1.5.9 does not register theme translations on its own.
         app('translator')->addNamespace('paywarr-theme', base_path('themes/paywarr/lang'));
+        // Keep account actions in the avatar menu; navigation belongs in the member center.
+        $accountLinks = auth()->check() ? array_filter(\App\Classes\Navigation::getAccountDropdownLinks(),
+            fn ($link) => !in_array(rtrim($link['url'] ?? '', '/'), array_map(fn ($url) => rtrim($url, '/'), [
+                route('dashboard'), route('tickets'), route('filament.admin.pages.dashboard'),
+            ]), true)) : [];
         $dashboardUrls = collect(\App\Classes\Navigation::getDashboardLinks())->filter(fn ($link) => empty($link['children']) && !empty($link['url']))->pluck('url')->map(fn ($url) => rtrim($url, '/'))->all();
     @endphp
     <div
@@ -31,6 +36,11 @@
                     @endif
                 </a>
                 <div class="md:flex hidden flex-row ml-6">
+                    @if(auth()->check())
+                    <x-navigation.link :href="route('dashboard')" class="flex items-center p-3 hub-duplicate-top" :spa="true">
+                        {{ __('navigation.dashboard') }}
+                    </x-navigation.link>
+                    @endif
                     @foreach (\App\Classes\Navigation::getLinks() as $nav)
                     @if (isset($nav['children']) && count($nav['children']) > 0)
                     <div class="relative">
@@ -89,7 +99,7 @@
                                 <span class="text-sm text-base break-words">{{ auth()->user()->name }}</span>
                                 <span class="text-sm text-base break-words">{{ auth()->user()->email }}</span>
                             </div>
-                            @foreach (\App\Classes\Navigation::getAccountDropdownLinks() as $nav)
+                            @foreach ($accountLinks as $nav)
                             <x-navigation.link :href="$nav['url']" :spa="isset($nav['spa']) ? $nav['spa'] : true">
                                 {{ $nav['name'] }}
                             </x-navigation.link>
@@ -224,7 +234,7 @@
                                         </div>
                                         <div class="h-px w-full bg-neutral my-6"></div>
                                         <div class="mt-4 flex flex-col gap-2 w-full">
-                                            @foreach (\App\Classes\Navigation::getAccountDropdownLinks() as $nav)
+                                            @foreach ($accountLinks as $nav)
                                             <x-navigation.link :href="$nav['url']" :spa="isset($nav['spa']) ? $nav['spa'] : true">
                                                 {{ $nav['name'] }}
                                             </x-navigation.link>
