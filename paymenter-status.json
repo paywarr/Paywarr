@@ -2,11 +2,11 @@
   "versions": {
     "v1.6.1": {
       "version": "v1.6.1",
-      "revision": "a99dd53e979ec0893b0d5b5ef6fca7467ed52359",
+      "revision": "56807852837b770f88696d94540ad9dc062aa4cd",
       "result": "failure",
       "digest": "sha256:5a18dd5a1384fcf63dfe8880ace152a4fcf15fa3df012ac100e18fb223c85a29",
-      "run_id": "50058601136",
-      "checked_at": "2026-12-17T13:00:52Z"
+      "run_id": "50297584767",
+      "checked_at": "2026-12-18T12:43:13Z"
     }
   }
 }
