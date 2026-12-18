@@ -142,7 +142,7 @@ const inspect = () => {
           await member.locator('[x-ref="menuToggle"]').click();
           await menu.locator('.hub-nav-label').first().waitFor();
           // The menu fades in; look at it when that is done.
-          await menu.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).filter((a) => a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
+          await member.waitForFunction(() => getComputedStyle(document.querySelector('[data-paywarr-menu] > div')).opacity === '1');
           if (shots) await member.screenshot({ path: path.join(shots, `${pack}-menu-${width}.png`) });
           for (const url of ['/', '/stats', '/services', '/invoices', '/tickets']) {
             same(await menu.locator(`a[href="${base}${url}"]:visible, a[href="${base}${url === '/' ? '' : url}"]:visible`).count(), 1, `${url} once in the menu`, width);

@@ -343,7 +343,7 @@ body.wh-v2 { background:hsl(var(--color-background)); }
 .wh-v2 .text-red-500,.wh-v2 .text-red-600 { color:hsl(var(--color-error)); }
 .wh-v2 .text-gray-500 { color:hsl(var(--color-muted)); }
 .wh-v2 .bg-red-500,.wh-v2 .bg-red-600 { background:var(--wh-danger); }
-.wh-v2 #main-aside a.text-primary { color:var(--wh-accent-soft); }
+.wh-v2 #main-aside a.text-primary,.wh-v2 [data-paywarr-menu] a.text-primary { color:var(--wh-accent-soft); }
 
 /* Tablet: the top bar's links do not all fit, so they are in the menu, like on a phone. */
 @media(min-width:768px) and (max-width:1023px){
