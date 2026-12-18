@@ -50,6 +50,9 @@ A view **arranges**. It may not act, ask the database or decide: no
   page's texts, the menu's sections, the rows of a list.
 - **Hooks**: the places other extensions fill. A design keeps all of them.
 
+A page starts with an ordinary element, not a condition: Livewire attaches the
+page to its first element.
+
 So a fix in payment or access is made once and reaches every design.
 
 ## Fallback

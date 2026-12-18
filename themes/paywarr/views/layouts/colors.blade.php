@@ -4,7 +4,8 @@
     --color-on-primary and --color-tertiary (a third tone).
 --}}
 @php
-    $hsl = fn (string $key, string $fallback) => str_replace(',', '', preg_replace('/^hsl\((.+)\)$/', '$1', theme($key, $fallback)));
+    $color = require base_path('themes/paywarr/data/color.php');
+    $hsl = fn (string $key, string $fallback) => str_replace(',', '', preg_replace('/^hsl\((.+)\)$/', '$1', $color($key) ?: $fallback));
 @endphp
 <style>
     :root, .dark {

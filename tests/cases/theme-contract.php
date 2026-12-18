@@ -47,6 +47,9 @@ test('designs: each one that follows the contract has its own version of every p
             foreach ($parts as $part) {
                 ok(str_contains($views[$view], $part), "$pack/$view keeps $part");
             }
+            if (!str_starts_with($view, 'layouts/') && !str_starts_with($view, 'components/navigation') && !str_starts_with($view, 'dashboard/')) {
+                ok(preg_match('/^\s*(@(props|php)\(.*\)\s*\n\s*)*<[a-z]/', $views[$view]) === 1, "$pack/$view starts with an element, for Livewire");
+            }
             $shape = (string) preg_replace('/class="[^"]*"|\s+/', '', $views[$view]);
             ok(!isset($seen[$view][$shape]), "$pack/$view is not " . ($seen[$view][$shape] ?? '') . "'s with other class names");
             $seen[$view][$shape] = $pack;
@@ -54,7 +57,19 @@ test('designs: each one that follows the contract has its own version of every p
     }
 });
 
-/** Paymenter's helper, from this test's values. */
+/** Paymenter's helpers, from this test's values. */
+if (!function_exists('config')) {
+    function config($key, $default = null)
+    {
+        return $key === 'settings.theme' ? 'paywarr' : $default;
+    }
+}
+if (!function_exists('base_path')) {
+    function base_path($path = '')
+    {
+        return dirname(__DIR__, 2) . "/$path";
+    }
+}
 if (!function_exists('theme')) {
     function theme($key, $default = null)
     {
@@ -69,5 +84,7 @@ test('designs: light or dark follows the background color', function () {
         $GLOBALS['__theme'] = ['night-background' => $color];
         same($light, $scheme(), "background \"$color\"");
     }
+    $GLOBALS['__theme'] = [];
+    same('hsl(213, 85%, 65%)', (require dirname(__DIR__, 2) . '/themes/paywarr/data/color.php')('night-primary'), 'nothing saved: the default in the design\'s theme.php');
     $GLOBALS['__theme'] = $was;
 });

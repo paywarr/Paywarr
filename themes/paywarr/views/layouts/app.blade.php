@@ -43,7 +43,7 @@
     <meta content="{{ $image }}" name="image">
     @endisset
 
-    <meta name="theme-color" content="{{ theme('night-background', 'hsl(220, 15%, 8%)') }}">
+    <meta name="theme-color" content="{{ (require base_path('themes/paywarr/data/color.php'))('night-background') }}">
 
     {!! hook('head') !!}
 </head>
