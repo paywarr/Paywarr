@@ -57,6 +57,36 @@ A shop that chose the WaffleHub theme is switched to the Paywarr theme when
 the container starts, with its texts and colours. Upload a logo under
 Settings → General.
 
+### Customer dashboard styling for native themes
+
+Paywarr does not need a second theme engine. Continue selecting the active
+theme under Paymenter's **Settings → Theme**; each theme owns its own
+`theme.php`, views and assets. Keep the existing Paymenter routes, Livewire
+components, access guards and Paywarr hooks, especially
+`pages.dashboard.paywarr` / `pages.dashboard` and `paywarr.dashboard.cards`.
+The last hook lets extensions such as Paywarr Stats add their own cards.
+Keep the existing lazy loading of the customer-only dashboard data.
+
+The dashboard extension supplies a small neutral layout with CSS custom
+properties. A native theme can set these in its own stylesheet or colors
+view, without copying business logic or modifying Paymenter core:
+
+| Variables | Purpose |
+| --- | --- |
+| `--pw-dash-grid-template`, `--pw-dash-grid-gap` | Responsive dashboard grid, including lazily loaded cards |
+| `--pw-dash-card-radius`, `--pw-dash-card-padding`, `--pw-dash-card-border`, `--pw-dash-card-gap`, `--pw-dash-card-title-size` | Paywarr customer cards |
+| `--pw-dash-watch-background` | Watch-card background |
+| `--pw-dash-shortcut-template`, `--pw-dash-shortcut-gap`, `--pw-dash-shortcut-radius`, `--pw-dash-shortcut-padding` | Quick links |
+| `--pw-dash-shortcut-border`, `--pw-dash-shortcut-transition`, `--pw-dash-shortcut-hover-border`, `--pw-dash-shortcut-hover-transform` | Quick-link decoration (motion is disabled for reduced-motion users) |
+| `--pw-dash-action-radius`, `--pw-dash-action-padding` | Customer action notices |
+
+Paymenter's existing `--color-*` tokens supply semantic status and accent
+colors. No theme-specific palettes are needed in the dashboard PHP. Paywarr
+V2 declares its existing card shape and hover decoration in
+`themes/paywarr/views/layouts/colors.blade.php`; other themes inherit the
+neutral defaults. CSS variables are a presentation contract, not a way to
+change membership, payment or media-server access.
+
 ## Paywarr Admin Theme
 
 The admin's dashboard becomes a **Control Center** with Dashboard Studio:

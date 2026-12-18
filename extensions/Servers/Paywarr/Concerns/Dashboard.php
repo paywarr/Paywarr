@@ -23,15 +23,62 @@ use Throwable;
  */
 trait Dashboard
 {
-    /** The look in the Paywarr theme (.wh-v2); other themes get the cards' own styles. */
-    private const DASHBOARD_CSS = '<style>.wh-v2 .pw-dash-card{border:1px solid hsl(var(--color-neutral));border-radius:22px!important;padding:22px 24px!important}'
-        . '.wh-v2 .pw-dash-watch-card{background:radial-gradient(ellipse at 100% 0%,color-mix(in srgb,hsl(var(--color-primary)) 18%,hsl(var(--color-background-secondary))),hsl(var(--color-background-secondary)) 70%)}'
-        . '.wh-v2 .pw-dash-shortcuts a{border:1px solid hsl(var(--color-neutral));transition:transform .15s,border-color .15s}'
-        . '.wh-v2 .pw-dash-shortcuts a:hover,.wh-v2 .pw-dash-shortcuts a:focus-visible{border-color:hsl(var(--color-primary)/.6);transform:translateY(-2px)}'
-        . '.pw-period{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.45rem;padding:.85rem 0;border-top:1px solid hsl(var(--color-neutral));overflow-wrap:anywhere}'
-        . '.pw-period span{font-size:.875rem;padding:.3rem .65rem;background:hsl(var(--color-primary)/.13);border-radius:.7rem}.pw-period:focus-visible{outline:2px solid currentColor}.pw-period:hover strong{text-decoration:underline}'
-        . '.pw-dash-watch:hover{filter:brightness(1.08)}'
-        . '@media (prefers-reduced-motion:reduce){.wh-v2 .pw-dash-shortcuts a{transition:none}.wh-v2 .pw-dash-shortcuts a:hover{transform:none}}</style>';
+    /** Theme-neutral layout; native Paymenter themes may override the --pw-dash-* variables. */
+    private const DASHBOARD_CSS = <<<'HTML'
+<style>
+.pw-dash-grid {
+    display: grid;
+    grid-template-columns: var(--pw-dash-grid-template, repeat(auto-fit, minmax(min(100%, 19rem), 1fr)));
+    gap: var(--pw-dash-grid-gap, 1rem);
+    margin: 1rem 0;
+}
+.pw-dash-grid--start { margin-bottom: 2rem; }
+.pw-dash-watch-card { background: var(--pw-dash-watch-background, hsl(var(--color-background-secondary))); }
+.pw-dash-shortcuts {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: var(--pw-dash-shortcut-template, repeat(auto-fit, minmax(min(100%, 9rem), 1fr)));
+    gap: var(--pw-dash-shortcut-gap, .7rem);
+}
+.pw-dash-shortcuts a {
+    border: var(--pw-dash-shortcut-border, 0);
+    border-radius: var(--pw-dash-shortcut-radius, 1rem);
+    padding: var(--pw-dash-shortcut-padding, .9rem 1rem);
+    display: flex;
+    gap: .6rem;
+    align-items: center;
+    font-weight: 600;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    transition: var(--pw-dash-shortcut-transition, none);
+}
+.pw-dash-shortcuts a:hover, .pw-dash-shortcuts a:focus-visible {
+    border-color: var(--pw-dash-shortcut-hover-border, transparent);
+    transform: var(--pw-dash-shortcut-hover-transform, none);
+}
+.pw-dash-action {
+    display: flex;
+    gap: .8rem;
+    align-items: center;
+    flex-wrap: wrap;
+    border-radius: var(--pw-dash-action-radius, 1rem);
+    padding: var(--pw-dash-action-padding, .8rem 1rem);
+    border: 1px solid hsl(var(--color-neutral));
+}
+.pw-dash-danger { border-color: hsl(var(--color-error) / .55); }
+.pw-dash-warning { border-color: hsl(var(--color-warning) / .5); }
+.pw-dash-party { border-color: hsl(var(--color-secondary) / .5); }
+.pw-period {display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:.45rem;padding:.85rem 0;border-top:1px solid hsl(var(--color-neutral));overflow-wrap:anywhere}
+.pw-period span {font-size:.875rem;padding:.3rem .65rem;background:hsl(var(--color-primary)/.13);border-radius:.7rem}
+.pw-period:focus-visible {outline:2px solid currentColor}
+.pw-period:hover strong {text-decoration:underline}
+.pw-dash-watch:hover {filter:brightness(1.08)}
+@media (prefers-reduced-motion: reduce) {
+    .pw-dash-shortcuts a { transition: none; }
+    .pw-dash-shortcuts a:hover, .pw-dash-shortcuts a:focus-visible { transform: none; }
+}
+</style>
+HTML;
 
     /** Shown in this request already: the Paywarr theme shows it at the top, other themes at the bottom. */
     private static bool $dashboardShown = false;
@@ -98,7 +145,7 @@ trait Dashboard
         if (!$subscribed) {
             // Before the first subscription: where to start.
             $start = '<p>' . $e(self::t('Pick a subscription and start watching within minutes. Your user, apps and guides are set up from here.')) . '</p>';
-            $html .= '<div class="pw-dash-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin:1rem 0 2rem">'
+            $html .= '<div class="pw-dash-grid pw-dash-grid--start">'
                 . $this->hubCard('🎬', self::t('Get started'), $start, [self::t('See the subscriptions'), url('/') . '#subscriptions', 'primary'], 2, '', 'pw-dash-start')
                 . $this->dashboardCommunityCards($user)
                 . $this->dashboardShortcuts($user) . '</div>';
@@ -106,7 +153,7 @@ trait Dashboard
             return '<div class="pw-dash">' . $html . '</div>';
         }
 
-        $html .= '<div class="pw-dash-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin:1rem 0">'
+        $html .= '<div class="pw-dash-grid">'
             . $this->dashboardWatchCard($user, $services, $now)
             . $this->dashboardShortcuts($user)
             . $this->dashboardStatusCard($user)
@@ -178,7 +225,7 @@ trait Dashboard
 
         $html = $this->hubPosterRows($user, $links, $catalog, array_column($targets, 'type', 'connection'));
         if ($cards !== '') {
-            $html .= '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));gap:1rem;margin:1rem 0">' . $cards . '</div>';
+            $html .= '<div class="pw-dash-grid pw-dash-grid--more">' . $cards . '</div>';
         }
 
         return $html . $this->dashboardComingRow();
@@ -276,10 +323,9 @@ trait Dashboard
             return '';
         }
         $e = fn ($v) => e((string) $v);
-        $colours = ['danger' => 'rgba(239,68,68,.55)', 'warning' => 'rgba(245,158,11,.5)', 'party' => 'rgba(219,39,119,.5)'];
         $html = '<div class="pw-dash-actions" role="status" style="display:grid;gap:.6rem;margin:1rem 0">';
         foreach ($actions as [$icon, $text, $button, $tone]) {
-            $html .= '<div class="bg-background-secondary pw-dash-action pw-dash-' . $e($tone) . '" style="display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;border-radius:1rem;padding:.8rem 1rem;border:1px solid ' . ($colours[$tone] ?? 'rgba(127,127,127,.3)') . '">'
+            $html .= '<div class="bg-background-secondary pw-dash-action pw-dash-' . $e($tone) . '">'
                 . '<span aria-hidden="true" style="font-size:1.3rem">' . $icon . '</span><span style="flex:1 1 14rem;font-weight:600">' . $e($text) . '</span>'
                 . ($button ? '<a href="' . $e($button[1]) . '" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . $e($button[0]) . '</a>' : '') . '</div>';
         }
@@ -349,7 +395,7 @@ trait Dashboard
         }
         $status = implode('', array_map(fn ($n) => '<p><strong>' . $e($n['title']) . '</strong><br><span style="opacity:.85">' . $e(mb_substr($n['text'], 0, 160)) . '</span></p>', array_slice($notices, 0, 2)));
 
-        return $this->hubCard('⚠️', self::t('Service status'), $status, [self::t('Status'), $this->statusPageUrl()], 1, 'rgba(239,68,68,.5)');
+        return $this->hubCard('⚠️', self::t('Service status'), $status, [self::t('Status'), $this->statusPageUrl()], 1, 'hsl(var(--color-error) / .5)');
     }
 
     /** Movie night, challenge, friend pass, invite a friend, yearly: only what is switched on and open to the customer. */
@@ -364,7 +410,7 @@ trait Dashboard
                 $cards .= $this->hubCard('🍿', self::t('Movie night: :title', ['title' => $party['title']]),
                     '<p>' . $e(date(self::t('M j, H:i'), $party['at'])) . ' · ' . $e(count($party['going']) === 1 ? self::t('1 is coming') : self::t(':count are coming', ['count' => count($party['going'])])) . '</p>'
                     . ($going ? '<p style="font-weight:600">' . $e(self::t('You\'re coming')) . '</p>' : ''),
-                    [$going ? self::t('Open movie night') : self::t('I\'m coming'), $this->partyUrl(), $going ? '' : 'primary'], 1, 'rgba(219,39,119,.45)');
+                    [$going ? self::t('Open movie night') : self::t('I\'m coming'), $this->partyUrl(), $going ? '' : 'primary'], 1, 'hsl(var(--color-secondary) / .45)');
             }
         } catch (Throwable) {
             // Without the card.
@@ -376,8 +422,8 @@ trait Dashboard
                 $pct = min(100, (int) round($mine / max(1, $challenge['goal']) * 100));
                 $cards .= $this->hubCard('🏆', $challenge['title'],
                     '<p>' . $e($this->challengeGoalText($challenge)) . '</p><div style="display:flex;justify-content:space-between;font-weight:600;margin-top:.4rem"><span>' . $e(self::t('You: :value of :goal', ['value' => $mine, 'goal' => $challenge['goal']])) . '</span><span>' . $pct . '%</span></div>'
-                    . '<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . $pct . '" style="height:.55rem;border-radius:1rem;background:rgba(127,127,127,.25);margin-top:.3rem;overflow:hidden"><div style="height:100%;width:' . $pct . '%;background:linear-gradient(90deg,#2563eb,#0891b2)"></div></div>',
-                    [self::t('See the challenge'), $this->challengeUrl()], 1, 'rgba(124,58,237,.45)');
+                    . '<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . $pct . '" style="height:.55rem;border-radius:1rem;background:rgba(127,127,127,.25);margin-top:.3rem;overflow:hidden"><div style="height:100%;width:' . $pct . '%;background:linear-gradient(90deg,hsl(var(--color-primary)),hsl(var(--color-secondary)))"></div></div>',
+                    [self::t('See the challenge'), $this->challengeUrl()], 1, 'hsl(var(--color-primary) / .45)');
             }
         } catch (Throwable) {
             // Without the card.
@@ -440,8 +486,8 @@ trait Dashboard
             $shortcuts[] = ['💬', 'Discord', $this->routeOr('extensions.wizarr.discord', '/paywarr/discord')];
         }
 
-        return '<nav aria-label="' . $e(self::t('Quick links')) . '" class="pw-dash-shortcuts" style="grid-column:1/-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.7rem">'
-            . implode('', array_map(fn ($s) => '<a href="' . $e($s[2]) . '" class="bg-background-secondary" style="border-radius:1rem;padding:.9rem 1rem;display:flex;gap:.6rem;align-items:center;font-weight:600"><span aria-hidden="true" style="font-size:1.3rem">' . $s[0] . '</span>' . $e($s[1]) . '</a>', $shortcuts))
+        return '<nav aria-label="' . $e(self::t('Quick links')) . '" class="pw-dash-shortcuts">'
+            . implode('', array_map(fn ($s) => '<a href="' . $e($s[2]) . '" class="bg-background-secondary"><span aria-hidden="true" style="font-size:1.3rem">' . $s[0] . '</span>' . $e($s[1]) . '</a>', $shortcuts))
             . '</nav>';
     }
 

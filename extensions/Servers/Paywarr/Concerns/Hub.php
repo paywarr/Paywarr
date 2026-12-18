@@ -32,10 +32,10 @@ trait Hub
     /** A card: a title (with an emoji), its body, an optional button [label, url] and how wide (2: the whole row). */
     private function hubCard(string $icon, string $title, string $body, ?array $button = null, int $span = 1, string $accent = '', string $class = ''): string
     {
-        return '<section class="bg-background-secondary wh-card pw-dash-card' . ($class !== '' ? ' ' . e($class) : '') . '" style="border-radius:1.1rem;padding:1.2rem 1.3rem;display:flex;flex-direction:column;gap:.6rem;'
-            . ($span > 1 ? 'grid-column:1/-1;' : '') . ($accent !== '' ? 'border:1px solid ' . $accent . ';' : '') . '">'
-            . '<h2 style="font-size:1.05rem;font-weight:700;display:flex;gap:.5rem;align-items:center;margin:0"><span aria-hidden="true">' . $icon . '</span>' . e($title) . '</h2>'
-            . '<div style="opacity:.9;flex:1">' . $body . '</div>'
+        return '<section class="bg-background-secondary wh-card pw-dash-card' . ($class !== '' ? ' ' . e($class) : '') . '" style="border-radius:var(--pw-dash-card-radius,1.1rem);padding:var(--pw-dash-card-padding,1.2rem 1.3rem);display:flex;flex-direction:column;gap:var(--pw-dash-card-gap,.6rem);min-width:0;'
+            . ($span > 1 ? 'grid-column:1/-1;' : '') . ($accent !== '' ? 'border:1px solid ' . $accent . ';' : 'border:var(--pw-dash-card-border,0);') . '">'
+            . '<h2 class="pw-dash-card-title" style="font-size:var(--pw-dash-card-title-size,1.05rem);font-weight:700;display:flex;gap:.5rem;align-items:center;margin:0;overflow-wrap:anywhere"><span aria-hidden="true">' . $icon . '</span>' . e($title) . '</h2>'
+            . '<div class="pw-dash-card-body" style="opacity:.9;flex:1;min-width:0;overflow-wrap:anywhere">' . $body . '</div>'
             . ($button ? '<a href="' . e($button[1]) . '" class="' . (($button[2] ?? '') === 'primary' ? 'bg-primary text-white' : 'border border-neutral') . ' font-semibold rounded-lg px-4 py-2" style="align-self:flex-start;text-align:center">' . e($button[0]) . '</a>' : '')
             . '</section>';
     }
