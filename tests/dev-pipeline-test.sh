@@ -21,7 +21,12 @@ push_section "$wf/tests.yml" | grep -qw main || fail 'main push tests removed'
 grep -q '^  workflow_dispatch:' "$wf/develop-candidate.yml" || fail 'manual candidate checks removed'
 grep -Fq 'needs: [policy, tests]' "$channel" || fail 'publication no longer depends on tests'
 grep -Fq 'uses: ./.github/workflows/tests.yml' "$channel" || fail 'publication missing reusable suite'
-for gate in 'docker/smoke-test.sh' 'docker/auth-test.sh paywarr:channel-candidate sqlite' 'docker/auth-test.sh paywarr:channel-candidate mariadb' 'paywarr:channel-candidate sqlite' 'paywarr:channel-candidate mariadb' 'docker/upgrade-test.sh' 'trivy:0.58.1' 'org.opencontainers.image.revision' 'org.opencontainers.image.version' 'DOCKER_CONFIG="$anon" docker pull' 'refs/heads/develop'; do
+grep -Fq 'bash tools/verify-channel-image.sh' "$channel" || fail 'parallel verification is not required by publisher'
+verify=tools/verify-channel-image.sh
+for gate in 'docker/smoke-test.sh' 'docker/auth-test.sh paywarr:channel-candidate sqlite' 'docker/auth-test.sh paywarr:channel-candidate mariadb' 'paywarr:channel-candidate sqlite' 'paywarr:channel-candidate mariadb' 'docker/upgrade-test.sh' 'trivy:0.58.1'; do
+  grep -Fq "$gate" "$verify" || fail "missing candidate gate: $gate"
+done
+for gate in 'org.opencontainers.image.revision' 'org.opencontainers.image.version' 'DOCKER_CONFIG="$anon" docker pull' 'refs/heads/develop'; do
   grep -Fq "$gate" "$channel" || fail "missing publication gate: $gate"
 done
 grep -Fq 'cache-from: type=gha,scope=paywarr-channel' "$channel" || fail 'Docker layer cache missing'

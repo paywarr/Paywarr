@@ -10,6 +10,8 @@ on:
       - 'tools/channel-trigger.sh'
       - 'tests/channel-tag-test.sh'
       - 'tests/dev-pipeline-test.sh'
+      - 'tests/parallel-image-gates-test.sh'
+      - 'tools/verify-channel-image.sh'
       - '.github/workflows/tests.yml'
       - '.github/workflows/develop-candidate.yml'
       - 'tools/paymenter-build-ref.sh'
@@ -38,6 +40,7 @@ jobs:
           persist-credentials: false
       - run: bash tests/channel-tag-test.sh
       - run: bash tests/dev-pipeline-test.sh
+      - run: bash tests/parallel-image-gates-test.sh
       - run: bash tests/paymenter-compatibility-policy-test.sh
       - name: Require authorized publication and exact current develop commit
         if: github.event_name == 'push'
@@ -105,17 +108,7 @@ jobs:
           set -euo pipefail
           npm install --no-save --no-package-lock playwright@1.49.1
           bash tools/ci-install-chromium.sh npx playwright
-          bash docker/smoke-test.sh paywarr:channel-candidate
-          bash docker/auth-test.sh paywarr:channel-candidate sqlite
-          bash docker/auth-test.sh paywarr:channel-candidate mariadb
-          source tools/ci-pull-image.sh
-          ci_pull_image ghcr.io/lolles1911/paywarr:v2.28.0
-          baseline="$(docker image inspect ghcr.io/lolles1911/paywarr:v2.28.0 --format '{{index .RepoDigests 0}}')"
-          test -n "$baseline"
-          bash docker/upgrade-test.sh "$baseline" paywarr:channel-candidate sqlite
-          bash docker/upgrade-test.sh "$baseline" paywarr:channel-candidate mariadb
-          ci_pull_image aquasec/trivy:0.58.1
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 paywarr:channel-candidate
+          bash tools/verify-channel-image.sh
           test "$(docker image inspect paywarr:channel-candidate --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
           test "$(docker image inspect paywarr:channel-candidate --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
       - name: Registry login
