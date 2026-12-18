@@ -120,6 +120,10 @@ shop_access() {
     echo $settings::read()["mode"];
   ')" = "$1"
 }
+dashboard_layout() {
+  artisan tinker --execute='foreach (["dashboard_layout" => ["string", "'"$2"'"], "dashboard_blocks" => ["array", array_values(array_filter(explode(",", "'"$3"'")))]] as $k => [$type, $v]) {
+    \App\Models\Setting::updateOrCreate(["key" => "theme_'"$1"'_$k", "settingable_type" => null], ["type" => $type, "value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+}
 themes_failed=0
 for source in "$(dirname "$0")"/../theme-packs/*/; do
   pack="$(basename "$source")"
@@ -132,6 +136,12 @@ for source in "$(dirname "$0")"/../theme-packs/*/; do
   ')"
   test "$selected" = "$pack"
   BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
+  # The dashboard in the layouts of the design's fields, with parts moved and left out.
+  for layout in single: rail:invoices,summary board:membership,tickets,subscriptions,invoices; do
+    dashboard_layout "$pack" "${layout%%:*}" "${layout#*:}"
+    BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_LAYOUT="$layout" node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
+  done
+  dashboard_layout "$pack" design ""
   # Shop Access: the same design while the shop is closed to guests.
   shop_access application
   BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_LOCKED=1 node "$(dirname "$0")/theme-test.cjs" || themes_failed=1

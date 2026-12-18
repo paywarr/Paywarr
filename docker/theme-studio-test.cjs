@@ -64,6 +64,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
       await preview(admin, (w, value) => w.getComputedStyle(w.document.body).getPropertyValue('--pw-dash-card-padding').trim() === value, '28px 30px');
       await choose(admin, 'Headline on the front page and dashboard', 'serif');
       await preview(admin, (w, value) => w.getComputedStyle(w.document.querySelector('h1')).fontFamily.startsWith(value), 'Georgia');
+      await choose(admin, 'Dashboard layout', 'board');
       for (const [view, path] of [['home', '/'], ['dashboard', '/dashboard']]) {
         await choose(admin, 'Preview', view);
         for (const width of ['390', '820', '1280']) {
@@ -71,10 +72,15 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
           await preview(admin, (w, [at, wide, theme]) => w.location.pathname === at && w.innerWidth === wide && w.document.body.dataset.paywarrTheme === theme, [path, Number(width), design]);
           const frame = await (await admin.locator('iframe[title="Preview"]').elementHandle()).contentFrame();
           await frame.waitForLoadState('networkidle');
+          if (view === 'dashboard') assert.equal(await frame.locator('.hub-arranged-board .hub-block').count(), 5, `${design}: the layout in the preview`);
           for (const what of (await frame.evaluate(inspect)).filter((found) => !upstream.test(found))) errors.push(`${design} ${path} ${width}px in the preview: ${what}`);
         }
       }
     }
+    // A part that is not on the design's list is refused.
+    await admin.locator('[wire\\:model*="data.hero_title"]').evaluate((el) => window.Livewire.find(el.closest('[wire\\:id]').getAttribute('wire:id')).set('data.dashboard_blocks', ['summary', 'layouts.app']));
+    await button(admin, 'Save draft').click();
+    await admin.locator('[data-validation-error]').first().waitFor();
     // The preview belongs to the staff member, and to addresses that ask for it.
     assert.equal((await shop(admin)).design, pack, 'staff see the shop\'s own design outside the preview');
     await admin.goto(base + '/?theme-studio=1', { waitUntil: 'networkidle' });

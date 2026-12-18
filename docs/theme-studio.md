@@ -12,6 +12,10 @@ without it.
   in it can be clicked. Only you see it.
 - **Shape** has the corners, the space in the membership cards and the headline's
   type. Each starts as the design's own.
+- **Dashboard** has three layouts besides the design's own: one column, the
+  membership with a side column, and two columns of cards. Choose the parts and
+  drag them in order. A part you leave out is hidden, except "Membership and
+  extensions": it has the notices, the access and other extensions' cards.
 - **Colors** that are hard to read are named, and are not published. The design
   lists the pairs to check in its `theme.php`, under `contrast`.
 - **Use the defaults** fills in the design's defaults; publish to use them.
@@ -90,6 +94,10 @@ files.
   design replaces one by having a file with the same path.
 - A design's assets are in `public/<directory>` with a Vite manifest. The image
   puts its own copies of `themes/` and `extensions/` back on every start.
+
+- A design decides its own layouts and parts: `dashboard_layout` and
+  `dashboard_blocks` in `theme.php`, and `dashboard/arranged.blade.php`, which
+  includes only the parts on its own list.
 
 ## Later
 

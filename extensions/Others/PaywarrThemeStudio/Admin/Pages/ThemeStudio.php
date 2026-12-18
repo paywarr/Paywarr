@@ -104,8 +104,11 @@ class ThemeStudio extends Page implements HasForms
         foreach (Designs::fields($this->design) as $field) {
             // A field's own button expects Paymenter's Settings page.
             unset($field['action']);
-            $sections[$field['group'] ?? ($field['type'] === 'color' ? 'Colors' : 'Content and options')][] = FilamentInput::convert($field)
+            $sections[$field['group'] ?? ($field['type'] === 'color' ? 'Colors' : 'Content and options')][] = $input = FilamentInput::convert($field)
                 ->live(onBlur: in_array($field['type'], ['text', 'textarea', 'markdown', 'email', 'number'], true));
+            if ($input instanceof Select && ($field['multiple'] ?? false)) {
+                $input->reorderable();
+            }
         }
 
         return $schema->statePath('data')->components(array_map(
