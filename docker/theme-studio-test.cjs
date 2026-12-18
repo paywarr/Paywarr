@@ -148,7 +148,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await text.fill('red;} body{display:none');
     await button(admin, 'Publish').click();
     await confirm(admin, 'Confirm');
-    await admin.getByText('must be a valid color').first().waitFor();
+    await said(admin, 'must be a valid color');
     assert.deepEqual(await shop(guest), { design: pack, headline: 'Draft <b>headline</b>' }, 'nothing was published');
     await button(admin, 'Use the defaults').click();
     await said(admin, 'defaults');
