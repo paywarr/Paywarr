@@ -175,9 +175,13 @@ final class PremiumAccess
     public static function adopt(User $user): void
     {
         try {
-            if (($choice = self::choice(null)) !== null) {
+            $choice = self::choice(null);
+            if (request()->hasSession()) {
                 session()->forget(self::SESSION);
+            }
+            if ($choice !== null) {
                 self::store((int) $user->id, $choice);
+                session()->flash('paywarr.resume', true);
             }
         } catch (Throwable $e) {
             // The choice is a convenience: the buy page asks again.

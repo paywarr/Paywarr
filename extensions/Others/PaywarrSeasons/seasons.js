@@ -836,7 +836,8 @@
     }
 
     S.ensure = () => {
-        if (!document.querySelector('[data-paywarr-seasons]')) {
+        // Keep the fixed canvas and toggle clear of Premium Access, even on Livewire navigation.
+        if (!document.querySelector('[data-paywarr-seasons]') || document.querySelector('[data-shop-buy], .pw-native-progress')) {
             // This page has no effect (another page, or turned off): nothing runs.
             stop();
             canvas?.remove();

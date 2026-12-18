@@ -23,10 +23,7 @@
 .pw-entry .pw-actions{display:grid;gap:1rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
 .pw-entry .pw-actions>*{display:flex;flex-direction:column;gap:.6rem;justify-content:end}
 .pw-entry .pw-actions a{border:1px solid var(--accent);border-radius:.65rem;text-align:center;padding:.65rem;min-height:44px;text-decoration:none}
-.pw-entry ol{display:grid;grid-template-columns:repeat(4,1fr);gap:.45rem;list-style:none;padding:0;margin:0 0 .6rem;font-size:clamp(.75rem,2vw,.95rem)}
-.pw-entry li{border-top:3px solid var(--line);padding-top:.45rem}
-.pw-entry li[aria-current]{border-color:var(--accent);font-weight:700}
-@media(max-width:400px){.pw-entry ol{grid-template-columns:1fr 1fr}.pw-entry .pw-entry-panel{padding:1rem}}
+@media(max-width:400px){.pw-entry .pw-entry-panel{padding:1rem}}
 </style>
 <div class="pw-entry" data-shop-buy>
     <section class="pw-entry-panel" aria-labelledby="buy-heading">
@@ -39,11 +36,7 @@
         @else
             @php($summary = $chosen && !request()->has('change'))
             @php($step = !$summary ? 1 : (!$user ? 2 : (!$verified ? 3 : 4)))
-            <ol aria-label="Premium Access">
-                @foreach(['Product','Account','Verify email','Payment'] as $label)
-                    <li @if($loop->iteration === $step) aria-current="step" @endif>{{ $loop->iteration }}. {{ $label }}</li>
-                @endforeach
-            </ol>
+            @include('wizarr::client.shop-progress')
             @if($summary)
                 <section class="pw-buy-service" data-buy-chosen="{{ $chosen->id }}">
                     <div class="pw-buy-title">
@@ -67,6 +60,8 @@
                 @elseif(!$verified)
                     <p data-buy-verify>{{ $copy['buy_verify'] }}</p>
                     <a class="pw-entry-primary" href="{{ route('verification.notice') }}">{{ $copy['verify_link'] }}</a>
+                @elseif($chosen->category && $eligible)
+                    <a class="pw-entry-primary" href="{{ route('products.checkout', ['category' => $chosen->category, 'product' => $chosen]) }}">{{ $copy['buy_continue'] }}</a>
                 @else
                     <p>{{ $copy['buy_changed'] }}</p>
                 @endif

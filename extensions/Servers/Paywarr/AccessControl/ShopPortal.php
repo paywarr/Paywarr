@@ -79,7 +79,7 @@ final class ShopPortal
             $eligible = $verified && AdmissionPayments::eligible($user, null, $settings);
             $choice = PremiumAccess::choice($user);
             $chosen = $choice === null ? null : PremiumAccess::offered($choice['product_id'], $settings);
-            if ($chosen?->category && $eligible && !request()->has('change') && !session()->has('shop_access_error')
+            if ($chosen?->category && $eligible && session('paywarr.resume') && !request()->has('change') && !session()->has('shop_access_error')
                 && AdmissionPayments::eligible($user, (int) $chosen->server_id, $settings)) {
                 return redirect()->route('products.checkout', ['category' => $chosen->category, 'product' => $chosen]);
             }

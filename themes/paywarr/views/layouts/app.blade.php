@@ -78,6 +78,11 @@
         @endif
         <div class="{{ (isset($sidebar) && $sidebar) ? 'md:ml-64 rtl:ml-0 rtl:md:mr-64' : '' }} flex flex-col flex-grow overflow-auto">
             <main class="mt-16 grow">
+                @isset($premiumStep)
+                    <div class="pw-native-progress">
+                        @include('wizarr::client.shop-progress', ['step' => $premiumStep])
+                    </div>
+                @endisset
                 {{ $slot }}
             </main>
             <x-notification />
