@@ -26,3 +26,5 @@ html:not(.dark) .text-base\/50 { color: hsl(var(--color-muted)); }
 html:not(.dark) .wh-v2 .xc.xc-festive { background-color: #07130f; }
 /* Room under a short page, so the notice about the access never covers its last button on a phone. */
 @media (max-width: 767px) { body:has(#wizarr-banner:not([hidden])) { padding-bottom: 13rem; } }
+/* Paymenter's own sign-in forms take the frame's surface, not a box inside it. */
+.wh-v2 .pw-frame form.bg-primary-800 { max-width: none; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
