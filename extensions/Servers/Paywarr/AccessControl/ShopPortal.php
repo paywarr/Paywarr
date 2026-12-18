@@ -79,9 +79,9 @@ final class ShopPortal
             $eligible = $verified && AdmissionPayments::eligible($user, null, $settings);
             $choice = PremiumAccess::choice($user);
             $chosen = $choice === null ? null : PremiumAccess::offered($choice['product_id'], $settings);
-            if ($chosen !== null && ($choice['terms_hash'] !== hash('sha256', $settings['terms']) || ($catalog[(int) $chosen->server_id]['full'] ?? true))) {
-                // The terms changed or the service filled up since: the customer chooses again.
-                $chosen = null;
+            if ($chosen?->category && $eligible && !request()->has('change') && !session()->has('shop_access_error')
+                && AdmissionPayments::eligible($user, (int) $chosen->server_id, $settings)) {
+                return redirect()->route('products.checkout', ['category' => $chosen->category, 'product' => $chosen]);
             }
         } catch (Throwable) {
             return response('Shop access is temporarily unavailable.', 503)->header('Cache-Control', 'private, no-store');
@@ -109,8 +109,10 @@ final class ShopPortal
     {
         $user = Auth::user();
         $copy = AdmissionCopy::texts();
-        $product = $request->input('product');
-        if ($request->input('accept') !== '1' || !is_string($product) || !ctype_digit($product)
+        $product = $request->query('product');
+        if (!$request->hasValidRelativeSignature() || $request->query('terms') !== hash('sha256', AdmissionPayments::read()['terms'])
+            || $request->input('accept') !== '1' || !is_string($product) || !ctype_digit($product)
+            || (int) $request->query('server') !== (int) PremiumAccess::offered((int) $product)?->server_id
             || ($choice = PremiumAccess::choose($user, (int) $product)) === null) {
             return redirect()->route('extensions.wizarr.shop-access.buy')->with('shop_access_error', $copy['buy_changed']);
         }
@@ -119,14 +121,13 @@ final class ShopPortal
             return redirect()->route('extensions.wizarr.shop-access.buy');
         }
 
-        return redirect()->route('products.show', ['category' => $chosen->category, 'product' => $chosen]);
+        return redirect()->route('products.checkout', ['category' => $chosen->category, 'product' => $chosen]);
     }
 
     /** POST /shop-access/buy/register: a new customer opens native registration to buy access. */
     public function buyRegister(Request $request)
     {
-        $email = $request->input('email');
-        if (is_string($email) && AdmissionRegistration::startPurchase($email)) {
+        if (AdmissionRegistration::startPurchase()) {
             session()->put('url.intended', route('extensions.wizarr.shop-access.buy', [], false));
 
             return redirect()->route('register');

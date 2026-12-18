@@ -60,6 +60,17 @@ class ShopGate
 
     public function handle(Request $request, Closure $next)
     {
+        if ($request->routeIs('verification.verify')) {
+            // Let Paymenter validate the signature and fulfill verification first.
+            $response = $next($request);
+            $user = Auth::user();
+            if ($response->isRedirect() && $user?->hasVerifiedEmail()
+                && \Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess::choice($user) !== null) {
+                return redirect()->route('extensions.wizarr.shop-access.buy');
+            }
+
+            return $response;
+        }
         if (self::guestLocked()) {
             if ($request->routeIs('register')) {
                 if (!AdmissionRegistration::allows()) {

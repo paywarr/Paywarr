@@ -249,7 +249,7 @@
                 <div class="pa-columns">
                     <section data-paid-access>
                         <h2>Premium Access</h2>
-                        <p>Customers who are not admitted buy one of the Paymenter products you choose here, with its own plans, prices and billing periods, through Paymenter's checkout. Paymenter provisions the service when the payment is confirmed; the shop opens then and stays open as long as the service. Cancelling or ending the service frees its place.</p>
+                        <p>Choose products and set place limits here. Edit plans, prices and billing periods in Paymenter. Customers need a verified email and confirmed payment for shop access.</p>
                         <form wire:submit="saveSales">
                             <label>Premium Access<select wire:model.live="sales.mode">
                                 @foreach($salesModes as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
@@ -267,7 +267,7 @@
                                     @endforelse
                                     <small>Services are your Paymenter servers, named as there (for example Plex, Emby, Jellyfin or Silo).</small>
                                 </fieldset>
-                                <fieldset data-premium-capacity><legend>Places</legend>
+                                <fieldset data-premium-capacity><legend>Capacity and purchase limits</legend>
                                     <label>Capacity<select wire:model.live="sales.capacity">
                                         @foreach(\Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments::CAPACITY as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                                     </select></label>
@@ -284,7 +284,7 @@
                                     <label class="pa-row"><input type="checkbox" wire:model="sales.multiple"> Customers may buy more than one service</label>
                                     <small>Empty means unlimited. Lowering a limit never removes anyone; it only stops new purchases.</small>
                                 </fieldset>
-                                <fieldset><legend>Payment</legend>
+                                <fieldset><legend>Payment and reservation times</legend>
                                     <label>Place held for an unpaid invoice (minutes)<input type="number" min="5" max="1440" wire:model="sales.hold_minutes"></label>
                                     <label>Wait for pending payments at most (hours)<input type="number" min="1" max="720" wire:model="sales.settle_hours"></label>
                                     <div class="pa-stack" role="group" aria-label="Accepted gateways"><strong>Accepted gateways</strong>
@@ -294,7 +294,7 @@
                                         <small>Customers can only choose these for the first invoice; account credit is never accepted. Money that still arrives another way goes to payment review. Renewals are ordinary invoices.</small>
                                     </div>
                                 </fieldset>
-                                <label>Terms the customer accepts when choosing<textarea rows="4" maxlength="4000" wire:model="sales.terms"></textarea></label>
+                                <fieldset><legend>Purchase terms</legend><label>Terms the customer accepts when choosing<textarea rows="4" maxlength="4000" wire:model="sales.terms"></textarea></label></fieldset>
                             @endif
                             @error('sales') <p role="alert">{{ $message }}</p> @enderror
                             <p>{{ $salesMode === 'off' ? 'Premium Access is off: no buy entry is shown.' : 'Changes apply to new purchases. Current places and open payments keep the terms the customer accepted; turning Premium Access off keeps them too.' }}</p>

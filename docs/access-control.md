@@ -230,7 +230,7 @@ touches invoices and support. Turning sales off keeps grants and open attempts.
 
 Premium Access V2 replaces the one-time fee with Paymenter's own catalogue. Staff
 offer ordinary Paymenter products. Customers who are not admitted buy one of
-them through the native product page, cart and checkout. Paid access stays
+them through native checkout and the cart. Paid access stays
 **off** by default. Applications, invitations and admitted customers are not
 affected.
 
@@ -257,10 +257,16 @@ V1 settings (a fee) read as off and keep their revision and gateways.
 
 1. The access page lists each service with its products, plans, prices and free
    places. The customer accepts the terms and chooses a product.
-2. The choice (product, service, terms hash) is kept in the session. For an
-   account it is also kept in a property, so it survives registration, email
-   verification and signing in from another browser.
-3. While the choice holds, only that product's page and the cart open for a
+2. The signed selection URL binds product, service and terms for 30 minutes.
+   Guests choose **Create account** or **Sign in**. Only Paymenter's registration
+   form asks for an email. Its 30-minute purchase grant requires the same
+   available selection on submit. Invitation registration still checks the
+   invited address and code.
+3. Paymenter's login event moves the guest choice to the account. After login
+   or successful email verification (including on another device), Paywarr
+   checks availability and terms again and opens native product checkout.
+   Paymenter skips configuration for a single plan without options.
+   While the choice holds, only that product's page and the cart open for a
    customer who is not admitted.
 4. In Paymenter's checkout transaction:
    - `Service::creating` claims the purchase, and refuses a changed choice or
@@ -295,8 +301,11 @@ terms and validity.
 
 - A line priced at zero (a free plan or a full coupon) cannot buy a place: the
   checkout is refused.
-- A payment in review still lets Paymenter provision the service; staff decide
-  in payment review.
+- Paymenter 1.5.9 can dispatch `CreateJob` from `RenewServiceService` for a
+  pending service when the invoice becomes paid. Paywarr settles after commit.
+  Review blocks shop admission but cannot recall that job. Check external
+  provisioning before resolving a review and suspend or cancel the service
+  separately if refunding. A refund decision alone does not undo provisioning.
 - A suspended service keeps its place until it is cancelled.
 
 **Admin.** One *Shop access* page with an always visible summary (mode, pending

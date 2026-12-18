@@ -189,7 +189,11 @@ async function fillRegistration(page, email) {
     await customer.locator('[data-admission-status=invited]').waitFor();
     await snap(customer,'invitation-mobile');
     await customer.locator('#entry-invitation').fill(process.env.TEST_CODE);
-    await button(customer,'Use invitation').click();
+    const redeem = customer.locator('form').filter({has:customer.locator('#entry-invitation')});
+    await redeem.getByRole('button', {name:'Use invitation', exact:true}).click().catch(async error => {
+      await snap(customer, 'invitation-click-failure');
+      throw error;
+    });
     await customer.waitForURL(url => url.pathname === '/');
     const cart = await customer.goto(base + '/cart');
     assert.equal(cart.status(),200);
@@ -248,6 +252,16 @@ async function fillRegistration(page, email) {
       if (width === 1440) await snap(guest,'catalog-desktop');
     }
     console.log('  ok    guests see each service with its Paymenter products, prices and free places');
+    const altered = guest.locator('[data-buy-product]').first();
+    await altered.evaluate(form => {
+      const url = new URL(form.action);
+      url.searchParams.set('server', '0');
+      form.action = url.href;
+    });
+    await altered.locator('input[name=accept]').check();
+    await altered.getByRole('button', {name:'Choose'}).click();
+    await guest.locator('[data-shop-buy] [role=alert]').waitFor();
+    assert.equal(await guest.locator('[data-buy-chosen]').count(), 0);
     await guest.goto(base + '/products/media-access/plex-access', {waitUntil:'networkidle'});
     assert.notEqual(new URL(guest.url()).pathname, '/products/media-access/plex-access', 'the product page stays closed without a choice');
 
@@ -258,6 +272,7 @@ async function fillRegistration(page, email) {
     await plexForm.locator('input[name=accept]').check();
     await plexForm.getByRole('button', {name:'Choose', exact:true}).click();
     await buyer.locator('[data-shop-buy]').getByRole('link', {name:'Sign in'}).click();
+    await buyer.waitForURL(url => url.pathname === '/login');
     await login(buyer, 'buyer@example.com');
     await nativeCheckout(buyer, 'plex-access');
     const invoicePath = new URL(buyer.url()).pathname;
