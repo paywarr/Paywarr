@@ -46,6 +46,7 @@
 </head>
 
 {{-- Paywarr: dark only, so no light/dark switching; "theme" stays defined for anything that reads it. --}}
+@php($privateGuest = app()->bound('wizarr.guestLocked') && app('wizarr.guestLocked'))
 <body class="wh-v2 {{ (isset($sidebar) && $sidebar) ? 'hub-has-sidebar' : '' }} dark w-full bg-background text-base min-h-screen flex flex-col antialiased {{ theme('motion', true) ? 'ag-motion' : '' }}"
     x-cloak
     x-data="{ theme: 'dark', isDark: true }"
@@ -53,13 +54,35 @@
     {{-- Paywarr: the soft light behind every page. --}}
     <div class="ag-backdrop" aria-hidden="true"><span></span><span></span><span></span></div>
     {!! hook('body') !!}
-    <x-navigation />
+    @if($privateGuest)
+        <nav class="hub-topnav w-full px-4 lg:px-8 bg-background-secondary border-b border-neutral h-16 flex items-center justify-between fixed top-0 z-20" data-private-navigation>
+            <a href="{{ route('extensions.wizarr.shop-access') }}" class="flex items-center h-10 gap-2">
+                <x-logo class="h-8" />
+                @if(theme('logo_display', 'logo-and-name') != 'logo-only')
+                    <span class="text-xl font-bold">{{ config('app.name') }}</span>
+                @endif
+            </a>
+            <div class="flex items-center gap-2">
+                <livewire:components.locale-switch />
+                @unless(request()->routeIs('login'))
+                    <a class="text-primary font-semibold" href="{{ route('login') }}">{{ __('navigation.login') }}</a>
+                @endunless
+            </div>
+        </nav>
+    @else
+        <x-navigation />
+    @endif
     <div class="w-full flex flex-grow">
-        @if (isset($sidebar) && $sidebar)
+        @if (!$privateGuest && isset($sidebar) && $sidebar)
         <x-navigation.sidebar title="$title" />
         @endif
         <div class="{{ (isset($sidebar) && $sidebar) ? 'md:ml-64 rtl:ml-0 rtl:md:mr-64' : '' }} flex flex-col flex-grow overflow-auto">
             <main class="mt-16 grow">
+                @isset($premiumStep)
+                    <div class="pw-native-progress">
+                        @include('wizarr::client.shop-progress', ['step' => $premiumStep])
+                    </div>
+                @endisset
                 {{ $slot }}
             </main>
             <x-notification />

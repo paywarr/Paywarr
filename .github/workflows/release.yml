@@ -21,6 +21,7 @@ jobs:
           tip="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
           source_version="$(grep -oP "version: '\\K[^']+" extensions/Servers/Paywarr/Paywarr.php)"
           version="$(bash tools/public-stable-policy.sh tag "$GITHUB_EVENT_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REF" "$GITHUB_SHA" "$tip" "$source_version")"
+          bash tools/release-docs.sh "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
   tests:
     needs: version
