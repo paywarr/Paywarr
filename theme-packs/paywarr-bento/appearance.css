@@ -1,0 +1,26 @@
+/* A compact board of independent customer tasks. */
+.wh-v2[data-paywarr-theme="paywarr-bento"] {
+    --pw-dash-card-radius: 20px;
+    --pw-dash-card-padding: clamp(16px, 2vw, 24px);
+    --pw-dash-grid-template: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+    --pw-dash-grid-gap: .75rem;
+    --pw-dash-shortcut-gap: .5rem;
+    --pw-dash-shortcut-radius: 16px;
+    --pw-dash-watch-background: var(--wh-accent-tint);
+}
+.bento-board { display: grid; gap: 12px; }
+.bento-board > * { min-width: 0; }
+.wh-v2 .bento-summary .hub-dashboard-grid { gap: 12px; margin-bottom: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
+.wh-v2 .bento-summary .hub-stat { justify-content: space-between; min-height: 7rem; border-radius: 18px; }
+.wh-v2 .bento-summary .hub-stat:first-child { background: var(--wh-accent-tint); }
+.wh-v2 .bento-details .hub-detail-grid { gap: 12px; }
+.wh-v2[data-paywarr-theme="paywarr-bento"] .hub-welcome { margin-bottom: 8px; }
+.wh-v2[data-paywarr-theme="paywarr-bento"] .hub-grid { gap: 12px; }
+.wh-v2[data-paywarr-theme="paywarr-bento"] .hub-home .hub-tile { border-radius: 20px; }
+@media (min-width: 960px) {
+    .wh-v2[data-paywarr-theme="paywarr-bento"] .hub-home .hub-intro { grid-column: span 7; grid-row: span 2; }
+    .wh-v2[data-paywarr-theme="paywarr-bento"] .hub-home .hub-account,
+    .wh-v2[data-paywarr-theme="paywarr-bento"] .hub-home .hub-guide { grid-column: span 5; }
+    .wh-v2[data-paywarr-theme="paywarr-bento"] .hub-home .hub-guide { display: block; }
+    .wh-v2[data-paywarr-theme="paywarr-bento"] .hub-home .hub-guide ol { margin-top: 12px; }
+}

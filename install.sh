@@ -46,6 +46,7 @@ fi
 # OWNER, with file FROM renamed to TO. The copy is made beside TARGET (hidden,
 # so Paymenter does not see it) and swapped in when it is complete: stopped
 # half-way, the old TARGET is still there, or put back.
+PACK_STAGE=""
 STAGED=""
 SWAPPED_OLD=""
 SWAPPED_TARGET=""
@@ -54,6 +55,7 @@ finish() {
     mv -T "$SWAPPED_OLD" "$SWAPPED_TARGET" && echo "Stopped: the previous $SWAPPED_TARGET is back." >&2
   fi
   [ -z "$STAGED" ] || rm -rf "$STAGED"
+  [ -z "$PACK_STAGE" ] || rm -rf "$PACK_STAGE"
 }
 trap finish EXIT
 trap 'exit 130' INT
@@ -101,6 +103,13 @@ if [ -d "$PAYMENTER/themes" ] && [ -d "$PAYMENTER/public" ]; then
   place "$SOURCE_ROOT/themes/paywarr" "$PAYMENTER/themes/paywarr" "$PAYMENTER/themes"
   place "$SOURCE_ROOT/public/paywarr" "$PAYMENTER/public/paywarr" "$PAYMENTER/themes"
   echo "Installed the Paywarr theme to $PAYMENTER/themes/paywarr."
+  PACK_STAGE="$(mktemp -d)"
+  sh "$SOURCE_ROOT/tools/build-theme-packs.sh" "$SOURCE_ROOT/theme-packs" "$SOURCE_ROOT/themes/paywarr" "$PACK_STAGE"
+  for pack in "$PACK_STAGE/themes/"*; do
+    name="$(basename "$pack")"
+    place "$PACK_STAGE/public/$name" "$PAYMENTER/public/$name" "$PAYMENTER/public"
+    place "$pack" "$PAYMENTER/themes/$name" "$PAYMENTER/themes"
+  done
 fi
 # Paywarr Admin Theme: the admin's look and scripts, the dashboard and the list tabs.
 if [ -d "$PAYMENTER/public" ]; then

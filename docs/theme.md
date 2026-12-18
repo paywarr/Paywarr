@@ -1,9 +1,36 @@
 # Paywarr Theme and Paywarr Admin Theme
 
-Two looks are built into the Docker image: **Paywarr Theme** for the shop and
-the client area, and **Paywarr Admin Theme** for Paymenter's admin. Nothing is
+The Docker image includes **Paywarr Theme** and four optional customer designs
+for the shop and client area, plus **Paywarr Admin Theme** for staff. Nothing is
 mounted or installed by hand, and both stay through restarts and image
 updates. `install.sh` installs them too, for an install without Docker.
+
+## Choose a customer design
+
+Open **Admin → Settings → Theme**, choose the directory name below and save.
+Reopen the Theme tab to configure that design's colors, logo display and home
+page options. Paymenter keeps those settings per theme. The choice applies to
+the entire storefront and member area.
+
+| Design | Directory in the selector | Dashboard layout |
+| --- | --- | --- |
+| Paywarr V2 | `paywarr` | Member activity followed by the account overview |
+| Premium Portal | `paywarr-premium-portal` | Membership activity with an account rail on wide screens |
+| Cinema | `paywarr-cinema` | Wide media shelves, larger artwork and a separate account section |
+| Bento | `paywarr-bento` | Compact summary tiles and a responsive board of member tasks |
+| Modern Commerce | `paywarr-modern-commerce` | Billing and services first, followed by member activity |
+
+Each design starts with the site's Paywarr color defaults and uses the same
+native screens for checkout, account access and support. Calendar content and
+media cards continue to come from enabled extensions. Select the previous
+theme in the same dropdown to switch back.
+
+Docker and `install.sh` assemble bundled packs from `theme-packs/`. Each pack
+owns its dashboard arrangement, stylesheet and Paymenter metadata. The
+packaging step includes the common Paywarr views and writes a real manifest
+for its content-hashed stylesheet. All packs use the installed `paywarr`
+base assets and settings schema. Keep that base alongside a pack when moving
+it to another installation.
 
 ## Paywarr Theme (the shop)
 

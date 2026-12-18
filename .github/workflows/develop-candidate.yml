@@ -14,6 +14,9 @@ on:
       - 'docker/smoke-test.sh'
       - 'docker/smoke-test.cjs'
       - 'extensions/Servers/Paywarr/**'
+      - 'theme-packs/**'
+      - 'themes/paywarr/**'
+      - 'tools/build-theme-packs.sh'
   workflow_dispatch:
 
 permissions:
@@ -62,6 +65,8 @@ jobs:
         with:
           node-version: '22'
       - name: Fresh install and authentication checks
+        env:
+          PAYWARR_THEME_SHOTS: ${{ runner.temp }}/theme-previews
         run: |
           set -euo pipefail
           npm install --no-save --no-package-lock playwright@1.49.1
@@ -69,6 +74,13 @@ jobs:
           bash docker/smoke-test.sh paywarr:develop-candidate
           bash docker/auth-test.sh paywarr:develop-candidate sqlite
           bash docker/auth-test.sh paywarr:develop-candidate mariadb
+      - name: Customer theme screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: native-theme-previews
+          path: ${{ runner.temp }}/theme-previews
+          if-no-files-found: ignore
       - name: Upgrade and rollback from released v2.28.0 (SQLite and MariaDB)
         env:
           BASELINE: ghcr.io/lolles1911/paywarr:v2.28.0

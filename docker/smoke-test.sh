@@ -103,6 +103,18 @@ artisan tinker --execute='\App\Models\Setting::whereNull("settingable_type")->wh
 
 # The customer's pages with Paywarr Theme V2 (no violet or pink left), its files loading.
 BASE="http://127.0.0.1:$PORT" PAYWARR_THEMED=1 node "$(dirname "$0")/smoke-test.cjs"
+
+for pack in paywarr-premium-portal paywarr-cinema paywarr-bento paywarr-modern-commerce; do
+  artisan app:settings:change theme "$pack"
+  artisan paywarr:theme-check
+  selected="$(artisan tinker --execute='
+    $current = config("settings.theme");
+    $options = \App\Classes\Settings::settings()["theme"][0]["options"];
+    if (in_array($current, $options, true)) echo $current;
+  ')"
+  test "$selected" = "$pack"
+  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" node "$(dirname "$0")/smoke-test.cjs"
+done
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 
 # Paywarr Seasons is ready to install under Extensions.

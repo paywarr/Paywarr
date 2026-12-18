@@ -40,6 +40,51 @@ const { chromium } = require('playwright');
     }
     return [...found].slice(0, 10);
   });
+  if (process.env.PAYWARR_PACK) {
+    const assert = require('node:assert/strict');
+    const fs = require('node:fs/promises');
+    const path = require('node:path');
+    const pack = process.env.PAYWARR_PACK;
+    const screenshotDir = process.env.PAYWARR_THEME_SHOTS;
+    const checkPage = async (url) => {
+      const response = await page.goto(base + url, { waitUntil: 'domcontentloaded' });
+      assert.equal(response?.status(), 200, pack + ' ' + url);
+      assert.equal(new URL(page.url()).pathname, url, pack + ' unexpected redirect');
+      assert.equal(await page.locator('body').getAttribute('data-paywarr-theme'), pack);
+      const css = page.locator('link[rel="stylesheet"][href*="/' + pack + '/assets/appearance-"]');
+      assert.equal(await css.count(), 1, pack + ' appearance stylesheet');
+      await page.waitForFunction(theme => Array.from(document.styleSheets).some(sheet =>
+        sheet.href?.includes('/' + theme + '/assets/appearance-') && sheet.cssRules.length > 0), pack);
+    };
+    try {
+      await checkPage('/');
+      await signIn(page, 'customer@example.com');
+      for (const width of [1440, 320]) {
+        await page.setViewportSize({ width, height: width === 320 ? 800 : 1000 });
+        await checkPage('/dashboard');
+        assert.equal(await page.locator('.pw-dash').count(), 1, pack + ' dashboard hook');
+        const expectedRadius = {
+          'paywarr-premium-portal': '12px', 'paywarr-cinema': '8px',
+          'paywarr-bento': '20px', 'paywarr-modern-commerce': '6px',
+        };
+        assert.equal(await page.locator('.pw-dash-card').first().evaluate(el => getComputedStyle(el).borderTopLeftRadius),
+          expectedRadius[pack], pack + ' active theme overrides the shared card');
+        assert.equal(await page.locator('.hub-dashboard-grid').count(), 1, pack + ' account summary');
+        assert.ok(await page.locator('.hub-dashboard-grid a[href$="/invoices"]').isVisible(), pack + ' invoice link');
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), pack + ' overflows at ' + width);
+        if (screenshotDir) {
+          await fs.mkdir(screenshotDir, { recursive: true });
+          await page.screenshot({ path: path.join(screenshotDir, pack + '-' + width + '.png') });
+        }
+      }
+      for (const url of ['/services', '/invoices', '/account']) await checkPage(url);
+      assert.deepEqual(errors, [], pack + ' browser errors');
+      console.log(pack + ' storefront, sign-in, member dashboard, billing, account and mobile checks passed');
+    } finally {
+      await browser.close();
+    }
+    return;
+  }
   if (themed) {
     // The Paywarr theme is chosen: the customer's pages with Paywarr Theme V2.
     await signIn(page, 'customer@example.com');
