@@ -4,6 +4,8 @@
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
 const { inspect, upstream } = require('./theme-test.cjs');
+// Paymenter's own bell has no name while nothing is unread, as for this staff member.
+const bell = /^no name: <button class="flex flex-row items-center px-2 py-1 [^>]*open = !open/;
 
 const { BASE: base, PAYWARR_PACK: pack } = process.env;
 const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
@@ -40,12 +42,22 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
   };
   const button = (page, name) => page.getByRole('button', { name, exact: true });
   const said = (page, text) => page.locator('.fi-no-notification', { hasText: text }).first().waitFor();
-  const choose = (page, label, value) => page.getByLabel(label, { exact: true }).selectOption(value);
+  // One choice at a time, as a person makes them: the next one waits for the answer.
+  const choose = (page, label, value) => Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/paymenter/update'), { timeout: 10000 }).catch(() => {}),
+    page.getByLabel(label, { exact: true }).selectOption(value),
+  ]);
   // Waits until the preview has loaded a page on which the check holds.
   const preview = (page, check, wanted) => page.waitForFunction(([source, value]) => {
     const inside = document.querySelector('iframe[title="Preview"]')?.contentWindow;
     return inside?.document.readyState === 'complete' && inside.document.body.inert && new Function('w', 'value', `return (${source})(w, value)`)(inside, value);
-  }, [check.toString(), wanted], { timeout: 20000 });
+  }, [check.toString(), wanted], { timeout: 20000 }).catch(async (e) => {
+    const state = await page.evaluate(() => {
+      const frame = document.querySelector('iframe[title="Preview"]');
+      return { src: frame?.src, width: frame?.style.width, at: frame?.contentWindow.location.href, ready: frame?.contentDocument.readyState, text: frame?.contentDocument.body?.innerText.slice(0, 200) };
+    });
+    throw new Error(`The preview never showed ${JSON.stringify(wanted)}: ${JSON.stringify(state)}`, { cause: e });
+  });
   const corners = (w, value) => w.getComputedStyle(w.document.body).getPropertyValue('--wh-radius').trim() === value;
   const confirm = (page, name) => page.locator('.fi-modal-window').getByRole('button', { name, exact: true }).click();
   try {
@@ -79,7 +91,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
           await preview(admin, (w, [at, wide, theme]) => w.location.pathname === at && w.innerWidth === wide && w.document.body.dataset.paywarrTheme === theme, [path, Number(width), design]);
           const frame = await (await admin.locator('iframe[title="Preview"]').elementHandle()).contentFrame();
           await frame.waitForLoadState('networkidle');
-          for (const what of (await frame.evaluate(inspect)).filter((found) => !upstream.test(found))) errors.push(`${design} ${path} ${width}px in the preview: ${what}`);
+          for (const what of (await frame.evaluate(inspect)).filter((found) => !upstream.test(found) && !bell.test(found))) errors.push(`${design} ${path} ${width}px in the preview: ${what}`);
         }
       }
     }
