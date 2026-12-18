@@ -12,6 +12,9 @@
 }
 .bento-board { display: grid; gap: 12px; }
 .bento-board > * { min-width: 0; }
+@media (min-width: 640px) {
+    .wh-v2 .bento-board .bento-summary .hub-dashboard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .wh-v2 .bento-summary .hub-dashboard-grid { gap: 12px; margin-bottom: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
 .wh-v2 .bento-summary .hub-stat { justify-content: space-between; min-height: 7rem; border-radius: 18px; }
 .wh-v2 .bento-summary .hub-stat:first-child { background: var(--wh-accent-tint); }

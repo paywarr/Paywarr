@@ -161,7 +161,7 @@ body.wh-v2 { background:hsl(var(--color-background)); }
 .wh-v2 .hub-support-thread {padding:clamp(16px,3vw,28px)}
 .wh-v2 .hub-support-thread h1 {margin-bottom:24px}
 .wh-v2 .hub-support-thread [wire\:poll\.10s] {padding:12px;background:hsl(var(--color-background));border-radius:12px}
-.wh-v2 .hub-ticket-create {background:hsl(var(--color-background-secondary));border:1px solid hsl(var(--color-neutral));border-radius:var(--wh-radius,16px);padding:24px;margin-top:24px}
+.wh-v2 .hub-ticket-create {background:hsl(var(--color-background-secondary));border:1px solid hsl(var(--color-neutral));border-radius:var(--wh-radius,16px);padding:24px;width:calc(100% - 32px);margin:24px auto 0}
 .wh-v2 .hub-account-fields {margin-top:20px}
 .wh-v2 .hub-topnav {background:hsl(var(--color-background-secondary));border-bottom:1px solid hsl(var(--color-neutral))}
 .wh-v2 .hub-sidebar {background:hsl(var(--color-background));overflow-y:auto;height:calc(100dvh - 64px);margin-top:64px}
