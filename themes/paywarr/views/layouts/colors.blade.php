@@ -1,6 +1,6 @@
 {{--
-    Paywarr colours. Dark only, so the same values apply with or without
-    the "dark" class. Same variables as the default theme, plus
+    Paywarr colours. A design has one scheme, light or dark, so the same values apply
+    with or without the "dark" class. Same variables as the default theme, plus
     --color-on-primary and --color-tertiary (a third tone).
 --}}
 @php
@@ -8,7 +8,7 @@
 @endphp
 <style>
     :root, .dark {
-        color-scheme: dark;
+        color-scheme: {{ $light ? 'light' : 'dark' }};
         --color-primary: {{ $hsl('night-primary', '213 85% 65%') }};
         --color-secondary: {{ $hsl('night-secondary', '200 65% 60%') }};
         --color-tertiary: {{ $hsl('night-tertiary', '205 50% 50%') }};
@@ -20,11 +20,19 @@
         --color-background: {{ $hsl('night-background', '220 15% 8%') }};
         --color-background-secondary: {{ $hsl('night-background-secondary', '215 15% 12%') }};
 
+        @if($light)
+        --color-success: 152 80% 24%;
+        --color-error: 355 75% 40%;
+        --color-warning: 30 90% 29%;
+        --color-inactive: 215 12% 38%;
+        --color-info: 208 90% 34%;
+        @else
         --color-success: 152 65% 52%;
         --color-error: 355 85% 66%;
         --color-warning: 38 92% 60%;
-        --color-inactive: 215 10% 60%;
+        --color-inactive: 215 10% 68%;
         --color-info: 200 100% 64%;
+        @endif
 
         /* V2's customer dashboard presentation; the extension supplies neutral defaults. */
         --pw-dash-card-radius: 22px;

@@ -1,6 +1,7 @@
-{{-- Paywarr: copy of the default theme's layout; only the marked lines differ. --}}
+{{-- Paywarr: copy of the default theme's layout; only the marked lines differ. Everything in <body> that a design arranges is in layouts/shell. --}}
+@php($light = (require base_path('themes/paywarr/data/scheme.php'))())
 <!DOCTYPE html>
-<html class="dark" lang="{{ str_replace('_', '-', app()->getLocale()) }}" @if(in_array(app()->getLocale(), config('app.rtl_locales'))) dir="rtl" @endif>
+<html class="{{ $light ? '' : 'dark' }}" lang="{{ str_replace('_', '-', app()->getLocale()) }}" @if(in_array(app()->getLocale(), config('app.rtl_locales'))) dir="rtl" @endif>
 
 <head>
     <meta charset="utf-8">
@@ -47,54 +48,16 @@
     {!! hook('head') !!}
 </head>
 
-{{-- Paywarr: dark only, so no light/dark switching; "theme" stays defined for anything that reads it. --}}
+{{-- Paywarr: light or dark follows the design's background color, so there is no switch; "theme" stays defined for anything that reads it. --}}
 @php($privateGuest = app()->bound('wizarr.guestLocked') && app('wizarr.guestLocked'))
-<body data-paywarr-theme="{{ config('settings.theme') }}" class="wh-v2 {{ (isset($sidebar) && $sidebar) ? 'hub-has-sidebar' : '' }} dark w-full bg-background text-base min-h-screen flex flex-col antialiased {{ theme('motion', true) ? 'ag-motion' : '' }}"
+<body data-paywarr-theme="{{ config('settings.theme') }}" class="wh-v2 {{ (isset($sidebar) && $sidebar) ? 'hub-has-sidebar' : '' }} {{ $light ? '' : 'dark' }} w-full bg-background text-base min-h-screen flex flex-col antialiased {{ theme('motion', true) ? 'ag-motion' : '' }}"
     x-cloak
-    x-data="{ theme: 'dark', isDark: true }"
+    x-data="{ theme: '{{ $light ? 'light' : 'dark' }}', isDark: {{ $light ? 'false' : 'true' }} }"
 >
     {{-- Paywarr: the soft light behind every page. --}}
     <div class="ag-backdrop" aria-hidden="true"><span></span><span></span><span></span></div>
     {!! hook('body') !!}
-    @if($privateGuest)
-        <nav class="hub-topnav w-full px-4 lg:px-8 bg-background-secondary border-b border-neutral h-16 flex items-center justify-between fixed top-0 z-20" data-private-navigation>
-            <a href="{{ route('extensions.wizarr.shop-access') }}" class="flex items-center h-10 gap-2">
-                <x-logo class="h-8" />
-                @if(theme('logo_display', 'logo-and-name') != 'logo-only')
-                    <span class="text-xl font-bold">{{ config('app.name') }}</span>
-                @endif
-            </a>
-            <div class="flex items-center gap-2">
-                <livewire:components.locale-switch />
-                @unless(request()->routeIs('login'))
-                    <a class="text-primary font-semibold" href="{{ route('login') }}">{{ __('navigation.login') }}</a>
-                @endunless
-            </div>
-        </nav>
-    @else
-        <x-navigation />
-    @endif
-    <div class="w-full flex flex-grow">
-        @if (!$privateGuest && isset($sidebar) && $sidebar)
-        <x-navigation.sidebar title="$title" />
-        @endif
-        <div class="{{ (isset($sidebar) && $sidebar) ? 'md:ml-64 rtl:ml-0 rtl:md:mr-64' : '' }} flex flex-col flex-grow overflow-auto">
-            <main class="mt-16 grow">
-                @isset($premiumStep)
-                    <div class="pw-native-progress">
-                        @include('wizarr::client.shop-progress', ['step' => $premiumStep])
-                    </div>
-                @endisset
-                {{ $slot }}
-            </main>
-            <x-notification />
-            <x-confirmation />
-            <div class="flex">
-                <x-navigation.footer />
-            </div>
-        </div>
-        <x-impersonating />
-    </div>
+    @include('layouts.shell')
     @livewireScriptConfig
     {!! hook('footer') !!}
 </body>

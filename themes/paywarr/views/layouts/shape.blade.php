@@ -15,7 +15,7 @@
         @if($spacing) --pw-dash-card-padding: {{ $spacing[0] }}; --pw-dash-card-gap: {{ $spacing[1] }}; --pw-dash-grid-gap: {{ $spacing[1] }}; @endif
     }
     @if($headline)
-    body.wh-v2[data-paywarr-theme] .hub-welcome h1, body.wh-v2[data-paywarr-theme] .hub-intro h1 { font-family: {!! $headline !!}; }
+    body.wh-v2[data-paywarr-theme] [data-pw-headline] { font-family: {!! $headline !!}; }
     @endif
 </style>
 @endif

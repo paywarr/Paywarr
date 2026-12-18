@@ -1,0 +1,52 @@
+<?php
+
+// One product as a design shows it: its cheapest plan's price, what it includes, and where to buy it.
+// In a view: $card = (require base_path('themes/paywarr/data/product.php'))($product, $category)
+return function ($product, $category): array {
+    app('translator')->addNamespace('paywarr-theme', base_path('themes/paywarr/lang'));
+    $h = 'paywarr-theme::home.';
+    // From Paywarr: what each subscription includes; without it, prices and descriptions only.
+    $info = (app()->bound('wizarr.storefront') ? (array) app('wizarr.storefront') : [])[$product->id] ?? [];
+    $currency = session('currency', config('settings.default_currency'));
+    $plan = null;
+    $lowest = null;
+    foreach ($product->availablePlans() as $candidate) {
+        $amount = $candidate->type === 'free' ? 0.0 : (float) ($candidate->prices->where('currency_code', $currency)->first()->price ?? INF);
+        if ($lowest === null || $amount < $lowest) {
+            [$plan, $lowest] = [$candidate, $amount];
+        }
+    }
+    $unit = (string) ($plan->billing_unit ?? '');
+    $period = match (true) {
+        !$plan || $plan->type === 'free' => '',
+        $plan->type === 'one-time' => __($h . 'one_time'),
+        (int) $plan->billing_period <= 1 => __($h . 'per')[$unit] ?? '',
+        default => __($h . 'every', ['count' => (int) $plan->billing_period, 'unit' => __($h . 'units')[$unit] ?? $unit]),
+    };
+    $features = array_map('ucfirst', $info['types'] ?? []);
+    if (($info['streams'] ?? 0) > 0) {
+        $features[] = trans_choice($h . 'streams', $info['streams']);
+    }
+    if (!empty($info['requests'])) {
+        $features[] = __($h . 'requests');
+    }
+    if (($info['extra_users'] ?? 0) > 0) {
+        $features[] = trans_choice($h . 'extra_users', $info['extra_users']);
+    }
+    $image = $product->image ?: ($category->image ?? null);
+
+    return [
+        'name' => $product->name,
+        'description' => (string) $product->description,
+        'image' => $image ? Storage::url($image) : null,
+        'price' => $plan ? (string) $plan->price()->formatted->price : null,
+        'period' => $period,
+        'features' => $features,
+        'popular' => !empty($info['popular']),
+        'trial' => (int) ($info['trial_days'] ?? 0),
+        'available' => $product->stock !== 0 && $plan !== null,
+        'stock' => $product->stock,
+        'url' => route('products.show', ['category' => $category, 'product' => $product->slug]),
+        'buy' => route('products.checkout', ['category' => $category, 'product' => $product->slug]),
+    ];
+};

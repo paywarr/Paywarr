@@ -1,0 +1,75 @@
+# The contract for customer designs
+
+A customer design in `theme-packs/` is a native Paymenter theme with its own
+version of every customer page. This page describes what a design brings, what
+it shares with the others, and what happens when something is missing.
+
+## Audit of the customer pages
+
+Read from Paymenter v1.5.9's routes, its default theme and Paywarr's extensions.
+
+| Area | Pages | Who renders it | In a design |
+| --- | --- | --- | --- |
+| Landing | `/` | `home`, hooks `pages.home.top` and `pages.home` | Own view |
+| Catalog | `/products/{category}`, `/products/{category}/{product}` | `products/index`, `products/show` | Own views |
+| Order | `…/checkout`, `/cart` | `products/checkout`, `cart` | Own views around shared forms |
+| Sign-in | `/login`, `/register` | `auth/login`, `auth/register` | Own views around shared forms |
+| Sign-in, less used | `/2fa`, `/password/*`, `/email/verify` | Paymenter's default theme | Its page in the design's frame |
+| Member | `/dashboard`, `/services`, `/services/{id}` | `dashboard/*`, `services/*`, hooks `pages.dashboard.paywarr`, `pages.dashboard`, `paywarr.dashboard.cards` | Own views |
+| Upgrade | `/services/{id}/upgrade` | Paymenter's default theme | Its page in the design's frame |
+| Billing | `/invoices`, `/invoices/{id}` | `invoices/*` | Own views around shared payment parts |
+| Support | `/tickets`, `/tickets/create`, `/tickets/{id}` | `tickets/*` | Own views around shared forms |
+| Account | `/account` | `client/account/index` | Own view around the shared form |
+| Account, more | `/account/security`, `credits`, `payment-methods`, `notifications` | Paymenter's default theme | Its page in the design's frame |
+| Closed shop | `/shop-access` and Premium Access | Paywarr (`wizarr::client.*`) | The design's private navigation, shell and styles |
+| Extensions | Stats, Christmas calendar, requests, help, What's new, MoneroPay, BTCPay | The extension, in the design's layout | The design's shell, colors and `--pw-dash-*` variables |
+| Errors | 404, 500 | Paymenter's default theme | The design's shell and styles |
+
+Before this contract the four designs had their own stylesheet and dashboard
+arrangement; every other page was the Paywarr theme's.
+
+## What a design brings
+
+```
+theme-packs/paywarr-<name>/
+  theme.php         name, its own default colors, and "contract" => 1
+  appearance.css    its whole look
+  fonts/            optional; next to the stylesheet, so url(name.woff2)
+  views/            its pages, with the same paths as in a Paymenter theme
+```
+
+`theme-packs/contract.php` lists the views a design with `contract` 1 must have
+and the parts each must contain. `tests/cases/theme-contract.php` checks it.
+
+A view **arranges**. It may not act, ask the database or decide: no
+`wire:click`, no queries, no scripts. Those are in:
+
+- **Parts** (`themes/paywarr/views/parts/`): forms, buttons and payment, with
+  their Livewire calls. `@include('parts.checkout.submit')`.
+- **Data** (`themes/paywarr/data/`): a product's price and features, the front
+  page's texts, the menu's sections, the rows of a list.
+- **Hooks**: the places other extensions fill. A design keeps all of them.
+
+So a fix in payment or access is made once and reaches every design.
+
+## Fallback
+
+A view is looked up in the design, then `theme-packs/common/views`, then
+`themes/paywarr/views`, then Paymenter's `themes/default`. The first three are
+laid over each other when the image is built or `install.sh` runs; the last is
+Paymenter's own. A design that leaves a page out, or a new page in a later
+Paymenter, still shows a working page. A design without `contract` in its
+`theme.php` is allowed; it is then not checked for completeness.
+
+`themes/paywarr` must be installed next to a design.
+
+## Light and dark
+
+A design has one scheme. The lightness of its "Background - Color" field
+decides which, so changing the colors under Settings → Theme or in Theme Studio
+changes the form controls, status colors and Paymenter's own pages with it.
+
+## Versions
+
+`version` in `theme-packs/contract.php` goes up when a design that followed the
+earlier version would no longer pass. Adding an optional part does not.
