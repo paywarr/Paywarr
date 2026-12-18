@@ -7,6 +7,14 @@ without it.
 
 - It edits any design in `themes/`, from the fields in that design's
   `theme.php`. Fields for files and passwords stay in Settings → Theme.
+- **The preview** shows the page with the values in the form, at a phone's, a
+  tablet's or a computer's width. You see your own account there, and nothing
+  in it can be clicked. Only you see it.
+- **Shape** has the corners, the space in the membership cards and the headline's
+  type. Each starts as the design's own.
+- **Colors** that are hard to read are named, and are not published. The design
+  lists the pairs to check in its `theme.php`, under `contrast`.
+- **Use the defaults** fills in the design's defaults; publish to use them.
 - **Save draft** keeps the values for staff; customers see no change. If
   someone else saved the same draft meanwhile, yours is refused, not mixed.
 - **Publish** writes the values to Paymenter's own settings, the ones Settings →
@@ -42,12 +50,11 @@ Read from Paymenter v1.5.9's source and the bundled designs
 
 ## What is missing
 
-- A preview before saving: a saved value is live at once.
+- A preview before saving: a saved value is live at once (Theme Studio has one).
 - Drafts (Theme Studio has them), going back to an earlier version, and export
   or import.
-- A contrast check on chosen colors.
-- Fields for shape (corners, spacing, type). The designs have variables for
-  part of this, but no settings.
+- A contrast check on chosen colors (Theme Studio has one, with the ratio from
+  Paymenter's own color library).
 - A design per customer. The choice applies to the whole site.
 
 ## How Theme Studio uses it
@@ -58,7 +65,10 @@ Read from Paymenter v1.5.9's source and the bundled designs
    `Setting` model. There is no second store.
 3. **The draft is in the extension's own settings** (`draft_<directory>`), which
    Paymenter never loads with the shop's settings.
-4. **No design is named in the code.** Nothing in Paywarr's server extension or
+4. **The preview is one request.** Middleware puts the form's values, kept in the
+   staff member's session, in `config()` for an address with `?theme-studio`,
+   after the permission check. Nothing is written to the shared cache.
+5. **No design is named in the code.** Nothing in Paywarr's server extension or
    in Paymenter is changed for it.
 
 It stores no Blade, PHP or free CSS, and writes no files under `themes/`: that

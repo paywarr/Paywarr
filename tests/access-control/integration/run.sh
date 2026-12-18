@@ -49,6 +49,7 @@ fi
 docker run -d --name "$NAME" --network "$NAME" "${ports[@]}" -e APP_URL="$base" "${db[@]}" \
   -v "$WORK/Wizarr:/app/extensions/Servers/Wizarr:ro" \
   -v "$ROOT/themes/paywarr/views/layouts/app.blade.php:/app/themes/paywarr/views/layouts/app.blade.php:ro" \
+  -v "$ROOT/themes/paywarr/views/layouts/shape.blade.php:/app/themes/paywarr/views/layouts/shape.blade.php:ro" \
   -v "$ROOT/themes/paywarr/views/auth/login.blade.php:/app/themes/paywarr/views/auth/login.blade.php:ro" \
   -v "$ROOT/tests/access-control/integration:/it:ro" "$IMAGE" >/dev/null
 for _ in $(seq 1 90); do

@@ -61,6 +61,35 @@ return [
             'description' => 'The slowly moving light behind the pages. Always off for visitors who ask their device for less motion.',
         ],
 
+        // --- Shape ("design": the design's own; layouts/shape.blade.php) -----
+        [
+            'name' => 'shape_corners',
+            'label' => 'Corners of cards and panels',
+            'type' => 'select',
+            'group' => 'Shape',
+            'options' => ['design' => 'The design\'s own', 'square' => 'Square', 'small' => 'Slightly rounded', 'medium' => 'Rounded', 'large' => 'Very rounded'],
+            'default' => 'design',
+            'validation' => 'in:design,square,small,medium,large',
+        ],
+        [
+            'name' => 'shape_spacing',
+            'label' => 'Space in and between the dashboard\'s membership cards',
+            'type' => 'select',
+            'group' => 'Shape',
+            'options' => ['design' => 'The design\'s own', 'compact' => 'Compact', 'roomy' => 'Roomy'],
+            'default' => 'design',
+            'validation' => 'in:design,compact,roomy',
+        ],
+        [
+            'name' => 'shape_headline',
+            'label' => 'Headline on the front page and dashboard',
+            'type' => 'select',
+            'group' => 'Shape',
+            'options' => ['design' => 'The design\'s own', 'sans' => 'Plain and bold', 'display' => 'Space Grotesk', 'serif' => 'Serif'],
+            'default' => 'design',
+            'validation' => 'in:design,sans,display,serif',
+        ],
+
         // --- Same options as the default theme -----------------------------
         [
             'name' => 'direct_checkout',
@@ -110,5 +139,17 @@ return [
         ['name' => 'night-inverted', 'label' => 'Inverted - Text Color', 'type' => 'color', 'default' => 'hsl(220, 15%, 8%)'],
         ['name' => 'night-background', 'label' => 'Background - Color', 'type' => 'color', 'default' => 'hsl(220, 15%, 8%)'],
         ['name' => 'night-background-secondary', 'label' => 'Background - Cards and panels', 'type' => 'color', 'default' => 'hsl(215, 15%, 12%)'],
+    ],
+
+    // Text that must stay readable: [text color, background color, lowest contrast].
+    // Paywarr Theme Studio checks it; Paymenter ignores it.
+    'contrast' => [
+        ['night-base', 'night-background', 4.5],
+        ['night-base', 'night-background-secondary', 4.5],
+        ['night-muted', 'night-background', 4.5],
+        ['night-muted', 'night-background-secondary', 4.5],
+        ['night-primary', 'night-background', 4.5],
+        ['night-primary', 'night-background-secondary', 4.5],
+        ['night-on-primary', 'night-primary', 4.5],
     ],
 ];

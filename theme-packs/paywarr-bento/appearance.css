@@ -16,7 +16,7 @@
     .wh-v2 .bento-board .bento-summary .hub-dashboard-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .wh-v2 .bento-summary .hub-dashboard-grid { gap: 12px; margin-bottom: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); }
-.wh-v2 .bento-summary .hub-stat { justify-content: space-between; min-height: 7rem; border-radius: 18px; }
+.wh-v2 .bento-summary .hub-stat { justify-content: space-between; min-height: 7rem; border-radius: calc(var(--wh-radius) - 2px); }
 .wh-v2 .bento-summary .hub-stat:first-child { background: var(--wh-accent-tint); }
 .wh-v2 .bento-details .hub-detail-grid { gap: 12px; }
 .wh-v2[data-paywarr-theme="paywarr-bento"] .hub-welcome { margin-bottom: 8px; }

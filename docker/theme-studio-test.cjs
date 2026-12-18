@@ -1,7 +1,11 @@
-// Theme Studio in the started image: who may open it, every design opens, a draft stays
-// out of the shop until it is published, and an outdated page cannot overwrite a newer draft.
+// Theme Studio in the started image: who may open it, every design opens with a preview that
+// only its staff member sees, a draft stays out of the shop until it is published, colors that
+// are hard to read are refused, and an outdated page cannot overwrite a newer draft.
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright');
+const { inspect, upstream } = require('./theme-test.cjs');
+// Paymenter's own bell has no name while nothing is unread, as for this staff member.
+const bell = /^no name: <button class="flex flex-row items-center px-2 py-1 [^>]*open = !open/;
 
 const { BASE: base, PAYWARR_PACK: pack } = process.env;
 const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
@@ -38,6 +42,23 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
   };
   const button = (page, name) => page.getByRole('button', { name, exact: true });
   const said = (page, text) => page.locator('.fi-no-notification', { hasText: text }).first().waitFor();
+  // One choice at a time, as a person makes them: the next one waits for the answer.
+  const choose = (page, label, value) => Promise.all([
+    page.waitForResponse((r) => r.url().endsWith('/paymenter/update'), { timeout: 10000 }).catch(() => {}),
+    page.getByLabel(label, { exact: true }).selectOption(value),
+  ]);
+  // Waits until the preview has loaded a page on which the check holds.
+  const preview = (page, check, wanted) => page.waitForFunction(([source, value]) => {
+    const inside = document.querySelector('iframe[title="Preview"]')?.contentWindow;
+    return inside?.document.readyState === 'complete' && inside.document.body.inert && new Function('w', 'value', `return (${source})(w, value)`)(inside, value);
+  }, [check.toString(), wanted], { timeout: 20000 }).catch(async (e) => {
+    const state = await page.evaluate(() => {
+      const frame = document.querySelector('iframe[title="Preview"]');
+      return { src: frame?.src, width: frame?.style.width, at: frame?.contentWindow.location.href, ready: frame?.contentDocument.readyState, text: frame?.contentDocument.body?.innerText.slice(0, 200) };
+    });
+    throw new Error(`The preview never showed ${JSON.stringify(wanted)}: ${JSON.stringify(state)}`, { cause: e });
+  });
+  const corners = (w, value) => w.getComputedStyle(w.document.body).getPropertyValue('--wh-radius').trim() === value;
   const confirm = (page, name) => page.locator('.fi-modal-window').getByRole('button', { name, exact: true }).click();
   try {
     const [guest, customer, admin] = [await open(), await open('customer@example.com'), await open('smoke@example.com')];
@@ -55,6 +76,33 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
       const response = await admin.goto(studio(design), { waitUntil: 'networkidle' });
       assert.equal(response.status(), 200, design);
       await button(admin, 'Publish').waitFor();
+      if (!design.startsWith('paywarr')) continue;
+      // Every Paywarr design with the shape fields changed: the preview follows, and stays readable and inside the frame.
+      await choose(admin, 'Corners of cards and panels', 'square');
+      await preview(admin, corners, '0px');
+      await choose(admin, 'Space in and between the dashboard\'s membership cards', 'roomy');
+      await preview(admin, (w, value) => w.getComputedStyle(w.document.body).getPropertyValue('--pw-dash-card-padding').trim() === value, '28px 30px');
+      await choose(admin, 'Headline on the front page and dashboard', 'serif');
+      await preview(admin, (w, value) => w.getComputedStyle(w.document.querySelector('h1')).fontFamily.startsWith(value), 'Georgia');
+      for (const [view, path] of [['home', '/'], ['dashboard', '/dashboard']]) {
+        await choose(admin, 'Preview', view);
+        for (const width of ['390', '820', '1280']) {
+          await choose(admin, 'Width', width);
+          await preview(admin, (w, [at, wide, theme]) => w.location.pathname === at && w.innerWidth === wide && w.document.body.dataset.paywarrTheme === theme, [path, Number(width), design]);
+          const frame = await (await admin.locator('iframe[title="Preview"]').elementHandle()).contentFrame();
+          await frame.waitForLoadState('networkidle');
+          for (const what of (await frame.evaluate(inspect)).filter((found) => !upstream.test(found) && !bell.test(found))) errors.push(`${design} ${path} ${width}px in the preview: ${what}`);
+        }
+      }
+    }
+    // The preview belongs to the staff member, and to addresses that ask for it.
+    assert.equal((await shop(admin)).design, pack, 'staff see the shop\'s own design outside the preview');
+    await admin.goto(base + '/?theme-studio=1', { waitUntil: 'networkidle' });
+    assert.equal(await admin.locator('body').getAttribute('data-paywarr-theme'), designs.filter((d) => d.startsWith('paywarr')).pop());
+    for (const page of [guest, customer]) {
+      await page.goto(base + '/?theme-studio=1', { waitUntil: 'networkidle' });
+      assert.equal(await page.locator('body').getAttribute('data-paywarr-theme'), pack, 'no preview without the permission');
+      assert.equal(await page.evaluate(() => document.body.inert), false);
     }
     const unknown = await admin.goto(studio('../../etc'), { waitUntil: 'networkidle' });
     assert.equal(unknown.status(), 200, 'an unknown design opens the shop\'s own');
@@ -88,6 +136,32 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await said(admin, 'Published');
     await published(guest, { design: pack, headline: 'Draft <b>headline</b>' }, 'published, as plain text');
 
+    // Colors that cannot be read are named and not published; the defaults bring them back.
+    const text = admin.getByLabel('Base - Text Color');
+    const readable = await text.inputValue();
+    await text.fill('hsl(220, 15%, 20%)');
+    await text.press('Tab');
+    await admin.getByRole('alert').filter({ hasText: 'Hard to read' }).waitFor();
+    await button(admin, 'Publish').click();
+    await confirm(admin, 'Confirm');
+    await said(admin, 'Not published: hard to read');
+    await text.fill('red;} body{display:none');
+    await button(admin, 'Publish').click();
+    await confirm(admin, 'Confirm');
+    await said(admin, 'must be a valid color');
+    assert.deepEqual(await shop(guest), { design: pack, headline: 'Draft <b>headline</b>' }, 'nothing was published');
+    await button(admin, 'Use the defaults').click();
+    await said(admin, 'defaults');
+    assert.equal(await text.inputValue(), readable);
+    assert.equal(await headline(admin).inputValue(), '');
+    await choose(admin, 'Corners of cards and panels', 'large');
+    await preview(admin, corners, '22px');
+    await button(admin, 'Publish').click();
+    await confirm(admin, 'Confirm');
+    await said(admin, 'Published');
+    await published(guest, before, 'the default headline is back');
+    assert.equal(await guest.evaluate(() => getComputedStyle(document.body).getPropertyValue('--wh-radius').trim()), '22px', 'the corners are published');
+
     // Another design: its own values, and it becomes the shop's when asked to.
     await admin.goto(studio('paywarr'), { waitUntil: 'networkidle' });
     await headline(admin).fill('Other design');
@@ -107,5 +181,5 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
   } finally {
     await browser.close();
   }
-  console.log('Theme Studio: access, drafts and publishing passed');
+  console.log('Theme Studio: access, preview, drafts, contrast and publishing passed');
 })();

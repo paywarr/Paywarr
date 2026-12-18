@@ -83,7 +83,8 @@ const inspect = () => {
   return [...new Set(found)];
 };
 
-(async () => {
+module.exports = { inspect, upstream };
+if (require.main === module) (async () => {
   const radius = (await fs.readFile(path.join(__dirname, '../theme-packs', pack, 'appearance.css'), 'utf8')).match(/--pw-dash-card-radius: ([^;]+);/)[1];
   const problems = new Map();
   const problem = (what, where) => problems.set(what, [...(problems.get(what) || []), where]);
