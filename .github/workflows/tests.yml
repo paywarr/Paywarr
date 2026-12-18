@@ -29,6 +29,9 @@ jobs:
       - name: Scenarios (extension against the Wizarr, Discord and Seerr stub)
         run: bash tests/run.sh
 
+      - name: Service Engine operation policy
+        run: php tests/service-engine/run.php
+
       - name: Access Control admission and invitation workflow
         run: |
           php tests/access-control/run.php
