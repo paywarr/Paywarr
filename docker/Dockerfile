@@ -48,9 +48,10 @@ RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr
  && sh /tmp/paymenter-gateway-options.sh /app \
  && php /tmp/paymenter-monero-form.php /app \
  && rm /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh /tmp/paymenter-gateway-options.sh /tmp/paymenter-monero-form.php
-# Paywarr Stats, Paywarr Seasons (install it under Extensions) and the Paywarr theme (choose it under Settings → Theme).
+# Paywarr Stats, Paywarr Seasons, Theme Studio (install them under Extensions) and the Paywarr theme (choose it under Settings → Theme).
 COPY --chown=nginx:nginx extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
 COPY --chown=nginx:nginx extensions/Others/PaywarrSeasons /app/extensions/Others/PaywarrSeasons
+COPY --chown=nginx:nginx extensions/Others/PaywarrThemeStudio /app/extensions/Others/PaywarrThemeStudio
 COPY --chown=nginx:nginx extensions/Gateways/PaywarrCrypto /app/extensions/Gateways/PaywarrCrypto
 COPY --chown=nginx:nginx extensions/Gateways/PaywarrBTCPay /app/extensions/Gateways/PaywarrBTCPay
 COPY --chown=nginx:nginx extensions/Gateways/PaywarrMoneroPay /app/extensions/Gateways/PaywarrMoneroPay

@@ -1,7 +1,25 @@
-# Theme Studio: what Paymenter 1.5.9 already offers
+# Theme Studio
 
-Groundwork for a later plugin. Nothing here is built yet. Read from Paymenter
-v1.5.9's source and the bundled designs ([Paywarr Theme](theme.md)).
+Change a design's fields in a draft, and publish it when it is ready. Theme
+Studio is an extension of its own: install it under **Extensions → Install
+Extension**, then open **System → Theme Studio**. Paywarr and the designs work
+without it.
+
+- It edits any design in `themes/`, from the fields in that design's
+  `theme.php`. Fields for files and passwords stay in Settings → Theme.
+- **Save draft** keeps the values for staff; customers see no change. If
+  someone else saved the same draft meanwhile, yours is refused, not mixed.
+- **Publish** writes the values to Paymenter's own settings, the ones Settings →
+  Theme shows. For a design the shop does not use, you choose whether it also
+  becomes the shop's design.
+- **Discard draft** goes back to the published values.
+- It needs the permission to change settings (`admin.settings.update`).
+- Uninstalling it removes the drafts. What is published stays.
+
+# Audit of Paymenter 1.5.9's theme system
+
+Read from Paymenter v1.5.9's source and the bundled designs
+([Paywarr Theme](theme.md)).
 
 ## What can be reused
 
@@ -25,46 +43,47 @@ v1.5.9's source and the bundled designs ([Paywarr Theme](theme.md)).
 ## What is missing
 
 - A preview before saving: a saved value is live at once.
-- Drafts, going back to an earlier version, and export or import.
+- Drafts (Theme Studio has them), going back to an earlier version, and export
+  or import.
 - A contrast check on chosen colors.
 - Fields for shape (corners, spacing, type). The designs have variables for
   part of this, but no settings.
 - A design per customer. The choice applies to the whole site.
 
-## Recommended architecture
+## How Theme Studio uses it
 
-A separate extension, `extensions/Others/PaywarrThemeStudio`, off until it is
-enabled. Paywarr works without it, and it knows no design by name.
+1. **Fields stay in `theme.php`**, so they also work in Paymenter's Settings
+   page. The form is built from the same list with `FilamentInput`.
+2. **Published values stay in Paymenter's settings**, saved through the
+   `Setting` model. There is no second store.
+3. **The draft is in the extension's own settings** (`draft_<directory>`), which
+   Paymenter never loads with the shop's settings.
+4. **No design is named in the code.** Nothing in Paywarr's server extension or
+   in Paymenter is changed for it.
 
-1. **Fields stay in `theme.php`.** The designs get a few shape fields there
-   (corners, spacing, heading type), and their stylesheets read them as
-   variables. They then work in Paymenter's own Settings page too. Studio
-   builds its form from the same list with `FilamentInput`.
-2. **Published values stay in Paymenter's settings**
-   (`theme_<directory>_<field>`), saved through the `Setting` model. No second
-   store: turning Studio off leaves the design as published.
-3. **Studio keeps only what Paymenter lacks:** the draft, the last published
-   versions, and export or import as JSON. An import accepts only fields the
-   design lists, checked with their own rules.
-4. **Preview per staff session.** Middleware puts the draft in `config()` for
-   that request only, after the permission check. To preview another design it
-   must change both `config('settings.theme')` (settings and assets) and the
-   themer's active theme (views). Nothing is written to the shared cache.
-5. **Publish** writes the changed settings in one transaction, after a
-   contrast check like the one in `docker/theme-test.cjs`.
+It stores no Blade, PHP or free CSS, and writes no files under `themes/`: that
+would let a settings permission run code, and an image update would remove the
+files.
 
-Do not store Blade, PHP or free CSS in the database, or write files under
-`themes/`: that would let a settings permission run code, and an image update
-would remove the files.
+## Things to know when building on it
 
-An override through the `head` hook needs the selector the designs use,
-`.wh-v2[data-paywarr-theme="<directory>"]`. Values on `:root` lose to it.
+- `config('settings')` is a collection. `config(['settings.x' => …])` replaces
+  all of it with an array holding one value. Copy it, change the copy and set
+  it whole, as Paymenter's `Saved` event does.
+- Paymenter's Settings page shows only the active design's fields. Values of
+  the other designs are kept under their own names.
+- Laravel's view finder remembers where it found a view. After
+  `Theme::set()` in a running request, call `flush()` on it.
+- The admin panel has its own middleware list. `registerMiddleware` adds to
+  `web`: the customer pages and Livewire's updates, also those of admin pages.
+- Anonymous Blade components (`<x-navigation>`, `<x-logo>`) are views, so a
+  design replaces one by having a file with the same path.
+- A design's assets are in `public/<directory>` with a Vite manifest. The image
+  puts its own copies of `themes/` and `extensions/` back on every start.
 
-## Order of work
+## Later
 
-1. Shape fields in `theme.php` and the stylesheets, with the existing design
-   test on every page and width.
-2. The extension with draft, preview and publish for the active design.
-3. Versions, export and import.
-4. A design per customer, only if it is still wanted. It needs a choice stored
-   on the customer, the same middleware and a list of designs the shop allows.
+- Earlier versions, export and import. Until then Paymenter's audit log has the
+  old values.
+- A design per customer. It needs a choice stored on the customer and a list of
+  designs the shop allows.

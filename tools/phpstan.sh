@@ -9,6 +9,7 @@ cd /app
 rm -rf extensions/Servers/Wizarr
 cp -r /src/extensions/Servers/Paywarr extensions/Servers/Wizarr
 mv extensions/Servers/Wizarr/Paywarr.php extensions/Servers/Wizarr/Wizarr.php
+cp -r /src/extensions/Others/PaywarrThemeStudio extensions/Others/
 export COMPOSER_ALLOW_SUPERUSER=1
 composer require --update-no-dev --no-interaction --no-progress --no-scripts --with-all-dependencies 'larastan/larastan:^3.0' >/dev/null 2>&1 \
   || composer require --update-no-dev --no-interaction --no-progress --no-scripts --with-all-dependencies 'larastan/larastan:^3.0'
