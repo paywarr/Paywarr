@@ -70,11 +70,13 @@ trait HomeScreen
         return response()->json($this->appManifest(), 200, ['Content-Type' => 'application/manifest+json', 'Cache-Control' => 'public, max-age=3600']);
     }
 
-    /** GET /paywarr-sw.js: lets phones install the app; the network does the rest. */
+    /**
+     * GET /paywarr-sw.js: lets phones install the app. It must not handle page
+     * loads: with a fetch listener Chromium sometimes froze on the next page.
+     */
     public function serviceWorkerFile()
     {
-        $js = "self.addEventListener('install',function(){self.skipWaiting();});self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim());});"
-            . "self.addEventListener('fetch',function(e){if(e.request.mode==='navigate'){e.respondWith(fetch(e.request).catch(function(){return new Response('<meta name=viewport content=\"width=device-width\"><body style=\"background:" . self::APP_BACKGROUND . ";color:#fff;font-family:sans-serif;padding:2rem\"><h1>Offline</h1><p>No connection right now.</p>',{headers:{'Content-Type':'text/html'}});}));}});";
+        $js = "self.addEventListener('install',function(){self.skipWaiting();});self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim());});";
 
         return response($js, 200, ['Content-Type' => 'text/javascript', 'Service-Worker-Allowed' => '/', 'Cache-Control' => 'no-cache']);
     }
