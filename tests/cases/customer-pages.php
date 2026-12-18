@@ -203,7 +203,7 @@ test('routes: every rate limit counts on its own (Laravel shares one count per u
 });
 test('admin: nothing is folded away; sections and lists are always open', function () {
     $folded = [];
-    foreach (['extensions/Servers/Paywarr', 'extensions/Others/PaywarrSeasons', 'admin-theme/overrides'] as $dir) {
+    foreach (['extensions/Servers/Paywarr', 'extensions/Others/PaywarrSeasons', 'extensions/Others/PaywarrThemeStudio', 'admin-theme/overrides'] as $dir) {
         $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__) . '/../' . $dir, FilesystemIterator::SKIP_DOTS));
         foreach ($it as $file) {
             if ($file->getExtension() === 'php' && preg_match('/->(collapsed|collapsible|persistCollapsed)\(/', (string) file_get_contents($file->getPathname()))) {

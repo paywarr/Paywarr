@@ -142,6 +142,7 @@ Configure this under **Paywarr → Access → Shop access → Premium Access**. 
 | [Requests, reports and statistics](docs/requests.md) | Seerr, Silo or Sonarr/Radarr, request packages, "Report a problem", Paywarr Stats |
 | [Paywarr Stats](docs/stats.md) | My stats for customers, the Stats overview and the admin pages on viewing |
 | [Paywarr Seasons](docs/seasons.md) | Seasonal effects and the [Christmas calendar](docs/christmas-calendar.md) |
+| [Theme Studio](docs/theme-studio.md) | Change a design in a draft and publish it; audit of Paymenter's theme system |
 | [Paywarr Theme and Paywarr Admin Theme](docs/theme.md) | Selecting the theme, its settings, the admin's Control Center |
 | [Media servers](docs/media-servers.md) | Direct connections for Plex, Jellyfin, Emby and Silo |
 | [Sign-in and session security](docs/sign-in-security.md) | The 2.11.1 fix: cause, upgrade, going back |

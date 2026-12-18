@@ -138,6 +138,10 @@ for source in "$(dirname "$0")"/../theme-packs/*/; do
   shop_access public
 done
 [ "$themes_failed" = 0 ] || { echo "A customer design has problems (above)."; exit 1; }
+
+# Theme Studio, on the last design: who may use it, drafts, publishing.
+artisan tinker --execute='\App\Models\Extension::create(["extension" => "PaywarrThemeStudio", "type" => "other", "name" => "PaywarrThemeStudio", "enabled" => true]);' >/dev/null
+BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" node "$(dirname "$0")/theme-studio-test.cjs"
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 
 if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached" | sed -n '1,5p' | grep .; then

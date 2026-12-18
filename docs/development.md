@@ -193,6 +193,7 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `extensions/Others/PaywarrStats/lang/da.json` | Danish |
 | `tools/stats-check.php` | Paywarr Stats' account check on the server's command line |
 | `extensions/Others/PaywarrSeasons/` | Paywarr Seasons: settings and footer hook (`PaywarrSeasons.php`), the effects (`seasons.js`), the Christmas calendar's rules (`Calendar.php`), its pages and gifts (`ChristmasCalendar.php`) and admin page (`Admin/Pages/`) |
+| `extensions/Others/PaywarrThemeStudio/` | Theme Studio: the designs' fields, draft and publishing (`Designs.php`) and the admin page (`Admin/Pages/`); see [Theme Studio](theme-studio.md) |
 | `themes/paywarr/`, `public/paywarr/` | Paywarr Theme (`css/app.css`, and `css/v2.css` for the V2 pages) and its prebuilt files; see [Paywarr Theme](theme.md) |
 | `public/paywarr-admin/`, `admin-theme/`, `tools/paywarr-admin-theme.sh` | Paywarr Admin Theme: its files and vendored libraries, the Paymenter files it replaces (with the v1.5.9 checksums they must match), and the script that installs them; see [Paywarr Admin Theme](theme.md#paywarr-admin-theme) |
 | `extensions/Servers/Paywarr/Admin/AdminTheme.php` | The admin theme's tags in the admin's `<head>`, versioned by content |

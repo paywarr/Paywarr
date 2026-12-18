@@ -32,8 +32,8 @@ for its content-hashed stylesheet. All packs use the installed `paywarr`
 base assets and settings schema. Keep that base alongside a pack when moving
 it to another installation.
 
-[Theme Studio](theme-studio.md) describes what a later plugin for editing
-designs can reuse.
+[Theme Studio](theme-studio.md) is an optional extension for changing a
+design's fields in a draft.
 
 ## Paywarr Theme (the shop)
 

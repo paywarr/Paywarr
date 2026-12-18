@@ -17,6 +17,8 @@ on:
       - 'docker/smoke-test.cjs'
       - 'docker/theme-test.cjs'
       - 'docker/theme-fixtures.php'
+      - 'docker/theme-studio-test.cjs'
+      - 'extensions/Others/PaywarrThemeStudio/**'
       - 'extensions/Servers/Paywarr/**'
       - 'theme-packs/**'
       - 'themes/paywarr/**'

@@ -91,13 +91,15 @@ place "$SOURCE_ROOT/extensions/Gateways/PaywarrBTCPay" "$EXTENSIONS/Gateways/Pay
 place "$SOURCE_ROOT/extensions/Gateways/PaywarrMoneroPay" "$EXTENSIONS/Gateways/PaywarrMoneroPay" "$EXTENSIONS/Gateways/Stripe"
 echo "Installed MoneroPay Stagenet gateway and retired reconciliation extensions (live crypto checkout disabled)."
 
-# Paywarr Stats and Paywarr Seasons (Admin → Extensions → Install Extension) and
+# Paywarr Stats, Paywarr Seasons and Theme Studio (Admin → Extensions → Install Extension) and
 # the Paywarr theme (Admin → Settings → Theme), where this Paymenter has the folders for them.
 if [ -d "$EXTENSIONS/Others" ]; then
   place "$SOURCE_ROOT/extensions/Others/PaywarrStats" "$EXTENSIONS/Others/PaywarrStats" "$EXTENSIONS/Gateways/Stripe"
   echo "Installed Paywarr Stats to $EXTENSIONS/Others/PaywarrStats."
   place "$SOURCE_ROOT/extensions/Others/PaywarrSeasons" "$EXTENSIONS/Others/PaywarrSeasons" "$EXTENSIONS/Gateways/Stripe"
   echo "Installed Paywarr Seasons to $EXTENSIONS/Others/PaywarrSeasons."
+  place "$SOURCE_ROOT/extensions/Others/PaywarrThemeStudio" "$EXTENSIONS/Others/PaywarrThemeStudio" "$EXTENSIONS/Gateways/Stripe"
+  echo "Installed Paywarr Theme Studio to $EXTENSIONS/Others/PaywarrThemeStudio."
 fi
 if [ -d "$PAYMENTER/themes" ] && [ -d "$PAYMENTER/public" ]; then
   place "$SOURCE_ROOT/themes/paywarr" "$PAYMENTER/themes/paywarr" "$PAYMENTER/themes"
