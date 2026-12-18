@@ -16,6 +16,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
+use Paymenter\Extensions\Servers\Wizarr\ActionCenter\RetryObservation;
 use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 
@@ -45,16 +46,21 @@ class PaywarrChecks extends Page implements HasTable
     public function content(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Subscription retry monitor')->schema([
+            Section::make('Action Center — subscription retries')->schema([
                 Text::make(function (): string {
-                    $summary = Wizarr::retryPendingSummary();
-                    if ($summary === null) {
-                        return 'No completed retry run recorded yet. Current status is unknown.';
+                    $summary = RetryObservation::summarize(Wizarr::retryPendingSummary(), time());
+                    $message = match ($summary['state']) {
+                        'attention' => 'Failed access operations require attention.',
+                        'stale' => 'Last observation is stale; current status is unknown.',
+                        'observed_clear' => 'No failures recorded in the last completed run.',
+                        default => 'No valid completed retry observation. Current status is unknown.',
+                    };
+                    if ($summary['finished_at'] === null) {
+                        return $message;
                     }
-                    $age = max(0, time() - (int) $summary['finished_at']);
-                    return 'Last completed: ' . date('Y-m-d H:i:s', (int) $summary['finished_at'])
-                        . ' · Retried: ' . (int) $summary['retried'] . ' · Failed: ' . (int) $summary['failed']
-                        . ($age > 7200 ? ' · Last observation is stale' : '')
+
+                    return $message . ' · Last completed: ' . date('Y-m-d H:i:s', $summary['finished_at'])
+                        . ' · Retried: ' . $summary['retried'] . ' · Failed: ' . $summary['failed']
                         . '. Only suspension and termination retries are covered.';
                 }),
             ]),
