@@ -69,6 +69,7 @@ async function fillRegistration(page, email) {
 (async () => {
   const browser = await chromium.launch();
   const errors = [];
+  const pending = new Map();
   const pageFor = async (width, height) => {
     const page = await browser.newPage({viewport:{width,height}});
     page.setDefaultTimeout(12000);
@@ -80,6 +81,10 @@ async function fillRegistration(page, email) {
     });
     page.on('response', r => { if (r.status() >= 500) errors.push(r.status() + ' ' + new URL(r.url()).pathname); });
     page.on('dialog', d => d.accept());
+    // Only this shop: waiting for networkidle must not depend on gravatar.com.
+    await page.route(url => url.origin !== new URL(base).origin, route => route.abort());
+    page.on('request', request => pending.set(request, Date.now()));
+    for (const end of ['requestfinished', 'requestfailed']) page.on(end, request => pending.delete(request));
     return page;
   };
   const admin = await pageFor(1440,1080);
@@ -439,6 +444,10 @@ async function fillRegistration(page, email) {
       console.error(name, new URL(page.url()).pathname, (await page.locator('body').innerText({timeout:1500}).catch(()=>'')).slice(-700));
     }
     console.error(errors);
+    for (const [request, since] of pending) {
+      const url = new URL(request.url());
+      console.error('unfinished after', Date.now() - since, 'ms:', request.method(), url.origin + url.pathname);
+    }
     throw e;
   } finally {
     await browser.close();
