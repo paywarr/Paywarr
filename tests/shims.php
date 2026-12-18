@@ -166,6 +166,8 @@ namespace App\Models {
             self::$deleting[] = $callback;
         }
 
+        public static function deleted($callback): void {}
+
         public ?int $role_id = null;
 
         /** Paymenter: set when the customer confirmed their mail address. */
