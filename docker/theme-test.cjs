@@ -1,7 +1,6 @@
 // One customer design (PAYWARR_PACK) on the shop's, member's and extensions' pages at desktop, tablet
 // and phone width: loads, its own stylesheet, no overflow, readable text, named and reachable controls.
 // Reports every problem at once. PAYWARR_LOCKED=1: what a guest sees of a closed shop.
-const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -88,6 +87,7 @@ const inspect = () => {
   const radius = (await fs.readFile(path.join(__dirname, '../theme-packs', pack, 'appearance.css'), 'utf8')).match(/--pw-dash-card-radius: ([^;]+);/)[1];
   const problems = new Map();
   const problem = (what, where) => problems.set(what, [...(problems.get(what) || []), where]);
+  const same = (got, wanted, what, width) => { if (got !== wanted) problem(`${what}: ${got}, not ${wanted}`, `${width}px`); };
   const browser = await chromium.launch();
   const open = async () => {
     const context = await browser.newContext({ reducedMotion: 'reduce' });
@@ -141,18 +141,18 @@ const inspect = () => {
           const menu = member.locator('[data-paywarr-menu]');
           await member.locator('[x-ref="menuToggle"]').click();
           for (const url of ['/', '/stats', '/services', '/invoices', '/tickets']) {
-            assert.equal(await menu.locator(`a[href="${base}${url}"], a[href="${base}${url === '/' ? '' : url}"]`).filter({ visible: true }).count(), 1, `${url} once in the menu at ${width}px`);
+            same(await menu.locator(`a[href="${base}${url}"]:visible, a[href="${base}${url === '/' ? '' : url}"]:visible`).count(), 1, `${url} once in the menu`, width);
           }
           for (const what of await look(member)) problem(what, `the open menu ${width}px`);
           await member.keyboard.press('Escape');
         }
-        assert.equal(await member.locator('.pw-dash').count(), 1, 'the dashboard hook');
-        assert.equal(await member.locator('.pw-dash-card').first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius), radius, 'the design shapes the shared card');
-        assert.equal(await member.locator('.hub-dashboard-grid').count(), 1, 'the account summary');
-        assert.equal(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once on the dashboard');
+        same(await member.locator('.pw-dash').count(), 1, 'the dashboard hook', width);
+        same(await member.locator('.pw-dash-card').first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius), radius, 'the design shapes the shared card', width);
+        same(await member.locator('.hub-dashboard-grid').count(), 1, 'the account summary', width);
+        same(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once on the dashboard', width);
         await member.goto(base + '/', { waitUntil: 'networkidle' });
-        assert.equal(await member.locator('article.pw-price').count(), 3, 'the product cards');
-        assert.equal(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once in the shop');
+        same(await member.locator('article.pw-price').count(), 3, 'the product cards', width);
+        same(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once in the shop', width);
       }
       // On the phone: the whole order, to Paymenter's unpaid invoice.
       await member.goto(base + '/cart', { waitUntil: 'networkidle' });
