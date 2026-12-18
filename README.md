@@ -38,7 +38,7 @@ Paywarr continues the existing version series with **2.29.0** following 2.28.0. 
 | Dev | `ghcr.io/paywarr/paywarr:dev` | AMD64, development/testing only; automatically built after green CI; versioned dev builds |
 | Beta | `ghcr.io/paywarr/paywarr:beta` | Optional future prereleases |
 
-Use a separate container, database, appdata and test accounts for Dev/Beta. Never share stable data with a test channel. The current development baseline is Paymenter 1.5.9; passing smoke checks on a newer upstream version does not constitute release approval. See [release readiness and known limitations](docs/release-readiness.md).
+Use a separate container, database, appdata and test accounts for Dev/Beta. Never share stable data with a test channel. The current development baseline is Paymenter 1.6.1, a tested candidate; it is not approved for a stable release yet. See [release readiness and known limitations](docs/release-readiness.md).
 
 ## Install
 

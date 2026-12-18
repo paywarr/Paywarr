@@ -4,6 +4,7 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- The Docker image is based on Paymenter 1.6.1 (was 1.5.9). Back up the database, the key and the uploads before updating: going back to the earlier image needs that backup.
 - Paywarr Theme Studio (off until it is installed under Extensions): change the fields of any design under Settings → Theme in a draft with a live preview, and publish it when it is ready. Colors that are hard to read are refused. The Paywarr designs have new fields for corners, spacing, headline type, and the dashboard's layout and the order and choice of its parts, also under Settings → Theme.
 - Four optional shop designs under Settings → Theme: Premium Portal, Cinema, Bento and Modern Commerce. Each is a normal Paymenter theme with its own settings; the current theme stays selected.
 - Paywarr Theme: on a tablet the top bar's links are in the menu instead of running off the screen, and "Create ticket" fits on a phone. Error texts, badges, the current page in the side menu and the calendar's rare and epic gifts are easier to read, and the ticket editor's buttons have names.
