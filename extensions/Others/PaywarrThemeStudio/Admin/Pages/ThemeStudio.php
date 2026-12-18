@@ -28,6 +28,9 @@ use Paymenter\Extensions\Others\PaywarrThemeStudio\Preview;
  * System → Theme Studio: a design's own fields as a draft, beside the page it
  * changes, and publishing it.
  * The same permission as changing Paymenter's Settings.
+ *
+ * @property-read Schema $form
+ * @property-read Schema $toolbar
  */
 class ThemeStudio extends Page implements HasForms
 {
