@@ -1,7 +1,5 @@
-<div class="cinema-membership">
-    {!! hook('pages.dashboard.paywarr') !!}
-</div>
-<div class="cinema-account">
+<div class="cn-dashboard">
     @include('dashboard.account-summary')
+    {!! hook('pages.dashboard.paywarr') !!}
     @include('dashboard.account-details')
 </div>
