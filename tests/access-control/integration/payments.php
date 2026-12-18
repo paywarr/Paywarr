@@ -148,6 +148,7 @@ try {
     $shopper = $person('shopper');
     pay_ok(refused(fn () => $checkout($shopper, $plex)), 'a premium product cannot be checked out without choosing it on the access page');
     $choose($shopper, $plex);
+    pay_ok(refused(fn () => $checkout($shopper, $jelly)), 'another offered product cannot replace the accepted product');
     $save(['terms' => "Changed terms $tag"]);
     $sales['terms'] = "Changed terms $tag";
     pay_ok(refused(fn () => $checkout($shopper, $plex)), 'changed terms refuse a choice made before');

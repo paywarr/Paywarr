@@ -81,7 +81,7 @@ async function fillRegistration(page, email) {
   const customer = await pageFor(390,844);
   const stale = await pageFor(390,844);
   const registrant = await pageFor(390,844);
-  const buyer = await pageFor(390,844);
+  const buyer = await pageFor(1440,960);
   try {
     await stale.goto(base + '/register', {waitUntil:'networkidle'});
     await stale.locator('#register').waitFor();
@@ -213,8 +213,7 @@ async function fillRegistration(page, email) {
     // Premium Access V2: browser-setup offers a Plex and a Jellyfin product with one shared place.
     // The way in: choose a product on the access page, then Paymenter's own product page, cart and checkout.
     const nativeCheckout = async (page, slug) => {
-      await page.waitForURL(url => url.pathname === `/products/media-access/${slug}`);
-      await button(page, 'Add to cart').click();
+
       // Paymenter skips its configure step when the product has nothing to choose and adds it to the cart.
       await page.waitForURL(url => url.pathname === '/cart' || url.pathname === `/products/media-access/${slug}/checkout`);
       if (new URL(page.url()).pathname !== '/cart') {
@@ -243,16 +242,23 @@ async function fillRegistration(page, email) {
     assert.ok(await guest.locator('[data-shop-buy]').evaluate(e => e.scrollWidth <= e.clientWidth + 1));
     await themeTokenChanges(guest.locator('.pw-entry-panel'), '--color-background-secondary', '218 20% 27%', 'hsl(var(--color-background-secondary))');
     await snap(guest,'buy-guest-mobile');
+    for (const width of [320, 768, 1440, 390]) {
+      await guest.setViewportSize({width,height:900});
+      assert.ok(await guest.locator('[data-shop-buy]').evaluate(e => e.scrollWidth <= e.clientWidth + 1));
+      if (width === 1440) await snap(guest,'catalog-desktop');
+    }
     console.log('  ok    guests see each service with its Paymenter products, prices and free places');
     await guest.goto(base + '/products/media-access/plex-access', {waitUntil:'networkidle'});
     assert.notEqual(new URL(guest.url()).pathname, '/products/media-access/plex-access', 'the product page stays closed without a choice');
-    await login(buyer, 'buyer@example.com');
+
     await buyer.goto(base + '/products/media-access/plex-access', {waitUntil:'networkidle'});
     assert.notEqual(new URL(buyer.url()).pathname, '/products/media-access/plex-access', 'an offered product is not a way around the access page');
     await buyer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     const plexForm = buyer.locator('[data-buy-product]').filter({hasText:'Plex access'});
     await plexForm.locator('input[name=accept]').check();
     await plexForm.getByRole('button', {name:'Choose', exact:true}).click();
+    await buyer.locator('[data-shop-buy]').getByRole('link', {name:'Sign in'}).click();
+    await login(buyer, 'buyer@example.com');
     await nativeCheckout(buyer, 'plex-access');
     const invoicePath = new URL(buyer.url()).pathname;
     await buyer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
@@ -293,13 +299,13 @@ async function fillRegistration(page, email) {
     await jellyForm.getByRole('button', {name:'Choose', exact:true}).click();
     await fresh.waitForURL(url => url.pathname === '/shop-access/buy');
     await fresh.locator('[data-buy-chosen]').filter({hasText:'Jellyfin access'}).waitFor();
-    await fresh.locator('#buy-register-email').fill('fresh-buyer@example.com');
+    assert.equal(await fresh.locator('[data-shop-buy] input[type=email]').count(), 0);
+    await snap(fresh, 'summary');
     await button(fresh, 'Create account').click();
     await fresh.waitForURL(url => url.pathname === '/register');
     await fillRegistration(fresh, 'fresh-buyer@example.com');
     await fresh.locator('#register').getByRole('button', {name:'Sign up', exact:true}).click();
     await fresh.waitForURL(url => url.pathname !== '/register');
-    await fresh.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     await fresh.getByText('Verify your email address before you buy access.').waitFor();
     await fresh.locator('[data-buy-chosen]').filter({hasText:'Jellyfin access'}).waitFor();
     const mailOut = execFileSync('docker', ['exec', '-e', 'MAIL_TO=fresh-buyer@example.com', '-w', '/app', process.env.IT_CONTAINER, 'sh', '-ec',
@@ -317,8 +323,6 @@ async function fillRegistration(page, email) {
     await phone.goto(mailed, {waitUntil:'networkidle'});
     assert.notEqual(await phone.locator('[data-verify-link]').count(), 1, 'the link verifies after signing in');
     // The choice made before registering survived registration and verification in another browser.
-    await phone.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
-    await phone.locator('[data-buy-chosen]').filter({hasText:'Jellyfin access'}).locator('[data-buy-continue]').click();
     await nativeCheckout(phone, 'jellyfin-access');
     await phone.goto(mailed.replace(/signature=./, 'signature=0'), {waitUntil:'networkidle'});
     await phone.locator('[data-verify-link=invalid]').waitFor();

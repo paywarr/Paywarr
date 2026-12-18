@@ -253,7 +253,7 @@ try {
     seat_ok($seats->available('premium') === 0, 'with the premium pool full no place is free');
     seat_ok(refused(fn () => $attempt($third)) && Invoice::where('user_id', $third->id)->doesntExist(), 'a new attempt is refused and rolled back when the pool is full');
     seat_ok((int) Payments::openAttempt($second)?->invoice_id === $invoice2->id, 'the open attempt stays resumable');
-    seat_ok(AdmissionRegistration::startPurchase("seat-new-$tag@example.com") === false, 'purchase registration stays closed while Premium Access is off');
+    seat_ok(AdmissionRegistration::startPurchase() === false, 'purchase registration stays closed while Premium Access is off');
     // Abandoned: the hold lapses with no payment; the invoice is cancelled and the seat freed.
     DB::table('paywarr_admission_seats')->where('invoice_id', $invoice2->id)->update(['reserved_until' => time() - 1]);
     (new Payments)->reconcile();
