@@ -21,6 +21,11 @@ jobs:
           php-version: '8.3'
           coverage: none
 
+      - name: Release documentation checks
+        run: |
+          bash tests/release-docs-test.sh
+          bash tools/release-docs.sh
+
       - name: Scenarios (extension against the Wizarr, Discord and Seerr stub)
         run: bash tests/run.sh
 
