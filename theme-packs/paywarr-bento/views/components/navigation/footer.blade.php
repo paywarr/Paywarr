@@ -1,0 +1,1 @@
+<footer class="bn-foot"><small>{{ __('© :year :app_name. | All rights reserved.', ['year' => date('Y'), 'app_name' => config('app.name')]) }}</small><a href="https://paymenter.org" target="_blank" rel="noopener"><small>{{ __('Powered by') }} Paymenter</small></a></footer>
