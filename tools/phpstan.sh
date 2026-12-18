@@ -11,8 +11,11 @@ cp -r /src/extensions/Servers/Paywarr extensions/Servers/Wizarr
 mv extensions/Servers/Wizarr/Paywarr.php extensions/Servers/Wizarr/Wizarr.php
 cp -r /src/extensions/Others/PaywarrThemeStudio extensions/Others/
 export COMPOSER_ALLOW_SUPERUSER=1
-composer require --update-no-dev --no-interaction --no-progress --no-scripts --with-all-dependencies 'larastan/larastan:^3.0' >/dev/null 2>&1 \
-  || composer require --update-no-dev --no-interaction --no-progress --no-scripts --with-all-dependencies 'larastan/larastan:^3.0'
+# With the image's own security updates: the newest symfony/http-kernel refuses Paymenter 1.6's locked symfony/serializer.
+packages="larastan/larastan $(grep -v '^#' /src/docker/php-security-updates.txt | xargs)"
+composer require --no-update --no-interaction 'larastan/larastan:^3.0' >/dev/null 2>&1
+composer update $packages --with-all-dependencies --no-dev --no-interaction --no-progress --no-scripts >/dev/null 2>&1 \
+  || composer update $packages --with-all-dependencies --no-dev --no-interaction --no-progress --no-scripts
 # Larastan boots the application: a throwaway key and an in-memory database.
 export APP_KEY="base64:$(head -c 32 /dev/urandom | base64)" DB_CONNECTION=sqlite DB_DATABASE=:memory: CACHE_STORE=array SESSION_DRIVER=array
 exec vendor/bin/phpstan analyse --no-progress --memory-limit=2G -c /src/phpstan.neon "$@"
