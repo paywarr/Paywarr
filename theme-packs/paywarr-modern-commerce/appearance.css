@@ -78,7 +78,7 @@ body.wh-v2[data-paywarr-theme="paywarr-modern-commerce"] {
 .wh-v2 .mc-native > * { max-width: none; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 
 /* Account: ledgers */
-.mc-subtabs { display: flex; gap: 4px 24px; overflow-x: auto; margin-bottom: 32px; border-bottom: 1px solid var(--mc-rule); } .mc-subtabs a { flex: none; white-space: nowrap; padding: 10px 0; border-bottom: 2px solid transparent; color: var(--mc-muted); } .mc-subtabs a:hover { color: var(--mc-ink); } .mc-subtabs [aria-current] { color: var(--mc-ink); font-weight: 600; border-color: var(--mc-green); }
+.pw-subtabs { display: flex; gap: 4px 24px; overflow-x: auto; margin-bottom: 32px; border-bottom: 1px solid var(--mc-rule); } .pw-subtabs a { flex: none; white-space: nowrap; padding: 10px 0; border-bottom: 2px solid transparent; color: var(--mc-muted); } .pw-subtabs a:hover { color: var(--mc-ink); } .pw-subtabs [aria-current] { color: var(--mc-ink); font-weight: 600; border-color: var(--mc-green); }
 .hub-dashboard > :first-child:not(.mc-hello) { display: none; }
 .mc-hello { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 20px; margin-bottom: 20px; } .mc-hello h1 { font-size: clamp(1.7rem, 3vw, 2.3rem); } .mc-hello p { color: var(--mc-muted); }
 .mc-overview { display: grid; gap: 24px 40px; align-items: start; } .mc-overview > * { min-width: 0; } @media (min-width: 1100px) { .mc-overview { grid-template-columns: 340px minmax(0, 1fr); } .mc-overview .pw-dash > :first-child, .mc-overview .pw-dash > style + * { margin-top: 0 !important; } }
@@ -103,5 +103,18 @@ body.wh-v2[data-paywarr-theme="paywarr-modern-commerce"] {
     .mc-offer:nth-child(4n + 5) { border-inline-start: 0; }
     .mc-offer:nth-child(n + 5) { border-top: 1px solid var(--mc-ink); }
 }
+
+/* Pages of Paymenter and the extensions: the heading beside the text, ruled like the ledgers */
+body.wh-v2[data-paywarr-theme="paywarr-modern-commerce"] { --pw-modal-radius: 10px; --pw-plain-width: 1280px; --pw-plain-padding: 40px 20px 72px; --pw-plain-title: clamp(2rem, 4vw, 2.8rem); }
+.wh-v2 main > .container.mt-14 { margin-inline: auto; }
+@media (min-width: 900px) { .wh-v2 main > .container.mt-14:not(#paywarr-stats) { display: grid; grid-template-columns: 300px minmax(0, 1fr); column-gap: 64px; } .wh-v2 main > .container.mt-14:not(#paywarr-stats) > * { grid-column: 2; min-width: 0; } .wh-v2 main > .container.mt-14:not(#paywarr-stats) > h1 { grid-column: 1; grid-row: 1 / span 99; } .mc-sign.pw-frame:has(form.bg-primary-800) { max-width: 1000px; } .mc-native > form.bg-primary-800 { grid-template-columns: 1fr 1.2fr; column-gap: 96px; } .mc-native > form.bg-primary-800 > * { grid-column: 2; } .mc-native > form.bg-primary-800 > :first-child { grid-column: 1; grid-row: 1 / span 9; } }
+.wh-v2 main > .container.mt-14 > details { background: none; border-top: 1px solid var(--mc-rule); border-radius: 0 !important; margin: 0 !important; padding: 14px 0 !important; } .wh-v2 main > .container.mt-14 > details summary { font-weight: 500 !important; } .wh-v2 main > .container.mt-14 > h2 { padding-bottom: 12px; border-bottom: 2px solid var(--mc-ink); margin: 32px 0 0 !important; }
+.wh-v2 main #paywarr-stats.container { max-width: 1280px !important; padding: 40px 20px 72px; } .wh-v2 #paywarr-stats .ps-head { background: var(--mc-lime) !important; border: 0 !important; } .wh-v2 #paywarr-stats .ps-head :is(p, a) { color: var(--mc-ink) !important; opacity: 1; }
+.mc-native h1 { font-size: clamp(2rem, 4vw, 2.8rem); letter-spacing: -.04em; } .mc-native h2.mt-4 { color: var(--mc-muted); font-weight: 400; } .mc-native :is(h4, h5) { font-size: 1.3rem; letter-spacing: -.02em; }
+.wh-v2 .mc-native .px-2 > .bg-background-secondary.p-4 { background: none; border-top: 2px solid var(--mc-ink); border-radius: 0; padding: 20px 0 12px; } .wh-v2 .mc-native label.flex-col { background: none; border-color: var(--mc-rule); border-radius: 10px; } .wh-v2 .mc-native .peer:checked + label { background: hsl(var(--color-tertiary) / .35); border-color: var(--mc-ink); }
+.wh-v2 > .fixed > .shadow-lg > div:first-child { padding-bottom: 14px; border-bottom: 2px solid var(--mc-ink); }
+.wh-v2 main .hub-record > .flex > :last-child, .wh-v2 main .mc-overview-more .text-base\/50 { white-space: nowrap; }
+
+.wh-v2 .pw-frame form.bg-primary-800 h1 { font-size: clamp(2rem, 4vw, 3rem); letter-spacing: -.04em; line-height: 1.02; }
 
 @media (prefers-reduced-motion: reduce) { .mc-button, .wh-v2 .ag-button { transition: none; } }

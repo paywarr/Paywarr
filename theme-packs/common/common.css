@@ -21,10 +21,57 @@ html:not(.dark) .wh-v2 .hub-service-badge { background: hsl(var(--color-warning)
 .wh-v2 .hub-fact-list > .flex > span:first-child, .wh-v2 main .font-semibold.flex > h4, .wh-v2 main .items-end > .ag-button { white-space: nowrap; }
 .pw-frame .bg-primary\/60 { background: hsl(var(--color-primary)); color: hsl(var(--color-on-primary)); }
 .wh-v2 main table th { white-space: nowrap; }
+.wh-v2 .pw-frame table th:first-child { white-space: normal; }
 html:not(.dark) .text-base\/50 { color: hsl(var(--color-muted)); }
 /* The Christmas calendar is a night scene in every design. */
 html:not(.dark) .wh-v2 .xc.xc-festive { background-color: #07130f; }
-/* Room under a short page, so the notice about the access never covers its last button on a phone. */
+/* Room under a short page, so the notice about the access never covers its last button. */
+body:has(#wizarr-banner:not([hidden])) { padding-bottom: 9rem; }
 @media (max-width: 767px) { body:has(#wizarr-banner:not([hidden])) { padding-bottom: 13rem; } }
 /* Paymenter's own sign-in forms take the frame's surface, not a box inside it. */
-.wh-v2 .pw-frame form.bg-primary-800 { max-width: none; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+.wh-v2 .pw-frame form.bg-primary-800 { width: 100%; max-width: none; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
+/* Their logo is already in the bar above, and their heading is the design's. */
+.wh-v2 .pw-frame form.bg-primary-800 > :first-child { display: block; margin: 0; }
+.wh-v2 .pw-frame form.bg-primary-800 > :first-child > :not(h1) { display: none; }
+.wh-v2 .pw-frame form.bg-primary-800 h1 { text-align: inherit; margin-top: 0; }
+/* The account's own pages, side by side. A design decides how the links look. */
+.pw-subtabs { display: flex; flex-wrap: wrap; }
+/* A button that removes something, the one beside it and "log out" never compete with the page's main button. */
+.wh-v2 main :is(.ag-button.bg-red-700, .ag-button:has(+ .bg-red-700), a:has(+ .bg-red-700) > .ag-button, .border-b > .ag-button) {
+    background: none; border: 1px solid hsl(var(--color-base) / .32); color: hsl(var(--color-base)); min-height: 40px; padding: 6px 16px;
+}
+.wh-v2 main :is(.ag-button.bg-red-700, .ag-button:has(+ .bg-red-700), a:has(+ .bg-red-700) > .ag-button, .border-b > .ag-button):hover { border-color: currentColor; background: hsl(var(--color-base) / .08); }
+.wh-v2 > .fixed .ag-button.bg-red-700 { background: hsl(0 72% 40%); border-color: transparent; color: #fff; }
+/* Modals: the shape comes from the design. */
+.wh-v2 > .fixed > .bg-background-secondary.shadow-lg { border-radius: var(--pw-modal-radius, var(--wh-radius)); padding: clamp(20px, 3vw, 32px); border: 1px solid hsl(var(--color-neutral)); overflow-wrap: anywhere; }
+.wh-v2 > .fixed > .shadow-lg h2 { line-height: 1.15; }
+/* Upgrade: plans of one height, with room around what they say. */
+.pw-frame-page label.flex-col { height: 100%; gap: 12px; padding: 22px; }
+.pw-frame-page label.flex-col > h3 { margin: auto 0 0; padding-top: 8px; }
+.pw-frame-page label.flex-col article ul { list-style: disc; padding-inline-start: 1.2em; margin: 8px 0 0; }
+.pw-frame-page label.flex-col article li { padding: 0; margin: 4px 0; }
+.pw-frame-page label.flex-col article li::marker { color: hsl(var(--color-primary)); }
+.pw-frame-page .peer:checked + label { border-color: hsl(var(--color-primary)); box-shadow: inset 0 0 0 1px hsl(var(--color-primary)); }
+.pw-frame-page .peer:focus-visible + label { outline: 2px solid hsl(var(--color-primary)); outline-offset: 3px; }
+.pw-frame-page h2.mt-4 { margin: 10px 0 20px; }
+.pw-frame-page .grid > .bg-background-secondary.p-3 { padding: 22px; gap: 12px; }
+/* Pages of Paywarr and other extensions: the design sets the width, the heading and the lists (--pw-plain-*). */
+.wh-v2 main > .container.mt-14 { max-width: var(--pw-plain-width, 46rem) !important; margin-top: 0; padding: var(--pw-plain-padding); }
+.wh-v2 main > .container.mt-14 > h1 { font-size: var(--pw-plain-title) !important; font-weight: inherit; line-height: 1.08; margin-bottom: 28px !important; }
+.wh-v2 main > .container.mt-14 > :is(.bg-background-secondary, details) { border-radius: var(--wh-radius) !important; }
+.wh-v2 main > .container.mt-14 > details summary { padding-block: 4px; }
+@media (max-width: 767px) {
+    .pw-frame-page .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+    .pw-frame-page > * .px-2 { padding-inline: 0; }
+    /* Every column of a table on the phone: less air, and the bell and envelope say which switch is which. */
+    .wh-v2 main table :is(th, td).p-4 { padding: 10px 5px; white-space: normal; letter-spacing: 0; }
+    .wh-v2 main table th.p-4 { font-size: .62rem; }
+    .wh-v2 main table :is(th, td + td).p-4 { white-space: nowrap; overflow-wrap: normal; }
+    .pw-frame-page table :is(th, td) { padding-inline: 8px; }
+    .pw-frame-page table th + th > div { font-size: 0; }
+    .pw-frame-page table th + th svg { width: 20px; height: 20px; }
+    /* The bell's list is wider than the phone. */
+    .wh-v2 .absolute.w-84 { position: fixed; inset: 4.25rem 12px auto !important; width: auto; max-width: none; }
+}
+.pw-frame-page .px-2 > h4:not(:first-child) { margin-top: 24px; }
+.wh-v2 main .gap-3 > .text-base.text-sm { flex: none; white-space: nowrap; overflow-wrap: normal; }

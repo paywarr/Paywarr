@@ -235,6 +235,22 @@ body.wh-v2[data-paywarr-theme="paywarr-premium-portal"] {
     .pp-head { margin-bottom: 24px; }
 }
 
+/* Pages of Paymenter and the extensions */
+body.wh-v2[data-paywarr-theme="paywarr-premium-portal"] { --pw-modal-radius: 4px; --pw-plain-width: 60rem; --pw-plain-padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; --pw-plain-title: clamp(2.1rem, 4.6vw, 3.4rem); }
+.wh-v2 main > .container.mt-14 { margin-inline: 0; } .is-private main > .container.mt-14 { margin-inline: auto !important; }
+.wh-v2 main > .container.mt-14 > :is(h1, h2), .wh-v2 .pp-native :is(h1, h2, h4, h5) { font-family: var(--pp-serif); font-weight: 500 !important; }
+.wh-v2 main > .container.mt-14 > details { background: none; border-top: 1px solid var(--pp-line); border-radius: 0 !important; margin: 0 !important; padding: 14px 0 !important; } .wh-v2 main > .container.mt-14 > details:hover summary { color: var(--pp-brass); }
+.wh-v2 main > .container.mt-14 > .bg-background-secondary:not(details, input) { border: 1px solid var(--pp-line); }
+.pp-native h1 { font-size: clamp(2rem, 3.6vw, 2.7rem); line-height: 1.1; } .pp-native h2.mt-4 { color: var(--pp-muted); font-size: 1.15rem; } .pp-native :is(h4, h5) { font-size: 1.4rem; }
+.pp-native label.flex-col { background: linear-gradient(140deg, hsl(var(--color-primary) / .07), transparent 60%); }
+.wh-v2 > .fixed > .shadow-lg { border-top: 2px solid var(--pp-brass) !important; } .wh-v2 > .fixed > .shadow-lg h2 { font-family: var(--pp-serif); font-weight: 500; }
+.pw-subtabs { gap: 4px 22px; margin-bottom: 24px; border-bottom: 1px solid var(--pp-line); } .pw-subtabs a { padding: 10px 0; color: var(--pp-muted); } .pw-subtabs a[aria-current] { color: var(--pp-brass); box-shadow: inset 0 -1px var(--pp-brass); }
+@media (min-width: 1024px) { .pw-subtabs { display: none; } }
+.pp-native > .container > nav, .pp-native > .container > :first-child:has(a[href$="/account"]) { margin-bottom: 8px; }
+
+.wh-v2 .pw-frame form.bg-primary-800 h1 { font-size: 2rem; text-align: center; margin-bottom: 8px; }
+.wh-v2 main #paywarr-stats.container { max-width: 1180px !important; margin-inline: 0; padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; } .wh-v2 #paywarr-stats .ps-head { border-radius: var(--wh-radius) !important; }
+
 @media (prefers-reduced-motion: reduce) { .pp-shell *, .pp-card { transition: none !important; } }
 .pp-native .text-primary-100, .pp-native .text-base\/50 { color: var(--pp-muted); }
 .wh-v2 .bg-primary.text-white:is(a, button) { border-radius: 3px; }

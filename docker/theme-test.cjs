@@ -176,6 +176,12 @@ if (require.main === module) (async () => {
           for (const what of await look(member)) problem(what, `the open menu ${width}px`);
           await member.keyboard.press('Escape');
         }
+        await member.locator('button:visible:has([x-data*="hasNew"])').first().click();
+        const list = await member.locator('.w-84:visible').first().elementHandle();
+        await list.waitForElementState('stable');
+        const box = await list.boundingBox();
+        if (box.x < 0 || box.x + box.width > width) problem('the list of notifications runs off the screen', `${width}px`);
+        await member.keyboard.press('Escape');
         same(await member.locator('.pw-dash').count(), 1, 'the dashboard hook', width);
         same(await member.locator('.pw-dash-card').first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius), radius, 'the design shapes the shared card', width);
         same(await member.locator('[data-pw-summary]').count(), 1, 'the account summary', width);

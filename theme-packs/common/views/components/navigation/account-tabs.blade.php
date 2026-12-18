@@ -1,5 +1,5 @@
 @php($account = collect((require base_path('themes/paywarr/data/navigation.php'))()['sections'])->firstWhere('key', 'account'))
-<nav class="mc-subtabs" aria-label="{{ __('navigation.account') }}">
+<nav class="pw-subtabs" aria-label="{{ __('navigation.account') }}">
     @foreach($account['links'] as $group)
     @foreach($group['children'] ?? [] as $child)
     @continue(!($child['condition'] ?? true))
