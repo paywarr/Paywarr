@@ -5,6 +5,7 @@
 --}}
 @php
     $color = require base_path('themes/paywarr/data/color.php');
+    $light = (require base_path('themes/paywarr/data/scheme.php'))();
     $hsl = fn (string $key, string $fallback) => str_replace(',', '', preg_replace('/^hsl\((.+)\)$/', '$1', $color($key) ?: $fallback));
 @endphp
 <style>

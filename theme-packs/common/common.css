@@ -24,3 +24,5 @@ html:not(.dark) .wh-v2 .hub-service-badge { background: hsl(var(--color-warning)
 html:not(.dark) .text-base\/50 { color: hsl(var(--color-muted)); }
 /* The Christmas calendar is a night scene in every design. */
 html:not(.dark) .wh-v2 .xc.xc-festive { background-color: #07130f; }
+/* Room under a short page, so the notice about the access never covers its last button on a phone. */
+@media (max-width: 767px) { body:has(#wizarr-banner:not([hidden])) { padding-bottom: 13rem; } }
