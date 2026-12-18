@@ -7,11 +7,11 @@ const path = require('node:path');
 const { chromium } = require('playwright');
 
 const { BASE: base, PAYWARR_PACK: pack, PAYWARR_THEME_SHOTS: shots, PAYWARR_LOCKED: locked, PAYWARR_LAYOUT: layout } = process.env;
-const [service, invoice, ticket] = (process.env.PAYWARR_THEME_IDS || '').split(' ');
-const guestPages = locked ? ['/shop-access', '/login', '/password/request'] : ['/', '/products/streaming', '/products/streaming/standard', '/login', '/register', '/password/request', '/status'];
+const [service, invoice, ticket, reset] = (process.env.PAYWARR_THEME_IDS || '').split(' ');
+const guestPages = locked ? ['/shop-access', '/login', '/password/request'] : ['/', '/products/streaming', '/products/streaming/standard', '/login', '/register', '/password/request', `/password/reset/${reset}?email=customer@example.com`, '/status'];
 const memberPages = ['/dashboard', '/', '/products/streaming', '/products/streaming/standard', '/products/streaming/standard/checkout', '/cart',
-  '/services', `/services/${service}`, '/invoices', `/invoices/${invoice}`, '/tickets', '/tickets/create', `/tickets/${ticket}`,
-  '/account', '/account/security', '/account/payment-methods', '/account/notifications',
+  '/services', `/services/${service}`, `/services/${service}/upgrade`, '/invoices', `/invoices/${invoice}`, '/tickets', '/tickets/create', `/tickets/${ticket}`,
+  '/account', '/account/security', '/account/credits', '/account/payment-methods', '/account/notifications',
   '/christmas-calendar', '/stats', '/paywarr/whats-new', '/paywarr/help'];
 // Icon buttons in Paymenter's own views, which the designs do not copy.
 const upstream = /wire:click="(\$set\('editLabel'|exitPay)/;
@@ -50,6 +50,7 @@ const inspect = () => {
     }
     return layers.reverse().reduce((below, layer) => below.flatMap((b) => layer.map((top) => over(top, b))).slice(0, 64), [[255, 255, 255, 1]]);
   };
+  if (document.body.outerHTML.includes('paywarr-theme::')) found.push('a text is missing: ' + document.body.outerHTML.match(/paywarr-theme::[\w.]+/)[0]);
   if (document.documentElement.scrollWidth > innerWidth + 1) found.push(`the page is ${document.documentElement.scrollWidth}px wide`);
   for (const el of document.querySelectorAll('body *')) {
     if (!shown(el)) continue;
@@ -91,32 +92,43 @@ if (require.main === module) (async () => {
   const problem = (what, where) => problems.set(what, [...(problems.get(what) || []), where]);
   const same = (got, wanted, what, width) => { if (got !== wanted) problem(`${what}: ${got}, not ${wanted}`, `${width}px`); };
   const browser = await chromium.launch();
-  const open = async () => {
+  const visitor = async () => {
     const context = await browser.newContext({ reducedMotion: 'reduce' });
     // Only this shop: no request leaves the test.
     await context.route((url) => url.origin !== new URL(base).origin, (route) => route.abort());
+    return context;
+  };
+  const open = async (context) => {
     const page = await context.newPage();
     page.on('response', (r) => { if (r.status() >= 500) problem(`answers ${r.status()}`, new URL(r.url()).pathname); });
-    page.on('pageerror', (e) => problem('script: ' + e.message, new URL(page.url()).pathname));
+    // Livewire rejects with only a component's id when a click leads to another page; Paymenter's default theme does too.
+    page.on('pageerror', (e) => /^\w{20}$/.test(e.message) || problem('script: ' + e.message, new URL(page.url()).pathname));
     return page;
   };
   const visit = async (page, url, width, who) => {
+    const [address] = url.split('?');
     const response = await page.goto(base + url, { waitUntil: 'networkidle' });
     const at = `${who} ${url} ${width}px`;
     if (response?.status() !== 200) return problem(`answers ${response?.status()}`, at);
-    if (new URL(page.url()).pathname !== url) return problem(`goes to ${new URL(page.url()).pathname}`, at);
+    if (new URL(page.url()).pathname !== address) return problem(`goes to ${new URL(page.url()).pathname}`, at);
     if (await page.locator('body').getAttribute('data-paywarr-theme') !== pack) return problem('not in this design', at);
     if (!await page.evaluate((theme) => [...document.styleSheets].some((s) => s.href?.includes(`/${theme}/assets/appearance-`) && s.cssRules.length), pack)) problem('its stylesheet is missing', at);
     for (const what of await look(page)) problem(what, at);
     if (!shots) return;
     await fs.mkdir(shots, { recursive: true });
-    const file = [pack, who, url.replace(/^\//, '').replace(/\W+/g, '-') || 'shop', width].join('-');
-    await page.screenshot({ path: path.join(shots, file + '.png'), fullPage: true, style: '#paywarr-ask{display:none!important}' });
+    const file = [pack, who, address.replace(reset, '').replace(/^\/|\/$/g, '').replace(/\W+/g, '-') || 'shop', width].join('-');
+    await page.screenshot({ path: path.join(shots, file + '.png'), fullPage: true, style: '#paywarr-ask,#wizarr-banner{display:none!important}' });
   };
   const look = async (page) => (await page.evaluate(inspect)).filter((what) => !upstream.test(what));
+  // The widths at the same time, each in its own tab of one visitor: most of a visit is waiting.
+  const atEveryWidth = (context, visits) => Promise.all(widths.map(async (width) => {
+    const page = await open(context);
+    await size(page, width);
+    await visits(page, width);
+  }));
   const size = (page, width) => page.setViewportSize({ width, height: width === 320 ? 800 : 1000 });
   const signIn = async () => {
-    const member = await open();
+    const member = await open(await visitor());
     await member.goto(base + '/login', { waitUntil: 'networkidle' });
     await member.fill('input[type=email]', 'customer@example.com');
     await member.fill('input[type=password]', 'Smoke-pass-12345');
@@ -142,11 +154,9 @@ if (require.main === module) (async () => {
   };
   try {
     if (layout) await arranged();
-    const guest = await open();
-    for (const width of layout ? [] : widths) {
-      await size(guest, width);
+    if (!layout) await atEveryWidth(await visitor(), async (guest, width) => {
       for (const url of guestPages) await visit(guest, url, width, locked ? 'closed' : 'guest');
-    }
+    });
     if (!locked && !layout) {
       const member = await signIn();
       await size(member, widths[0]);
@@ -156,8 +166,8 @@ if (require.main === module) (async () => {
         await member.locator('main [wire\\:click="checkout"]').click();
         await member.waitForURL('**/cart');
       }
-      for (const width of widths) {
-        await size(member, width);
+      // These visits only read; what is put in the cart and ordered comes before and after them.
+      await atEveryWidth(member.context(), async (member, width) => {
         for (const url of memberPages) await visit(member, url, width, 'member');
         await member.goto(base + '/dashboard', { waitUntil: 'networkidle' });
         if (width < 1024) {
@@ -173,15 +183,22 @@ if (require.main === module) (async () => {
           for (const what of await look(member)) problem(what, `the open menu ${width}px`);
           await member.keyboard.press('Escape');
         }
+        await member.locator('button:visible:has([x-data*="hasNew"])').first().click();
+        const list = await member.locator('.w-84:visible').first().elementHandle();
+        await list.waitForElementState('stable');
+        const box = await list.boundingBox();
+        if (box.x < 0 || box.x + box.width > width) problem('the list of notifications runs off the screen', `${width}px`);
+        await member.keyboard.press('Escape');
         same(await member.locator('.pw-dash').count(), 1, 'the dashboard hook', width);
         same(await member.locator('.pw-dash-card').first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius), radius, 'the design shapes the shared card', width);
-        same(await member.locator('.hub-dashboard-grid').count(), 1, 'the account summary', width);
+        same(await member.locator('[data-pw-summary]').count(), 1, 'the account summary', width);
         same(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once on the dashboard', width);
         await member.goto(base + '/', { waitUntil: 'networkidle' });
-        same(await member.locator('article.pw-price').count(), 3, 'the product cards', width);
+        same(await member.locator('[data-pw-product]').count(), 3, 'the product cards', width);
         same(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once in the shop', width);
-      }
+      });
       // On the phone: the whole order, to Paymenter's unpaid invoice.
+      await size(member, 320);
       await member.goto(base + '/cart', { waitUntil: 'networkidle' });
       await member.locator('main [wire\\:click="checkout"]').click();
       await member.waitForURL('**/invoices/*');

@@ -1,0 +1,43 @@
+<?php
+
+// A service, an invoice or a ticket as a row of a list. "tone" is success, warning, inactive or info.
+// In a view: $records = require base_path('themes/paywarr/data/records.php'); $row = $records['invoice']($invoice)
+return [
+    'service' => function ($service): array {
+        $status = $service->cancellation && $service->status === 'active' ? 'cancellation_pending' : $service->status;
+        $plan = $service->plan;
+
+        return [
+            'title' => $service->label,
+            'url' => route('services.show', $service),
+            'status' => __('services.statuses.' . $status),
+            'tone' => ['active' => 'success', 'suspended' => 'inactive', 'cancelled' => 'inactive'][$status] ?? 'warning',
+            'price' => $service->formattedPrice,
+            'image' => $service->product->image ? Storage::url($service->product->image) : null,
+            'period' => $plan->type === 'recurring' ? __('services.every_period', [
+                'period' => $plan->billing_period > 1 ? $plan->billing_period : '',
+                'unit' => trans_choice(__('services.billing_cycles.' . $plan->billing_unit), $plan->billing_period),
+            ]) : '',
+            'renews' => $service->expires_at && $service->expires_at > now() ? $service->expires_at->format('M d, Y') : null,
+        ];
+    },
+    'invoice' => fn ($invoice): array => [
+        'title' => !$invoice->number && config('settings.invoice_proforma', false) ? __('invoices.proforma_invoice', ['id' => $invoice->id]) : __('invoices.invoice', ['id' => $invoice->number]),
+        'url' => route('invoices.show', $invoice),
+        'status' => ['paid' => __('invoices.paid'), 'pending' => __('invoices.payment_pending')][$invoice->status] ?? ucfirst($invoice->status),
+        'tone' => ['paid' => 'success', 'pending' => 'warning'][$invoice->status] ?? 'inactive',
+        'total' => (string) $invoice->formattedTotal,
+        'date' => $invoice->created_at->format('d M Y'),
+        'due' => $invoice->due_at?->format('d M Y'),
+        'items' => $invoice->items->pluck('description')->all(),
+    ],
+    'ticket' => fn ($ticket): array => [
+        'title' => $ticket->subject,
+        'number' => $ticket->id,
+        'url' => route('tickets.show', $ticket),
+        'status' => ucfirst($ticket->status),
+        'tone' => ['open' => 'success', 'closed' => 'inactive'][$ticket->status] ?? 'info',
+        'department' => (string) $ticket->department,
+        'activity' => $ticket->messages()->orderBy('created_at', 'desc')->first()?->created_at->diffForHumans(),
+    ],
+];

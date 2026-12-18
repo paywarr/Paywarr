@@ -1106,8 +1106,8 @@ test('dashboard: requests left in words; the old My page leads to the dashboard;
     ok(str_contains($code, "'Cache-Control' => 'private, no-store'"), 'the fetched part is never kept by a browser or proxy');
     $routes = file_get_contents(dirname(__DIR__) . '/../extensions/Servers/Paywarr/routes.php');
     ok(preg_match('~dashboard/more.*\n.*\[\'web\', \'auth\', \'throttle:30,1,paywarr-dashboard-more\'\]~', $routes) === 1, 'the fetched part needs a signed-in customer');
-    foreach (['navigation/index', 'navigation/footer'] as $view) {
-        ok(str_contains(file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/components/' . $view . '.blade.php'), "auth()->check() ? route('dashboard') : route('home')"), $view . ': the logo leads to the dashboard when signed in');
+    foreach (['parts/nav/brand', 'components/navigation/footer'] as $view) {
+        ok(str_contains(file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/' . $view . '.blade.php'), "auth()->check() ? route('dashboard') : route('home')"), $view . ': the logo leads to the dashboard when signed in');
     }
     $views = dirname(__DIR__, 2) . '/themes/paywarr/views/';
     $dashboard = file_get_contents($views . 'dashboard.blade.php');
@@ -1150,14 +1150,14 @@ test('front page: each subscription\'s servers, screens, trial, requests and the
         same(is_string($saved) && str_contains($saved, '12') ? ['plex', 'silo', 'emby'] : ['plex', 'silo'], $row[5]['types'], 'additional servers saved as ' . json_encode($saved));
     }
     $home = file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/home.blade.php');
-    ok(str_contains($home, "->where('hidden', false)"), 'hidden products stay hidden');
+    ok(str_contains(file_get_contents(dirname(__DIR__) . '/../themes/paywarr/data/storefront.php'), "->where('hidden', false)"), 'hidden products stay hidden');
     ok(str_contains($home, "prefers-reduced-motion: reduce"), 'nothing moves for visitors who asked for less motion');
     ok(!str_contains($home, '<details') && !preg_match('/->collaps/', $home), 'the questions are all open');
 });
 
 test('navigation: child links own their SPA flag and mobile menu controls are translated', function () {
     $root = dirname(__DIR__, 2) . '/themes/paywarr';
-    $nav = file_get_contents($root . '/views/components/navigation/index.blade.php');
+    $nav = implode('', array_map('file_get_contents', [$root . '/views/components/navigation/index.blade.php', $root . '/views/components/navigation/scope.blade.php', $root . '/data/navigation.php', $root . '/data/texts.php', ...glob($root . '/views/parts/nav/*.blade.php')]));
     ok(str_contains($nav, ':spa="$child[\'spa\'] ?? true"'), 'honour the child setting even if the parent has none');
     ok(str_contains($nav, 'x-bind:aria-expanded="slideOverOpen"'), 'announce the menu state');
     ok(str_contains($nav, "addNamespace('paywarr-theme', base_path('themes/paywarr/lang'))"), 'Paymenter 1.5.9 needs the translation namespace even outside the home page');

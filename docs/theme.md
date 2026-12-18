@@ -26,9 +26,10 @@ media cards continue to come from enabled extensions. Select the previous
 theme in the same dropdown to switch back.
 
 Docker and `install.sh` assemble bundled packs from `theme-packs/`. Each pack
-owns its dashboard arrangement, stylesheet and Paymenter metadata. The
-packaging step includes the common Paywarr views and writes a real manifest
-for its content-hashed stylesheet. All packs use the installed `paywarr`
+owns its pages, stylesheet and Paymenter metadata, as described in
+[the contract for customer designs](theme-contract.md). The packaging step lays
+them over the common Paywarr views and writes a real manifest for the
+content-hashed stylesheet. All packs use the installed `paywarr`
 base assets and settings schema. Keep that base alongside a pack when moving
 it to another installation.
 

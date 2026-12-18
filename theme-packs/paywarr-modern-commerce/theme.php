@@ -2,5 +2,24 @@
 
 $theme = require dirname(__DIR__) . '/paywarr/theme.php';
 $theme['name'] = 'Modern Commerce';
+$theme['contract'] = 1;
+
+// White paper, ink and one green. A color saved in the admin wins over these.
+$colors = [
+    'night-primary' => 'hsl(160, 84%, 24%)',
+    'night-secondary' => 'hsl(160, 60%, 26%)',
+    'night-tertiary' => 'hsl(84, 60%, 80%)',
+    'night-on-primary' => 'hsl(0, 0%, 100%)',
+    'night-neutral' => 'hsl(150, 8%, 84%)',
+    'night-base' => 'hsl(160, 25%, 9%)',
+    'night-muted' => 'hsl(156, 8%, 36%)',
+    'night-inverted' => 'hsl(0, 0%, 100%)',
+    'night-background' => 'hsl(0, 0%, 100%)',
+    'night-background-secondary' => 'hsl(140, 20%, 97%)',
+];
+foreach ($theme['settings'] as &$field) {
+    $field['default'] = $colors[$field['name']] ?? $field['default'];
+}
+unset($field);
 
 return $theme;

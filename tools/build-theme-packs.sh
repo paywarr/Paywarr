@@ -1,6 +1,7 @@
 #!/bin/sh
 # Assemble repository-owned designs as native Paymenter themes in a new staging folder.
 # Arguments: pack sources, installed Paywarr theme, empty output directory.
+# A design's views are laid over common/views, and those over the Paywarr theme's.
 set -eu
 packs=${1:?pack source directory}
 base=${2:?Paywarr theme directory}
@@ -16,14 +17,16 @@ for source do
     mkdir "$theme" "$assets"
     mkdir "$assets/assets" "$theme/css"
     cp -R "$base/views" "$theme/views"
+    cp -R "$packs/common/views/." "$theme/views/"
+    cp -R "$source/views/." "$theme/views/"
     cp "$source/theme.php" "$theme/theme.php"
-    cp "$source/appearance.css" "$theme/css/appearance.css"
-    cp "$source/content.blade.php" "$theme/views/dashboard/content.blade.php"
-    cp "$packs/pack-styles.blade.php" "$theme/views/layouts/pack-styles.blade.php"
+    cat "$packs/common/common.css" "$source/appearance.css" > "$theme/css/appearance.css"
+    # Fonts of its own, next to the stylesheet: url(name.woff2).
+    if [ -d "$source/fonts" ]; then cp "$source"/fonts/* "$assets/assets/"; fi
 
     # Plain, dependency-free pack CSS. Paymenter loads the real asset via Vite's manifest.
-    digest=$(sha256sum "$source/appearance.css")
+    digest=$(sha256sum "$theme/css/appearance.css")
     file="assets/appearance-${digest%% *}.css"
-    cp "$source/appearance.css" "$assets/$file"
+    cp "$theme/css/appearance.css" "$assets/$file"
     printf '{"themes/%s/css/appearance.css":{"file":"%s","src":"themes/%s/css/appearance.css","isEntry":true}}\n' "$name" "$file" "$name" > "$assets/manifest.json"
 done
