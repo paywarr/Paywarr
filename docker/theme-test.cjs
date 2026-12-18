@@ -92,10 +92,13 @@ if (require.main === module) (async () => {
   const problem = (what, where) => problems.set(what, [...(problems.get(what) || []), where]);
   const same = (got, wanted, what, width) => { if (got !== wanted) problem(`${what}: ${got}, not ${wanted}`, `${width}px`); };
   const browser = await chromium.launch();
-  const open = async () => {
+  const visitor = async () => {
     const context = await browser.newContext({ reducedMotion: 'reduce' });
     // Only this shop: no request leaves the test.
     await context.route((url) => url.origin !== new URL(base).origin, (route) => route.abort());
+    return context;
+  };
+  const open = async (context) => {
     const page = await context.newPage();
     page.on('response', (r) => { if (r.status() >= 500) problem(`answers ${r.status()}`, new URL(r.url()).pathname); });
     // Livewire rejects with only a component's id when a click leads to another page; Paymenter's default theme does too.
@@ -117,9 +120,15 @@ if (require.main === module) (async () => {
     await page.screenshot({ path: path.join(shots, file + '.png'), fullPage: true, style: '#paywarr-ask,#wizarr-banner{display:none!important}' });
   };
   const look = async (page) => (await page.evaluate(inspect)).filter((what) => !upstream.test(what));
+  // The widths at the same time, each in its own tab of one visitor: most of a visit is waiting.
+  const atEveryWidth = (context, visits) => Promise.all(widths.map(async (width) => {
+    const page = await open(context);
+    await size(page, width);
+    await visits(page, width);
+  }));
   const size = (page, width) => page.setViewportSize({ width, height: width === 320 ? 800 : 1000 });
   const signIn = async () => {
-    const member = await open();
+    const member = await open(await visitor());
     await member.goto(base + '/login', { waitUntil: 'networkidle' });
     await member.fill('input[type=email]', 'customer@example.com');
     await member.fill('input[type=password]', 'Smoke-pass-12345');
@@ -145,11 +154,9 @@ if (require.main === module) (async () => {
   };
   try {
     if (layout) await arranged();
-    const guest = await open();
-    for (const width of layout ? [] : widths) {
-      await size(guest, width);
+    if (!layout) await atEveryWidth(await visitor(), async (guest, width) => {
       for (const url of guestPages) await visit(guest, url, width, locked ? 'closed' : 'guest');
-    }
+    });
     if (!locked && !layout) {
       const member = await signIn();
       await size(member, widths[0]);
@@ -159,8 +166,8 @@ if (require.main === module) (async () => {
         await member.locator('main [wire\\:click="checkout"]').click();
         await member.waitForURL('**/cart');
       }
-      for (const width of widths) {
-        await size(member, width);
+      // These visits only read; what is put in the cart and ordered comes before and after them.
+      await atEveryWidth(member.context(), async (member, width) => {
         for (const url of memberPages) await visit(member, url, width, 'member');
         await member.goto(base + '/dashboard', { waitUntil: 'networkidle' });
         if (width < 1024) {
@@ -183,8 +190,9 @@ if (require.main === module) (async () => {
         await member.goto(base + '/', { waitUntil: 'networkidle' });
         same(await member.locator('[data-pw-product]').count(), 3, 'the product cards', width);
         same(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once in the shop', width);
-      }
+      });
       // On the phone: the whole order, to Paymenter's unpaid invoice.
+      await size(member, 320);
       await member.goto(base + '/cart', { waitUntil: 'networkidle' });
       await member.locator('main [wire\\:click="checkout"]').click();
       await member.waitForURL('**/invoices/*');
