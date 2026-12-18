@@ -67,7 +67,7 @@ final class AdmissionCopy
         'Paid access' => [
             'buy_link' => ['Buy access link on the portal', 'Buy access', false],
             'buy_heading' => ['Paid access page heading', 'Buy access', false],
-            'buy_intro' => ['Premium Access introduction', 'Choose a service and a plan. Your shop access starts when the payment is confirmed and lasts as long as the service.', true],
+            'buy_intro' => ['Premium Access introduction', 'Shop access starts after confirmed payment and lasts as long as your service.', true],
             'buy_service_full' => ['Service without a free place', 'No free place right now.', false],
             'buy_service_free' => ['Free places (:count is the number)', 'Free places: :count', false],
             'buy_choose' => ['Choose product button', 'Choose', false],
@@ -76,7 +76,7 @@ final class AdmissionCopy
             'buy_terms_accept' => ['Terms checkbox', 'I accept the terms above.', false],
             'buy_pending' => ['While a payment is open', 'Your place is held while you pay. The shop opens when the payment is confirmed.', true],
             'buy_resume' => ['Resume payment link', 'Continue your payment', false],
-            'buy_signin' => ['Existing customers', 'Already a customer? Sign in first, then buy access.', true],
+            'buy_signin' => ['Existing customers', 'Already a customer?', true],
             'buy_register_heading' => ['New customer heading', 'New customer', false],
             'buy_register_button' => ['Create account button', 'Create account', false],
             'buy_verify' => ['Verify before buying', 'Verify your email address before you buy access.', true],

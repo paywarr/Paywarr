@@ -10,8 +10,8 @@ use Illuminate\Validation\ValidationException;
 use Throwable;
 
 /**
- * Opens native registration for a guest holding the current invitation.
- * The session contains only the address, digest and a short-lived grant,
+ * Opens native registration for a current invitation or an available premium selection.
+ * An invitation grant contains only the address, digest and expiry,
  * never the secret. Registration does not redeem or approve the admission.
  */
 final class AdmissionRegistration
@@ -39,6 +39,7 @@ final class AdmissionRegistration
                 return false;
             }
             session()->regenerate();
+            session()->forget(PremiumAccess::SESSION);
             session()->put(self::SESSION, ['email' => $email, 'digest' => $digest, 'until' => time() + 1800]);
 
             return true;
@@ -47,25 +48,19 @@ final class AdmissionRegistration
         }
     }
 
-    /**
-     * A new customer who chose to buy access: native registration for this
-     * address while paid access is open. The account gets no admission;
-     * buying it needs a verified address and a confirmed payment afterwards.
-     */
-    public static function startPurchase(string $email): bool
+    /** Only the native registration form collects and validates the address. */
+    public static function startPurchase(): bool
     {
-        if (!self::sessionAvailable()) {
+        if (!self::sessionAvailable() || Auth::check() || config('settings.registration_disabled')) {
             return false;
         }
-        session()->forget(self::SESSION);
         try {
-            $email = AdmissionWorkflow::email($email);
-            if (config('settings.registration_disabled') || !AdmissionPayments::open()
-                || User::query()->whereRaw('LOWER(email) = ?', [$email])->exists()) {
+            $choice = PremiumAccess::choice(null);
+            if ($choice === null || !AdmissionPayments::open()) {
                 return false;
             }
             session()->regenerate();
-            session()->put(self::SESSION, ['email' => $email, 'digest' => 'purchase', 'until' => time() + 1800]);
+            session()->put(self::SESSION, ['purchase' => $choice, 'until' => time() + 1800]);
 
             return true;
         } catch (Throwable) {
@@ -86,15 +81,15 @@ final class AdmissionRegistration
         }
         try {
             $grant = session()->get(self::SESSION);
-            if (!is_array($grant) || !is_string($grant['email'] ?? null) || !is_string($grant['digest'] ?? null)
-                || !is_int($grant['until'] ?? null) || $grant['until'] <= time()
-                || ($email !== null && AdmissionWorkflow::email($email) !== $grant['email'])) {
+            if (!is_array($grant) || !is_int($grant['until'] ?? null) || $grant['until'] <= time()) {
                 return false;
             }
-
-            if ($grant['digest'] === 'purchase') {
-                // Still open on submit: a full premium pool or sales turned off closes registration again.
-                return AdmissionPayments::open();
+            if (isset($grant['purchase'])) {
+                return $grant['purchase'] === PremiumAccess::choice(null) && AdmissionPayments::open();
+            }
+            if (!is_string($grant['email'] ?? null) || !is_string($grant['digest'] ?? null)
+                || ($email !== null && AdmissionWorkflow::email($email) !== $grant['email'])) {
+                return false;
             }
 
             return self::matches($store->find($grant['email']), $grant['digest']);

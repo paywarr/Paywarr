@@ -7,6 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionRegistration;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
 
 /**
@@ -60,6 +61,21 @@ class ShopGate
 
     public function handle(Request $request, Closure $next)
     {
+        if ($request->routeIs('verification.verify')) {
+            // Let Paymenter validate the signature and fulfill verification first.
+            $wasVerified = Auth::user()?->hasVerifiedEmail();
+            $response = $next($request);
+            $user = Auth::user();
+            if (!$wasVerified && $response->isRedirect() && $user?->hasVerifiedEmail()
+                && PremiumAccess::choice($user) !== null) {
+                return redirect()->route('extensions.wizarr.shop-access.buy')->with('paywarr.resume', true);
+            }
+
+            return $response;
+        }
+        if ($request->routeIs('login', 'register', '2fa') && session()->has(PremiumAccess::SESSION)) {
+            view()->share('premiumStep', 2);
+        }
         if (self::guestLocked()) {
             if ($request->routeIs('register')) {
                 if (!AdmissionRegistration::allows()) {
@@ -84,8 +100,11 @@ class ShopGate
             return $next($request);
         }
         $admission = (new StorefrontAccess(new AdmissionStore))->decide(Auth::user());
-        if ($admission !== 'allow' && !\Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess::allowsPage($request, Auth::user())) {
+        if ($admission !== 'allow' && !PremiumAccess::allowsPage($request, Auth::user())) {
             return $this->refuse($admission);
+        }
+        if ($admission !== 'allow' && $request->routeIs('products.checkout', 'cart')) {
+            view()->share('premiumStep', 4);
         }
         if (!self::$discord || self::$extension === null || !$request->routeIs(...self::GATED_ROUTES)) {
             return $next($request);

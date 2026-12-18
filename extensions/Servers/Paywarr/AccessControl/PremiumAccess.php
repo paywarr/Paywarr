@@ -59,7 +59,7 @@ final class PremiumAccess
             }
         });
         Service::deleted(static fn (Service $service) => self::serviceEnded((int) $service->id));
-        User::created(static fn (User $user) => self::adopt($user));
+        \Illuminate\Support\Facades\Event::listen(\App\Events\Auth\Login::class, static fn ($event) => self::adopt($event->user));
     }
 
     /**
@@ -125,7 +125,7 @@ final class PremiumAccess
             return null;
         }
         $choice = ['product_id' => (int) $product->id, 'server_id' => (int) $product->server_id, 'terms_hash' => hash('sha256', $settings['terms']), 'at' => time()];
-        if (app()->bound('request') && request()->hasSession()) {
+        if ($user === null && app()->bound('request') && request()->hasSession()) {
             session()->put(self::SESSION, $choice);
         }
         if ($user !== null) {
@@ -135,7 +135,7 @@ final class PremiumAccess
         return $choice;
     }
 
-    /** The current choice of $user (the account's, else this session's), if the product is still offered. */
+    /** Read the account choice for customers and the session choice for guests. */
     public static function choice(?User $user): ?array
     {
         $choice = null;
@@ -143,11 +143,22 @@ final class PremiumAccess
             $value = DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', self::CHOICE . $user->id)->value('value');
             $choice = is_string($value) ? json_decode($value, true) : null;
         }
-        if (!is_array($choice) && app()->bound('request') && request()->hasSession()) {
+        if ($user === null && app()->bound('request') && request()->hasSession()) {
             $choice = session()->get(self::SESSION);
         }
 
-        return is_array($choice) && is_int($choice['product_id'] ?? null) && is_string($choice['terms_hash'] ?? null) ? $choice : null;
+        if (!is_array($choice) || !is_int($choice['product_id'] ?? null)) {
+            return null;
+        }
+        $settings = AdmissionPayments::read();
+        $product = self::offered($choice['product_id'], $settings);
+        if (!$product || ($choice['server_id'] ?? null) !== (int) $product->server_id
+            || ($choice['terms_hash'] ?? null) !== hash('sha256', $settings['terms'])
+            || self::free((int) $product->server_id, $settings) === 0) {
+            return null;
+        }
+
+        return $choice;
     }
 
     private static function store(int $userId, ?array $choice): void
@@ -160,12 +171,17 @@ final class PremiumAccess
         }
     }
 
-    /** A new account (registration to buy) takes the choice made before it existed. */
+    /** Registration and existing-account login both fire Paymenter’s Login event. */
     public static function adopt(User $user): void
     {
         try {
-            if (app()->bound('request') && request()->hasSession() && is_array($choice = session()->get(self::SESSION))) {
+            $choice = self::choice(null);
+            if (request()->hasSession()) {
+                session()->forget(self::SESSION);
+            }
+            if ($choice !== null) {
                 self::store((int) $user->id, $choice);
+                session()->flash('paywarr.resume', true);
             }
         } catch (Throwable $e) {
             // The choice is a convenience: the buy page asks again.

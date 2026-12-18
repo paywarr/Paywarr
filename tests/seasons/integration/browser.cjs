@@ -116,6 +116,17 @@ const pass = (what) => console.log(`  ok    ${what}`);
     const toggle = page.locator('.paywarr-seasons-toggle');
     await toggle.waitFor();
     assert.equal(await page.locator('canvas[aria-hidden=true]').count(), 1);
+    // Livewire navigation can retain the previous page's fixed overlay.
+    await page.evaluate(() => {
+      document.body.insertAdjacentHTML('beforeend', '<div data-shop-buy></div>');
+      window.__paywarrSeasons.ensure();
+    });
+    assert.equal(await toggle.count(), 0);
+    assert.equal(await page.locator('canvas[aria-hidden=true]').count(), 0);
+    await page.evaluate(() => {
+      document.querySelector('[data-shop-buy]').remove();
+      window.__paywarrSeasons.ensure();
+    });
     await toggle.click();
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
     await page.goto(base + '/dashboard', { waitUntil: 'networkidle' });
