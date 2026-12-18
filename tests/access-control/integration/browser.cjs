@@ -71,7 +71,7 @@ async function fillRegistration(page, email) {
   const errors = [];
   const pending = new Map();
   const pageFor = async (width, height) => {
-    const page = await browser.newPage({viewport:{width,height}, serviceWorkers:process.env.HUNT_SW || 'allow'});
+    const page = await browser.newPage({viewport:{width,height}, serviceWorkers:process.env.HUNT_SW === 'block' ? 'block' : 'allow'});
     page.setDefaultTimeout(12000);
     page.on('pageerror', err => errors.push(err.name + ' on ' + new URL(page.url()).pathname));
     page.on('console', msg => {
