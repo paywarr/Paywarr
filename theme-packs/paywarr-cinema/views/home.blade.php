@@ -11,7 +11,7 @@
                 @if($shopLocked)
                 <a class="cn-button" href="{{ $user ? route('extensions.wizarr.discord') : route('login') }}" wire:navigate>{{ __($h . ($user ? 'locked_connect' : 'locked_login')) }}</a>
                 @else
-                <div class="cn-row"><a class="cn-button" href="#subscriptions">{{ $button }}</a>
+                <div class="cn-row"><a class="cn-button" href="{{ $plansUrl }}">{{ $button }}</a>
                     @foreach($watch as $link)<a class="cn-button is-ghost" href="{{ $link['url'] }}" target="_blank" rel="noopener">{{ $link['label'] }}</a>@endforeach
                     @guest<a class="cn-button is-ghost" href="{{ route('login') }}" wire:navigate>{{ __($h . 'sign_in') }}</a>@endguest
                 </div>
@@ -20,6 +20,8 @@
         </div>
     </section>
     <div class="cn-wide">{!! hook('pages.home.top') !!}</div>
+    @foreach($blocks as $block)
+    @if($block === 'plans')
     @if($shelves)
     <div id="subscriptions" class="cn-shelves">
         @foreach($shelves as $shelf)
@@ -35,6 +37,7 @@
         @endforeach
     </div>
     @endif
+    @elseif($block === 'guide')
     @if($steps)
     <section class="cn-wide cn-leader">
         <h2>{{ __($h . 'steps_title') }}</h2>
@@ -46,9 +49,12 @@
         <div class="cn-sign-text"><p>{{ __($h . 'apps_text') }}</p>
         @if($types)<ul>@foreach($types as $type)<li>{{ ucfirst($type) }}: {{ __($h . 'devices')[$type] }}</li>@endforeach</ul>@endif</div>
     </div></div></section>
+    @else
     <section class="cn-wide cn-faq">
         <h2>{{ __($h . 'faq_title') }}</h2>
         <dl>@foreach($faq as $item)<div><dt>{{ $item['question'] }}</dt><dd>{{ $item['answer'] }}</dd></div>@endforeach</dl>
     </section>
+    @endif
+    @endforeach
     <div class="cn-wide">{!! hook('pages.home') !!}</div>
 </div>

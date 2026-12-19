@@ -91,3 +91,28 @@ test('designs: light or dark follows the background color', function () {
     same('hsl(213, 85%, 65%)', (require dirname(__DIR__, 2) . '/themes/paywarr/data/color.php')('night-primary'), 'nothing saved: the default in the design\'s theme.php');
     $GLOBALS['__theme'] = $was;
 });
+
+test('designs: the layout, menu and picture fields are in every design, and each has a value it accepts', function () {
+    $root = dirname(__DIR__, 2);
+    $own = array_column((require "$root/themes/paywarr/theme.php")['settings'], 'name');
+    $fields = array_column(require "$root/themes/paywarr/data/design-fields.php", null, 'name');
+    same([], array_intersect($own, array_keys($fields)), 'no field twice');
+    foreach ($fields as $name => $field) {
+        if ($field['type'] === 'select' && empty($field['multiple'])) {
+            ok(isset($field['options'][$field['default']]), "$name: its default is an option");
+        }
+        if ($field['type'] === 'file') {
+            same(['image/jpeg', 'image/png', 'image/webp'], $field['accept'], "$name: pictures without scripts only");
+        }
+    }
+    foreach (glob("$root/theme-packs/paywarr-*/theme.php") as $file) {
+        ok(str_contains((string) file_get_contents($file), '/data/design-fields.php'), basename(dirname($file)) . ' has the shared fields');
+    }
+    $was = $GLOBALS['__theme'] ?? [];
+    $chosen = require "$root/themes/paywarr/data/chosen.php";
+    foreach ([[['b', 'a'], ['b', 'a']], ['["b","a"]', ['b', 'a']], ['', []], [null, []], ['not json', []]] as [$saved, $wanted]) {
+        $GLOBALS['__theme'] = ['home_blocks' => $saved];
+        same($wanted, $chosen('home_blocks'), 'chosen: ' . json_encode($saved));
+    }
+    $GLOBALS['__theme'] = $was;
+});

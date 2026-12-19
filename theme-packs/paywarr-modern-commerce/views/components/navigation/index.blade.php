@@ -1,4 +1,4 @@
-@php(extract((require base_path('themes/paywarr/data/navigation.php'))()))
+@php(extract((require base_path('themes/paywarr/data/navigation.php'))(true)))
 <x-navigation.scope class="mc-nav">
     <div class="mc-line">
         <div class="mc-line-brand">@include('parts.nav.brand')</div>
@@ -26,6 +26,7 @@
             @continue(!$to || rtrim($to, '/') === rtrim(route('dashboard'), '/'))
             <li><a href="{{ $to }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active'] ?? false) aria-current="page" @endif>{{ $link['name'] }}</a></li>
             @endforeach
+            @if($section['key'] === 'staff' && $more)<li><x-navigation.more :links="$more" /></li>@endif
             @if($section['staffPanel'] ?? false)<li class="mc-account-staff"><a href="{{ route('filament.admin.pages.dashboard') }}">{{ __('navigation.admin') }}</a></li>@endif
             @endforeach
         </ul>

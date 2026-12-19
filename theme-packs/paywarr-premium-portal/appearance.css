@@ -51,7 +51,7 @@ body.wh-v2[data-paywarr-theme="paywarr-premium-portal"] {
 .pp-door { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 24px clamp(16px, 4vw, 64px) 0; }
 .pp-door-brand { display: flex; align-items: center; gap: 12px; font-family: var(--pp-serif); font-size: 1.5rem; }
 .pp-door-tools { display: flex; align-items: center; gap: 14px; min-height: 40px; }
-.pp-page, .wh-v2 .hub { max-width: 1180px; margin: 0; padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; overflow-wrap: anywhere; }
+.pp-page, .wh-v2 .hub { max-width: var(--pw-page, 1180px); margin: 0; padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; overflow-wrap: anywhere; }
 .pp-page.is-narrow { max-width: 860px; }
 .is-private .pp-page, .is-private .hub { margin-inline: auto; }
 
@@ -249,7 +249,7 @@ body.wh-v2[data-paywarr-theme="paywarr-premium-portal"] { --pw-modal-radius: 4px
 .pp-native > .container > nav, .pp-native > .container > :first-child:has(a[href$="/account"]) { margin-bottom: 8px; }
 
 .wh-v2 .pw-frame form.bg-primary-800 h1 { font-size: 2rem; text-align: center; margin-bottom: 8px; }
-.wh-v2 main #paywarr-stats.container { max-width: 1180px !important; margin-inline: 0; padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; } .wh-v2 #paywarr-stats .ps-head { border-radius: var(--wh-radius) !important; }
+.wh-v2 main #paywarr-stats.container { max-width: var(--pw-page, 1180px) !important; margin-inline: 0; padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; } .wh-v2 #paywarr-stats .ps-head { border-radius: var(--wh-radius) !important; }
 
 @media (prefers-reduced-motion: reduce) { .pp-shell *, .pp-card { transition: none !important; } }
 .pp-native .text-primary-100, .pp-native .text-base\/50 { color: var(--pp-muted); }
@@ -322,3 +322,18 @@ body.wh-v2[data-paywarr-theme="paywarr-premium-portal"] { --pw-modal-radius: 4px
 @media (prefers-reduced-motion: reduce) { .pp-plate .pw-film { transition: none; scale: none !important; } }
 @keyframes pp-part { from { width: 51%; clip-path: polygon(0 0, 100% 0, 100% 30%, 100% 55%, 100% 66%, 100% 80%, 100% 100%, 0 100%); } }
 .is-private .pp-main { position: relative; isolation: isolate; } .is-private main .pp-auth > .pp-house { display: none; } .is-private .pp-main > .pp-house { top: 0; } .is-private main .pw-entry { margin-top: 120px; }
+/* The price keeps its period together, a lone subscription lies down, and a wide screen is used */
+.pp-tier-price span { white-space: nowrap; } .pp-tier .pp-tier-price span { display: block; }
+.pp-plans { container-type: inline-size; } @container (min-width: 640px) { .pp-plan:only-child { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); grid-auto-rows: min-content; column-gap: 40px; } .pp-plan:only-child > * { grid-column: 1; } .pp-plans > .pp-plan:only-child > :is(.pp-plate, img:not(.is-small)) { grid-area: 1 / 2 / span 5; align-self: center; } }
+@media (min-width: 1600px) { .wh-v2 .pp-page:not(.is-narrow), .wh-v2 .hub, .wh-v2 main #paywarr-stats.container { max-width: var(--pw-page, 1440px) !important; margin-inline: auto; } .pp-page.is-narrow, .wh-v2 main > .container.mt-14 { margin-inline: auto; } }
+@media (min-width: 768px) and (max-width: 1279px) { .pp-tier:not(.is-group) { grid-template-columns: minmax(0, 1fr) 9rem auto; } .pp-tier:not(.is-group) > .pp-tier-text { grid-column: 1 / -1; grid-row: 2; } }
+/* The design's fields */
+.pp-side .pw-more { margin-top: 4px; } .pp-side .pw-more > summary { padding: 10px 12px; color: hsl(var(--color-base) / .86); font-size: .97rem; } .pp-side .pw-more > summary:is(:hover, [data-current]) { color: var(--pp-brass); } .pp-side .pw-more > div { position: static; max-height: none; min-width: 0; padding: 0 0 0 14px; background: none; border: 0; box-shadow: none; } .pp-side .pw-more > div a { padding: 9px 12px; font-size: .92rem; color: hsl(var(--color-base) / .86); }
+[data-pw-front] .pp-welcome .pp-house-screen { background: var(--pw-front) 50% / cover no-repeat; } [data-pw-front] .pp-welcome .pp-house-screen > * { display: none; }
+[data-pw-door] .pp-house.is-closed { background: linear-gradient(hsl(var(--color-background) / .35), hsl(var(--color-background) / .7)), var(--pw-door) 50% / cover no-repeat; } [data-pw-door] .pp-house.is-closed > * { display: none; }
+[data-pw-hero="plain"] .pp-welcome-card :is(.pp-house, .pp-engraving) { display: none; } [data-pw-hero="plain"] .pp-welcome .pp-card { margin: 0; } [data-pw-hero="compact"] .pp-welcome { padding-block: 0 32px; } [data-pw-hero="compact"] .pp-welcome h1 { font-size: clamp(2.2rem, 4vw, 3.2rem); max-width: none; margin: 8px 0 12px; }
+@media (min-width: 900px) { [data-pw-hero="mirrored"] .pp-welcome { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); } [data-pw-hero="mirrored"] .pp-welcome-card { order: -1; } [data-pw-hero="compact"] .pp-welcome { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } [data-pw-hero="plain"] .pp-welcome:not(:has(.pp-card)) { grid-template-columns: 1fr; } [data-pw-hero="plain"] .pp-welcome:not(:has(.pp-card)) h1 { max-width: none; } }
+@media (min-width: 1100px) { [data-pw-columns]:not([data-pw-columns="design"]) .pp-plans { grid-template-columns: repeat(var(--pw-columns), minmax(0, 1fr)); }
+    :is([data-pw-columns="2"], [data-pw-columns="3"], [data-pw-columns="4"]) .pp-home .pp-tiers { display: grid; gap: 16px; grid-template-columns: repeat(var(--pw-columns), minmax(0, 1fr)); border: 0; } :is([data-pw-columns="2"], [data-pw-columns="3"], [data-pw-columns="4"]) .pp-home .pp-tiers > header { grid-column: 1 / -1; padding: 0; }
+    :is([data-pw-columns="2"], [data-pw-columns="3"], [data-pw-columns="4"]) .pp-home .pp-tier.pp-tier { display: flex; flex-direction: column; align-items: stretch; margin: 0; padding: 22px; border: 1px solid var(--pp-line); } :is([data-pw-columns="2"], [data-pw-columns="3"], [data-pw-columns="4"]) .pp-home .pp-tier-price { margin-top: auto; } :is([data-pw-columns="2"], [data-pw-columns="3"], [data-pw-columns="4"]) .pp-home .pp-tier-name { flex-direction: column; align-items: stretch; } :is([data-pw-columns="2"], [data-pw-columns="3"], [data-pw-columns="4"]) .pp-home .pp-tier-name > :is(img, .pw-film) { width: 100%; aspect-ratio: 16/9; } :is([data-pw-columns="2"], [data-pw-columns="3"], [data-pw-columns="4"]) .pp-home .pp-tier .pp-button { justify-self: stretch; text-align: center; } }
+@media (min-width: 1100px) { :is([data-pw-columns="2"], [data-pw-columns="3"], [data-pw-columns="4"]) .pp-home #subscriptions { display: flex; flex-wrap: wrap; gap: 0 16px; } :is([data-pw-columns="2"], [data-pw-columns="3"], [data-pw-columns="4"]) .pp-home #subscriptions > * { width: 100%; } :is([data-pw-columns="2"], [data-pw-columns="3"], [data-pw-columns="4"]) .pp-home #subscriptions > .pp-tiers:not(:only-of-type):not(:has(> .pp-tier ~ .pp-tier)) { width: calc((100% - (var(--pw-columns) - 1) * 16px) / var(--pw-columns)); grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; } :is([data-pw-columns="2"], [data-pw-columns="3"], [data-pw-columns="4"]) .pp-home #subscriptions > .pp-tiers:not(:only-of-type):not(:has(> .pp-tier ~ .pp-tier)) > header { min-height: 3.4rem; align-content: end; } }

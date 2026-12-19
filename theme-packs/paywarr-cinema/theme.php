@@ -3,6 +3,7 @@
 $theme = require dirname(__DIR__) . '/paywarr/theme.php';
 $theme['name'] = 'Cinema';
 $theme['contract'] = 1;
+$theme['settings'] = array_merge($theme['settings'], require dirname(__DIR__) . '/paywarr/data/design-fields.php');
 
 // A dark auditorium with one warm light. A color saved in the admin wins over these.
 $colors = [

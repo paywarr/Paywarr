@@ -55,6 +55,9 @@ foreach (['Basic' => 9, 'Standard' => 14, 'Family with every library' => 19] as 
         $product->plans()->create(['name' => 'Yearly', 'type' => 'recurring', 'billing_period' => 1, 'billing_unit' => 'year'])->prices()->create(['currency_code' => $currency, 'price' => 140]);
     }
 }
+// A category with a single product: its shelf must not grow that product to the whole page.
+$lone = Product::create(['name' => 'Kids', 'slug' => 'kids', 'category_id' => Category::create(['name' => 'Kids', 'slug' => 'kids'])->id, 'server_id' => $server->id, 'description' => '<p>Cartoons.</p>']);
+$lone->plans()->create(['name' => 'Once', 'type' => 'one-time'])->prices()->create(['currency_code' => $currency, 'price' => 10]);
 $product->upgrades()->attach(Product::where('name', 'Standard')->value('id'));
 Setting::updateOrCreate(['key' => 'credits_enabled', 'settingable_type' => null], ['value' => '1', 'type' => 'boolean']);
 Illuminate\Support\Facades\Cache::forget('settings');

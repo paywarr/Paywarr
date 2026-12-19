@@ -1,4 +1,4 @@
-@php(extract((require base_path('themes/paywarr/data/navigation.php'))()))
+@php(extract((require base_path('themes/paywarr/data/navigation.php'))(true)))
 <x-navigation.scope class="bn-nav">
     <div class="bn-top">
         @include('parts.nav.brand')
@@ -22,6 +22,7 @@
         @continue($url === '' || rtrim($url, '/') === rtrim(route('dashboard'), '/'))
         <x-navigation.dock-link :url="$url" :icon="$link['icon'] ?? 'ri-apps-2'" :name="$link['name']" :active="$link['active'] ?? false" :spa="$link['spa'] ?? true" />
         @endforeach
+        @if($section['key'] === 'staff')<x-navigation.more :links="$more"><x-ri-more-2-line aria-hidden="true" /></x-navigation.more>@endif
         @if($section['staffPanel'] ?? false)<x-navigation.dock-link :url="route('filament.admin.pages.dashboard')" icon="ri-tools" :name="__('navigation.admin')" :active="false" :spa="false" />@endif
         @endforeach
     </nav>

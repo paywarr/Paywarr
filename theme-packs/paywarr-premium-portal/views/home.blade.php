@@ -10,7 +10,7 @@
                 @if($shopLocked)
                 <a class="pp-button" href="{{ $user ? route('extensions.wizarr.discord') : route('login') }}" wire:navigate>{{ __($h . ($user ? 'locked_connect' : 'locked_login')) }}</a>
                 @else
-                <a class="pp-button" href="#subscriptions">{{ $button }}</a>
+                <a class="pp-button" href="{{ $plansUrl }}">{{ $button }}</a>
                 @endif
                 @if($user)
                 <a class="pp-text-link" href="{{ route('dashboard') }}" wire:navigate>{{ __($h . 'to_dashboard') }}</a>
@@ -38,6 +38,8 @@
 
     {!! hook('pages.home.top') !!}
 
+    @foreach($blocks as $block)
+    @if($block === 'plans')
     @if($shelves)
     <section id="subscriptions" class="pp-section">
         <h2>{{ __($h . 'subscriptions') }}</h2>
@@ -79,6 +81,7 @@
     </section>
     @endif
 
+    @elseif($block === 'guide')
     <div class="pp-letter">
         @if($steps)
         <section>
@@ -93,10 +96,13 @@
         </section>
     </div>
 
+    @else
     <section class="pp-section pp-faq">
         <h2>{{ __($h . 'faq_title') }}</h2>
         <div>@foreach($faq as $item)<details><summary>{{ $item['question'] }}</summary><p>{{ $item['answer'] }}</p></details>@endforeach</div>
     </section>
 
+    @endif
+    @endforeach
     {!! hook('pages.home') !!}
 </div>

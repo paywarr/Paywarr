@@ -8,11 +8,13 @@
             @if($shopLocked)
             <a class="mc-button" href="{{ $user ? route('extensions.wizarr.discord') : route('login') }}" wire:navigate>{{ __($h . ($user ? 'locked_connect' : 'locked_login')) }}</a>
             @else
-            <a class="mc-link" href="#subscriptions">{{ $button }}</a>
+            <a class="mc-link" href="{{ $plansUrl }}">{{ $button }}</a>
             @endif
         </div>
         <x-rack :shelves="$shelves" :posters="$posters" />
     </header>
+    @foreach($blocks as $block)
+    @if($block === 'plans')
     @if($shelves)
     <div id="subscriptions">
         @foreach($shelves as $shelf)
@@ -24,7 +26,7 @@
         @endforeach
     </div>
     @endif
-    {!! hook('pages.home.top') !!}
+    @elseif($block === 'guide')
     <div class="mc-facts">
         @if($steps)<section><h2>{{ __($h . 'steps_title') }}</h2><ol>@foreach($steps as $step)<li>{{ $step }}</li>@endforeach</ol></section>@endif
         <section><h2>{{ __($h . 'apps_title') }}</h2><p>{{ $badge }}. {{ __($h . 'apps_text') }}</p>@if($types)<table><tbody>@foreach($types as $type)<tr><th scope="row">{{ ucfirst($type) }}</th><td>{{ __($h . 'devices')[$type] }}</td></tr>@endforeach</tbody></table>@endif</section>
@@ -36,8 +38,12 @@
             @endif
         </section>
     </div>
+    @else
     <section class="mc-questions"><h2>{{ __($h . 'faq_title') }}</h2>
         <div>@foreach($faq as $item)<details @if($loop->first) open @endif><summary>{{ $item['question'] }}</summary><p>{{ $item['answer'] }}</p></details>@endforeach</div>
     </section>
+    @endif
+    @if($loop->first){!! hook('pages.home.top') !!}@endif
+    @endforeach
     {!! hook('pages.home') !!}
 </div>

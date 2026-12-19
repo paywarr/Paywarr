@@ -1,4 +1,4 @@
-@php(extract((require base_path('themes/paywarr/data/navigation.php'))()))
+@php(extract((require base_path('themes/paywarr/data/navigation.php'))(true)))
 <x-navigation.scope class="pp-nav">
     <aside class="pp-side" aria-label="{{ config('app.name') }}">
         <div class="pp-side-brand">@include('parts.nav.brand')</div>
@@ -13,7 +13,7 @@
             @endforeach
             @foreach($sections as $section)
                 @continue($section['links']->isEmpty() && !($section['staffPanel'] ?? false))
-                <p class="pp-side-label">{{ $section['name'] }}</p>
+                @if(theme('menu', 'short') === 'full')<p class="pp-side-label">{{ $section['name'] }}</p>@endif
                 @if($section['staffPanel'] ?? false)
                 <x-navigation.item :link="['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false]" />
                 @endif
@@ -23,6 +23,7 @@
                 @endunless
                 @endforeach
             @endforeach
+            <x-navigation.more :links="$more" />
         </nav>
         @guest
         <div class="pp-side-guest">

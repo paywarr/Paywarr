@@ -14,7 +14,7 @@ return [
             'status' => __('services.statuses.' . $status),
             'tone' => ['active' => 'success', 'suspended' => 'inactive', 'cancelled' => 'inactive'][$status] ?? 'warning',
             'price' => $service->formattedPrice,
-            'image' => $service->product->image ? Storage::url($service->product->image) : null,
+            'image' => $service->product->image ? Storage::url($service->product->image) : (require __DIR__ . '/picture.php')('art_product'),
             'period' => $plan->type === 'recurring' ? __('services.every_period', [
                 'period' => $plan->billing_period > 1 ? $plan->billing_period : '',
                 'unit' => trans_choice(__('services.billing_cycles.' . $plan->billing_unit), $plan->billing_period),
