@@ -41,10 +41,11 @@
         <ol>@foreach($steps as $step)<li><span>{{ $step }}</span></li>@endforeach</ol>
     </section>
     @endif
-    <section class="cn-screens"><div class="cn-wide">
-        <h2>{{ __($h . 'apps_title') }}</h2><p>{{ __($h . 'apps_text') }}</p>
-        @if($types)<ul>@foreach($types as $type)<li><strong>{{ ucfirst($type) }}</strong> {{ __($h . 'devices')[$type] }}</li>@endforeach</ul>@endif
-    </div></section>
+    <section class="cn-screens cn-wide"><div class="cn-sign"><div class="cn-sign-board">
+        <h2>{{ __($h . 'apps_title') }}</h2>
+        <div class="cn-sign-text"><p>{{ __($h . 'apps_text') }}</p>
+        @if($types)<ul>@foreach($types as $type)<li>{{ ucfirst($type) }}: {{ __($h . 'devices')[$type] }}</li>@endforeach</ul>@endif</div>
+    </div></div></section>
     <section class="cn-wide cn-faq">
         <h2>{{ __($h . 'faq_title') }}</h2>
         <dl>@foreach($faq as $item)<div><dt>{{ $item['question'] }}</dt><dd>{{ $item['answer'] }}</dd></div>@endforeach</dl>

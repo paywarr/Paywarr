@@ -7,7 +7,7 @@
         @if($card['features'])<ul class="pp-ticks">@foreach($card['features'] as $feature)<li>{{ $feature }}</li>@endforeach</ul>@endif
     </div>
     <aside class="pp-sheet pp-terms">
-        @if($card['image'])<img src="{{ $card['image'] }}" alt="{{ $card['name'] }}">@endif
+        @if($card['image'])<img src="{{ $card['image'] }}" alt="{{ $card['name'] }}">@else<span class="pp-plate"><x-engraving /></span>@endif
         <p class="pp-terms-price"><strong>{{ $card['price'] }}</strong> {{ $card['period'] }}</p>
         @if($card['trial'])<p class="pp-chip" data-tone="success">{{ __('paywarr-theme::home.trial', ['days' => $card['trial']]) }}</p>@endif
         @if($card['available'])

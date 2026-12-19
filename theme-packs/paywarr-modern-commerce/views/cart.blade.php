@@ -15,7 +15,7 @@
         <h2>{{ __('product.order_summary') }}</h2>
         @include('parts.cart.totals')
         @include('parts.cart.coupon')
-        @include('parts.cart.submit')
+        @include('parts.cart.submit')<i class="mc-barcode" aria-hidden="true"></i>
     </div>
     @endif
 </div>

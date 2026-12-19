@@ -5,7 +5,7 @@
         @forelse($services as $service)
         @php($row = $record($service))
         <a class="bn-tile" href="{{ $row['url'] }}" wire:navigate data-tone="{{ $row['tone'] }}">
-            <div class="bn-service-art">@if($row['image'])<img src="{{ $row['image'] }}" alt="">@else<x-ri-play-fill aria-hidden="true" />@endif</div>
+            @if($row['image'])<div class="bn-service-art"><img src="{{ $row['image'] }}" alt=""></div>@else<x-art :name="$row['title']" />@endif
             <h2>{{ $row['title'] }}</h2>
             <p>{{ $row['price'] }} {{ $row['period'] }}</p>
             <span class="bn-state">{{ $row['status'] }}</span>

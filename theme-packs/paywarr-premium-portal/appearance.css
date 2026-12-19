@@ -254,3 +254,48 @@ body.wh-v2[data-paywarr-theme="paywarr-premium-portal"] { --pw-modal-radius: 4px
 @media (prefers-reduced-motion: reduce) { .pp-shell *, .pp-card { transition: none !important; } }
 .pp-native .text-primary-100, .pp-native .text-base\/50 { color: var(--pp-muted); }
 .wh-v2 .bg-primary.text-white:is(a, button) { border-radius: 3px; }
+
+/* Craft: engine-turned engraving, foil and the double frame of a certificate */
+@property --pp-foil { syntax: "<percentage>"; inherits: false; initial-value: 130%; }
+.pp-engraving { position: absolute; z-index: -1; aspect-ratio: 1; color: var(--pp-brass); stroke-width: .28; pointer-events: none; }
+.pp-main { overflow-x: clip; }
+.wh-v2 .pp-sheet, .wh-v2 .pp-statement { box-shadow: inset 0 0 0 5px var(--pp-sheet), inset 0 0 0 6px var(--pp-line); }
+.pp-card { color-scheme: dark; background: linear-gradient(135deg, hsl(162 34% 21%), hsl(165 42% 8%) 75%); box-shadow: inset 0 1px hsl(var(--color-primary) / .5), 0 2px 3px #0006, 0 34px 54px -26px #000; transition: transform .5s cubic-bezier(.2, .8, .2, 1), box-shadow .5s; }
+.pp-card::after { inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(112deg, transparent 38%, hsl(var(--color-primary) / .1) 44%, hsl(46 90% 88% / .34) 50%, hsl(var(--color-primary) / .1) 56%, transparent 62%) var(--pp-foil) 0 / 260% 100% no-repeat; }
+.pp-card .pp-engraving { width: 92%; inset-inline-end: -26%; top: 50%; translate: 0 -50%; opacity: .5; stroke-width: .4; }
+.pp-card-name { text-shadow: 0 1px 0 #000a, 0 -1px 0 hsl(46 60% 90% / .22); }
+.pp-card-house { color: var(--pp-brass); }
+.pp-card-seal { background: conic-gradient(from 20deg, hsl(var(--color-primary)), hsl(46 80% 88%), hsl(var(--color-primary)), hsl(36 45% 38%), hsl(var(--color-primary))); box-shadow: inset 0 0 0 4px hsl(164 40% 11%), inset 0 0 0 5px hsl(var(--color-primary) / .7); }
+.pp-welcome-card { position: relative; isolation: isolate; }
+.pp-welcome-card > .pp-engraving { width: min(760px, 165%); left: 50%; top: 50%; translate: -50% -50%; opacity: .2; stroke-width: .2; -webkit-mask: radial-gradient(closest-side, #000 45%, #0000); mask: radial-gradient(closest-side, #000 45%, #0000); }
+.pp-button:not(.is-quiet), .wh-v2 .ag-button { border-color: hsl(36 45% 42%); background: linear-gradient(112deg, transparent 40%, hsl(46 95% 92% / .6) 50%, transparent 60%) var(--pp-foil) 0 / 260% 100% no-repeat, linear-gradient(hsl(44 68% 76%), var(--pp-brass) 45%, hsl(39 48% 54%)) var(--pp-brass); box-shadow: inset 0 1px hsl(46 90% 90% / .75), 0 1px 2px #0007; text-shadow: 0 1px hsl(46 80% 85% / .5); }
+.pp-button:active { translate: 0 1px; box-shadow: inset 0 1px 3px #0006; }
+.pp-figures div { gap: 10px; } .pp-figures div { border: 0; padding: 7px 0; } .pp-figures div::before { content: ""; order: 1; flex: 1; border-bottom: 2px dotted hsl(var(--color-primary) / .4); } .pp-figures dd { order: 2; color: var(--pp-brass); font-size: 2rem; line-height: 1; }
+.pp-side { background: linear-gradient(var(--pp-sheet) 55%, hsl(var(--color-primary) / .05)), var(--pp-sheet); box-shadow: inset -4px 0 var(--pp-sheet), inset -5px 0 hsl(var(--color-primary) / .16); }
+.pp-link { position: relative; transition: padding .25s, color .15s; } .pp-link[aria-current] { box-shadow: none; background: linear-gradient(90deg, hsl(var(--color-primary) / .16), transparent); padding-inline-start: 26px; }
+.pp-link[aria-current]::before { content: ""; position: absolute; inset-inline-start: 11px; top: calc(50% - 3px); width: 6px; height: 6px; rotate: 45deg; background: var(--pp-brass); } .pp-link:not([aria-current]):hover { padding-inline-start: 18px; }
+.pp-plate { position: relative; order: -1; display: block; aspect-ratio: 16/9; overflow: hidden; isolation: isolate; border: 1px solid hsl(var(--color-primary) / .3); border-radius: 3px; background: radial-gradient(circle at 50% 50%, hsl(162 30% 22%), hsl(165 40% 9%) 75%); } .pp-plate .pp-engraving { width: 78%; left: 11%; top: 50%; translate: 0 -50%; stroke-width: .35; opacity: .75; }
+.pp-plan { position: relative; transition: background .3s; } .pp-plan:hover { background: var(--pp-sheet); } .pp-plan.is-popular { box-shadow: inset 0 3px var(--pp-brass), inset 0 5px var(--pp-sheet), inset 0 6px hsl(var(--color-primary) / .6); } .pp-plan.is-popular .pp-tier-price strong { color: var(--pp-brass); }
+.pp-plate .pp-engraving, .pp-pass .pp-engraving { transition: rotate 1.6s cubic-bezier(.2, .7, .2, 1), opacity .4s; } :is(.pp-plan, .pp-pass):hover .pp-engraving { rotate: 25deg; opacity: 1; }
+.pp-tier { position: relative; transition: border-color .2s, padding .3s; } .pp-tier.is-popular { margin-inline: -20px; padding-inline: 20px; background: linear-gradient(90deg, hsl(var(--color-primary) / .13), transparent 80%); border-color: hsl(var(--color-primary) / .55); } .pp-tier.is-popular .pp-tier-price strong { color: var(--pp-brass); }
+@media (max-width: 639px) { .pp-tier.is-popular { margin-inline: -12px; padding-inline: 12px; } }
+.pp-steps { counter-reset: s; } .pp-steps li::before { content: counter(s, upper-roman); flex: none; width: 1.8em; }
+.pp-faq summary { display: flex; justify-content: space-between; gap: 20px; list-style: none; } .pp-faq summary::-webkit-details-marker { display: none; } .pp-faq summary::after { content: ""; flex: none; align-self: center; width: 15px; height: 15px; background: linear-gradient(var(--pp-brass) 0 0) center / 100% 1px no-repeat, linear-gradient(var(--pp-brass) 0 0) center / 1px 100% no-repeat; transition: rotate .3s; } .pp-faq [open] summary::after { rotate: 45deg; } .pp-faq p { padding-inline-start: 0; }
+.pp-pass { position: relative; isolation: isolate; overflow: hidden; background: linear-gradient(135deg, hsl(162 30% 18%), hsl(165 40% 8%) 75%); box-shadow: 0 20px 34px -24px #000; transition: border-color .2s, translate .3s; } .pp-pass .pp-engraving { width: 75%; inset-inline-end: -24%; top: 50%; translate: 0 -50%; opacity: .34; stroke-width: .4; } .pp-pass:not([data-tone="success"]) .pp-engraving { color: var(--pp-muted); } .pp-pass:hover { translate: 0 -3px; }
+.pp-auth { position: relative; isolation: isolate; overflow: clip; } .pp-auth > .pp-engraving { width: max(1100px, 88vw); left: 50%; top: 50%; translate: -50% -50%; opacity: .13; stroke-width: .12; }
+.pp-auth-sheet { position: relative; border: 0; padding: 40px clamp(20px, 4vw, 44px); background: hsl(var(--color-background) / .9); box-shadow: 0 0 0 1px hsl(var(--color-primary) / .75), 0 0 0 6px hsl(var(--color-background)), 0 0 0 7px hsl(var(--color-primary) / .35), 0 50px 90px -50px #000; }
+.pp-auth-sheet::before { content: ""; position: absolute; top: -8px; left: calc(50% - 8px); width: 16px; height: 16px; rotate: 45deg; background: var(--pp-brass); box-shadow: 0 0 0 5px hsl(var(--color-background)); }
+.pp-greeting { border-bottom: 1px solid var(--pp-line); margin-bottom: 28px; padding-bottom: 24px; position: relative; } .pp-greeting::after { content: ""; position: absolute; bottom: -2px; inset-inline-start: 0; width: 84px; height: 3px; background: var(--pp-brass); }
+@media (hover: hover) { .pp-card:hover { transform: perspective(900px) rotateX(7deg) rotateY(-11deg) scale(1.02); box-shadow: inset 0 1px hsl(var(--color-primary) / .5), 22px 40px 60px -26px #000; } }
+@media (prefers-reduced-motion: no-preference) {
+    .pp-card::after, .pp-button, .wh-v2 .ag-button { transition-property: --pp-foil, filter, transform; transition-duration: .9s; }
+    .pp-card:hover::after, .pp-button:hover, .wh-v2 .ag-button:hover { --pp-foil: -30%; }
+    .pp-welcome .pp-card { animation: pp-deal 1s cubic-bezier(.2, .85, .25, 1) both; } .pp-welcome .pp-card::after { animation: pp-foil 1.6s .7s ease-in-out both; }
+    .pp-welcome-card > .pp-engraving, .pp-auth > .pp-engraving { animation: pp-turn 240s linear infinite; }
+}
+@media (prefers-reduced-motion: reduce) { .pp-card, .pp-card:hover, .pp-pass:hover { transform: none; translate: none; } .pp-engraving { transition: none !important; rotate: none !important; } }
+@keyframes pp-deal { from { opacity: 0; transform: perspective(900px) translateY(60px) rotateX(-35deg) rotateZ(-8deg); } }
+@keyframes pp-foil { from { --pp-foil: 130%; } to { --pp-foil: -30%; } }
+@keyframes pp-turn { to { rotate: 360deg; } }
+.wh-v2 .pw-dash-card { box-shadow: inset 0 0 0 4px var(--pp-sheet), inset 0 0 0 5px hsl(var(--color-primary) / .14); }
+.pp-plans { border: 0; background: none; padding: 1px; } .pp-plan { outline: 1px solid var(--pp-line); }
