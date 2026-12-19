@@ -11,6 +11,7 @@
             <a class="mc-link" href="#subscriptions">{{ $button }}</a>
             @endif
         </div>
+        <x-price-list :shelves="$shelves" />
     </header>
     @if($shelves)
     <div id="subscriptions">

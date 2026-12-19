@@ -9,5 +9,6 @@
         <div class="mc-receipt-item">@if($product->image)<img src="{{ Storage::url($product->image) }}" alt="">@endif<strong>{{ $product->name }}</strong><div class="mc-prose">{!! $product->description !!}</div></div>
         @include('parts.checkout.totals')
         @include('parts.checkout.submit')
+        <i class="mc-barcode" aria-hidden="true"></i>
     </div>
 </div>

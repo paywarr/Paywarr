@@ -21,6 +21,7 @@
         </div>
         @if($user)
         <div class="pp-welcome-card">
+            <x-engraving />
             <x-membership-card :name="$user->name" :number="$user->id" :since="$user->created_at?->format('Y')" />
             @foreach($watch as $link)
             <a class="pp-text-link" href="{{ $link['url'] }}" target="_blank" rel="noopener">{{ $link['label'] }}</a>
@@ -28,6 +29,7 @@
         </div>
         @else
         <div class="pp-welcome-card">
+            <x-engraving />
             <x-membership-card :name="__('Your name here')" :since="date('Y')" />
         </div>
         @endif

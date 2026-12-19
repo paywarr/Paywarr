@@ -5,6 +5,7 @@
         @forelse($services as $service)
         @php($row = $record($service))
         <a class="pp-pass" data-tone="{{ $row['tone'] }}" href="{{ $row['url'] }}" wire:navigate>
+            <x-engraving />
             <span class="pp-chip" data-tone="{{ $row['tone'] }}">{{ $row['status'] }}</span>
             <strong>{{ $row['title'] }}</strong>
             <span class="pp-pass-foot"><span>{{ $row['price'] }} {{ $row['period'] }}</span>@if($row['renews'])<span>{{ __('services.renews_on') }}: {{ $row['renews'] }}</span>@endif</span>

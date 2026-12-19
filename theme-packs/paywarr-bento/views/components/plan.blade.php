@@ -5,7 +5,7 @@
         @if($product['popular'])<span class="bn-tag">{{ __('paywarr-theme::home.popular') }}</span>@endif
         @if($product['trial'])<span class="bn-tag">{{ __('paywarr-theme::home.trial', ['days' => $product['trial']]) }}</span>@endif
     </div>
-    @if($product['image'])<img src="{{ $product['image'] }}" alt="" loading="lazy">@endif
+    @if($product['image'])<img src="{{ $product['image'] }}" alt="" loading="lazy">@elseif(!theme('small_images', false))<x-art :name="$product['name']" />@endif
     @if($product['features'])<ul class="bn-tags">@foreach($product['features'] as $feature)<li>{{ $feature }}</li>@endforeach</ul>@endif
     <div class="bn-prose">{!! $product['description'] !!}</div>
     <div class="bn-plan-foot"><p><b>{{ $product['price'] }}</b> {{ $product['period'] }}</p>

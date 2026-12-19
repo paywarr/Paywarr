@@ -86,3 +86,10 @@ gives them, the modals and Paymenter's framed pages one structure; a design sets
 - `--pw-modal-radius`: the corners of modals (otherwise the design's own radius).
 - `.pw-subtabs`: the links between the account pages, from `<x-navigation.account-tabs />`. Every design shows them,
   in its frame for `kind="account"` and on `client/account/index`, where its menu does not.
+
+## Drawings and motion
+
+The four designs draw their decoration themselves, in CSS and small Blade components (`x-engraving`, `x-poster-art`,
+`x-art`, `x-price-list`), without scripts or files from elsewhere, and in the design's own colors. They are hidden from
+screen readers and never carry something the page does not also say in text. Everything that moves by itself is inside
+`@media (prefers-reduced-motion: no-preference)`.

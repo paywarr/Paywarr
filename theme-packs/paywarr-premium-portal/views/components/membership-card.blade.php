@@ -1,6 +1,7 @@
 @props(['name', 'number' => null, 'since' => null, 'active' => null])
 {{-- The card a member carries: only decoration around facts that are also on the page. --}}
 <div {{ $attributes->merge(['class' => 'pp-card']) }}>
+    <x-engraving />
     <span class="pp-card-house">{{ config('app.name') }}</span>
     <span class="pp-card-seal" aria-hidden="true"></span>
     <strong class="pp-card-name">{{ $name }}</strong>
