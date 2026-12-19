@@ -226,9 +226,42 @@ An open attempt can always be resumed.
 Ending access (expiry, release, refund, revocation) never cancels services or
 touches invoices and support. Turning sales off keeps grants and open attempts.
 
+## One-time Access and Product Access together
+
+*Shop Access → Premium Access* has one choice: **Disabled** (default), **One-time
+Access**, **Product Access** (V2, below) or **Both**. Underneath, these are two
+independent switches, so changing one never changes the other's settings.
+
+| | One-time Access | Product Access |
+|---|---|---|
+| Customer buys | a fee, no product | a Paymenter product |
+| Settings | `shop_admission:onetime` (fee, currency, terms) | `shop_admission:sales` |
+| Places | pool `onetime`: own limit and validity | pool `premium`: shared or per service |
+| Access lasts | the validity, or until revoked | as long as the service |
+| Invoice line | no reference: nothing is provisioned | the service of the checkout |
+
+- **Shared:** accepted gateways, hold and settlement times, portal texts, the admin
+  page, and the payment state machine (`AdmissionPayments::settle`).
+- **The offer.** `OneTimeAccess::offer` computes the amount with Paymenter's tax rules.
+  The confirmation link is signed for 30 minutes and carries a digest of the account,
+  amount, currency, terms, validity, gateways and settings revisions. `start` computes
+  it again under the locks; any difference must be confirmed again.
+- **One place per customer.** Both ways lock the customer first. An open payment or a
+  place of one model blocks buying the other. A customer with one-time access shops
+  like any admitted customer and uses no premium place.
+- **Upgrade.** `2026_12_19_000001_add_paywarr_onetime_pool` only adds the pool row.
+  Product settings, limits, places and grants stay. Earlier one-time places stay in the
+  premium pool with their terms. A fee saved by the first version appears as a draft and
+  stays off until staff choose One-time Access.
+- **Known limit.** As for products, a refund made outside a gateway that reports it is
+  recorded by staff under *Members & places*.
+
+Sections above that describe selling a fee from the premium pool are the first
+version; the payment rules (steps 3–6) still apply to both models.
+
 ## Premium Access V2: services and products
 
-Premium Access V2 replaces the one-time fee with Paymenter's own catalogue. Staff
+Premium Access V2 sells access with Paymenter's own catalogue. Staff
 offer ordinary Paymenter products. Customers who are not admitted buy one of
 them through native checkout and the cart. Paid access stays
 **off** by default. Applications, invitations and admitted customers are not

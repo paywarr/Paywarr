@@ -72,7 +72,7 @@ $live = fn (User|string $who) => $seats->live(Store::key($who instanceof User ? 
 $created = ['gateway' => null, 'currency' => null];
 
 try {
-    seat_ok(DB::table('paywarr_admission_pools')->whereNull('capacity')->count() === 2, 'the migration seeds both pools unlimited (no capacity by default)');
+    seat_ok(DB::table('paywarr_admission_pools')->whereNull('capacity')->count() === 3, 'the migrations seed every pool unlimited (no capacity by default)');
     seat_ok(Payments::read()['mode'] === 'off', 'paid access is off by default');
     // A clean slate for the one-time backfill (earlier fixtures may have allocated).
     DB::table('paywarr_admission_seats')->delete();

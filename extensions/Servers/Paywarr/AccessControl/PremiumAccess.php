@@ -276,7 +276,8 @@ final class PremiumAccess
             return;
         }
         unset(self::$claimed[spl_object_id($service)]);
-        $user = User::query()->findOrFail($service->user_id);
+        // The customer's lock (already held by Paymenter's checkout) keeps the two ways to buy access apart.
+        $user = User::query()->lockForUpdate()->findOrFail($service->user_id);
         $settings = AdmissionPayments::read();
         $seats = new AdmissionSeats;
         $identity = AdmissionStore::key((string) $user->email);
@@ -286,7 +287,7 @@ final class PremiumAccess
         try {
             $seats->allocate('premium', function () use ($seats, $settings, $service, $claim, $user, $identity, $scope, $now, $full): void {
                 (new AdmissionPayments)->expireHolds($now);
-                if ($seats->live($identity, $scope) !== null) {
+                if (DB::table('paywarr_admission_seats')->where('live_identity', $identity)->whereIn('scope', ['', $scope])->lockForUpdate()->exists()) {
                     throw new DisplayException(AdmissionCopy::texts()['buy_not_eligible']);
                 }
                 if ($settings['capacity'] === 'service') {

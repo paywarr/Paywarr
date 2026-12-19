@@ -33,8 +33,8 @@ use Throwable;
  * not account credit, add up to exactly its one line, for its owner. The place
  * lives as long as the service: cancelling or deleting it frees the place.
  *
- * V1 places (a one-time fee on an invoice line without a product) keep their
- * terms and are settled by the same state machine until they end.
+ * A one-time fee (OneTimeAccess, and places bought with the first version) is an
+ * invoice line without a product; the same state machine settles it.
  */
 final class AdmissionPayments
 {
@@ -267,7 +267,7 @@ final class AdmissionPayments
             return null;
         }
 
-        return DB::table('paywarr_admission_seats')->where('user_id', $user->id)->where('pool', 'premium')
+        return DB::table('paywarr_admission_seats')->where('user_id', $user->id)->whereIn('pool', AdmissionSeats::PAID)
             ->where('state', 'reserved')->whereNotNull('invoice_id')->first();
     }
 
@@ -407,22 +407,22 @@ final class AdmissionPayments
     /**
      * The one state machine of a payment attempt; idempotent. Payment events,
      * the scheduler and staff all come here. Lock order as checkout: the
-     * customer, the premium pool, the invoice, the seat, then the admission.
+     * customer, the place's pool, the invoice, the seat, then the admission.
      * Returns the seat's state afterwards, or null for any other invoice.
      */
     public function settle(int $invoiceId, ?int $now = null): ?string
     {
         $now ??= time();
-        $owner = DB::table('paywarr_admission_seats')->where('invoice_id', $invoiceId)->value('user_id');
-        if ($owner === null) {
+        $place = DB::table('paywarr_admission_seats')->where('invoice_id', $invoiceId)->first(['user_id', 'pool']);
+        if ($place?->user_id === null) {
             return null;
         }
         $seats = new AdmissionSeats;
 
-        return DB::transaction(function () use ($invoiceId, $owner, $now, $seats): string {
-            User::query()->lockForUpdate()->find((int) $owner);
+        return DB::transaction(function () use ($invoiceId, $place, $now, $seats): string {
+            User::query()->lockForUpdate()->find((int) $place->user_id);
 
-            return $seats->allocate('premium', fn () => $this->transition($invoiceId, $now, $seats), $now, false);
+            return $seats->allocate((string) $place->pool, fn () => $this->transition($invoiceId, $now, $seats), $now, false);
         }, 3);
     }
 
@@ -542,13 +542,13 @@ final class AdmissionPayments
     }
 
     /**
-     * Within an allocation of the premium pool (pool locked): attempts past
+     * Within an allocation of $pool (pool locked): attempts past
      * their hold with no money at all end now, so their places can be taken.
      * Anything with money or a pending payment is left to settle().
      */
-    public function expireHolds(int $now): void
+    public function expireHolds(int $now, string $pool = 'premium'): void
     {
-        $overdue = DB::table('paywarr_admission_seats')->where('pool', 'premium')->where('state', 'reserved')
+        $overdue = DB::table('paywarr_admission_seats')->where('pool', $pool)->where('state', 'reserved')
             ->whereNotNull('invoice_id')->where('reserved_until', '<=', $now)->limit(50)->get();
         foreach ($overdue as $seat) {
             $invoice = Invoice::query()->lockForUpdate()->find($seat->invoice_id);
@@ -573,10 +573,11 @@ final class AdmissionPayments
     {
         $now ??= time();
         $seats = new AdmissionSeats;
-        $seats->allocate('ordinary', fn () => null, $now, false);
-        $seats->allocate('premium', fn () => null, $now, false);
+        foreach (array_keys($seats->pools()) as $pool) {
+            $seats->allocate($pool, fn () => null, $now, false);
+        }
         $failed = 0;
-        DB::table('paywarr_admission_seats')->where('pool', 'premium')->whereNotNull('invoice_id')->whereNull('resolved_at')
+        DB::table('paywarr_admission_seats')->whereIn('pool', AdmissionSeats::PAID)->whereNotNull('invoice_id')->whereNull('resolved_at')
             ->where(fn ($q) => $q->whereIn('state', ['reserved', 'active'])->orWhere(fn ($q) => $q->where('state', 'released')->whereNull('granted_at')))
             ->orderBy('id')->chunkById(100, function ($chunk) use ($now, &$failed): void {
                 foreach ($chunk as $seat) {
@@ -605,15 +606,18 @@ final class AdmissionPayments
             throw new DomainException('Permission required.');
         }
         $seats = new AdmissionSeats;
-        $owner = DB::table('paywarr_admission_seats')->where('id', $seatId)->value('user_id');
-        DB::transaction(function () use ($owner, $seatId, $action, $seats, $expectedVersion): void {
-            if ($owner !== null) {
-                User::query()->lockForUpdate()->find($owner);
+        $place = DB::table('paywarr_admission_seats')->where('id', $seatId)->first(['user_id', 'pool']);
+        if ($place === null || !in_array($place->pool, AdmissionSeats::PAID, true)) {
+            throw new DomainException('Refresh: this attempt is closed.');
+        }
+        DB::transaction(function () use ($place, $seatId, $action, $seats, $expectedVersion): void {
+            if ($place->user_id !== null) {
+                User::query()->lockForUpdate()->find($place->user_id);
             }
-            $seats->allocate('premium', function () use ($seatId, $action, $seats, $expectedVersion): void {
+            $seats->allocate((string) $place->pool, function () use ($place, $seatId, $action, $seats, $expectedVersion): void {
                 $seat = DB::table('paywarr_admission_seats')->where('id', $seatId)->lockForUpdate()->first();
                 $now = time();
-                if ($seat === null || $seat->pool !== 'premium' || $seat->invoice_id === null || $seat->resolved_at !== null
+                if ($seat === null || $seat->pool !== $place->pool || $seat->invoice_id === null || $seat->resolved_at !== null
                     || ($expectedVersion !== null && (int) $seat->version !== $expectedVersion)) {
                     throw new DomainException('Refresh: this attempt is closed.');
                 }
@@ -635,7 +639,8 @@ final class AdmissionPayments
                 }
                 $invoice = Invoice::query()->lockForUpdate()->find($seat->invoice_id);
                 $user = User::query()->find($seat->user_id);
-                if ($invoice === null || $user === null || AdmissionStore::key((string) $user->email) !== $seat->identity || $seats->live($seat->identity, (string) $seat->scope) !== null) {
+                if ($invoice === null || $user === null || AdmissionStore::key((string) $user->email) !== $seat->identity || $seats->live($seat->identity, (string) $seat->scope) !== null
+                    || ($seat->scope === '' && $seats->liveAny($seat->identity) !== null)) {
                     throw new DomainException('This payment cannot be granted. Refund it instead.');
                 }
                 if ($seat->granted_at !== null) {

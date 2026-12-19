@@ -71,7 +71,7 @@ class ShopGate
             $response = $next($request);
             $user = Auth::user();
             if (!$wasVerified && $response->isRedirect() && $user?->hasVerifiedEmail()
-                && PremiumAccess::choice($user) !== null) {
+                && (ShopPortal::waiting() || PremiumAccess::choice($user) !== null)) {
                 return redirect()->route('extensions.wizarr.shop-access.buy')->with('paywarr.resume', true);
             }
 

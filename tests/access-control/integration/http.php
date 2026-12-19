@@ -172,6 +172,11 @@ try {
     }
 
     require __DIR__ . '/portal.php';
+    // In its own scope: it makes its own products, users and forms with this file's browser helpers.
+    (function (array $http) use (&$users): void {
+        extract($http, EXTR_SKIP);
+        require __DIR__ . '/onetime.php';
+    })(get_defined_vars());
 
     // Email verification behind a TLS-terminating reverse proxy (Cloudflare Tunnel, nginx): APP_URL is
     // https, the request reaches the app as plain http from the proxy, and Trusted Proxies is empty.

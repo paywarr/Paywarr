@@ -5,7 +5,7 @@
         <div data-buy-plan="{{ $plan->id }}">
             <span>{{ $plan->name }}</span>
             <strong>{{ $price->formatted->price }}</strong>
-            <small>{{ $plan->type === 'recurring' ? '/ ' . $plan->billing_period . ' ' . trans_choice('services.billing_cycles.' . $plan->billing_unit, $plan->billing_period) : 'One time' }}</small>
+            <small>{{ $plan->type === 'recurring' ? '/ ' . $plan->billing_period . ' ' . trans_choice('services.billing_cycles.' . $plan->billing_unit, $plan->billing_period) : $copy['buy_plan_once'] }}</small>
             @if($price->has_setup_fee)<small>+ {{ $price->formatted->setup_fee }} {{ __('product.setup_fee') }}</small>@endif
         </div>
     @endforeach
