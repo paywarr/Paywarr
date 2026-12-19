@@ -66,7 +66,10 @@ try {
             'enabled' => 1, 'created_at' => now(), 'updated_at' => now()]);
     }
     [$gate, $otherGate] = $feeMade['gateways'];
-    $pay = fn (Invoice $invoice, string $ref, float $amount = 25.0) => ExtensionHelper::addPayment($invoice->id, "ItOnce$tag", $amount, null, "$ref-$tag");
+    // The web server may still be writing after its response (Paymenter's invoice mail). SQLite then refuses a
+    // read-then-write; a gateway repeats its message with the same reference, and so does this.
+    $patient = fn (callable $call) => retry(5, $call, 200, fn ($e) => $e instanceof \Illuminate\Database\DeadlockException);
+    $pay = fn (Invoice $invoice, string $ref, float $amount = 25.0) => $patient(fn () => ExtensionHelper::addPayment($invoice->id, "ItOnce$tag", $amount, null, "$ref-$tag"));
     $feeCategory = Category::create(['name' => "IT once $tag", 'slug' => "it-once-$tag"]);
     $feeServer = Server::create(['name' => "Once $tag", 'extension' => "ItMedia$tag", 'type' => 'server', 'enabled' => true]);
     $feeProduct = Product::create(['name' => "Once plan $tag", 'slug' => "once-$tag", 'category_id' => $feeCategory->id, 'server_id' => $feeServer->id]);
@@ -81,12 +84,12 @@ try {
     $product = ['mode' => 'on', 'products' => [(int) $feeProduct->id], 'capacity' => 'shared', 'limits' => [], 'multiple' => false,
         'terms' => 'Product terms', 'hold_minutes' => 30, 'settle_hours' => 24, 'gateways' => [$gate]];
     Auth::setUser($feeAdmin);
-    $saveProduct = function (array $changes, ?int $places) use (&$product, $seats): void {
+    $saveProduct = function (array $changes, ?int $places) use (&$product, $seats, $patient): void {
         $product = $changes + $product;
-        Payments::save($product, $places, Payments::read()['version'], $seats->pools()['premium']['version']);
+        $patient(fn () => Payments::save($product, $places, Payments::read()['version'], $seats->pools()['premium']['version']));
     };
-    $saveFee = fn (array $changes = [], ?int $places = null, ?int $days = null, ?int $version = null) => Fee::save($changes + ['enabled' => true, 'fee' => '25', 'currency' => $money, 'terms' => 'Fee terms'],
-        $places, $days, $version ?? Fee::read()['version'], $seats->pools()[Fee::POOL]['version']);
+    $saveFee = fn (array $changes = [], ?int $places = null, ?int $days = null, ?int $version = null) => $patient(fn () => Fee::save($changes + ['enabled' => true, 'fee' => '25', 'currency' => $money, 'terms' => 'Fee terms'],
+        $places, $days, $version ?? Fee::read()['version'], $seats->pools()[Fee::POOL]['version']));
     $saveProduct([], 1);
     $before = DB::table('properties')->where('key', Payments::KEY)->value('value');
     $premiumBefore = $seats->pools()['premium'];

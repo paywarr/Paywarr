@@ -488,7 +488,7 @@ async function fillRegistration(page, email) {
     // One-time Access next to Product Access: staff turn it on, a new kind of buyer pays the fee.
     await admin.reload({waitUntil:'networkidle'});
     await openTab(admin, 'premium');
-    await premium.getByLabel('Premium Access', {exact:true}).selectOption('both');
+    await premium.locator('select').first().selectOption('both');
     await premium.locator('[data-one-time]').waitFor();
     await premium.getByLabel('One-time fee').fill('abc');
     await button(admin, 'Save Premium Access').click();
@@ -503,6 +503,8 @@ async function fillRegistration(page, email) {
     const payer = await pageFor(390, 844);
     await payer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
     await payer.locator('[data-buy-once]').getByRole('link', {name:'Sign in'}).click();
+    await payer.waitForURL(url => url.pathname === '/login');
+    await payer.waitForLoadState('networkidle');
     await payer.fill('input[type=email]', 'fee-buyer@example.com');
     await payer.fill('input[type=password]', 'Portal-pass-12345');
     await payer.click('form button[type=submit]');
