@@ -6,7 +6,12 @@ Extension**, then open **System → Theme Studio**. Paywarr and the designs work
 without it.
 
 - It edits any design in `themes/`, from the fields in that design's
-  `theme.php`. Fields for files and passwords stay in Settings → Theme.
+  `theme.php`, pictures too. Fields for passwords stay in Settings → Theme.
+- **One place.** While it is installed, Settings → Theme shows a button to Theme
+  Studio instead of the design's fields. Uninstall it, and the fields are back
+  there with the published values.
+- **Pictures** are stored when you choose them, so the preview can show them.
+  Customers get the new picture when you publish.
 - **The preview** shows the page with the values in the form, at a phone's, a
   tablet's or a computer's width. You see your own account there, and nothing
   in it can be clicked. Only you see it.
