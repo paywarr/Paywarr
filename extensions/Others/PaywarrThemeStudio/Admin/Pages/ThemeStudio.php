@@ -205,7 +205,10 @@ class ThemeStudio extends Page implements HasForms
         ];
     }
 
-    /** The form's values, after the fields' own rules. */
+    /**
+     * The form's values, after the fields' own rules. A new picture is stored here, so the preview can show it.
+     * shortcut: a picture that is replaced before publishing stays on the disk; remove those if they ever take up room.
+     */
     private function values(): array
     {
         $this->authorizeChange();

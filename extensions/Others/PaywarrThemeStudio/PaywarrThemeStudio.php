@@ -2,10 +2,15 @@
 
 namespace Paymenter\Extensions\Others\PaywarrThemeStudio;
 
+use App\Admin\Pages\Settings;
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Extension;
 use App\Helpers\ExtensionHelper;
+use Filament\Forms\Components\Field;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\View;
+use Livewire\Livewire;
+use Paymenter\Extensions\Others\PaywarrThemeStudio\Admin\Pages\ThemeStudio;
 
 /**
  * Edits the fields a design lists in its own theme.php, as a draft that
@@ -14,7 +19,7 @@ use Illuminate\Support\Facades\Event;
  */
 #[ExtensionMeta(
     name: 'Paywarr Theme Studio',
-    description: 'Change the shop\'s design in a draft with a live preview, and publish it when it is ready. Works with every design under Settings → Theme.',
+    description: 'Change the shop\'s design in a draft with a live preview, and publish it when it is ready. Works with every design, and replaces the fields under Settings → Theme.',
     version: '1.0.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
@@ -25,5 +30,28 @@ class PaywarrThemeStudio extends Extension
     {
         ExtensionHelper::registerMiddleware(Preview::class);
         Event::listen('footer', fn () => Preview::footer());
+        View::addNamespace('paywarr-theme-studio', __DIR__ . '/resources/views');
+        Field::configureUsing(fn (Field $field) => self::onePlace($field));
+    }
+
+    /**
+     * While the studio is installed, Settings → Theme only leads to it, so a design is edited in one place.
+     * Fields the studio cannot edit stay there. What is hidden there is not saved from there.
+     */
+    private static function onePlace(Field $field): void
+    {
+        $name = (string) $field->getName();
+        if (!str_starts_with($name, 'theme') || !Livewire::current() instanceof Settings) {
+            return;
+        }
+        $design = (string) config('settings.theme', 'default');
+        if ($name === 'theme') {
+            $field->dehydrated(false)->view('paywarr-theme-studio::settings', [
+                'name' => Designs::all()[$design] ?? $design,
+                'url' => ThemeStudio::canAccess() ? ThemeStudio::getUrl() : null,
+            ]);
+        } elseif (isset(Designs::fields($design)[substr($name, strlen("theme_{$design}_"))])) {
+            $field->hidden();
+        }
     }
 }

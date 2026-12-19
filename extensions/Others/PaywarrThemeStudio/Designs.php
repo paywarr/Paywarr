@@ -18,8 +18,8 @@ use Throwable;
  */
 final class Designs
 {
-    /** Field types the studio edits; files and secrets stay in Settings → Theme. */
-    private const TYPES = ['select', 'tags', 'text', 'textarea', 'markdown', 'email', 'time', 'number', 'color', 'checkbox'];
+    /** Field types the studio edits; secrets stay in Settings → Theme. */
+    private const TYPES = ['select', 'tags', 'text', 'textarea', 'markdown', 'email', 'time', 'number', 'color', 'checkbox', 'file'];
 
     /** @return array<string, string> directory => name */
     public static function all(): array
@@ -39,6 +39,8 @@ final class Designs
         $fields = [];
         foreach ((require base_path("themes/$design/theme.php"))['settings'] ?? [] as $field) {
             if (is_array($field) && in_array($field['type'] ?? '', self::TYPES, true)) {
+                // A file with a fixed name would replace the published one while it is only in a draft.
+                unset($field['file_name']);
                 $fields[$field['name']] = $field;
             }
         }
@@ -70,6 +72,8 @@ final class Designs
                 $field['type'] === 'checkbox' => (bool) $value,
                 $field['type'] === 'color' => self::color($value, $field['color_mode'] ?? 'hsl') ?? (string) ($field['default'] ?? ''),
                 $field['type'] === 'tags' || ($field['multiple'] ?? false) => array_values(is_string($value) ? (array) json_decode($value, true) : (array) $value),
+                // A picture still being uploaded is not a path yet.
+                $field['type'] === 'file' => is_string($value) ? $value : '',
                 default => (string) $value,
             };
         }

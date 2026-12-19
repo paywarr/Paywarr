@@ -181,6 +181,33 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await published(guest, before, 'the default headline is back');
     assert.equal(await guest.evaluate(() => getComputedStyle(document.body).getPropertyValue('--wh-radius').trim()), '22px', 'the corners are published');
 
+    // A picture: in the preview first, in the shop when published, and gone again with the defaults.
+    const picture = admin.locator('.fi-fo-field', { hasText: 'Picture behind every page' }).last();
+    const behind = (w) => w.getComputedStyle(w.document.body).getPropertyValue('--pw-background').includes('/storage/');
+    await picture.locator('input[type=file]').setInputFiles({ name: 'dot.png', mimeType: 'image/png', buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64') });
+    await preview(admin, behind);
+    await shop(guest);
+    assert.equal(await guest.evaluate(() => getComputedStyle(document.body).getPropertyValue('--pw-background').includes('/storage/')), false, 'not in the shop yet');
+    await button(admin, 'Publish').click();
+    await confirm(admin, 'Confirm');
+    await said(admin, 'Published');
+    await guest.waitForFunction(() => getComputedStyle(document.body).getPropertyValue('--pw-background').includes('/storage/') || (location.reload(), false), null, { polling: 1000 });
+    const stored = await guest.evaluate(() => getComputedStyle(document.body).getPropertyValue('--pw-background').match(/"(.*)"/)[1]);
+    assert.equal((await guest.request.get(new URL(stored, base).href)).status(), 200, 'customers can load the picture');
+
+    // Settings → Theme only leads here, and saving other settings there changes nothing in the design.
+    await admin.goto(base + '/admin/settings', { waitUntil: 'networkidle' });
+    await admin.getByRole('tab', { name: 'Theme', exact: true }).click();
+    await admin.getByRole('link', { name: 'Open Theme Studio' }).waitFor();
+    assert.equal(await admin.getByLabel('Front page: headline').count(), 0, 'the design\'s fields are in one place');
+    await admin.getByRole('tab', { name: 'General', exact: true }).click();
+    const email = admin.locator('input[id$="system_email_address"]');
+    if (await email.count() && !await email.inputValue()) await email.fill('shop@example.com');
+    await button(admin, 'Save').click();
+    await said(admin, 'Saved successfully');
+    assert.deepEqual(await shop(guest), before, 'the design is as it was');
+    assert.equal(await guest.evaluate(() => getComputedStyle(document.body).getPropertyValue('--pw-background').includes('/storage/')), true, 'and so is its picture');
+
     // Another design: its own values, and it becomes the shop's when asked to.
     await admin.goto(studio('paywarr'), { waitUntil: 'networkidle' });
     await headline(admin).fill('Other design');
@@ -200,5 +227,5 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
   } finally {
     await browser.close();
   }
-  console.log('Theme Studio: access, preview, drafts, contrast and publishing passed');
+  console.log('Theme Studio: access, preview, drafts, contrast, pictures and publishing passed');
 })();
