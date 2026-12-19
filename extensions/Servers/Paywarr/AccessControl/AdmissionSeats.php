@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Seat capacity for shop admission (issue #151): an ordinary pool (invitations
- * and approvals) and a premium pool (paid admission), each with an optional
+ * and approvals), a premium pool (Product Access) and a one-time pool
+ * (One-time Access), each with an optional
  * limit (null = unlimited, 0 = no new seats) and an optional validity.
  *
  * The admission record and account binding (AdmissionStore) stay the authority
@@ -26,7 +27,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class AdmissionSeats
 {
-    public const POOLS = ['ordinary', 'premium'];
+    public const POOLS = ['ordinary', 'premium', 'onetime'];
+
+    /** Pools whose places are paid for: settled by AdmissionPayments. */
+    public const PAID = ['premium', 'onetime'];
+
+    public const LABELS = ['ordinary' => 'Ordinary', 'premium' => 'Premium', 'onetime' => 'One-time'];
 
     public const BACKFILLED = 'shop_admission:seats-backfilled';
 

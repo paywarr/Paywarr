@@ -6,8 +6,9 @@
 .pw-native-progress{width:min(100% - 2rem,49rem);margin:2rem auto 0}
 .wh-v2 main:has(>.pw-native-progress) .hub-order-heading .hub-flow{display:none}
 </style>
-<ol class="pw-progress" aria-label="Premium Access">
-    @foreach(['Product','Account','Verify email','Payment'] as $label)
-        <li @if($loop->iteration === $step) aria-current="step" @endif>{{ $loop->iteration }}. {{ $label }}</li>
+@php($steps = \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionCopy::texts())
+<ol class="pw-progress" aria-label="{{ $steps['buy_heading'] }}">
+    @foreach(['product', 'account', 'verify', 'payment'] as $label)
+        <li @if($loop->iteration === $step) aria-current="step" @endif>{{ $loop->iteration }}. {{ $steps['buy_step_' . $label] }}</li>
     @endforeach
 </ol>

@@ -32,6 +32,8 @@ $registration = AdmissionActions::review()->issue('new-registration@example.com'
 // Paymenter’s PayPal IPN gateway in test mode. Playwright intercepts the outbound redirect.
 User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Buyer', 'email' => 'buyer@example.com',
     'password' => bcrypt('Portal-pass-12345'), 'email_verified_at' => now()]);
+User::forceCreate(['first_name' => 'Fee', 'last_name' => 'Buyer', 'email' => 'fee-buyer@example.com',
+    'password' => bcrypt('Portal-pass-12345'), 'email_verified_at' => now()]);
 $currency = DB::table('currencies')->value('code');
 if ($currency === null) {
     DB::table('currencies')->insert(['code' => 'XTS', 'name' => 'Test currency', 'prefix' => '', 'suffix' => ' XTS', 'format' => '1,000.00']);

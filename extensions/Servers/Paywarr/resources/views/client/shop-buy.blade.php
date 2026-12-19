@@ -29,19 +29,53 @@
     <section class="pw-entry-panel" aria-labelledby="buy-heading">
         <h1 id="buy-heading">{{ $copy['buy_heading'] }}</h1>
         @if(session('shop_access_error'))<p role="alert">{{ session('shop_access_error') }}</p>@endif
-        @if(!$open || $impersonating)
+        @if((!$open && !$once) || $impersonating)
             <p data-buy-unavailable>{{ $copy['buy_unavailable'] }}</p>
-        @elseif($verified && !$eligible)
+        @elseif($verified && !$eligible && !$once)
             <p data-buy-ineligible>{{ $copy['buy_not_eligible'] }}</p>
         @else
             @php($summary = $chosen && !request()->has('change'))
+            @if($once && !$summary)
+                <section class="pw-buy-service" data-buy-once aria-labelledby="buy-once-heading">
+                    <h2 id="buy-once-heading">{{ $copy['buy_once_heading'] }}</h2>
+                    @if($copy['buy_once_intro'] !== '')<p class="pw-entry-copy">{{ $copy['buy_once_intro'] }}</p>@endif
+                    <div class="pw-buy-plans"><div><span>{{ $copy['buy_total'] }}</span><strong data-buy-total="{{ $once['total'] }}">{{ $once['total_text'] }}</strong></div></div>
+                    @if((float) $once['tax'] > 0)<p data-buy-tax="{{ $once['tax'] }}">{{ str_replace(':tax', $once['tax_text'], $copy['buy_tax']) }}</p>@endif
+                    @if(!$verified && config('settings.tax_enabled', false))<p>{{ $copy['buy_tax_later'] }}</p>@endif
+                    <p>{{ $once['validity_days'] === null ? $copy['buy_lifetime'] : str_replace(':days', (string) $once['validity_days'], $copy['buy_days']) }}</p>
+                    @if($once['terms'] !== '')<p class="pw-entry-copy" data-buy-once-terms>{{ $once['terms'] }}</p>@endif
+                    @if(!$user)
+                        <div class="pw-actions">
+                            @unless(config('settings.registration_disabled'))
+                                <form method="post" action="{{ route('extensions.wizarr.shop-access.buy.register') }}">
+                                    @csrf
+                                    <input type="hidden" name="access" value="{{ \Paymenter\Extensions\Servers\Wizarr\AccessControl\OneTimeAccess::POOL }}">
+                                    <button class="pw-entry-primary" type="submit">{{ $copy['buy_register_button'] }}</button>
+                                </form>
+                            @endunless
+                            <div><p>{{ $copy['buy_signin'] }}</p><a href="{{ route('login') }}">{{ $copy['sign_in'] }}</a></div>
+                        </div>
+                    @elseif(!$verified)
+                        <p data-buy-verify>{{ $copy['buy_verify'] }}</p>
+                        <a class="pw-entry-primary" href="{{ route('verification.notice') }}">{{ $copy['verify_link'] }}</a>
+                    @else
+                        <form method="post" action="{{ URL::temporarySignedRoute('extensions.wizarr.shop-access.buy.once', now()->addMinutes(30), ['offer' => $once['token']], false) }}">
+                            @csrf
+                            <label class="pw-entry-check"><input type="checkbox" name="accept" value="1" required> {{ $copy['buy_terms_accept'] }}</label>
+                            <button class="pw-entry-primary" type="submit">{{ $copy['buy_button'] }}</button>
+                        </form>
+                    @endif
+                </section>
+            @endif
+            @if($open && (!$verified || $eligible))
+            @if($once && !$summary)<h2>{{ $copy['buy_products_heading'] }}</h2>@endif
             @php($step = !$summary ? 1 : (!$user ? 2 : (!$verified ? 3 : 4)))
             @include('wizarr::client.shop-progress')
             @if($summary)
                 <section class="pw-buy-service" data-buy-chosen="{{ $chosen->id }}">
                     <div class="pw-buy-title">
                         <h2>{{ $copy['buy_chosen'] }}</h2>
-                        <a href="{{ request()->fullUrlWithQuery(['change' => 1]) }}">Change product</a>
+                        <a href="{{ request()->fullUrlWithQuery(['change' => 1]) }}">{{ $copy['buy_change'] }}</a>
                     </div>
                     <strong>{{ $catalog[$chosen->server_id]['name'] }} · {{ $chosen->name }}</strong>
                     @include('wizarr::client.shop-plans', ['product' => $chosen])
@@ -72,7 +106,7 @@
                     @foreach($catalog as $service)
                         <section class="pw-buy-service" data-buy-service="{{ $service['id'] }}">
                             <div class="pw-buy-title"><h2>{{ $service['name'] }}</h2>
-                                <span data-buy-free="{{ $service['free'] ?? 'unlimited' }}">{{ $service['full'] ? $copy['buy_service_full'] : ($service['free'] === null ? 'Available' : str_replace(':count', (string) $service['free'], $copy['buy_service_free'])) }}</span>
+                                <span data-buy-free="{{ $service['free'] ?? 'unlimited' }}">{{ $service['full'] ? $copy['buy_service_full'] : ($service['free'] === null ? $copy['buy_service_open'] : str_replace(':count', (string) $service['free'], $copy['buy_service_free'])) }}</span>
                             </div>
                             @foreach($service['products'] as $product)
                                 <form method="post" action="{{ URL::temporarySignedRoute('extensions.wizarr.shop-access.buy.start', now()->addMinutes(30), ['product' => $product->id, 'server' => $service['id'], 'terms' => hash('sha256', $terms)], false) }}" class="pw-buy-product" data-buy-product="{{ $product->id }}">
@@ -90,6 +124,7 @@
                         </section>
                     @endforeach
                 </div>
+            @endif
             @endif
         @endif
         <div class="pw-entry-links"><a href="{{ route('extensions.wizarr.shop-access') }}">{{ $copy['buy_back'] }}</a></div>

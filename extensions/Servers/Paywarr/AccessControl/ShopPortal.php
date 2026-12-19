@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Paymenter\Extensions\Servers\Wizarr\AccessControl;
 
+use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
@@ -63,8 +64,9 @@ final class ShopPortal
                 && ($user === null || $verified) && !session()->has('impersonating');
             // Paid access: only while sales are on and a premium seat is free; an open attempt can always be resumed.
             $attempt = AdmissionPayments::openAttempt($user);
-            $buy = $attempt === null && AdmissionPayments::open() && !session()->has('impersonating')
-                && ($user === null || !$verified || AdmissionPayments::eligible($user));
+            $buy = $attempt === null && !session()->has('impersonating')
+                && ((AdmissionPayments::open() && (!$verified || AdmissionPayments::eligible($user)))
+                    || (OneTimeAccess::open() && (!$verified || OneTimeAccess::eligible($user))));
         } catch (Throwable) {
             return response('Shop access is temporarily unavailable.', 503)->header('Cache-Control', 'private, no-store');
         }
@@ -81,7 +83,7 @@ final class ShopPortal
             ->header('Referrer-Policy', 'no-referrer');
     }
 
-    /** GET /shop-access/buy: the services and products on offer, and the customer's choice. */
+    /** GET /shop-access/buy: one-time access and the products on offer, and the customer's choice. */
     public function buy()
     {
         if (!in_array((new AdmissionStore)->mode(), ['application', 'invite'], true)) {
@@ -102,6 +104,7 @@ final class ShopPortal
             $open = AdmissionPayments::open();
             $verified = $user !== null && $user->hasVerifiedEmail();
             $eligible = $verified && AdmissionPayments::eligible($user, null, $settings);
+            $once = OneTimeAccess::open() && (!$verified || OneTimeAccess::eligible($user)) ? OneTimeAccess::offer($verified ? $user : null) : null;
             $choice = PremiumAccess::choice($user);
             $chosen = $choice === null ? null : PremiumAccess::offered($choice['product_id'], $settings);
             $resume = session('paywarr.resume', false);
@@ -110,7 +113,7 @@ final class ShopPortal
             if ($verified && !$resume && self::waiting()) {
                 $waiting = session()->pull(self::WAITING);
                 $resume = $waiting['choice'] === $choice;
-            } elseif ($user && !$verified && $chosen && !request()->has('change') && !session()->has('impersonating')) {
+            } elseif ($user && !$verified && ($chosen || $once) && !request()->has('change') && !session()->has('impersonating')) {
                 session()->put(self::WAITING, ['user' => $user->id, 'choice' => $choice]);
             }
             if ($chosen?->category && $eligible && $resume && !request()->has('change') && !session()->has('shop_access_error')
@@ -126,13 +129,13 @@ final class ShopPortal
         } catch (Throwable) {
             return response('Shop access is temporarily unavailable.', 503)->header('Cache-Control', 'private, no-store');
         }
-        if ($user === null && $chosen !== null) {
+        if ($user === null && ($chosen !== null || $once !== null)) {
             session()->put('url.intended', route('extensions.wizarr.shop-access.buy', [], false));
         }
         $copy = AdmissionCopy::texts();
         $currency = session('currency', config('settings.default_currency'));
         $html = view('wizarr::client.shop-buy', ['copy' => $copy, 'user' => $user, 'verified' => $verified, 'eligible' => $eligible,
-            'open' => $open, 'catalog' => $catalog, 'chosen' => $chosen, 'terms' => $settings['terms'], 'currency' => $currency,
+            'open' => $open, 'once' => $once, 'catalog' => $catalog, 'chosen' => $chosen, 'terms' => $settings['terms'], 'currency' => $currency,
             'impersonating' => session()->has('impersonating')])->render();
 
         return response()->view('layouts.app', ['slot' => new HtmlString($html), 'title' => $copy['buy_heading']])
@@ -164,10 +167,30 @@ final class ShopPortal
         return redirect()->route('products.checkout', ['category' => $chosen->category, 'product' => $chosen]);
     }
 
-    /** POST /shop-access/buy/register: a new customer opens native registration to buy access. */
-    public function buyRegister()
+    /** POST /shop-access/buy/one-time: the confirmed offer holds a place and opens Paymenter's own invoice. */
+    public function startOneTime(Request $request)
     {
-        if (AdmissionRegistration::startPurchase()) {
+        $copy = AdmissionCopy::texts();
+        $token = $request->query('offer');
+        try {
+            if (!$request->hasValidRelativeSignature() || $request->input('accept') !== '1' || !is_string($token)) {
+                throw new DomainException('The offer changed.');
+            }
+
+            return redirect()->route('invoices.show', OneTimeAccess::start(Auth::user(), $token, $copy['buy_item']));
+        } catch (Throwable $e) {
+            if (!$e instanceof DomainException) {
+                report($e);
+            }
+
+            return redirect()->route('extensions.wizarr.shop-access.buy')->with('shop_access_error', $copy['buy_once_changed']);
+        }
+    }
+
+    /** POST /shop-access/buy/register: a new customer opens native registration to buy access. */
+    public function buyRegister(Request $request)
+    {
+        if (AdmissionRegistration::startPurchase($request->input('access') === OneTimeAccess::POOL)) {
             session()->put('url.intended', route('extensions.wizarr.shop-access.buy', [], false));
 
             return redirect()->route('register');

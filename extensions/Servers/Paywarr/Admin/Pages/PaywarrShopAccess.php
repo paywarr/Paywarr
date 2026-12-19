@@ -18,6 +18,7 @@ use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
 use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow;
+use Paymenter\Extensions\Servers\Wizarr\AccessControl\OneTimeAccess;
 use Throwable;
 
 class PaywarrShopAccess extends Page
@@ -34,6 +35,10 @@ class PaywarrShopAccess extends Page
 
     /** Tabs only staff who configure shop access see. */
     private const CONFIGURE_TABS = ['settings', 'premium', 'texts'];
+
+    /** The two ways to buy access are independent switches; together they are this one choice. */
+    public const PAID_ACCESS = ['off' => 'Disabled', 'onetime' => 'One-time Access: a fee, without a product',
+        'product' => 'Product Access: buy one of the products below', 'both' => 'Both: the customer chooses'];
 
     public const SEAT_PAGE = 25;
 
@@ -63,6 +68,10 @@ class PaywarrShopAccess extends Page
     public string $ordinaryCapacity = '';
     public string $ordinaryDays = '';
     public array $sales = [];
+    public string $paidAccess = 'off';
+    public array $oneTime = [];
+    public string $oneTimeCapacity = '';
+    public string $oneTimeDays = '';
     public string $premiumCapacity = '';
     /** Per-service limits, by Paymenter server id ('' = unlimited). */
     public array $premiumLimits = [];
@@ -73,6 +82,8 @@ class PaywarrShopAccess extends Page
     public array $poolVersions = [];
     #[Locked]
     public int $salesRevision = 0;
+    #[Locked]
+    public int $oneTimeRevision = 0;
 
     #[Locked]
     public int $copyRevision = 0;
@@ -137,6 +148,7 @@ class PaywarrShopAccess extends Page
         try {
             $pools = (new AdmissionSeats)->pools();
             $sales = AdmissionPayments::read();
+            $oneTime = OneTimeAccess::read();
         } catch (Throwable) {
             return;
         }
@@ -144,6 +156,11 @@ class PaywarrShopAccess extends Page
         $this->ordinaryCapacity = (string) ($pools['ordinary']['capacity'] ?? '');
         $this->ordinaryDays = (string) ($pools['ordinary']['validity_days'] ?? '');
         $this->premiumCapacity = (string) ($pools['premium']['capacity'] ?? '');
+        $this->paidAccess = self::paidAccess($sales['mode'], $oneTime['enabled']);
+        $this->oneTimeCapacity = (string) ($pools[OneTimeAccess::POOL]['capacity'] ?? '');
+        $this->oneTimeDays = (string) ($pools[OneTimeAccess::POOL]['validity_days'] ?? '');
+        $this->oneTimeRevision = $oneTime['version'];
+        $this->oneTime = array_intersect_key($oneTime, array_flip(['fee', 'currency', 'terms']));
         $this->salesRevision = $sales['version'];
         unset($sales['version']);
         $this->premiumLimits = array_map(fn ($limit) => $limit === null ? '' : (string) $limit, $sales['limits']);
@@ -151,6 +168,11 @@ class PaywarrShopAccess extends Page
         $sales['gateways'] = array_map('strval', $sales['gateways']);
         $sales['products'] = array_map('strval', $sales['products']);
         $this->sales = $sales;
+    }
+
+    private static function paidAccess(string $products, bool $oneTime): string
+    {
+        return $products === 'off' ? ($oneTime ? 'onetime' : 'off') : ($oneTime ? 'both' : 'product');
     }
 
     private static function optional(string $value): ?int
@@ -174,10 +196,13 @@ class PaywarrShopAccess extends Page
     public function saveSales(): void
     {
         abort_unless(AdmissionSettings::canConfigure(), 403);
-        $this->validate(['premiumCapacity' => ['nullable', 'integer', 'min:0', 'max:1000000'], 'premiumLimits.*' => ['nullable', 'integer', 'min:0', 'max:1000000'],
+        $this->validate(['paidAccess' => ['required', 'in:' . implode(',', array_keys(self::PAID_ACCESS))],
+            'oneTimeCapacity' => ['nullable', 'integer', 'min:0', 'max:1000000'], 'oneTimeDays' => ['nullable', 'integer', 'min:1', 'max:36500'],
+            'premiumCapacity' => ['nullable', 'integer', 'min:0', 'max:1000000'], 'premiumLimits.*' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'sales.hold_minutes' => ['required', 'integer'], 'sales.settle_hours' => ['required', 'integer']]);
         $ids = fn ($values) => array_values(array_map('intval', array_filter((array) $values, 'is_numeric')));
         $sales = $this->sales;
+        $sales['mode'] = in_array($this->paidAccess, ['product', 'both'], true) ? 'on' : 'off';
         $sales['hold_minutes'] = (int) $sales['hold_minutes'];
         $sales['settle_hours'] = (int) $sales['settle_hours'];
         $sales['gateways'] = $ids($sales['gateways'] ?? []);
@@ -186,7 +211,13 @@ class PaywarrShopAccess extends Page
         $sales['terms'] = (string) ($sales['terms'] ?? '');
         $sales['limits'] = array_map(fn ($limit) => self::optional((string) $limit), $this->premiumLimits);
         try {
-            AdmissionPayments::save($sales, self::optional($this->premiumCapacity), $this->salesRevision, $this->poolVersions['premium'] ?? -1);
+            // Both or neither: a stale or refused part never leaves the other half saved.
+            DB::transaction(function () use ($sales): void {
+                AdmissionPayments::save($sales, self::optional($this->premiumCapacity), $this->salesRevision, $this->poolVersions['premium'] ?? -1);
+                OneTimeAccess::save(['enabled' => in_array($this->paidAccess, ['onetime', 'both'], true), 'fee' => str_replace(',', '.', trim((string) ($this->oneTime['fee'] ?? ''))),
+                    'currency' => (string) ($this->oneTime['currency'] ?? ''), 'terms' => (string) ($this->oneTime['terms'] ?? '')],
+                    self::optional($this->oneTimeCapacity), self::optional($this->oneTimeDays), $this->oneTimeRevision, $this->poolVersions[OneTimeAccess::POOL] ?? -1);
+            });
             $this->loadCapacity();
             Notification::make()->title('Premium Access saved')->body('Current places and open payments are kept.')->success()->send();
         } catch (Throwable $e) {
@@ -471,16 +502,17 @@ class PaywarrShopAccess extends Page
     private function capacityData(): array
     {
         $empty = ['seatDetail' => null, 'seatDetailEmail' => null, 'pools' => null, 'seatList' => collect(), 'seatTotal' => 0, 'seatEmails' => collect(), 'seatStatus' => null, 'liveSeat' => null,
-            'salesModes' => AdmissionPayments::MODES, 'salesMode' => 'off', 'gateways' => [], 'services' => [], 'serviceNames' => [], 'productOptions' => []];
+            'salesMode' => 'off', 'gateways' => [], 'currencies' => [], 'services' => [], 'serviceNames' => [], 'productOptions' => []];
         try {
             $seats = new AdmissionSeats;
             $sales = AdmissionPayments::read();
-            $salesMode = $sales['mode'];
+            $oneTimeOn = OneTimeAccess::read()['enabled'];
+            $salesMode = self::paidAccess($sales['mode'], $oneTimeOn);
             $pools = [];
             foreach ($seats->pools() as $name => $pool) {
                 $free = $seats->available($name);
                 $pools[$name] = $pool + $seats->occupancy($name) + ['available' => $free,
-                    'status' => $name === 'premium' && $salesMode === 'off' ? 'off' : ($free === null ? 'unlimited' : ($free > 0 ? 'open' : 'full'))];
+                    'status' => ($name === 'premium' && $sales['mode'] === 'off') || ($name === OneTimeAccess::POOL && !$oneTimeOn) ? 'off' : ($free === null ? 'unlimited' : ($free > 0 ? 'open' : 'full'))];
             }
             $query = DB::table('paywarr_admission_seats');
             if (in_array($this->seatPool, AdmissionSeats::POOLS, true)) {
@@ -525,7 +557,7 @@ class PaywarrShopAccess extends Page
                 'pools' => $pools, 'seatList' => $list, 'seatTotal' => $total, 'seatEmails' => $emails,
                 'seatStatus' => $this->selected === null ? null : $seats->status(AdmissionStore::key($this->selected)),
                 'liveSeat' => $this->selected === null ? null : $seats->liveAny(AdmissionStore::key($this->selected)),
-                'salesModes' => AdmissionPayments::MODES, 'salesMode' => $salesMode, 'services' => $services, 'serviceNames' => $serviceNames,
+                'currencies' => \App\Models\Currency::query()->orderBy('code')->pluck('code')->all(), 'salesMode' => $salesMode, 'services' => $services, 'serviceNames' => $serviceNames,
                 'productOptions' => $productOptions, 'gateways' => \App\Models\Gateway::query()->pluck('name', 'id')->all()];
         } catch (Throwable) {
             return $empty;

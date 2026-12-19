@@ -77,6 +77,7 @@ out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su
 printf '%s\n' "$out"
 grep -qx 'ADMISSION-HTTP-INTEGRATION-OK' <<<"$out"
 grep -qx 'ADMISSION-PORTAL-INTEGRATION-OK' <<<"$out"
+grep -qx 'ADMISSION-ONETIME-INTEGRATION-OK' <<<"$out"
 if [[ "${PORTAL_BROWSER:-0}" == 1 ]]; then
   docker exec "$NAME" paywarr-admin Admin Test admin@example.com 'Portal-pass-12345' 1 >/dev/null
   codes="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/browser-setup.php\";"' | tail -n1)"

@@ -485,6 +485,44 @@ async function fillRegistration(page, email) {
     await openTab(admin, 'texts');
     assert.equal(await copy.getByLabel('Buy access link on the portal').inputValue(), 'Draft kept across tabs');
     console.log('  ok    tabs keep unsaved drafts');
+    // One-time Access next to Product Access: staff turn it on, a new kind of buyer pays the fee.
+    await admin.reload({waitUntil:'networkidle'});
+    await openTab(admin, 'premium');
+    await premium.getByLabel('Premium Access', {exact:true}).selectOption('both');
+    await premium.locator('[data-one-time]').waitFor();
+    await premium.getByLabel('One-time fee').fill('abc');
+    await button(admin, 'Save Premium Access').click();
+    await premium.locator('[role=alert]').filter({hasText:'Enter the fee as an amount'}).waitFor();
+    await premium.getByLabel('One-time fee').fill('25,00');
+    await premium.getByLabel('Fee currency').selectOption({index:1});
+    await premium.getByLabel('One-time places').fill('1');
+    await premium.getByLabel('Terms of one-time access').fill('The fee is paid once.');
+    await button(admin, 'Save Premium Access').click();
+    await settings.locator('[data-pool-count=onetime][data-available="1"][data-status=open]').waitFor();
+    assert.equal(await premium.locator('[data-premium-products] input:checked').count(), 2, 'the chosen products are kept');
+    const payer = await pageFor(390, 844);
+    await payer.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    await payer.locator('[data-buy-once]').getByRole('link', {name:'Sign in'}).click();
+    await payer.fill('input[type=email]', 'fee-buyer@example.com');
+    await payer.fill('input[type=password]', 'Portal-pass-12345');
+    await payer.click('form button[type=submit]');
+    await payer.waitForURL(url => url.pathname === '/shop-access/buy');
+    await payer.locator('[data-buy-total="25.00"]').waitFor();
+    for (const width of [320, 768, 1440, 390]) {
+      await payer.setViewportSize({width, height:844});
+      assert.ok(await payer.locator('[data-shop-buy]').evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'the two offers fit at ' + width);
+    }
+    await snap(payer, 'buy-both-mobile');
+    await payer.locator('[data-buy-once] input[name=accept]').check();
+    await payer.locator('[data-buy-once]').getByRole('button', {name:'Continue to payment'}).click();
+    await payer.waitForURL(url => /^\/invoices\/[^/]+$/.test(url.pathname));
+    await payer.getByText('Shop access').first().waitFor();
+    await payer.goto(base + '/cart', {waitUntil:'networkidle'});
+    assert.notEqual(new URL(payer.url()).pathname, '/cart', 'an unpaid fee grants nothing');
+    await guest.goto(base + '/shop-access/buy', {waitUntil:'networkidle'});
+    assert.equal(await guest.locator('[data-buy-once]').count(), 0, 'the full one-time pool hides its offer');
+    await payer.close();
+    console.log('  ok    one-time access: admin form, both offers, one native invoice, its own places');
     // Screenshots of the summary and every tab, desktop and 390px mobile.
     const adminMobile = await pageFor(390, 844);
     await login(adminMobile, 'admin@example.com');

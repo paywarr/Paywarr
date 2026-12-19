@@ -49,7 +49,7 @@
                 <div><dt>Pending</dt><dd><span data-pending-count="{{ $pending }}">{{ $pending }}</span> applications</dd></div>
                 @if($pools)
                     @foreach($pools as $name => $pool)
-                        <div><dt>{{ ucfirst($name) }} places</dt>
+                        <div><dt>{{ \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats::LABELS[$name] }} places</dt>
                             <dd data-pool-count="{{ $name }}" data-active="{{ $pool['active'] }}" data-reserved="{{ $pool['reserved'] }}" data-available="{{ $pool['available'] ?? 'unlimited' }}" data-status="{{ $pool['status'] }}">
                                 {{ $pool['active'] }} in use · {{ $pool['reserved'] }} held · {{ $pool['available'] === null ? '' : $pool['available'] . ' free · ' }}{{ ucfirst($pool['status']) }}
                             </dd></div>
@@ -122,7 +122,7 @@
                         <h2>Members and places</h2>
                         <div class="pa-filters">
                             <label>Search by email<input type="search" wire:model.live.debounce.400ms="seatSearch" placeholder="name@example.com"></label>
-                            <label>Pool<select wire:model.live="seatPool"><option value="all">All</option><option value="ordinary">Ordinary</option><option value="premium">Premium</option></select></label>
+                            <label>Pool<select wire:model.live="seatPool"><option value="all">All</option>@foreach(\Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats::LABELS as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select></label>
                             <label>Status<select wire:model.live="seatState">
                                 @foreach(['current' => 'Current', 'active' => 'In use', 'reserved' => 'Held', 'attention' => 'Needs attention', 'review' => 'Payment review', 'released' => 'Ended', 'all' => 'All'] as $value => $label)
                                     <option value="{{ $value }}">{{ $label }}</option>
@@ -136,7 +136,7 @@
                                 <div class="pa-seat" data-seat="{{ $seat->state }}" data-pool="{{ $seat->pool }}" wire:key="seat-{{ $seat->id }}-{{ $seat->version }}">
                                     <span>
                                         <button type="button" class="pa-link" wire:click="inspectSeat({{ $seat->id }})">{{ $seat->user_id ? ($seatEmails[$seat->user_id] ?? 'Account #' . $seat->user_id) : 'Unused invitation' }}</button><br>
-                                        <small>{{ ucfirst($seat->pool) }}@if(str_starts_with((string) $seat->scope, 'service:')) · {{ $serviceNames[(int) substr($seat->scope, 8)] ?? 'Service' }}@endif · {{ ucfirst($seat->source) }}
+                                        <small>{{ \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats::LABELS[$seat->pool] ?? $seat->pool }}@if(str_starts_with((string) $seat->scope, 'service:')) · {{ $serviceNames[(int) substr($seat->scope, 8)] ?? 'Service' }}@endif · {{ ucfirst($seat->source) }}
                                             @if($seat->invoice_id) · <a href="{{ url('admin/invoices/' . $seat->invoice_id . '/edit') }}">Invoice #{{ $seat->invoice_id }}</a>@endif
                                             @if($seat->state === 'active') · {{ $seat->expires_at ? 'until ' . gmdate('M j, Y', $seat->expires_at) . ' UTC' : 'until revoked' }}@endif
                                             @if($seat->state === 'reserved' && $seat->reserved_until) · held until {{ gmdate('M j, H:i', $seat->reserved_until) }} UTC @endif
@@ -172,7 +172,7 @@
                         @if($seatDetail)
                             <section aria-label="Selected place" data-seat-detail="{{ $seatDetail->state }}" wire:key="seat-detail-{{ $seatDetail->id }}-{{ $seatDetail->version }}">
                                 <h2>{{ $seatDetailEmail ?? 'Unused invitation' }}</h2>
-                                <p>{{ ucfirst($seatDetail->pool) }} place · {{ ucfirst($seatDetail->source) }} · {{ ['active' => 'In use', 'reserved' => 'Held', 'review' => 'Payment review', 'released' => 'Ended'][$seatDetail->state] ?? $seatDetail->state }}</p>
+                                <p>{{ \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats::LABELS[$seatDetail->pool] ?? $seatDetail->pool }} place · {{ ucfirst($seatDetail->source) }} · {{ ['active' => 'In use', 'reserved' => 'Held', 'review' => 'Payment review', 'released' => 'Ended'][$seatDetail->state] ?? $seatDetail->state }}</p>
                                 <p>
                                     @if($seatDetail->granted_at) Granted {{ gmdate('M j, Y H:i', $seatDetail->granted_at) }} UTC · @endif
                                     @if($seatDetail->state === 'active') {{ $seatDetail->expires_at ? 'until ' . gmdate('M j, Y H:i', $seatDetail->expires_at) . ' UTC' : 'until revoked' }} @endif
@@ -252,12 +252,27 @@
                 <div class="pa-columns">
                     <section data-paid-access>
                         <h2>Premium Access</h2>
-                        <p>Choose products and set place limits here. Edit plans, prices and billing periods in Paymenter. Customers need a verified email and confirmed payment for shop access.</p>
+                        <p>Sell shop access for a one-time fee, with a product, or both. Plans, prices and billing periods of products are edited in Paymenter. Customers need a verified email and confirmed payment for shop access.</p>
                         <form wire:submit="saveSales">
-                            <label>Premium Access<select wire:model.live="sales.mode">
-                                @foreach($salesModes as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                            <label>Premium Access<select wire:model.live="paidAccess">
+                                @foreach(\Paymenter\Extensions\Servers\Wizarr\Admin\Pages\PaywarrShopAccess::PAID_ACCESS as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                             </select></label>
-                            @if(($sales['mode'] ?? 'off') !== 'off')
+                            @error('paidAccess') <p role="alert">{{ $message }}</p> @enderror
+                            @if(in_array($paidAccess, ['onetime', 'both'], true))
+                                <fieldset data-one-time><legend>One-time Access</legend>
+                                    <label>One-time fee<input type="text" inputmode="decimal" wire:model="oneTime.fee" placeholder="25.00"></label>
+                                    <label>Fee currency<select wire:model="oneTime.currency"><option value="">Choose</option>
+                                        @foreach($currencies as $code)<option value="{{ $code }}">{{ $code }}</option>@endforeach
+                                    </select></label>
+                                    <label>One-time places<input type="number" min="0" wire:model="oneTimeCapacity" placeholder="Unlimited"></label>
+                                    @error('oneTimeCapacity') <p role="alert">{{ $message }}</p> @enderror
+                                    <label>One-time access lasts (days)<input type="number" min="1" wire:model="oneTimeDays" placeholder="Until revoked"></label>
+                                    @error('oneTimeDays') <p role="alert">{{ $message }}</p> @enderror
+                                    <label>Terms of one-time access<textarea rows="4" maxlength="4000" wire:model="oneTime.terms"></textarea></label>
+                                    <small>These places are counted apart from ordinary and premium places. The fee is paid once and buys no product; tax follows Paymenter's settings. When access ends, services, invoices and support stay.</small>
+                                </fieldset>
+                            @endif
+                            @if(in_array($paidAccess, ['product', 'both'], true))
                                 <fieldset data-premium-products><legend>Services and products</legend>
                                     @forelse($productOptions as $serverId => $service)
                                         <div class="pa-stack" role="group" aria-label="{{ $service['name'] }}" data-premium-service="{{ $serverId }}"><strong>{{ $service['name'] }}</strong>
@@ -287,6 +302,9 @@
                                     <label class="pa-row"><input type="checkbox" wire:model="sales.multiple"> Customers may buy more than one service</label>
                                     <small>Empty means unlimited. Lowering a limit never removes anyone; it only stops new purchases.</small>
                                 </fieldset>
+                                <fieldset><legend>Purchase terms</legend><label>Terms the customer accepts when choosing<textarea rows="4" maxlength="4000" wire:model="sales.terms"></textarea></label></fieldset>
+                            @endif
+                            @if($paidAccess !== 'off')
                                 <fieldset><legend>Payment and reservation times</legend>
                                     <label>Place held for an unpaid invoice (minutes)<input type="number" min="5" max="1440" wire:model="sales.hold_minutes"></label>
                                     <label>Wait for pending payments at most (hours)<input type="number" min="1" max="720" wire:model="sales.settle_hours"></label>
@@ -297,7 +315,6 @@
                                         <small>Customers can only choose these for the first invoice; account credit is never accepted. Money that still arrives another way goes to payment review. Renewals are ordinary invoices.</small>
                                     </div>
                                 </fieldset>
-                                <fieldset><legend>Purchase terms</legend><label>Terms the customer accepts when choosing<textarea rows="4" maxlength="4000" wire:model="sales.terms"></textarea></label></fieldset>
                             @endif
                             @error('sales') <p role="alert">{{ $message }}</p> @enderror
                             <p>{{ $salesMode === 'off' ? 'Premium Access is off: no buy entry is shown.' : 'Changes apply to new purchases. Current places and open payments keep the terms the customer accepted; turning Premium Access off keeps them too.' }}</p>

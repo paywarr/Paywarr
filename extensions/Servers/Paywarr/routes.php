@@ -195,6 +195,8 @@ Route::get('shop-access/buy', [\Paymenter\Extensions\Servers\Wizarr\AccessContro
     ->middleware(['web', 'throttle:60,1,paywarr-admission-buy-view'])->name('extensions.wizarr.shop-access.buy');
 Route::post('shop-access/buy', [\Paymenter\Extensions\Servers\Wizarr\AccessControl\ShopPortal::class, 'startBuy'])
     ->middleware(['web', 'throttle:10,1,paywarr-admission-buy'])->name('extensions.wizarr.shop-access.buy.start');
+Route::post('shop-access/buy/one-time', [\Paymenter\Extensions\Servers\Wizarr\AccessControl\ShopPortal::class, 'startOneTime'])
+    ->middleware(['web', 'auth', 'throttle:10,1,paywarr-admission-buy-once'])->name('extensions.wizarr.shop-access.buy.once');
 Route::post('shop-access/buy/register', [\Paymenter\Extensions\Servers\Wizarr\AccessControl\ShopPortal::class, 'buyRegister'])
     ->middleware(['web', 'guest', 'throttle:8,1,paywarr-admission-buy-register'])->name('extensions.wizarr.shop-access.buy.register');
 Route::post('shop-access/register', [\Paymenter\Extensions\Servers\Wizarr\AccessControl\ShopPortal::class, 'register'])

@@ -49,17 +49,20 @@ final class AdmissionRegistration
     }
 
     /** Only the native registration form collects and validates the address. */
-    public static function startPurchase(): bool
+    public static function startPurchase(bool $oneTime = false): bool
     {
         if (!self::sessionAvailable() || Auth::check() || config('settings.registration_disabled')) {
             return false;
         }
         try {
-            $choice = PremiumAccess::choice(null);
-            if ($choice === null || !AdmissionPayments::open()) {
+            $choice = $oneTime ? OneTimeAccess::POOL : PremiumAccess::choice(null);
+            if ($choice === null || !($oneTime ? OneTimeAccess::open() : AdmissionPayments::open())) {
                 return false;
             }
             session()->regenerate();
+            if ($oneTime) {
+                session()->forget(PremiumAccess::SESSION);
+            }
             session()->put(self::SESSION, ['purchase' => $choice, 'until' => time() + 1800]);
 
             return true;
@@ -83,6 +86,9 @@ final class AdmissionRegistration
             $grant = session()->get(self::SESSION);
             if (!is_array($grant) || !is_int($grant['until'] ?? null) || $grant['until'] <= time()) {
                 return false;
+            }
+            if (($grant['purchase'] ?? null) === OneTimeAccess::POOL) {
+                return OneTimeAccess::open();
             }
             if (isset($grant['purchase'])) {
                 return $grant['purchase'] === PremiumAccess::choice(null) && AdmissionPayments::open();
