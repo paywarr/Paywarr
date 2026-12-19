@@ -46,7 +46,9 @@ class PaywarrThemeStudio extends Extension
         }
         $design = (string) config('settings.theme', 'default');
         if ($name === 'theme') {
-            $field->dehydrated(false)->view('paywarr-theme-studio::settings', [
+            /** @var view-string $view Registered in boot(), which static analysis does not run. */
+            $view = 'paywarr-theme-studio::settings';
+            $field->dehydrated(false)->view($view, [
                 'name' => Designs::all()[$design] ?? $design,
                 'url' => ThemeStudio::canAccess() ? ThemeStudio::getUrl() : null,
             ]);
