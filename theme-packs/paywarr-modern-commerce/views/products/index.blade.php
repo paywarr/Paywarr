@@ -11,7 +11,7 @@
             @foreach($products as $item)
             @php($product = $card($item, $category))
             <li>
-                <div class="mc-row-art">@if($product['image'])<img src="{{ $product['image'] }}" alt="" loading="lazy">@else<span aria-hidden="true">{{ mb_substr($product['name'], 0, 1) }}</span>@endif</div>
+                <div class="mc-row-art">@if($product['image'])<img src="{{ $product['image'] }}" alt="" loading="lazy">@else<x-case :nr="$product['id']" />@endif</div>
                 <div><h2><a href="{{ $product['url'] }}" wire:navigate>{{ $product['name'] }}</a></h2><div class="mc-prose">{!! $product['description'] !!}</div>@if($product['features'])<p>{{ implode(', ', $product['features']) }}</p>@endif</div>
                 <div class="mc-row-buy"><p class="mc-offer-price"><strong>{{ $product['price'] }}</strong>{{ $product['period'] }}</p>
                     @if($product['available'])<a class="mc-button" href="{{ $product['buy'] }}" wire:navigate>{{ __('product.add_to_cart') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@else<p class="mc-out">{{ __('paywarr-theme::home.sold_out') }}</p>@endif

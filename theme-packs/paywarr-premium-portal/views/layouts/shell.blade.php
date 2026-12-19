@@ -7,6 +7,7 @@
     @endif
     <div class="pp-stage">
         <main class="pp-main">
+            @if($privateGuest)<x-stage />@endif
             @include('parts.layout.content')
         </main>
         <x-navigation.footer />

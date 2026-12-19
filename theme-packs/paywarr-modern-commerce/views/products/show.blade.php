@@ -1,7 +1,7 @@
 @php($card = (require base_path('themes/paywarr/data/product.php'))($product, $category))
 <div class="mc-page mc-item">
     <nav class="mc-crumbs" aria-label="{{ __('Breadcrumb') }}"><a href="{{ route('home') }}" wire:navigate>{{ __('navigation.home') }}</a> <a href="{{ route('category.show', ['category' => $category->slug ?? $category]) }}" wire:navigate>{{ $category->name ?? '' }}</a> <span>{{ $card['name'] }}</span></nav>
-    <div class="mc-item-art">@if($card['image'])<img src="{{ $card['image'] }}" alt="{{ $card['name'] }}">@else<span aria-hidden="true">{{ $card['name'] }}</span>@endif</div>
+    <div class="mc-item-art">@if($card['image'])<img src="{{ $card['image'] }}" alt="{{ $card['name'] }}">@else<x-case :nr="$card['id']" :name="$card['name']" />@endif</div>
     <div class="mc-item-buy">
         <h1>{{ $card['name'] }}</h1>
         <p class="mc-offer-price"><strong>{{ $card['price'] }}</strong>{{ $card['period'] }}</p>

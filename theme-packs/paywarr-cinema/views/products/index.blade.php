@@ -1,7 +1,7 @@
 @php($card = require base_path('themes/paywarr/data/product.php'))
 <div class="cn-listing">
     <section class="cn-hero is-short">
-        <x-scene :image="$category->image ? Storage::url($category->image) : null" />
+        <x-scene :image="$category->image ? Storage::url($category->image) : null" :screen="7" />
         <div class="cn-hero-text"><h1>{{ $category->name }}</h1><div class="cn-prose">{!! $category->description !!}</div></div>
     </section>
     <div class="cn-wide">

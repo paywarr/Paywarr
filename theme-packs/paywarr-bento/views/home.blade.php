@@ -2,7 +2,7 @@
 @php($h = 'paywarr-theme::home.')
 <div class="bn-page">
     <div class="bn-grid">
-        <section class="bn-tile bn-hello"><x-blocks />
+        <section class="bn-tile bn-hello"><x-blocks :posters="$posters" />
             <p>{{ $badge }}</p>
             <h1 data-pw-headline>{!! $titleHtml !!}</h1>
         </section>
@@ -10,6 +10,7 @@
             <div class="bn-prose">{!! $text !!}</div>
             @if($shopLocked)<a class="bn-button is-ink" href="{{ $user ? route('extensions.wizarr.discord') : route('login') }}" wire:navigate>{{ __($h . ($user ? 'locked_connect' : 'locked_login')) }}</a>
             @else<a class="bn-button is-ink" href="#subscriptions">{{ $button }}</a>@endif
+            <x-art kind="popcorn" />
         </section>
         <section class="bn-tile is-ink bn-me">
             @if($user)

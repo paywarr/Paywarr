@@ -451,6 +451,16 @@ test('media operations: Arr edits preserve the rest of each resource and record 
         $events[0][1] ?? null, 'the log contains the actor and changes');
     same(2, count($events), 'the log records only successful changes');
 });
+test('designs: posters only when the selection is for visitors, and only their addresses', function () {
+    \Illuminate\Support\Facades\Cache::put('paywarr:shelves:v2', ['popular' => [['title' => 'A secret title', 'year' => 2020, 'type' => 'movie', 'key' => 'aaaaaaaaaaaaaaaa']],
+        'new' => [['title' => 'Another', 'year' => null, 'type' => 'show', 'key' => 'bbbbbbbbbbbbbbbb']]], 60);
+    same([], (new TestWizarr(['showcase' => '0']))->showcaseImages(8), 'off: none');
+    $images = (new TestWizarr(['showcase' => '1']))->showcaseImages(1);
+    same(1, count($images), 'on: as many as asked for');
+    ok(str_contains($images[0], 'aaaaaaaaaaaaaaaa') && !str_contains($images[0], 'secret'), 'through Paywarr, without the title');
+    \Illuminate\Support\Facades\Cache::forget('paywarr:shelves:v2');
+});
+
 test('coming soon: Sonarr episodes per show and day, Radarr movies on their home release; nothing already there', function () {
     $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
     $now = strtotime('2026-11-24T12:00:00Z');

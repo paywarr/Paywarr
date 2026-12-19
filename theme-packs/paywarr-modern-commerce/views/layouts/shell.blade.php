@@ -5,7 +5,7 @@
 <x-navigation />
 @endif
 <div class="mc-body">
-    <main>@include('parts.layout.content')</main>
+    <main @class(['mc-door' => $privateGuest])>@if($privateGuest)<x-rack :shelves="[]" />@endif @include('parts.layout.content')</main>
 </div>
 <x-navigation.footer />
 <x-confirmation />

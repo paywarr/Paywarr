@@ -89,7 +89,16 @@ gives them, the modals and Paymenter's framed pages one structure; a design sets
 
 ## Drawings and motion
 
-The four designs draw their decoration themselves, in CSS and small Blade components (`x-engraving`, `x-poster-art`,
-`x-art`, `x-price-list`), without scripts or files from elsewhere, and in the design's own colors. They are hidden from
+Every design is a place where films are watched or found: Premium Portal a picture palace with velvet and a stage
+(`x-stage`, `x-engraving`), Cinema the auditorium (`x-scene`), Bento the start screen of a television (`x-blocks`,
+`x-player`, `x-art`), Modern Commerce a video shop (`x-rack`, `x-case`).
+
+They share one set of eight drawn film stills, `<x-film :nr="…">` in `theme-packs/common`, one per genre. A product
+without a picture gets the still of its id, so it looks the same on every page. A design may recolor the stills with the
+six variables on `.pw-film`. `.pw-show` lets several follow each other. Where "Show the selection to visitors" is on,
+`$posters` from `themes/paywarr/data/storefront.php` holds real posters, which Bento and Modern Commerce show on their
+front page; a poster that fails to load leaves the drawn still in place.
+
+The drawings are CSS and small Blade components, without scripts or files from elsewhere. They are hidden from
 screen readers and never carry something the page does not also say in text. Everything that moves by itself is inside
 `@media (prefers-reduced-motion: no-preference)`.

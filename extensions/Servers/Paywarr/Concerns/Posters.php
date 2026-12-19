@@ -432,6 +432,16 @@ trait Posters
         return self::usablePosters(array_merge($shelves['popular'], $shelves['new']), Cache::get('paywarr:posters:bad', []), $limit);
     }
 
+    /** The addresses of a few of them, for a design; none when the selection is not for visitors. */
+    public function showcaseImages(int $limit): array
+    {
+        try {
+            return $this->showcaseOn() ? array_map(fn ($i) => $this->posterSrc($i['key']), $this->showcasePosters($limit)) : [];
+        } catch (Throwable $e) {
+            return [];
+        }
+    }
+
     /**
      * Each title once (the same movie on Jellyfin and Emby is one poster),
      * leaving out posters that had no image; another server's copy of the

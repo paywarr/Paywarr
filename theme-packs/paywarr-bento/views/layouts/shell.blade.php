@@ -6,7 +6,7 @@
     <x-navigation />
     @endif
     <div class="bn-board">
-        <main>@include('parts.layout.content')</main>
+        <main @class(['bn-door' => $privateGuest])>@if($privateGuest)<x-blocks />@endif @include('parts.layout.content')</main>
         <x-navigation.footer />
     </div>
 </div>

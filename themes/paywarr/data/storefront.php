@@ -16,6 +16,8 @@ return function ($categories): array {
     // Set by the Paywarr (Wizarr) extension when only Discord members may see the shop.
     $shopLocked = app()->bound('wizarr.shopLocked') && app('wizarr.shopLocked');
     $store = app()->bound('wizarr.storefront') ? (array) app('wizarr.storefront') : [];
+    // Posters from the media server, only where the shop shows its selection to visitors.
+    $posters = app()->bound('wizarr.showcase') ? (array) app('wizarr.showcase') : [];
     $types = [];
     $trials = [];
     $anyStreams = $anyRequests = false;
@@ -54,5 +56,5 @@ return function ($categories): array {
         ])->all(),
     ])->all();
 
-    return compact('titleHtml', 'badge', 'button', 'text', 'shopLocked', 'types', 'trialDays', 'faq', 'user', 'watch', 'steps', 'mayRegister', 'shelves');
+    return compact('titleHtml', 'badge', 'button', 'text', 'shopLocked', 'types', 'trialDays', 'faq', 'user', 'watch', 'steps', 'mayRegister', 'shelves', 'posters');
 };

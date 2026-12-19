@@ -2,7 +2,7 @@
 @php($h = 'paywarr-theme::home.')
 <div class="cn-home">
     <section class="cn-hero">
-        <x-scene :image="current(array_filter(array_column($shelves[0]['products'] ?? [], 'image'))) ?: null" />
+        <x-scene :screen="[0, 1, 5, 7]" />
         <div class="cn-hero-text">
             <h1 data-pw-headline>{!! $titleHtml !!}</h1>
             <div class="cn-hero-side">
