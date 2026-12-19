@@ -18,6 +18,7 @@ on:
       - 'docker/theme-test.cjs'
       - 'docker/theme-fixtures.php'
       - 'docker/theme-studio-test.cjs'
+      - 'extensions/Gateways/**'
       - 'extensions/Others/PaywarrThemeStudio/**'
       - 'extensions/Servers/Paywarr/**'
       - 'theme-packs/**'
