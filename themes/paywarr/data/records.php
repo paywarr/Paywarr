@@ -9,6 +9,7 @@ return [
 
         return [
             'title' => $service->label,
+            'product' => $service->product_id,
             'url' => route('services.show', $service),
             'status' => __('services.statuses.' . $status),
             'tone' => ['active' => 'success', 'suspended' => 'inactive', 'cancelled' => 'inactive'][$status] ?? 'warning',

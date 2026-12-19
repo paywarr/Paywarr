@@ -1245,6 +1245,8 @@ class Wizarr extends Server
 
         // The theme's front page: what each subscription includes (see Storefront).
         app()->bind('wizarr.storefront', fn () => $this->storefront());
+        // A few posters for a design's decoration, under the same setting as the showcase.
+        app()->bind('wizarr.showcase', fn () => $this->showcaseImages(8));
         app()->bind('wizarr.watchLinks', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->navWatchLinks(\Illuminate\Support\Facades\Auth::user()) : []);
 
         // The dashboard shortcuts are separate from the site links, which the mobile drawer also shows.

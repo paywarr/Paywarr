@@ -1,6 +1,6 @@
 @php($card = (require base_path('themes/paywarr/data/product.php'))($product, $category))
 <div class="cn-feature">
-    <x-scene :image="$card['image']" :screen="$card['name']" />
+    <x-scene :image="$card['image']" :screen="$card['id']" />
     <div class="cn-wide cn-feature-text">
         <p><a class="cn-back" href="{{ route('category.show', ['category' => $category->slug ?? $category]) }}" wire:navigate>{{ $category->name ?? '' }}</a></p>
         <h1>{{ $card['name'] }}</h1>

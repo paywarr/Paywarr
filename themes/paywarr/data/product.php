@@ -37,6 +37,7 @@ return function ($product, $category): array {
     $image = $product->image ?: ($category->image ?? null);
 
     return [
+        'id' => $product->id,
         'name' => $product->name,
         'description' => (string) $product->description,
         'image' => $image ? Storage::url($image) : null,

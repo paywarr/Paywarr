@@ -22,6 +22,7 @@
         @if($user)
         <div class="pp-welcome-card">
             <x-engraving />
+            <x-stage :films="[6, 1, 3, 4]" />
             <x-membership-card :name="$user->name" :number="$user->id" :since="$user->created_at?->format('Y')" />
             @foreach($watch as $link)
             <a class="pp-text-link" href="{{ $link['url'] }}" target="_blank" rel="noopener">{{ $link['label'] }}</a>
@@ -30,7 +31,7 @@
         @else
         <div class="pp-welcome-card">
             <x-engraving />
-            <x-membership-card :name="__('Your name here')" :since="date('Y')" />
+            <x-stage :films="[6, 1, 3, 4]" />
         </div>
         @endif
     </section>
@@ -51,7 +52,7 @@
             @foreach($shelf['products'] as $product)
             <article class="pp-tier {{ $product['popular'] ? 'is-popular' : '' }}" data-pw-product>
                 <div class="pp-tier-name">
-                    @if($product['image'])<img src="{{ $product['image'] }}" alt="" loading="lazy">@endif
+                    @if($product['image'])<img src="{{ $product['image'] }}" alt="" loading="lazy">@else<x-film :nr="$product['id']" />@endif
                     <div>
                         <h4><a href="{{ $product['url'] }}" wire:navigate>{{ $product['name'] }}</a></h4>
                         @if($product['popular'])<span class="pp-chip" data-tone="brass">{{ __($h . 'popular') }}</span>@endif

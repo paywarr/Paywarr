@@ -1,6 +1,6 @@
 @props(['product'])
 <article {{ $attributes->merge(['class' => 'cn-poster' . ($product['popular'] ? ' is-popular' : '')]) }}>
-    <div class="cn-poster-art">@if($product['image'])<img src="{{ $product['image'] }}" alt="" loading="lazy">@else<x-poster-art :name="$product['name']" />@endif
+    <div class="cn-poster-art">@if($product['image'])<img src="{{ $product['image'] }}" alt="" loading="lazy">@else<x-film :nr="$product['id']" />@endif
         @if($product['popular'])<span class="cn-flag">{{ __('paywarr-theme::home.popular') }}</span>@elseif($product['trial'])<span class="cn-flag">{{ __('paywarr-theme::home.trial', ['days' => $product['trial']]) }}</span>@endif
         <h3><a href="{{ $product['url'] }}" wire:navigate>{{ $product['name'] }}</a></h3>
     </div>

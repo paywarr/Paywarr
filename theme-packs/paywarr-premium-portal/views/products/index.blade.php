@@ -22,7 +22,7 @@
         @foreach($products as $item)
         @php($product = $card($item, $category))
         <article class="pp-plan {{ $product['popular'] ? 'is-popular' : '' }}">
-            @if($product['image'])<img class="{{ theme('small_images', false) ? 'is-small' : '' }}" src="{{ $product['image'] }}" alt="" loading="lazy">@elseif(!theme('small_images', false))<span class="pp-plate"><x-engraving /></span>@endif
+            @if($product['image'])<img class="{{ theme('small_images', false) ? 'is-small' : '' }}" src="{{ $product['image'] }}" alt="" loading="lazy">@elseif(!theme('small_images', false))<span class="pp-plate"><x-film :nr="$product['id']" /></span>@endif
             <h2>{{ $product['name'] }}</h2>
             <p class="pp-tier-price"><strong>{{ $product['price'] }}</strong> <span>{{ $product['period'] }}</span></p>
             <div class="pp-prose">{!! $product['description'] !!}</div>
