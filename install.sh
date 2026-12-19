@@ -89,7 +89,7 @@ echo "Installed to $TARGET."
 place "$SOURCE_ROOT/extensions/Gateways/PaywarrCrypto" "$EXTENSIONS/Gateways/PaywarrCrypto" "$EXTENSIONS/Gateways/Stripe"
 place "$SOURCE_ROOT/extensions/Gateways/PaywarrBTCPay" "$EXTENSIONS/Gateways/PaywarrBTCPay" "$EXTENSIONS/Gateways/Stripe"
 place "$SOURCE_ROOT/extensions/Gateways/PaywarrMoneroPay" "$EXTENSIONS/Gateways/PaywarrMoneroPay" "$EXTENSIONS/Gateways/Stripe"
-echo "Installed MoneroPay Stagenet gateway and retired reconciliation extensions (live crypto checkout disabled)."
+echo "Installed the MoneroPay and BTCPay gateways and the retired Bitcart records (crypto checkout is off until you set it up)."
 
 # Paywarr Stats, Paywarr Seasons and Theme Studio (Admin → Extensions → Install Extension) and
 # the Paywarr theme (Admin → Settings → Theme), where this Paymenter has the folders for them.

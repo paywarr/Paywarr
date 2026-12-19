@@ -28,7 +28,7 @@ final class Runtime
     public static function client(Gateway $gateway,string $environment): GreenfieldClient
     {
         if (!in_array($environment,['test','live'],true)) { throw new RuntimeException('Invalid environment'); }
-        $values=ExtensionHelper::settingsToArray($gateway->settings);
+        $values=self::settings($gateway);
         $key=$gateway->settings->firstWhere('key',$environment.'_api_key');
         if (!$key||!$key->encrypted||!is_string($key->value)||$key->value==='') {
             throw new RuntimeException('Encrypted API key required');
@@ -40,42 +40,85 @@ final class Runtime
         return GreenfieldClient::http($values[$environment.'_url']??'', $values[$environment.'_store']??'', $key->value);
     }
 
+    /** disabled, test or live. Anything else, such as a value from the retired version, is disabled. */
+    public static function mode(array $config): string
+    {
+        return match ($config['checkout_mode']??null) { 'testnet'=>'test', 'mainnet'=>'live', default=>'disabled' };
+    }
+
+    public static function settings(Gateway $gateway): array
+    {
+        return ExtensionHelper::settingsToArray($gateway->settings);
+    }
+
+    /** Saved encrypted, or not at all. */
+    public static function secret(string $environment): string
+    {
+        $row=self::record()->settings->firstWhere('key',$environment.'_webhook_secret');
+        return $row&&$row->encrypted&&is_string($row->value)?$row->value:'';
+    }
+
+    /** Start a checkout, or return the open one. Gives the attempt's own reference. */
     public static function begin(Gateway $gateway,string $environment,array $quote,?int $invoiceId,?int $actorId,string $return): string
     {
         if (($environment==='live'&&($invoiceId===null||$invoiceId<1||$actorId!==null))||
             ($environment==='test'&&($invoiceId!==null||$actorId===null||$actorId<1))||
             !in_array($environment,['live','test'],true)) { throw new RuntimeException('Invalid checkout context'); }
-        if ($environment==='live'&&(!$gateway->enabled||
-            (ExtensionHelper::settingsToArray($gateway->settings)['checkout_mode']??null)!=='manual_review')) {
-            throw new RuntimeException('Live checkout disabled');
-        }
+        $settings=self::settings($gateway);
+        if (!$gateway->enabled||self::mode($settings)!==$environment) { throw new RuntimeException('Checkout disabled for this network'); }
         $quote=CheckoutPolicy::quote($quote['currency'],$quote['price']);
         $client=self::client($gateway,$environment);
+        $active=$environment==='live'?'live:'.$gateway->id.':'.$invoiceId:null;
+        if ($active!==null) { self::clear($invoiceId,$active); }
         $order='pwbtc-'.$environment.'-'.bin2hex(random_bytes(24));
         $snapshot=$quote+['gateway_id'=>$gateway->id,'environment'=>$environment,'invoice_id'=>$invoiceId,
             'actor_id'=>$actorId,'store_id'=>$client->storeId,'server_url'=>$client->url];
-        DB::table(self::TABLE)->insertOrIgnore($snapshot+['order_id'=>$order,'state'=>'new','created_at'=>now(),'updated_at'=>now()]);
-        $row=$environment==='live'?DB::table(self::TABLE)->where('gateway_id',$gateway->id)->where('invoice_id',$invoiceId)->first():
-            DB::table(self::TABLE)->where('order_id',$order)->first();
-        if (!$row) { throw new RuntimeException('Cannot persist checkout'); }
-        foreach ($snapshot as $k=>$v) {
-            if ((string)$row->$k!==(string)$v) { throw new RuntimeException('Original quote or configuration changed'); }
+        if (DB::table(self::TABLE)->insertOrIgnore($snapshot+['order_id'=>$order,'active_key'=>$active,'state'=>'creating',
+            'created_at'=>now(),'updated_at'=>now()])!==1) {
+            $row=DB::table(self::TABLE)->where('active_key',$active)->first()??throw new RuntimeException('Cannot persist checkout');
+            foreach ($snapshot as $k=>$v) {
+                if ((string)$row->$k!==(string)$v) { throw new RuntimeException('Original quote or configuration changed'); }
+            }
+            if ($row->state!=='pending') { throw new RuntimeException('Attempt requires review'); }
+            return $row->order_id;
         }
-        if ($row->state==='pending'&&$row->checkout_url) { return $client->checkout($row->checkout_url); }
-        if (DB::table(self::TABLE)->where('id',$row->id)->where('state','new')
-            ->update(['state'=>'creating','updated_at'=>now()])!==1) { throw new RuntimeException('Attempt requires review'); }
+        $mine=DB::table(self::TABLE)->where('order_id',$order)->where('state','creating');
         try {
-            $remote=$client->create((array)$row,$return);
-            $pin=InvoicePolicy::pin($client->methods($remote['id']),$environment);
-            $updated=DB::table(self::TABLE)->where('id',$row->id)->where('state','creating')->update([
-                'provider_id'=>$remote['id'],'checkout_url'=>$remote['checkoutLink'],
-                'pin_json'=>json_encode($pin,JSON_THROW_ON_ERROR),'address_hash'=>hash('sha256',$pin['address']),
-                'state'=>'pending','updated_at'=>now()]);
-            if ($updated!==1) { throw new RuntimeException('Checkout binding changed'); }
-            return $client->checkout($remote['checkoutLink']);
+            $remote=$client->create($snapshot+['order_id'=>$order],$return,(bool)($settings['lightning']??false));
+            $expires=$remote['expirationTime']??null;
+            if (!is_int($expires)||$expires<=now()->timestamp) { throw new RuntimeException('Invalid expiration'); }
+            $methods=$client->methods($remote['id']);
+            $pin=InvoicePolicy::pin($methods,$environment);
+            $row=['provider_id'=>$remote['id'],'pin_json'=>json_encode($pin,JSON_THROW_ON_ERROR)]+$snapshot+['order_id'=>$order];
+            $seen=InvoicePolicy::assess($row,$remote,$methods);
+            if ($seen['state']!=='pending'||$seen['payments']!==[]) { throw new RuntimeException('Unexpected new invoice'); }
+            if ($mine->update(['provider_id'=>$remote['id'],'checkout_url'=>$remote['checkoutLink'],'pin_json'=>$row['pin_json'],
+                'address_hash'=>hash('sha256',$pin['address']),'observation_json'=>json_encode($seen,JSON_THROW_ON_ERROR),
+                'expires_at'=>$expires,'state'=>'pending','last_checked_at'=>now(),'updated_at'=>now()])!==1) {
+                throw new RuntimeException('Checkout binding changed');
+            }
+            return $order;
         } catch (\Throwable) {
-            DB::table(self::TABLE)->where('id',$row->id)->where('state','creating')->update(['state'=>'review','updated_at'=>now()]);
-            throw new RuntimeException('Checkout uncertain; do not retry blindly');
+            // The address was never shown, so nobody can have paid it: a new try is safe.
+            DB::table(self::TABLE)->where('order_id',$order)->where('state','creating')
+                ->update(['state'=>'failed','active_key'=>null,'updated_at'=>now()]);
+            throw new RuntimeException('Checkout could not be created');
+        }
+    }
+
+    /** No second checkout while an earlier one, here or in another crypto gateway, may hold money. */
+    private static function clear(int $invoiceId,string $active): void
+    {
+        foreach (['paywarr_crypto_attempts','paywarr_monero_live_attempts'] as $other) {
+            if (Schema::hasTable($other)&&DB::table($other)->where('invoice_id',$invoiceId)->exists()) {
+                throw new RuntimeException('Previous crypto attempt requires reconciliation');
+            }
+        }
+        $earlier=static fn()=>DB::table(self::TABLE)->where('invoice_id',$invoiceId)
+            ->where(fn($q)=>$q->whereNull('active_key')->orWhere('active_key','!=',$active));
+        foreach ($earlier()->where('state','expired')->pluck('order_id') as $order) { self::refresh($order); }
+        if ($earlier()->whereNotIn('state',['expired','failed','credited'])->exists()) {
+            throw new RuntimeException('Earlier payment requires review');
         }
     }
 
@@ -93,43 +136,80 @@ final class Runtime
         })->orderByDesc('id')->limit(100)->get()->map(static fn($r)=>(array)$r)->all();
     }
 
+    /** Read the invoice from BTCPay itself. Neither the browser nor a webhook is evidence of payment. */
     public static function refresh(string $order): array
     {
         $row=self::find($order)??throw new RuntimeException('Unknown attempt');
-        if (!in_array($row['state'],['pending','review_ready'],true)||!$row['provider_id']) { return $row; }
+        if (!in_array($row['state'],['pending','review_ready','expired','review'],true)||!$row['provider_id']) { return $row; }
+        $old=json_decode($row['observation_json']??'null',true);
         try {
             $client=self::client(self::record((int)$row['gateway_id']),$row['environment']);
             if ($client->url!==$row['server_url']||$client->storeId!==$row['store_id']) {
                 $result=['state'=>'review','reason'=>'configuration_changed'];
             } else {
                 $remote=$client->fetch($row['provider_id']);
-                $methods=($remote['status']??null)==='Settled'?$client->methods($row['provider_id']):[];
-                $result=InvoicePolicy::assess($row,$remote,$methods);
+                $result=InvoicePolicy::assess($row,$remote,$client->methods($row['provider_id']));
                 if ($row['state']==='review_ready'&&$result['state']==='pending') {
                     $result=['state'=>'review','reason'=>'settlement_regressed'];
                 }
             }
         } catch (\Throwable) {
-            $result=['state'=>$row['state'],'reason'=>'provider_unavailable'];
+            $result=['state'=>$row['state'],'unavailable'=>true]+(is_array($old)?$old:['reason'=>'provider_unavailable']);
         }
-        DB::table(self::TABLE)->where('id',$row['id'])->where('revision',$row['revision'])->where('state',$row['state'])
-            ->update(['state'=>$result['state'],'observation_json'=>json_encode($result,JSON_THROW_ON_ERROR),
-                'revision'=>DB::raw('revision+1'),'last_checked_at'=>now(),'updated_at'=>now()]);
+        $changes=['state'=>$result['state'],'observation_json'=>json_encode($result,JSON_THROW_ON_ERROR),
+            'revision'=>DB::raw('revision+1'),'last_checked_at'=>now(),'updated_at'=>now()];
+        if ($result['state']==='expired') { $changes['active_key']=null; }
+        $won=DB::table(self::TABLE)->where('id',$row['id'])->where('revision',$row['revision'])->where('state',$row['state'])->update($changes)===1;
+        $fresh=self::find($order)??throw new RuntimeException('Attempt disappeared');
+        if (!$won||!empty($result['unavailable'])||$fresh['environment']!=='live'||!InvoicePolicy::automatic($result)) { return $fresh; }
+        $gateway=self::record((int)$fresh['gateway_id']);
+        // Turned off: the payment waits for a person, or for the gateway to be turned on again.
+        if (!$gateway->enabled||self::mode(self::settings($gateway))!=='live') { return $fresh; }
+        try { self::credit($fresh,$result,null); }
+        catch (\Throwable) {
+            DB::table(self::TABLE)->where('id',$fresh['id'])->where('revision',$fresh['revision'])->where('state','review_ready')
+                ->update(['state'=>'review','observation_json'=>json_encode(['state'=>'review','reason'=>'credit_conflict']+$result,JSON_THROW_ON_ERROR),
+                    'revision'=>DB::raw('revision+1'),'updated_at'=>now()]);
+        }
         return self::find($order)??throw new RuntimeException('Attempt disappeared');
+    }
+
+    public static function unavailable(array $row): bool
+    {
+        return !empty(json_decode($row['observation_json']??'null',true)['unavailable']);
+    }
+
+    /** At most one check per attempt every $seconds, however many pages are open. */
+    public static function refreshDue(string $order,int $seconds=20): void
+    {
+        if (DB::table(self::TABLE)->where('order_id',$order)->whereIn('state',['pending','review_ready'])
+            ->where(fn($q)=>$q->whereNull('last_checked_at')->orWhere('last_checked_at','<=',now()->subSeconds($seconds)))
+            ->update(['last_checked_at'=>now()])===1) { self::refresh($order); }
+    }
+
+    /** A signed webhook only says where to look. False asks BTCPay to deliver it again. */
+    public static function notified(string $environment,string $providerId): bool
+    {
+        $order=DB::table(self::TABLE)->where('environment',$environment)->where('provider_id',$providerId)->value('order_id');
+        return $order===null||!self::unavailable(self::refresh($order));
     }
 
     public static function sweep(): void
     {
         if (!Schema::hasTable(self::TABLE)) { return; }
-        DB::table(self::TABLE)->where('state','creating')->where('updated_at','<=',now()->subMinutes(10))
-            ->update(['state'=>'review','updated_at'=>now()]);
-        $rows=DB::table(self::TABLE)->whereIn('state',['pending','review_ready'])->whereNotNull('provider_id')
-            ->where(fn($q)=>$q->whereNull('last_checked_at')->orWhere('last_checked_at','<=',now()->subMinutes(5)))
-            ->orderByRaw('CASE WHEN last_checked_at IS NULL THEN 0 ELSE 1 END')->orderBy('last_checked_at')->limit(20)->get();
-        foreach ($rows as $row) { try { self::refresh($row->order_id); } catch (\Throwable) {} }
+        DB::table(self::TABLE)->whereIn('state',['new','creating'])->where('updated_at','<=',now()->subMinutes(10))
+            ->update(['state'=>'failed','active_key'=>null,'updated_at'=>now()]);
+        $rows=DB::table(self::TABLE)->whereNotNull('provider_id')->where(fn($q)=>$q
+            ->where(fn($open)=>$open->whereIn('state',['pending','review_ready'])
+                ->where(fn($due)=>$due->whereNull('last_checked_at')->orWhere('last_checked_at','<=',now()->subMinute())))
+            // BTCPay watches an expired invoice for a while, so a late payment still turns up.
+            ->orWhere(fn($late)=>$late->where('state','expired')->where('expires_at','>=',now()->subDays(3)->timestamp)
+                ->where('last_checked_at','<=',now()->subMinutes(30))))
+            ->orderByRaw('CASE WHEN last_checked_at IS NULL THEN 0 ELSE 1 END')->orderBy('last_checked_at')->limit(20)->pluck('order_id');
+        foreach ($rows as $order) { try { self::refresh($order); } catch (\Throwable) {} }
     }
 
-    /** Explicit staff approval only. Test attempts cannot reach the native ledger. */
+    /** Staff approval, for a late payment or while automatic recording is off. Test payments never reach the ledger. */
     public static function approve(string $order,string $fingerprint,int $actor): void
     {
         $row=self::find($order)??throw new RuntimeException('Unknown attempt');
@@ -138,19 +218,27 @@ final class Runtime
         $old=json_decode($row['observation_json']??'null',true);
         if ($row['state']!=='review_ready'||($old['fingerprint']??null)!==$fingerprint) { throw new RuntimeException('Review evidence changed'); }
         $row=self::refresh($order);
+        if ($row['state']==='credited') { return; }
         $evidence=json_decode($row['observation_json']??'null',true);
-        if ($row['state']!=='review_ready'||($evidence['fingerprint']??null)!==$fingerprint||
-            !preg_match('/\A([a-fA-F0-9]{64})[:-][0-9]+\z/',$evidence['payment_id']??'',$match)) {
-            throw new RuntimeException('Verified transaction outpoint required');
+        if ($row['state']!=='review_ready'||!empty($evidence['unavailable'])||($evidence['fingerprint']??null)!==$fingerprint) {
+            throw new RuntimeException('Review evidence changed');
         }
-        $reference=hash('sha256',strtolower($match[1]));
-        DB::transaction(static function()use($row,$actor,$reference){
+        self::credit($row,$evidence,$actor);
+    }
+
+    /** One transaction: claim the payment, then pay the invoice its original price. */
+    private static function credit(array $row,array $evidence,?int $actor): void
+    {
+        $references=InvoicePolicy::references($evidence);
+        DB::transaction(static function()use($row,$actor,$references){
             if (DB::table(self::TABLE)->where('id',$row['id'])->where('environment','live')
                 ->where('state','review_ready')->where('revision',$row['revision'])
-                ->update(['state'=>'crediting','credit_reference'=>$reference,'updated_at'=>now()])!==1) {
+                ->update(['state'=>'crediting','credit_reference'=>$references[0],'updated_at'=>now()])!==1) {
                 throw new RuntimeException('Attempt changed');
             }
-            DB::table('paywarr_crypto_credit_claims')->insert(['reference'=>$reference,'provider'=>'btcpay','order_id'=>$row['order_id'],'created_at'=>now()]);
+            foreach ($references as $reference) {
+                DB::table('paywarr_crypto_credit_claims')->insert(['reference'=>$reference,'provider'=>'btcpay','order_id'=>$row['order_id'],'created_at'=>now()]);
+            }
             $invoice=Invoice::query()->whereKey($row['invoice_id'])->lockForUpdate()->firstOrFail();
             self::record((int)$row['gateway_id']);
             if ($invoice->status!==Invoice::STATUS_PENDING||

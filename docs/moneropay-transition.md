@@ -1,6 +1,8 @@
 # MoneroPay-only crypto transition
 
-Decision: MoneroPay is the sole target cryptocurrency gateway for Paywarr. XMR only; no new Bitcart, BTCPay, BTC, LTC or stablecoin integrations. This decision does not change non-crypto payment gateways.
+> Owner decision 2026-12-19: [BTCPay Server](btcpay-gateway.md) is a supported gateway again, for Bitcoin, beside MoneroPay. It replaces what this document says about BTCPay. Bitcart stays retired, and nothing changes for MoneroPay.
+
+Earlier decision: MoneroPay is the sole target cryptocurrency gateway for Paywarr. XMR only; no new Bitcart, BTCPay, BTC, LTC or stablecoin integrations. This decision does not change non-crypto payment gateways.
 
 ## Phase 1 — retirement
 

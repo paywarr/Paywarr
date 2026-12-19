@@ -1,0 +1,65 @@
+// Bitcoin checkout: copies, counts down and asks the server for news. Every text comes from the page.
+(() => {
+    const start = (root) => {
+        if (root.dataset.started) return;
+        root.dataset.started = '1';
+        const one = (selector) => root.querySelector(selector);
+        let ends = Date.now() + Number(root.dataset.remaining) * 1000;
+        let final = 'final' in root.dataset;
+        let timer;
+
+        const show = (now) => {
+            root.dataset.phase = now.phase;
+            for (const [selector, text] of [['[data-label]', now.label], ['[data-notice]', now.notice]]) {
+                if (one(selector).textContent !== text) one(selector).textContent = text;
+            }
+            ends = Date.now() + now.remaining * 1000;
+            final = now.final;
+            const pay = now.payment;
+            one('[data-deadline]').hidden = one('[data-payment]').hidden = !pay;
+            one('[data-lightning]').hidden = !pay?.lightning;
+            for (const el of root.querySelectorAll('[data-value]')) {
+                const value = pay?.[el.dataset.value] ?? '';
+                if (el.value !== value) el.value = value;
+            }
+            for (const el of root.querySelectorAll('[data-src]')) el.src = pay?.[el.dataset.src] ?? '';
+            for (const el of root.querySelectorAll('[data-href]')) el.href = pay?.[el.dataset.href] ?? '#';
+        };
+        const ask = async () => {
+            if (!root.isConnected || final) return;
+            try {
+                const answer = await fetch(root.dataset.statusUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                if (!answer.ok) throw new Error(String(answer.status));
+                show(await answer.json());
+            } catch {
+                // Old instructions may no longer be safe to pay.
+                one('[data-notice]').textContent = root.dataset.offline;
+                one('[data-payment]').hidden = one('[data-lightning]').hidden = true;
+            }
+            clearTimeout(timer);
+            if (!final) timer = setTimeout(ask, 10000);
+        };
+        const tick = setInterval(() => {
+            if (!root.isConnected) return clearInterval(tick);
+            const left = Math.max(0, Math.round((ends - Date.now()) / 1000));
+            one('[data-countdown]').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+            if (left === 0) one('[data-payment]').hidden = one('[data-lightning]').hidden = true;
+        }, 1000);
+        root.addEventListener('click', async (event) => {
+            const button = event.target.closest('[data-copy]');
+            if (!button) return;
+            const field = document.getElementById(button.dataset.copy);
+            try {
+                await navigator.clipboard.writeText(field.value);
+                one('[data-copy-status]').textContent = root.dataset.copied;
+            } catch {
+                field.select();
+                one('[data-copy-status]').textContent = root.dataset.copyFailed;
+            }
+        });
+        timer = setTimeout(ask, 4000);
+    };
+    const all = () => document.querySelectorAll('[data-btcpay]').forEach(start);
+    all();
+    document.addEventListener('livewire:navigated', all);
+})();
