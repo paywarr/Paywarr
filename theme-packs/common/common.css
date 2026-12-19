@@ -102,3 +102,5 @@ body:has(#wizarr-banner:not([hidden])) { padding-bottom: 9rem; }
 [data-pw-plans="none"] :is([data-pw-product], .pp-plan, .bn-plan, .bn-service, .cn-poster, .mc-offer, .mc-row-art) :is(.pw-film, .pp-plate, .mc-box) { display: none; }
 /* The design's fields: a picture behind every page */
 [data-pw-background] > .ag-backdrop { display: block; position: fixed; inset: 0; z-index: -1; opacity: 1; background: linear-gradient(hsl(var(--color-background) / var(--pw-shade)) 0 0), var(--pw-background) 50% / cover no-repeat; } [data-pw-background] > .ag-backdrop > * { display: none; } body.wh-v2[data-pw-background] { isolation: isolate; }
+/* On a phone the shop's name gives way, so the menu's button is always on the screen */
+@media (max-width: 639px) { :is(.pp-top, .cn-bar, .bn-top, .mc-line) { gap: 8px; } :is(.pp-top, .cn-bar, .bn-top, .mc-line) > :last-child { flex: none; } :is(.pp-top-brand, .mc-line-brand), :is(.pp-top, .cn-bar, .bn-top, .mc-line) a:has(> .text-xl) { min-width: 0; } :is(.pp-top, .cn-bar, .bn-top, .mc-line) a > .text-xl { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; } }

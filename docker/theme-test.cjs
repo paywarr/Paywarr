@@ -172,6 +172,18 @@ if (require.main === module) (async () => {
       await atEveryWidth(member.context(), async (member, width) => {
         for (const url of memberPages) await visit(member, url, width, 'member');
         await member.goto(base + '/dashboard', { waitUntil: 'networkidle' });
+        if (width === 320) {
+          // With something in the cart and a longer name than this shop's, the menu's button is still on the screen.
+          const ends = await member.evaluate(() => {
+            const names = [...document.querySelectorAll('a > span.text-xl')];
+            const was = names.map((name) => name.textContent);
+            names.forEach((name) => { name.textContent = 'Wonderful Streaming Club'; });
+            const right = Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('[x-ref="menuToggle"]')].map((el) => Math.round(el.getBoundingClientRect().right)));
+            names.forEach((name, i) => { name.textContent = was[i]; });
+            return right;
+          });
+          if (ends > width) problem(`with a long shop name the top bar ends at ${ends}px`, `${width}px`);
+        }
         if (width < 1024) {
           const menu = member.locator('[data-paywarr-menu]');
           await member.locator('[x-ref="menuToggle"]').click();
