@@ -35,12 +35,13 @@ return function ($product, $category): array {
         $features[] = trans_choice($h . 'extra_users', $info['extra_users']);
     }
     $image = $product->image ?: ($category->image ?? null);
+    $image = $image ? Storage::url($image) : (require __DIR__ . '/picture.php')('art_product');
 
     return [
         'id' => $product->id,
         'name' => $product->name,
         'description' => (string) $product->description,
-        'image' => $image ? Storage::url($image) : null,
+        'image' => $image,
         'price' => $plan ? (string) $plan->price()->formatted->price : null,
         'period' => $period,
         'features' => $features,

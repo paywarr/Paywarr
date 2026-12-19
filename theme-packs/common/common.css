@@ -92,3 +92,13 @@ body:has(#wizarr-banner:not([hidden])) { padding-bottom: 9rem; }
 .pw-show { display: grid; overflow: hidden; } .pw-show > .pw-film { grid-area: 1 / 1; width: 100%; height: 100%; } .pw-show > .pw-film:not(:first-child) { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) { .pw-show > .pw-film:nth-child(-n + 4) { animation: pw-show 28s infinite; } .pw-show > .pw-film:first-child { animation: none; } .pw-show > .pw-film:nth-child(2) { animation-delay: 7s; } .pw-show > .pw-film:nth-child(3) { animation-delay: 14s; } .pw-show > .pw-film:nth-child(4) { animation-delay: 21s; } }
 @keyframes pw-show { 0% { opacity: 0; } 4%, 25% { opacity: 1; } 29%, 100% { opacity: 0; } }
+
+/* Links behind one word: "More" in a short menu */
+.pw-more { position: relative; } .pw-more > summary { display: flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; } .pw-more > summary::-webkit-details-marker { display: none; }
+.pw-more > summary::after { content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -2px; } .pw-more[open] > summary::after { rotate: 225deg; translate: 0 2px; }
+.pw-more > div { position: absolute; z-index: 30; top: 100%; inset-inline-start: 0; min-width: 220px; max-height: 70vh; overflow-y: auto; padding: 8px; background: hsl(var(--color-background-secondary)); color: hsl(var(--color-base)); border: 1px solid hsl(var(--color-neutral)); border-radius: 8px; box-shadow: 0 18px 50px -12px #0006; }
+.wh-v2 .pw-more > div a { display: block; padding: 10px 14px; border: 0; border-radius: 6px; white-space: normal; background: none; color: inherit; } .wh-v2 .pw-more > div a:is(:hover, [aria-current]) { background: hsl(var(--color-primary) / .16); }
+/* The design's fields: no drawing for a subscription without a picture */
+[data-pw-plans="none"] :is([data-pw-product], .pp-plan, .bn-plan, .bn-service, .cn-poster, .mc-offer, .mc-row-art) :is(.pw-film, .pp-plate, .mc-box) { display: none; }
+/* The design's fields: a picture behind every page */
+[data-pw-background] > .ag-backdrop { display: block; position: fixed; inset: 0; z-index: -1; opacity: 1; background: linear-gradient(hsl(var(--color-background) / var(--pw-shade)) 0 0), var(--pw-background) 50% / cover no-repeat; } [data-pw-background] > .ag-backdrop > * { display: none; } body.wh-v2[data-pw-background] { isolation: isolate; }

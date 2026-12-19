@@ -114,6 +114,8 @@ if (require.main === module) (async () => {
     if (await page.locator('body').getAttribute('data-paywarr-theme') !== pack) return problem('not in this design', at);
     if (!await page.evaluate((theme) => [...document.styleSheets].some((s) => s.href?.includes(`/${theme}/assets/appearance-`) && s.cssRules.length), pack)) problem('its stylesheet is missing', at);
     for (const what of await look(page)) problem(what, at);
+    // A category with one product must not blow its picture up to the whole page.
+    for (const tall of await page.locator('[data-pw-product] :is(img, .pw-film):visible').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().height)).filter((h) => h > 620))) problem(`a subscription's picture is ${tall}px high`, at);
     if (!shots) return;
     await fs.mkdir(shots, { recursive: true });
     const file = [pack, who, address.replace(reset, '').replace(/^\/|\/$/g, '').replace(/\W+/g, '-') || 'shop', width].join('-');
@@ -183,6 +185,17 @@ if (require.main === module) (async () => {
           for (const what of await look(member)) problem(what, `the open menu ${width}px`);
           await member.keyboard.press('Escape');
         }
+        const more = member.locator('nav .pw-more, .mc-account .pw-more').last();
+        if (width >= 1024) {
+          await more.locator('summary').click();
+          for (const link of await more.locator('a').all()) {
+            const at = await link.boundingBox();
+            if (!at || at.x < 0 || at.x + at.width > width) problem('a link under More is off the screen', `${width}px`);
+          }
+          same(await more.locator(`a[href="${base}/stats"]`).count(), 1, 'My stats is under More', width);
+          if (shots) await member.screenshot({ path: path.join(shots, `${pack}-more-${width}.png`) });
+          await more.locator('summary').click();
+        }
         await member.locator('button:visible:has([x-data*="hasNew"])').first().click();
         const list = await member.locator('.w-84:visible').first().elementHandle();
         await list.waitForElementState('stable');
@@ -194,7 +207,7 @@ if (require.main === module) (async () => {
         same(await member.locator('[data-pw-summary]').count(), 1, 'the account summary', width);
         same(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once on the dashboard', width);
         await member.goto(base + '/', { waitUntil: 'networkidle' });
-        same(await member.locator('[data-pw-product]').count(), 3, 'the product cards', width);
+        same(await member.locator('[data-pw-product]').count(), 4, 'the product cards', width);
         same(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once in the shop', width);
       });
       // On the phone: the whole order, to Paymenter's unpaid invoice.

@@ -50,7 +50,7 @@
 
 {{-- Paywarr: light or dark follows the design's background color, so there is no switch; "theme" stays defined for anything that reads it. --}}
 @php($privateGuest = app()->bound('wizarr.guestLocked') && app('wizarr.guestLocked'))
-<body data-paywarr-theme="{{ config('settings.theme') }}" class="wh-v2 {{ (isset($sidebar) && $sidebar) ? 'hub-has-sidebar' : '' }} {{ $light ? '' : 'dark' }} w-full bg-background text-base min-h-screen flex flex-col antialiased {{ theme('motion', true) ? 'ag-motion' : '' }}"
+<body data-paywarr-theme="{{ config('settings.theme') }}" data-pw-hero="{{ theme('hero_layout', 'design') }}" data-pw-columns="{{ theme('plan_columns', 'design') }}" data-pw-plans="{{ theme('art_plans', 'films') }}" @if(theme('art_front')) data-pw-front @endif @if(theme('art_door')) data-pw-door @endif @if(theme('art_background')) data-pw-background @endif class="wh-v2 {{ (isset($sidebar) && $sidebar) ? 'hub-has-sidebar' : '' }} {{ $light ? '' : 'dark' }} w-full bg-background text-base min-h-screen flex flex-col antialiased {{ theme('motion', true) ? 'ag-motion' : '' }}"
     x-cloak
     x-data="{ theme: '{{ $light ? 'light' : 'dark' }}', isDark: {{ $light ? 'false' : 'true' }} }"
 >

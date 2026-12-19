@@ -87,6 +87,17 @@ gives them, the modals and Paymenter's framed pages one structure; a design sets
 - `.pw-subtabs`: the links between the account pages, from `<x-navigation.account-tabs />`. Every design shows them,
   in its frame for `kind="account"` and on `client/account/index`, where its menu does not.
 
+## What the shop owner can change
+
+`themes/paywarr/data/design-fields.php` holds the fields the four designs share under Settings → Theme:
+
+- **Layout**: page width, the welcome on the front page, subscriptions beside each other, and which parts the front page has and in what order.
+- **Menu**: short (the rest is under "More") or every link, the member links to keep in front, and links to leave out.
+- **Pictures**: front page, sign-in and closed shop, behind every page, and for subscriptions without their own.
+
+`layouts/app.blade.php` prints the choices as `data-pw-*` on `<body>` and `layouts/shape.blade.php` the values as `--pw-*`,
+so a design mostly follows them in its stylesheet. An empty field is the design's own look.
+
 ## Drawings and motion
 
 Every design is a place where films are watched or found: Premium Portal a picture palace with velvet and a stage

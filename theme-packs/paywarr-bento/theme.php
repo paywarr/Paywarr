@@ -3,6 +3,7 @@
 $theme = require dirname(__DIR__) . '/paywarr/theme.php';
 $theme['name'] = 'Bento';
 $theme['contract'] = 1;
+$theme['settings'] = array_merge($theme['settings'], require dirname(__DIR__) . '/paywarr/data/design-fields.php');
 
 // Light, with cobalt and sun. A color saved in the admin wins over these.
 $colors = [
