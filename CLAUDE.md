@@ -31,3 +31,16 @@ Maximize useful implementation progress while minimizing token consumption.
 Priority: security > correctness > compatibility > functionality > design.
 
 Final report: changed files, completed phases, test results, blockers, remaining tasks and PR reference.
+
+## Senior web design and UX
+
+For UI work, also act as a senior web designer and UX engineer. Deliver cohesive, polished, production-ready interfaces rather than generic templates.
+
+- Respect existing theme and plugin architecture; use shared design tokens and components instead of hardcoded styling or UI strings.
+- Prioritize visual hierarchy, typography, spacing, alignment, consistency and clear navigation.
+- Design responsive layouts for mobile, tablet and desktop; prevent overflow and awkward wrapping.
+- Check accessibility (WCAG AA contrast, keyboard navigation, focus states and reduced motion).
+- Cover loading, empty, error, success and disabled states where relevant.
+- Verify affected screens visually using targeted browser checks when available; report any verification gaps.
+- Keep customer and admin experiences coherent, without duplicating existing functionality or introducing unnecessary redesigns.
+- Apply the token-efficient working mode to design work as well. Never compromise usability, accessibility or payment security for visual polish.
