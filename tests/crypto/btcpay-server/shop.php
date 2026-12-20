@@ -14,7 +14,7 @@ use Paymenter\Extensions\Gateways\PaywarrBTCPay\{CheckoutPages, Runtime};
         $row=Runtime::find($order); $seen=json_decode($row['observation_json']??'null',true)??[];
         $invoice=Invoice::query()->findOrFail($row['invoice_id']);
         $service=$invoice->items()->firstOrFail()->reference;
-        return ['attempt'=>$order,'provider'=>$row['provider_id'],'state'=>$row['state'],'reason'=>$seen['reason']??null,'unavailable'=>!empty($seen['unavailable']),'revision'=>$row['revision'],'tx'=>$seen['chain_transactions']??[],
+        return ['attempt'=>$order,'provider'=>$row['provider_id'],'state'=>$row['state'],'reason'=>$seen['reason']??null,'unavailable'=>!empty($seen['unavailable']),'revision'=>$row['revision'],'counter_diagnostic'=>$seen['confirmation_diagnostic']??null,'tx'=>$seen['chain_transactions']??[],
             'invoice'=>$invoice->status,'service'=>$service->status,'expires'=>(string)$service->expires_at,
             'transactions'=>InvoiceTransaction::query()->where('invoice_id',$invoice->id)->count(),
             'paid'=>(float)InvoiceTransaction::query()->where('invoice_id',$invoice->id)->sum('amount')];
@@ -32,7 +32,7 @@ use Paymenter\Extensions\Gateways\PaywarrBTCPay\{CheckoutPages, Runtime};
             $user->forceFill(['role_id'=>Role::query()->orderBy('id')->value('id'),'email_verified_at'=>now()])->save();
             $gateway=Gateway::create(['name'=>'Bitcoin','type'=>'gateway','extension'=>'PaywarrBTCPay','enabled'=>true]);
             foreach (['checkout_mode'=>'sandbox','test_url'=>'https://btcpay.test','test_store'=>$args[0],'test_api_key'=>$args[1],
-                'test_webhook_secret'=>$args[2],'test_required_confirmations'=>'2','test_confirmations'=>true] as $key=>$value) {
+                'test_webhook_secret'=>$args[2],'test_required_confirmations'=>'2'] as $key=>$value) {
                 $gateway->settings()->create(['key'=>$key,'value'=>$value,'encrypted'=>in_array($key,['test_api_key','test_webhook_secret'],true)]);
             }
             return ['connected'=>Runtime::client($gateway->fresh(),'test')->check()];
@@ -49,6 +49,11 @@ use Paymenter\Extensions\Gateways\PaywarrBTCPay\{CheckoutPages, Runtime};
             $invoice->send_create_email=false; $invoice->save();
             $invoice->items()->create(['price'=>'99.00','quantity'=>1,'description'=>'Regtest','reference_type'=>Service::class,'reference_id'=>$service->id]);
             return $state($pay($invoice->fresh()));
+        })(),
+        'key'=>(static function() use($args) {
+            $gateway=Gateway::query()->where('extension','PaywarrBTCPay')->firstOrFail();
+            $gateway->settings()->updateOrCreate(['key'=>'test_api_key'],['value'=>$args[0],'encrypted'=>true]);
+            return ['connected'=>Runtime::client($gateway->fresh(),'test')->check()];
         })(),
         'state'=>$state($args[0]),
         'database'=>$facts($args[0]),
