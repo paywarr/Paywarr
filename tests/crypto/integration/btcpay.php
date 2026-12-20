@@ -82,6 +82,13 @@ rejectsCrypto(fn()=>$plugin()->pay($makeInvoice(),99),'customer started a testne
 $mode('mainnet'); checkCrypto($plugin()->canUseGateway(99,'USD','invoice'),'mainnet not offered to the customer');
 checkCrypto(!$plugin()->canUseGateway(99,'JPY','invoice'),'unsupported currency offered');
 
+// A stale invoice quote must be rejected before the provider receives a creation request.
+$inv=$makeInvoice(); $before=$n;
+rejectsCrypto(fn()=>Runtime::begin($bp->fresh(),'live',['currency'=>$inv->currency_code,'price'=>'98.00'],
+    (int)$inv->id,null,'https://shop.example/invoice'),'stale BTC quote accepted');
+checkCrypto($n===$before&&DB::table('paywarr_btcpay_attempts')->where('invoice_id',$inv->id)->doesntExist(),
+    'stale invoice quote reserved or contacted BTCPay');
+
 // Paid exactly: one signed webhook records it, and any number more change nothing.
 $inv=$makeInvoice(); $a=$start($inv); $id=$a['provider_id'];
 checkCrypto($start($inv)['order_id']===$a['order_id'],'second checkout for the same invoice');
