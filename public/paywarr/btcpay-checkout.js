@@ -22,11 +22,26 @@
         });
         selectMethod();
 
+        const formatCheck = (value) => {
+            const time = one('[data-checked-at]');
+            time.dateTime = value || '';
+            time.textContent = value ? new Date(value).toLocaleString(document.documentElement.lang || undefined) : '';
+        };
+        formatCheck(one('[data-checked-at]').dateTime);
+        const showConfirmation = (confirmation) => {
+            one('[data-confirmation]').hidden = !confirmation;
+            one('[data-received-row]').hidden = !confirmation?.received;
+            one('[data-received]').textContent = confirmation?.received ?? '';
+            one('[data-check-row]').hidden = !confirmation?.checked_at;
+            formatCheck(confirmation?.checked_at);
+            one('[data-check-unavailable]').hidden = !confirmation?.unavailable;
+        };
         const show = (now) => {
             root.dataset.phase = now.phase;
             for (const [selector, text] of [['[data-label]', now.label], ['[data-notice]', now.notice]]) {
                 if (one(selector).textContent !== text) one(selector).textContent = text;
             }
+            showConfirmation(now.confirmation);
             ends = Date.now() + now.remaining * 1000;
             final = now.final;
             const pay = now.payment;
