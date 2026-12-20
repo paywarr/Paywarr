@@ -223,3 +223,20 @@
         animation:pw-monero-success-in .42s cubic-bezier(.2,.8,.2,1) both;
     }
 }
+
+/* Bitcoin receipt: compact summary in both pending and completed states. */
+[data-btcpay] .pw-btc__receipt { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem; font-variant-numeric:tabular-nums; }
+[data-btcpay] .pw-btc__receipt > div { min-width:0; overflow-wrap:anywhere; }
+[data-btcpay] .pw-btc__receipt [data-transactions-row] { grid-column:1/-1; }
+[data-btcpay] .pw-btc__receipt ul { margin:.25rem 0 0; padding:0; list-style:none; font-size:.8rem; }
+[data-btcpay] .pw-btc__amount { font-size:1.15rem; font-weight:700; }
+[data-btcpay] [data-confirmation] .pw-monero__progress:not([value]) { opacity:1; }
+@keyframes pw-btc-waiting { from { background-position:150% 0; } to { background-position:-150% 0; } }
+@media (prefers-reduced-motion:no-preference) {
+    [data-btcpay] [data-confirmation] .pw-monero__progress::-webkit-progress-bar { background:linear-gradient(90deg,var(--pw-line) 0%,var(--pw-accent) 50%,var(--pw-line) 100%); background-size:200% 100%; animation:pw-btc-waiting 2s linear infinite; }
+}
+@media (max-width:640px) {
+    [data-btcpay] .pw-monero__body { gap:.85rem !important; }
+    [data-btcpay] .pw-monero__notice { margin-top:0 !important; }
+}
+@media (max-width:360px) { [data-btcpay] .pw-btc__receipt { grid-template-columns:1fr; } }
