@@ -116,7 +116,13 @@ checkCrypto($hook($id,'live',null,'another-store')===204&&$inv->fresh()->status=
 $down=true; checkCrypto($hook($id)===503,'failed check not asked for again'); $down=false;
 for ($i=0;$i<3;$i++) { checkCrypto($hook($id)===204,'webhook refused'); Runtime::sweep(); Runtime::refresh($a['order_id']); }
 checkCrypto($inv->fresh()->status==='paid'&&$inv->transactions()->count()===1&&(float)$inv->transactions()->first()->amount===99.0,'payment not recorded exactly once');
-checkCrypto($status($a)['phase']==='credited','customer not told');
+$done=$status($a);
+checkCrypto($done['phase']==='credited','customer not told');
+checkCrypto($done['receipt']['received']==='0.001'&&!empty($done['receipt']['completed_at'])&&
+    !empty($done['receipt']['first_received_at'])&&$done['receipt']['transactions']===[hash('sha256','exact')],'live receipt incomplete');
+$finished=$done['receipt']['completed_at'];
+$hook($id); Runtime::refresh($a['order_id']);
+checkCrypto($status($a)['receipt']['completed_at']===$finished,'duplicate delivery changed completion time');
 
 // A lost webhook is recovered by the existing scheduled reconciliation.
 $inv=$makeInvoice(); $a=$start($inv); $pays($a['provider_id'],['lost-webhook'=>0.001]);
@@ -173,6 +179,7 @@ $server[$lnId]['methods'][1]['due']='0'; $server[$lnId]['methods'][1]['totalPaid
 $server[$lnId]['invoice']=array_replace($server[$lnId]['invoice'],['status'=>'Settled','paidAmount'=>'99.00']);
 $hook($lnId); $hook($lnId);
 checkCrypto($inv->fresh()->status==='paid'&&$inv->transactions()->count()===1,'enabled Lightning checkout did not settle once');
+checkCrypto($status($a)['receipt']['transactions']===[],'Lightning hash displayed as on-chain transaction');
 // A newly enabled gateway setting may not silently change a pre-existing on-chain-only checkout.
 $inv=$makeInvoice(); $a=$start($inv); $id=$a['provider_id'];
 checkCrypto(json_decode($a['pin_json'],true)['lightning_allowed']===false,'on-chain-only choice was not pinned');
@@ -198,7 +205,13 @@ $down=true; Runtime::refresh($a['order_id']);
 checkCrypto($status($a)['confirmation']['unavailable']&&$status($a)['payment']===null,'stale provider check not identified');
 $down=false;
 $pays($a['provider_id'],['t'=>0.001]); checkCrypto($hook($a['provider_id'],'test')===204,'test webhook refused');
-checkCrypto($status($a)['confirmation']===null,'confirmation progress shown after settlement');
+$done=$status($a);
+checkCrypto($done['confirmation']===null,'confirmation progress shown after settlement');
+checkCrypto($done['receipt']['received']==='0.001'&&!empty($done['receipt']['completed_at'])&&
+    $done['receipt']['first_received_at']===$waiting['receipt']['first_received_at']&&
+    $done['receipt']['transactions']===[hash('sha256','t')],'test receipt incomplete');
+checkCrypto($waiting['receipt']['completed_at']===null,'unconfirmed payment shown as completed');
+checkCrypto(str_contains($pages->index($a['order_id'])->getContent(),$done['receipt']['completed_at']),'completion time absent after reload');
 checkCrypto(Runtime::find($a['order_id'])['state']==='test_paid'&&$inv->fresh()->status==='pending'&&$inv->transactions()->count()===0,'test payment touched the invoice');
 $adminPage=(new \Paymenter\Extensions\Gateways\PaywarrBTCPay\Pages())->index()->render();
 checkCrypto(str_contains($adminPage,$a['order_id']),'admin page incomplete');
