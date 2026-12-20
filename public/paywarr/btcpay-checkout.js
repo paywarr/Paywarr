@@ -7,6 +7,20 @@
         let ends = Date.now() + Number(root.dataset.remaining) * 1000;
         let final = 'final' in root.dataset;
         let timer;
+        let payable = !one('[data-payment]').hidden;
+        let lightning = root.dataset.lightningAvailable === '1';
+        const selectMethod = () => {
+            const selected = one('input[name="btc-method"]:checked');
+            if (!lightning && selected?.value === 'lightning') one('input[value="chain"]').checked = true;
+            const useLightning = lightning && one('input[name="btc-method"]:checked')?.value === 'lightning';
+            one('[data-methods]').hidden = !payable || !lightning;
+            one('[data-payment]').hidden = !payable || useLightning;
+            one('[data-lightning]').hidden = !payable || !useLightning;
+        };
+        root.addEventListener('change', (event) => {
+            if (event.target.name === 'btc-method') selectMethod();
+        });
+        selectMethod();
 
         const show = (now) => {
             root.dataset.phase = now.phase;
@@ -16,8 +30,10 @@
             ends = Date.now() + now.remaining * 1000;
             final = now.final;
             const pay = now.payment;
-            one('[data-deadline]').hidden = one('[data-payment]').hidden = !pay;
-            one('[data-lightning]').hidden = !pay?.lightning;
+            payable = Boolean(pay) && now.remaining > 0;
+            lightning = Boolean(pay?.lightning);
+            one('[data-deadline]').hidden = !payable;
+            selectMethod();
             for (const el of root.querySelectorAll('[data-value]')) {
                 const value = pay?.[el.dataset.value] ?? '';
                 if (el.value !== value) el.value = value;
@@ -34,7 +50,8 @@
             } catch {
                 // Old instructions may no longer be safe to pay.
                 one('[data-notice]').textContent = root.dataset.offline;
-                one('[data-payment]').hidden = one('[data-lightning]').hidden = true;
+                payable = false;
+                selectMethod();
             }
             clearTimeout(timer);
             if (!final) timer = setTimeout(ask, 10000);
@@ -43,7 +60,10 @@
             if (!root.isConnected) return clearInterval(tick);
             const left = Math.max(0, Math.round((ends - Date.now()) / 1000));
             one('[data-countdown]').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
-            if (left === 0) one('[data-payment]').hidden = one('[data-lightning]').hidden = true;
+            if (left === 0) {
+                payable = false;
+                selectMethod();
+            }
         }, 1000);
         root.addEventListener('click', async (event) => {
             const button = event.target.closest('[data-copy]');
