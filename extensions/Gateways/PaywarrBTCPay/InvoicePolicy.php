@@ -113,10 +113,13 @@ final class InvoicePolicy
     }
 
     /** The first address and amount, kept with the attempt and never replaced. */
-    public static function pin(array $methods,string $environment): array
+    public static function pin(array $methods,string $environment,?bool $lightningAllowed=null): array
     {
         $found=self::methods($methods,$environment);
-        return ['address'=>$found['BTC-CHAIN']['destination'],'amount'=>self::decimal($found['BTC-CHAIN']['amount'])];
+        if ($lightningAllowed===false&&isset($found['BTC-LN'])) { throw new \RuntimeException('Unexpected Lightning method'); }
+        $pin=['address'=>$found['BTC-CHAIN']['destination'],'amount'=>self::decimal($found['BTC-CHAIN']['amount'])];
+        if ($lightningAllowed!==null) { $pin['lightning_allowed']=$lightningAllowed; }
+        return $pin;
     }
 
     /** What the customer can pay now. After a part payment BTCPay issues a new address for the rest. */
@@ -130,7 +133,10 @@ final class InvoicePolicy
                 throw new \RuntimeException('Invalid pinned quote');
             }
         } else { $pin=self::pin($methods,$attempt['environment']); }
-        $sum=0; $settled=true; $ids=[]; $atPin=false; $onChain=false;
+        // Legacy attempts have no method flag; new attempts preserve the choice at creation.
+        if (array_key_exists('lightning_allowed',$pin)&&(!is_bool($pin['lightning_allowed'])||
+            (!$pin['lightning_allowed']&&isset($found['BTC-LN'])))) { throw new \RuntimeException('Unexpected Lightning method'); }
+        $sum=0; $settled=true; $ids=[]; $identities=[]; $atPin=false; $onChain=false;
         foreach ($found as $id=>$m) {
             if (!is_array($m['payments']??null)) { throw new \RuntimeException('Invalid payments'); }
             foreach ($m['payments'] as $payment) {
@@ -141,6 +147,14 @@ final class InvoicePolicy
                 $value=self::msat($payment['value']??null);
                 if ($value<=0||!is_string($payment['id']??null)||!preg_match('/\A[a-zA-Z0-9:_-]{1,160}\z/',$payment['id'])||
                     in_array($payment['id'],$ids,true)) { throw new \RuntimeException('Invalid payment'); }
+                // Match equivalent Bitcoin outpoints regardless of case, separator and leading zeroes.
+                // Distinct outputs are distinct receipts, but references() claims the transaction only once.
+                $identity=strtolower($payment['id']);
+                if (preg_match('/\A([a-f0-9]{64})[:-]([0-9]+)\z/',$identity,$outpoint)) {
+                    $identity=$outpoint[1].':'.(ltrim($outpoint[2],'0')?:'0');
+                }
+                if (isset($identities[$identity])) { throw new \RuntimeException('Duplicate payment'); }
+                $identities[$identity]=true;
                 if ($id==='BTC-CHAIN') {
                     if (!is_string($payment['destination']??null)||!self::address($payment['destination'],$attempt['environment'])) {
                         throw new \RuntimeException('Invalid payment address');
