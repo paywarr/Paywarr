@@ -22,18 +22,41 @@
         });
         selectMethod();
 
-        const formatCheck = (value) => {
-            const time = one('[data-checked-at]');
+        const formatTime = (selector, value) => {
+            const time = one(selector);
             time.dateTime = value || '';
             time.textContent = value ? new Date(value).toLocaleString() : '';
         };
-        formatCheck(one('[data-checked-at]').dateTime);
+        const formatElapsed = (value) => value == null ? '' :
+            [Math.floor(value / 3600), Math.floor(value / 60) % 60, value % 60].map(n => String(n).padStart(2, '0')).join(':');
+        for (const selector of ['[data-checked-at]', '[data-first-at]', '[data-completed-at]']) {
+            formatTime(selector, one(selector).dateTime);
+        }
+        const showReceipt = (receipt) => {
+            one('[data-receipt]').hidden = !receipt;
+            one('[data-received-row]').hidden = !receipt?.received;
+            one('[data-received]').textContent = receipt?.received ?? '';
+            for (const [row, time, value] of [
+                ['[data-first-row]', '[data-first-at]', receipt?.first_received_at],
+                ['[data-completed-row]', '[data-completed-at]', receipt?.completed_at],
+            ]) {
+                one(row).hidden = !value;
+                formatTime(time, value);
+            }
+            one('[data-elapsed-row]').hidden = receipt?.elapsed_seconds == null;
+            one('[data-elapsed]').textContent = formatElapsed(receipt?.elapsed_seconds);
+            const ids = receipt?.transactions ?? [];
+            one('[data-transactions-row]').hidden = !ids.length;
+            one('[data-transactions]').replaceChildren(...ids.map(id => {
+                const li = document.createElement('li');
+                li.textContent = id;
+                return li;
+            }));
+        };
         const showConfirmation = (confirmation) => {
             one('[data-confirmation]').hidden = !confirmation;
-            one('[data-received-row]').hidden = !confirmation?.received;
-            one('[data-received]').textContent = confirmation?.received ?? '';
             one('[data-check-row]').hidden = !confirmation?.checked_at;
-            formatCheck(confirmation?.checked_at);
+            formatTime('[data-checked-at]', confirmation?.checked_at);
             one('[data-check-unavailable]').hidden = !confirmation?.unavailable;
         };
         const show = (now) => {
@@ -41,6 +64,7 @@
             for (const [selector, text] of [['[data-label]', now.label], ['[data-notice]', now.notice]]) {
                 if (one(selector).textContent !== text) one(selector).textContent = text;
             }
+            showReceipt(now.receipt);
             showConfirmation(now.confirmation);
             ends = Date.now() + now.remaining * 1000;
             final = now.final;
