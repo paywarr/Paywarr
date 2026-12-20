@@ -2,6 +2,7 @@
 @php
     $test=$row['environment']==='test';
     $payment=$now['payment'];
+    $confirmation=$now['confirmation'];
     $copy=fn (string $field, string $text)=>'<button type="button" class="pw-monero__button" data-copy="'.e($field).'">'.e($text).'</button>';
 @endphp
 <section class="pw-monero" data-btcpay data-phase="{{ $now['phase'] }}" data-status-url="{{ route('extensions.paywarr-btcpay.status',['order'=>$row['order_id']]) }}"
@@ -29,6 +30,21 @@
         </div>
         <div class="pw-monero__body" style="display:grid;gap:1.5rem">
             <p class="pw-monero__notice" data-notice>{{ $now['notice'] }}</p>
+            <section data-confirmation @if(!$confirmation) hidden @endif class="grid gap-3" aria-label="{{ __('Payment confirmation') }}">
+                <div data-received-row @if(empty($confirmation['received'])) hidden @endif>
+                    <p class="pw-monero__eyebrow">{{ __('Amount received') }}</p>
+                    <p class="pw-monero__total"><span data-received>{{ $confirmation['received']??'' }}</span> <span>BTC</span></p>
+                </div>
+                <div>
+                    <p class="pw-monero__eyebrow">{{ __('Waiting for network confirmation') }}</p>
+                    <progress class="pw-monero__progress" aria-label="{{ __('Waiting for network confirmation') }}"></progress>
+                    <p class="pw-monero__hint">{{ __('On-chain confirmation can take an hour or longer. Network timing varies, especially on testnet. This page checks automatically.') }}</p>
+                </div>
+                <p class="pw-monero__hint" data-check-row @if(empty($confirmation['checked_at'])) hidden @endif>
+                    {{ __('Last check') }}: <time data-checked-at datetime="{{ $confirmation['checked_at']??'' }}">{{ $confirmation['checked_at']??'' }}</time>
+                </p>
+                <p class="pw-monero__hint" role="status" data-check-unavailable @if(empty($confirmation['unavailable'])) hidden @endif>{{ __('BTCPay did not answer the latest check. The amount shown is from an earlier check. Do not send more.') }}</p>
+            </section>
             <fieldset data-methods hidden class="grid gap-2">
                 <legend class="pw-monero__eyebrow">{{ __('Payment method') }}</legend>
                 <label class="flex items-center gap-2"><input type="radio" name="btc-method" value="chain" checked> {{ __('Bitcoin on-chain') }}</label>
@@ -64,4 +80,4 @@
         </footer>
     </article>
 </section>
-<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.1' }}" defer></script>
+<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.2' }}" defer></script>

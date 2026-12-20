@@ -89,4 +89,6 @@ See [foundation inventory](platform-foundation.md), [release readiness](release-
 
 ### Crypto audit follow-up (2026-12-20)
 
+Owner-operated testnet checkout showed a real receipt awaiting confirmation on 2026-12-20; settlement and webhook delivery are not yet independently verified. Follow-up: display the received BTC amount, last provider check and honest waiting guidance; correct the misleading testnet settlement text. No guessed confirmation counts or ETA, extra permissions, or changes to settlement policy.
+
 Issues #187–#193 track shared invoice reservation, native checkout feedback, readiness diagnostics, mainnet opt-in, Lightning presentation, admin UX and compatibility. The audit branch implements shared reservation and safe error feedback, explicit BTC deployment authorization, transport diagnostics, one-at-a-time Lightning presentation and localizable Monero settings. Remaining gates: concurrent connection tests, actual provider and webhook readiness, BOLT11 decoding/expiry verification, full cross-theme browser checks and exact-candidate CI. Paymenter v1.6.1 is selected by the Dockerfile but is not yet listed as tested in `paymenter-compat.json`. Do not mark the audit issues complete or publish before their verification criteria pass.

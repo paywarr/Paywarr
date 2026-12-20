@@ -41,6 +41,8 @@ Without Docker, `install.sh` copies the gateway and prints the command that runs
 
 ## What happens to a payment
 
+While a payment is waiting for settlement, the checkout shows the received BTC amount, the last attempted provider check in the browser's local time, and whether the provider failed to respond. The indicator is indeterminate: the standard invoice payment-method API does not expose a reliable per-payment block confirmation count, and testnet timing is variable. A test receipt never pays the real invoice.
+
 | What arrives | What Paywarr does |
 | --- | --- |
 | The full amount, in time | Pays the invoice once BTCPay reports it settled (six confirmations on-chain) |
