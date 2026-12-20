@@ -1,8 +1,9 @@
-<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.5' }}">
+<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.6' }}">
 @php
     $test=$row['environment']==='test';
     $payment=$now['payment'];
     $confirmation=$now['confirmation'];
+    $receipt=$now['receipt'];
     $copy=fn (string $field, string $text)=>'<button type="button" class="pw-monero__button" data-copy="'.e($field).'">'.e($text).'</button>';
 @endphp
 <section class="pw-monero" data-btcpay data-phase="{{ $now['phase'] }}" data-status-url="{{ route('extensions.paywarr-btcpay.status',['order'=>$row['order_id']]) }}"
@@ -30,11 +31,29 @@
         </div>
         <div class="pw-monero__body" style="display:grid;gap:1.5rem">
             <p class="pw-monero__notice" data-notice>{{ $now['notice'] }}</p>
-            <section data-confirmation @if(!$confirmation) hidden @endif class="grid gap-3" aria-label="{{ __('Payment confirmation') }}">
-                <div data-received-row @if(empty($confirmation['received'])) hidden @endif>
+            <section data-receipt @if(!$receipt) hidden @endif class="pw-btc__receipt" aria-label="{{ __('Payment receipt') }}">
+                <div data-received-row @if(empty($receipt['received'])) hidden @endif>
                     <p class="pw-monero__eyebrow">{{ __('Amount received') }}</p>
-                    <p class="pw-monero__total"><span data-received>{{ $confirmation['received']??'' }}</span> <span>BTC</span></p>
+                    <p class="pw-btc__amount"><span data-received>{{ $receipt['received']??'' }}</span> BTC</p>
                 </div>
+                <div data-first-row @if(empty($receipt['first_received_at'])) hidden @endif>
+                    <p class="pw-monero__eyebrow">{{ __('First detected') }}</p>
+                    <time data-first-at datetime="{{ $receipt['first_received_at']??'' }}">{{ $receipt['first_received_at']??'' }}</time>
+                </div>
+                <div data-completed-row @if(empty($receipt['completed_at'])) hidden @endif>
+                    <p class="pw-monero__eyebrow">{{ __('Completed at') }}</p>
+                    <time data-completed-at datetime="{{ $receipt['completed_at']??'' }}">{{ $receipt['completed_at']??'' }}</time>
+                </div>
+                <div data-elapsed-row @if(!isset($receipt['elapsed_seconds'])) hidden @endif>
+                    <p class="pw-monero__eyebrow">{{ __('Time since first detection (hh:mm:ss)') }}</p>
+                    <p data-elapsed data-seconds="{{ $receipt['elapsed_seconds']??'' }}">@if(isset($receipt['elapsed_seconds'])){{ sprintf('%02d:%02d:%02d',intdiv($receipt['elapsed_seconds'],3600),intdiv($receipt['elapsed_seconds']%3600,60),$receipt['elapsed_seconds']%60) }}@endif</p>
+                </div>
+                <div data-transactions-row @if(empty($receipt['transactions'])) hidden @endif>
+                    <p class="pw-monero__eyebrow">{{ __('On-chain transaction IDs') }}</p>
+                    <ul data-transactions>@foreach($receipt['transactions']??[] as $tx)<li>{{ $tx }}</li>@endforeach</ul>
+                </div>
+            </section>
+            <section data-confirmation @if(!$confirmation) hidden @endif class="grid gap-3" aria-label="{{ __('Payment confirmation') }}">
                 <div>
                     <p class="pw-monero__eyebrow">{{ __('Waiting for network confirmation') }}</p>
                     <progress class="pw-monero__progress" aria-label="{{ __('Waiting for network confirmation') }}"></progress>
@@ -80,4 +99,4 @@
         </footer>
     </article>
 </section>
-<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.2' }}" defer></script>
+<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.3' }}" defer></script>
