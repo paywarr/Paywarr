@@ -1,6 +1,6 @@
 # BTCPay refunds — development contract (2026-12-20)
 
-This describes an unmerged foundation, **not enabled refund functionality**. Owner decision: return the same proportion of the original received BTC principal (not today's BTC price); merchant pays network fees; Paywarr may automatically create refund claims, but payout approval/signing stays in BTCPay Server. No automatic payout/approval in Paywarr. Existing checkout credentials remain receive-only.
+This describes the development foundation, **not enabled refund functionality**. Owner decision: return the same proportion of the original received BTC principal (not today's BTC price); merchant pays network fees; Paywarr may automatically create refund claims, but payout approval/signing stays in BTCPay Server. No automatic payout/approval in Paywarr. Existing checkout credentials remain receive-only.
 
 ## Native Paymenter contract
 
@@ -30,4 +30,4 @@ The controller can auto-approve fixed-BTC claims if the key also has CanCreatePu
 4. Poll/webhook hint retrieves authenticated claim and payouts, validates binding and immutable evidence; independent confirmation and native refundLocally exactly once on supported candidate. Do not book excess-only returns against invoice. If an operator records an external refund while a claim is pending, stop for review. Test concurrent workers, partial/full, cancellation, external payout, permission/ownership, invalid quote and reorg/unknown outcome, claim-link privacy.
 5. Extend existing admin and customer payment history with translated intent/status/review errors, not a second payment UI. Browser all supported themes/breakpoints; real tests on SQLite/MariaDB and exact candidate. Keep mainnet refunds and existing payment release gates off until real testnet and owner approval.
 
-No production funds, no merge or publication. See private roadmap and PR #186.
+No production funds or enabled payouts. Real provider verification is still outstanding. See private roadmap and PR #186.
