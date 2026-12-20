@@ -21,8 +21,8 @@ final class PaywarrBTCPay extends Gateway
     {
         $fields=[
             ['name'=>'checkout_mode','label'=>__('Network'),'type'=>'select','required'=>true,'default'=>'disabled',
-                'description'=>__('Testnet is only offered to staff who manage gateways and never pays an invoice. Mainnet also requires the deployment switch PAYWARR_BTCPAY_LIVE_ENABLED=1 and verified readiness.'),
-                'options'=>['disabled'=>__('Off'),'testnet'=>__('Testnet: try it without real money'),'mainnet'=>__('Mainnet: real Bitcoin')]],
+                'description'=>__('Testnet and sandbox are only offered to staff who manage gateways. Testnet never pays an invoice. Sandbox pays the invoice and activates the service with test coins, and needs PAYWARR_BTCPAY_SANDBOX_ENABLED=1 on a test installation. Mainnet needs PAYWARR_BTCPAY_LIVE_ENABLED=1 and verified readiness. The two switches cannot be on together.'),
+                'options'=>['disabled'=>__('Off'),'testnet'=>__('Testnet: try it without real money'),'sandbox'=>__('Sandbox: test coins pay the invoice and activate the service'),'mainnet'=>__('Mainnet: real Bitcoin')]],
             ['name'=>'lightning','label'=>__('Also offer Lightning'),'type'=>'checkbox','default'=>false,'database_type'=>'boolean',
                 'description'=>__('Needs a Lightning node connected to the store in BTCPay Server.')],
         ];
@@ -32,6 +32,9 @@ final class PaywarrBTCPay extends Gateway
             $fields[]=['name'=>$key.'_store','label'=>__(':network store ID',['network'=>$network]),'type'=>'text','required'=>false];
             $fields[]=['name'=>$key.'_api_key','label'=>__(':network API key',['network'=>$network]),'type'=>'password','required'=>false,'encrypted'=>true,
                 'description'=>__('Permissions for this store only: view store settings, view invoices and create an invoice.')];
+            $fields[]=['name'=>$key.'_required_confirmations','label'=>__(':network confirmations before a payment counts',['network'=>$network]),
+                'type'=>'select','required'=>false,'default'=>'6','options'=>['1'=>'1','2'=>'2','6'=>'6'],
+                'description'=>__('Block confirmations for Bitcoin on-chain. More is safer and slower: one takes about ten minutes. Lightning is confirmed at once.')];
             $fields[]=['name'=>$key.'_confirmations','label'=>__(':network block confirmation counter',['network'=>$network]),
                 'type'=>'checkbox','default'=>false,'database_type'=>'boolean',
                 'description'=>__('Optional. Add View wallet permission for this store to the API key. Only read-only transaction confirmation counts are requested; payment approval is unchanged.')];
@@ -67,7 +70,7 @@ final class PaywarrBTCPay extends Gateway
             if (!$user||(int)$invoice->user_id!==(int)$user->id||$invoice->status!==Invoice::STATUS_PENDING||
                 ($environment==='test'&&!CryptoPages::canConfigure($user))) { throw new \RuntimeException('Checkout unavailable'); }
             $order=Runtime::begin(Runtime::record(),$environment,['currency'=>$invoice->currency_code,'price'=>$invoice->remaining],
-                $environment==='live'?(int)$invoice->id:null,$environment==='test'?(int)$user->id:null,route('invoices.show',$invoice));
+                Runtime::settles($this->config,$environment)?(int)$invoice->id:null,$environment==='test'?(int)$user->id:null,route('invoices.show',$invoice));
             return route('extensions.paywarr-btcpay.checkout',['order'=>$order]);
         } catch (\Throwable) {
             throw ValidationException::withMessages(['selectedMethod'=>__('Bitcoin payment is not available for this invoice right now. If you have already sent a payment, contact support before paying again.')]);

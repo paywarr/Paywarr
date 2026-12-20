@@ -20,9 +20,23 @@ You need BTCPay Server 2.x with its own HTTPS address, which the Paywarr contain
    - Testnet: `https://your-shop.example/btcpay/webhook/test`
 5. Open **Bitcoin payments** in the menu and press **Test connection**.
 6. Set **Network** to testnet. Open one of your own unpaid invoices, choose the gateway and pay with testnet coins. Only staff who manage gateways are offered testnet, and a test payment never pays an invoice.
-7. Keep customer mainnet disabled until all real testnet, security and exact-candidate gates in the roadmap have passed. Only then may the owner explicitly authorize and perform the isolated small mainnet smoke; do not advertise the gateway before approval. Mainnet also requires the explicit deployment environment variable `PAYWARR_BTCPAY_LIVE_ENABLED=1`; leave it unset or `0` until approval. Existing receipts can still be reconciled while disabled.
+7. To try everything from the order to the active service, use **Sandbox** (below).
+8. Keep customer mainnet disabled until all real testnet, security and exact-candidate gates in the roadmap have passed. Only then may the owner explicitly authorize and perform the isolated small mainnet smoke; do not advertise the gateway before approval. Mainnet also requires the explicit deployment environment variable `PAYWARR_BTCPAY_LIVE_ENABLED=1`; leave it unset or `0` until approval. Existing receipts can still be reconciled while disabled.
 
-**Optional block confirmation counter:** add the read-only permission `btcpay.store.canviewwallet` to the API key for the same store and enable the counter for that network in the Paywarr gateway. Do not grant wallet spending or signing rights. Paywarr reads individual accounted on-chain wallet transactions only, caps optional lookups at four transactions, and displays the minimum confirmation count against the invoice's returned speed policy (MediumSpeed = 1, LowMediumSpeed = 2, LowSpeed = 6). Paywarr currently creates invoices with LowSpeed; the display does not change this policy. Missing permission, unknown policy, mixed Lightning receipts, unavailable or invalid counts fall back to an indeterminate indicator. Wallet reads are display-only and are skipped at settlement.
+### Sandbox: from order to active service
+
+Sandbox uses the testnet server and test coins, but the payment pays the invoice and activates the service, exactly like a real one. Use it on a separate test installation, never in a shop with real customers: test coins are free.
+
+1. Set the environment variable `PAYWARR_BTCPAY_SANDBOX_ENABLED=1` on the test container and leave `PAYWARR_BTCPAY_LIVE_ENABLED` out. With both on, neither works.
+2. Set **Network** to Sandbox on the gateway.
+3. Sign in as staff who manage gateways, order a product, choose the gateway on the invoice and pay with test coins. Customers are never offered Sandbox.
+4. The page follows the payment by itself. After the chosen number of confirmations the invoice is paid and the service is active.
+
+Sandbox payments are marked as such on the payment page and in the records. A payment made in plain Testnet can never pay an invoice afterwards.
+
+**Confirmations.** Choose 1, 2 or 6 block confirmations for each network; 6 is the default. A change applies to new payments. BTCPay Server decides when they are reached.
+
+**Optional block confirmation counter:** add the read-only permission `btcpay.store.canviewwallet` to the API key for the same store and enable the counter for that network in the Paywarr gateway. Do not grant wallet spending or signing rights. Paywarr reads individual accounted on-chain wallet transactions only, caps optional lookups at four transactions, and displays the minimum confirmation count against the invoice's returned speed policy (MediumSpeed = 1, LowMediumSpeed = 2, LowSpeed = 6). The display does not change this policy. Missing permission, unknown policy, mixed Lightning receipts, unavailable or invalid counts fall back to an indeterminate indicator. Wallet reads are display-only and are skipped at settlement.
 
 Without a webhook secret payments are still found, up to a minute later, by Paymenter's scheduler.
 
@@ -36,6 +50,7 @@ The official image contains the gateway and runs its database change when it sta
 - On Unraid, use a VM with the official installer, or a separately managed Docker Compose project with its own Bitcoin Core, NBXplorer, PostgreSQL and optional Lightning services. Persist their data on suitable storage and ensure restart/network configuration survives updates. Keep database and RPC ports private. For a host-network Cloudflare Tunnel, a BTCPay HTTP origin bound to host loopback can be used rather than joining the tunnel to a Docker bridge. The Paywarr-facing URL must use valid HTTPS; self-signed certificates and plain HTTP are refused.
 - Test from the Paywarr container, not just your browser. HTTP 302 to an access login means the API is still protected by interactive authentication; anonymous 401 only verifies routing, not that the configured key works. Use a private HTTPS route or an appropriately restricted noninteractive access policy; do not bypass the entire admin host or disable TLS. Paywarr does not currently send Cloudflare Service Auth credentials. See [Cloudflare policies](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/).
 - The Paywarr container must reach BTCPay Server's address, and BTCPay Server must reach `/btcpay/webhook/…` on your shop. If a proxy such as Cloudflare Access or Authelia protects the shop, let that path through: the gateway checks BTCPay's signature itself.
+- BTCPay Server refuses to send webhooks to private addresses, and its delivery log then says *The endpoint does not resolve to an allowed network address*. If your shop's address is a local one, as seen from BTCPay Server, set `BTCPAY_SSRFEXCEPTIONS` on BTCPay Server to the shop's host name and port only, for example `shop.home.arpa:443`. Do not turn the protection off. Without webhooks, payments in time are still found within a minute, but one that arrives after the time ran out is looked for only every half hour.
 - Back up the database and `APP_KEY` as usual. Without the key, the saved API keys and secrets cannot be read.
 - Back up the database before you update. Going back to an earlier version with Bitcoin payments in the database needs that backup.
 
@@ -43,11 +58,11 @@ Without Docker, `install.sh` copies the gateway and prints the command that runs
 
 ## What happens to a payment
 
-While a payment is waiting for settlement, the checkout shows the received BTC amount, the last attempted provider check in the browser's local time, and whether the provider failed to respond. The indicator is indeterminate unless optional wallet confirmation evidence is available. Testnet timing is variable. The receipt keeps the received amount, the first receipt observation (when recorded), elapsed time and validated on-chain transaction IDs visible after settlement, with the time Paywarr recorded completion (not the block timestamp). Older attempts may lack first-detection or transaction-type evidence; those fields are omitted. No external explorer is contacted. A test receipt never pays the real invoice.
+While a payment is waiting for settlement, the checkout shows the received BTC amount, the last attempted provider check in the browser's local time, and whether the provider failed to respond. The indicator is indeterminate unless optional wallet confirmation evidence is available. Testnet timing is variable. The receipt keeps the received amount, the first receipt observation (when recorded), elapsed time and validated on-chain transaction IDs visible after settlement, with the time Paywarr recorded completion (not the block timestamp). Older attempts may lack first-detection or transaction-type evidence; those fields are omitted. No external explorer is contacted. A test receipt pays an invoice only in Sandbox.
 
 | What arrives | What Paywarr does |
 | --- | --- |
-| The full amount, in time | Pays the invoice once BTCPay reports it settled (six confirmations on-chain) |
+| The full amount, in time | Pays the invoice once BTCPay reports it settled (after the chosen number of confirmations on-chain) |
 | Part of it | Shows the customer the rest to pay and the new address for it |
 | Part of it when time runs out | Waits for staff. The customer cannot start another Bitcoin payment for the invoice |
 | More than the amount | Pays the invoice its own price and shows the excess to the customer and staff. Refund it from BTCPay Server |
@@ -74,6 +89,8 @@ An invoice on which a Monero payment was started cannot be paid with Bitcoin, an
 
 `GreenfieldClient` talks to the API, `InvoicePolicy` decides (no database, no network), `Runtime` stores and records, `CheckoutPages` is the customer's page and the webhook, `Pages` is for staff. Rows are in `paywarr_btcpay_attempts`.
 
-`tests/crypto/btcpay.php` covers the decisions and `tests/crypto/integration/btcpay.php` the whole way through real routes, models and database on SQLite and MariaDB. BTCPay Server itself is simulated there.
+`tests/crypto/btcpay.php` covers the decisions and `tests/crypto/integration/btcpay.php` the whole way through real routes, models and database on SQLite and MariaDB. BTCPay Server itself is simulated in both.
+
+`tests/crypto/btcpay-server/run.sh` uses the real thing: BTCPay Server 2.5.1, NBXplorer and Bitcoin Core on a private chain (regtest), with real transactions and BTCPay's own webhooks. It runs in CI when the gateway changes. It does not cover Lightning or the public testnet.
 
 API: <https://docs.btcpayserver.org/API/Greenfield/v1/>

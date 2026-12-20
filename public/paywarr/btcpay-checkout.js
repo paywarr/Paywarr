@@ -76,6 +76,7 @@
         };
         const show = (now) => {
             root.dataset.phase = now.phase;
+            if (one('[data-paid]')) one('[data-paid]').hidden = now.phase !== 'credited';
             for (const [selector, text] of [['[data-label]', now.label], ['[data-notice]', now.notice]]) {
                 if (one(selector).textContent !== text) one(selector).textContent = text;
             }

@@ -22,7 +22,7 @@ final class Pages
         }
         if ($row['state']==='review_ready') {
             return ($seen['reason']??'')==='paid_late'?[__('Paid too late'),__('The full amount arrived after the time ran out. Check it in BTCPay Server, then approve it or refund it.')]:
-                [__('Ready to be recorded'),__('The payment is confirmed. It is recorded by itself when the gateway is on and set to mainnet.')];
+                [__('Ready to be recorded'),__('The payment is confirmed. It is recorded by itself when the gateway is on and set to the same network.')];
         }
         return match ($row['state']) {
             'pending'=>match ($seen['reason']??'') {
@@ -106,7 +106,7 @@ final class Pages
             return $row+['seen'=>$seen,'label'=>$label,'help'=>$help,'attention'=>$row['state']==='review'||($seen['reason']??'')==='paid_late'&&$row['state']==='review_ready'];
         },array_map(static fn($row)=>(array)$row,$pagination->items()));
         return view('layouts.app',['slot'=>new HtmlString(view('paywarr-btcpay::admin',[
-            'rows'=>$rows,'pagination'=>$pagination,'filters'=>$filters,'mode'=>$mode,'networks'=>$networks,'gateway'=>$gateway,'nativeRefunds'=>self::nativeRefunds($rows),
+            'rows'=>$rows,'pagination'=>$pagination,'filters'=>$filters,'mode'=>$mode,'sandbox'=>$gateway!==null&&Runtime::settles(Runtime::settings($gateway),'test'),'networks'=>$networks,'gateway'=>$gateway,'nativeRefunds'=>self::nativeRefunds($rows),
             'canConfigure'=>CryptoPages::canConfigure(Auth::user()),'canApprove'=>CryptoPages::canApprove(Auth::user()),
         ])->render()),'title'=>__('Bitcoin payments')]);
     }

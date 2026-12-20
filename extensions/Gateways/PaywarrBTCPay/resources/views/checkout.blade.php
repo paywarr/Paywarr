@@ -16,9 +16,9 @@
         <div class="pw-monero__heading">
             <div class="pw-monero__brand" aria-hidden="true"><x-ri-bit-coin-fill /></div>
             <h1>{{ __('Pay with Bitcoin') }}</h1>
-            @if($test)<span class="pw-monero__network">{{ __('Testnet') }}</span>@endif
+            @if($test)<span class="pw-monero__network">{{ $invoice ? __('Sandbox') : __('Testnet') }}</span>@endif
         </div>
-        @if($test)<p class="pw-monero__sandbox" role="note">{{ __('This is a test. Only send testnet coins: real Bitcoin sent here is lost. The invoice is not paid by it.') }}</p>@endif
+        @if($test)<p class="pw-monero__sandbox" role="note">{{ $invoice ? __('Test coins only: real Bitcoin sent here is lost. This sandbox payment pays the invoice and activates the service.') : __('This is a test. Only send testnet coins: real Bitcoin sent here is lost. The invoice is not paid by it.') }}</p>@endif
     </header>
     <article class="pw-monero__card">
         <div class="pw-monero__summary">
@@ -69,6 +69,9 @@
                 </p>
                 <p class="pw-monero__hint" role="status" data-check-unavailable @if(empty($confirmation['unavailable'])) hidden @endif>{{ __('BTCPay did not answer the latest check. The amount shown is from an earlier check. Do not send more.') }}</p>
             </section>
+            @if($invoice)
+                <a class="pw-monero__button pw-monero__button--primary" style="justify-self:start" data-paid href="{{ route('services') }}" @if($now['phase']!=='credited') hidden @endif>{{ __('See your services') }}</a>
+            @endif
             <fieldset data-methods hidden class="grid gap-2">
                 <legend class="pw-monero__eyebrow">{{ __('Payment method') }}</legend>
                 <label class="flex items-center gap-2"><input type="radio" name="btc-method" value="chain" checked> {{ __('Bitcoin on-chain') }}</label>
@@ -104,4 +107,4 @@
         </footer>
     </article>
 </section>
-<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.4' }}" defer></script>
+<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.5' }}" defer></script>
