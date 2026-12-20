@@ -2,8 +2,11 @@
 declare(strict_types=1);
 namespace Paymenter\Extensions\Gateways\PaywarrBTCPay;
 
+use App\Enums\InvoiceTransactionStatus;
+use App\Models\InvoiceTransaction;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages;
 
@@ -41,6 +44,33 @@ final class Pages
             }],
         };
     }
+
+    /** Read Paymenter's native balance, never infer payout completion from local accounting. */
+    private static function nativeRefunds(array $rows): array
+    {
+        if (!Schema::hasColumn('invoice_transactions','refunded_amount')) { return []; }
+        $ids=[];
+        foreach ($rows as $row) {
+            if ($row['environment']==='live'&&$row['state']==='credited') { $ids[]='paywarr-btcpay-'.$row['order_id']; }
+        }
+        if ($ids===[]) { return []; }
+        $transactions=InvoiceTransaction::query()->whereIn('transaction_id',$ids)->get()->groupBy('transaction_id');
+        $balances=[];
+        foreach ($rows as $row) {
+            if ($row['environment']!=='live'||$row['state']!=='credited') { continue; }
+            $matches=$transactions->get('paywarr-btcpay-'.$row['order_id']);
+            if ($matches===null||$matches->count()!==1) { continue; }
+            $transaction=$matches->first();
+            if ($transaction===null||(int)$transaction->invoice_id!==(int)$row['invoice_id']||
+                (int)$transaction->gateway_id!==(int)$row['gateway_id']||$transaction->status!==InvoiceTransactionStatus::Succeeded||
+                InvoicePolicy::decimal((string)$transaction->amount)!==InvoicePolicy::decimal($row['price'])||
+                $transaction->refunded_amount===null) { continue; }
+            try { $balances[$row['order_id']]=RefundPolicy::balance((string)$transaction->amount,(string)$transaction->refunded_amount); }
+            catch (\InvalidArgumentException) { /* An inconsistent native amount remains unknown. */ }
+        }
+        return $balances;
+    }
+
     public function index()
     {
         abort_unless(self::canView(Auth::user()),404);
@@ -58,7 +88,7 @@ final class Pages
             return $row+['seen'=>$seen,'label'=>$label,'help'=>$help,'attention'=>$row['state']==='review'||($seen['reason']??'')==='paid_late'&&$row['state']==='review_ready'];
         },Runtime::history((int)Auth::id()));
         return view('layouts.app',['slot'=>new HtmlString(view('paywarr-btcpay::admin',[
-            'rows'=>$rows,'mode'=>$mode,'networks'=>$networks,'gateway'=>$gateway,
+            'rows'=>$rows,'mode'=>$mode,'networks'=>$networks,'gateway'=>$gateway,'nativeRefunds'=>self::nativeRefunds($rows),
             'canConfigure'=>CryptoPages::canConfigure(Auth::user()),'canApprove'=>CryptoPages::canApprove(Auth::user()),
         ])->render()),'title'=>__('Bitcoin payments')]);
     }
