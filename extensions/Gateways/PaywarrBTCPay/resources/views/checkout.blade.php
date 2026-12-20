@@ -5,6 +5,7 @@
     $copy=fn (string $field, string $text)=>'<button type="button" class="pw-monero__button" data-copy="'.e($field).'">'.e($text).'</button>';
 @endphp
 <section class="pw-monero" data-btcpay data-phase="{{ $now['phase'] }}" data-status-url="{{ route('extensions.paywarr-btcpay.status',['order'=>$row['order_id']]) }}"
+    data-lightning-available="{{ empty($payment['lightning']) ? '0' : '1' }}"
     data-remaining="{{ $now['remaining'] }}" @if($now['final']) data-final @endif
     data-copied="{{ __('Copied') }}" data-copy-failed="{{ __('Could not copy. The text is selected, so you can copy it yourself.') }}"
     data-offline="{{ __('No connection. Do not send a payment until this page is updating again.') }}">
@@ -28,6 +29,12 @@
         </div>
         <div class="pw-monero__body" style="display:grid;gap:1.5rem">
             <p class="pw-monero__notice" data-notice>{{ $now['notice'] }}</p>
+            <fieldset data-methods hidden class="grid gap-2">
+                <legend class="pw-monero__eyebrow">{{ __('Payment method') }}</legend>
+                <label class="flex items-center gap-2"><input type="radio" name="btc-method" value="chain" checked> {{ __('Bitcoin on-chain') }}</label>
+                <label class="flex items-center gap-2"><input type="radio" name="btc-method" value="lightning"> {{ __('Lightning') }}</label>
+                <p class="pw-monero__hint">{{ __('Choose one method. Do not pay both.') }}</p>
+            </fieldset>
             <div class="pw-monero__payment" data-payment @if(!$payment) hidden @endif>
                 <div class="pw-monero__scan">
                     <div class="pw-monero__qr"><img data-src="qr" src="{{ $payment['qr']??'' }}" width="256" height="256" alt="{{ __('QR code with the Bitcoin address and amount') }}"></div>
@@ -39,14 +46,14 @@
                     <p class="pw-monero__hint">{{ __('Your wallet adds its own network fee. The amount here must arrive in full.') }}</p>
                 </div>
             </div>
-            <div class="pw-monero__payment" data-lightning @if(empty($payment['lightning'])) hidden @endif>
+            <div class="pw-monero__payment" data-lightning hidden>
                 <div class="pw-monero__scan">
                     <div class="pw-monero__qr"><img data-src="lightning_qr" src="{{ $payment['lightning_qr']??'' }}" width="256" height="256" alt="{{ __('QR code with the Lightning invoice') }}"></div>
                     <a class="pw-monero__button" data-href="lightning_uri" href="{{ $payment['lightning_uri']??'#' }}">{{ __('Open in Lightning wallet') }}</a>
                 </div>
                 <div class="pw-monero__fields">
-                    <div><label for="btc-lightning">{{ __('Or pay with Lightning') }}</label><textarea id="btc-lightning" data-value="lightning" readonly rows="4" spellcheck="false">{{ $payment['lightning']??'' }}</textarea>{!! $copy('btc-lightning',__('Copy Lightning invoice')) !!}</div>
-                    <p class="pw-monero__hint">{{ __('Faster, with a lower fee. Pay one of the two, not both.') }}</p>
+                    <div><label for="btc-lightning">{{ __('Lightning invoice') }}</label><textarea id="btc-lightning" data-value="lightning" readonly rows="4" spellcheck="false">{{ $payment['lightning']??'' }}</textarea>{!! $copy('btc-lightning',__('Copy Lightning invoice')) !!}</div>
+                    <p class="pw-monero__hint">{{ __('Lightning can be faster. Your wallet determines routing fees. Pay only once.') }}</p>
                 </div>
             </div>
             <p class="pw-monero__copy-feedback" role="status" data-copy-status></p>
@@ -57,4 +64,4 @@
         </footer>
     </article>
 </section>
-<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.0' }}" defer></script>
+<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.1' }}" defer></script>
