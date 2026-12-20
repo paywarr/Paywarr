@@ -71,14 +71,25 @@ final class CheckoutPages
         [$label,$notice]=match ($phase) {
             'awaiting'=>[__('Waiting for your payment'),__('Send the amount in one payment before the time runs out. This page updates by itself.')],
             'partial'=>[__('Part of the amount has arrived'),__('We received :paid BTC. Send the rest, shown here, before the time runs out.',['paid'=>$seen['paid']??'0'])],
-            'confirming'=>[__('Payment received, waiting for confirmation'),__('Do not send anything more. You can close this page: the invoice is paid as soon as the Bitcoin network confirms the payment.')],
+            'confirming'=>[__('Payment received, waiting for confirmation'),$test
+                ?__('Do not send anything more. You can close this page. The test completes after confirmation; the real invoice remains unpaid.')
+                :__('Do not send anything more. You can close this page. We will update your invoice when the payment is confirmed.')],
             'credited'=>$test?[__('Test payment confirmed'),__('The test worked. Testnet coins have no value, so the invoice is not paid.')]:
                 [__('Invoice paid'),$reason==='overpaid'?__('You sent :excess BTC more than needed. Contact support to have it returned.',['excess'=>$seen['excess']]):__('Thank you. Your payment is confirmed.')],
             'closing','expired'=>[__('The time ran out'),__('Do not pay to the earlier address. Go back to the invoice to get a new one. If you have already paid, contact support.')],
             'unavailable'=>[__('Payment is paused'),__('Do not send a payment right now. This page checks again by itself.')],
             default=>[__('We need to look at this payment'),__('Do not send anything more. Contact support and give them the reference on this page.')],
         };
-        return ['phase'=>$phase,'label'=>$label,'notice'=>$notice,'remaining'=>$left,'payment'=>$payment,
+        // Greenfield exposes payment settlement status, not a reliable block confirmation count.
+        // A check timestamp denotes an attempted check, not a guarantee of fresh provider evidence.
+        $confirmation=null;
+        if ($phase==='confirming') {
+            $received=InvoicePolicy::decimal($seen['paid']??null);
+            $confirmation=['received'=>$received!=='0'?$received:null,
+                'checked_at'=>empty($row['last_checked_at'])?null:\Illuminate\Support\Carbon::parse($row['last_checked_at'])->utc()->toIso8601String(),
+                'unavailable'=>!empty($seen['unavailable'])];
+        }
+        return ['phase'=>$phase,'label'=>$label,'notice'=>$notice,'remaining'=>$left,'payment'=>$payment,'confirmation'=>$confirmation,
             'final'=>in_array($phase,['credited','expired'],true)];
     }
 
