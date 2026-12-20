@@ -168,7 +168,16 @@ final class InvoicePolicy
         // On-chain is rounded up to a whole satoshi and Lightning is not, so less than one may be missing.
         $due=min(array_map(static fn($m)=>self::msat($m['due']??null),$found));
         $required=self::msat($pin['amount'])-999;
-        return ['address'=>$chain['destination'],'lightning'=>$found['BTC-LN']['destination']??null,
+        // Only offer the alternative before any receipt. The on-chain quote may round up by <1 satoshi.
+        // Never invite a second Lightning payment or a mismatched provider quote after a partial payment.
+        $lightning=null;
+        if ($ids===[]&&isset($found['BTC-LN'])) {
+            $lnDue=self::msat($found['BTC-LN']['due']??null);
+            $chainDue=self::msat($chain['due']);
+            if ($lnDue>0&&$lnDue===self::msat($found['BTC-LN']['amount'])&&
+                $chainDue>=$lnDue&&$chainDue-$lnDue<=999) { $lightning=$found['BTC-LN']['destination']; }
+        }
+        return ['address'=>$chain['destination'],'lightning'=>$lightning,
             'due'=>self::btc(max(0,self::msat($chain['due']))),'paid'=>self::btc($sum),'excess'=>self::btc(max(0,-$due)),
             'payments'=>$ids,'settled'=>$settled&&$ids!==[],'full'=>$ids!==[]&&$due<=0&&$sum>=$required];
     }
