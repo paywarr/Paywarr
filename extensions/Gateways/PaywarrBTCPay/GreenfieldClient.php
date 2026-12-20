@@ -139,17 +139,20 @@ final class GreenfieldClient
     /** Display only: read the actual invoice policy and the least-confirmed accounted transaction.
      * Never supply settlement evidence or assume that a missing count means zero.
      */
-    public function confirmationProgress(array $invoice,array $evidence): ?array
+    public function confirmationProgress(array $invoice,array $evidence,?string &$diagnostic=null): ?array
     {
+        $diagnostic='unsupported_receipt';
         $required=array_search($invoice['checkout']['speedPolicy']??null,self::SPEED,true)?:null;
         $ids=$evidence['chain_transactions']??[];
-        if ($required===null||empty($evidence['chain_only'])||empty($evidence['full'])||
+        if ($required===null) { $diagnostic='unknown_policy'; return null; }
+        if (empty($evidence['chain_only'])||empty($evidence['full'])||
             $ids===[]||count($ids)>4) { return null; }
         $minimum=null;
         foreach ($ids as $id) {
             if (!is_string($id)||!preg_match('/\A[a-f0-9]{64}\z/',$id)) { return null; }
             try { $tx=$this->request('GET','/payment-methods/BTC-CHAIN/wallet/transactions/'.$id); }
-            catch (\Throwable) { return null; }
+            catch (\Throwable $error) { $diagnostic=self::diagnostic($error); return null; }
+            $diagnostic='invalid_response';
             $raw=$tx['confirmations']??null;
             if (($tx['transactionHash']??null)!==$id||
                 !(is_string($raw)||is_int($raw))||!preg_match('/\A[0-9]{1,9}\z/',(string)$raw)) { return null; }
@@ -157,6 +160,7 @@ final class GreenfieldClient
             if (($tx['status']??null)!==($count===0?'Unconfirmed':'Confirmed')) { return null; }
             $minimum=$minimum===null?$count:min($minimum,$count);
         }
+        $diagnostic=null;
         return ['count'=>$minimum,'required'=>$required];
     }
 

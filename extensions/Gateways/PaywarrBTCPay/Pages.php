@@ -14,6 +14,21 @@ final class Pages
 {
     public static function canView($user): bool { return CryptoPages::canView($user); }
     private function result(string $message) { return redirect()->route('extensions.paywarr-btcpay.admin')->with('btcpay_message',__($message)); }
+    private static function confirmationHelp(array $seen): string
+    {
+        if (!empty($seen['unavailable'])) { return __('Confirmation count unavailable.'); }
+        if (isset($seen['confirmation_progress'])) {
+            return __('Confirmations: :count/:required',$seen['confirmation_progress']);
+        }
+        return match ($seen['confirmation_diagnostic']??null) {
+            'disabled'=>__('The block confirmation counter is disabled. Enable it in the gateway settings.'),
+            'unauthorized','forbidden'=>__('Cannot read wallet confirmations. Check the API key has View wallet permission for this store and that the access proxy permits the request.'),
+            'unknown_policy'=>__('BTCPay did not return a supported invoice confirmation policy.'),
+            'not_found'=>__('The transaction is not available in the store wallet yet.'),
+            default=>__('Confirmation count unavailable.'),
+        };
+    }
+
     /** @return array{string,string} What happened, and what staff should do about it. */
     private static function explain(array $row,array $seen): array
     {
@@ -27,7 +42,7 @@ final class Pages
         return match ($row['state']) {
             'pending'=>match ($seen['reason']??'') {
                 'partial'=>[__('Part paid'),__('The customer is shown the rest to pay.')],
-                'confirming','late_confirming'=>[__('Waiting for confirmation'),''],
+                'confirming','late_confirming'=>[__('Waiting for confirmation'),self::confirmationHelp($seen)],
                 default=>[__('Waiting for payment'),''],
             },
             'test_paid'=>[__('Test paid'),__('Test payments never pay an invoice.')],
@@ -79,7 +94,7 @@ final class Pages
             $gateway=Runtime::record(); $settings=Runtime::settings($gateway); $mode=$gateway->enabled?Runtime::mode($settings):'disabled';
             foreach (['live','test'] as $environment) {
                 try { $server=Runtime::client($gateway,$environment)->url; } catch (\Throwable) { $server=null; }
-                $networks[$environment]=['server'=>$server,'webhook'=>Runtime::secret($environment)!==''];
+                $networks[$environment]=['server'=>$server,'webhook'=>Runtime::secret($environment)!=='','counter'=>Runtime::confirmationCounterEnabled($settings,$environment)];
             }
         } catch (\Throwable) {}
         $filters=request()->validate([

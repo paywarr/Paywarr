@@ -36,8 +36,8 @@ final class PaywarrBTCPay extends Gateway
                 'type'=>'select','required'=>false,'default'=>'6','options'=>['1'=>'1','2'=>'2','6'=>'6'],
                 'description'=>__('Block confirmations for Bitcoin on-chain. More is safer and slower: one takes about ten minutes. Lightning is confirmed at once.')];
             $fields[]=['name'=>$key.'_confirmations','label'=>__(':network block confirmation counter',['network'=>$network]),
-                'type'=>'checkbox','default'=>false,'database_type'=>'boolean',
-                'description'=>__('Optional. Add View wallet permission for this store to the API key. Only read-only transaction confirmation counts are requested; payment approval is unchanged.')];
+                'type'=>'checkbox','default'=>true,'database_type'=>'boolean',
+                'description'=>__('Enabled by default. Add View wallet permission for this store to the API key. Only read-only transaction confirmation counts are requested; payment approval is unchanged.')];
             $fields[]=['name'=>$key.'_webhook_secret','label'=>__(':network webhook secret',['network'=>$network]),'type'=>'password','required'=>false,'encrypted'=>true,
                 'description'=>__('From the webhook in BTCPay Server. Its address: :url',['url'=>url('/btcpay/webhook/'.$key)])];
         }

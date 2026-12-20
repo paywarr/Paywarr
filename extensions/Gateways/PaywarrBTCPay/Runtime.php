@@ -69,6 +69,12 @@ final class Runtime
         return isset(GreenfieldClient::SPEED[$chosen])?$chosen:max(array_keys(GreenfieldClient::SPEED));
     }
 
+    /** Display-only lookup; existing explicit opt-outs are respected. */
+    public static function confirmationCounterEnabled(array $config,string $environment): bool
+    {
+        return filter_var($config[$environment.'_confirmations']??true,FILTER_VALIDATE_BOOLEAN);
+    }
+
     public static function settings(Gateway $gateway): array
     {
         return ExtensionHelper::settingsToArray($gateway->settings);
@@ -212,10 +218,13 @@ final class Runtime
                 }
                 // Optional, bounded wallet reads only while an on-chain receipt is still pending.
                 // No diagnostic failure can block or authorize settlement.
-                if ($result['state']==='pending'&&in_array($result['reason'],['confirming','late_confirming'],true)&&
-                    !empty(self::settings($gateway)[$row['environment'].'_confirmations'])) {
-                    try { $result['confirmation_progress']=$client->confirmationProgress($remote,$result); }
-                    catch (\Throwable) { $result['confirmation_progress']=null; }
+                if ($result['state']==='pending'&&in_array($result['reason'],['confirming','late_confirming'],true)) {
+                    $diagnostic='disabled';
+                    if (self::confirmationCounterEnabled(self::settings($gateway),$row['environment'])) {
+                        try { $result['confirmation_progress']=$client->confirmationProgress($remote,$result,$diagnostic); }
+                        catch (\Throwable $error) { $result['confirmation_progress']=null; $diagnostic=GreenfieldClient::diagnostic($error); }
+                    }
+                    $result['confirmation_diagnostic']=$diagnostic;
                 }
             }
         } catch (\Throwable) {

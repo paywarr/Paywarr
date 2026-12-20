@@ -73,6 +73,7 @@ STORE="$(api POST /stores '{"name":"Regtest shop","defaultCurrency":"USD"}' | jq
 api POST "/stores/$STORE/payment-methods/BTC-CHAIN/wallet/generate" '{"savePrivateKeys":false,"wordCount":12,"scriptPubKeyType":"Segwit"}' >/dev/null
 api PUT "/stores/$STORE/rates/configuration/primary" '{"spread":"0","isCustomScript":true,"effectiveScript":"BTC_USD = 50000;"}' >/dev/null
 KEY="$(api POST /api-keys "$(jq -nc --arg s "$STORE" '{label:"shop",permissions:(["canviewstoresettings","canviewinvoices","cancreateinvoice","canviewwallet"]|map("btcpay.store."+.+":"+$s))}')" | jq -r .apiKey)"
+LIMITED_KEY="$(api POST /api-keys "$(jq -nc --arg s "$STORE" '{label:"shop-no-wallet",permissions:(["canviewstoresettings","canviewinvoices","cancreateinvoice"]|map("btcpay.store."+.+":"+$s))}')" | jq -r .apiKey)"
 HOOK="$(api POST "/stores/$STORE/webhooks" '{"url":"http://shop/btcpay/webhook/test","enabled":true,"automaticRedelivery":true,"secret":"regtest-webhook-secret","authorizedEvents":{"everything":true}}' | jq -r .id)"
 
 shop() { docker exec -w /app -e IT_ARGS="$(jq -nc '$ARGS.positional' --args -- "$@")" "$N-shop" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/shop.php\";"' | sed -n 's/^RESULT //p'; }
@@ -96,6 +97,10 @@ TX="$(pay "$(field "$o" .address)" "$(field "$o" .amount)")"
 until_ok 90 'payment not seen through the webhook' stored "$id" .reason confirming
 until_ok 60 'no confirmation count' is "$id" '.progress|tojson' '{"count":0,"required":2}'
 [ "$(shop state "$id" | jq -r '.service+.invoice')" = pendingpending ] || fail 'active before confirmation'
+[ "$(shop key "$LIMITED_KEY" | jq -r .connected)" = true ] || fail 'limited key cannot read invoices'
+until_ok 90 'wallet denial not diagnosed' is "$id" '.counter_diagnostic' 'forbidden'
+[ "$(shop state "$id" | jq -r '.service+" "+.invoice+" "+(.progress|tostring)')" = 'pending pending null' ] || fail 'wallet denial changed settlement or invented count'
+[ "$(shop key "$KEY" | jq -r .connected)" = true ] || fail 'wallet key restoration failed'
 mine 1; until_ok 90 'first confirmation not shown' is "$id" '.progress|tojson' '{"count":1,"required":2}'
 [ "$(shop state "$id" | jq -r .service)" = pending ] || fail 'active after one of two confirmations'
 mine 1; until_ok 90 'settled payment did not activate the service' stored "$id" '.service+" "+.invoice+" "+(.transactions|tostring)' 'active paid 1'

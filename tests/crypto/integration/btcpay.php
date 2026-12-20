@@ -20,6 +20,7 @@ foreach (['live','test'] as $e) {
     $set($e.'_url',"https://bp-$e.example"); $set($e.'_store',$e.'-store');
     $set($e.'_api_key',$e.'-key',true); $set($e.'_webhook_secret',$e.'-secret',true);
 }
+$set('live_confirmations',false); // Explicit opt-out is still honored.
 $mode=static fn(string $value)=>$set('checkout_mode',$value);
 $plugin=static fn()=>new PaywarrBTCPay(ExtensionHelper::settingsToArray($bp->fresh()->settings));
 
@@ -204,7 +205,12 @@ $link=$plugin()->pay($inv,99); $a=Runtime::find(basename($link));
 checkCrypto($a['environment']==='test'&&$a['invoice_id']===null&&str_starts_with(json_decode($a['pin_json'],true)['address'],'tb1'),'testnet mixed with mainnet');
 $pays($a['provider_id'],['t'=>0.001],'Processing'); checkCrypto($hook($a['provider_id'],'test')===204,'test processing webhook refused');
 $waiting=$status($a);
-checkCrypto($walletCalls===0&&$waiting['confirmation']['progress']===null,'wallet lookup not opt-in');
+checkCrypto($walletCalls>0&&$waiting['confirmation']['progress']===null,'default counter did not attempt optional wallet lookup');
+$observed=static fn()=>json_decode(Runtime::find($a['order_id'])['observation_json'],true);
+checkCrypto($observed()['confirmation_diagnostic']==='not_found','missing wallet transaction not diagnosed');
+$set('test_confirmations',false);
+$beforeWallet=$walletCalls; $hook($a['provider_id'],'test');
+checkCrypto($walletCalls===$beforeWallet&&$observed()['confirmation_diagnostic']==='disabled','explicit counter opt-out ignored');
 $set('test_confirmations',true);
 $tx=hash('sha256','t');
 $wallet[$tx]=['transactionHash'=>$tx,'confirmations'=>'0','status'=>'Unconfirmed'];
@@ -218,10 +224,12 @@ $hook($a['provider_id'],'test');
 checkCrypto($status($a)['confirmation']['progress']===['count'=>2,'required'=>2]&&$status($a)['phase']==='confirming','invoice policy ignored or count incorrectly credited');
 $wallet[$tx]['transactionHash']=str_repeat('a',64);
 $hook($a['provider_id'],'test');
-checkCrypto($status($a)['confirmation']['progress']===null,'wrong wallet transaction accepted');
+checkCrypto($status($a)['confirmation']['progress']===null&&$observed()['confirmation_diagnostic']==='invalid_response','wrong wallet transaction accepted or not diagnosed');
 $wallet[$tx]['transactionHash']=$tx;
 $walletDenied=true;
 checkCrypto($hook($a['provider_id'],'test')===204&&$status($a)['confirmation']['progress']===null,'optional wallet denial broke payment verification');
+checkCrypto($observed()['confirmation_diagnostic']==='forbidden','wallet permission denial not diagnosed');
+checkCrypto($inv->fresh()->status==='pending','wallet denial credited invoice');
 $walletDenied=false;
 $hook($a['provider_id'],'test');
 $second=hash('sha256','second-count');
