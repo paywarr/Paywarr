@@ -194,6 +194,12 @@ final class Runtime
         } catch (\Throwable) {
             $result=['state'=>$row['state'],'unavailable'=>true]+(is_array($old)?$old:['reason'=>'provider_unavailable']);
         }
+        // Record when Paywarr first observed a valid receipt, independently of the settlement fingerprint.
+        if (!empty($old['first_received_at'])) {
+            $result['first_received_at']=$old['first_received_at'];
+        } elseif (!empty($result['payments'])&&empty($result['unavailable'])) {
+            $result['first_received_at']=now()->timestamp;
+        }
         $changes=['state'=>$result['state'],'observation_json'=>json_encode($result,JSON_THROW_ON_ERROR),
             'revision'=>DB::raw('revision+1'),'last_checked_at'=>now(),'updated_at'=>now()];
         if ($result['state']==='expired') { $changes['active_key']=null; }
