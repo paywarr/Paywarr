@@ -19,6 +19,7 @@
                     @endif
                     <p>{{ $network['server'] ?? __('Not set up yet. Fill in the address, store ID and API key on the gateway.') }}</p>
                     @if($network['server'])
+                        <p>{{ $network['counter'] ? __('Block confirmation counter enabled. The API key needs View wallet permission for this store.') : __('The block confirmation counter is disabled. Enable it in the gateway settings.') }}</p>
                         <p>{{ $network['webhook'] ? __('Webhook secret saved — delivery not verified.') : __('No webhook secret: scheduled reconciliation is used instead.') }}</p>
                         <div><label class="pw-monero__eyebrow" for="webhook-{{ $environment }}">{{ __('Webhook address for BTCPay Server') }}</label>
                             <input id="webhook-{{ $environment }}" readonly value="{{ route('extensions.paywarr-btcpay.webhook',['environment'=>$environment]) }}"></div>
