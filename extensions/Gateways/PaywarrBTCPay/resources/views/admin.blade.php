@@ -30,6 +30,7 @@
         <a class="pw-monero__button" style="width:fit-content" href="{{ \App\Admin\Resources\GatewayResource::getUrl('edit',['record'=>$gateway],panel:'admin') }}">{{ __('Change settings') }}</a>
     @endif
     <article class="pw-monero__card"><div class="pw-monero__body overflow-x-auto">
+        <p class="pw-monero__hint">{{ __('Refund balances below are Paymenter accounting records, not proof of a Bitcoin payout. Confirm the payout in BTCPay Server before recording a refund.') }}</p>
         <table class="w-full text-sm text-left">
             <thead><tr>@foreach([__('Status'),__('Invoice'),__('Amount'),__('Received'),__('Reference'),''] as $label)<th scope="col" class="p-3">{{ $label }}</th>@endforeach</tr></thead>
             <tbody>
@@ -39,7 +40,12 @@
                             @if($row['help'])<p class="{{ $row['attention'] ? '' : 'pw-monero__hint' }}">{{ $row['help'] }}</p>@endif
                             @if(!empty($row['seen']['unavailable']))<p class="pw-monero__hint">{{ __('BTCPay Server did not answer the last check.') }}</p>@endif</td>
                         <td class="p-3">{{ $row['invoice_id']??'' }}</td>
-                        <td class="p-3 whitespace-nowrap">{{ $row['price'] }} {{ $row['currency'] }}</td>
+                        <td class="p-3 whitespace-nowrap">{{ $row['price'] }} {{ $row['currency'] }}
+                            @if(isset($nativeRefunds[$row['order_id']]))
+                                <div data-btcpay-native-refunds class="pw-monero__hint">{{ __('Refunded locally: :amount :currency',['amount'=>$nativeRefunds[$row['order_id']]['refunded'],'currency'=>$row['currency']]) }}</div>
+                                <div class="pw-monero__hint">{{ __('Remaining refundable: :amount :currency',['amount'=>$nativeRefunds[$row['order_id']]['remaining'],'currency'=>$row['currency']]) }}</div>
+                            @endif
+                        </td>
                         <td class="p-3">@if(($row['seen']['paid']??'0')!=='0'){{ $row['seen']['paid'] }} BTC @endif</td>
                         <td class="p-3 break-all" style="min-width:12rem">{{ $row['order_id'] }}@foreach($row['seen']['payments']??[] as $id)<div class="pw-monero__hint">{{ $id }}</div>@endforeach</td>
                         <td class="p-3"><div class="grid gap-2">
