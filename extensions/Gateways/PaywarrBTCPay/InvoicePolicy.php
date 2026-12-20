@@ -136,7 +136,7 @@ final class InvoicePolicy
         // Legacy attempts have no method flag; new attempts preserve the choice at creation.
         if (array_key_exists('lightning_allowed',$pin)&&(!is_bool($pin['lightning_allowed'])||
             (!$pin['lightning_allowed']&&isset($found['BTC-LN'])))) { throw new \RuntimeException('Unexpected Lightning method'); }
-        $sum=0; $settled=true; $ids=[]; $chainTransactions=[]; $identities=[]; $atPin=false; $onChain=false;
+        $sum=0; $settled=true; $ids=[]; $chainTransactions=[]; $chainOnly=true; $identities=[]; $atPin=false; $onChain=false;
         foreach ($found as $id=>$m) {
             if (!is_array($m['payments']??null)) { throw new \RuntimeException('Invalid payments'); }
             foreach ($m['payments'] as $payment) {
@@ -161,9 +161,9 @@ final class InvoicePolicy
                     }
                     if (preg_match('/\A([a-fA-F0-9]{64})(?:[:-][0-9]+)?\z/',$payment['id'],$tx)) {
                         $chainTransactions[]=strtolower($tx[1]);
-                    }
+                    } else { $chainOnly=false; }
                     $onChain=true; $atPin=$atPin||$payment['destination']===$pin['address'];
-                }
+                } else { $chainOnly=false; }
                 $sum+=$value; $ids[]=$payment['id']; $settled=$settled&&$payment['status']==='Settled';
             }
         }
@@ -182,7 +182,7 @@ final class InvoicePolicy
         }
         return ['address'=>$chain['destination'],'lightning'=>$lightning,
             'due'=>self::btc(max(0,self::msat($chain['due']))),'paid'=>self::btc($sum),'excess'=>self::btc(max(0,-$due)),
-            'payments'=>$ids,'chain_transactions'=>array_values(array_unique($chainTransactions)),'settled'=>$settled&&$ids!==[],'full'=>$ids!==[]&&$due<=0&&$sum>=$required];
+            'payments'=>$ids,'chain_transactions'=>array_values(array_unique($chainTransactions)),'chain_only'=>$onChain&&$chainOnly,'settled'=>$settled&&$ids!==[],'full'=>$ids!==[]&&$due<=0&&$sum>=$required];
     }
 
     public static function assess(array $attempt,array $remote,array $methods): array
@@ -214,7 +214,7 @@ final class InvoicePolicy
         }
         $result=$is($attempt['environment']==='test'?'test_paid':'review_ready',$reason);
         // Display-only transaction references must not invalidate previously pinned approval evidence.
-        $fingerprint=$result; unset($fingerprint['chain_transactions']);
+        $fingerprint=$result; unset($fingerprint['chain_transactions'],$fingerprint['chain_only']);
         $result['fingerprint']=hash('sha256',json_encode($fingerprint,JSON_THROW_ON_ERROR));
         return $result;
     }
