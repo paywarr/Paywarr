@@ -46,6 +46,44 @@ final class RefundPolicy
         return CheckoutPolicy::quote($currency,self::money($amount));
     }
 
+
+    /**
+     * Owner-approved original-rate share of the settled BTC principal; excess is a separate return.
+     * Previous refunds must have used the same immutable basis and be reconciled before using this delta.
+     * Round cumulative targets down in payout units so the last refund includes the remainder.
+     */
+    public static function proportional(string $originalFiat,string $previousFiat,string $requestedFiat,string $received,string $excess,string $method): string
+    {
+        $total=self::minor($originalFiat); $previous=self::minor($previousFiat); $request=self::minor($requestedFiat);
+        if ($total<=0||$previous>$total||$request<=0||$request>$total-$previous) {
+            throw new InvalidArgumentException('Refund exceeds original amount');
+        }
+        $gross=self::btcUnits($received,$method);
+        $surplus=InvoicePolicy::decimal($excess)==='0'?0:self::btcUnits($excess,$method);
+        if ($surplus>=$gross) { throw new InvalidArgumentException('Invalid refund principal'); }
+        $step=$method==='BTC-CHAIN'?1000:1;
+        $principal=intdiv($gross-$surplus,$step);
+        $delta=self::share($principal,$previous+$request,$total)-self::share($principal,$previous,$total);
+        if ($delta<=0) { throw new InvalidArgumentException('Refund below payout precision'); }
+        $msat=$delta*$step;
+        return InvoicePolicy::decimal(intdiv($msat,100_000_000_000).'.'.str_pad((string)($msat%100_000_000_000),11,'0',STR_PAD_LEFT))??throw new InvalidArgumentException('Invalid refund result');
+    }
+
+    /** floor(value*part/total) without overflowing the 64-bit intermediate product. */
+    private static function share(int $value,int $part,int $total): int
+    {
+        $whole=intdiv($value,$total)*$part;
+        $remainder=$value%$total;
+        // The intermediate remainder never exceeds 3*total (bounded Paymenter minor units).
+        $fraction=0; $carry=0;
+        foreach (str_split(decbin($part)) as $bit) {
+            $carry=2*$carry+($bit==='1'?$remainder:0);
+            $fraction=2*$fraction+intdiv($carry,$total);
+            $carry%=$total;
+        }
+        return $whole+$fraction;
+    }
+
     private static function btcUnits(mixed $value,string $method): int
     {
         $precision=match ($method) { 'BTC-CHAIN'=>8,'BTC-LN'=>11,default=>throw new InvalidArgumentException('Unsupported payout method') };
