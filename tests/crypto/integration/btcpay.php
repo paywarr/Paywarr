@@ -109,6 +109,8 @@ checkCrypto($hook($id,'live','wrong')===403&&$hook($id,'test','live-secret')===4
 checkCrypto($hook($id)===204&&$inv->fresh()->status==='pending','a webhook alone paid the invoice');
 $pays($id,['exact'=>0.001],'Processing'); $hook($id);
 checkCrypto($inv->fresh()->status==='pending'&&$status($a)['phase']==='confirming'&&$status($a)['payment']===null,'unconfirmed payment handled wrongly');
+$confirmation=$status($a)['confirmation'];
+checkCrypto($confirmation['received']==='0.001'&&!empty($confirmation['checked_at'])&&!$confirmation['unavailable'],'confirmation feedback missing');
 $pays($id,['exact'=>0.001]);
 checkCrypto($hook($id,'live',null,'another-store')===204&&$inv->fresh()->status==='pending','signed event for another store credited the invoice');
 $down=true; checkCrypto($hook($id)===503,'failed check not asked for again'); $down=false;
@@ -187,7 +189,16 @@ Auth::login($staff); $inv=$makeInvoice(); DB::table('invoices')->where('id',$inv
 checkCrypto($plugin()->canUseGateway(99,'USD','invoice'),'testnet not offered to staff');
 $link=$plugin()->pay($inv,99); $a=Runtime::find(basename($link));
 checkCrypto($a['environment']==='test'&&$a['invoice_id']===null&&str_starts_with(json_decode($a['pin_json'],true)['address'],'tb1'),'testnet mixed with mainnet');
+$pays($a['provider_id'],['t'=>0.001],'Processing'); checkCrypto($hook($a['provider_id'],'test')===204,'test processing webhook refused');
+$waiting=$status($a);
+checkCrypto($waiting['phase']==='confirming'&&$waiting['payment']===null&&$waiting['confirmation']['received']==='0.001'&&str_contains($waiting['notice'],'invoice remains unpaid'),'test confirmation feedback incorrect');
+$testPage=$pages->index($a['order_id'])->getContent();
+checkCrypto(str_contains($testPage,'data-confirmation')&&str_contains($testPage,'0.001'),'confirmation feedback not rendered');
+$down=true; Runtime::refresh($a['order_id']);
+checkCrypto($status($a)['confirmation']['unavailable']&&$status($a)['payment']===null,'stale provider check not identified');
+$down=false;
 $pays($a['provider_id'],['t'=>0.001]); checkCrypto($hook($a['provider_id'],'test')===204,'test webhook refused');
+checkCrypto($status($a)['confirmation']===null,'confirmation progress shown after settlement');
 checkCrypto(Runtime::find($a['order_id'])['state']==='test_paid'&&$inv->fresh()->status==='pending'&&$inv->transactions()->count()===0,'test payment touched the invoice');
 $adminPage=(new \Paymenter\Extensions\Gateways\PaywarrBTCPay\Pages())->index()->render();
 checkCrypto(str_contains($adminPage,$a['order_id']),'admin page incomplete');
