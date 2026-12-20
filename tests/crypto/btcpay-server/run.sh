@@ -34,7 +34,7 @@ start bitcoin --network-alias bitcoind -e BITCOIN_NETWORK=regtest -e BITCOIN_WAL
 btc() { docker exec "$N-bitcoin" bitcoin-cli -regtest -rpcport=43782 -rpcuser=it -rpcpassword=it "$@"; }
 until_ok 60 'Bitcoin Core did not start' btc getblockchaininfo
 until_ok 60 'Postgres did not start' docker exec "$N-db" pg_isready -U postgres
-btc createwallet customer >/dev/null
+until_ok 30 'Bitcoin wallet missing' btc getwalletinfo
 MINER="$(btc getnewaddress)"
 mine() { btc generatetoaddress "$1" "$MINER" >/dev/null; }
 mine 110
