@@ -90,14 +90,25 @@ final class GreenfieldClient
             throw new RuntimeException('Refund invoice mismatch');
         }
         $quote=$this->request('GET','/invoices/'.$id.'/refund/'.$method,[],true);
+        $value=InvoicePolicy::decimal($quote['invoiceAmount']??null);
+        $price=InvoicePolicy::decimal($attempt['price']);
+        $over=$invoice['additionalStatus']==='PaidOver';
         if (($quote['paymentCurrency']??null)!=='BTC'||($quote['invoiceCurrency']??null)!==$attempt['currency']||
-            InvoicePolicy::decimal($quote['invoiceAmount']??null)!==InvoicePolicy::decimal($attempt['price'])) {
+            $value===null||$price===null||($value!==$price&&(!$over||InvoicePolicy::compare($value,$price)<0))) {
             throw new RuntimeException('Refund quote mismatch');
         }
-        foreach (['paymentAmountThen','paymentAmountNow','overpaidPaymentAmount'] as $field) {
+        foreach (['paymentAmountThen','paymentAmountNow'] as $field) {
             $value=InvoicePolicy::decimal($quote[$field]??null);
-            if ($value===null||InvoicePolicy::compare($value,'21000000')>0||
-                ($field!=='overpaidPaymentAmount'&&$value==='0')) { throw new RuntimeException('Invalid refund quote amount'); }
+            if ($value===null||$value==='0'||InvoicePolicy::compare($value,'21000000')>0) {
+                throw new RuntimeException('Invalid refund quote amount');
+            }
+        }
+        // BTCPay returns null for no excess and reports the fiat value of what was actually paid.
+        $excess=$quote['overpaidPaymentAmount']??null;
+        $amount=$excess===null?'0':InvoicePolicy::decimal($excess);
+        if ($amount===null||($over?$amount==='0':$amount!=='0')||
+            InvoicePolicy::compare($amount,$quote['paymentAmountThen'])>=0) {
+            throw new RuntimeException('Invalid overpayment quote');
         }
         return $quote;
     }
