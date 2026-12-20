@@ -25,7 +25,7 @@
         const formatCheck = (value) => {
             const time = one('[data-checked-at]');
             time.dateTime = value || '';
-            time.textContent = value ? new Date(value).toLocaleString(document.documentElement.lang || undefined) : '';
+            time.textContent = value ? new Date(value).toLocaleString() : '';
         };
         formatCheck(one('[data-checked-at]').dateTime);
         const showConfirmation = (confirmation) => {
