@@ -307,10 +307,16 @@ $btcGateway->settings()->where('key','checkout_mode')->firstOrFail()->update(['v
 $seedLegacyBtc = static fn()=>\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::begin(
     $btcGateway->fresh(),'live',['currency'=>'USD','price'=>'99.00'],(int)$btcInvoice->id,null,
     route('invoices.show',$btcInvoice).'?checkPayment=true');
+$previousBtcFlag=getenv('PAYWARR_BTCPAY_LIVE_ENABLED');
+putenv('PAYWARR_BTCPAY_LIVE_ENABLED=0');
+rejectsCrypto($seedLegacyBtc,'live deployment gate ignored in legacy reconciliation fixture');
+checkCrypto($btcCreates===1,'blocked Bitcoin checkout contacted provider');
+putenv('PAYWARR_BTCPAY_LIVE_ENABLED=1');
 $btcOrder=$seedLegacyBtc();
 $btcLive=DB::table('paywarr_btcpay_attempts')->where('environment','live')->first();
 checkCrypto($btcOrder===$btcLive->order_id&&$btcLive->checkout_url==='https://btc-live.example/i/btc-2','live checkout failed');
 checkCrypto($seedLegacyBtc()===$btcOrder&&$btcCreates===2,'duplicate BTCPay invoice');
+putenv($previousBtcFlag===false?'PAYWARR_BTCPAY_LIVE_ENABLED':'PAYWARR_BTCPAY_LIVE_ENABLED='.$previousBtcFlag);
 // Automatic recording off: a person approves.
 $btcGateway->settings()->where('key','checkout_mode')->firstOrFail()->update(['value'=>'disabled']);
 $btcRemote['btc-2']['status']='Settled'; $btcRemote['btc-2']['paidAmount']='99.00';
