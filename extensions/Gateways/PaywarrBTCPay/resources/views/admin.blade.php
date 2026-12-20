@@ -32,6 +32,25 @@
         </div>
         <a class="pw-monero__button" style="width:fit-content" href="{{ \App\Admin\Resources\GatewayResource::getUrl('edit',['record'=>$gateway],panel:'admin') }}">{{ __('Change settings') }}</a>
     @endif
+    <form method="get" action="{{ route('extensions.paywarr-btcpay.admin') }}" class="grid gap-3 md:grid-cols-3">
+        <label>{{ __('Network') }}
+            <select name="network" class="block w-full">
+                @foreach([''=>__('All networks'),'live'=>__('Mainnet'),'test'=>__('Testnet')] as $value=>$label)
+                    <option value="{{ $value }}" @selected(($filters['network']??'')===$value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label>{{ __('Status') }}
+            <select name="state" class="block w-full">
+                @foreach([''=>__('All statuses'),'pending'=>__('Pending'),'review'=>__('Needs attention'),'review_ready'=>__('Ready to be recorded'),'credited'=>__('Paid'),'test_paid'=>__('Test paid'),'expired'=>__('Expired'),'failed'=>__('Not started')] as $value=>$label)
+                    <option value="{{ $value }}" @selected(($filters['state']??'')===$value)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label>{{ __('Invoice ID or payment reference') }}<input name="reference" maxlength="100" value="{{ $filters['reference']??'' }}"></label>
+        <button class="pw-monero__button" type="submit">{{ __('Filter payments') }}</button>
+        <a class="pw-monero__button" href="{{ route('extensions.paywarr-btcpay.admin') }}">{{ __('Clear filters') }}</a>
+    </form>
     <article class="pw-monero__card"><div class="pw-monero__body overflow-x-auto">
         <p class="pw-monero__hint">{{ __('Refund balances below are Paymenter accounting records, not proof of a Bitcoin payout. Confirm the payout in BTCPay Server before recording a refund.') }}</p>
         <table class="w-full text-sm text-left">
@@ -69,4 +88,5 @@
             </tbody>
         </table>
     </div></article>
+    {{ $pagination->links() }}
 </section>
