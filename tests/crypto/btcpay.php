@@ -65,4 +65,18 @@ cryptoCheck(GreenfieldClient::signed($body,$sig,'secret'),'webhook signature');
 foreach ([[$body.' ',$sig,'secret'],[$body,$sig,'other'],[$body,null,'secret'],[$body,'sha256='.hash_hmac('sha256',$body,''),'']] as [$b,$g,$k]) {
  cryptoCheck(!GreenfieldClient::signed($b,$g,$k),'forged webhook rejected');
 }
+
+// A transaction outpoint may be represented with either separator or hex case.
+// It is one payment, even if a malformed provider response repeats its value.
+$alias=$pay('a','0.0005'); $alias['id']=strtoupper(str_repeat('a',64)).':00';
+cryptoCheck($judge([],['payments'=>[$pay('a','0.0005'),$alias]])['state']==='review','equivalent outpoint must not be counted twice');
+$anotherOutput=$pay('a','0.0005'); $anotherOutput['id']=str_repeat('a',64).'-1';
+$validOutputs=$judge([],['payments'=>[$pay('a','0.0005'),$anotherOutput]]);
+cryptoCheck(InvoicePolicy::automatic($validOutputs)&&count(InvoicePolicy::references($validOutputs))===1,'distinct outputs of one transaction counted but claimed once');
+// A checkout created without Lightning must not acquire an unexpected Lightning method later.
+$noLightning=json_encode(['address'=>$method['destination'],'amount'=>'0.001','lightning_allowed'=>false]);
+cryptoCheck(InvoicePolicy::assess(array_replace($attempt,['pin_json'=>$noLightning]),$remote,[$method,$ln])['state']==='review','unexpected Lightning on on-chain-only checkout rejected');
+$yesLightning=json_encode(['address'=>$method['destination'],'amount'=>'0.001','lightning_allowed'=>true]);
+cryptoCheck(InvoicePolicy::automatic(InvoicePolicy::assess(array_replace($attempt,['pin_json'=>$yesLightning]),$remote,[array_replace($method,['due'=>'0.00000001','payments'=>[]]),$ln])),'explicit Lightning checkout still accepted');
+
 echo "BTCPay policy cases passed\n";

@@ -84,11 +84,12 @@ final class Runtime
         }
         $mine=DB::table(self::TABLE)->where('order_id',$order)->where('state','creating');
         try {
-            $remote=$client->create($snapshot+['order_id'=>$order],$return,(bool)($settings['lightning']??false));
+            $lightning=(bool)($settings['lightning']??false);
+            $remote=$client->create($snapshot+['order_id'=>$order],$return,$lightning);
             $expires=$remote['expirationTime']??null;
             if (!is_int($expires)||$expires<=now()->timestamp) { throw new RuntimeException('Invalid expiration'); }
             $methods=$client->methods($remote['id']);
-            $pin=InvoicePolicy::pin($methods,$environment);
+            $pin=InvoicePolicy::pin($methods,$environment,$lightning);
             $row=['provider_id'=>$remote['id'],'pin_json'=>json_encode($pin,JSON_THROW_ON_ERROR)]+$snapshot+['order_id'=>$order];
             $seen=InvoicePolicy::assess($row,$remote,$methods);
             if ($seen['state']!=='pending'||$seen['payments']!==[]) { throw new RuntimeException('Unexpected new invoice'); }

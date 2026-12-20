@@ -65,8 +65,8 @@ $http=static function(string $method,string $uri,?string $body=null,array $heade
     $before=app('request'); app()->instance('request',$request);
     try { return app('router')->dispatch($request); } finally { app()->instance('request',$before); }
 };
-$hook=static function(string $id,string $env='live',?string $secret=null) use($http) {
-    $body=json_encode(['deliveryId'=>'d1','type'=>'InvoiceSettled','storeId'=>"$env-store",'invoiceId'=>$id]);
+$hook=static function(string $id,string $env='live',?string $secret=null,?string $store=null) use($http) {
+    $body=json_encode(['deliveryId'=>'d1','type'=>'InvoiceSettled','storeId'=>$store??"$env-store",'invoiceId'=>$id]);
     try { return $http('POST',"/btcpay/webhook/$env",$body,['BTCPay-Sig'=>'sha256='.hash_hmac('sha256',$body,$secret??"$env-secret")])->getStatusCode(); }
     catch (\Symfony\Component\HttpKernel\Exception\HttpException $e) { return $e->getStatusCode(); }
 };
@@ -97,10 +97,18 @@ checkCrypto($hook($id,'live','wrong')===403&&$hook($id,'test','live-secret')===4
 checkCrypto($hook($id)===204&&$inv->fresh()->status==='pending','a webhook alone paid the invoice');
 $pays($id,['exact'=>0.001],'Processing'); $hook($id);
 checkCrypto($inv->fresh()->status==='pending'&&$status($a)['phase']==='confirming'&&$status($a)['payment']===null,'unconfirmed payment handled wrongly');
-$pays($id,['exact'=>0.001]); $down=true; checkCrypto($hook($id)===503,'failed check not asked for again'); $down=false;
+$pays($id,['exact'=>0.001]);
+checkCrypto($hook($id,'live',null,'another-store')===204&&$inv->fresh()->status==='pending','signed event for another store credited the invoice');
+$down=true; checkCrypto($hook($id)===503,'failed check not asked for again'); $down=false;
 for ($i=0;$i<3;$i++) { checkCrypto($hook($id)===204,'webhook refused'); Runtime::sweep(); Runtime::refresh($a['order_id']); }
 checkCrypto($inv->fresh()->status==='paid'&&$inv->transactions()->count()===1&&(float)$inv->transactions()->first()->amount===99.0,'payment not recorded exactly once');
 checkCrypto($status($a)['phase']==='credited','customer not told');
+
+// A lost webhook is recovered by the existing scheduled reconciliation.
+$inv=$makeInvoice(); $a=$start($inv); $pays($a['provider_id'],['lost-webhook'=>0.001]);
+DB::table('paywarr_btcpay_attempts')->where('order_id',$a['order_id'])->update(['last_checked_at'=>now()->subMinutes(2)]);
+Runtime::sweep();
+checkCrypto($inv->fresh()->status==='paid'&&$inv->transactions()->count()===1,'minute sweep failed to recover missed webhook');
 
 // The same transaction cannot pay a second invoice.
 $inv=$makeInvoice(); $a=$start($inv); $pays($a['provider_id'],['exact'=>0.001]); $hook($a['provider_id']);
@@ -144,6 +152,22 @@ DB::table('paywarr_monero_live_attempts')->where('id',$monero['id'])->update(['i
 $set('lightning',true); $inv=$makeInvoice(); $a=$start($inv);
 checkCrypto(str_starts_with((string)$status($a)['payment']['lightning'],'lnbc'),'Lightning missing'); $set('lightning',false);
 checkCrypto(InvoicePolicy::address(json_decode($a['pin_json'],true)['address'],'live'),'fixture address');
+checkCrypto(json_decode($a['pin_json'],true)['lightning_allowed']===true,'Lightning choice was not pinned');
+$lnId=$a['provider_id'];
+$server[$lnId]['methods'][1]['payments']=[['id'=>hash('sha256','lightning-paid'),'value'=>'0.001','status'=>'Settled','destination'=>$server[$lnId]['methods'][1]['destination']]];
+$server[$lnId]['methods'][1]['due']='0'; $server[$lnId]['methods'][1]['totalPaid']='0.001';
+$server[$lnId]['invoice']=array_replace($server[$lnId]['invoice'],['status'=>'Settled','paidAmount'=>'99.00']);
+$hook($lnId); $hook($lnId);
+checkCrypto($inv->fresh()->status==='paid'&&$inv->transactions()->count()===1,'enabled Lightning checkout did not settle once');
+// A newly enabled gateway setting may not silently change a pre-existing on-chain-only checkout.
+$inv=$makeInvoice(); $a=$start($inv); $id=$a['provider_id'];
+checkCrypto(json_decode($a['pin_json'],true)['lightning_allowed']===false,'on-chain-only choice was not pinned');
+$set('lightning',true);
+$server[$id]['methods'][]=$server[$lnId]['methods'][1];
+$server[$id]['invoice']=array_replace($server[$id]['invoice'],['status'=>'Settled','paidAmount'=>'99.00']);
+$hook($id);
+checkCrypto($inv->fresh()->status==='pending'&&$row($inv)['state']==='review'&&$inv->transactions()->count()===0,'unrequested Lightning credited an on-chain-only invoice');
+$set('lightning',false);
 
 // Testnet: staff only, its own server and key, and no trace on the invoice.
 $mode('testnet'); $staff=\App\Models\User::query()->whereNotNull('role_id')->first()??tap($other,fn($u)=>$u->forceFill(['role_id'=>\App\Models\Role::query()->value('id')])->save())->fresh();
