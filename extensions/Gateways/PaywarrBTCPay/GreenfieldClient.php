@@ -72,5 +72,35 @@ final class GreenfieldClient
         return $secret!==''&&is_string($signature)&&hash_equals('sha256='.hash_hmac('sha256',$body,$secret),$signature);
     }
     public function fetch(string $id): array { return $this->request('GET','/invoices/'.$this->id($id),[],true); }
+
+    /**
+     * Read-only quote for a verified stored invoice. Use a separate refund-scoped
+     * credential; this does not create a claim, approve a payout or book a refund.
+     */
+    public function refundQuote(array $attempt,string $method): array
+    {
+        if (($attempt['store_id']??null)!==$this->storeId||
+            !in_array($method,['BTC-CHAIN','BTC-LN'],true)||!is_string($attempt['provider_id']??null)) {
+            throw new RuntimeException('Invalid refund context');
+        }
+        $id=$this->id($attempt['provider_id']);
+        $invoice=$this->fetch($id);
+        if (!InvoicePolicy::matches($attempt,$invoice)||($invoice['status']??null)!=='Settled'||
+            !in_array($invoice['additionalStatus']??null,['None','PaidLate','PaidOver'],true)) {
+            throw new RuntimeException('Refund invoice mismatch');
+        }
+        $quote=$this->request('GET','/invoices/'.$id.'/refund/'.$method,[],true);
+        if (($quote['paymentCurrency']??null)!=='BTC'||($quote['invoiceCurrency']??null)!==$attempt['currency']||
+            InvoicePolicy::decimal($quote['invoiceAmount']??null)!==InvoicePolicy::decimal($attempt['price'])) {
+            throw new RuntimeException('Refund quote mismatch');
+        }
+        foreach (['paymentAmountThen','paymentAmountNow','overpaidPaymentAmount'] as $field) {
+            $value=InvoicePolicy::decimal($quote[$field]??null);
+            if ($value===null||InvoicePolicy::compare($value,'21000000')>0||
+                ($field!=='overpaidPaymentAmount'&&$value==='0')) { throw new RuntimeException('Invalid refund quote amount'); }
+        }
+        return $quote;
+    }
+
     public function methods(string $id): array { return $this->request('GET','/invoices/'.$this->id($id).'/payment-methods',[],true); }
 }
