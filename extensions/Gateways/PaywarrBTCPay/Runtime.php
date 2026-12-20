@@ -69,19 +69,44 @@ final class Runtime
         $quote=CheckoutPolicy::quote($quote['currency'],$quote['price']);
         $client=self::client($gateway,$environment);
         $active=$environment==='live'?'live:'.$gateway->id.':'.$invoiceId:null;
-        if ($active!==null) { self::clear($invoiceId,$active); }
+        // Reconcile expired attempts before acquiring the invoice lock: no HTTP inside the reservation transaction.
+        if ($active!==null) {
+            foreach (self::earlier($invoiceId,$active)->where('state','expired')->pluck('order_id') as $expired) {
+                self::refresh($expired);
+            }
+        }
         $order='pwbtc-'.$environment.'-'.bin2hex(random_bytes(24));
         $snapshot=$quote+['gateway_id'=>$gateway->id,'environment'=>$environment,'invoice_id'=>$invoiceId,
             'actor_id'=>$actorId,'store_id'=>$client->storeId,'server_url'=>$client->url];
-        if (DB::table(self::TABLE)->insertOrIgnore($snapshot+['order_id'=>$order,'active_key'=>$active,'state'=>'creating',
-            'created_at'=>now(),'updated_at'=>now()])!==1) {
-            $row=DB::table(self::TABLE)->where('active_key',$active)->first()??throw new RuntimeException('Cannot persist checkout');
-            foreach ($snapshot as $k=>$v) {
-                if ((string)$row->$k!==(string)$v) { throw new RuntimeException('Original quote or configuration changed'); }
+        $reserved=DB::transaction(static function()use($invoiceId,$active,$quote,$snapshot,$order,$environment,$gateway) {
+            if ($active!==null) {
+                // MoneroPay reserves under this same native invoice lock. Check and insert together.
+                $invoice=Invoice::query()->whereKey($invoiceId)->lockForUpdate()->firstOrFail();
+                if ($invoice->status!==Invoice::STATUS_PENDING||
+                    CheckoutPolicy::quote($invoice->currency_code,$invoice->remaining)!==$quote) {
+                    throw new RuntimeException('Invoice balance changed');
+                }
+                $fresh=self::record((int)$gateway->id);
+                $client=self::client($fresh,$environment);
+                if (!$fresh->enabled||self::mode(self::settings($fresh))!==$environment||
+                    $client->url!==$snapshot['server_url']||$client->storeId!==$snapshot['store_id']) {
+                    throw new RuntimeException('Checkout configuration changed');
+                }
+                self::clear($invoiceId,$active);
+                $row=DB::table(self::TABLE)->where('active_key',$active)->first();
+                if ($row!==null) {
+                    foreach ($snapshot as $k=>$v) {
+                        if ((string)$row->$k!==(string)$v) { throw new RuntimeException('Original quote or configuration changed'); }
+                    }
+                    if ($row->state!=='pending') { throw new RuntimeException('Attempt requires review'); }
+                    return $row->order_id;
+                }
             }
-            if ($row->state!=='pending') { throw new RuntimeException('Attempt requires review'); }
-            return $row->order_id;
-        }
+            if (DB::table(self::TABLE)->insertOrIgnore($snapshot+['order_id'=>$order,'active_key'=>$active,'state'=>'creating',
+                'created_at'=>now(),'updated_at'=>now()])!==1) { throw new RuntimeException('Cannot persist checkout'); }
+            return $order;
+        });
+        if ($reserved!==$order) { return $reserved; }
         $mine=DB::table(self::TABLE)->where('order_id',$order)->where('state','creating');
         try {
             $lightning=(bool)($settings['lightning']??false);
@@ -115,12 +140,15 @@ final class Runtime
                 throw new RuntimeException('Previous crypto attempt requires reconciliation');
             }
         }
-        $earlier=static fn()=>DB::table(self::TABLE)->where('invoice_id',$invoiceId)
-            ->where(fn($q)=>$q->whereNull('active_key')->orWhere('active_key','!=',$active));
-        foreach ($earlier()->where('state','expired')->pluck('order_id') as $order) { self::refresh($order); }
-        if ($earlier()->whereNotIn('state',['expired','failed','credited'])->exists()) {
+        if (self::earlier($invoiceId,$active)->whereNotIn('state',['expired','failed','credited'])->exists()) {
             throw new RuntimeException('Earlier payment requires review');
         }
+    }
+
+    private static function earlier(int $invoiceId,string $active)
+    {
+        return DB::table(self::TABLE)->where('invoice_id',$invoiceId)
+            ->where(fn($q)=>$q->whereNull('active_key')->orWhere('active_key','!=',$active));
     }
 
     public static function find(string $order): ?array
@@ -232,6 +260,8 @@ final class Runtime
     {
         $references=InvoicePolicy::references($evidence);
         DB::transaction(static function()use($row,$actor,$references){
+            // Consistent lock order with the reservation and Monero credit paths.
+            $invoice=Invoice::query()->whereKey($row['invoice_id'])->lockForUpdate()->firstOrFail();
             if (DB::table(self::TABLE)->where('id',$row['id'])->where('environment','live')
                 ->where('state','review_ready')->where('revision',$row['revision'])
                 ->update(['state'=>'crediting','credit_reference'=>$references[0],'updated_at'=>now()])!==1) {
@@ -240,7 +270,6 @@ final class Runtime
             foreach ($references as $reference) {
                 DB::table('paywarr_crypto_credit_claims')->insert(['reference'=>$reference,'provider'=>'btcpay','order_id'=>$row['order_id'],'created_at'=>now()]);
             }
-            $invoice=Invoice::query()->whereKey($row['invoice_id'])->lockForUpdate()->firstOrFail();
             self::record((int)$row['gateway_id']);
             if ($invoice->status!==Invoice::STATUS_PENDING||
                 CheckoutPolicy::quote($invoice->currency_code,$invoice->remaining)!==['currency'=>$row['currency'],'price'=>$row['price']]) {
