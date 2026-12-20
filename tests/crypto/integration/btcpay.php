@@ -79,7 +79,12 @@ checkCrypto(collect($plugin()->getConfig())->firstWhere('name','checkout_mode')[
 $mode('disabled'); checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'BTCPay offered while off');
 $mode('testnet'); checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'testnet offered to a customer');
 rejectsCrypto(fn()=>$plugin()->pay($makeInvoice(),99),'customer started a testnet payment');
-$mode('mainnet'); checkCrypto($plugin()->canUseGateway(99,'USD','invoice'),'mainnet not offered to the customer');
+$mode('mainnet'); $previousBtcFlag=getenv('PAYWARR_BTCPAY_LIVE_ENABLED');
+putenv('PAYWARR_BTCPAY_LIVE_ENABLED=0');
+checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'mainnet offered without deployment authorization');
+rejectsCrypto(fn()=>$plugin()->pay($makeInvoice(),99),'mainnet checkout without deployment authorization');
+putenv('PAYWARR_BTCPAY_LIVE_ENABLED=1');
+checkCrypto($plugin()->canUseGateway(99,'USD','invoice'),'authorized mainnet not offered to the customer');
 checkCrypto(!$plugin()->canUseGateway(99,'JPY','invoice'),'unsupported currency offered');
 
 // A stale invoice quote must be rejected before the provider receives a creation request.
@@ -192,4 +197,5 @@ if (\Illuminate\Support\Facades\Schema::hasColumn('invoice_transactions','refund
     checkCrypto(!str_contains($adminPage,'data-btcpay-native-refunds'),'old schema incorrectly reports refund balance');
 }
 $mode('disabled'); Auth::login($user);
+putenv($previousBtcFlag===false?'PAYWARR_BTCPAY_LIVE_ENABLED':'PAYWARR_BTCPAY_LIVE_ENABLED='.$previousBtcFlag);
 echo "BTCPAY-AUTOMATIC-INTEGRATION-OK\n";
