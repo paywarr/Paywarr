@@ -264,7 +264,7 @@ $fakeBtc=static function(Request $request)use(&$btcRemote,&$btcMethods,&$btcCrea
         $btcCreates++; $data=$request->data(); $id='btc-'.$btcCreates;
         checkCrypto($data['checkout']['paymentMethods']===['BTC-CHAIN'],'unexpected payment methods');
         $btcRemote[$id]=['id'=>$id,'storeId'=>$store,'amount'=>$data['amount'],'paidAmount'=>'0',
-            'currency'=>$data['currency'],'status'=>'New','additionalStatus'=>'None','metadata'=>$data['metadata'],
+            'currency'=>$data['currency'],'status'=>'New','additionalStatus'=>'None','metadata'=>$data['metadata'],'expirationTime'=>now()->addMinutes(15)->timestamp,
             'checkoutLink'=>($test?'https://btc-test.example':'https://btc-live.example').'/i/'.$id];
         $btcMethods[$id]=[['paymentMethodId'=>'BTC-CHAIN','currency'=>'BTC','destination'=>$address,
             'amount'=>'0.001','due'=>'0.001','totalPaid'=>'0','payments'=>[]]];
@@ -281,9 +281,10 @@ $liveBefore=[];
 foreach (['invoices','invoice_transactions','services','paywarr_crypto_attempts','paywarr_crypto_credit_claims'] as $table) {
     $liveBefore[$table]=DB::table($table)->orderBy($table === 'paywarr_crypto_credit_claims' ? 'reference' : 'id')->get()->toJson();
 }
+$btcGateway->settings()->where('key','checkout_mode')->firstOrFail()->update(['value'=>'testnet']);
 $btcLink=\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::begin($btcGateway->fresh(),'test',['currency'=>'DKK','price'=>'99.00'],null,(int)$user->id,'https://paywarr.example/btcpay/admin');
-checkCrypto($btcLink==='https://btc-test.example/i/btc-1','incorrect external test checkout');
 $btcTest=DB::table('paywarr_btcpay_attempts')->where('environment','test')->first();
+checkCrypto($btcLink===$btcTest->order_id&&$btcTest->checkout_url==='https://btc-test.example/i/btc-1','incorrect external test checkout');
 checkCrypto($btcTest->invoice_id===null&&$btcTest->actor_id==$user->id,'test linked to real invoice');
 $btcRemote['btc-1']['status']='Settled'; $btcRemote['btc-1']['paidAmount']='99.00';
 $btcMethods['btc-1'][0]['due']='0'; $btcMethods['btc-1'][0]['totalPaid']='0.001';
@@ -299,15 +300,19 @@ $btcPlugin=new \Paymenter\Extensions\Gateways\PaywarrBTCPay\PaywarrBTCPay(['chec
 $btcInvoice=$makeInvoice(); Auth::login($other);
 rejectsCrypto(fn()=>$btcPlugin->pay($btcInvoice,99),'BTCPay cross-account checkout accepted');
 Auth::login($user);
-checkCrypto(!$btcPlugin->canUseGateway(99,'USD','invoice'),'retired BTCPay offered despite old configuration');
-rejectsCrypto(fn()=>$btcPlugin->pay($btcInvoice,99),'retired BTCPay accepted new checkout');
-checkCrypto($btcCreates===1,'retired BTCPay contacted provider');
+checkCrypto(!$btcPlugin->canUseGateway(99,'USD','invoice'),'BTCPay offered with the retired setting');
+rejectsCrypto(fn()=>$btcPlugin->pay($btcInvoice,99),'BTCPay accepted checkout with the retired setting');
+checkCrypto($btcCreates===1,'refused BTCPay checkout contacted provider');
+$btcGateway->settings()->where('key','checkout_mode')->firstOrFail()->update(['value'=>'mainnet']);
 $seedLegacyBtc = static fn()=>\Paymenter\Extensions\Gateways\PaywarrBTCPay\Runtime::begin(
     $btcGateway->fresh(),'live',['currency'=>'USD','price'=>'99.00'],(int)$btcInvoice->id,null,
     route('invoices.show',$btcInvoice).'?checkPayment=true');
-checkCrypto($seedLegacyBtc()==='https://btc-live.example/i/btc-2','live checkout failed');
-checkCrypto($seedLegacyBtc()==='https://btc-live.example/i/btc-2'&&$btcCreates===2,'duplicate BTCPay invoice');
+$btcOrder=$seedLegacyBtc();
 $btcLive=DB::table('paywarr_btcpay_attempts')->where('environment','live')->first();
+checkCrypto($btcOrder===$btcLive->order_id&&$btcLive->checkout_url==='https://btc-live.example/i/btc-2','live checkout failed');
+checkCrypto($seedLegacyBtc()===$btcOrder&&$btcCreates===2,'duplicate BTCPay invoice');
+// Automatic recording off: a person approves.
+$btcGateway->settings()->where('key','checkout_mode')->firstOrFail()->update(['value'=>'disabled']);
 $btcRemote['btc-2']['status']='Settled'; $btcRemote['btc-2']['paidAmount']='99.00';
 $btcMethods['btc-2'][0]['due']='0'; $btcMethods['btc-2'][0]['totalPaid']='0.001';
 $btcMethods['btc-2'][0]['payments']=[['id'=>$txid.'-0','value'=>'0.001','status'=>'Settled','destination'=>$btcMethods['btc-2'][0]['destination']]];

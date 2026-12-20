@@ -150,7 +150,8 @@ Configure this under **Paywarr → Access → Shop access → Premium Access**. 
 | [Paymenter compatibility and recovery](docs/paymenter-compatibility.md) | Candidate checks, release approval and offline checkpoints |
 | [Plex replacement](docs/plex-replacement.md) | Reconnect and review access after changing a server |
 | [Release readiness](docs/release-readiness.md) | Supported scope, prerelease limitations and release checklist |
-| [MoneroPay transition](docs/moneropay-transition.md) | XMR-only crypto roadmap; retired Bitcart and BTCPay reconciliation |
+| [Bitcoin with BTCPay Server](docs/btcpay-gateway.md) | Optional gateway for Bitcoin and Lightning: setup, Docker and Unraid, and what happens to each kind of payment |
+| [MoneroPay transition](docs/moneropay-transition.md) | Monero roadmap; retired Bitcart reconciliation |
 | [CHANGELOG](CHANGELOG.md) | What changed in each version |
 
 ## Updating

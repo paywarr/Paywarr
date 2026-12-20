@@ -9,50 +9,79 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
 use Paymenter\Extensions\Gateways\PaywarrCrypto\CheckoutPolicy;
+use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages;
 
-#[ExtensionMeta(name:'BTCPay Server (retired)', description:'Retired gateway, retained only for reconciliation of historical payments.',version:'0.1.0',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
+#[ExtensionMeta(name:'BTCPay Server',description:'Bitcoin on-chain, and optionally Lightning, through your own BTCPay Server.',version:'1.0.0',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
 final class PaywarrBTCPay extends Gateway
 {
     public function getConfig($values=[])
     {
-        return [
-            ['name'=>'checkout_mode','label'=>'Live checkout','type'=>'select','required'=>true,'default'=>'disabled',
-                'options'=>['disabled'=>'Disabled','manual_review'=>'Live — manual approval (experimental)']],
-            ['name'=>'live_url','label'=>'Live BTCPay server URL','type'=>'text','required'=>false],
-            ['name'=>'live_store','label'=>'Live store ID','type'=>'text','required'=>false],
-            ['name'=>'test_url','label'=>'Test BTCPay server URL','type'=>'text','required'=>false,'description'=>'Example: https://testnet.demo.btcpayserver.org'],
-            ['name'=>'test_store','label'=>'Test store ID','type'=>'text','required'=>false],
+        $fields=[
+            ['name'=>'checkout_mode','label'=>__('Network'),'type'=>'select','required'=>true,'default'=>'disabled',
+                'description'=>__('Testnet is only offered to staff who manage gateways, and never pays an invoice. Mainnet is offered to customers.'),
+                'options'=>['disabled'=>__('Off'),'testnet'=>__('Testnet: try it without real money'),'mainnet'=>__('Mainnet: real Bitcoin')]],
+            ['name'=>'lightning','label'=>__('Also offer Lightning'),'type'=>'checkbox','default'=>false,'database_type'=>'boolean',
+                'description'=>__('Needs a Lightning node connected to the store in BTCPay Server.')],
         ];
+        foreach (['live'=>__('Mainnet'),'test'=>__('Testnet')] as $key=>$network) {
+            $fields[]=['name'=>$key.'_url','label'=>__(':network server address',['network'=>$network]),'type'=>'text','required'=>false,
+                'description'=>__('Starts with https://. Mainnet and testnet need a server each.')];
+            $fields[]=['name'=>$key.'_store','label'=>__(':network store ID',['network'=>$network]),'type'=>'text','required'=>false];
+            $fields[]=['name'=>$key.'_api_key','label'=>__(':network API key',['network'=>$network]),'type'=>'password','required'=>false,'encrypted'=>true,
+                'description'=>__('Permissions for this store only: view store settings, view invoices and create an invoice.')];
+            $fields[]=['name'=>$key.'_webhook_secret','label'=>__(':network webhook secret',['network'=>$network]),'type'=>'password','required'=>false,'encrypted'=>true,
+                'description'=>__('From the webhook in BTCPay Server. Its address: :url',['url'=>url('/btcpay/webhook/'.$key)])];
+        }
+        return $fields;
     }
     public function supportsBillingAgreements(): bool { return false; }
     public function canUseGateway($total,$currency,$type,$items=[]): bool
     {
-        return false;
+        try {
+            $environment=Runtime::mode($this->config);
+            if ($type!=='invoice'||!Auth::check()||$environment==='disabled'||
+                ($environment==='test'&&!CryptoPages::canConfigure(Auth::user()))) { return false; }
+            CheckoutPolicy::quote((string)$currency,$total);
+            $gateway=Runtime::record();
+            Runtime::client($gateway,$environment);
+            return (bool)$gateway->enabled;
+        } catch (\Throwable) { return false; }
     }
     public function testConfig()
     {
-        try { return Runtime::client(Runtime::record(),'live')->check(); } catch (\Throwable) { return false; }
+        try {
+            $gateway=Runtime::record(); $environment=Runtime::mode(Runtime::settings($gateway));
+            return $environment!=='disabled'&&Runtime::client($gateway,$environment)->check();
+        } catch (\Throwable) { return false; }
     }
     public function pay(Invoice $invoice,$total)
     {
-        throw ValidationException::withMessages(['selectedMethod'=>__('BTCPay is retired. New crypto checkout is unavailable through this gateway.')]);
+        try {
+            $environment=Runtime::mode($this->config); $user=Auth::user();
+            if (!$user||(int)$invoice->user_id!==(int)$user->id||$invoice->status!==Invoice::STATUS_PENDING||
+                ($environment==='test'&&!CryptoPages::canConfigure($user))) { throw new \RuntimeException('Checkout unavailable'); }
+            $order=Runtime::begin(Runtime::record(),$environment,['currency'=>$invoice->currency_code,'price'=>$invoice->remaining],
+                $environment==='live'?(int)$invoice->id:null,$environment==='test'?(int)$user->id:null,route('invoices.show',$invoice));
+            return route('extensions.paywarr-btcpay.checkout',['order'=>$order]);
+        } catch (\Throwable) {
+            throw ValidationException::withMessages(['selectedMethod'=>__('Bitcoin payment is not available for this invoice right now. If you have already sent a payment, contact support before paying again.')]);
+        }
     }
     public function boot()
     {
         View::addNamespace('paywarr-btcpay',__DIR__.'/resources/views');
         require __DIR__.'/routes.php';
         Event::listen('navigation.dashboard',static fn()=>[
-            'name'=>__('Legacy BTCPay payments'),'route'=>'extensions.paywarr-btcpay.admin',
+            'name'=>__('Bitcoin payments'),'route'=>'extensions.paywarr-btcpay.admin',
             'icon'=>'ri-bit-coin','priority'=>30,'paywarr_section'=>'admin','condition'=>Pages::canView(Auth::user()),
         ]);
         if (!app()->runningInConsole()) { return; }
         Artisan::command('paywarr:btcpay-sweep',function(){ Runtime::sweep(); });
         $register=static function(Schedule $schedule){
-            $schedule->command('paywarr:btcpay-sweep')->everyFiveMinutes()->name('paywarr-btcpay-sweep')->withoutOverlapping(15);
+            $schedule->command('paywarr:btcpay-sweep')->everyMinute()->name('paywarr-btcpay-sweep')->withoutOverlapping(15);
         };
         app()->afterResolving(Schedule::class,$register);
         if (app()->resolved(Schedule::class)) { $register(app()->make(Schedule::class)); }

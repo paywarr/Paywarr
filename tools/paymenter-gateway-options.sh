@@ -7,6 +7,8 @@ resource="$1/app/Admin/Resources/GatewayResource.php"
 
 marker='/* Paywarr retired gateway options */'
 if grep -Fq "$marker" "$resource"; then
+    # An earlier Paywarr hid BTCPay here too; it is a supported gateway again.
+    sed -i "s/in_array(\$name, \['PaywarrCrypto', 'PaywarrBTCPay'\], true)/\$name === 'PaywarrCrypto'/" "$resource"
     exit 0
 fi
 tmp=$(mktemp "$resource.paywarr.XXXXXX")
@@ -23,7 +25,7 @@ if awk '
         print "                        $options = [];"
         print "                        foreach ($gateways as $gateway) {"
         print "                            $name = $gateway[\047name\047];"
-        print "                            if (in_array($name, [\047PaywarrCrypto\047, \047PaywarrBTCPay\047], true) && $record?->extension !== $name) {"
+        print "                            if ($name === \047PaywarrCrypto\047 && $record?->extension !== $name) {"
         print "                                continue;"
         print "                            }"
         print "                            $options[$name] = $name;"

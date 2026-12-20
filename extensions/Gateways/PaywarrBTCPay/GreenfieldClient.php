@@ -51,10 +51,10 @@ final class GreenfieldClient
         }
         return $url;
     }
-    public function create(array $attempt,?string $return=null): array
+    public function create(array $attempt,?string $return=null,bool $lightning=false): array
     {
         if ($attempt['store_id']!==$this->storeId) { throw new RuntimeException('Store mismatch'); }
-        $checkout=['paymentMethods'=>['BTC-CHAIN'],'defaultPaymentMethod'=>'BTC-CHAIN',
+        $checkout=['paymentMethods'=>$lightning?['BTC-CHAIN','BTC-LN']:['BTC-CHAIN'],'defaultPaymentMethod'=>'BTC-CHAIN',
             'lazyPaymentMethods'=>false,'paymentTolerance'=>0,'speedPolicy'=>'LowSpeed'];
         if ($return!==null) { $checkout['redirectURL']=$return; }
         $remote=$this->request('POST','/invoices',['amount'=>$attempt['price'],'currency'=>$attempt['currency'],
@@ -65,6 +65,11 @@ final class GreenfieldClient
         }
         if ($this->checkout($remote['checkoutLink']??'')!==$this->url.'/i/'.$id) { throw new RuntimeException('Checkout ID mismatch'); }
         return $remote;
+    }
+    /** BTCPay signs the raw body: "sha256=" and an HMAC with the webhook's own secret. */
+    public static function signed(string $body,?string $signature,#[\SensitiveParameter] string $secret): bool
+    {
+        return $secret!==''&&is_string($signature)&&hash_equals('sha256='.hash_hmac('sha256',$body,$secret),$signature);
     }
     public function fetch(string $id): array { return $this->request('GET','/invoices/'.$this->id($id),[],true); }
     public function methods(string $id): array { return $this->request('GET','/invoices/'.$this->id($id).'/payment-methods',[],true); }

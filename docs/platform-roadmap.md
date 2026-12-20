@@ -48,6 +48,21 @@ Remove or revise proposed roadmap components if the audit shows they are redunda
 
 Priority: phases 0–1, followed by Action Center (4), Automation Engine (3), Customer Experience (5) and Plugin Ecosystem (6). The former phase 2 is withdrawn; phase numbers are retained for existing handoff references. Read-only Action Center improvements can proceed before the durable Service Engine journal. Start from the verified v2.29.0 stable baseline; all existing releases remain intact. Parallel work is allowed for independent tests, documentation and UI discovery, not for incompatible changes to the same payment/access path.
 
+## Bitcoin gateway
+
+Owner decision 2026-12-19: PaywarrBTCPay is a supported, independent gateway beside PaywarrMoneroPay. Guide: [Bitcoin with BTCPay Server](btcpay-gateway.md). The existing Greenfield client, attempts table, credit claims and permissions are reused; Paymenter stays the ledger.
+
+| Step | Deliverable | Status |
+| --- | --- | --- |
+| A – Core | Payment rules, one open checkout per invoice, automatic recording once, earlier records kept | Implemented, tested against a simulated server |
+| B – Webhook and networks | Signed webhook, minute check, testnet and mainnet apart, off by default | Implemented, tested against a simulated server |
+| C – Pages | Customer's payment page and staff page in the shop's own design | Implemented |
+| D – Lightning | Optional Lightning beside on-chain | Implemented, tested against a simulated server |
+| E – Real server | A testnet payment on-chain and one over Lightning against a real BTCPay Server 2.x: exact, part, too much, late, and a webhook sent again | **Open. Required before any release with mainnet** |
+| F – First mainnet payment | One small real payment by the owner | **Open. Owner only** |
+
+Not planned: refunds from Paywarr, automatic renewal (Bitcoin cannot be charged), other coins, Taproot or older address types, and changing between Monero and Bitcoin on an invoice where one was started.
+
 ## Service Engine MVP
 
 Reuse Paymenter service IDs and lifecycle hooks. Define explicit operations (provision, suspend, resume, terminate, reconcile; renew/update only where supported). Model provider and external identifiers separately from the service ID. Proposed operation states: pending, running, succeeded, retryable failure, manual review, permanent failure. Actual service states and migration mapping must be derived from the existing implementation before schema changes. An unknown provider result must not be blindly repeated.

@@ -6,37 +6,68 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages;
-use Paymenter\Extensions\Gateways\PaywarrCrypto\CheckoutPolicy;
 
 final class Pages
 {
     public static function canView($user): bool { return CryptoPages::canView($user); }
     private function result(string $message) { return redirect()->route('extensions.paywarr-btcpay.admin')->with('btcpay_message',__($message)); }
+    /** @return array{string,string} What happened, and what staff should do about it. */
+    private static function explain(array $row,array $seen): array
+    {
+        if ($row['state']==='credited') {
+            return [__('Paid'),($seen['reason']??'')==='overpaid'?__('Overpaid by :excess BTC. Refund it from BTCPay Server if the customer asks.',['excess'=>$seen['excess']??'0']):''];
+        }
+        if ($row['state']==='review_ready') {
+            return ($seen['reason']??'')==='paid_late'?[__('Paid too late'),__('The full amount arrived after the time ran out. Check it in BTCPay Server, then approve it or refund it.')]:
+                [__('Ready to be recorded'),__('The payment is confirmed. It is recorded by itself when the gateway is on and set to mainnet.')];
+        }
+        return match ($row['state']) {
+            'pending'=>match ($seen['reason']??'') {
+                'partial'=>[__('Part paid'),__('The customer is shown the rest to pay.')],
+                'confirming','late_confirming'=>[__('Waiting for confirmation'),''],
+                default=>[__('Waiting for payment'),''],
+            },
+            'test_paid'=>[__('Test paid'),__('Test payments never pay an invoice.')],
+            'expired'=>[__('Expired'),__('Nothing was received.')],
+            'failed'=>[__('Not started'),__('BTCPay Server could not be used. The customer can try again.')],
+            'creating','new','crediting'=>[__('In progress'),''],
+            default=>[__('Needs attention'),match ($seen['reason']??'') {
+                'partial_expired'=>__('Only part of the amount arrived before the time ran out. Agree with the customer, then refund it or record it on the invoice.'),
+                'credit_conflict'=>__('The money arrived, but the invoice was changed, cancelled or already paid, or the transaction was used before. Compare both, then refund it or record it by hand.'),
+                'configuration_changed'=>__('The server or store was changed after the customer got the address. Change it back to check this payment.'),
+                'settlement_regressed'=>__('A confirmed payment is no longer confirmed. Check the transaction in BTCPay Server.'),
+                'provider_exception'=>__('The invoice was changed by hand in BTCPay Server. Check it there.'),
+                default=>__('The details from BTCPay Server do not match what the customer was asked to pay. Check the invoice there.'),
+            }],
+        };
+    }
     public function index()
     {
         abort_unless(self::canView(Auth::user()),404);
-        return view('layouts.app',['slot'=>new HtmlString(view('paywarr-btcpay::admin',[
-            'rows'=>Runtime::history((int)Auth::id()),'canConfigure'=>CryptoPages::canConfigure(Auth::user()),
-            'canApprove'=>CryptoPages::canApprove(Auth::user()),
-        ])->render()),'title'=>__('BTCPay administration')]);
-    }
-    public function key(Request $request)
-    {
-        abort_unless(CryptoPages::canConfigure(Auth::user()),404);
-        $data=['environment'=>$request->input('environment'),'api_key'=>$request->input('api_key')];
-        if (!in_array($data['environment'],['live','test'],true)||!is_string($data['api_key'])||!preg_match('/\A[\x21-\x7e]{1,4096}\z/',$data['api_key'])) { return $this->result('Invalid API key'); }
+        $gateway=null; $networks=[]; $mode='disabled';
         try {
-            Runtime::record()->settings()->updateOrCreate(['key'=>$data['environment'].'_api_key'],
-                ['encrypted'=>true,'type'=>'string','value'=>$data['api_key']]);
-            return $this->result('API key saved.');
-        } catch (\Throwable) { return $this->result('Could not save API key.'); }
+            $gateway=Runtime::record(); $settings=Runtime::settings($gateway); $mode=$gateway->enabled?Runtime::mode($settings):'disabled';
+            foreach (['live','test'] as $environment) {
+                try { $server=Runtime::client($gateway,$environment)->url; } catch (\Throwable) { $server=null; }
+                $networks[$environment]=['server'=>$server,'webhook'=>Runtime::secret($environment)!==''];
+            }
+        } catch (\Throwable) {}
+        $rows=array_map(static function(array $row) {
+            $seen=json_decode($row['observation_json']??'null',true)??[];
+            [$label,$help]=self::explain($row,$seen);
+            return $row+['seen'=>$seen,'label'=>$label,'help'=>$help,'attention'=>$row['state']==='review'||($seen['reason']??'')==='paid_late'&&$row['state']==='review_ready'];
+        },Runtime::history((int)Auth::id()));
+        return view('layouts.app',['slot'=>new HtmlString(view('paywarr-btcpay::admin',[
+            'rows'=>$rows,'mode'=>$mode,'networks'=>$networks,'gateway'=>$gateway,
+            'canConfigure'=>CryptoPages::canConfigure(Auth::user()),'canApprove'=>CryptoPages::canApprove(Auth::user()),
+        ])->render()),'title'=>__('Bitcoin payments')]);
     }
     public function connection(Request $request)
     {
         abort_unless(CryptoPages::canConfigure(Auth::user()),404);
         $data=$request->validate(['environment'=>'required|in:live,test']);
         try { $ok=Runtime::client(Runtime::record(),$data['environment'])->check(); } catch (\Throwable) { $ok=false; }
-        return $this->result($ok?'Store and invoice API reachable. Check wallet separately.':'Connection failed.');
+        return $this->result($ok?'The store answers. Now make a test payment.':'No answer. Check the address, store ID and API key.');
     }
     public function refresh(Request $request)
     {
