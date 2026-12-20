@@ -14,9 +14,12 @@
             @foreach($networks as $environment=>$network)
                 <article class="pw-monero__card"><div class="pw-monero__body" style="display:grid;gap:.75rem">
                     <h2 class="font-semibold">{{ $environment==='live' ? __('Mainnet') : __('Testnet') }}</h2>
+                    @if($environment==='live' && getenv('PAYWARR_BTCPAY_LIVE_ENABLED')!=='1')
+                        <p role="note" class="pw-monero__sandbox">{{ __('Mainnet blocked by deployment policy. Keep it off until verification is complete.') }}</p>
+                    @endif
                     <p>{{ $network['server'] ?? __('Not set up yet. Fill in the address, store ID and API key on the gateway.') }}</p>
                     @if($network['server'])
-                        <p>{{ $network['webhook'] ? __('Webhook secret saved.') : __('No webhook secret: payments are still found, but up to a minute later.') }}</p>
+                        <p>{{ $network['webhook'] ? __('Webhook secret saved — delivery not verified.') : __('No webhook secret: scheduled reconciliation is used instead.') }}</p>
                         <div><label class="pw-monero__eyebrow" for="webhook-{{ $environment }}">{{ __('Webhook address for BTCPay Server') }}</label>
                             <input id="webhook-{{ $environment }}" readonly value="{{ route('extensions.paywarr-btcpay.webhook',['environment'=>$environment]) }}"></div>
                         <form method="post" action="{{ route('extensions.paywarr-btcpay.connection') }}">@csrf
@@ -38,6 +41,7 @@
                     <tr class="border-t border-neutral align-top">
                         <td class="p-3" style="min-width:16rem"><strong>{{ $row['label'] }}</strong>@if($row['environment']==='test') <span class="pw-monero__network">{{ __('Testnet') }}</span>@endif
                             @if($row['help'])<p class="{{ $row['attention'] ? '' : 'pw-monero__hint' }}">{{ $row['help'] }}</p>@endif
+                            @if($row['last_checked_at'])<p class="pw-monero__hint">{{ __('Last checked: :time',['time'=>$row['last_checked_at']]) }}</p>@endif
                             @if(!empty($row['seen']['unavailable']))<p class="pw-monero__hint">{{ __('BTCPay Server did not answer the last check.') }}</p>@endif</td>
                         <td class="p-3">{{ $row['invoice_id']??'' }}</td>
                         <td class="p-3 whitespace-nowrap">{{ $row['price'] }} {{ $row['currency'] }}
