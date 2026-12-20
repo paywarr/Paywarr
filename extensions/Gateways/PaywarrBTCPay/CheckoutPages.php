@@ -80,14 +80,15 @@ final class CheckoutPages
             'unavailable'=>[__('Payment is paused'),__('Do not send a payment right now. This page checks again by itself.')],
             default=>[__('We need to look at this payment'),__('Do not send anything more. Contact support and give them the reference on this page.')],
         };
-        // Greenfield exposes payment settlement status, not a reliable block confirmation count.
+        // Optional wallet evidence is independent of invoice settlement and never used to approve a payment.
         // A check timestamp denotes an attempted check, not a guarantee of fresh provider evidence.
         $confirmation=null;
         if ($phase==='confirming') {
             $received=InvoicePolicy::decimal($seen['paid']??null);
             $confirmation=['received'=>$received!=='0'?$received:null,
                 'checked_at'=>empty($row['last_checked_at'])?null:\Illuminate\Support\Carbon::parse($row['last_checked_at'])->utc()->toIso8601String(),
-                'unavailable'=>!empty($seen['unavailable'])];
+                'unavailable'=>!empty($seen['unavailable']),
+                'progress'=>empty($seen['unavailable'])?($seen['confirmation_progress']??null):null];
         }
         $receipt=null;
         if (in_array($phase,['confirming','credited'],true)) {
