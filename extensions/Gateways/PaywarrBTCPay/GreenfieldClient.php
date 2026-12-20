@@ -24,11 +24,30 @@ final class GreenfieldClient
             try {
                 $req=Http::withHeaders($headers)->asJson()->connectTimeout(5)->timeout(15)->withOptions(['allow_redirects'=>false]);
                 $res=$verb==='POST'?$req->post($url,$body):$req->get($url);
-                if (!$res->successful()||!is_array($res->json())) { throw new RuntimeException('Invalid Greenfield response'); }
-                return $res->json();
-            } catch (\Throwable) { throw new RuntimeException('BTCPay request failed'); }
+            } catch (\Throwable) { throw new RuntimeException('BTCPay transport unavailable', 1001); }
+            // Only status codes, never response bodies, redirect URLs or exception details.
+            if (!$res->successful()) { throw new RuntimeException('BTCPay HTTP failure', $res->status()); }
+            if (!is_array($res->json())) { throw new RuntimeException('Invalid Greenfield response', 1002); }
+            return $res->json();
         });
     }
+    /** Safe diagnostic categories for staff; never display raw transport exceptions. */
+    public static function diagnostic(\Throwable $error): string
+    {
+        $code=$error->getCode();
+        return match (true) {
+            $code>=300&&$code<400=>'redirect',
+            $code===401=>'unauthorized',
+            $code===403=>'forbidden',
+            $code===404=>'not_found',
+            $code===429=>'rate_limited',
+            $code>=500&&$code<600=>'provider_unavailable',
+            $code===1001=>'transport',
+            $code===1002=>'invalid_response',
+            default=>'configuration_or_evidence',
+        };
+    }
+
     private function request(string $verb,string $path,array $body=[],bool $invoiceResource=false): array
     {
         return ($this->transport)($verb,$this->url.'/api/v1'.($invoiceResource?'':'/stores/'.$this->storeId).$path,
