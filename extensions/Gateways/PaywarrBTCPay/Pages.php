@@ -82,13 +82,31 @@ final class Pages
                 $networks[$environment]=['server'=>$server,'webhook'=>Runtime::secret($environment)!==''];
             }
         } catch (\Throwable) {}
+        $filters=request()->validate([
+            'network'=>'nullable|in:live,test',
+            'state'=>'nullable|in:pending,review,review_ready,credited,test_paid,expired,failed',
+            'reference'=>'nullable|string|max:100',
+        ]);
+        $history=Runtime::historyQuery((int)Auth::id());
+        if (!empty($filters['network'])) { $history->where('environment',$filters['network']); }
+        if (!empty($filters['state'])) { $history->where('state',$filters['state']); }
+        if (!empty($filters['reference'])) {
+            $reference=trim($filters['reference']);
+            if ($reference!=='') {
+                $history->where(function($q)use($reference) {
+                    $q->where('order_id',$reference)->orWhere('provider_id',$reference);
+                    if (ctype_digit($reference)&&strlen($reference)<=18) { $q->orWhere('invoice_id',(int)$reference); }
+                });
+            }
+        }
+        $pagination=$history->paginate(50)->appends($filters);
         $rows=array_map(static function(array $row) {
             $seen=json_decode($row['observation_json']??'null',true)??[];
             [$label,$help]=self::explain($row,$seen);
             return $row+['seen'=>$seen,'label'=>$label,'help'=>$help,'attention'=>$row['state']==='review'||($seen['reason']??'')==='paid_late'&&$row['state']==='review_ready'];
-        },Runtime::history((int)Auth::id()));
+        },array_map(static fn($row)=>(array)$row,$pagination->items()));
         return view('layouts.app',['slot'=>new HtmlString(view('paywarr-btcpay::admin',[
-            'rows'=>$rows,'mode'=>$mode,'networks'=>$networks,'gateway'=>$gateway,'nativeRefunds'=>self::nativeRefunds($rows),
+            'rows'=>$rows,'pagination'=>$pagination,'filters'=>$filters,'mode'=>$mode,'networks'=>$networks,'gateway'=>$gateway,'nativeRefunds'=>self::nativeRefunds($rows),
             'canConfigure'=>CryptoPages::canConfigure(Auth::user()),'canApprove'=>CryptoPages::canApprove(Auth::user()),
         ])->render()),'title'=>__('Bitcoin payments')]);
     }
