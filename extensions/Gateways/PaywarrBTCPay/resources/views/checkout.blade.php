@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.6' }}">
+<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.7' }}">
 @php
     $test=$row['environment']==='test';
     $payment=$now['payment'];
@@ -56,7 +56,12 @@
             <section data-confirmation @if(!$confirmation) hidden @endif class="grid gap-3" aria-label="{{ __('Payment confirmation') }}">
                 <div>
                     <p class="pw-monero__eyebrow">{{ __('Waiting for network confirmation') }}</p>
-                    <progress class="pw-monero__progress" aria-label="{{ __('Waiting for network confirmation') }}"></progress>
+                    <p class="pw-btc__amount" data-count-row @if(!isset($confirmation['progress'])) hidden @endif>
+                        {{ __('Confirmations') }}: <span data-block-count>{{ $confirmation['progress']['count']??'' }}</span>/<span data-block-required>{{ $confirmation['progress']['required']??'' }}</span>
+                    </p>
+                    <progress class="pw-monero__progress" data-block-progress aria-label="{{ __('Waiting for network confirmation') }}"
+                        @if(isset($confirmation['progress'])) value="{{ min($confirmation['progress']['count'],$confirmation['progress']['required']) }}" max="{{ $confirmation['progress']['required'] }}" @endif></progress>
+                    <p class="pw-monero__hint" data-count-hint @if(!isset($confirmation['progress'])) hidden @endif>{{ __('Lowest confirmation count across the received Bitcoin transactions. Payment is complete only when BTCPay confirms settlement.') }}</p>
                     <p class="pw-monero__hint">{{ __('On-chain confirmation can take an hour or longer. Network timing varies, especially on testnet. This page checks automatically.') }}</p>
                 </div>
                 <p class="pw-monero__hint" data-check-row @if(empty($confirmation['checked_at'])) hidden @endif>
@@ -99,4 +104,4 @@
         </footer>
     </article>
 </section>
-<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.3' }}" defer></script>
+<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.4' }}" defer></script>
