@@ -89,7 +89,22 @@ final class CheckoutPages
                 'checked_at'=>empty($row['last_checked_at'])?null:\Illuminate\Support\Carbon::parse($row['last_checked_at'])->utc()->toIso8601String(),
                 'unavailable'=>!empty($seen['unavailable'])];
         }
-        return ['phase'=>$phase,'label'=>$label,'notice'=>$notice,'remaining'=>$left,'payment'=>$payment,'confirmation'=>$confirmation,
+        $receipt=null;
+        if (in_array($phase,['confirming','credited'],true)) {
+            $received=InvoicePolicy::decimal($seen['paid']??null);
+            $first=$seen['first_received_at']??null;
+            $first=is_int($first)&&$first>0&&$first<=now()->timestamp?$first:null;
+            // Terminal attempts are not refreshed or mutated. updated_at is the recorded completion,
+            // not the block's mining time, and for live payments includes successful native credit.
+            $completed=$phase==='credited'&&!empty($row['updated_at'])
+                ?\Illuminate\Support\Carbon::parse($row['updated_at'])->utc():null;
+            $receipt=['received'=>$received!=='0'?$received:null,
+                'first_received_at'=>$first?\Illuminate\Support\Carbon::createFromTimestampUTC($first)->toIso8601String():null,
+                'completed_at'=>$completed?->toIso8601String(),
+                'elapsed_seconds'=>$first?max(0,($completed?->timestamp??now()->timestamp)-$first):null,
+                'transactions'=>array_values(array_filter($seen['chain_transactions']??[],static fn($id)=>is_string($id)&&preg_match('/\A[a-f0-9]{64}\z/',$id)))];
+        }
+        return ['phase'=>$phase,'label'=>$label,'notice'=>$notice,'remaining'=>$left,'payment'=>$payment,'confirmation'=>$confirmation,'receipt'=>$receipt,
             'final'=>in_array($phase,['credited','expired'],true)];
     }
 
