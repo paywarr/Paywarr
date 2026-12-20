@@ -59,6 +59,7 @@
                     <p class="pw-btc__amount" data-count-row @if(!isset($confirmation['progress'])) hidden @endif>
                         {{ __('Confirmations') }}: <span data-block-count>{{ $confirmation['progress']['count']??'' }}</span>/<span data-block-required>{{ $confirmation['progress']['required']??'' }}</span>
                     </p>
+                    <p class="pw-monero__hint" data-count-unavailable @if(isset($confirmation['progress'])) hidden @endif>{{ __('Confirmation count unavailable.') }}</p>
                     <progress class="pw-monero__progress" data-block-progress aria-label="{{ __('Waiting for network confirmation') }}"
                         @if(isset($confirmation['progress'])) value="{{ min($confirmation['progress']['count'],$confirmation['progress']['required']) }}" max="{{ $confirmation['progress']['required'] }}" @endif></progress>
                     <p class="pw-monero__hint" data-count-hint @if(!isset($confirmation['progress'])) hidden @endif>{{ __('Lowest confirmation count across the received Bitcoin transactions. Payment is complete only when BTCPay confirms settlement.') }}</p>
@@ -107,4 +108,4 @@
         </footer>
     </article>
 </section>
-<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.5' }}" defer></script>
+<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.6' }}" defer></script>
