@@ -4,6 +4,10 @@ An optional payment gateway beside MoneroPay. Customers pay an invoice with Bitc
 
 It is off until you add it and choose a network. Testnet and mainnet each have their own server, store, API key and webhook secret.
 
+## Development and release status
+
+The behavior below describes the develop implementation from PR #183, not a stable-release claim. The existing on-chain, optional Lightning, signed webhook and automatic invoice-credit paths have simulated-provider coverage. Real BTCPay Server 2.x testnet verification and the owner-operated mainnet smoke are still required. Refund initiation, payout reconciliation and opt-in automation are planned, not currently available in Paywarr; use BTCPay Server for refunds today. See the [six-phase completion plan](platform-roadmap.md#bitcoin-gateway--completion-plan-2026-12-20).
+
 ## Set it up
 
 You need BTCPay Server 2.x with its own HTTPS address, which the Paywarr container can reach. Start with testnet.
@@ -16,7 +20,7 @@ You need BTCPay Server 2.x with its own HTTPS address, which the Paywarr contain
    - Testnet: `https://your-shop.example/btcpay/webhook/test`
 5. Open **Bitcoin payments** in the menu and press **Test connection**.
 6. Set **Network** to testnet. Open one of your own unpaid invoices, choose the gateway and pay with testnet coins. Only staff who manage gateways are offered testnet, and a test payment never pays an invoice.
-7. When the test ends with **Test payment confirmed**, set up the mainnet fields and change **Network** to mainnet. Make one small real payment yourself before you tell customers.
+7. Keep customer mainnet disabled until all real testnet, security and exact-candidate gates in the roadmap have passed. Only then may the owner explicitly authorize and perform the isolated small mainnet smoke; do not advertise the gateway before approval.
 
 Without a webhook secret payments are still found, up to a minute later, by Paymenter's scheduler.
 

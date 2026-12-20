@@ -48,20 +48,28 @@ Remove or revise proposed roadmap components if the audit shows they are redunda
 
 Priority: phases 0–1, followed by Action Center (4), Automation Engine (3), Customer Experience (5) and Plugin Ecosystem (6). The former phase 2 is withdrawn; phase numbers are retained for existing handoff references. Read-only Action Center improvements can proceed before the durable Service Engine journal. Start from the verified v2.29.0 stable baseline; all existing releases remain intact. Parallel work is allowed for independent tests, documentation and UI discovery, not for incompatible changes to the same payment/access path.
 
-## Bitcoin gateway
+## Bitcoin gateway — completion plan (2026-12-20)
 
-Owner decision 2026-12-19: PaywarrBTCPay is a supported, independent gateway beside PaywarrMoneroPay. Guide: [Bitcoin with BTCPay Server](btcpay-gateway.md). The existing Greenfield client, attempts table, credit claims and permissions are reused; Paymenter stays the ledger.
+Owner requests planning for the six phases below. This extends the 2026-12-19 decision: BTCPay remains independent beside MoneroPay; Bitcart stays retired. [PR #183](https://github.com/paywarr/Paywarr/pull/183) was merged to develop at `d4c290f8ee6bbcde419b791693086242bc41f8b5`. Main still has the retired/manual-only version; do not infer stable availability from develop. [Setup and current behavior](btcpay-gateway.md).
 
-| Step | Deliverable | Status |
+| Phase | Deliverable / reuse decision | Status and next gate |
 | --- | --- | --- |
-| A – Core | Payment rules, one open checkout per invoice, automatic recording once, earlier records kept | Implemented, tested against a simulated server |
-| B – Webhook and networks | Signed webhook, minute check, testnet and mainnet apart, off by default | Implemented, tested against a simulated server |
-| C – Pages | Customer's payment page and staff page in the shop's own design | Implemented |
-| D – Lightning | Optional Lightning beside on-chain | Implemented, tested against a simulated server |
-| E – Real server | A testnet payment on-chain and one over Lightning against a real BTCPay Server 2.x: exact, part, too much, late, and a webhook sent again | **Open. Required before any release with mainnet** |
-| F – First mainnet payment | One small real payment by the owner | **Open. Owner only** |
+| BTC-1 Webhooks | Reuse signed raw-body HMAC in GreenfieldClient/CheckoutPages, Runtime::notified and minute sweep; extend only demonstrated reliability gaps | Implemented; verify actual 2.x delivery, duplicate/out-of-order notifications, wrong networks, backlog and recovery |
+| BTC-2 Automatic credit | Reuse InvoicePolicy, Runtime::refresh/credit, shared crypto claims, native invoice transaction and Paymenter lifecycle; no second ledger | Implemented; verify exact amounts, confirmations, partial/over/late receipts, concurrent competing gateways, changed/cancelled invoices, reorg/recovery and access grants |
+| BTC-3 Lightning | Reuse optional BTC-LN, BOLT11/network policy, payment-hash claims and existing QR/status views | Implemented; verify real testnet Lightning, expiration, failure, mixed methods and node outages without weakening on-chain behavior |
+| BTC-4 Refunds | New demonstrated gap: existing gateway cannot refund; extend native invoice refunds and BTCPay's invoice-refund/pull-payment/payout facilities, not a bespoke wallet or ledger | Planned; full/partial/excess refunds, reconciled payout status, separate least-privilege credentials, admin-selectable disabled/manual/automatic policy (default disabled); automation requires explicit security approval and sandbox evidence |
+| BTC-5 Administration | Extend existing gateway settings, Pages, CheckoutPages and native admin permissions; consolidate status, review, refund controls, health and audit | Existing pages implemented; refund UI and any verified UX gaps planned. Responsive, accessible, translated, no folded admin sections |
+| BTC-6 Verification | Extend existing tests/crypto and exact-candidate CI; validate real BTCPay Server 2.x on-chain and Lightning, refunds, browser, concurrency, installation/rollback | Open. Real testnet evidence plus owner-operated small mainnet smoke and explicit approval are required before customer mainnet availability |
 
-Not planned: refunds from Paywarr, automatic renewal (Bitcoin cannot be charged), other coins, Taproot or older address types, and changing between Monero and Bitcoin on an invoice where one was started.
+### Refund design boundaries
+
+First inspect the actual approved Paymenter source/version (Docker on develop selects 1.6.1; compatibility approval is tracked separately), its native refund events, status and service/admission observers. Inspect the target BTCPay 2.x instance's documented API and permission contract. References: [Greenfield integration](https://docs.btcpayserver.org/Developers/api/), [Refunds](https://docs.btcpayserver.org/Refund/), [Payouts](https://docs.btcpayserver.org/Payouts/) and [Greenfield API reference](https://docs.btcpayserver.org/API/Greenfield/v1/). Provider API behavior and scopes are not yet runtime-verified.
+
+Use the provider's existing claim/payout flow. A created refund link is not a completed payout. Persist an immutable refund request, provider-side IDs and amount/currency policy; reserve refundable balance atomically, distinguish excess (not invoice credit) from native partial/full invoice refunds, reconcile durable state before native accounting/service changes, and handle externally completed refunds. Never infer a payout destination from the inbound transaction; verify authorized customer ownership, recipient claim, network and destination. Reuse existing permissions and audit mechanisms; segregate refund credentials from receive-only keys, avoid wallet seed/private keys in Paywarr. Automatic payout, if supported and approved, is separately opt-in with configurable limits, review/escalation, kill switch and provider-controlled signing. No automatic retry of uncertain money movement; no payout without verified settlement and available refundable balance. Existing receive-only behavior must remain intact.
+
+For BTC-1–3, run characterization and real-provider checks before writing any replacement code. Record verified evidence and deficiencies; implement only demonstrated gaps. Current automatic credit trusts BTCPay's confirmations, not an independent wallet check. Explicitly review that trust boundary and independent read-only evidence options before mainnet approval; fail closed on ambiguity.
+
+No automatic wallet debits/billing agreements, other coins, retired Bitcart checkout, new wallet custody, or cross-gateway switching are part of this plan. No production funds, no merge or publication is authorized by this planning change.
 
 ## Service Engine MVP
 
