@@ -103,6 +103,11 @@
     color: var(--pw-ink); background: var(--pw-bg);
     font: .9rem/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;
 }
+.pw-monero [data-methods] input[type="radio"] {
+    appearance: auto; flex: none; width: auto; padding: 0;
+    accent-color: var(--pw-accent);
+}
+.pw-monero [data-methods] label { min-height: 44px; cursor: pointer; }
 .pw-monero input { flex: 1 1 7rem; font-size: 1.25rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .pw-monero textarea { min-height: 5.5rem; resize: vertical; overflow-wrap: anywhere; word-break: break-all; }
 .pw-monero__button {
