@@ -233,7 +233,7 @@
 [data-btcpay] [data-confirmation] .pw-monero__progress:not([value]) { opacity:1; }
 @keyframes pw-btc-waiting { from { background-position:150% 0; } to { background-position:-150% 0; } }
 @media (prefers-reduced-motion:no-preference) {
-    [data-btcpay] [data-confirmation] .pw-monero__progress::-webkit-progress-bar { background:linear-gradient(90deg,var(--pw-line) 0%,var(--pw-accent) 50%,var(--pw-line) 100%); background-size:200% 100%; animation:pw-btc-waiting 2s linear infinite; }
+    [data-btcpay] [data-confirmation] .pw-monero__progress:not([value])::-webkit-progress-bar { background:linear-gradient(90deg,var(--pw-line) 0%,var(--pw-accent) 50%,var(--pw-line) 100%); background-size:200% 100%; animation:pw-btc-waiting 2s linear infinite; }
 }
 @media (max-width:640px) {
     [data-btcpay] .pw-monero__body { gap:.85rem !important; }
