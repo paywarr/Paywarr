@@ -43,7 +43,11 @@ final class Runtime
     /** disabled, test or live. Anything else, such as a value from the retired version, is disabled. */
     public static function mode(array $config): string
     {
-        return match ($config['checkout_mode']??null) { 'testnet'=>'test', 'mainnet'=>'live', default=>'disabled' };
+        return match ($config['checkout_mode']??null) {
+            'testnet'=>'test',
+            'mainnet'=>getenv('PAYWARR_BTCPAY_LIVE_ENABLED')==='1'?'live':'disabled',
+            default=>'disabled',
+        };
     }
 
     public static function settings(Gateway $gateway): array
@@ -124,10 +128,10 @@ final class Runtime
                 throw new RuntimeException('Checkout binding changed');
             }
             return $order;
-        } catch (\Throwable) {
+        } catch (\Throwable $error) {
             // The address was never shown, so nobody can have paid it: a new try is safe.
             DB::table(self::TABLE)->where('order_id',$order)->where('state','creating')
-                ->update(['state'=>'failed','active_key'=>null,'updated_at'=>now()]);
+                ->update(['state'=>'failed','active_key'=>null,'observation_json'=>json_encode(['reason'=>GreenfieldClient::diagnostic($error)],JSON_THROW_ON_ERROR),'updated_at'=>now()]);
             throw new RuntimeException('Checkout could not be created');
         }
     }
