@@ -181,7 +181,8 @@ final class Runtime
         if (!in_array($row['state'],['pending','review_ready','expired','review'],true)||!$row['provider_id']) { return $row; }
         $old=json_decode($row['observation_json']??'null',true);
         try {
-            $client=self::client(self::record((int)$row['gateway_id']),$row['environment']);
+            $gateway=self::record((int)$row['gateway_id']);
+            $client=self::client($gateway,$row['environment']);
             if ($client->url!==$row['server_url']||$client->storeId!==$row['store_id']) {
                 $result=['state'=>'review','reason'=>'configuration_changed'];
             } else {
@@ -189,6 +190,13 @@ final class Runtime
                 $result=InvoicePolicy::assess($row,$remote,$client->methods($row['provider_id']));
                 if ($row['state']==='review_ready'&&$result['state']==='pending') {
                     $result=['state'=>'review','reason'=>'settlement_regressed'];
+                }
+                // Optional, bounded wallet reads only while an on-chain receipt is still pending.
+                // No diagnostic failure can block or authorize settlement.
+                if ($result['state']==='pending'&&in_array($result['reason'],['confirming','late_confirming'],true)&&
+                    !empty(self::settings($gateway)[$row['environment'].'_confirmations'])) {
+                    try { $result['confirmation_progress']=$client->confirmationProgress($remote,$result); }
+                    catch (\Throwable) { $result['confirmation_progress']=null; }
                 }
             }
         } catch (\Throwable) {
