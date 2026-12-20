@@ -43,7 +43,7 @@ cryptoCheck(RefundPolicy::assessClaim('claim1','0.00100000001','BTC-LN',$lnClaim
 // The documented Greenfield quote endpoint is read-only, scoped to the stored invoice and chosen method.
 $refundAttempt=['order_id'=>'pwbtc-refund','provider_id'=>'invoice1','store_id'=>'store1','price'=>'99.00','currency'=>'DKK','environment'=>'live'];
 $refundInvoice=['id'=>'invoice1','storeId'=>'store1','amount'=>'99.00','currency'=>'DKK','metadata'=>['orderId'=>'pwbtc-refund'],'status'=>'Settled','additionalStatus'=>'None'];
-$refundQuote=['paymentAmountThen'=>'0.001','paymentAmountNow'=>'0.0009','invoiceAmount'=>'99.00','paymentCurrency'=>'BTC','invoiceCurrency'=>'DKK','overpaidPaymentAmount'=>'0'];
+$refundQuote=['paymentAmountThen'=>'0.001','paymentAmountNow'=>'0.0009','invoiceAmount'=>'99.00','paymentCurrency'=>'BTC','invoiceCurrency'=>'DKK','overpaidPaymentAmount'=>null];
 $refundCalls=[];
 $refundClient=new \Paymenter\Extensions\Gateways\PaywarrBTCPay\GreenfieldClient('https://btc.example','store1','refund-read-key',static function($verb,$url,$headers,$body)use(&$refundCalls,$refundInvoice,$refundQuote){
     $refundCalls[]=[$verb,$url];
@@ -56,5 +56,18 @@ cryptoReject(fn()=>$refundClient->refundQuote($refundAttempt,'../../invalid'),'r
 cryptoReject(fn()=>$refundClient->refundQuote(array_replace($refundAttempt,['store_id'=>'other']),'BTC-CHAIN'),'reject mismatched store before refund lookup');
 $wrongQuote=new \Paymenter\Extensions\Gateways\PaywarrBTCPay\GreenfieldClient('https://btc.example','store1','refund-read-key',static fn($verb,$url)=>str_contains($url,'/refund/')?array_replace($refundQuote,['invoiceAmount'=>'100']):$refundInvoice);
 cryptoReject(fn()=>$wrongQuote->refundQuote($refundAttempt,'BTC-CHAIN'),'reject changed fiat amount in provider refund quote');
+
+
+// Owner policy: same cumulative share of original BTC (excluding overpayment), never today's rate.
+// Rounding the cumulative target down prevents over-refunding and the last part receives the remainder.
+cryptoCheck(RefundPolicy::proportional('100.00','0','25.00','0.0012','0.0002','BTC-CHAIN')==='0.00025','partial refund excludes excess and uses original BTC');
+cryptoCheck(RefundPolicy::proportional('3.00','0','1.00','0.00000005','0','BTC-CHAIN')==='0.00000001','first partial is rounded down');
+cryptoCheck(RefundPolicy::proportional('3.00','1.00','1.00','0.00000005','0','BTC-CHAIN')==='0.00000002','second partial carries rounding remainder');
+cryptoCheck(RefundPolicy::proportional('3.00','2.00','1.00','0.00000005','0','BTC-CHAIN')==='0.00000002','final partial returns remaining original BTC');
+cryptoCheck(RefundPolicy::proportional('99.00','0','99.00','0.00100000001','0','BTC-LN')==='0.00100000001','Lightning full refund retains millisatoshis');
+cryptoCheck(RefundPolicy::proportional('99999999.99','0','99999999.98','21000000','0','BTC-CHAIN')==='20999999.99789999','large proportional amount remains exact without float overflow');
+cryptoReject(fn()=>RefundPolicy::proportional('99','99','1','0.001','0','BTC-CHAIN'),'cumulative fiat refund cannot exceed original');
+cryptoReject(fn()=>RefundPolicy::proportional('99','0','1','0.00000001','0','BTC-CHAIN'),'sub-satoshi refund requires review');
+cryptoReject(fn()=>RefundPolicy::proportional('99','0','99','0.001','0.001','BTC-CHAIN'),'excess cannot consume invoice principal');
 
 echo "BTCPay refund policy cases passed\n";
