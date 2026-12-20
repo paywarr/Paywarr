@@ -96,8 +96,22 @@ final class Pages
     {
         abort_unless(CryptoPages::canConfigure(Auth::user()),404);
         $data=$request->validate(['environment'=>'required|in:live,test']);
-        try { $ok=Runtime::client(Runtime::record(),$data['environment'])->check(); } catch (\Throwable) { $ok=false; }
-        return $this->result($ok?'The store answers. Now make a test payment.':'No answer. Check the address, store ID and API key.');
+        try {
+            $ok=Runtime::client(Runtime::record(),$data['environment'])->check();
+            return $this->result($ok?'Store and invoice list are accessible. Wallet, synchronization and payment readiness still need verification.':'Store response did not match the saved store ID or invoice list.');
+        } catch (\Throwable $error) {
+            return $this->result(match (GreenfieldClient::diagnostic($error)) {
+                'redirect'=>'The API returned a redirect. Check the HTTPS address and any access proxy or login requirement.',
+                'unauthorized'=>'BTCPay rejected authentication. Check the saved API key and access proxy.',
+                'forbidden'=>'Access denied. Check store-scoped API permissions and access proxy rules.',
+                'not_found'=>'The API or store was not found. Check the server address and store ID.',
+                'rate_limited'=>'BTCPay is rate limited. Try the connection test later.',
+                'provider_unavailable'=>'BTCPay or its proxy is unavailable. Check the server and node status.',
+                'transport'=>'Could not connect. Check DNS, TLS, Docker networking and server availability.',
+                'invalid_response'=>'The API returned an unexpected response. Check proxy and BTCPay version.',
+                default=>'Check the saved server address, store ID and encrypted API key.',
+            });
+        }
     }
     public function refresh(Request $request)
     {
@@ -105,7 +119,10 @@ final class Pages
         $data=$request->validate(['order'=>'required|string|max:100']);
         $row=Runtime::find($data['order']);
         abort_if(!$row||($row['environment']==='test'&&(int)$row['actor_id']!==(int)Auth::id()),404);
-        try { Runtime::refresh($data['order']); return $this->result('Payment status refreshed.'); }
+        try {
+            $fresh=Runtime::refresh($data['order']);
+            return $this->result(Runtime::unavailable($fresh)?'Payment status unavailable.':'Payment status refreshed.');
+        }
         catch (\Throwable) { return $this->result('Payment status unavailable.'); }
     }
     public function approve(Request $request)
