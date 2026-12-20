@@ -177,6 +177,12 @@ $link=$plugin()->pay($inv,99); $a=Runtime::find(basename($link));
 checkCrypto($a['environment']==='test'&&$a['invoice_id']===null&&str_starts_with(json_decode($a['pin_json'],true)['address'],'tb1'),'testnet mixed with mainnet');
 $pays($a['provider_id'],['t'=>0.001]); checkCrypto($hook($a['provider_id'],'test')===204,'test webhook refused');
 checkCrypto(Runtime::find($a['order_id'])['state']==='test_paid'&&$inv->fresh()->status==='pending'&&$inv->transactions()->count()===0,'test payment touched the invoice');
-checkCrypto(str_contains((new \Paymenter\Extensions\Gateways\PaywarrBTCPay\Pages())->index()->render(),$a['order_id']),'admin page incomplete');
+$adminPage=(new \Paymenter\Extensions\Gateways\PaywarrBTCPay\Pages())->index()->render();
+checkCrypto(str_contains($adminPage,$a['order_id']),'admin page incomplete');
+if (\Illuminate\Support\Facades\Schema::hasColumn('invoice_transactions','refunded_amount')) {
+    checkCrypto(str_contains($adminPage,'data-btcpay-native-refunds'),'admin does not display native refund balance');
+} else {
+    checkCrypto(!str_contains($adminPage,'data-btcpay-native-refunds'),'old schema incorrectly reports refund balance');
+}
 $mode('disabled'); Auth::login($user);
 echo "BTCPAY-AUTOMATIC-INTEGRATION-OK\n";
