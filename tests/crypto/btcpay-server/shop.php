@@ -14,7 +14,7 @@ use Paymenter\Extensions\Gateways\PaywarrBTCPay\{CheckoutPages, Runtime};
         $row=Runtime::find($order); $seen=json_decode($row['observation_json']??'null',true)??[];
         $invoice=Invoice::query()->findOrFail($row['invoice_id']);
         $service=$invoice->items()->firstOrFail()->reference;
-        return ['attempt'=>$order,'provider'=>$row['provider_id'],'reason'=>$seen['reason']??null,'tx'=>$seen['chain_transactions']??[],
+        return ['attempt'=>$order,'provider'=>$row['provider_id'],'state'=>$row['state'],'reason'=>$seen['reason']??null,'unavailable'=>!empty($seen['unavailable']),'revision'=>$row['revision'],'tx'=>$seen['chain_transactions']??[],
             'invoice'=>$invoice->status,'service'=>$service->status,'expires'=>(string)$service->expires_at,
             'transactions'=>InvoiceTransaction::query()->where('invoice_id',$invoice->id)->count(),
             'paid'=>(float)InvoiceTransaction::query()->where('invoice_id',$invoice->id)->sum('amount')];

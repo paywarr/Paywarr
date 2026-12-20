@@ -62,10 +62,13 @@ docker exec "$N-tls" cat /data/caddy/pki/authorities/local/root.crt | docker exe
 docker exec "$N-shop" supervisorctl -c /etc/supervisord.conf stop scheduler >/dev/null
 
 # BTCPay's own API, as an owner would set it up. The shop only gets the store-limited key.
-api() { local method="$1" path="$2" body="${3:-}"; docker exec "$N-shop" curl -sS --fail-with-body --max-time 30 -u owner@example.com:Regtest-owner-12345 -X "$method" -H 'Content-Type: application/json' ${body:+-d "$body"} "https://btcpay.test/api/v1$path"; }
+api() { local method="$1" path="$2" body="${3:-}"; docker exec "$N-shop" curl -sS --fail-with-body --max-time 30 -H "Authorization: $AUTH" -X "$method" -H 'Content-Type: application/json' ${body:+-d "$body"} "https://btcpay.test/api/v1$path"; }
 health() { [ "$(docker exec "$N-shop" curl -sS --max-time 5 https://btcpay.test/api/v1/health | jq -r .synchronized)" = true ]; }
 until_ok 240 'BTCPay Server did not synchronize' health
 docker exec "$N-shop" curl -sS --fail-with-body -H 'Content-Type: application/json' -d '{"email":"owner@example.com","password":"Regtest-owner-12345","isAdministrator":true}' https://btcpay.test/api/v1/users >/dev/null
+# BTCPay Server takes the password only during an account's first five minutes, so the test gets a key of its own.
+AUTH="Basic $(printf 'owner@example.com:Regtest-owner-12345' | base64 -w0)"
+AUTH="token $(api POST /api-keys '{"label":"test","permissions":["unrestricted"]}' | jq -r .apiKey)"
 STORE="$(api POST /stores '{"name":"Regtest shop","defaultCurrency":"USD"}' | jq -r .id)"
 api POST "/stores/$STORE/payment-methods/BTC-CHAIN/wallet/generate" '{"savePrivateKeys":false,"wordCount":12,"scriptPubKeyType":"Segwit"}' >/dev/null
 api PUT "/stores/$STORE/rates/configuration/primary" '{"spread":"0","isCustomScript":true,"effectiveScript":"BTC_USD = 50000;"}' >/dev/null
