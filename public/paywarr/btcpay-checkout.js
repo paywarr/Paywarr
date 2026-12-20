@@ -61,6 +61,8 @@
             const progress = confirmation?.progress;
             const known = Number.isInteger(progress?.count) && progress.count >= 0 &&
                 Number.isInteger(progress?.required) && progress.required > 0;
+            const unavailable = one('[data-count-unavailable]');
+            if (unavailable) unavailable.hidden = known;
             one('[data-count-row]').hidden = !known;
             one('[data-count-hint]').hidden = !known;
             one('[data-block-count]').textContent = known ? progress.count : '';
