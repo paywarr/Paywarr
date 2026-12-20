@@ -33,11 +33,17 @@ $address=static function(string $hrp,int $n): string {
     for ($i=0;$i<6;$i++) { $data[]=($sum>>(5*(5-$i)))&31; }
     return $hrp.'1'.implode('',array_map(fn($d)=>$abc[$d],$data));
 };
-$server=[]; $n=0; $down=false;
-$fake=static function(Request $request) use(&$server,&$n,&$down,$address) {
+$server=[]; $n=0; $down=false; $wallet=[]; $walletCalls=0; $walletDenied=false;
+$fake=static function(Request $request) use(&$server,&$n,&$down,$address,&$wallet,&$walletCalls,&$walletDenied) {
     if ($down) { return Http::response('',502); }
     $env=str_contains($request->url(),'bp-test')?'test':'live';
     checkCrypto($request->hasHeader('Authorization',"token $env-key"),'key of the other network used');
+    if (str_contains($request->url(),'/wallet/transactions/')) {
+        $walletCalls++;
+        checkCrypto(str_contains($request->url(),"/stores/$env-store/payment-methods/BTC-CHAIN/"),'wrong wallet scope');
+        if ($walletDenied) { return Http::response('',403); }
+        return Http::response($wallet[basename($request->url())]??[],isset($wallet[basename($request->url())])?200:404);
+    }
     if ($request->method()==='POST') {
         $n++; $id="$env$n"; $data=$request->data(); $to=$address($env==='test'?'tb':'bc',$n);
         $methods=[['paymentMethodId'=>'BTC-CHAIN','currency'=>'BTC','destination'=>$to,'amount'=>'0.001','due'=>'0.001','totalPaid'=>'0','payments'=>[]]];
@@ -46,7 +52,7 @@ $fake=static function(Request $request) use(&$server,&$n,&$down,$address) {
         }
         $server[$id]=['invoice'=>['id'=>$id,'storeId'=>"$env-store",'amount'=>$data['amount'],'paidAmount'=>'0','currency'=>$data['currency'],
             'status'=>'New','additionalStatus'=>'None','metadata'=>$data['metadata'],'expirationTime'=>now()->addMinutes(15)->timestamp,
-            'checkoutLink'=>"https://bp-$env.example/i/$id"],'methods'=>$methods];
+            'checkout'=>$data['checkout'],'checkoutLink'=>"https://bp-$env.example/i/$id"],'methods'=>$methods];
         return Http::response($server[$id]['invoice']);
     }
     return str_ends_with($request->url(),'/payment-methods')?Http::response($server[basename(dirname($request->url()))]['methods']):
@@ -116,7 +122,13 @@ checkCrypto($hook($id,'live',null,'another-store')===204&&$inv->fresh()->status=
 $down=true; checkCrypto($hook($id)===503,'failed check not asked for again'); $down=false;
 for ($i=0;$i<3;$i++) { checkCrypto($hook($id)===204,'webhook refused'); Runtime::sweep(); Runtime::refresh($a['order_id']); }
 checkCrypto($inv->fresh()->status==='paid'&&$inv->transactions()->count()===1&&(float)$inv->transactions()->first()->amount===99.0,'payment not recorded exactly once');
-checkCrypto($status($a)['phase']==='credited','customer not told');
+$done=$status($a);
+checkCrypto($done['phase']==='credited','customer not told');
+checkCrypto($done['receipt']['received']==='0.001'&&!empty($done['receipt']['completed_at'])&&
+    !empty($done['receipt']['first_received_at'])&&$done['receipt']['transactions']===[hash('sha256','exact')],'live receipt incomplete');
+$finished=$done['receipt']['completed_at'];
+$hook($id); Runtime::refresh($a['order_id']);
+checkCrypto($status($a)['receipt']['completed_at']===$finished,'duplicate delivery changed completion time');
 
 // A lost webhook is recovered by the existing scheduled reconciliation.
 $inv=$makeInvoice(); $a=$start($inv); $pays($a['provider_id'],['lost-webhook'=>0.001]);
@@ -173,6 +185,7 @@ $server[$lnId]['methods'][1]['due']='0'; $server[$lnId]['methods'][1]['totalPaid
 $server[$lnId]['invoice']=array_replace($server[$lnId]['invoice'],['status'=>'Settled','paidAmount'=>'99.00']);
 $hook($lnId); $hook($lnId);
 checkCrypto($inv->fresh()->status==='paid'&&$inv->transactions()->count()===1,'enabled Lightning checkout did not settle once');
+checkCrypto($status($a)['receipt']['transactions']===[],'Lightning hash displayed as on-chain transaction');
 // A newly enabled gateway setting may not silently change a pre-existing on-chain-only checkout.
 $inv=$makeInvoice(); $a=$start($inv); $id=$a['provider_id'];
 checkCrypto(json_decode($a['pin_json'],true)['lightning_allowed']===false,'on-chain-only choice was not pinned');
@@ -191,14 +204,52 @@ $link=$plugin()->pay($inv,99); $a=Runtime::find(basename($link));
 checkCrypto($a['environment']==='test'&&$a['invoice_id']===null&&str_starts_with(json_decode($a['pin_json'],true)['address'],'tb1'),'testnet mixed with mainnet');
 $pays($a['provider_id'],['t'=>0.001],'Processing'); checkCrypto($hook($a['provider_id'],'test')===204,'test processing webhook refused');
 $waiting=$status($a);
+checkCrypto($walletCalls===0&&$waiting['confirmation']['progress']===null,'wallet lookup not opt-in');
+$set('test_confirmations',true);
+$tx=hash('sha256','t');
+$wallet[$tx]=['transactionHash'=>$tx,'confirmations'=>'0','status'=>'Unconfirmed'];
+$hook($a['provider_id'],'test');
+checkCrypto($status($a)['confirmation']['progress']===['count'=>0,'required'=>6],'zero confirmations not rendered');
+$wallet[$tx]['confirmations']='2'; $wallet[$tx]['status']='Confirmed';
+$hook($a['provider_id'],'test');
+checkCrypto($status($a)['confirmation']['progress']===['count'=>2,'required'=>6],'real wallet confirmations not used');
+$server[$a['provider_id']]['invoice']['checkout']['speedPolicy']='LowMediumSpeed';
+$hook($a['provider_id'],'test');
+checkCrypto($status($a)['confirmation']['progress']===['count'=>2,'required'=>2]&&$status($a)['phase']==='confirming','invoice policy ignored or count incorrectly credited');
+$wallet[$tx]['transactionHash']=str_repeat('a',64);
+$hook($a['provider_id'],'test');
+checkCrypto($status($a)['confirmation']['progress']===null,'wrong wallet transaction accepted');
+$wallet[$tx]['transactionHash']=$tx;
+$walletDenied=true;
+checkCrypto($hook($a['provider_id'],'test')===204&&$status($a)['confirmation']['progress']===null,'optional wallet denial broke payment verification');
+$walletDenied=false;
+$hook($a['provider_id'],'test');
+$second=hash('sha256','second-count');
+$wallet[$second]=['transactionHash'=>$second,'confirmations'=>'1','status'=>'Confirmed'];
+$progressClient=Runtime::client($bp->fresh(),'test');
+$progressEvidence=['chain_only'=>true,'full'=>true,'chain_transactions'=>[$tx,$second]];
+checkCrypto($progressClient->confirmationProgress($server[$a['provider_id']]['invoice'],$progressEvidence)===['count'=>1,'required'=>2],'multiple receipts must use the minimum count');
+$beforeWallet=$walletCalls;
+checkCrypto($progressClient->confirmationProgress($server[$a['provider_id']]['invoice'],array_replace($progressEvidence,['chain_only'=>false]))===null&&
+    $walletCalls===$beforeWallet,'mixed or Lightning receipt looked up as on-chain');
+checkCrypto($progressClient->confirmationProgress(['checkout'=>['speedPolicy'=>'unknown']],$progressEvidence)===null&&
+    $walletCalls===$beforeWallet,'unknown policy guessed a confirmation target');
 checkCrypto($waiting['phase']==='confirming'&&$waiting['payment']===null&&$waiting['confirmation']['received']==='0.001'&&str_contains($waiting['notice'],'invoice remains unpaid'),'test confirmation feedback incorrect');
 $testPage=$pages->index($a['order_id'])->getContent();
 checkCrypto(str_contains($testPage,'data-confirmation')&&str_contains($testPage,'0.001'),'confirmation feedback not rendered');
 $down=true; Runtime::refresh($a['order_id']);
-checkCrypto($status($a)['confirmation']['unavailable']&&$status($a)['payment']===null,'stale provider check not identified');
+checkCrypto($status($a)['confirmation']['unavailable']&&$status($a)['confirmation']['progress']===null&&$status($a)['payment']===null,'stale provider check not identified');
 $down=false;
+$walletDenied=true; $beforeWallet=$walletCalls;
 $pays($a['provider_id'],['t'=>0.001]); checkCrypto($hook($a['provider_id'],'test')===204,'test webhook refused');
-checkCrypto($status($a)['confirmation']===null,'confirmation progress shown after settlement');
+$done=$status($a);
+checkCrypto($done['confirmation']===null&&$walletCalls===$beforeWallet,'settlement relied on wallet counter');
+$walletDenied=false; $set('test_confirmations',false);
+checkCrypto($done['receipt']['received']==='0.001'&&!empty($done['receipt']['completed_at'])&&
+    $done['receipt']['first_received_at']===$waiting['receipt']['first_received_at']&&
+    $done['receipt']['transactions']===[hash('sha256','t')],'test receipt incomplete');
+checkCrypto($waiting['receipt']['completed_at']===null,'unconfirmed payment shown as completed');
+checkCrypto(str_contains($pages->index($a['order_id'])->getContent(),$done['receipt']['completed_at']),'completion time absent after reload');
 checkCrypto(Runtime::find($a['order_id'])['state']==='test_paid'&&$inv->fresh()->status==='pending'&&$inv->transactions()->count()===0,'test payment touched the invoice');
 $adminPage=(new \Paymenter\Extensions\Gateways\PaywarrBTCPay\Pages())->index()->render();
 checkCrypto(str_contains($adminPage,$a['order_id']),'admin page incomplete');

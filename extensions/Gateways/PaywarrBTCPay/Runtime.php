@@ -181,7 +181,8 @@ final class Runtime
         if (!in_array($row['state'],['pending','review_ready','expired','review'],true)||!$row['provider_id']) { return $row; }
         $old=json_decode($row['observation_json']??'null',true);
         try {
-            $client=self::client(self::record((int)$row['gateway_id']),$row['environment']);
+            $gateway=self::record((int)$row['gateway_id']);
+            $client=self::client($gateway,$row['environment']);
             if ($client->url!==$row['server_url']||$client->storeId!==$row['store_id']) {
                 $result=['state'=>'review','reason'=>'configuration_changed'];
             } else {
@@ -190,9 +191,22 @@ final class Runtime
                 if ($row['state']==='review_ready'&&$result['state']==='pending') {
                     $result=['state'=>'review','reason'=>'settlement_regressed'];
                 }
+                // Optional, bounded wallet reads only while an on-chain receipt is still pending.
+                // No diagnostic failure can block or authorize settlement.
+                if ($result['state']==='pending'&&in_array($result['reason'],['confirming','late_confirming'],true)&&
+                    !empty(self::settings($gateway)[$row['environment'].'_confirmations'])) {
+                    try { $result['confirmation_progress']=$client->confirmationProgress($remote,$result); }
+                    catch (\Throwable) { $result['confirmation_progress']=null; }
+                }
             }
         } catch (\Throwable) {
             $result=['state'=>$row['state'],'unavailable'=>true]+(is_array($old)?$old:['reason'=>'provider_unavailable']);
+        }
+        // Record when Paywarr first observed a valid receipt, independently of the settlement fingerprint.
+        if (!empty($old['first_received_at'])) {
+            $result['first_received_at']=$old['first_received_at'];
+        } elseif (!empty($result['payments'])&&empty($result['unavailable'])) {
+            $result['first_received_at']=now()->timestamp;
         }
         $changes=['state'=>$result['state'],'observation_json'=>json_encode($result,JSON_THROW_ON_ERROR),
             'revision'=>DB::raw('revision+1'),'last_checked_at'=>now(),'updated_at'=>now()];

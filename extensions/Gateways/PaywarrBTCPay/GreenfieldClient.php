@@ -22,7 +22,8 @@ final class GreenfieldClient
     {
         return new self($url,$store,$key,static function($verb,$url,$headers,$body): array {
             try {
-                $req=Http::withHeaders($headers)->asJson()->connectTimeout(5)->timeout(15)->withOptions(['allow_redirects'=>false]);
+                $optional=str_contains($url,'/wallet/transactions/');
+                $req=Http::withHeaders($headers)->asJson()->connectTimeout($optional?3:5)->timeout($optional?3:15)->withOptions(['allow_redirects'=>false]);
                 $res=$verb==='POST'?$req->post($url,$body):$req->get($url);
             } catch (\Throwable) { throw new RuntimeException('BTCPay transport unavailable', 1001); }
             // Only status codes, never response bodies, redirect URLs or exception details.
@@ -130,6 +131,32 @@ final class GreenfieldClient
             throw new RuntimeException('Invalid overpayment quote');
         }
         return $quote;
+    }
+
+    /** Display only: read the actual invoice policy and the least-confirmed accounted transaction.
+     * Never supply settlement evidence or assume that a missing count means zero.
+     */
+    public function confirmationProgress(array $invoice,array $evidence): ?array
+    {
+        $required=match ($invoice['checkout']['speedPolicy']??null) {
+            'MediumSpeed'=>1, 'LowMediumSpeed'=>2, 'LowSpeed'=>6, default=>null,
+        };
+        $ids=$evidence['chain_transactions']??[];
+        if ($required===null||empty($evidence['chain_only'])||empty($evidence['full'])||
+            $ids===[]||count($ids)>4) { return null; }
+        $minimum=null;
+        foreach ($ids as $id) {
+            if (!is_string($id)||!preg_match('/\A[a-f0-9]{64}\z/',$id)) { return null; }
+            try { $tx=$this->request('GET','/payment-methods/BTC-CHAIN/wallet/transactions/'.$id); }
+            catch (\Throwable) { return null; }
+            $raw=$tx['confirmations']??null;
+            if (($tx['transactionHash']??null)!==$id||
+                !(is_string($raw)||is_int($raw))||!preg_match('/\A[0-9]{1,9}\z/',(string)$raw)) { return null; }
+            $count=(int)$raw;
+            if (($tx['status']??null)!==($count===0?'Unconfirmed':'Confirmed')) { return null; }
+            $minimum=$minimum===null?$count:min($minimum,$count);
+        }
+        return ['count'=>$minimum,'required'=>$required];
     }
 
     public function methods(string $id): array { return $this->request('GET','/invoices/'.$this->id($id).'/payment-methods',[],true); }
