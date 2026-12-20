@@ -61,6 +61,17 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 | BTC-5 Administration | Extend existing gateway settings, Pages, CheckoutPages and native admin permissions; consolidate status, review, refund controls, health and audit | Existing pages implemented; refund UI and any verified UX gaps planned. Responsive, accessible, translated, no folded admin sections |
 | BTC-6 Verification | Extend existing tests/crypto and exact-candidate CI; validate real BTCPay Server 2.x on-chain and Lightning, refunds, browser, concurrency, installation/rollback | Open. Real testnet evidence plus owner-operated small mainnet smoke and explicit approval are required before customer mainnet availability |
 
+### Evidence: real server and sandbox (2026-12-20)
+
+| Evidence | Covers | Does not cover |
+| --- | --- | --- |
+| `tests/crypto/btcpay.php`, `tests/crypto/integration/btcpay.php` (simulated server) | Rules, mainnet and Lightning paths, sandbox, forged and repeated webhooks, double activation | BTCPay Server's own behavior |
+| `tests/crypto/btcpay-server/run.sh` (real BTCPay Server 2.5.1, NBXplorer and Bitcoin Core on a private chain) | Order to active service, confirmation count, part, too much, lost and repeated webhooks, expired and late | Lightning, public testnet, mainnet, refunds |
+| Public testnet payment | **Not done** | |
+| Mainnet smoke by the owner | **Not done** | |
+
+Next: one public testnet payment in Sandbox on a test installation, on-chain and over Lightning; then Lightning nodes in the real-server test. Both are needed before mainnet.
+
 ### Refund design boundaries
 
 First inspect the actual approved Paymenter source/version (Docker on develop selects 1.6.1; compatibility approval is tracked separately), its native refund events, status and service/admission observers. Inspect the target BTCPay 2.x instance's documented API and permission contract. References: [Greenfield integration](https://docs.btcpayserver.org/Developers/api/), [Refunds](https://docs.btcpayserver.org/Refund/), [Payouts](https://docs.btcpayserver.org/Payouts/) and [Greenfield API reference](https://docs.btcpayserver.org/API/Greenfield/v1/). Provider API behavior and scopes are not yet runtime-verified.

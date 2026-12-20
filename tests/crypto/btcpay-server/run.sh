@@ -12,6 +12,12 @@ TMP="$(mktemp -d)"
 cleanup() {
   local rc=$?
   if (( rc != 0 )); then
+    # What the shop and BTCPay Server each say about the payment that failed. Test data only.
+    if [ -n "${id:-}" ]; then
+      shop database "$id" || true
+      for part in '' /payment-methods; do api GET "/stores/$STORE/invoices/$(field "$o" .provider)$part" || true; echo; done
+      api GET "/stores/$STORE/webhooks/$HOOK/deliveries?count=8" || true; echo
+    fi
     for c in shop btcpay nbx bitcoin tls; do echo "== $c"; docker logs --tail 60 "$N-$c" 2>&1 || true; done
     docker exec "$N-shop" sh -c 'tail -n 60 /app/storage/logs/*.log' 2>/dev/null || true
   fi
@@ -110,7 +116,7 @@ hook() { api PUT "/stores/$STORE/webhooks/$HOOK" "{\"url\":\"http://shop/btcpay/
 hook false
 o="$(shop order)"; id="$(field "$o" .attempt)"
 pay "$(field "$o" .address)" "$(field "$o" .amount)" >/dev/null; sleep 5; mine 2
-settled() { [ "$(api GET "/invoices/$(field "$o" .provider)" | jq -r .status)" = Settled ]; }
+settled() { [ "$(api GET "/stores/$STORE/invoices/$(field "$o" .provider)" | jq -r .status)" = Settled ]; }
 until_ok 90 'BTCPay Server did not settle' settled
 [ "$(shop database "$id" | jq -r .invoice)" = pending ] || fail 'paid without webhook or check'
 swept() { shop sweep >/dev/null; [ "$(shop database "$id" | jq -r '.service+" "+(.transactions|tostring)')" = 'active 1' ]; }
