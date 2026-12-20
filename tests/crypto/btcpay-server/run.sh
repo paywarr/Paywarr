@@ -47,7 +47,7 @@ mine 110
 start nbx --network-alias nbxplorer -e NBXPLORER_NETWORK=regtest -e NBXPLORER_CHAINS=btc -e NBXPLORER_BTCRPCURL=http://bitcoind:43782/ \
   -e NBXPLORER_BTCNODEENDPOINT=bitcoind:39388 -e NBXPLORER_BTCRPCUSER=it -e NBXPLORER_BTCRPCPASSWORD=it -e NBXPLORER_BIND=0.0.0.0:32838 \
   -e NBXPLORER_NOAUTH=1 -e 'NBXPLORER_POSTGRES=User ID=postgres;Host=postgres;Port=5432;Database=nbxplorer' "$NBX"
-start btcpay --network-alias btcpayserver -e BTCPAY_NETWORK=regtest -e BTCPAY_CHAINS=btc -e BTCPAY_BIND=0.0.0.0:49392 -e BTCPAY_ROOTPATH=/ \
+start btcpay --network-alias btcpayserver -e BTCPAY_NETWORK=regtest -e BTCPAY_CHAINS=btc -e BTCPAY_BIND=0.0.0.0:49392 -e BTCPAY_ROOTPATH=/ -e BTCPAY_SSRFEXCEPTIONS=shop:80 \
   -e BTCPAY_BTCEXPLORERURL=http://nbxplorer:32838/ -e 'BTCPAY_POSTGRES=User ID=postgres;Host=postgres;Port=5432;Database=btcpay' \
   -e 'BTCPAY_EXPLORERPOSTGRES=User ID=postgres;Host=postgres;Port=5432;Database=nbxplorer' "$BTCPAY"
 printf 'https://btcpay.test {\n  tls internal\n  reverse_proxy btcpayserver:49392\n}\n' > "$TMP/Caddyfile"
@@ -77,7 +77,12 @@ HOOK="$(api POST "/stores/$STORE/webhooks" '{"url":"http://shop/btcpay/webhook/t
 
 shop() { docker exec -w /app -e IT_ARGS="$(jq -nc '$ARGS.positional' --args -- "$@")" "$N-shop" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/shop.php\";"' | sed -n 's/^RESULT //p'; }
 field() { jq -r "$2" <<<"$1"; }
+# is: what the customer's page answers, which also makes the shop look. stored: only what is saved, so
+# with the scheduler stopped nothing but BTCPay Server's own webhook can have put it there.
 is() { local got; got="$(shop state "$1" | jq -r "$2")"; [ "$got" = "$3" ]; }
+stored() { local got; got="$(shop database "$1" | jq -r "$2")"; [ "$got" = "$3" ]; }
+provider() { [ "$(api GET "/stores/$STORE/invoices/$(field "$o" .provider)" | jq -r .status)" = "$1" ]; }
+deliveries() { api GET "/stores/$STORE/webhooks/$HOOK/deliveries?count=100"; }
 pay() { btc sendtoaddress "$1" "$2"; }
 times() { awk -v a="$1" -v b="$2" 'BEGIN{printf "%.8f", a*b}'; }
 [ "$(shop setup "$STORE" "$KEY" regtest-webhook-secret | jq -r .connected)" = true ] || fail 'the shop cannot use BTCPay Server'
@@ -88,39 +93,41 @@ echo '1. Order, exact payment, confirmations, active service'
 o="$(shop order)"; id="$(field "$o" .attempt)"
 [ "$(field "$o" '.service+.invoice')" = pendingpending ] || fail "new order is not waiting: $o"
 TX="$(pay "$(field "$o" .address)" "$(field "$o" .amount)")"
-until_ok 90 'payment not seen through the webhook' is "$id" .phase confirming
+until_ok 90 'payment not seen through the webhook' stored "$id" .reason confirming
 until_ok 60 'no confirmation count' is "$id" '.progress|tojson' '{"count":0,"required":2}'
 [ "$(shop state "$id" | jq -r '.service+.invoice')" = pendingpending ] || fail 'active before confirmation'
 mine 1; until_ok 90 'first confirmation not shown' is "$id" '.progress|tojson' '{"count":1,"required":2}'
 [ "$(shop state "$id" | jq -r .service)" = pending ] || fail 'active after one of two confirmations'
-mine 1; until_ok 90 'settled payment did not activate the service' is "$id" '.service+" "+.invoice+" "+(.transactions|tostring)' 'active paid 1'
+mine 1; until_ok 90 'settled payment did not activate the service' stored "$id" '.service+" "+.invoice+" "+(.transactions|tostring)' 'active paid 1'
 [ "$(shop state "$id" | jq -r '.tx[0]')" = "$TX" ] || fail 'another transaction was recorded'
 before="$(shop state "$id" | jq -r .expires)"
-for d in $(api GET "/stores/$STORE/webhooks/$HOOK/deliveries?count=20" | jq -r '.[].id'); do api POST "/stores/$STORE/webhooks/$HOOK/deliveries/$d/redeliver" >/dev/null; done
-sleep 8
+sent="$(deliveries)"; [ "$(jq 'length>0 and all(.status=="HttpSuccess")' <<<"$sent")" = true ] || fail 'a webhook was not accepted'
+for d in $(jq -r '.[].id' <<<"$sent"); do api POST "/stores/$STORE/webhooks/$HOOK/deliveries/$d/redeliver" >/dev/null; done
+repeated() { [ "$(deliveries | jq --argjson n "$(jq length <<<"$sent")" 'length>=2*$n and all(.status=="HttpSuccess")')" = true ]; }
+until_ok 60 'webhooks were not repeated' repeated
 is "$id" '.service+" "+(.transactions|tostring)+" "+.expires' "active 1 $before" || fail 'a repeated webhook changed the result'
 
 echo '2. Part payment, then the rest'
 o="$(shop order)"; id="$(field "$o" .attempt)"
 pay "$(field "$o" .address)" "$(times "$(field "$o" .amount)" 0.4)" >/dev/null
-until_ok 90 'part payment not shown' is "$id" .phase partial
+until_ok 90 'part payment not seen' stored "$id" .reason partial
 s="$(shop state "$id")"; pay "$(field "$s" .address)" "$(field "$s" .amount)" >/dev/null
-until_ok 90 'rest not seen' is "$id" .phase confirming
-mine 2; until_ok 90 'two payments did not activate the service' is "$id" '.service+" "+(.transactions|tostring)' 'active 1'
+until_ok 90 'rest not seen' stored "$id" .reason confirming
+mine 2; until_ok 90 'two payments did not activate the service' stored "$id" '.service+" "+(.transactions|tostring)' 'active 1'
 
 echo '3. Too much'
 o="$(shop order)"; id="$(field "$o" .attempt)"
 pay "$(field "$o" .address)" "$(times "$(field "$o" .amount)" 1.5)" >/dev/null
-until_ok 90 'overpayment not seen' is "$id" .phase confirming
-mine 2; until_ok 90 'overpayment not recorded' is "$id" '.service+" "+.reason+" "+(.paid|tostring)' 'active overpaid 99'
+until_ok 90 'overpayment not seen' stored "$id" .reason confirming
+mine 2; until_ok 90 'overpayment not recorded' stored "$id" '.service+" "+.reason+" "+(.paid|tostring)' 'active overpaid 99'
 
 echo '4. Lost webhook: the scheduled check finds the payment'
 hook() { api PUT "/stores/$STORE/webhooks/$HOOK" "{\"url\":\"http://shop/btcpay/webhook/test\",\"enabled\":$1,\"automaticRedelivery\":true,\"secret\":\"regtest-webhook-secret\",\"authorizedEvents\":{\"everything\":true}}" >/dev/null; }
 hook false
 o="$(shop order)"; id="$(field "$o" .attempt)"
-pay "$(field "$o" .address)" "$(field "$o" .amount)" >/dev/null; sleep 5; mine 2
-settled() { [ "$(api GET "/stores/$STORE/invoices/$(field "$o" .provider)" | jq -r .status)" = Settled ]; }
-until_ok 90 'BTCPay Server did not settle' settled
+pay "$(field "$o" .address)" "$(field "$o" .amount)" >/dev/null
+until_ok 90 'BTCPay Server did not see the payment' provider Processing
+mine 2; until_ok 90 'BTCPay Server did not settle' provider Settled
 [ "$(shop database "$id" | jq -r .invoice)" = pending ] || fail 'paid without webhook or check'
 swept() { shop sweep >/dev/null; [ "$(shop database "$id" | jq -r '.service+" "+(.transactions|tostring)')" = 'active 1' ]; }
 until_ok 150 'the scheduled check did not record the payment' swept
@@ -129,9 +136,10 @@ hook true
 echo '5. Expired, then paid too late'
 s="$(api GET "/stores/$STORE" | jq -c '.invoiceExpiration=60')"; api PUT "/stores/$STORE" "$s" >/dev/null
 o="$(shop order)"; id="$(field "$o" .attempt)"
-until_ok 150 'did not expire' is "$id" .phase expired
-pay "$(field "$o" .address)" "$(field "$o" .amount)" >/dev/null; sleep 5; mine 2
-until_ok 120 'late payment not found' is "$id" .reason paid_late
+until_ok 150 'did not expire' stored "$id" .state expired
+pay "$(field "$o" .address)" "$(field "$o" .amount)" >/dev/null
+until_ok 90 'late payment not seen' stored "$id" .reason late_confirming
+mine 2; until_ok 90 'late payment not found' stored "$id" .reason paid_late
 is "$id" '.service+" "+(.transactions|tostring)' 'pending 0' || fail 'late payment recorded by itself'
 [ "$(shop again "$id" | jq -r .refused)" = true ] || fail 'a second checkout was opened on top of a late payment'
 shop approve "$id" >/dev/null; is "$id" '.service+" "+(.transactions|tostring)' 'active 1' || fail 'approved late payment did not activate the service'
