@@ -163,10 +163,15 @@ final class Runtime
 
     public static function history(?int $actorId=null): array
     {
+        return self::historyQuery($actorId)->limit(100)->get()->map(static fn($r)=>(array)$r)->all();
+    }
+
+    public static function historyQuery(?int $actorId=null)
+    {
         return DB::table(self::TABLE)->where(function ($q) use ($actorId) {
             $q->where('environment','live');
             if ($actorId!==null) { $q->orWhere(fn($test)=>$test->where('environment','test')->where('actor_id',$actorId)); }
-        })->orderByDesc('id')->limit(100)->get()->map(static fn($r)=>(array)$r)->all();
+        })->orderByDesc('id');
     }
 
     /** Read the invoice from BTCPay itself. Neither the browser nor a webhook is evidence of payment. */
