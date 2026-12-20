@@ -58,6 +58,21 @@
             one('[data-check-row]').hidden = !confirmation?.checked_at;
             formatTime('[data-checked-at]', confirmation?.checked_at);
             one('[data-check-unavailable]').hidden = !confirmation?.unavailable;
+            const progress = confirmation?.progress;
+            const known = Number.isInteger(progress?.count) && progress.count >= 0 &&
+                Number.isInteger(progress?.required) && progress.required > 0;
+            one('[data-count-row]').hidden = !known;
+            one('[data-count-hint]').hidden = !known;
+            one('[data-block-count]').textContent = known ? progress.count : '';
+            one('[data-block-required]').textContent = known ? progress.required : '';
+            const bar = one('[data-block-progress]');
+            if (known) {
+                bar.max = progress.required;
+                bar.value = Math.min(progress.count, progress.required);
+            } else {
+                bar.removeAttribute('value');
+                bar.removeAttribute('max');
+            }
         };
         const show = (now) => {
             root.dataset.phase = now.phase;
