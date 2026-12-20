@@ -20,18 +20,19 @@ You need BTCPay Server 2.x with its own HTTPS address, which the Paywarr contain
    - Testnet: `https://your-shop.example/btcpay/webhook/test`
 5. Open **Bitcoin payments** in the menu and press **Test connection**.
 6. Set **Network** to testnet. Open one of your own unpaid invoices, choose the gateway and pay with testnet coins. Only staff who manage gateways are offered testnet, and a test payment never pays an invoice.
-7. Keep customer mainnet disabled until all real testnet, security and exact-candidate gates in the roadmap have passed. Only then may the owner explicitly authorize and perform the isolated small mainnet smoke; do not advertise the gateway before approval.
+7. Keep customer mainnet disabled until all real testnet, security and exact-candidate gates in the roadmap have passed. Only then may the owner explicitly authorize and perform the isolated small mainnet smoke; do not advertise the gateway before approval. Mainnet also requires the explicit deployment environment variable `PAYWARR_BTCPAY_LIVE_ENABLED=1`; leave it unset or `0` until approval. Existing receipts can still be reconciled while disabled.
 
 Without a webhook secret payments are still found, up to a minute later, by Paymenter's scheduler.
 
-**Lightning** needs a Lightning node connected to the same store. Turn on **Also offer Lightning** afterwards. The customer sees both and pays one of them.
+**Lightning** needs a synchronized Lightning node connected to the same store and sufficient incoming channel liquidity. Confirm Bitcoin Core and NBXplorer have synchronized as well. Turn on **Also offer Lightning** afterwards. The customer chooses one payment method; after a receipt the alternate Lightning instructions are withheld. Verify actual provider invoices on testnet before enabling mainnet.
 
 ## Docker and Unraid
 
-The official image contains the gateway and runs its database change when it starts. There are no new variables, ports or volumes: everything is set in the admin area.
+The official image contains the gateway and runs its database change when it starts. No new Paywarr ports or volumes are required. Store settings are managed in admin; mainnet requires the separate deployment opt-in.
 
 - BTCPay Server is a separate installation. Follow [its own Docker guide](https://docs.btcpayserver.org/Docker/); it needs a Bitcoin node and its own disk space and backup. Do not put it in the Paywarr container.
-- On Unraid, run BTCPay Server in a virtual machine or on another machine: its installer manages its own Docker containers. Put it behind your existing reverse proxy with a valid certificate. A self-signed certificate or a plain `http://` address is refused.
+- On Unraid, use a VM with the official installer, or a separately managed Docker Compose project with its own Bitcoin Core, NBXplorer, PostgreSQL and optional Lightning services. Persist their data on suitable storage and ensure restart/network configuration survives updates. Keep database and RPC ports private. For a host-network Cloudflare Tunnel, a BTCPay HTTP origin bound to host loopback can be used rather than joining the tunnel to a Docker bridge. The Paywarr-facing URL must use valid HTTPS; self-signed certificates and plain HTTP are refused.
+- Test from the Paywarr container, not just your browser. HTTP 302 to an access login means the API is still protected by interactive authentication; anonymous 401 only verifies routing, not that the configured key works. Use a private HTTPS route or an appropriately restricted noninteractive access policy; do not bypass the entire admin host or disable TLS. Paywarr does not currently send Cloudflare Service Auth credentials. See [Cloudflare policies](https://developers.cloudflare.com/cloudflare-one/access-controls/policies/).
 - The Paywarr container must reach BTCPay Server's address, and BTCPay Server must reach `/btcpay/webhook/…` on your shop. If a proxy such as Cloudflare Access or Authelia protects the shop, let that path through: the gateway checks BTCPay's signature itself.
 - Back up the database and `APP_KEY` as usual. Without the key, the saved API keys and secrets cannot be read.
 - Back up the database before you update. Going back to an earlier version with Bitcoin payments in the database needs that backup.

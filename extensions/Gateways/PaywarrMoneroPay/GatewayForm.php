@@ -192,19 +192,19 @@ final class GatewayForm
         $status=['api'=>false,'wallet'=>false,'daemon'=>false,'height'=>null,'network'=>$network,
             'wallet_height'=>null,'daemon_height'=>null,'address'=>null,'matches'=>false,'errors'=>[]];
         try { $status['api']=MoneroPayClient::configured($network)->healthy(); } catch (\Throwable) {}
-        if (!$status['api']) { $status['errors'][]='API: check saved URL, HTTP allowlist, credentials and Docker network.'; }
+        if (!$status['api']) { $status['errors'][]=__('API: check saved URL, HTTP allowlist, credentials and Docker network.'); }
         try {
             $w=WalletRpc::inspectWallet($network);
             $status['wallet']=true; $status['wallet_height']=$w['height']; $status['address']=$w['address']; $status['matches']=$w['matches'];
-        } catch (\Throwable) { $status['errors'][]='Wallet: check URL, Docker network, port, authentication and address network.'; }
+        } catch (\Throwable) { $status['errors'][]=__('Wallet: check URL, Docker network, port, authentication and address network.'); }
         try {
             $d=WalletRpc::inspectDaemon($network);
             $status['daemon']=true; $status['daemon_height']=$d['height'];
-        } catch (\Throwable) { $status['errors'][]='Daemon: check URL, TLS, authentication, network and synchronization.'; }
-        if ($status['wallet']&&!$status['matches']) { $status['errors'][]='Confirm the discovered primary address and save it as the pinned receiving wallet.'; }
+        } catch (\Throwable) { $status['errors'][]=__('Daemon: check URL, TLS, authentication, network and synchronization.'); }
+        if ($status['wallet']&&!$status['matches']) { $status['errors'][]=__('Confirm the discovered primary address and save it as the pinned receiving wallet.'); }
         if ($status['wallet']&&$status['daemon']&&$status['wallet_height']===$status['daemon_height']) {
             $status['height']=$status['daemon_height']-1;
-        } elseif ($status['wallet']&&$status['daemon']) { $status['errors'][]='Wallet and daemon heights differ; wait for synchronization.'; }
+        } elseif ($status['wallet']&&$status['daemon']) { $status['errors'][]=__('Wallet and daemon heights differ; wait for synchronization.'); }
         return $status;
     }
 

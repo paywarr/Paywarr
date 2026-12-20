@@ -79,4 +79,19 @@ cryptoCheck(InvoicePolicy::assess(array_replace($attempt,['pin_json'=>$noLightni
 $yesLightning=json_encode(['address'=>$method['destination'],'amount'=>'0.001','lightning_allowed'=>true]);
 cryptoCheck(InvoicePolicy::automatic(InvoicePolicy::assess(array_replace($attempt,['pin_json'=>$yesLightning]),$remote,[array_replace($method,['due'=>'0.00000001','payments'=>[]]),$ln])),'explicit Lightning checkout still accepted');
 
+// A Lightning alternative is only displayed for an unpaid, matching provider quote.
+$unpaidRemote=array_replace($remote,['status'=>'New','paidAmount'=>'0']);
+$unpaidChain=array_replace($method,['due'=>'0.001','payments'=>[]]);
+$unpaidLn=array_replace($ln,['due'=>$ln['amount'],'payments'=>[]]);
+$shown=InvoicePolicy::assess($attempt,$unpaidRemote,[$unpaidChain,$unpaidLn]);
+cryptoCheck($shown['lightning']===$unpaidLn['destination'],'matching unpaid Lightning quote hidden');
+$mismatch=InvoicePolicy::assess($attempt,$unpaidRemote,[$unpaidChain,array_replace($unpaidLn,['due'=>'0.0005'])]);
+cryptoCheck(($mismatch['lightning']??null)===null,'mismatched Lightning quote displayed');
+$partLn=InvoicePolicy::assess($attempt,array_replace($unpaidRemote,['additionalStatus'=>'PaidPartial']),
+    [array_replace($unpaidChain,['due'=>'0.0006','payments'=>[$pay('a','0.0004')]]),$unpaidLn]);
+cryptoCheck(($partLn['lightning']??null)===null,'Lightning displayed after an on-chain receipt');
+foreach ([302=>'redirect',401=>'unauthorized',403=>'forbidden',404=>'not_found',429=>'rate_limited',503=>'provider_unavailable',1001=>'transport',1002=>'invalid_response'] as $code=>$category) {
+    cryptoCheck(GreenfieldClient::diagnostic(new RuntimeException('private payload',$code))===$category,'wrong safe diagnostic category');
+}
+
 echo "BTCPay policy cases passed\n";

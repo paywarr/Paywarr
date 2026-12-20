@@ -82,13 +82,31 @@ final class Pages
                 $networks[$environment]=['server'=>$server,'webhook'=>Runtime::secret($environment)!==''];
             }
         } catch (\Throwable) {}
+        $filters=request()->validate([
+            'network'=>'nullable|in:live,test',
+            'state'=>'nullable|in:pending,review,review_ready,credited,test_paid,expired,failed',
+            'reference'=>'nullable|string|max:100',
+        ]);
+        $history=Runtime::historyQuery((int)Auth::id());
+        if (!empty($filters['network'])) { $history->where('environment',$filters['network']); }
+        if (!empty($filters['state'])) { $history->where('state',$filters['state']); }
+        if (!empty($filters['reference'])) {
+            $reference=trim($filters['reference']);
+            if ($reference!=='') {
+                $history->where(function($q)use($reference) {
+                    $q->where('order_id',$reference)->orWhere('provider_id',$reference);
+                    if (ctype_digit($reference)&&strlen($reference)<=18) { $q->orWhere('invoice_id',(int)$reference); }
+                });
+            }
+        }
+        $pagination=$history->paginate(50)->appends($filters);
         $rows=array_map(static function(array $row) {
             $seen=json_decode($row['observation_json']??'null',true)??[];
             [$label,$help]=self::explain($row,$seen);
             return $row+['seen'=>$seen,'label'=>$label,'help'=>$help,'attention'=>$row['state']==='review'||($seen['reason']??'')==='paid_late'&&$row['state']==='review_ready'];
-        },Runtime::history((int)Auth::id()));
+        },array_map(static fn($row)=>(array)$row,$pagination->items()));
         return view('layouts.app',['slot'=>new HtmlString(view('paywarr-btcpay::admin',[
-            'rows'=>$rows,'mode'=>$mode,'networks'=>$networks,'gateway'=>$gateway,'nativeRefunds'=>self::nativeRefunds($rows),
+            'rows'=>$rows,'pagination'=>$pagination,'filters'=>$filters,'mode'=>$mode,'networks'=>$networks,'gateway'=>$gateway,'nativeRefunds'=>self::nativeRefunds($rows),
             'canConfigure'=>CryptoPages::canConfigure(Auth::user()),'canApprove'=>CryptoPages::canApprove(Auth::user()),
         ])->render()),'title'=>__('Bitcoin payments')]);
     }
@@ -96,8 +114,22 @@ final class Pages
     {
         abort_unless(CryptoPages::canConfigure(Auth::user()),404);
         $data=$request->validate(['environment'=>'required|in:live,test']);
-        try { $ok=Runtime::client(Runtime::record(),$data['environment'])->check(); } catch (\Throwable) { $ok=false; }
-        return $this->result($ok?'The store answers. Now make a test payment.':'No answer. Check the address, store ID and API key.');
+        try {
+            $ok=Runtime::client(Runtime::record(),$data['environment'])->check();
+            return $this->result($ok?'Store and invoice list are accessible. Wallet, synchronization and payment readiness still need verification.':'Store response did not match the saved store ID or invoice list.');
+        } catch (\Throwable $error) {
+            return $this->result(match (GreenfieldClient::diagnostic($error)) {
+                'redirect'=>'The API returned a redirect. Check the HTTPS address and any access proxy or login requirement.',
+                'unauthorized'=>'BTCPay rejected authentication. Check the saved API key and access proxy.',
+                'forbidden'=>'Access denied. Check store-scoped API permissions and access proxy rules.',
+                'not_found'=>'The API or store was not found. Check the server address and store ID.',
+                'rate_limited'=>'BTCPay is rate limited. Try the connection test later.',
+                'provider_unavailable'=>'BTCPay or its proxy is unavailable. Check the server and node status.',
+                'transport'=>'Could not connect. Check DNS, TLS, Docker networking and server availability.',
+                'invalid_response'=>'The API returned an unexpected response. Check proxy and BTCPay version.',
+                default=>'Check the saved server address, store ID and encrypted API key.',
+            });
+        }
     }
     public function refresh(Request $request)
     {
@@ -105,7 +137,10 @@ final class Pages
         $data=$request->validate(['order'=>'required|string|max:100']);
         $row=Runtime::find($data['order']);
         abort_if(!$row||($row['environment']==='test'&&(int)$row['actor_id']!==(int)Auth::id()),404);
-        try { Runtime::refresh($data['order']); return $this->result('Payment status refreshed.'); }
+        try {
+            $fresh=Runtime::refresh($data['order']);
+            return $this->result(Runtime::unavailable($fresh)?'Payment status unavailable.':'Payment status refreshed.');
+        }
         catch (\Throwable) { return $this->result('Payment status unavailable.'); }
     }
     public function approve(Request $request)
