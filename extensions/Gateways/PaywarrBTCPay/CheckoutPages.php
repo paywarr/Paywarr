@@ -27,8 +27,8 @@ final class CheckoutPages
     {
         $row=Runtime::find($order);
         abort_if($row===null,404);
-        $invoice=$row['environment']==='live'?Invoice::query()->whereKey($row['invoice_id'])->first():null;
-        $owner=$row['environment']==='live'?$invoice?->user_id:$row['actor_id'];
+        $invoice=Runtime::bound($row)?Invoice::query()->whereKey($row['invoice_id'])->first():null;
+        $owner=Runtime::bound($row)?$invoice?->user_id:$row['actor_id'];
         abort_if($owner===null||(int)$owner!==(int)Auth::id(),404);
         return [$row,$invoice];
     }
@@ -53,6 +53,7 @@ final class CheckoutPages
                 $gateway=Runtime::record((int)$row['gateway_id']);
                 $client=Runtime::client($gateway,$row['environment']);
                 $payable=empty($seen['unavailable'])&&$gateway->enabled&&Runtime::mode(Runtime::settings($gateway))===$row['environment']&&
+                    Runtime::settles(Runtime::settings($gateway),$row['environment'])===Runtime::bound($row)&&
                     $client->url===$row['server_url']&&$client->storeId===$row['store_id']&&
                     InvoicePolicy::address((string)($seen['address']??''),$row['environment'])&&($seen['due']??'0')!=='0'&&
                     ($invoice===null||($invoice->status===Invoice::STATUS_PENDING&&
@@ -67,7 +68,7 @@ final class CheckoutPages
             $payment=['amount'=>$seen['due'],'address'=>$seen['address'],'uri'=>$uri,'qr'=>self::qr($uri),
                 'lightning'=>$bolt,'lightning_uri'=>$bolt?'lightning:'.$bolt:null,'lightning_qr'=>$bolt?self::qr('LIGHTNING:'.strtoupper($bolt)):null];
         }
-        $test=$row['environment']==='test';
+        $test=!Runtime::bound($row);
         [$label,$notice]=match ($phase) {
             'awaiting'=>[__('Waiting for your payment'),__('Send the amount in one payment before the time runs out. This page updates by itself.')],
             'partial'=>[__('Part of the amount has arrived'),__('We received :paid BTC. Send the rest, shown here, before the time runs out.',['paid'=>$seen['paid']??'0'])],

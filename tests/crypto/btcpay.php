@@ -94,4 +94,21 @@ foreach ([302=>'redirect',401=>'unauthorized',403=>'forbidden',404=>'not_found',
     cryptoCheck(GreenfieldClient::diagnostic(new RuntimeException('private payload',$code))===$category,'wrong safe diagnostic category');
 }
 
+// A private test chain counts as test and never as mainnet.
+foreach (['bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080'=>'test'] as $a=>$e) {
+ cryptoCheck(InvoicePolicy::address($a,'test')&&!InvoicePolicy::address($a,'live'),'regtest address on the wrong network');
+}
+cryptoCheck(!InvoicePolicy::address($method['destination'],'test')&&InvoicePolicy::bolt11($bolt('lnbcrt'),'test'),'mainnet address accepted as a test');
+// Settlement with an invoice behind it is recorded; a plain test is not.
+$t=['paymentMethodId'=>'BTC-CHAIN','currency'=>'BTC','destination'=>'bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080','amount'=>'0.001','due'=>'0','payments'=>[$pay('a','0.001','Settled','bcrt1qw508d6qejxtdg4y5r3zarvary0c5xw7kygt080')]];
+cryptoCheck(InvoicePolicy::assess(array_replace($attempt,['environment'=>'test']),$remote,[$t])['state']==='test_paid','plain test must not be recordable');
+cryptoCheck(InvoicePolicy::assess(array_replace($attempt,['environment'=>'test','invoice_id'=>7]),$remote,[$t])['state']==='review_ready','sandbox payment must be recordable');
+// The shop chooses how many confirmations, and BTCPay has to agree.
+foreach ([1=>'MediumSpeed',2=>'LowMediumSpeed',6=>'LowSpeed'] as $n=>$policy) {
+ $said=null; $answer=$policy;
+ $c=new GreenfieldClient('https://btc.example','store1','secret',static function($verb,$url,$headers,$body)use($remote,&$said,&$answer){
+  $said=$body['checkout']['speedPolicy']; return array_replace($remote,['status'=>'New','checkoutLink'=>'https://btc.example/i/abc','checkout'=>['speedPolicy'=>$answer]]); });
+ $c->create($attempt,null,false,$n); cryptoCheck($said===$policy,'confirmations not sent');
+ $answer='HighSpeed'; cryptoReject(fn()=>$c->create($attempt,null,false,$n),'weaker confirmation policy accepted');
+}
 echo "BTCPay policy cases passed\n";

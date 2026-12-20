@@ -3,7 +3,7 @@
     <header class="pw-monero__heading">
         <div class="pw-monero__brand" aria-hidden="true"><x-ri-bit-coin-fill /></div>
         <h1>{{ __('Bitcoin payments') }}</h1>
-        <span class="pw-monero__network">{{ ['live'=>__('Mainnet: real Bitcoin'),'test'=>__('Testnet: staff only'),'disabled'=>__('Off')][$mode] }}</span>
+        <span class="pw-monero__network">{{ ['live'=>__('Mainnet: real Bitcoin'),'test'=>$sandbox?__('Sandbox: test coins pay invoices'):__('Testnet: staff only'),'disabled'=>__('Off')][$mode] }}</span>
     </header>
     @if(session('btcpay_message')) <p role="status" class="pw-monero__sandbox">{{ session('btcpay_message') }}</p> @endif
     @if($errors->any()) <p role="alert" class="pw-monero__sandbox">{{ __('Check the submitted values.') }}</p> @endif
@@ -75,7 +75,7 @@
                             @if($row['provider_id']&&in_array($row['state'],['pending','review_ready','expired','review'],true))
                                 <form method="post" action="{{ route('extensions.paywarr-btcpay.refresh') }}">@csrf<input type="hidden" name="order" value="{{ $row['order_id'] }}"><button class="pw-monero__button">{{ __('Check now') }}</button></form>
                             @endif
-                            @if($canApprove&&$row['environment']==='live'&&$row['state']==='review_ready'&&!empty($row['seen']['fingerprint']))
+                            @if($canApprove&&$row['invoice_id']&&$row['state']==='review_ready'&&!empty($row['seen']['fingerprint']))
                                 <form method="post" action="{{ route('extensions.paywarr-btcpay.approve') }}" class="grid gap-2">@csrf
                                     <input type="hidden" name="order" value="{{ $row['order_id'] }}"><input type="hidden" name="fingerprint" value="{{ $row['seen']['fingerprint'] }}">
                                     <label class="flex gap-2"><input type="checkbox" style="width:auto" name="confirm_chain" value="1" required>{{ __('I have seen the payment in the wallet') }}</label>

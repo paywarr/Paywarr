@@ -37,7 +37,8 @@ final class InvoicePolicy
     /** Restrict initial checkout to native SegWit v0 Bitcoin addresses. */
     public static function address(string $address, string $environment): bool
     {
-        $hrp = match ($environment) { 'live'=>'bc', 'test'=>'tb', default=>null };
+        // A private test chain (regtest) is as worthless as testnet; mainnet accepts nothing else.
+        $hrp = match ($environment) { 'live'=>'bc', 'test'=>str_starts_with($address,'bcrt1')?'bcrt':'tb', default=>null };
         if ($hrp === null || strlen($address) > 90 || !str_starts_with($address, $hrp.'1') ||
             $address !== strtolower($address)) { return false; }
         $alphabet = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
@@ -65,7 +66,7 @@ final class InvoicePolicy
     /** BOLT11 for the configured network. The server's own node issued it, so only the prefix is checked here. */
     public static function bolt11(mixed $invoice,string $environment): bool
     {
-        $prefix=match ($environment) { 'live'=>'lnbc(?!rt)', 'test'=>'lntbs?', default=>null };
+        $prefix=match ($environment) { 'live'=>'lnbc(?!rt)', 'test'=>'ln(?:tbs?|bcrt)', default=>null };
         return $prefix!==null&&is_string($invoice)&&preg_match('/\A'.$prefix.'[0-9]+[munp]?1[a-z0-9]{50,2000}\z/',$invoice)===1;
     }
 
@@ -212,7 +213,7 @@ final class InvoicePolicy
             if (!$seen['full']||!$seen['settled']) { return $is('review','payment_mismatch'); }
             $reason=$extra==='PaidLate'?'paid_late':($seen['excess']!=='0'?'overpaid':'provider_settled');
         }
-        $result=$is($attempt['environment']==='test'?'test_paid':'review_ready',$reason);
+        $result=$is($attempt['environment']==='test'&&empty($attempt['invoice_id'])?'test_paid':'review_ready',$reason);
         // Display-only transaction references must not invalidate previously pinned approval evidence.
         $fingerprint=$result; unset($fingerprint['chain_transactions'],$fingerprint['chain_only']);
         $result['fingerprint']=hash('sha256',json_encode($fingerprint,JSON_THROW_ON_ERROR));

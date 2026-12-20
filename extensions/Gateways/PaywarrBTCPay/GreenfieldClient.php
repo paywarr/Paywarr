@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Http;
 
 final class GreenfieldClient
 {
+    /** Block confirmations and BTCPay's name for them. Accepting none is deliberately left out. */
+    public const SPEED=[1=>'MediumSpeed',2=>'LowMediumSpeed',6=>'LowSpeed'];
     public readonly string $url;
     public function __construct(string $url,public readonly string $storeId,#[\SensitiveParameter] private readonly string $key,private readonly Closure $transport)
     {
@@ -71,11 +73,11 @@ final class GreenfieldClient
         }
         return $url;
     }
-    public function create(array $attempt,?string $return=null,bool $lightning=false): array
+    public function create(array $attempt,?string $return=null,bool $lightning=false,int $confirmations=6): array
     {
         if ($attempt['store_id']!==$this->storeId) { throw new RuntimeException('Store mismatch'); }
         $checkout=['paymentMethods'=>$lightning?['BTC-CHAIN','BTC-LN']:['BTC-CHAIN'],'defaultPaymentMethod'=>'BTC-CHAIN',
-            'lazyPaymentMethods'=>false,'paymentTolerance'=>0,'speedPolicy'=>'LowSpeed'];
+            'lazyPaymentMethods'=>false,'paymentTolerance'=>0,'speedPolicy'=>self::SPEED[$confirmations]];
         if ($return!==null) { $checkout['redirectURL']=$return; }
         $remote=$this->request('POST','/invoices',['amount'=>$attempt['price'],'currency'=>$attempt['currency'],
             'metadata'=>['orderId'=>$attempt['order_id']],'checkout'=>$checkout]);
@@ -83,6 +85,7 @@ final class GreenfieldClient
         if (($remote['status']??null)!=='New'||!InvoicePolicy::matches(array_replace($attempt,['provider_id'=>$id]),$remote)) {
             throw new RuntimeException('Unexpected Greenfield invoice');
         }
+        if (($remote['checkout']['speedPolicy']??$checkout['speedPolicy'])!==$checkout['speedPolicy']) { throw new RuntimeException('Confirmation policy not applied'); }
         if ($this->checkout($remote['checkoutLink']??'')!==$this->url.'/i/'.$id) { throw new RuntimeException('Checkout ID mismatch'); }
         return $remote;
     }
@@ -138,9 +141,7 @@ final class GreenfieldClient
      */
     public function confirmationProgress(array $invoice,array $evidence): ?array
     {
-        $required=match ($invoice['checkout']['speedPolicy']??null) {
-            'MediumSpeed'=>1, 'LowMediumSpeed'=>2, 'LowSpeed'=>6, default=>null,
-        };
+        $required=array_search($invoice['checkout']['speedPolicy']??null,self::SPEED,true)?:null;
         $ids=$evidence['chain_transactions']??[];
         if ($required===null||empty($evidence['chain_only'])||empty($evidence['full'])||
             $ids===[]||count($ids)>4) { return null; }

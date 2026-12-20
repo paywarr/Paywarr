@@ -1,0 +1,28 @@
+name: BTCPay Server
+# The Bitcoin gateway against a real BTCPay Server and Bitcoin Core on a private chain.
+
+on:
+  pull_request:
+    branches: [develop]
+    paths:
+      - '.github/workflows/btcpay-server.yml'
+      - 'extensions/Gateways/PaywarrBTCPay/**'
+      - 'extensions/Gateways/PaywarrCrypto/**'
+      - 'tests/crypto/btcpay-server/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: btcpay-server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regtest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: From order to active service with real Bitcoin transactions
+        run: bash tests/crypto/btcpay-server/run.sh
