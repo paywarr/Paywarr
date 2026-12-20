@@ -39,4 +39,22 @@ $lnClaim=array_replace($claim,['amount'=>'0.00100000001']);
 $lnPayout=array_replace($payout,['originalAmount'=>'0.00100000001','payoutAmount'=>'0.00100000001','payoutMethodId'=>'BTC-LN']);
 cryptoCheck(RefundPolicy::assessClaim('claim1','0.00100000001','BTC-LN',$lnClaim,[$lnPayout])==='completed_evidence','Lightning millisatoshi amount exact');
 
+
+// The documented Greenfield quote endpoint is read-only, scoped to the stored invoice and chosen method.
+$refundAttempt=['order_id'=>'pwbtc-refund','provider_id'=>'invoice1','store_id'=>'store1','price'=>'99.00','currency'=>'DKK','environment'=>'live'];
+$refundInvoice=['id'=>'invoice1','storeId'=>'store1','amount'=>'99.00','currency'=>'DKK','metadata'=>['orderId'=>'pwbtc-refund'],'status'=>'Settled','additionalStatus'=>'None'];
+$refundQuote=['paymentAmountThen'=>'0.001','paymentAmountNow'=>'0.0009','invoiceAmount'=>'99.00','paymentCurrency'=>'BTC','invoiceCurrency'=>'DKK','overpaidPaymentAmount'=>'0'];
+$refundCalls=[];
+$refundClient=new \Paymenter\Extensions\Gateways\PaywarrBTCPay\GreenfieldClient('https://btc.example','store1','refund-read-key',static function($verb,$url,$headers,$body)use(&$refundCalls,$refundInvoice,$refundQuote){
+    $refundCalls[]=[$verb,$url];
+    cryptoCheck($verb==='GET'&&$headers['Authorization']==='token refund-read-key','refund quote must use read-only request');
+    return str_contains($url,'/refund/')?$refundQuote:$refundInvoice;
+});
+cryptoCheck($refundClient->refundQuote($refundAttempt,'BTC-CHAIN')===$refundQuote,'bound refund quote returns provider amounts');
+cryptoCheck($refundCalls===[['GET','https://btc.example/api/v1/invoices/invoice1'],['GET','https://btc.example/api/v1/invoices/invoice1/refund/BTC-CHAIN']],'refund lookup uses bound provider invoice');
+cryptoReject(fn()=>$refundClient->refundQuote($refundAttempt,'../../invalid'),'reject arbitrary payout path');
+cryptoReject(fn()=>$refundClient->refundQuote(array_replace($refundAttempt,['store_id'=>'other']),'BTC-CHAIN'),'reject mismatched store before refund lookup');
+$wrongQuote=new \Paymenter\Extensions\Gateways\PaywarrBTCPay\GreenfieldClient('https://btc.example','store1','refund-read-key',static fn($verb,$url)=>str_contains($url,'/refund/')?array_replace($refundQuote,['invoiceAmount'=>'100']):$refundInvoice);
+cryptoReject(fn()=>$wrongQuote->refundQuote($refundAttempt,'BTC-CHAIN'),'reject changed fiat amount in provider refund quote');
+
 echo "BTCPay refund policy cases passed\n";
