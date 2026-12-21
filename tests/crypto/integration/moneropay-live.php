@@ -107,6 +107,12 @@ checkCrypto($walletPages->history('mainnet',['reference'=>$liveOrder,'state'=>'p
 checkCrypto(!isset($history->items()[0]->endpoint)&&!isset($history->items()[0]->wallet_identity),'Monero history exposed connection details');
 $links=\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([$liveInvoice->id]);
 checkCrypto(isset($links[$liveInvoice->id]),'native invoice link unavailable to staff');
+checkCrypto(\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([0])===[],'missing invoice got an admin link');
+$reviewRole=\App\Models\Role::create(['name'=>'Crypto history without invoice view','permissions'=>['admin.invoices.viewAny','admin.invoice_transactions.viewAny','admin.gateways.update']]);
+$reviewStaff=\App\Models\User::create(['first_name'=>'Review','last_name'=>'Staff','email'=>'monero-review-staff@example.com','password'=>bcrypt('fixture-password'),'role_id'=>$reviewRole->id]);
+Auth::login($reviewStaff);
+checkCrypto($walletPages->history('mainnet',['reference'=>$liveOrder])->total()===1,'review staff cannot read permitted history');
+checkCrypto(\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([$liveInvoice->id])===[],'review staff without view permission got an admin link');
 Auth::login($user);
 checkCrypto(\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([$liveInvoice->id])===[],'customer got native admin invoice link');
 putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');

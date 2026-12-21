@@ -36,9 +36,10 @@ final class CryptoPages
         if (!self::canView($user)||!$user->hasPermission('admin.invoices.view')) { return []; }
         $links=[];
         foreach (Invoice::query()->whereIn('id',array_filter($ids))->get() as $invoice) {
-            if (\App\Admin\Resources\InvoiceResource::canView($invoice)) {
-                $links[$invoice->id]=\App\Admin\Resources\InvoiceResource::getUrl('view',['record'=>$invoice],panel:'admin');
-            }
+            // This runs outside Filament's admin panel. Paymenter's InvoicePolicy
+            // checks ownership here, not the admin permission already checked above.
+            // The destination admin route independently enforces its own policy.
+            $links[$invoice->id]=\App\Admin\Resources\InvoiceResource::getUrl('view',['record'=>$invoice],panel:'admin');
         }
         return $links;
     }
