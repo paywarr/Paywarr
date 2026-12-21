@@ -6,7 +6,7 @@ It is off until you add it and choose a network. Testnet and mainnet each have t
 
 ## Development and release status
 
-The behavior below describes the develop implementation from PR #183, not a stable-release claim. The existing on-chain, optional Lightning, signed webhook and automatic invoice-credit paths have simulated-provider coverage. Real BTCPay Server 2.x testnet verification and the owner-operated mainnet smoke are still required. Refund initiation, payout reconciliation and opt-in automation are planned, not currently available in Paywarr; use BTCPay Server for refunds today. See the [six-phase completion plan](platform-roadmap.md#bitcoin-gateway--completion-plan-2026-12-20).
+The behavior below describes develop, not stable. The existing on-chain, optional Lightning, signed webhook and automatic invoice-credit paths have simulated-provider coverage. Real BTCPay Server 2.5.1 private-chain tests are green, and the owner observed a public testnet sandbox payment reach paid with 1/1 confirmations retained. This is not a real Lightning test, independent proof of all payment cases, or mainnet approval. Actual Lightning verification and remaining candidate checks are tracked in #191/#193; the owner-operated mainnet smoke requires separate approval. Refund initiation, payout reconciliation and opt-in automation are planned, not currently available in Paywarr; use BTCPay Server for refunds today. See the [six-phase completion plan](platform-roadmap.md#bitcoin-gateway--completion-plan-2026-12-20).
 
 ## Set it up
 
