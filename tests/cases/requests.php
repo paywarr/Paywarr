@@ -375,12 +375,14 @@ test('Silo requests: another paid seat receives its own quota after accepting la
     same([true, 'custom', 20, 30], siloLimit($second), 'later seat is not skipped by the quota cache');
 });
 test('Silo requests: unlimited, Yes (Silo\'s default) and none', function () {
-    [, $unlimited] = siloWithRequests('unlimited', 1);
-    [, $yes] = siloWithRequests('yes', 2);
+    [$unlimitedService, $unlimited] = siloWithRequests('unlimited', 1);
+    [$yesService, $yes] = siloWithRequests('yes', 2);
     [$none, $noneAccount] = siloWithRequests('', 3);
     same([true, 'unlimited', null, null], siloLimit($unlimited), 'unlimited');
     same([true, 'inherit', null, null], siloLimit($yes), 'Yes: Silo\'s own default limit');
     same([false, 'inherit', null, null], siloLimit($noneAccount), 'not bought: requests explicitly off, so a group default gives nothing for free');
+    ok(in_array('text:Requests=Unlimited', labels(silo()->getActions($unlimitedService, siloSettings(), props($unlimitedService))), true), 'unlimited label');
+    ok(in_array('text:Requests=Included, in Silo', labels(silo()->getActions($yesService, siloSettings(), props($yesService))), true), 'default label');
     ok(!in_array('Requests', array_column(silo()->getActions($none, siloSettings(), props($none)), 'label'), true), 'no Requests line without the add-on');
 });
 test('requests: the option is called "requests" now; "seerr" from before still works, and "requests" wins', function () {

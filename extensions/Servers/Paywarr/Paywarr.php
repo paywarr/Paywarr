@@ -1935,6 +1935,11 @@ class Wizarr extends Server
 
         // Silo's own requests, with the package bought.
         $silo = (string) ($properties[self::PROP_SILO_REQUESTS] ?? '');
+        // The synchronization key can include account identities; the final segment is the quota.
+        // Legacy services still have a plain quota (e.g. 10/30, default or off).
+        if (($separator = strrpos($silo, ':')) !== false) {
+            $silo = substr($silo, $separator + 1);
+        }
         if ($silo !== '' && $silo !== 'off') {
             [$limit, $days] = array_pad(explode('/', $silo, 2), 2, '');
             $actions[] = ['type' => 'text', 'label' => self::t('Requests'), 'text' => match (true) {
