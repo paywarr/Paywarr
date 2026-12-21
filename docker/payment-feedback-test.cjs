@@ -34,7 +34,7 @@ async function checkTextContrast(locator,label) {
     assert.ok(ratio!==null&&ratio>=4.5,label+' text contrast: '+ratio);
     console.log(pack+': '+label+' contrast '+ratio.toFixed(2)+':1');
 }
-async function checkZoom(page, choice, radio, width, scheme) {
+async function checkZoom(page, choice, radio, width, scheme, subject) {
     // At 768px verify 200% root text size in addition to the 320px reflow case.
     if(width!==768) return;
     await page.evaluate(()=>{const root=document.documentElement;root.style.fontSize=(parseFloat(getComputedStyle(root).fontSize)*2)+'px';});
@@ -42,7 +42,7 @@ async function checkZoom(page, choice, radio, width, scheme) {
         await radio.scrollIntoViewIfNeeded();
         assert.ok(await choice.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1),'payment choice overflows at 200% text size');
         assert.ok(await radio.isVisible(),'radio lost at 200% text size');
-        if(shots) await page.screenshot({path:path.join(shots,`${pack}-payment-zoom-${scheme}.png`)});
+        if(shots) await page.screenshot({path:path.join(shots,`${pack}-${subject}-text-200-${scheme}.png`)});
     } finally { await page.evaluate(()=>document.documentElement.style.removeProperty('font-size')); }
 }
 
@@ -90,7 +90,26 @@ async function checkZoom(page, choice, radio, width, scheme) {
             assert.ok(await fixtureRadio.isChecked(),'keyboard selection failed');
             assert.ok(await fixtureRadio.evaluate(e=>{ const s=getComputedStyle(e); return e.matches(':focus-visible')&&((s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0)||s.boxShadow!=='none'); }),'keyboard focus indicator missing');
             await checkTextContrast(fixture,'payment method title');
-            await checkZoom(page,page.locator('[data-paywarr-payment-choice]').filter({has:fixture}),fixtureRadio,width,scheme);
+            await checkZoom(page,page.locator('[data-paywarr-payment-choice]').filter({has:fixture}),fixtureRadio,width,scheme,'payment');
+            const xmr=page.locator('[data-paywarr-gateway-coin="XMR"]');
+            await xmr.waitFor();
+            assert.equal(await xmr.getAttribute('data-paywarr-gateway-mode'),'sandbox');
+            assert.match(await xmr.innerText(),/Monero \(XMR\) — Stagenet sandbox/);
+            const xmrMethod=page.locator('[data-paywarr-payment-choice]').filter({has:xmr});
+            const xmrRadio=xmrMethod.getByRole('radio');
+            await xmrRadio.focus();
+            await page.keyboard.press('Space');
+            assert.ok(await xmrRadio.isChecked(),'Monero not keyboard selectable');
+            assert.match(await xmrMethod.innerText(),/Test coins only\. Pays the invoice and activates test services\./);
+            assert.match(await xmrMethod.innerText(),/Gateway name: Monero live label fixture/);
+            assert.ok(await xmr.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1),'Monero mode overflows mobile dialog');
+            await checkTextContrast(xmr,'Monero network title');
+            await checkZoom(page,xmrMethod,xmrRadio,width,scheme,'xmr');
+            if(shots) await page.screenshot({path:path.join(shots,`${pack}-xmr-selector-${width}-${scheme}.png`)});
+            // Return to the failure fixture before clicking Pay. Never submit the XMR method.
+            await fixtureRadio.focus();
+            await page.keyboard.press('Space');
+            assert.ok(await fixtureRadio.isChecked());
             if (shots) await page.screenshot({path:path.join(shots,`${pack}-payment-choice-${width}-${scheme}.png`)});
             await pay.click();
             await alert.waitFor();
@@ -127,6 +146,12 @@ async function checkZoom(page, choice, radio, width, scheme) {
             await staff.fill('input[type=password]','Smoke-pass-12345');
             await staff.click('form button[type=submit]');
             await staff.waitForURL(url=>url.pathname!=='/login');
+            await staff.goto(base+'/dashboard',{waitUntil:'networkidle'});
+            const staffAsk=staff.locator('#paywarr-ask button[data-on="0"]');
+            if(await staffAsk.count()) {
+                await staffAsk.click();
+                await staff.locator('#paywarr-ask').waitFor({state:'detached'});
+            }
             await staff.goto(base+'/invoices/'+staffInvoice+'?pay=true',{waitUntil:'networkidle'});
             const btc=staff.locator('[data-paywarr-gateway-coin="BTC"]');
             await btc.waitFor();
@@ -141,7 +166,7 @@ async function checkZoom(page, choice, radio, width, scheme) {
             assert.match(await method.innerText(),/Gateway name: Bitcoin live label fixture/);
             assert.ok(await btc.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1),'cryptocurrency mode overflows mobile dialog');
             await checkTextContrast(btc,'Bitcoin network title');
-            await checkZoom(staff,method,btcRadio,width,scheme);
+            await checkZoom(staff,method,btcRadio,width,scheme,'btc');
             if(shots) await staff.screenshot({path:path.join(shots,`${pack}-btc-selector-${width}-${scheme}.png`)});
             if(width===768&&scheme==='dark'){
                 const id=(await btcRadio.getAttribute('value')).replace(/^gateway-/,'');
@@ -153,6 +178,20 @@ async function checkZoom(page, choice, radio, width, scheme) {
                     assert.ok(await staff.locator('[id$=".settings.'+key+'"]').isVisible(),'native BTC field missing or folded: '+key);
                 }
                 if(shots) await staff.screenshot({path:path.join(shots,`${pack}-btc-native-settings.png`),fullPage:true});
+            }
+            if ((width===320||width===768)) {
+                const staffXmr=staff.locator('[data-paywarr-payment-choice]').filter({has:staff.locator('[data-paywarr-gateway-coin="XMR"]')}).getByRole('radio');
+                // Staff may currently be on the native BTC settings page.
+                await staff.goto(base+'/invoices/'+staffInvoice+'?pay=true',{waitUntil:'networkidle'});
+                const xmrId=(await staffXmr.getAttribute('value')).replace(/^gateway-/,'');
+                assert.match(xmrId,/^\d+$/,'expected native XMR gateway record');
+                await staff.goto(base+'/admin/gateways/'+xmrId+'/edit',{waitUntil:'networkidle'});
+                for(const key of ['checkout_mode','live_url','stage_url','stage_wallet_rpc_url','stage_daemon_rpc_url']) {
+                    const field=staff.locator('[id$=".settings.'+key+'"]');
+                    assert.ok(await field.isVisible(),'native XMR field missing or folded: '+key);
+                    assert.ok(await field.evaluate(e=>e.getBoundingClientRect().right<=innerWidth+1),'native XMR field overflows: '+key);
+                }
+                if(shots) await staff.screenshot({path:path.join(shots,`${pack}-xmr-native-settings-${width}-${scheme}.png`),fullPage:true});
             }
             await staffContext.close();
         }

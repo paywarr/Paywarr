@@ -94,6 +94,16 @@ foreach (['checkout_mode'=>'testnet','test_url'=>'https://btcpay.invalid','test_
     $btcGateway->settings()->create(['key'=>$key,'value'=>$value,'encrypted'=>$key==='test_api_key']);
 }
 $staff=User::where('email','smoke@example.com')->firstOrFail();
+// Disposable screenshot fixture only: reserved .invalid endpoints and synthetic address.
+// Never initiate checkout or contact a real provider in the browser suite.
+$xmrGateway=Gateway::updateOrCreate(['extension'=>'PaywarrMoneroPay','type'=>'gateway'], ['name'=>'Monero live label fixture','enabled'=>true]);
+$xmrGateway->settings()->updateOrCreate(['key'=>'checkout_mode'], ['value'=>'sandbox']);
+\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigStore::save('stagenet',[
+    'URL'=>'https://monero.invalid','USER'=>'fixture','PASSWORD'=>'fixture-only',
+    'WALLET_RPC_URL'=>'https://wallet.invalid','DAEMON_RPC_URL'=>'https://daemon.invalid',
+    'WALLET_AUTH'=>'basic','RPC_USER'=>'fixture','RPC_PASSWORD'=>'fixture-only','DAEMON_AUTH'=>'none',
+    'WALLET_PRIMARY'=>'5'.str_repeat('1',94),
+],(int)$staff->id);
 $staffInvoice=new Invoice(['user_id'=>$staff->id,'currency_code'=>'USD','status'=>'pending','due_at'=>now()->addDays(7)]);
 $staffInvoice->send_create_email=false;
 $staffInvoice->save();
