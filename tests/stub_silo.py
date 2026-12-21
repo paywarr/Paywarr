@@ -189,7 +189,7 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
         return 200, {"items": silo["libraries"]}, {}
 
     if method == "GET" and path == "/api/v2/admin/access-groups":
-        return 200, {"items": silo["access_groups"]}, {}
+        return 200, page(silo["access_groups"], {**query, "limit": 1}), {}
 
     if method == "GET" and path == "/api/v2/admin/invitations":
         rows = [public_invitation(i) for i in sorted(silo["invitations"], key=lambda i: int(i["id"]), reverse=True)]
