@@ -77,7 +77,9 @@ Static analysis (PHPStan with Larastan, `phpstan.neon`) runs inside the
 Paymenter image, so Paymenter's classes are known:
 
 ```bash
-docker run --rm -v "$PWD:/src" --entrypoint sh ghcr.io/paymenter/paymenter:v1.5.9 /src/tools/phpstan.sh
+v="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
+base="$(bash tools/paymenter-build-ref.sh "$v" paymenter-compat.json paymenter-candidate.json dev)"
+docker run --rm -v "$PWD:/src:ro" --entrypoint sh "$base" /src/tools/phpstan.sh
 ```
 
 Findings from before it was added are in `phpstan-baseline.neon`; a new one

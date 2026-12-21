@@ -2,8 +2,9 @@
 # Static analysis of Paywarr (PHPStan with Larastan) inside Paymenter's image,
 # so Paymenter's and Laravel's classes are known. Run from the repository:
 #   v="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
-#   docker run --rm -v "$PWD:/src" --entrypoint sh "ghcr.io/paymenter/paymenter:$v" /src/tools/phpstan.sh
-# Add --generate-baseline to write phpstan-baseline.neon again (only for findings checked by hand).
+#   base="$(bash tools/paymenter-build-ref.sh "$v" paymenter-compat.json paymenter-candidate.json dev)"
+#   docker run --rm -v "$PWD:/src:ro" --entrypoint sh "$base" /src/tools/phpstan.sh
+# To regenerate explicitly reviewed baseline entries, use a writable mount and add --generate-baseline.
 set -eu
 cd /app
 rm -rf extensions/Servers/Wizarr
