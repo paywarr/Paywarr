@@ -72,10 +72,7 @@ class SiloClient implements MediaAccessClient
     /** @return array<int, array{value: string, label: string}> */
     public function accessGroups(): array
     {
-        $items = $this->request('get', '/api/v2/admin/access-groups')['items'] ?? null;
-        if (!is_array($items)) {
-            throw new WizarrException('Invalid Silo access group list.');
-        }
+        $items = $this->pages('/api/v2/admin/access-groups');
 
         $groups = [];
         foreach ($items as $item) {
