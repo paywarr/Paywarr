@@ -102,7 +102,7 @@ so a design mostly follows them in its stylesheet. An empty field is the design'
 
 Every design is a place where films are watched or found: Premium Portal a picture palace with velvet and a stage
 (`x-stage`, `x-engraving`), Cinema the auditorium (`x-scene`), Bento the start screen of a television (`x-blocks`,
-`x-player`, `x-art`), Modern Commerce a video shop (`x-rack`, `x-case`).
+`x-player`, `x-art`), Modern Commerce a video shop (`x-rack`, `x-case`), Stream a streaming service at night (`x-backdrop`, `x-title`, `x-still`: its own coasts at night instead of the shared stills).
 
 They share one set of eight drawn film stills, `<x-film :nr="…">` in `theme-packs/common`, one per genre. A product
 without a picture gets the still of its id, so it looks the same on every page. A design may recolor the stills with the

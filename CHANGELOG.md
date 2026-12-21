@@ -4,6 +4,7 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- A fifth customer design, Stream, under Settings → Theme (`paywarr-stream`): a streaming service at night with a lime light. The front page has a large picture (your own under Pictures), the next title on a card, the signed-in member's services as a row to continue, the subscriptions as titles on a shelf, and the categories to choose from.
 - Bitcoin through your own BTCPay Server, as an optional gateway beside MoneroPay. Off until it is set up under Gateways, with testnet for staff and mainnet kept apart. Payments are recorded by themselves from BTCPay's signed webhook and a check of the invoice itself; part, late, double and too large payments are handled. Lightning is optional. It replaces the retired BTCPay gateway, whose earlier records are kept. See [the guide](docs/btcpay-gateway.md).
 - Bitcoin: a Sandbox for test installations, where staff pay with test coins and the service is activated as with a real payment. It needs `PAYWARR_BTCPAY_SANDBOX_ENABLED=1` and cannot be on together with mainnet. The number of block confirmations can be chosen for each network (6 unless changed).
 - The Docker image is based on Paymenter 1.6.1 (was 1.5.9). Back up the database, the key and the uploads before updating: going back to the earlier image needs that backup.

@@ -1,6 +1,6 @@
 # Paywarr Theme and Paywarr Admin Theme
 
-The Docker image includes **Paywarr Theme** and four optional customer designs
+The Docker image includes **Paywarr Theme** and five optional customer designs
 for the shop and client area, plus **Paywarr Admin Theme** for staff. Nothing is
 mounted or installed by hand, and both stay through restarts and image
 updates. `install.sh` installs them too, for an install without Docker.
@@ -19,6 +19,7 @@ the entire storefront and member area.
 | Cinema | `paywarr-cinema` | Wide media shelves, larger artwork and a separate account section |
 | Bento | `paywarr-bento` | Compact summary tiles and a responsive board of member tasks |
 | Modern Commerce | `paywarr-modern-commerce` | Billing and services first, followed by member activity |
+| Stream | `paywarr-stream` | A streaming service: a picture behind the welcome, the next title on a card, the member's services as a row to continue, titles on a shelf and the categories to choose a mood |
 
 Each design starts with the site's Paywarr color defaults and uses the same
 native screens for checkout, account access and support. Calendar content and
