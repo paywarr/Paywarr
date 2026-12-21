@@ -15,7 +15,15 @@ const invoice = ids.split(' ')[1];
             await page.fill('input[type=password]','Smoke-pass-12345');
             await page.click('form button[type=submit]');
             await page.waitForURL(url=>url.pathname!=='/login');
-            await page.goto(base+'/invoices/'+invoice+'?pay=true');
+            // Older fixture accounts may still need to answer the marketing preference prompt.
+            // Use its real opt-out flow before opening the payment modal (as in the Seasons tests).
+            await page.goto(base+'/dashboard',{waitUntil:'networkidle'});
+            const ask=page.locator('#paywarr-ask button[data-on="0"]');
+            if (await ask.count()) {
+                await ask.click();
+                await page.locator('#paywarr-ask').waitFor({state:'detached'});
+            }
+            await page.goto(base+'/invoices/'+invoice+'?pay=true',{waitUntil:'networkidle'});
             const fixture=page.getByText('Payment feedback fixture',{exact:true});
             const pay=page.locator('button[wire\\:click="processPayment"]');
             const alert=page.locator('[data-paywarr-payment-error]');
