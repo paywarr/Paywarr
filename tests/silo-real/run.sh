@@ -2,7 +2,7 @@
 # Fresh, disposable Silo; never use an existing server or bind-mount real data.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-IMAGE=ghcr.io/silo-server/silo-server:a12a0d609bc0908f49ae41b0b2cb502a98d132fb
+IMAGE=ghcr.io/silo-server/silo-server:117e792bf8784d50f7813f7403e4c92d9a92a422
 NAME="paywarr-silo-contract-$$"
 PORT=18090
 WORK="$(mktemp -d)"
