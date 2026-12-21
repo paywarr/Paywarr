@@ -98,12 +98,15 @@ until_ok 90 'payment not seen through the webhook' stored "$id" .reason confirmi
 until_ok 60 'no confirmation count' is "$id" '.progress|tojson' '{"count":0,"required":2}'
 [ "$(shop state "$id" | jq -r '.service+.invoice')" = pendingpending ] || fail 'active before confirmation'
 [ "$(shop key "$LIMITED_KEY" | jq -r .connected)" = true ] || fail 'limited key cannot read invoices'
+[ "$(shop wallet | jq -r .diagnostic)" = forbidden ] || fail 'wallet connection check did not identify missing permission'
 until_ok 90 'wallet denial not diagnosed' is "$id" '.counter_diagnostic' 'forbidden'
 [ "$(shop state "$id" | jq -r '.service+" "+.invoice+" "+(.progress|tostring)')" = 'pending pending null' ] || fail 'wallet denial changed settlement or invented count'
 [ "$(shop key "$KEY" | jq -r .connected)" = true ] || fail 'wallet key restoration failed'
+[ "$(shop wallet | jq -r .readable)" = true ] || fail 'wallet connection check did not recognize read permission'
 mine 1; until_ok 90 'first confirmation not shown' is "$id" '.progress|tojson' '{"count":1,"required":2}'
 [ "$(shop state "$id" | jq -r .service)" = pending ] || fail 'active after one of two confirmations'
 mine 1; until_ok 90 'settled payment did not activate the service' stored "$id" '.service+" "+.invoice+" "+(.transactions|tostring)' 'active paid 1'
+until_ok 60 'completion count missing' is "$id" '.progress|tojson' '{"count":2,"required":2}'
 [ "$(shop state "$id" | jq -r '.tx[0]')" = "$TX" ] || fail 'another transaction was recorded'
 before="$(shop state "$id" | jq -r .expires)"
 sent="$(deliveries)"; [ "$(jq 'length>0 and all(.status=="HttpSuccess")' <<<"$sent")" = true ] || fail 'a webhook was not accepted'
@@ -111,6 +114,16 @@ for d in $(jq -r '.[].id' <<<"$sent"); do api POST "/stores/$STORE/webhooks/$HOO
 repeated() { [ "$(deliveries | jq --argjson n "$(jq length <<<"$sent")" 'length>=2*$n and all(.status=="HttpSuccess")')" = true ]; }
 until_ok 60 'webhooks were not repeated' repeated
 is "$id" '.service+" "+(.transactions|tostring)+" "+.expires' "active 1 $before" || fail 'a repeated webhook changed the result'
+
+echo '1b. One confirmation, including the completed receipt'
+shop required 1 >/dev/null
+o="$(shop order)"; id="$(field "$o" .attempt)"
+pay "$(field "$o" .address)" "$(field "$o" .amount)" >/dev/null
+until_ok 90 'one-confirmation invoice does not show zero' is "$id" '.progress|tojson' '{"count":0,"required":1}'
+[ "$(shop database "$id" | jq -r .invoice)" = pending ] || fail 'paid before one confirmation'
+mine 1; until_ok 90 'single confirmation did not activate service' stored "$id" '.service+" "+.invoice+" "+(.transactions|tostring)' 'active paid 1'
+until_ok 60 'single confirmation missing from paid receipt' is "$id" '.progress|tojson' '{"count":1,"required":1}'
+shop required 2 >/dev/null
 
 echo '2. Part payment, then the rest'
 o="$(shop order)"; id="$(field "$o" .attempt)"

@@ -58,6 +58,10 @@
             one('[data-check-row]').hidden = !confirmation?.checked_at;
             formatTime('[data-checked-at]', confirmation?.checked_at);
             one('[data-check-unavailable]').hidden = !confirmation?.unavailable;
+            const complete = Boolean(confirmation?.complete);
+            one('[data-confirmation-pending]').hidden = complete;
+            one('[data-confirmation-complete]').hidden = !complete;
+            one('[data-confirmation-timing]').hidden = complete;
             const progress = confirmation?.progress;
             const known = Number.isInteger(progress?.count) && progress.count >= 0 &&
                 Number.isInteger(progress?.required) && progress.required > 0;
@@ -68,6 +72,7 @@
             one('[data-block-count]').textContent = known ? progress.count : '';
             one('[data-block-required]').textContent = known ? progress.required : '';
             const bar = one('[data-block-progress]');
+            bar.hidden = complete && !known;
             if (known) {
                 bar.max = progress.required;
                 bar.value = Math.min(progress.count, progress.required);

@@ -55,15 +55,16 @@
             </section>
             <section data-confirmation @if(!$confirmation) hidden @endif class="grid gap-3" aria-label="{{ __('Payment confirmation') }}">
                 <div>
-                    <p class="pw-monero__eyebrow">{{ __('Waiting for network confirmation') }}</p>
+                    <p class="pw-monero__eyebrow" data-confirmation-pending @if(!empty($confirmation['complete'])) hidden @endif>{{ __('Waiting for network confirmation') }}</p>
+                    <p class="pw-monero__eyebrow" data-confirmation-complete @if(empty($confirmation['complete'])) hidden @endif>{{ __('Block confirmations at completion') }}</p>
                     <p class="pw-btc__amount" data-count-row @if(!isset($confirmation['progress'])) hidden @endif>
                         {{ __('Confirmations') }}: <span data-block-count>{{ $confirmation['progress']['count']??'' }}</span>/<span data-block-required>{{ $confirmation['progress']['required']??'' }}</span>
                     </p>
                     <p class="pw-monero__hint" data-count-unavailable @if(isset($confirmation['progress'])) hidden @endif>{{ __('Confirmation count unavailable.') }}</p>
-                    <progress class="pw-monero__progress" data-block-progress aria-label="{{ __('Waiting for network confirmation') }}"
+                    <progress class="pw-monero__progress" data-block-progress @if(!empty($confirmation['complete'])&&!isset($confirmation['progress'])) hidden @endif aria-label="{{ __('Block confirmations') }}"
                         @if(isset($confirmation['progress'])) value="{{ min($confirmation['progress']['count'],$confirmation['progress']['required']) }}" max="{{ $confirmation['progress']['required'] }}" @endif></progress>
                     <p class="pw-monero__hint" data-count-hint @if(!isset($confirmation['progress'])) hidden @endif>{{ __('Lowest confirmation count across the received Bitcoin transactions. Payment is complete only when BTCPay confirms settlement.') }}</p>
-                    <p class="pw-monero__hint">{{ __('On-chain confirmation can take an hour or longer. Network timing varies, especially on testnet. This page checks automatically.') }}</p>
+                    <p class="pw-monero__hint" data-confirmation-timing @if(!empty($confirmation['complete'])) hidden @endif>{{ __('On-chain confirmation can take an hour or longer. Network timing varies, especially on testnet. This page checks automatically.') }}</p>
                 </div>
                 <p class="pw-monero__hint" data-check-row @if(empty($confirmation['checked_at'])) hidden @endif>
                     {{ __('Last check') }}: <time data-checked-at datetime="{{ $confirmation['checked_at']??'' }}">{{ $confirmation['checked_at']??'' }}</time>
@@ -108,4 +109,4 @@
         </footer>
     </article>
 </section>
-<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.6' }}" defer></script>
+<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.7' }}" defer></script>

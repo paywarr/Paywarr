@@ -25,6 +25,9 @@ final class Pages
             'unauthorized','forbidden'=>__('Cannot read wallet confirmations. Check the API key has View wallet permission for this store and that the access proxy permits the request.'),
             'unknown_policy'=>__('BTCPay did not return a supported invoice confirmation policy.'),
             'not_found'=>__('The transaction is not available in the store wallet yet.'),
+            'invalid_response'=>__('BTCPay returned an invalid wallet confirmation response.'),
+            'unsupported_receipt'=>__('This receipt does not support an on-chain confirmation count.'),
+            'transport','provider_unavailable','rate_limited','redirect'=>__('The wallet confirmation request failed. Check the BTCPay server and access proxy.'),
             default=>__('Confirmation count unavailable.'),
         };
     }
@@ -33,7 +36,9 @@ final class Pages
     private static function explain(array $row,array $seen): array
     {
         if ($row['state']==='credited') {
-            return [__('Paid'),($seen['reason']??'')==='overpaid'?__('Overpaid by :excess BTC. Refund it from BTCPay Server if the customer asks.',['excess'=>$seen['excess']??'0']):''];
+            $help=($seen['reason']??'')==='overpaid'?__('Overpaid by :excess BTC. Refund it from BTCPay Server if the customer asks.',['excess'=>$seen['excess']??'0']):'';
+            if (!empty($seen['chain_only'])) { $help=trim($help.' '.self::confirmationHelp($seen)); }
+            return [__('Paid'),$help];
         }
         if ($row['state']==='review_ready') {
             return ($seen['reason']??'')==='paid_late'?[__('Paid too late'),__('The full amount arrived after the time ran out. Check it in BTCPay Server, then approve it or refund it.')]:
@@ -45,7 +50,7 @@ final class Pages
                 'confirming','late_confirming'=>[__('Waiting for confirmation'),self::confirmationHelp($seen)],
                 default=>[__('Waiting for payment'),''],
             },
-            'test_paid'=>[__('Test paid'),__('Test payments never pay an invoice.')],
+            'test_paid'=>[__('Test paid'),__('Test payments never pay an invoice.').(!empty($seen['chain_only'])?' '.self::confirmationHelp($seen):'')],
             'expired'=>[__('Expired'),__('Nothing was received.')],
             'failed'=>[__('Not started'),__('BTCPay Server could not be used. The customer can try again.')],
             'creating','new','crediting'=>[__('In progress'),''],
@@ -130,8 +135,17 @@ final class Pages
         abort_unless(CryptoPages::canConfigure(Auth::user()),404);
         $data=$request->validate(['environment'=>'required|in:live,test']);
         try {
-            $ok=Runtime::client(Runtime::record(),$data['environment'])->check();
-            return $this->result($ok?'Store and invoice list are accessible. Wallet, synchronization and payment readiness still need verification.':'Store response did not match the saved store ID or invoice list.');
+            $gateway=Runtime::record(); $client=Runtime::client($gateway,$data['environment']);
+            if (!$client->check()) { return $this->result('Store response did not match the saved store ID or invoice list.'); }
+            if (!Runtime::confirmationCounterEnabled(Runtime::settings($gateway),$data['environment'])) {
+                return $this->result('Store and invoice list are accessible. The block confirmation counter is disabled.');
+            }
+            try {
+                if ($client->checkWallet()) { return $this->result('Store, invoices and wallet are readable. Synchronization and payment readiness still need verification.'); }
+                $diagnostic='invalid_response';
+            } catch (\Throwable $error) { $diagnostic=GreenfieldClient::diagnostic($error); }
+            return redirect()->route('extensions.paywarr-btcpay.admin')->with('btcpay_message',
+                __('Store and invoices are accessible.').' '.self::confirmationHelp(['confirmation_diagnostic'=>$diagnostic]));
         } catch (\Throwable $error) {
             return $this->result(match (GreenfieldClient::diagnostic($error)) {
                 'redirect'=>'The API returned a redirect. Check the HTTPS address and any access proxy or login requirement.',

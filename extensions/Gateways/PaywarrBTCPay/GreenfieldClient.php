@@ -24,7 +24,7 @@ final class GreenfieldClient
     {
         return new self($url,$store,$key,static function($verb,$url,$headers,$body): array {
             try {
-                $optional=str_contains($url,'/wallet/transactions/');
+                $optional=str_contains($url,'/wallet/transactions');
                 $req=Http::withHeaders($headers)->asJson()->connectTimeout($optional?3:5)->timeout($optional?3:15)->withOptions(['allow_redirects'=>false]);
                 $res=$verb==='POST'?$req->post($url,$body):$req->get($url);
             } catch (\Throwable) { throw new RuntimeException('BTCPay transport unavailable', 1001); }
@@ -60,6 +60,11 @@ final class GreenfieldClient
     {
         $store=$this->request('GET','');
         return ($store['id']??null)===$this->storeId && array_is_list($this->request('GET','/invoices?take=1'));
+    }
+    /** Probe only read access, without returning wallet data to staff or callers. */
+    public function checkWallet(): bool
+    {
+        return array_is_list($this->request('GET','/payment-methods/BTC-CHAIN/wallet/transactions?limit=1'));
     }
     private function id(string $id): string
     {

@@ -216,9 +216,10 @@ final class Runtime
                 if ($row['state']==='review_ready'&&$result['state']==='pending') {
                     $result=['state'=>'review','reason'=>'settlement_regressed'];
                 }
-                // Optional, bounded wallet reads only while an on-chain receipt is still pending.
-                // No diagnostic failure can block or authorize settlement.
-                if ($result['state']==='pending'&&in_array($result['reason'],['confirming','late_confirming'],true)) {
+                // Capture display-only wallet evidence on pending and verified settled receipts.
+                // The bounded read cannot change the payment decision, including on failure.
+                if (($result['state']==='pending'&&in_array($result['reason'],['confirming','late_confirming'],true))||
+                    in_array($result['state'],['review_ready','test_paid'],true)) {
                     $diagnostic='disabled';
                     if (self::confirmationCounterEnabled(self::settings($gateway),$row['environment'])) {
                         try { $result['confirmation_progress']=$client->confirmationProgress($remote,$result,$diagnostic); }
