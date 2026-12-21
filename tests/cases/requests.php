@@ -347,6 +347,33 @@ test('Silo requests: a package sets Silo\'s own requests and limit on the accoun
     ok($limitWrites && !array_filter($limitWrites, fn ($r) => !$r['if_match']), 'with Silo\'s edit guard');
     same([], array_filter(state()['requests'], fn ($r) => str_starts_with($r['path'], '/seerr')), 'no Seerr involved');
 });
+test('Silo requests: hourly reconciliation finds an accepted invitation without a customer page visit', function () {
+    global $STUB;
+    $service = service();
+    $service->configs = [Wizarr::REQUESTS_OPTION => '20/30'];
+    $service->product = (object) ['server' => (object) ['id' => 9, 'extension' => 'Wizarr', 'settings' => ['backend' => 'silo', 'host' => $STUB . '/silo', 'api_key' => 'sa_full']], 'settings' => siloSettings()];
+    $service->status = 'active';
+    $data = silo()->createServer($service, siloSettings(), props($service));
+    $account = siloAccept($data['invite_url']);
+    ext()->reconcileSeerr([$service]);
+    same([true, 'custom', 20, 30], siloLimit($account), 'quota applied without page visit');
+    $before = count(siloState()['requests']);
+    ext()->reconcileSeerr([$service]);
+    same($before, count(siloState()['requests']), 'unchanged account and quota do not repeat calls');
+});
+test('Silo requests: another paid seat receives its own quota after accepting later', function () {
+    $service = service();
+    $service->configs = [Wizarr::REQUESTS_OPTION => '20/30', Wizarr::EXTRA_USERS_OPTION => '1'];
+    $settings = siloSettings(['extra_users_max' => '2']);
+    $data = silo()->createServer($service, $settings, props($service));
+    same(2, count($data['invites']), 'two paid seats');
+    $first = siloAccept($data['invites'][0]['url'], 'first');
+    silo()->syncSeerr($service, $settings, props($service), 'active');
+    same([true, 'custom', 20, 30], siloLimit($first), 'first seat');
+    $second = siloAccept($data['invites'][1]['url'], 'second');
+    silo()->syncSeerr($service, $settings, props($service), 'active');
+    same([true, 'custom', 20, 30], siloLimit($second), 'later seat is not skipped by the quota cache');
+});
 test('Silo requests: unlimited, Yes (Silo\'s default) and none', function () {
     [, $unlimited] = siloWithRequests('unlimited', 1);
     [, $yes] = siloWithRequests('yes', 2);

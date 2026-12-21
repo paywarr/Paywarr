@@ -1086,7 +1086,7 @@ class Wizarr extends Server
                 'type' => 'number',
                 'required' => false,
                 'validation' => 'nullable|integer|min:1|max:20',
-                'description' => 'Optional. More at the same time on one subscription are stopped or warned about (the server\'s "Too many streams at once"). Needs Tracearr or Tautulli (Settings -> Connections). Empty: no limit.',
+                'description' => 'Optional. Silo enforces the limit per account in stop mode without monitoring. Shared limits across accounts and warning mode require Tracearr or Tautulli (Settings -> Connections). Empty: no product limit; existing Silo policy is retained.',
             ],
             [
                 'name' => 'free_access',

@@ -7,6 +7,7 @@ use App\Models\Service;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Paymenter\Extensions\Servers\Wizarr\PlaySource;
+use Paymenter\Extensions\Servers\Wizarr\SiloClient;
 use Paymenter\Extensions\Servers\Wizarr\TautulliClient;
 use Paymenter\Extensions\Servers\Wizarr\TracearrClient;
 use Throwable;
@@ -29,6 +30,96 @@ trait Streams
     private const PROP_STREAMS_WARNED = 'streams_warned_at';
 
     private ?PlaySource $playClient = null;
+
+    private const SILO_NATIVE_STREAM_LIMIT = 'paywarr_silo_stream_limit:';
+
+    /**
+     * Native Silo per-account concurrency, independent of monitoring. Only
+     * enforce a positive product limit in stop mode. Aggregate shared limits
+     * still need the existing monitor, and warn mode never blocks playback.
+     */
+    private function syncSiloStreamLimits(Service $service, array $settings, array $properties): void
+    {
+        $max = (int) ($settings['max_streams'] ?? 0);
+        $desired = $max > 0 && $max <= 20 && ($this->config('streams_over_limit') ?: 'stop') === 'stop' ? $max : null;
+        if ($desired === null && !array_filter(array_keys($properties), fn ($key) => str_starts_with((string) $key, self::SILO_NATIVE_STREAM_LIMIT))) {
+            return;
+        }
+        foreach ($this->grantKeys($properties) as $grant) {
+            try {
+                $this->withGrant($grant, function () use ($service, $properties, $grant, $desired) {
+                    if (!$this->grantConnection()->isSilo()) {
+                        return;
+                    }
+                    $view = $this->grantView($properties);
+                    $this->assertGrantConnection($view);
+                    $client = $this->client();
+                    if (!$client instanceof SiloClient) {
+                        return;
+                    }
+                    $users = $this->parseUsers((string) ($view[self::PROP_USERS] ?? ''));
+                    if (!$users && $desired !== null) {
+                        $users = $this->resolveUsers($view, $this->findInvitation($view));
+                        if ($users) {
+                            $this->rememberUsers($service, $users);
+                        }
+                    }
+                    foreach ($users as $user) {
+                        $key = self::SILO_NATIVE_STREAM_LIMIT . ($grant === '' ? 'legacy' : $grant) . ':' . $user['id'];
+                        $record = json_decode((string) ($properties[$key] ?? ''), true);
+                        if (!is_array($record) || ($record['username'] ?? null) !== $user['username'] || !array_key_exists('original', $record)) {
+                            $record = null;
+                        }
+                        if ($desired === null && $record === null) {
+                            continue;
+                        }
+                        // A completed, unchanged policy needs no provider traffic.
+                        if ($record !== null && ($record['complete'] ?? false) && $desired !== null && ($record['target'] ?? null) === $desired) {
+                            continue;
+                        }
+                        $finished = false;
+                        $client->updateMaxStreams($user['id'], $user['username'], function (?int $current) use ($service, $key, $user, $desired, &$record, &$finished): array {
+                            $finished = false;
+                            if ($record !== null && $current !== ($record['expected'] ?? null) && $current !== ($record['target'] ?? null)) {
+                                // Someone changed this override outside Paywarr. Do not overwrite or clear it.
+                                Log::warning('Paywarr: Silo stream limit changed externally for service ' . $service->id . '. Review the account.');
+
+                                return [];
+                            }
+                            if ($record === null && $desired === $current) {
+                                return []; // do not take ownership of an existing administrator-set value
+                            }
+                            $original = $record === null ? $current : $record['original'];
+                            $target = $desired ?? $original;
+                            if ($desired === null && $current === $original) {
+                                $this->setProperty($service, $key, '', null);
+                                $record = null;
+
+                                return [];
+                            }
+                            // Record before the network write, including both possible states if the response is lost.
+                            $record = ['username' => $user['username'], 'original' => $original, 'expected' => $current, 'target' => $target, 'complete' => false];
+                            $this->setProperty($service, $key, 'Silo native stream limit', json_encode($record));
+                            $finished = true;
+
+                            return $current === $target ? [] : ['max_streams' => $target];
+                        });
+                        if ($finished && $record !== null) {
+                            if ($desired === null) {
+                                $this->setProperty($service, $key, '', null);
+                            } else {
+                                $record['expected'] = $record['target'];
+                                $record['complete'] = true;
+                                $this->setProperty($service, $key, 'Silo native stream limit', json_encode($record));
+                            }
+                        }
+                    }
+                });
+            } catch (Throwable $e) {
+                Log::warning('Paywarr: Silo stream limit for service ' . $service->id . ' could not be synchronized, will retry: ' . $e->getMessage());
+            }
+        }
+    }
 
     /** Which tool tells Paywarr what is watched: "tracearr" (the default) or "tautulli" (Plex only). */
     public function playSourceKind(): string

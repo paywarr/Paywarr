@@ -30,7 +30,7 @@ SCOPED_KEY = "sa_users_only"  # admin:users only
 PUBLIC = "https://silo.example.com"
 
 INVITATION_FIELDS = {"delivery", "email", "role", "access_group_id", "library_ids", "create_profile", "show_tour", "note"}
-ACCOUNT_FIELDS = {"username", "email", "enabled", "password", "role", "library_ids", "requests_allowed"}
+ACCOUNT_FIELDS = {"username", "email", "enabled", "password", "role", "library_ids", "requests_allowed", "max_streams"}
 LIMIT_FIELDS = {"limit_mode", "max_requests", "window_days", "approval_mode"}
 
 
@@ -84,7 +84,7 @@ def public_account(acc: dict) -> dict:
     return {"id": acc["id"], "username": acc["username"], "email": acc["email"], "role": acc["role"], "permissions": [],
             "enabled": acc["enabled"], "library_ids": acc.get("library_ids"), "password_login": acc["password_login"],
             "password_change_required": False, "is_owner": acc.get("is_owner", False), "break_glass": False,
-            "access_group_id": acc.get("access_group_id"), "requests_allowed": acc.get("requests_allowed"),
+            "access_group_id": acc.get("access_group_id"), "requests_allowed": acc.get("requests_allowed"), "max_streams": acc.get("max_streams"),
             "created_at": "2026-11-01T00:00:00.000Z", "updated_at": now(), "last_active_at": None}
 
 
@@ -298,8 +298,13 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
             if method == "DELETE":
                 silo["accounts"].remove(acc)
                 return 204, None, {}
-            if not isinstance(body, dict) or set(body) - ACCOUNT_FIELDS or any(v is None for k, v in body.items() if k != "library_ids"):
+            if not isinstance(body, dict) or set(body) - ACCOUNT_FIELDS or any(v is None for k, v in body.items() if k not in ("library_ids", "max_streams")):
                 return (*problem(422, "validation_failed"), {})
+            if "max_streams" in body:
+                value = body["max_streams"]
+                if value is not None and (type(value) is not int or value < 0):
+                    return (*problem(422, "validation_failed", "body.max_streams"), {})
+                acc["max_streams"] = value
             if "enabled" in body:
                 acc["enabled"] = bool(body["enabled"])
             if "requests_allowed" in body:
