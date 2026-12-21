@@ -20,9 +20,9 @@ final class AdmissionCopy
     // Field label, default text, multiline (optional description).
     public const GROUPS = [
         'Page headings and introductions' => [
-            'title_application' => ['Application page heading', 'Request access', false],
+            'title_application' => ['Application page heading', 'Welcome', false],
             'title_invite' => ['Invitation page heading', 'Invitation required', false],
-            'intro_open' => ['Applications open', 'Apply below or sign in to check your application.', true],
+            'intro_open' => ['Applications open', 'Choose how you would like to get access, or sign in to check your application.', true],
             'intro_closed' => ['Applications closed', 'Applications are currently closed.', true],
             'intro_invite' => ['Invitation-only introduction', 'You need an invitation to access this site.', true],
             'intro_signin' => ['Existing account instructions', 'Already have an account? Sign in with the email address that received your code.', true],
@@ -43,6 +43,8 @@ final class AdmissionCopy
         'Application form' => [
             'application_heading' => ['Application heading', 'Apply for access', false],
             'application_email' => ['Application email label', 'Email address', false],
+            'application_next_heading' => ['After applying heading', 'What happens next?', false],
+            'application_next' => ['After applying explanation', 'The team will review your application. If approved, you will receive an invitation to register or sign in.', true],
             'application_help' => ['Application instructions', 'Only the review team can see your answers. Leave out passwords and payment details.', true],
             'application_button' => ['Application button', 'Send application', false],
             'application_sent' => ['Confirmation after submitting', 'If eligible, your application will be reviewed. Check your email for an invitation.', false],
@@ -57,7 +59,7 @@ final class AdmissionCopy
             'status_expired' => ['Expired', 'Your invitation has expired. Contact support for a new code.', false],
             'status_declined' => ['Declined', 'Your application was declined. Contact support if you need help.', false],
             'status_revoked' => ['Revoked', 'Your access has been withdrawn. Your services, invoices and support remain available.', false],
-            'status_apply' => ['No decision, applications open', 'Apply below or use an invitation code.', false],
+            'status_apply' => ['No decision, applications open', 'Apply for access or use an invitation code.', false],
             'status_invite' => ['No decision, invitations only', 'A direct invitation is required.', false],
             'registration_error' => ['Registration denied', 'Registration requires a valid shop invitation.', false],
             'redeem_error' => ['Invitation rejected', 'This code could not be used. Check the email address, expiry and latest invitation.', false],

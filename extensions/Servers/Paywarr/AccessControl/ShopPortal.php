@@ -76,9 +76,23 @@ final class ShopPortal
             session()->put('url.intended', route('extensions.wizarr.shop-access', [], false));
         }
         $copy = AdmissionCopy::texts();
-        $html = view('wizarr::client.shop-access', compact('mode', 'user', 'verified', 'status', 'apply', 'copy', 'full', 'buy', 'attempt'))->render();
+        // The query chooses presentation only. The existing server-side policy decides
+        // whether an application or invitation registration form may be shown.
+        $requested = request()->query('view');
+        $invitation = $user === null && !config('settings.registration_disabled');
+        $screen = match (true) {
+            $requested === 'apply' && $apply && !session('shop_access_notice') => 'apply',
+            $requested === 'invitation' && $invitation => 'invitation',
+            default => 'home',
+        };
+        $title = match ($screen) {
+            'apply' => $copy['application_heading'],
+            'invitation' => $copy['register_heading'],
+            default => $copy[$mode === 'invite' ? 'title_invite' : 'title_application'],
+        };
+        $html = view('wizarr::client.shop-access', compact('mode', 'user', 'verified', 'status', 'apply', 'copy', 'full', 'buy', 'attempt', 'screen'))->render();
 
-        return response()->view('layouts.app', ['slot' => new HtmlString($html), 'title' => $copy[$mode === 'invite' ? 'title_invite' : 'title_application']])
+        return response()->view('layouts.app', ['slot' => new HtmlString($html), 'title' => $title])
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')
             ->header('Referrer-Policy', 'no-referrer');
     }
@@ -211,7 +225,7 @@ final class ShopPortal
             return redirect()->route('register');
         }
 
-        return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionCopy::texts()['registration_error']);
+        return redirect()->route('extensions.wizarr.shop-access', ['view' => 'invitation'])->with('shop_access_error', AdmissionCopy::texts()['registration_error']);
     }
 
     public function redeem(Request $request)

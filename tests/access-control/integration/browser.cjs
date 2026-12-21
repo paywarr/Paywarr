@@ -198,18 +198,32 @@ async function fillRegistration(page, email) {
     console.log('  ok    direct URLs and stale registration are blocked');
     await guest.goto(base + '/', {waitUntil:'networkidle'});
     assert.equal(new URL(guest.url()).pathname, '/shop-access');
-    await themeTokenChanges(button(guest, 'Send application'), '--color-primary', '218 80% 47%', 'hsl(var(--color-primary))');
-    await themeTokenChanges(guest.locator('.pw-entry-panel'), '--color-background-secondary', '218 20% 27%', 'hsl(var(--color-background-secondary))');
-    await themeTokenChanges(guest.locator('[data-shop-access]').getByRole('link', {name:'Reset password', exact:true}), '--color-primary', '218 80% 47%', 'hsl(var(--color-primary))', 'color');
-    const invitationChoice = guest.locator('[data-invitation-choice]');
-    assert.equal(await invitationChoice.getAttribute('open'), null, 'invitation must be collapsed while applications are open');
-    await invitationChoice.locator('summary').click();
-    await guest.locator('#entry-register-email').waitFor();
-    await invitationChoice.locator('summary').click();
-    assert.equal(await guest.locator('#entry-register-email').isVisible(), false);
+    const landing = guest.locator('[data-shop-access]');
+    assert.equal(await landing.getAttribute('data-entry-screen'), 'home');
+    assert.equal(await landing.locator('[data-buy-entry]').isVisible(), true, 'available paid access is a primary landing action');
+    assert.equal(await landing.locator('[data-apply-entry]').isVisible(), true, 'open applications are a primary landing action');
+    assert.equal(await guest.locator('#shop-application, #entry-register-email').count(), 0, 'landing has actions only');
+    await themeTokenChanges(landing.locator('.pw-entry-panel'), '--color-background-secondary', '218 20% 27%', 'hsl(var(--color-background-secondary))');
+    await themeTokenChanges(landing.getByRole('link', {name:'Reset password', exact:true}), '--color-primary', '218 80% 47%', 'hsl(var(--color-primary))', 'color');
     for (const width of [320, 768, 1024, 1440]) {
       await guest.setViewportSize({width,height:900});
-      assert.ok(await guest.locator('[data-shop-access]').evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'portal overflow at '+width);
+      assert.ok(await landing.evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'portal overflow at '+width);
+    }
+    await guest.setViewportSize({width:390,height:844});
+    await snap(guest,'welcome-mobile');
+    await landing.locator('[data-invitation-choice]').click();
+    await guest.locator('#entry-register-email').waitFor();
+    assert.equal(await landing.getAttribute('data-entry-screen'), 'invitation');
+    assert.equal(await guest.locator('#shop-application').count(), 0);
+    await landing.locator('.pw-entry-back').click();
+    await landing.locator('[data-apply-entry]').click();
+    await guest.locator('#entry-email').waitFor();
+    assert.equal(await landing.getAttribute('data-entry-screen'), 'apply');
+    assert.equal(await guest.locator('#entry-register-email').count(), 0);
+    await themeTokenChanges(button(guest, 'Send application'), '--color-primary', '218 80% 47%', 'hsl(var(--color-primary))');
+    for (const width of [320, 768, 1024, 1440]) {
+      await guest.setViewportSize({width,height:900});
+      assert.ok(await landing.evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'application overflow at '+width);
     }
     await guest.setViewportSize({width:390,height:844});
     await guest.locator('#entry-email').fill('apply@example.com');
@@ -240,7 +254,10 @@ async function fillRegistration(page, email) {
     await admin.getByText('Shop access saved').first().waitFor();
     await guest.goto(base + '/shop-access', {waitUntil:'networkidle'});
     await guest.getByText('Applications are currently closed.', {exact:false}).waitFor();
-    assert.equal(await guest.locator('#shop-application').count(),0);
+    assert.equal(await guest.locator('#shop-application, [data-apply-entry]').count(),0);
+    await guest.goto(base + '/shop-access?view=apply', {waitUntil:'networkidle'});
+    assert.equal(await guest.locator('[data-shop-access]').getAttribute('data-entry-screen'), 'home');
+    assert.equal(await guest.locator('#shop-application').count(), 0, 'direct application link cannot bypass closure');
     await openTab(admin, 'applications');
     await settings.locator('[data-panel=applications]').getByLabel('Status').selectOption('all');
     await settings.getByLabel('Recipient email').fill('direct@example.com');
@@ -248,6 +265,7 @@ async function fillRegistration(page, email) {
     await settings.locator('.pa-record').filter({hasText:'direct@example.com'}).waitFor();
     console.log('  ok    review, close applications and issue a direct invite');
     await registrant.goto(base + '/shop-access', {waitUntil:'networkidle'});
+    await registrant.locator('[data-invitation-choice]').click();
     await registrant.locator('#entry-register-email').fill('wrong-registration@example.com');
     await registrant.locator('#entry-register-code').fill(process.env.TEST_REGISTRATION_CODE);
     await button(registrant,'Continue to registration').click();
