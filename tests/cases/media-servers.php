@@ -365,6 +365,23 @@ test('Silo: the product page lists Silo and its libraries', function () {
     same(['Silo: Movies', 'Silo: Shows'], array_column($fields['library_ids']['options'], 'label'), 'its libraries');
     ok(!isset($fields['additional_server_ids']), 'one configured server has no additional server picker');
 });
+test('Silo: a product lists and propagates the selected access group to a claimed account', function () {
+    $fields = array_column(silo()->getProductConfig(), null, 'name');
+    same([['value' => '1', 'label' => 'Default'], ['value' => '7', 'label' => 'Premium']], $fields['silo_access_group_id']['options'], 'available groups');
+    $service = service();
+    $data = silo()->createServer($service, siloSettings(['silo_access_group_id' => '7']), props($service));
+    $posts = array_values(array_filter(siloState()['requests'], fn ($r) => $r['method'] === 'POST' && $r['path'] === '/api/v2/admin/invitations'));
+    same('7', $posts[0]['body']['access_group_id'] ?? null, 'product group, not default');
+    $claim = stub('/_test/silo-accept', ['link' => $data['invite_url'], 'username' => 'premium']);
+    ok(!empty($claim['account']), 'invitation claimed');
+    $accounts = array_column(siloState()['accounts'], null, 'id');
+    same('7', $accounts[$claim['account']]['access_group_id'], 'group retained on account');
+});
+test('Silo: missing configured access group does not create a default-group invitation', function () {
+    $service = service();
+    throws(fn () => silo()->createServer($service, siloSettings(['silo_access_group_id' => '999']), props($service)), 'selected Silo access group', 'reject missing group');
+    same([], siloState()['invitations'], 'no access granted');
+});
 test('Silo: first payment makes one link invitation for an ordinary account, with the chosen libraries', function () {
     $service = service();
     $data = silo()->createServer($service, siloSettings(), $service->propertyArray());

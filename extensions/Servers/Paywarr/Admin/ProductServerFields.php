@@ -14,7 +14,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 
 final class ProductServerFields
 {
-    private const BASIC_FIELDS = ['settings.library_ids', 'settings.additional_server_ids', 'error'];
+    private const BASIC_FIELDS = ['settings.silo_access_group_id', 'settings.library_ids', 'settings.additional_server_ids', 'error'];
 
     private const PRODUCT_GROUPS = [
         'Requests' => ['settings.seerr_included', 'settings.direct_arr_requests', 'settings.request_server_ids', 'settings.extra_requests'],

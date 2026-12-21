@@ -69,6 +69,25 @@ class SiloClient implements MediaAccessClient
         ], $this->request('get', '/api/v2/libraries')['items'] ?? []);
     }
 
+    /** @return array<int, array{value: string, label: string}> */
+    public function accessGroups(): array
+    {
+        $items = $this->request('get', '/api/v2/admin/access-groups')['items'] ?? null;
+        if (!is_array($items)) {
+            throw new WizarrException('Invalid Silo access group list.');
+        }
+
+        $groups = [];
+        foreach ($items as $item) {
+            if (!is_array($item) || !is_string($item['id'] ?? null) || trim($item['id']) === '' || !is_string($item['name'] ?? null)) {
+                throw new WizarrException('Invalid Silo access group.');
+            }
+            $groups[] = ['value' => $item['id'], 'label' => $item['name']];
+        }
+
+        return $groups;
+    }
+
     /**
      * Pending, used and expired invitations, as Wizarr lists them. A revoked
      * one is left out: for Paywarr it no longer exists. Silo never lists the

@@ -581,7 +581,16 @@ trait Grants
             $payload['library_ids'] = $libraryIds;
         }
 
-        $invitation = $this->client()->createInvitation($payload);
+        $client = $this->client();
+        // Access group IDs belong to one Silo installation. Never copy a main
+        // server's group to an additional server.
+        if (!$additional && $client instanceof SiloClient && ($group = trim((string) ($settings['silo_access_group_id'] ?? ''))) !== '') {
+            if (!in_array($group, array_column($client->accessGroups(), 'value'), true)) {
+                throw new WizarrException('The selected Silo access group is no longer available. Update the product before inviting.');
+            }
+            $payload['access_group_id'] = $group;
+        }
+        $invitation = $client->createInvitation($payload);
         $invitation['url'] = $this->absoluteUrl($invitation['url'] ?? null, (string) $invitation['code']);
         $this->setProperty($service, self::PROP_LINK_FAILED, '', null);
 
