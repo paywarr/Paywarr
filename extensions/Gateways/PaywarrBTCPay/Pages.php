@@ -99,7 +99,15 @@ final class Pages
             $gateway=Runtime::record(); $settings=Runtime::settings($gateway); $mode=$gateway->enabled?Runtime::mode($settings):'disabled';
             foreach (['live','test'] as $environment) {
                 try { $server=Runtime::client($gateway,$environment)->url; } catch (\Throwable) { $server=null; }
-                $networks[$environment]=['server'=>$server,'webhook'=>Runtime::secret($environment)!=='','counter'=>Runtime::confirmationCounterEnabled($settings,$environment)];
+                $networks[$environment]=['server'=>$server,'webhook'=>Runtime::secret($environment,$gateway)!=='',
+                    'counter'=>Runtime::confirmationCounterEnabled($settings,$environment),
+                    'diagnostic'=>null,'delivery'=>null];
+                if (CryptoPages::canConfigure(Auth::user())) {
+                    try {
+                        $networks[$environment]['diagnostic']=Diagnostics::last($gateway,$environment,'connection');
+                        $networks[$environment]['delivery']=Diagnostics::last($gateway,$environment,'webhook');
+                    } catch (\Throwable) { /* Old or unavailable diagnostics are unknown. */ }
+                }
             }
         } catch (\Throwable) {}
         $filters=request()->validate([
@@ -130,34 +138,37 @@ final class Pages
             'canConfigure'=>CryptoPages::canConfigure(Auth::user()),'canApprove'=>CryptoPages::canApprove(Auth::user()),
         ])->render()),'title'=>__('Bitcoin payments')]);
     }
+    public static function diagnosticLabel(string $status): string
+    {
+        return match ($status) {
+            'ok'=>__('Accessible'),
+            'enabled'=>__('Enabled in store'),
+            'missing'=>__('Not enabled in store. Check BTCPay payment methods.'),
+            'synced'=>__('Server reports fully synchronized'),
+            'syncing'=>__('Server reports synchronization incomplete'),
+            'not_requested'=>__('Not requested'),
+            'redirect'=>__('API redirected. Check HTTPS address and access proxy.'),
+            'unauthorized'=>__('Authentication rejected. Check API key and access proxy.'),
+            'forbidden'=>__('Access denied. Check store-scoped permission and proxy.'),
+            'not_found'=>__('API resource not found. Check address and store ID.'),
+            'rate_limited'=>__('Rate limited. Try again later.'),
+            'provider_unavailable'=>__('Provider unavailable. Check BTCPay and proxy.'),
+            'transport'=>__('Connection failed. Check DNS, TLS and Docker networking.'),
+            'invalid_response'=>__('Unexpected API response. Check proxy and BTCPay version.'),
+            'configuration_or_evidence'=>__('Check server address, store ID and encrypted API key.'),
+            default=>__('Not checked'),
+        };
+    }
+
     public function connection(Request $request)
     {
         abort_unless(CryptoPages::canConfigure(Auth::user()),404);
         $data=$request->validate(['environment'=>'required|in:live,test']);
         try {
-            $gateway=Runtime::record(); $client=Runtime::client($gateway,$data['environment']);
-            if (!$client->check()) { return $this->result('Store response did not match the saved store ID or invoice list.'); }
-            if (!Runtime::confirmationCounterEnabled(Runtime::settings($gateway),$data['environment'])) {
-                return $this->result('Store and invoice list are accessible. The block confirmation counter is disabled.');
-            }
-            try {
-                if ($client->checkWallet()) { return $this->result('Store, invoices and wallet are readable. Synchronization and payment readiness still need verification.'); }
-                $diagnostic='invalid_response';
-            } catch (\Throwable $error) { $diagnostic=GreenfieldClient::diagnostic($error); }
-            return redirect()->route('extensions.paywarr-btcpay.admin')->with('btcpay_message',
-                __('Store and invoices are accessible.').' '.self::confirmationHelp(['confirmation_diagnostic'=>$diagnostic]));
-        } catch (\Throwable $error) {
-            return $this->result(match (GreenfieldClient::diagnostic($error)) {
-                'redirect'=>'The API returned a redirect. Check the HTTPS address and any access proxy or login requirement.',
-                'unauthorized'=>'BTCPay rejected authentication. Check the saved API key and access proxy.',
-                'forbidden'=>'Access denied. Check store-scoped API permissions and access proxy rules.',
-                'not_found'=>'The API or store was not found. Check the server address and store ID.',
-                'rate_limited'=>'BTCPay is rate limited. Try the connection test later.',
-                'provider_unavailable'=>'BTCPay or its proxy is unavailable. Check the server and node status.',
-                'transport'=>'Could not connect. Check DNS, TLS, Docker networking and server availability.',
-                'invalid_response'=>'The API returned an unexpected response. Check proxy and BTCPay version.',
-                default=>'Check the saved server address, store ID and encrypted API key.',
-            });
+            Diagnostics::check(Runtime::record(),$data['environment']);
+            return $this->result('Connection check completed. Review the saved results below.');
+        } catch (\Throwable) {
+            return $this->result('Connection check could not be saved. Check the gateway settings and database.');
         }
     }
     public function refresh(Request $request)

@@ -82,9 +82,9 @@ final class Runtime
     }
 
     /** Saved encrypted, or not at all. */
-    public static function secret(string $environment): string
+    public static function secret(string $environment,?Gateway $gateway=null): string
     {
-        $row=self::record()->settings->firstWhere('key',$environment.'_webhook_secret');
+        $row=($gateway??self::record())->settings->firstWhere('key',$environment.'_webhook_secret');
         return $row&&$row->encrypted&&is_string($row->value)?$row->value:'';
     }
 
