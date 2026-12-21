@@ -67,6 +67,22 @@ patch_view "$component" '$this->pay = ExtensionHelper::pay(Gateway::where(' \
         }' 'Paywarr gateway validation feedback'
 grep -Fq 'Paywarr gateway validation feedback' "$component" || exit 1
 
+# Separate markers allow upgrades from the first feedback patch.
+patch_view "$component" 'public function processPayment()' \
+    '    /* Paywarr payment selection reset */
+    public function updatedSelectedMethod()
+    {
+        $this->resetValidation("selectedMethod");
+    }
+
+    public function processPayment()' 'Paywarr payment selection reset'
+patch_view "$component" '$this->addError("selectedMethod", $messages["selectedMethod"][0]);' \
+    '            $this->addError("selectedMethod", $messages["selectedMethod"][0]);
+            /* Paywarr payment error focus */
+            $this->dispatch("paywarr-payment-error");' 'Paywarr payment error focus'
+grep -Fq 'Paywarr payment selection reset' "$component" || exit 1
+grep -Fq 'Paywarr payment error focus' "$component" || exit 1
+
 for theme in "$1"/themes/* "$1"/themes_default/*; do
     view="$theme/views/invoices/partials/payment-options.blade.php"
     [ -f "$view" ] || continue
@@ -77,4 +93,14 @@ for theme in "$1"/themes/* "$1"/themes_default/*; do
         @enderror
         <x-button.primary class="w-full" wire:click="processPayment" wire:loading.attr="disabled"' \
         'Paywarr gateway validation feedback'
+    # Upgrade existing installed views as well as clean builds.
+    patch_view "$view" '<p role="alert" class="mb-3 text-sm text-error">{{ $message }}</p>' \
+        '            <div data-paywarr-payment-error role="alert" tabindex="-1"
+                x-data x-init="$nextTick(() => $el.focus())"
+                x-on:paywarr-payment-error.window="$nextTick(() => $el.focus())"
+                class="mb-3 rounded-lg border border-neutral bg-background-secondary p-3 text-sm text-base break-words">
+                <p class="font-medium">{{ $message }}</p>
+                <p class="mt-2">{{ __("If you have already sent a payment, do not send another. Contact support with the reference below.") }}</p>
+                <p class="mt-2 font-medium">{{ __("Support reference: Invoice :invoice", ["invoice" => $invoice->getRouteKey()]) }}</p>
+            </div>' 'data-paywarr-payment-error'
 done
