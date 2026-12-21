@@ -14,6 +14,7 @@
             @endforeach
             @auth
             @foreach($sections as $section)
+            @if($section['key'] === 'staff')<x-navigation.more :links="$more" />@endif
             @if($section['staffPanel'] ?? false)<a href="{{ route('filament.admin.pages.dashboard') }}">{{ __('navigation.admin') }}</a>@endif
             @endforeach
             @endauth
