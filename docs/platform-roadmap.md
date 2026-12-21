@@ -21,7 +21,7 @@ A self-hosted commerce and service-management platform for lawful digital servic
 
 Owner decision 2026-12-17: do not recreate functionality already available in Paywarr or Paymenter.
 
-Before each implementation slice, inspect the actual Paywarr source and the pinned supported Paymenter source (currently 1.5.9), including models, extension hooks, events, jobs, permissions, admin pages, migrations and existing tests where relevant. Do not rely solely on product documentation or a newer upstream version. Record the reviewed revision and file/method references in the PR.
+Before each implementation slice, inspect the actual Paywarr source and the exact pinned Paymenter source for the intended channel (develop selects v1.6.1 via paymenter-candidate.json; stable approval is separate), including models, extension hooks, events, jobs, permissions, admin pages, migrations and existing tests where relevant. Do not rely solely on product documentation or a newer upstream version. Record the reviewed revision and file/method references in the PR.
 
 Classify each proposed capability as **reuse unchanged**, **extend existing**, or **new — demonstrated gap**. Prefer the first two. A new component needs evidence of the missing capability, explanation of why existing extension points are insufficient, and regression tests. If the supported upstream implementation cannot be inspected, mark the relevant design decision unverified and defer duplicating that behavior.
 
@@ -110,3 +110,7 @@ Issues #187–#193 track shared invoice reservation, native checkout feedback, r
 Checkout follow-up: retain the recorded completion time, first observed receipt, elapsed time and validated on-chain IDs on the final receipt; improve the mobile waiting layout. Numeric confirmations and network-specific explorer links require verified provider/network information; do not infer them from payment status. Real settlement and webhook evidence remain open.
 
 Optional BTC block counter follow-up: use the documented store wallet transaction GET with store-limited read-only permission and invoice checkout speed policy; show minimum count across identified on-chain receipts. Keep current LowSpeed creation policy and settlement rules unchanged. Wallet permission/response compatibility on the owner's actual BTCPay 2.x instance still needs verification. No external explorer or RPC exposure.
+
+## Legacy server identity (#150)
+
+[Inventory and migration gates](server-identity-migration.md): phase 1 adds a read-only database inventory and extends the existing real SQLite/MariaDB upgrade/restore fixture with server identity, settings and queue history. No runtime or persisted rename in this phase; require green CI and subsequent explicit migration work before closing #150.

@@ -95,6 +95,8 @@ jobs:
           php -l tools/discord-check.php
           php -l tools/seerr-check.php
           php -l tools/stats-check.php
+          php -l tools/server-identity-audit.php
+          bash -n docker/upgrade-test.sh
           bash -n tests/stats/run.sh
           bash -n tests/stats/integration/run.sh
           for f in $(find tests/stats -name '*.php'); do php -l "$f"; done
