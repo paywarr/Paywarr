@@ -7,6 +7,20 @@
         let ends = Date.now() + Number(root.dataset.remaining) * 1000;
         let final = 'final' in root.dataset;
         let timer;
+        let elapsed = null;
+        let elapsedStart = 0;
+        const initialElapsed = one('[data-elapsed]').dataset.seconds;
+        if (initialElapsed !== '') { elapsed = Number(initialElapsed); elapsedStart = performance.now(); }
+        const pollStatus = (state) => {
+            const status = one('[data-poll-status]');
+            status.hidden = final;
+            root.dataset.pollState = state;
+            one('[data-poll-wait]').hidden = state !== 'waiting';
+            one('[data-poll-checking]').hidden = state !== 'checking';
+            one('[data-poll-offline]').hidden = state !== 'offline';
+        };
+        pollStatus('waiting');
+        root.dataset.providerUnavailable = one('[data-check-unavailable]').hidden ? '0' : '1';
         let payable = !one('[data-payment]').hidden;
         let lightning = root.dataset.lightningAvailable === '1';
         const selectMethod = () => {
@@ -44,7 +58,9 @@
                 formatTime(time, value);
             }
             one('[data-elapsed-row]').hidden = receipt?.elapsed_seconds == null;
-            one('[data-elapsed]').textContent = formatElapsed(receipt?.elapsed_seconds);
+            elapsed = receipt?.elapsed_seconds ?? null;
+            elapsedStart = performance.now();
+            one('[data-elapsed]').textContent = formatElapsed(elapsed);
             const ids = receipt?.transactions ?? [];
             one('[data-transactions-row]').hidden = !ids.length;
             one('[data-transactions]').replaceChildren(...ids.map(id => {
@@ -91,6 +107,7 @@
             showConfirmation(now.confirmation);
             ends = Date.now() + now.remaining * 1000;
             final = now.final;
+            if (final) root.dataset.final = '';
             const pay = now.payment;
             payable = Boolean(pay) && now.remaining > 0;
             lightning = Boolean(pay?.lightning);
@@ -105,13 +122,17 @@
         };
         const ask = async () => {
             if (!root.isConnected || final) return;
+            pollStatus('checking');
             try {
                 const answer = await fetch(root.dataset.statusUrl, { headers: { Accept: 'application/json' }, cache: 'no-store' });
                 if (!answer.ok) throw new Error(String(answer.status));
                 show(await answer.json());
+                pollStatus('waiting');
+                root.dataset.providerUnavailable = one('[data-check-unavailable]').hidden ? '0' : '1';
             } catch {
                 // Old instructions may no longer be safe to pay.
                 one('[data-notice]').textContent = root.dataset.offline;
+                pollStatus('offline');
                 payable = false;
                 selectMethod();
             }
@@ -119,7 +140,10 @@
             if (!final) timer = setTimeout(ask, 10000);
         };
         const tick = setInterval(() => {
-            if (!root.isConnected) return clearInterval(tick);
+            if (!root.isConnected || final) return clearInterval(tick);
+            if (elapsed !== null && root.dataset.phase === 'confirming' && root.dataset.pollState !== 'offline') {
+                one('[data-elapsed]').textContent = formatElapsed(elapsed + Math.floor((performance.now() - elapsedStart) / 1000));
+            }
             const left = Math.max(0, Math.round((ends - Date.now()) / 1000));
             one('[data-countdown]').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
             if (left === 0) {
