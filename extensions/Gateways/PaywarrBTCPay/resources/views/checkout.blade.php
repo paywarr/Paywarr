@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.8' }}">
+<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.9' }}">
 @php
     $test=$row['environment']==='test';
     $payment=$now['payment'];
@@ -6,7 +6,7 @@
     $receipt=$now['receipt'];
     $copy=fn (string $field, string $text)=>'<button type="button" class="pw-monero__button" data-copy="'.e($field).'">'.e($text).'</button>';
 @endphp
-<section class="pw-monero" data-btcpay data-phase="{{ $now['phase'] }}" data-status-url="{{ route('extensions.paywarr-btcpay.status',['order'=>$row['order_id']]) }}"
+<section class="pw-monero pw-crypto-checkout" data-btcpay data-phase="{{ $now['phase'] }}" data-status-url="{{ route('extensions.paywarr-btcpay.status',['order'=>$row['order_id']]) }}"
     data-lightning-available="{{ empty($payment['lightning']) ? '0' : '1' }}"
     data-remaining="{{ $now['remaining'] }}" @if($now['final']) data-final @endif
     data-copied="{{ __('Copied') }}" data-copy-failed="{{ __('Could not copy. The text is selected, so you can copy it yourself.') }}"
@@ -24,15 +24,15 @@
     <article class="pw-monero__card">
         <div class="pw-monero__summary">
             <div><p class="pw-monero__eyebrow">{{ $invoice ? __('Invoice :id',['id'=>$invoice->id]) : __('Test amount') }}</p><p class="pw-monero__total">{{ $row['price'] }} <span>{{ $row['currency'] }}</span></p></div>
-            <div class="pw-monero__status pw-btc__status">
-                <div class="pw-btc__signal" aria-hidden="true">
-                    <span class="pw-btc__signal-ring"></span>
-                    <span class="pw-btc__signal-icon"><x-ri-bit-coin-fill /></span>
-                    <span class="pw-btc__signal-check">✓</span>
+            <div class="pw-monero__status pw-crypto__status">
+                <div class="pw-crypto__signal" aria-hidden="true">
+                    <span class="pw-crypto__signal-ring"></span>
+                    <span class="pw-crypto__signal-icon"><x-ri-bit-coin-fill /></span>
+                    <span class="pw-crypto__signal-check">✓</span>
                 </div>
-                <div class="pw-btc__status-copy">
+                <div class="pw-crypto__status-copy">
                     <p role="status" data-label>{{ $now['label'] }}</p>
-                    <p class="pw-monero__hint pw-btc__activity" data-poll-status hidden aria-live="polite">
+                    <p class="pw-monero__hint pw-crypto__activity" data-poll-status hidden aria-live="polite">
                         <span data-poll-wait>{{ __('Automatic status checks') }}</span>
                         <span data-poll-checking hidden>{{ __('Checking payment status…') }}</span>
                         <span data-poll-offline hidden>{{ __('Connection interrupted — retrying') }}</span>
@@ -44,17 +44,17 @@
                 <p class="pw-monero__timer" data-countdown>{{ intdiv($now['remaining'],60) }}:{{ str_pad((string)($now['remaining']%60),2,'0',STR_PAD_LEFT) }}</p>
             </div>
         </div>
-        <div class="pw-monero__body pw-btc__body">
+        <div class="pw-monero__body pw-crypto__body">
             <p class="pw-monero__notice" data-notice>{{ $now['notice'] }}</p>
-            <section data-confirmation @if(!$confirmation) hidden @endif class="pw-btc__confirmation" aria-label="{{ __('Payment confirmation') }}">
-                <div class="pw-btc__confirmation-main">
+            <section data-confirmation @if(!$confirmation) hidden @endif class="pw-crypto__confirmation" aria-label="{{ __('Payment confirmation') }}">
+                <div class="pw-crypto__confirmation-main">
                     <p class="pw-monero__eyebrow" data-confirmation-pending @if(!empty($confirmation['complete'])) hidden @endif>{{ __('Waiting for network confirmation') }}</p>
                     <p class="pw-monero__eyebrow" data-confirmation-complete @if(empty($confirmation['complete'])) hidden @endif>{{ __('Block confirmations at completion') }}</p>
                     <p class="pw-btc__amount" data-count-row @if(!isset($confirmation['progress'])) hidden @endif>
                         {{ __('Confirmations') }}: <span data-block-count>{{ $confirmation['progress']['count']??'' }}</span>/<span data-block-required>{{ $confirmation['progress']['required']??'' }}</span>
                     </p>
                     <p class="pw-monero__hint" data-count-unavailable @if(isset($confirmation['progress'])) hidden @endif>{{ __('Confirmation count unavailable.') }}</p>
-                    <div class="pw-btc__progress-track"><progress class="pw-monero__progress" data-block-progress @if(!empty($confirmation['complete'])&&!isset($confirmation['progress'])) hidden @endif aria-label="{{ __('Block confirmations') }}"
+                    <div class="pw-crypto__progress-track"><progress class="pw-monero__progress" data-block-progress @if(!empty($confirmation['complete'])&&!isset($confirmation['progress'])) hidden @endif aria-label="{{ __('Block confirmations') }}"
                         @if(isset($confirmation['progress'])) value="{{ min($confirmation['progress']['count'],$confirmation['progress']['required']) }}" max="{{ $confirmation['progress']['required'] }}" @endif></progress></div>
                     <p class="pw-monero__hint" data-count-hint @if(!isset($confirmation['progress'])) hidden @endif>{{ __('Lowest confirmation count across the received Bitcoin transactions. Payment is complete only when BTCPay confirms settlement.') }}</p>
                     <p class="pw-monero__hint" data-confirmation-timing @if(!empty($confirmation['complete'])) hidden @endif>{{ __('On-chain confirmation can take an hour or longer. Network timing varies, especially on testnet. This page checks automatically.') }}</p>

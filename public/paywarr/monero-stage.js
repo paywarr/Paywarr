@@ -36,6 +36,15 @@
         const put = (element, value) => {
             if (element && element.textContent !== value) element.textContent = value;
         };
+        const pollStatus = get('[data-poll-status]');
+        function setPollState(state) {
+            root.dataset.pollState = state;
+            if (pollStatus) pollStatus.hidden = phase === 'credited';
+            for (const [name, selector] of [['waiting','[data-poll-wait]'],['checking','[data-poll-checking]'],['offline','[data-poll-offline]']]) {
+                const element = get(selector);
+                if (element) element.hidden = state !== name;
+            }
+        }
         function instructions(payment) {
             if (!payment || typeof payment.amount !== 'string' || !/^\d+(?:\.\d{1,12})?$/.test(payment.amount)
                 || typeof payment.address !== 'string' || !/^[78][1-9A-HJ-NP-Za-km-z]{94}$/.test(payment.address)
@@ -56,6 +65,10 @@
             const progress = timely || ['confirming','verifying','credited'].includes(next);
             if (deadlinePanel) deadlinePanel.hidden = progress || next === 'review';
             if (progressPanel) progressPanel.hidden = !progress;
+            const pendingTitle = get('[data-confirmation-pending]');
+            const completeTitle = get('[data-confirmation-complete]');
+            if (pendingTitle) pendingTitle.hidden = next === 'credited';
+            if (completeTitle) completeTitle.hidden = next !== 'credited';
             if (timelyPanel) timelyPanel.hidden = !timely || next === 'credited';
             const count = Number.isInteger(confirmations) && confirmations >= 0 && confirmations <= 10 ? confirmations : null;
             put(countLabel, count === null ? '—/10' : count + '/10');
@@ -104,6 +117,7 @@
         function unavailable() {
             // Keep a recorded payment recorded even if a later status request fails.
             if (phase !== 'credited' && phase !== 'expired') show('unavailable',root.dataset.unavailable);
+            setPollState('offline');
             tick();
         }
         async function poll(manual = false) {
@@ -121,6 +135,7 @@
                 return;
             }
             pending = true;
+            setPollState('checking');
             const controller = new AbortController();
             const timeout = setTimeout(() => controller.abort(),manual ? 90000 : 12000);
             try {
@@ -147,6 +162,7 @@
                 deadline = Math.min(deadline,performance.now() + data.remaining * 1000);
                 put(checked,typeof data.last_checked_at === 'string' ? data.last_checked_at : '—');
                 show(data.phase,data.label,data.payment,data.confirmations,data.detected_before_deadline);
+                setPollState('waiting');
                 if (manual) put(refreshStatus,data.check_requested ? root.dataset.checkStarted : root.dataset.checkSkipped);
                 tick();
             } catch (_) {

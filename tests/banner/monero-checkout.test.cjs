@@ -5,8 +5,8 @@ const path = require('node:path');
 const address = '7' + 'B'.repeat(94);
 const payment = { amount: '0.004', address, qr: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciLz4=' };
 const active = { phase: 'awaiting', label: 'Awaiting payment', remaining: 600, payment_available: true, confirmations:null, detected_before_deadline:false, payment, last_checked_at: '2026-12-16 07:50:01' };
-const html = '<article data-monero-stage data-checkout="true" data-phase="awaiting" data-status-url="/status" data-refresh-url="/refresh" data-csrf="fixture-token" data-check-started="Checked" data-check-skipped="Recently checked" data-remaining="600" data-unavailable="Status unavailable" data-expired="Expired" data-retry="Refresh status" data-refreshing="Checking" data-copied="Copied" data-copy-failed="Select and copy" data-instructions="Scan or copy" data-paused="Do not send additional funds" data-detected="Do not send again" data-recorded="Payment recorded">' +
-  '<p data-stage-label role="status">Awaiting payment</p><div data-checkout-deadline><span data-stage-countdown></span></div><div data-checkout-progress hidden><span data-checkout-count></span><progress data-checkout-bar max="10" value="0"></progress></div><p data-checkout-timely hidden>Payment received before deadline</p><span data-stage-checked></span>' +
+const html = '<article class="pw-monero pw-crypto-checkout" data-monero-stage data-checkout="true" data-phase="awaiting" data-status-url="/status" data-refresh-url="/refresh" data-csrf="fixture-token" data-check-started="Checked" data-check-skipped="Recently checked" data-remaining="600" data-unavailable="Status unavailable" data-expired="Expired" data-retry="Refresh status" data-refreshing="Checking" data-copied="Copied" data-copy-failed="Select and copy" data-instructions="Scan or copy" data-paused="Do not send additional funds" data-detected="Do not send again" data-recorded="Payment recorded">' +
+  '<div class="pw-monero__summary"><div><p>Invoice 26</p><p class="pw-monero__total">13.00 USD</p></div><div class="pw-crypto__status"><div class="pw-crypto__signal"><span class="pw-crypto__signal-ring"></span><span class="pw-crypto__signal-icon">XMR</span><span class="pw-crypto__signal-check">✓</span></div><div class="pw-crypto__status-copy"><p data-stage-label role="status">Awaiting payment</p><p data-poll-status hidden class="pw-crypto__activity"><span data-poll-wait>Automatic status checks</span><span data-poll-checking hidden>Checking payment status</span><span data-poll-offline hidden>Connection interrupted</span></p></div></div></div><div data-checkout-deadline><span data-stage-countdown></span></div><div class="pw-crypto__confirmation" data-checkout-progress hidden><p data-confirmation-pending>Blockchain confirmations</p><p data-confirmation-complete hidden>Block confirmations at completion</p><span data-checkout-count></span><progress class="pw-monero__progress" data-checkout-bar max="10" value="0"></progress></div><p data-checkout-timely hidden>Payment received before deadline</p><span data-stage-checked></span>' +
   '<div data-stage-payment><img data-checkout-qr src="' + payment.qr + '"><input id="stage-quote" value="0.004"><button data-stage-copy="stage-quote"><span data-copy-label>Copy amount</span></button><textarea id="stage-address">' + address + '</textarea></div>' +
   '<p data-checkout-notice></p><p data-checkout-refresh-status></p><section data-checkout-success hidden>Payment successful</section><p data-checkout-copy-status role="status"></p><button data-checkout-refresh><span data-refresh-label>Refresh status</span></button>' +
   '<ol><li data-checkout-step="amount"></li><li data-checkout-step="payment"></li><li data-checkout-step="recorded"></li></ol></article>';
@@ -30,20 +30,31 @@ const html = '<article data-monero-stage data-checkout="true" data-phase="awaiti
       return route.fulfill({ contentType: 'text/html', body: html });
     });
     await page.goto('http://127.0.0.1:8898/');
+    await page.addStyleTag({path:path.resolve(__dirname,'../../public/paywarr/monero-checkout.css')});
     await page.clock.install();
     await page.addScriptTag({path: path.resolve(__dirname, '../../public/paywarr/monero-stage.js')});
     const details = page.locator('[data-stage-payment]');
     await page.waitForFunction(() => document.querySelector('[data-stage-checked]').textContent !== '');
     assert.equal(await details.isVisible(), true);
+    await page.locator('[data-poll-wait]').waitFor();
+    for (const width of [320,768,1024,1440]) {
+      await page.setViewportSize({width,height:900});
+      assert.ok(await page.locator('[data-monero-stage]').evaluate(e => e.scrollWidth <= e.clientWidth+1), 'overflow at '+width);
+    }
+    await page.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await page.locator('.pw-crypto__signal-ring').evaluate(e=>getComputedStyle(e).animationName),'none');
     // Temporary HTTP failure must pause payment, not silently lose instructions forever.
     code = 503;
     await page.clock.runFor(15000);
     await details.waitFor({state:'hidden'});
+    await page.locator('[data-poll-offline]').waitFor();
+    assert.equal(await page.locator('.pw-crypto__signal-check').isVisible(),false);
     code = 200;
     response = {...active, remaining: 550};
     await page.clock.runFor(15000);
     await details.waitFor({state:'visible', timeout:5000});
     assert.equal(await page.locator('#stage-address').inputValue(), address);
+    await page.locator('[data-poll-wait]').waitFor();
     assert.equal(await page.locator('#stage-quote').inputValue(), '0.004');
     // Clipboard feedback and an immediate, in-place manual refresh.
     await page.locator('[data-stage-copy]').click();
@@ -75,6 +86,11 @@ const html = '<article data-monero-stage data-checkout="true" data-phase="awaiti
     assert.equal(await details.isVisible(), false);
     assert.equal(await page.locator('[data-checkout-step="recorded"]').getAttribute('aria-current'),'step');
     assert.equal(await page.locator('[data-checkout-success]').isVisible(),true);
+    assert.equal(await page.locator('[data-checkout-count]').textContent(),'10/10');
+    assert.equal(await page.locator('[data-checkout-bar]').getAttribute('value'),'10');
+    assert.equal(await page.locator('[data-confirmation-complete]').isVisible(),true);
+    assert.equal(await page.locator('[data-poll-status]').isVisible(),false);
+    assert.equal(await page.locator('.pw-crypto__signal-check').isVisible(),true);
     assert.deepEqual(errors, []);
     // Reload while unavailable, then recover without a navigation.
     await page.unrouteAll();

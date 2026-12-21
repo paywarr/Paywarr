@@ -1,4 +1,4 @@
-/* Native Monero checkout. Scoped to this page; independent of Tailwind's source scan.
+/* Native crypto checkout. Scoped to this page; independent of Tailwind's source scan.
    All surfaces and interaction colors come from the active Paymenter/Paywarr theme. */
 .pw-monero {
     --pw-accent: hsl(var(--color-primary, 213 90% 50%));
@@ -231,66 +231,74 @@
 [data-btcpay] .pw-btc__receipt ul { margin:.25rem 0 0; padding:0; list-style:none; font-size:.8rem; }
 [data-btcpay] .pw-btc__amount { font-size:1.15rem; font-weight:700; }
 [data-btcpay] [data-confirmation] .pw-monero__progress:not([value]) { opacity:1; }
-@keyframes pw-btc-waiting { from { background-position:150% 0; } to { background-position:-150% 0; } }
+@keyframes pw-crypto-waiting { from { background-position:150% 0; } to { background-position:-150% 0; } }
 @media (prefers-reduced-motion:no-preference) {
     [data-btcpay] [data-confirmation] .pw-monero__progress:not([value])::-webkit-progress-bar { background:linear-gradient(90deg,var(--pw-line) 0%,var(--pw-accent) 50%,var(--pw-line) 100%); background-size:200% 100%; animation:pw-btc-waiting 2s linear infinite; }
 }
 @media (max-width:640px) {
-    [data-btcpay] .pw-monero__body { gap:.85rem !important; }
+    .pw-crypto-checkout .pw-monero__body { gap:.85rem; }
     [data-btcpay] .pw-monero__notice { margin-top:0 !important; }
 }
 @media (max-width:360px) { [data-btcpay] .pw-btc__receipt { grid-template-columns:1fr; } }
 
-/* Bitcoin: status-first checkout, scoped to this gateway. Animation never represents a block count. */
-[data-btcpay] { --pw-btc-success:hsl(var(--color-success, var(--color-primary, 213 90% 50%))); }
-[data-btcpay] .pw-monero__summary { grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto; gap:1.25rem; }
-[data-btcpay] .pw-btc__status { display:flex; align-items:center; gap:1rem; min-width:0; }
-[data-btcpay] .pw-btc__status-copy { min-width:0; }
-[data-btcpay] [data-label] { font-size:clamp(1rem,2.4vw,1.3rem); font-weight:750; line-height:1.35; overflow-wrap:anywhere; }
-[data-btcpay] .pw-btc__signal { position:relative; isolation:isolate; display:grid; place-items:center; flex:0 0 3.75rem; aspect-ratio:1; border-radius:50%; background:var(--pw-tint); color:var(--pw-accent); border:1px solid var(--pw-line); }
-[data-btcpay] .pw-btc__signal-ring { position:absolute; inset:-4px; border:2px solid transparent; border-radius:50%; }
-[data-btcpay] :is(.pw-btc__signal-icon,.pw-btc__signal-check) { display:grid; place-items:center; width:100%; height:100%; font-size:1.8rem; font-weight:750; }
-[data-btcpay] .pw-btc__signal-icon svg { width:1.8rem; height:1.8rem; }
-[data-btcpay] .pw-btc__signal-check { display:none; }
-[data-btcpay][data-phase=credited] .pw-btc__signal { color:var(--pw-btc-success); border-color:currentColor; background:color-mix(in srgb,var(--pw-btc-success) 12%,var(--pw-surface)); }
-[data-btcpay][data-phase=credited] .pw-btc__signal-icon { display:none; }
-[data-btcpay][data-phase=credited] .pw-btc__signal-check { display:grid; }
-[data-btcpay] .pw-btc__activity { margin-top:.3rem; display:flex; align-items:center; gap:.45rem; }
-[data-btcpay] .pw-btc__activity::before { content:""; width:.5rem; height:.5rem; border-radius:50%; background:currentColor; flex:none; }
-[data-btcpay][data-poll-state=offline] .pw-btc__activity { color:var(--pw-ink); }
-[data-btcpay] .pw-btc__body { display:grid; gap:1rem; }
-[data-btcpay] .pw-monero__notice { margin-top:0 !important; }
-[data-btcpay] .pw-btc__confirmation { display:grid; gap:.8rem; border:1px solid var(--pw-line); background:var(--pw-bg); border-radius:.9rem; padding:clamp(.9rem,3vw,1.3rem); min-width:0; }
-[data-btcpay] .pw-btc__confirmation-main { display:grid; gap:.55rem; }
-[data-btcpay] .pw-btc__confirmation .pw-btc__amount { font-size:clamp(1.35rem,4vw,1.8rem); line-height:1.25; }
-[data-btcpay] .pw-btc__progress-track { min-width:0; }
-[data-btcpay] .pw-btc__progress-track .pw-monero__progress { height:.65rem; margin:0; min-width:0; }
-[data-btcpay][data-phase=credited] .pw-monero__progress { accent-color:var(--pw-btc-success); }
-[data-btcpay][data-phase=credited] .pw-monero__progress::-webkit-progress-value { background:var(--pw-btc-success); }
-[data-btcpay][data-phase=credited] .pw-monero__progress::-moz-progress-bar { background:var(--pw-btc-success); }
+/* Shared crypto checkout: status animations never represent a block count. */
+.pw-crypto-checkout { --pw-crypto-success:hsl(var(--color-success, var(--color-primary, 213 90% 50%))); }
+.pw-crypto-checkout .pw-monero__summary { grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto; gap:1.25rem; }
+.pw-crypto-checkout .pw-crypto__status { display:flex; align-items:center; gap:1rem; min-width:0; }
+.pw-crypto-checkout .pw-crypto__status-copy { min-width:0; }
+.pw-crypto-checkout :is([data-label],[data-stage-label]) { font-size:clamp(1rem,2.4vw,1.3rem); font-weight:750; line-height:1.35; overflow-wrap:anywhere; }
+.pw-crypto-checkout .pw-crypto__signal { position:relative; isolation:isolate; display:grid; place-items:center; flex:0 0 3.75rem; aspect-ratio:1; border-radius:50%; background:var(--pw-tint); color:var(--pw-accent); border:1px solid var(--pw-line); }
+.pw-crypto-checkout .pw-crypto__signal-ring { position:absolute; inset:-4px; border:2px solid transparent; border-radius:50%; }
+.pw-crypto-checkout :is(.pw-crypto__signal-icon,.pw-crypto__signal-check) { display:grid; place-items:center; width:100%; height:100%; font-size:1.8rem; font-weight:750; }
+.pw-crypto-checkout .pw-crypto__signal-icon svg { width:1.8rem; height:1.8rem; }
+.pw-crypto-checkout .pw-crypto__signal-check { display:none; }
+.pw-crypto-checkout[data-phase=credited] .pw-crypto__signal { color:var(--pw-crypto-success); border-color:currentColor; background:color-mix(in srgb,var(--pw-crypto-success) 12%,var(--pw-surface)); }
+.pw-crypto-checkout[data-phase=credited] .pw-crypto__signal-icon { display:none; }
+.pw-crypto-checkout[data-phase=credited] .pw-crypto__signal-check { display:grid; }
+.pw-crypto-checkout .pw-crypto__activity { margin-top:.3rem; display:flex; align-items:center; gap:.45rem; }
+.pw-crypto-checkout .pw-crypto__activity::before { content:""; width:.5rem; height:.5rem; border-radius:50%; background:currentColor; flex:none; }
+.pw-crypto-checkout[data-poll-state=offline] .pw-crypto__activity { color:var(--pw-ink); }
+.pw-crypto-checkout .pw-crypto__body { display:grid; gap:1rem; }
+.pw-crypto-checkout .pw-monero__notice { margin-top:0 !important; }
+.pw-crypto-checkout .pw-crypto__confirmation { display:grid; gap:.8rem; border:1px solid var(--pw-line); background:var(--pw-bg); border-radius:.9rem; padding:clamp(.9rem,3vw,1.3rem); min-width:0; }
+.pw-crypto-checkout .pw-crypto__confirmation-main { display:grid; gap:.55rem; }
+.pw-crypto-checkout .pw-crypto__confirmation :is(.pw-btc__amount,.pw-monero__timer) { font-size:clamp(1.35rem,4vw,1.8rem); line-height:1.25; }
+.pw-crypto-checkout .pw-crypto__progress-track { min-width:0; }
+.pw-crypto-checkout .pw-crypto__progress-track .pw-monero__progress { height:.65rem; margin:0; min-width:0; }
+.pw-crypto-checkout[data-phase=credited] .pw-monero__progress { accent-color:var(--pw-crypto-success); }
+.pw-crypto-checkout[data-phase=credited] .pw-monero__progress::-webkit-progress-value { background:var(--pw-crypto-success); }
+.pw-crypto-checkout[data-phase=credited] .pw-monero__progress::-moz-progress-bar { background:var(--pw-crypto-success); }
 [data-btcpay] .pw-btc__receipt { gap:.7rem; }
 [data-btcpay] .pw-btc__receipt > div, [data-btcpay] .pw-btc__transactions { border:1px solid var(--pw-line); border-radius:.75rem; min-width:0; padding:.75rem .85rem; background:var(--pw-bg); }
 [data-btcpay] .pw-btc__receipt time { font-size:.875rem; }
 [data-btcpay] .pw-btc__transactions summary { cursor:pointer; font-weight:650; color:var(--pw-ink); min-height:2rem; }
 [data-btcpay] .pw-btc__transactions ul { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; overflow-wrap:anywhere; }
-[data-btcpay] [data-paid] { justify-self:stretch; }
+[data-btcpay] [data-paid] { justify-self:stretch; width:100%; }
 [data-btcpay] [data-copy-status]:empty { display:none; }
 [data-btcpay] summary:focus-visible { outline:2px solid var(--pw-accent); outline-offset:3px; }
-@keyframes pw-btc-orbit { to { transform:rotate(360deg); } }
-@keyframes pw-btc-arrived { from { opacity:0; transform:scale(.75); } to { opacity:1; transform:scale(1); } }
+@keyframes pw-crypto-orbit { to { transform:rotate(360deg); } }
+@keyframes pw-crypto-arrived { from { opacity:0; transform:scale(.75); } to { opacity:1; transform:scale(1); } }
 @media(prefers-reduced-motion:no-preference) {
-    [data-btcpay]:is([data-phase=awaiting],[data-phase=partial],[data-phase=confirming]):not([data-poll-state=offline]):not([data-provider-unavailable='1']) .pw-btc__signal-ring { border-top-color:var(--pw-accent); border-inline-end-color:var(--pw-accent); animation:pw-btc-orbit 1.8s linear infinite; }
-    [data-btcpay][data-poll-state=checking] .pw-btc__activity::before { animation:pw-monero-pulse 1.1s ease-out infinite; }
-    [data-btcpay][data-phase=credited] .pw-btc__signal-check { animation:pw-btc-arrived .45s cubic-bezier(.2,.8,.2,1) both; }
+    .pw-crypto-checkout:is([data-phase=awaiting],[data-phase=partial],[data-phase=confirming],[data-phase=verifying]):not([data-poll-state=offline]):not([data-provider-unavailable='1']) .pw-crypto__signal-ring { border-top-color:var(--pw-accent); border-inline-end-color:var(--pw-accent); animation:pw-btc-orbit 1.8s linear infinite; }
+    .pw-crypto-checkout[data-poll-state=checking] .pw-crypto__activity::before { animation:pw-monero-pulse 1.1s ease-out infinite; }
+    .pw-crypto-checkout[data-phase=credited] .pw-crypto__signal-check { animation:pw-btc-arrived .45s cubic-bezier(.2,.8,.2,1) both; }
 }
 @media(max-width:640px) {
-    [data-btcpay] .pw-monero__summary { grid-template-columns:minmax(0,1fr) auto; }
-    [data-btcpay] .pw-btc__status { grid-column:1/-1; grid-row:2; }
-    [data-btcpay] .pw-monero__deadline { grid-column:2; grid-row:1; }
-    [data-btcpay] .pw-btc__signal { flex-basis:3.25rem; }
+    .pw-crypto-checkout .pw-monero__summary { grid-template-columns:minmax(0,1fr) auto; }
+    .pw-crypto-checkout .pw-crypto__status { grid-column:1/-1; grid-row:2; }
+    .pw-crypto-checkout .pw-monero__deadline { grid-column:2; grid-row:1; }
+    .pw-crypto-checkout .pw-crypto__signal { flex-basis:3.25rem; }
 }
 @media(max-width:420px) { [data-btcpay] .pw-btc__receipt { grid-template-columns:minmax(0,1fr); } }
 @media(prefers-reduced-motion:reduce) {
-    [data-btcpay] *,[data-btcpay] *::before,[data-btcpay] *::after { animation:none !important; transition:none !important; }
+    .pw-crypto-checkout *,.pw-crypto-checkout *::before,.pw-crypto-checkout *::after { animation:none !important; transition:none !important; }
 }
 [data-btcpay]:is([data-poll-state=offline],[data-provider-unavailable='1']) [data-confirmation] .pw-monero__progress:not([value])::-webkit-progress-bar { animation:none; background:var(--pw-line); }
+
+.pw-crypto-checkout .pw-crypto__return { justify-self:stretch; width:100%; }
+.pw-crypto-checkout[data-checkout="true"] .pw-monero__success { padding: .5rem 0; }
+.pw-crypto-checkout[data-checkout="true"] [data-checkout-copy-status]:empty { display:none; }
+.pw-crypto-checkout[data-checkout="true"][data-phase=credited] .pw-monero__success { animation:pw-monero-success-in .42s cubic-bezier(.2,.8,.2,1) both; }
+@media(prefers-reduced-motion:no-preference) {
+    .pw-crypto-checkout[data-checkout="true"]:not([data-poll-state=offline]):is([data-phase=confirming],[data-phase=verifying]) [data-checkout-bar]:not([value])::-webkit-progress-bar { background:linear-gradient(90deg,var(--pw-line) 0%,var(--pw-accent) 50%,var(--pw-line) 100%); background-size:200% 100%; animation:pw-btc-waiting 2s linear infinite; }
+}

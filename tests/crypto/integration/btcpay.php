@@ -250,7 +250,7 @@ checkCrypto($progressClient->confirmationProgress(['checkout'=>['speedPolicy'=>'
 checkCrypto($waiting['phase']==='confirming'&&$waiting['payment']===null&&$waiting['confirmation']['received']==='0.001'&&str_contains($waiting['notice'],'invoice remains unpaid'),'test confirmation feedback incorrect');
 $testPage=$pages->index($a['order_id'])->getContent();
 checkCrypto(str_contains($testPage,'data-confirmation')&&str_contains($testPage,'0.001'),'confirmation feedback not rendered');
-checkCrypto(str_contains($testPage,'data-poll-status')&&str_contains($testPage,'pw-btc__signal-ring')&&strpos($testPage,'data-confirmation')<strpos($testPage,'data-receipt'),'live status or confirmation-first layout missing');
+checkCrypto(str_contains($testPage,'data-poll-status')&&str_contains($testPage,'pw-crypto__signal-ring')&&strpos($testPage,'data-confirmation')<strpos($testPage,'data-receipt'),'live status or confirmation-first layout missing');
 $down=true; Runtime::refresh($a['order_id']);
 checkCrypto($status($a)['confirmation']['unavailable']&&$status($a)['confirmation']['progress']===null&&$status($a)['payment']===null,'stale provider check not identified');
 $down=false;
@@ -316,7 +316,7 @@ checkCrypto($inv->fresh()->status==='paid'&&$inv->transactions()->count()===1&&$
 $done=$status($a); $beforeWallet=$walletCalls;
 checkCrypto($done['label']===__('Invoice paid')&&$done['confirmation']['complete']&&$done['confirmation']['progress']===['count'=>1,'required'=>1],'sandbox completed confirmation missing');
 $completedPage=$pages->index($a['order_id'])->getContent();
-checkCrypto(str_contains($completedPage,'data-paid')&&str_contains($completedPage,'pw-btc__signal-check')&&str_contains($completedPage,'data-block-count>1</span>')&&$walletCalls===$beforeWallet,'completed counter absent after reload or provider polled');
+checkCrypto(str_contains($completedPage,'data-paid')&&str_contains($completedPage,'pw-crypto__signal-check')&&str_contains($completedPage,'data-block-count>1</span>')&&$walletCalls===$beforeWallet,'completed counter absent after reload or provider polled');
 checkCrypto(DB::table('paywarr_crypto_credit_claims')->where('order_id',$a['order_id'])->value('provider')==='btcpay_sandbox','sandbox not marked in the claims');
 // A plain test payment made before can never be recorded afterwards.
 rejectsCrypto(fn()=>Runtime::approve(DB::table('paywarr_btcpay_attempts')->where('state','test_paid')->value('order_id'),str_repeat('0',64),123),'plain test recorded');

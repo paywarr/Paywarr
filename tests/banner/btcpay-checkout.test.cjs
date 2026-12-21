@@ -4,15 +4,15 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const asset = name => path.resolve(__dirname, '../../public/paywarr', name);
 const html = `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
-<section class="pw-monero" data-btcpay data-phase="confirming" data-remaining="600" data-status-url="/status"
+<section class="pw-monero pw-crypto-checkout" data-btcpay data-phase="confirming" data-remaining="600" data-status-url="/status"
  data-offline="Connection lost" data-copied="Copied" data-copy-failed="Select and copy">
  <article class="pw-monero__card"><div class="pw-monero__summary"><div><p>Invoice 26</p><p class="pw-monero__total">13.00 USD</p></div>
- <div class="pw-btc__status"><div class="pw-btc__signal"><span class="pw-btc__signal-ring"></span><span class="pw-btc__signal-icon">₿</span><span class="pw-btc__signal-check">✓</span></div>
- <div><p data-label>Payment received</p><p data-poll-status hidden class="pw-btc__activity"><span data-poll-wait>Automatic status checks</span><span data-poll-checking hidden>Checking payment status</span><span data-poll-offline hidden>Connection interrupted</span></p></div></div>
- <div data-deadline hidden><span data-countdown></span></div></div><div class="pw-monero__body pw-btc__body"><p data-notice></p>
- <section class="pw-btc__confirmation" data-confirmation><div class="pw-btc__confirmation-main"><p data-confirmation-pending>Waiting for network confirmation</p><p data-confirmation-complete hidden>Block confirmations at completion</p>
+ <div class="pw-crypto__status"><div class="pw-crypto__signal"><span class="pw-crypto__signal-ring"></span><span class="pw-crypto__signal-icon">₿</span><span class="pw-crypto__signal-check">✓</span></div>
+ <div><p data-label>Payment received</p><p data-poll-status hidden class="pw-crypto__activity"><span data-poll-wait>Automatic status checks</span><span data-poll-checking hidden>Checking payment status</span><span data-poll-offline hidden>Connection interrupted</span></p></div></div>
+ <div data-deadline hidden><span data-countdown></span></div></div><div class="pw-monero__body pw-crypto__body"><p data-notice></p>
+ <section class="pw-crypto__confirmation" data-confirmation><div class="pw-crypto__confirmation-main"><p data-confirmation-pending>Waiting for network confirmation</p><p data-confirmation-complete hidden>Block confirmations at completion</p>
  <p data-count-row class="pw-btc__amount"><span data-block-count>0</span>/<span data-block-required>1</span></p><p data-count-unavailable hidden>Confirmation count unavailable</p>
- <div class="pw-btc__progress-track"><progress class="pw-monero__progress" data-block-progress max="1" value="0"></progress></div><p data-count-hint>Verified blocks</p><p data-confirmation-timing>Network timing varies</p></div>
+ <div class="pw-crypto__progress-track"><progress class="pw-monero__progress" data-block-progress max="1" value="0"></progress></div><p data-count-hint>Verified blocks</p><p data-confirmation-timing>Network timing varies</p></div>
  <p data-check-row><time data-checked-at></time></p><p data-check-unavailable hidden>Provider unavailable</p></section>
  <section data-receipt class="pw-btc__receipt"><div data-received-row><span data-received></span> BTC</div><div data-first-row><time data-first-at></time></div><div data-completed-row hidden><time data-completed-at></time></div><div data-elapsed-row><p data-elapsed data-seconds="0">00:00:00</p></div>
  <details data-transactions-row class="pw-btc__transactions"><summary>On-chain transaction IDs</summary><ul data-transactions></ul></details></section>
@@ -47,12 +47,12 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
       assert.ok(await page.locator('[data-btcpay]').evaluate(e => e.scrollWidth <= e.clientWidth+1), 'overflow at '+width);
     }
     await page.emulateMedia({reducedMotion:'reduce'});
-    assert.equal(await page.locator('.pw-btc__signal-ring').evaluate(e=>getComputedStyle(e).animationName),'none');
+    assert.equal(await page.locator('.pw-crypto__signal-ring').evaluate(e=>getComputedStyle(e).animationName),'none');
     code=503;
     await page.clock.runFor(11000);
     await page.locator('[data-poll-offline]').waitFor();
     assert.equal(await page.locator('[data-payment]').isVisible(),false);
-    assert.equal(await page.locator('.pw-btc__signal-check').isVisible(),false);
+    assert.equal(await page.locator('.pw-crypto__signal-check').isVisible(),false);
     code=200;
     answer={...answer,confirmation:{checked_at:at,progress:null,unavailable:true}};
     await page.clock.runFor(11000);
@@ -64,7 +64,7 @@ const html = `<!doctype html><meta name="viewport" content="width=device-width, 
     assert.equal(await page.locator('[data-block-count]').textContent(),'1');
     assert.equal(await page.locator('[data-block-progress]').getAttribute('value'),'1');
     assert.equal(await page.locator('[data-poll-status]').isVisible(),false);
-    assert.equal(await page.locator('.pw-btc__signal-check').isVisible(),true);
+    assert.equal(await page.locator('.pw-crypto__signal-check').isVisible(),true);
     const finalCalls=calls;
     await page.clock.runFor(30000);
     assert.equal(calls,finalCalls);
