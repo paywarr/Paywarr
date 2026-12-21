@@ -130,7 +130,7 @@ Good to know:
 
 ### Silo acceptance testing
 
-`bash tests/silo-real/run.sh` starts a fresh, isolated upstream Silo pinned to commit `a12a0d609bc0908f49ae41b0b2cb502a98d132fb`. The test uses an ephemeral admin key and synthetic account, drives Paywarr's scenario harness through product selection, invitation claim and reconciliation, and reads back the account's native and effective stream policies plus request quota. It never uses existing data or credentials. The separate **Real Silo contract** CI run must pass; this is not a two-client playback test or full Paymenter deployment acceptance.
+`bash tests/silo-real/run.sh` starts a fresh, isolated upstream Silo pinned to commit `117e792bf8784d50f7813f7403e4c92d9a92a422`. The test uses an ephemeral admin key and synthetic account, drives Paywarr's scenario harness through product selection, invitation claim and reconciliation, and reads back the account's native and effective stream policies plus request quota. It never uses existing data or credentials. The separate **Real Silo contract** CI run must pass; this is not a two-client playback test or full Paymenter deployment acceptance.
 
 For final acceptance on a disposable Paywarr/Silo deployment, claim a product invitation with two test clients, check the selected group and 20/30 quota, start a valid local test video with a one-stream cap and confirm a second simultaneous stream is refused; then change/remove the cap and verify the restored group policy. Do not use real subscribers or change production credentials. Record the exact Silo build and Paywarr Dev digest.
 
