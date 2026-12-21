@@ -49,6 +49,7 @@ $fake=static function(Request $request) use(&$server,&$n,&$down,$address,&$walle
         return Http::response($wallet[basename($request->url())]??[],isset($wallet[basename($request->url())])?200:404);
     }
     if ($request->method()==='POST') {
+        checkCrypto(DB::connection()->transactionLevel()===0,'BTC provider called in reservation transaction');
         $n++; $id="$env$n"; $data=$request->data(); $to=$address($env==='test'?'tb':'bc',$n);
         $methods=[['paymentMethodId'=>'BTC-CHAIN','currency'=>'BTC','destination'=>$to,'amount'=>'0.001','due'=>'0.001','totalPaid'=>'0','payments'=>[]]];
         if (in_array('BTC-LN',$data['checkout']['paymentMethods'],true)) {
@@ -318,6 +319,7 @@ checkCrypto($done['label']===__('Invoice paid')&&$done['confirmation']['complete
 $completedPage=$pages->index($a['order_id'])->getContent();
 checkCrypto(str_contains($completedPage,'data-paid')&&str_contains($completedPage,'pw-crypto__signal-check')&&str_contains($completedPage,'data-block-count>1</span>')&&$walletCalls===$beforeWallet,'completed counter absent after reload or provider polled');
 checkCrypto(DB::table('paywarr_crypto_credit_claims')->where('order_id',$a['order_id'])->value('provider')==='btcpay_sandbox','sandbox not marked in the claims');
+require __DIR__.'/reservation-race.php';
 // A plain test payment made before can never be recorded afterwards.
 rejectsCrypto(fn()=>Runtime::approve(DB::table('paywarr_btcpay_attempts')->where('state','test_paid')->value('order_id'),str_repeat('0',64),123),'plain test recorded');
 putenv($previousSandbox===false?'PAYWARR_BTCPAY_SANDBOX_ENABLED':'PAYWARR_BTCPAY_SANDBOX_ENABLED='.$previousSandbox);

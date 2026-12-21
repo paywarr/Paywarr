@@ -42,7 +42,7 @@ docker exec "$NAME" php /tmp/paymenter-monero-form.php /app
 docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource.php
 docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource/Pages/CreateGateway.php
 docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource/Pages/EditGateway.php
-# This test deliberately checks sequential credit/replay, not concurrent workers.
+# Stop background workers; the reservation test uses two independent DB connections.
 docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
 artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' artisan "$@"; }
 artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force
@@ -74,3 +74,5 @@ grep -qx 'MONEROPAY-DIGEST-INTEGRATION-OK' <<<"$out"
 grep -qx 'MONEROPAY-THROTTLE-INTEGRATION-OK' <<<"$out"
 
 grep -qx 'MONEROPAY-SANDBOX-INTEGRATION-OK' <<<"$out"
+
+grep -qx 'CRYPTO-RESERVATION-RACE-OK' <<<"$out"
