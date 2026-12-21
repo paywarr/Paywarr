@@ -201,6 +201,17 @@ async function fillRegistration(page, email) {
     await themeTokenChanges(button(guest, 'Send application'), '--color-primary', '218 80% 47%', 'hsl(var(--color-primary))');
     await themeTokenChanges(guest.locator('.pw-entry-panel'), '--color-background-secondary', '218 20% 27%', 'hsl(var(--color-background-secondary))');
     await themeTokenChanges(guest.locator('[data-shop-access]').getByRole('link', {name:'Reset password', exact:true}), '--color-primary', '218 80% 47%', 'hsl(var(--color-primary))', 'color');
+    const invitationChoice = guest.locator('[data-invitation-choice]');
+    assert.equal(await invitationChoice.getAttribute('open'), null, 'invitation must be collapsed while applications are open');
+    await invitationChoice.locator('summary').click();
+    await guest.locator('#entry-register-email').waitFor();
+    await invitationChoice.locator('summary').click();
+    assert.equal(await guest.locator('#entry-register-email').isVisible(), false);
+    for (const width of [320, 768, 1024, 1440]) {
+      await guest.setViewportSize({width,height:900});
+      assert.ok(await guest.locator('[data-shop-access]').evaluate(e => e.scrollWidth <= e.clientWidth + 1), 'portal overflow at '+width);
+    }
+    await guest.setViewportSize({width:390,height:844});
     await guest.locator('#entry-email').fill('apply@example.com');
     await guest.getByLabel('Why join?').fill('To join the club.');
     assert.ok(await guest.locator('[data-shop-access]').evaluate(e => e.scrollWidth <= e.clientWidth + 1));

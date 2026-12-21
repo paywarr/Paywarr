@@ -58,6 +58,7 @@ jobs:
           bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
           bash run.sh
           node monero-checkout.test.cjs
+          node btcpay-checkout.test.cjs
           node monero-wallet.test.cjs
           node dashboard-theme.test.cjs
 
