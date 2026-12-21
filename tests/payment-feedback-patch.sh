@@ -20,6 +20,12 @@ class Show {
 PHP
 for dir in "$TMP/themes/default" "$TMP/themes_default/default"; do
   cat > "$dir/views/invoices/partials/payment-options.blade.php" <<'BLADE'
+@foreach($this->gateways as $method)
+    @if($method->meta?->icon)
+    @endif
+    <p class="font-medium">{{ $method->name }}</p>
+    <p class="text-sm text-base/50">{{ __('invoices.one_time_payment') }}</p>
+@endforeach
 <div class="mt-6">
         <x-button.primary class="w-full" wire:click="processPayment" wire:loading.attr="disabled"
             :disabled="!$selectedMethod">
@@ -40,5 +46,8 @@ for dir in "$TMP/themes/default" "$TMP/themes_default/default"; do
   grep -Fq 'x-init="$nextTick(() => $el.focus())"' "$view"
   grep -Fq 'Support reference: Invoice :invoice' "$view"
   grep -Fq 'wire:loading.attr="disabled"' "$view"
+  test "$(grep -c 'data-paywarr-gateway-mode' "$view")" = 1
+  grep -Fq 'Paywarr gateway payment effect' "$view"
+  grep -Fq 'Paywarr gateway currency icon' "$view"
 done
 echo 'Native payment feedback patch: focus, reference, selection reset, idempotency OK'
