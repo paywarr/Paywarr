@@ -49,7 +49,11 @@ try {
     $denied(fn () => AdmissionSettings::save('public', false, '', 0, 'public'), 'stale admin cannot reopen a private shop');
     served($get($browser($users['retain']), '/cart')->status() === 200, 'retained verified customer keeps the shop');
     $landing = $note($get('', '/shop-access'));
-    served($landing->status() === 200 && str_contains($landing->body(), 'Why join?') && str_contains($landing->body(), 'id="shop-application"'), 'guest sees server-owned questions');
+    served($landing->status() === 200 && str_contains($landing->body(), 'data-apply-entry')
+        && !str_contains($landing->body(), 'id="shop-application"'), 'guest landing offers applications without embedding the form');
+    $application = $note($get('', '/shop-access?view=apply'));
+    served($application->status() === 200 && str_contains($application->body(), 'Why join?')
+        && str_contains($application->body(), 'id="shop-application"'), 'guest sees server-owned questions on application view');
     $adminPage = $note($get($browser($users['reviewer']), '/admin/paywarr-shop-access'));
     served($adminPage->status() === 200 && str_contains($adminPage->body(), 'data-admission-admin'), 'admin review page renders for authorized reviewers');
     $sellerPage = $get($jars['staff'], '/admin/paywarr-shop-access');
@@ -61,7 +65,8 @@ try {
     $badCopy = array_replace($custom, ['sign_in' => '']);
     $denied(fn () => AdmissionCopy::save($badCopy, 1), 'required portal labels cannot be blank');
     $customLanding = $get('', '/shop-access')->body();
-    served(str_contains($customLanding, 'Join our community') && str_contains($customLanding, 'Request membership')
+    $customApplication = $get('', '/shop-access?view=apply')->body();
+    served(str_contains($customLanding, 'Join our community') && str_contains($customApplication, 'Request membership')
         && str_contains($customLanding, '&lt;script&gt;unsafeCopy()&lt;/script&gt;')
         && !str_contains($customLanding, '<script>unsafeCopy()</script>'), 'custom copy renders escaped on portal and application form');
     served(AdmissionSettings::read()['version'] === 1 && $store->mode() === 'application', 'copy editing keeps admission policy and form revision');
@@ -76,7 +81,8 @@ try {
     served(str_contains($get($browser($users['applicant']), '/shop-access')->body(), 'data-admission-status="pending"'), 'verified applicant sees pending status');
     AdmissionSettings::save('application', false, '', 1, '');
     $denied(fn () => AdmissionSettings::submit($users['none']->email, ['A', 'B'], 1), 'closed form rejects stale submission');
-    served(!str_contains($get('', '/shop-access')->body(), 'id="shop-application"'), 'closed form hidden');
+    served(!str_contains($get('', '/shop-access')->body(), 'data-apply-entry')
+        && !str_contains($get('', '/shop-access?view=apply')->body(), 'id="shop-application"'), 'closed form and direct application view hidden');
     $direct = $users['direct'];
     $invite = AdmissionActions::review()->issue($direct->email, null, 2);
     $jar = $browser($direct);
@@ -88,7 +94,8 @@ try {
     served(!DB::table('orders')->where('user_id', $direct->id)->exists(), 'no free purchase at redemption');
     AdmissionSettings::save('invite', true, 'Hidden question?', 2, 'invite');
     $denied(fn () => AdmissionSettings::submit($users['none']->email, ['A'], 3), 'invite only rejects public applications');
-    served(!str_contains($get('', '/shop-access')->body(), 'Hidden question?'), 'invite only hides form');
+    served(!str_contains($get('', '/shop-access')->body(), 'data-apply-entry')
+        && !str_contains($get('', '/shop-access?view=apply')->body(), 'Hidden question?'), 'invite only hides form even on direct application view');
     // Exercise the real mailer and capture the message only in this test process.
     // No SMTP connection is made and no invitation appears in the job output.
     $transport = new ArrayTransport;
