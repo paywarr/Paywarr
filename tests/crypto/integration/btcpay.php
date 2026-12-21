@@ -34,8 +34,8 @@ $address=static function(string $hrp,int $n): string {
     for ($i=0;$i<6;$i++) { $data[]=($sum>>(5*(5-$i)))&31; }
     return $hrp.'1'.implode('',array_map(fn($d)=>$abc[$d],$data));
 };
-$server=[]; $n=0; $down=false; $wallet=[]; $walletCalls=0; $walletDenied=false;
-$fake=static function(Request $request) use(&$server,&$n,&$down,$address,&$wallet,&$walletCalls,&$walletDenied) {
+$server=[]; $n=0; $down=false; $createFailure=null; $wallet=[]; $walletCalls=0; $walletDenied=false;
+$fake=static function(Request $request) use(&$server,&$n,&$down,$address,&$wallet,&$walletCalls,&$walletDenied,&$createFailure) {
     if ($down) { return Http::response('',502); }
     $env=str_contains($request->url(),'bp-test')?'test':'live';
     checkCrypto($request->hasHeader('Authorization',"token $env-key"),'key of the other network used');
@@ -49,6 +49,11 @@ $fake=static function(Request $request) use(&$server,&$n,&$down,$address,&$walle
         return Http::response($wallet[basename($request->url())]??[],isset($wallet[basename($request->url())])?200:404);
     }
     if ($request->method()==='POST') {
+        if ($createFailure!==null) {
+            if ($createFailure==='transport') throw new \Illuminate\Http\Client\ConnectionException('private-provider-fixture');
+            if ($createFailure==='invalid_response') return Http::response('private-provider-fixture',200);
+            return Http::response('private-provider-fixture',$createFailure==='redirect'?302:401,['Location'=>'https://private-provider-fixture.invalid']);
+        }
         checkCrypto(DB::connection()->transactionLevel()===0,'BTC provider called in reservation transaction');
         $n++; $id="$env$n"; $data=$request->data(); $to=$address($env==='test'?'tb':'bc',$n);
         $methods=[['paymentMethodId'=>'BTC-CHAIN','currency'=>'BTC','destination'=>$to,'amount'=>'0.001','due'=>'0.001','totalPaid'=>'0','payments'=>[]]];
@@ -168,6 +173,24 @@ checkCrypto($inv->fresh()->status==='paid','late payment could not be approved')
 $pays($new['provider_id'],['double'=>0.001]); $hook($new['provider_id']);
 checkCrypto($inv->transactions()->count()===1&&Runtime::find($new['order_id'])['state']==='review','double payment recorded twice');
 
+// Provider failures must reach the native selectedMethod validation path, not leak provider data.
+$failureInvoice=$makeInvoice(); $before=$n;
+foreach (['transport','unauthorized','redirect','invalid_response'] as $createFailure) {
+    try {
+        \App\Helpers\ExtensionHelper::pay($bp->fresh(),$failureInvoice->fresh());
+        throw new LogicException('failed provider returned a checkout');
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        $message=$e->errors()['selectedMethod'][0]??'';
+        checkCrypto(str_contains($message,'contact support')&&!str_contains($message,'private-provider-fixture'),'unsafe or missing BTC customer feedback');
+    }
+    $failed=$row($failureInvoice);
+    checkCrypto($failed['state']==='failed'&&$failed['active_key']===null&&
+        json_decode($failed['observation_json'],true)['reason']===$createFailure,'BTC failure state or diagnostic incorrect');
+    checkCrypto($failureInvoice->fresh()->status==='pending'&&$failureInvoice->transactions()->count()===0&&$n===$before,'failed BTC checkout credited or allocated instructions');
+}
+$createFailure=null;
+$retried=$start($failureInvoice);
+checkCrypto($retried['state']==='pending'&&$n===$before+1&&$start($failureInvoice)['order_id']===$retried['order_id'],'safe BTC retry failed');
 // BTCPay away: nothing is stuck, and the next try works.
 $inv=$makeInvoice(); $down=true; rejectsCrypto(fn()=>$plugin()->pay($inv,99),'checkout without a server'); $down=false;
 $a=$start($inv); $set('live_store','other-store');

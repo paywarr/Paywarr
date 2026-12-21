@@ -31,6 +31,7 @@ $gateway = Gateway::findOrFail(DB::table('extensions')->insertGetId(['name' => '
     'enabled' => 1, 'created_at' => now(), 'updated_at' => now()]));
 $gateway->settings()->create(['key' => 'email', 'value' => 'sandbox@example.com']);
 $gateway->settings()->create(['key' => 'test_mode', 'value' => '1']);
+Gateway::create(['name' => 'Payment feedback fixture', 'extension' => 'PaymentFeedbackFixture', 'type' => 'gateway', 'enabled' => true]);
 
 // A drawn picture, so designs are seen with and without artwork.
 $picture = imagecreatetruecolor(960, 540);
