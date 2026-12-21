@@ -4,7 +4,7 @@ declare(strict_types=1);
 // One step of run.sh inside the shop: the arguments are in IT_ARGS, the answer is one RESULT line.
 use App\Models\{Category, Gateway, Invoice, InvoiceTransaction, Order, Product, Role, Service, User};
 use Illuminate\Support\Facades\{Auth, DB, Hash};
-use Paymenter\Extensions\Gateways\PaywarrBTCPay\{CheckoutPages, Runtime};
+use Paymenter\Extensions\Gateways\PaywarrBTCPay\{CheckoutPages, Diagnostics, Runtime};
 
 (static function () {
     $args=json_decode((string)getenv('IT_ARGS'),true); $step=array_shift($args);
@@ -55,6 +55,9 @@ use Paymenter\Extensions\Gateways\PaywarrBTCPay\{CheckoutPages, Runtime};
             $gateway->settings()->updateOrCreate(['key'=>'test_api_key'],['value'=>$args[0],'encrypted'=>true]);
             return ['connected'=>Runtime::client($gateway->fresh(),'test')->check()];
         })(),
+        'diagnostic'=>Diagnostics::check(Runtime::record(),'test'),
+        'diagnostic-saved'=>Diagnostics::last(Runtime::record(),'test','connection'),
+        'webhook-saved'=>Diagnostics::last(Runtime::record(),'test','webhook'),
         'wallet'=>(static function() {
             try { return ['readable'=>Runtime::client(Runtime::record(),'test')->checkWallet()]; }
             catch (\Throwable $error) { return ['readable'=>false,'diagnostic'=>\Paymenter\Extensions\Gateways\PaywarrBTCPay\GreenfieldClient::diagnostic($error)]; }

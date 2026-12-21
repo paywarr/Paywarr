@@ -135,13 +135,14 @@ final class CheckoutPages
     public function webhook(Request $request,string $environment)
     {
         $body=$request->getContent();
-        try { $secret=Runtime::secret($environment); $store=Runtime::settings(Runtime::record())[$environment.'_store']??null; }
+        try { $gateway=Runtime::record(); $secret=Runtime::secret($environment,$gateway); $store=Runtime::settings($gateway)[$environment.'_store']??null; }
         catch (\Throwable) { abort(404); }
         abort_unless(strlen($body)<=65536&&GreenfieldClient::signed($body,$request->header('BTCPay-Sig'),$secret),403);
         $event=json_decode($body,true);
         $id=is_array($event)?($event['invoiceId']??null):null;
         // Other events and other invoices of the store are none of our business, but a valid call.
         if (!is_string($id)||!preg_match('/\A[A-Za-z0-9_-]{1,128}\z/',$id)||($event['storeId']??null)!==$store) { return response()->noContent(); }
+        Diagnostics::webhook($gateway,$environment,$id);
         return Runtime::notified($environment,$id)?response()->noContent():response('',503);
     }
 }
