@@ -76,7 +76,7 @@
                             @if($row['help'])<p class="{{ $row['attention'] ? '' : 'pw-monero__hint' }}">{{ $row['help'] }}</p>@endif
                             @if($row['last_checked_at'])<p class="pw-monero__hint">{{ __('Last checked: :time',['time'=>$row['last_checked_at']]) }}</p>@endif
                             @if(!empty($row['seen']['unavailable']))<p class="pw-monero__hint">{{ __('BTCPay Server did not answer the last check.') }}</p>@endif</td>
-                        <td class="p-3">{{ $row['invoice_id']??'' }}</td>
+                        <td class="p-3">@if(isset($invoiceLinks[$row['invoice_id']??0]))<a class="underline" href="{{ $invoiceLinks[$row['invoice_id']] }}">#{{ $row['invoice_id'] }}</a>@else {{ $row['invoice_id']??'' }} @endif</td>
                         <td class="p-3 whitespace-nowrap">{{ $row['price'] }} {{ $row['currency'] }}
                             @if(isset($nativeRefunds[$row['order_id']]))
                                 <div data-btcpay-native-refunds class="pw-monero__hint">{{ __('Refunded locally: :amount :currency',['amount'=>$nativeRefunds[$row['order_id']]['refunded'],'currency'=>$row['currency']]) }}</div>

@@ -29,6 +29,20 @@ final class CryptoPages
             $user->hasPermission('admin.invoice_transactions.create');
     }
 
+    /** Link only existing native invoices that this staff member may view. */
+    public static function invoiceLinks(array $ids): array
+    {
+        $user=Auth::user();
+        if (!self::canView($user)||!$user->hasPermission('admin.invoices.view')) { return []; }
+        $links=[];
+        foreach (Invoice::query()->whereIn('id',array_filter($ids))->get() as $invoice) {
+            if (\App\Admin\Resources\InvoiceResource::canView($invoice)) {
+                $links[$invoice->id]=\App\Admin\Resources\InvoiceResource::getUrl('view',['record'=>$invoice],panel:'admin');
+            }
+        }
+        return $links;
+    }
+
     public function history()
     {
         $rows = DB::table('paywarr_crypto_attempts')->whereIn('invoice_id',

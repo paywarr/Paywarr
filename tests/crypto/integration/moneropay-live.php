@@ -97,6 +97,18 @@ foreach ($legacyReport as $report) {
     checkCrypto($report['invoice_transactions']>0&&$report['invoice_transactions']===DB::table('invoice_transactions')->whereIn('gateway_id',$ids)->count(),'retirement audit missed native invoice transactions');
 }
 checkCrypto($legacyBefore===DB::table('paywarr_crypto_attempts')->count()+DB::table('paywarr_btcpay_attempts')->count(),'retirement audit mutated history');
+$walletPages=new \Paymenter\Extensions\Gateways\PaywarrMoneroPay\WalletPages();
+rejectsCrypto(fn()=>$walletPages->history('mainnet',[]),'customer could read Monero admin history');
+Auth::login($nativeAdmin);
+$history=$walletPages->history('mainnet',['reference'=>(string)$liveInvoice->id,'state'=>'credited']);
+checkCrypto($history->perPage()===50&&$history->total()===1&&(int)$history->items()[0]->invoice_id===(int)$liveInvoice->id,'Monero invoice history search failed');
+checkCrypto($walletPages->history('stagenet',['reference'=>$liveOrder])->total()===0,'Monero history leaked across networks');
+checkCrypto($walletPages->history('mainnet',['reference'=>$liveOrder,'state'=>'pending'])->total()===0,'Monero history ignored state filter');
+checkCrypto(!isset($history->items()[0]->endpoint)&&!isset($history->items()[0]->wallet_identity),'Monero history exposed connection details');
+$links=\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([$liveInvoice->id]);
+checkCrypto(isset($links[$liveInvoice->id]),'native invoice link unavailable to staff');
+Auth::login($user);
+checkCrypto(\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([$liveInvoice->id])===[],'customer got native admin invoice link');
 putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
 putenv('PAYWARR_MONEROPAY_RATE_DEMO_KEY');
 echo "MONEROPAY-NATIVE-CREDIT-INTEGRATION-OK\n";

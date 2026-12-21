@@ -61,6 +61,44 @@
             <p class="pw-monero__hint" data-wallet-more hidden></p>
         </article>
     </div>
+    <article class="pw-wallet__card">
+        <h2>{{ __('Monero invoice payment history') }}</h2>
+        <p class="pw-monero__hint">{{ __('Recorded invoice attempts for this network. Wallet transfers above may include funds unrelated to invoices.') }}</p>
+        <form method="get" action="{{ route('extensions.paywarr-moneropay.wallet',['network'=>$network]) }}" class="grid gap-3 md:grid-cols-2">
+            <label>{{ __('Status') }}
+                <select name="state" class="block w-full">
+                    <option value="">{{ __('All statuses') }}</option>
+                    @foreach($states as $state=>$label)
+                        <option value="{{ $state }}" @selected(($filters['state']??'')===$state)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </label>
+            <label>{{ __('Invoice ID or payment reference') }}<input class="block w-full" name="reference" maxlength="100" value="{{ $filters['reference']??'' }}"></label>
+            <button type="submit" class="pw-monero__button">{{ __('Filter payments') }}</button>
+            <a class="pw-monero__button" href="{{ route('extensions.paywarr-moneropay.wallet',['network'=>$network]) }}">{{ __('Clear filters') }}</a>
+        </form>
+        <div class="pw-wallet__table-wrap" tabindex="0" role="region" aria-label="{{ __('Monero invoice payment history') }}">
+            <table class="pw-wallet__table">
+                <thead><tr>@foreach([__('Invoice'),__('Status'),__('Requested amount'),__('Reference'),__('Last checked')] as $label)<th scope="col">{{ $label }}</th>@endforeach</tr></thead>
+                <tbody>
+                    @forelse($history as $attempt)
+                        <tr>
+                            <td>@if(isset($invoiceLinks[$attempt->invoice_id]))<a class="underline" href="{{ $invoiceLinks[$attempt->invoice_id] }}">#{{ $attempt->invoice_id }}</a>@else #{{ $attempt->invoice_id }} @endif</td>
+                            <td>{{ $states[$attempt->state]??__('Needs attention') }}
+                                @if($attempt->state==='review')<p class="pw-monero__hint">{{ __('Compare the invoice with the wallet before taking action.') }}</p>@endif
+                            </td>
+                            <td>{{ \Paymenter\Extensions\Gateways\PaywarrMoneroPay\AtomicAmount::format((int)$attempt->atomic_amount) }} {{ $network==='stagenet'?'sXMR':'XMR' }}</td>
+                            <td class="break-all">{{ $attempt->order_id }}</td>
+                            <td>{{ $attempt->last_checked_at??'—' }}</td>
+                        </tr>
+                    @empty
+                        <tr><td colspan="5">{{ __('No Monero invoice payments match these filters.') }}</td></tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+        {{ $history->links() }}
+    </article>
     <p class="pw-monero__hint">{{ __('Automatically checks every 60 seconds while this page is visible. This overview does not change payment verification or settlement.') }}</p>
     <noscript><p>{{ __('JavaScript is required for the automatic wallet overview.') }}</p></noscript>
 </section>
