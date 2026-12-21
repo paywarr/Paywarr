@@ -134,4 +134,56 @@ for theme in "$1"/themes/* "$1"/themes_default/*; do
                 <p class="mt-2">{{ __("If you have already sent a payment, do not send another. Contact support with the reference below.") }}</p>
                 <p class="mt-2 font-medium">{{ __("Support reference: Invoice :invoice", ["invoice" => $invoice->getRouteKey()]) }}</p>
             </div>' 'data-paywarr-payment-error'
+    # Native radio controls share the existing Livewire selection property. Replace
+    # only the known Paymenter card structure, atomically, on fresh or patched views.
+    if grep -Fq 'wire:click="$set('"'"'selectedMethod'"'"',' "$view" && ! grep -Fq 'data-paywarr-payment-choice' "$view"; then
+        tmp=$(mktemp "$view.paywarr.XXXXXX")
+        cp -p "$view" "$tmp"
+        if awk '
+            { lines[NR]=$0 }
+            END {
+                for (i=1;i<=NR;i++) {
+                    line=lines[i]
+                    if (index(line,"<div wire:click=") && index(line,"selectedMethod")) {
+                        if (active) exit 1
+                        match(line,/^[[:space:]]*/); indent=substr(line,1,RLENGTH)
+                        if (index(line,"gateway-")) {
+                            value="gateway-{{ $method->id }}"
+                            checked="$selectedMethod === \"gateway-\" . $method->id"
+                        } else if (index(line,"$method->ulid")) {
+                            value="{{ $method->ulid }}"
+                            checked="$selectedMethod === $method->ulid"
+                        } else if (index(line,"credit")) {
+                            value="credit"
+                            checked="$selectedMethod === \"credit\""
+                        } else exit 1
+                        print indent "<label data-paywarr-payment-choice"
+                        active=1; indicator=0; changed++; continue
+                    }
+                    if (active && line==indent "</div>") {
+                        if (!indicator) exit 1
+                        print indent "</label>"; active=0; continue
+                    }
+                    if (active && line==indent "    <div" && index(lines[i+1],"size-5 rounded-full")) {
+                        print indent "    <input type=\"radio\" name=\"paywarr-payment-method\""
+                        print indent "        value=\"" value "\" wire:model.live=\"selectedMethod\""
+                        print indent "        @checked(" checked ") wire:loading.attr=\"disabled\" wire:target=\"processPayment\""
+                        print indent "        class=\"size-5 shrink-0 text-primary\" />"
+                        while (++i<=NR && lines[i]!=indent "    </div>") {}
+                        if (i>NR) exit 1
+                        indicator=1; continue
+                    }
+                    print line
+                }
+                if (active || !changed) exit 1
+            }
+        ' "$view" > "$tmp"; then
+            mv "$tmp" "$view"
+        else
+            rm -f "$tmp"
+            echo "Paywarr: unsupported native payment choice structure in $view." >&2
+            exit 1
+        fi
+    fi
+
 done
