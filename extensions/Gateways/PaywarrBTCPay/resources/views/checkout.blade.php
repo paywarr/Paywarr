@@ -17,7 +17,7 @@
         <div class="pw-monero__heading">
             <div class="pw-monero__brand" aria-hidden="true"><x-ri-bit-coin-fill /></div>
             <h1>{{ __('Pay with Bitcoin') }}</h1>
-            @if($test)<span class="pw-monero__network">{{ $invoice ? __('Sandbox') : __('Testnet') }}</span>@endif
+            <span class="pw-monero__network">{{ $test ? ($invoice ? __('Sandbox — Testnet') : __('Testnet')) : __('Mainnet — real BTC') }}</span>
         </div>
         @if($test)<p class="pw-monero__sandbox" role="note">{{ $invoice ? __('Test coins only: real Bitcoin sent here is lost. This sandbox payment pays the invoice and activates the service.') : __('This is a test. Only send testnet coins: real Bitcoin sent here is lost. The invoice is not paid by it.') }}</p>@endif
     </header>

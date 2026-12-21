@@ -29,6 +29,32 @@ final class CryptoPages
             $user->hasPermission('admin.invoice_transactions.create');
     }
 
+    /** Link only existing native invoices that this staff member may view. */
+    public static function invoiceLinks(array $ids): array
+    {
+        $user=Auth::user();
+        if (!self::canView($user)||!$user->hasPermission('admin.invoices.view')) { return []; }
+        $resource=\App\Admin\Resources\InvoiceResource::class;
+        $pages=$resource::getPages();
+        // Paymenter 1.5.9 has only EditInvoice; 1.6.1 adds ViewInvoice.
+        // Never send read-only staff to an edit-only page.
+        $page=isset($pages['view'])?'view':
+            (isset($pages['edit'])&&$user->hasPermission('admin.invoices.update')?'edit':null);
+        if ($page===null) { return []; }
+        $links=[];
+        foreach (Invoice::query()->whereIn('id',array_filter($ids))->get() as $invoice) {
+            // Outside the Filament admin panel the policy checks ownership instead
+            // of staff permissions. The destination independently enforces access.
+            try {
+                $links[$invoice->id]=$resource::getUrl($page,['record'=>$invoice],panel:'admin');
+            } catch (\Symfony\Component\Routing\Exception\RouteNotFoundException) {
+                // A missing native route must not break payment history.
+                return [];
+            }
+        }
+        return $links;
+    }
+
     public function history()
     {
         $rows = DB::table('paywarr_crypto_attempts')->whereIn('invoice_id',

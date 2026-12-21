@@ -95,6 +95,11 @@ $sbStatus=static fn()=>$sbPages->status((int)$sandboxInvoice->id)->getData(true)
 $sbReady=$sbStatus();
 checkCrypto($sbReady['phase']==='awaiting'&&$sbReady['payment_available']===true,'pending sandbox status not payable');
 checkCrypto($sbReady['payment']['amount']==='0.099'&&$sbReady['payment']['address']===$stageReceive,'incorrect pinned payment details');
+putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=0');
+$sbDisabled=$sbStatus();
+checkCrypto($sbDisabled['phase']==='unavailable'&&$sbDisabled['payment']===null&&!$sbDisabled['payment_available'],'disabled sandbox still requested funds');
+putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=1');
+checkCrypto($sbStatus()['payment']===$sbReady['payment']&&$sbCreates===1,'re-enabled sandbox replaced the pinned payment');
 $sbUnavailable=true;
 LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
 $sbPaused=$sbStatus();
@@ -147,6 +152,38 @@ checkCrypto(str_contains($sandboxInvoice->transactions()->firstOrFail()->transac
 LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
 checkCrypto($sandboxInvoice->transactions()->count()===1,'sandbox double credit');
 checkCrypto(\Illuminate\Support\Facades\Queue::pushed(\App\Jobs\Server\CreateJob::class,fn($job)=>(int)$job->service->id===(int)$sbService->id)->count()===1,'sandbox provisioning duplicated');
+// A failed receive POST is ambiguous: no new address may be requested on retry.
+foreach (['transport','unauthorized','redirect','invalid_response'] as $failure) {
+    $failureInvoice=$makeInvoice(); $failedCreates=0;
+    \Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory());
+    \Illuminate\Support\Facades\Http::preventStrayRequests();
+    \Illuminate\Support\Facades\Http::fake([
+        'https://sandbox.example/*'=>static function($r)use($failure,&$failedCreates,$sbTransport) {
+            if ($r->method()==='POST') {
+                $failedCreates++;
+                if ($failure==='transport') throw new \Illuminate\Http\Client\ConnectionException('private-provider-fixture');
+                if ($failure==='invalid_response') return \Illuminate\Support\Facades\Http::response('private-provider-fixture',200);
+                return \Illuminate\Support\Facades\Http::response('private-provider-fixture',$failure==='redirect'?302:401,['Location'=>'https://private-provider-fixture.invalid']);
+            }
+            return \Illuminate\Support\Facades\Http::response($sbTransport($r->method(),parse_url($r->url(),PHP_URL_PATH),$r->data()));
+        },
+        'https://sandbox-wallet.example/json_rpc'=>static fn($r)=>\Illuminate\Support\Facades\Http::response(['jsonrpc'=>'2.0','id'=>$r['id'],'result'=>$sbWalletTransport($r['method'],$r['params']??[])]),
+        'https://sandbox-daemon.example/json_rpc'=>static fn($r)=>\Illuminate\Support\Facades\Http::response(['jsonrpc'=>'2.0','id'=>$r['id'],'result'=>$sbDaemonTransport()]),
+    ]);
+    try {
+        \App\Helpers\ExtensionHelper::pay($liveGateway->fresh(),$failureInvoice->fresh());
+        throw new LogicException('failed Monero provider returned checkout');
+    } catch (\Illuminate\Validation\ValidationException $e) {
+        $message=$e->errors()['selectedMethod'][0]??'';
+        checkCrypto(str_contains($message,'Contact support')&&!str_contains($message,'private-provider-fixture'),'unsafe or missing Monero customer feedback');
+    }
+    $failed=LiveRuntime::find((int)$failureInvoice->id);
+    checkCrypto($failed['state']==='review'&&$failed['reason']==='creation_uncertain'&&empty($failed['address']),'ambiguous Monero creation not held for review');
+    $retry=\App\Helpers\ExtensionHelper::pay($liveGateway->fresh(),$failureInvoice->fresh());
+    checkCrypto($retry===route('extensions.paywarr-moneropay.checkout',['invoiceId'=>$failureInvoice->id])&&$failedCreates===1&&
+        LiveRuntime::find((int)$failureInvoice->id)['order_id']===$failed['order_id'],'ambiguous Monero retry allocated another destination');
+    checkCrypto($failureInvoice->fresh()->status==='pending'&&$failureInvoice->transactions()->count()===0,'failed Monero checkout credited invoice');
+}
 \Illuminate\Support\Facades\Queue::swap($sbOriginalQueue);
 foreach (array_keys($sbEnv) as $key) { putenv('PAYWARR_MONEROPAY_STAGE_'.$key); }
 putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=0');

@@ -31,6 +31,7 @@ $gateway = Gateway::findOrFail(DB::table('extensions')->insertGetId(['name' => '
     'enabled' => 1, 'created_at' => now(), 'updated_at' => now()]));
 $gateway->settings()->create(['key' => 'email', 'value' => 'sandbox@example.com']);
 $gateway->settings()->create(['key' => 'test_mode', 'value' => '1']);
+Gateway::create(['name' => 'Payment feedback fixture', 'extension' => 'PaymentFeedbackFixture', 'type' => 'gateway', 'enabled' => true]);
 
 // A drawn picture, so designs are seen with and without artwork.
 $picture = imagecreatetruecolor(960, 540);
@@ -87,4 +88,14 @@ EventStore::put('card', Events::clean('card', ['title' => 'Movie week', 'text' =
     'link' => '/dashboard', 'where' => 'both', 'starts' => time() - 3600, 'ends' => time() + 86400]));
 EventStore::put('vote', Events::clean('vote', ['question' => 'Which series comes next?', 'options' => ['Drama', 'Comedy'], 'subscribers' => false,
     'starts' => time() - 3600, 'ends' => time() + 86400]));
-echo 'theme-content-ready ', $service->getRouteKey(), ' ', $invoice->getRouteKey(), ' ', $ticket->getRouteKey(), ' ', Illuminate\Support\Facades\Password::createToken($user);
+// A staff-only Bitcoin test method with a misleading custom name: the actual network must win.
+$btcGateway=Gateway::create(['name'=>'Bitcoin live label fixture','extension'=>'PaywarrBTCPay','type'=>'gateway','enabled'=>true]);
+foreach (['checkout_mode'=>'testnet','test_url'=>'https://btcpay.invalid','test_store'=>'fixture','test_api_key'=>'fixture-token'] as $key=>$value) {
+    $btcGateway->settings()->create(['key'=>$key,'value'=>$value,'encrypted'=>$key==='test_api_key']);
+}
+$staff=User::where('email','smoke@example.com')->firstOrFail();
+$staffInvoice=new Invoice(['user_id'=>$staff->id,'currency_code'=>'USD','status'=>'pending','due_at'=>now()->addDays(7)]);
+$staffInvoice->send_create_email=false;
+$staffInvoice->save();
+$staffInvoice->items()->create(['price'=>19,'quantity'=>1,'description'=>'Testnet fixture']);
+echo 'theme-content-ready ', $service->getRouteKey(), ' ', $invoice->getRouteKey(), ' ', $ticket->getRouteKey(), ' ', Illuminate\Support\Facades\Password::createToken($user), ' ', $staffInvoice->getRouteKey();

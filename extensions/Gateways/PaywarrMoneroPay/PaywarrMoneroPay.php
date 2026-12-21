@@ -9,9 +9,9 @@ use App\Models\Invoice;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
+use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoNavigation;
 
 #[ExtensionMeta(name:'MoneroPay (XMR)',description:'Monero checkout with independent wallet verification, disabled by default.',version:'0.6.7',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
 final class PaywarrMoneroPay extends Gateway
@@ -19,7 +19,7 @@ final class PaywarrMoneroPay extends Gateway
     public function getConfig($values=[])
     {
         return [['name'=>'checkout_mode','label'=>__('Checkout mode'),'type'=>'select','required'=>true,
-            'default'=>'disabled','options'=>['disabled'=>__('Disabled — diagnostic payments only'),'sandbox'=>__('Sandbox — Stagenet test checkout'),'verified_auto'=>__('Verified automatic settlement (experimental)')]]];
+            'default'=>'disabled','options'=>['disabled'=>__('Disabled — diagnostic payments only'),'sandbox'=>__('Sandbox — Stagenet test checkout'),'verified_auto'=>__('Mainnet — verified automatic settlement (experimental)')]]];
     }
     public function supportsBillingAgreements(): bool { return false; }
     public function canUseGateway($total,$currency,$type,$items=[]): bool
@@ -70,7 +70,7 @@ final class PaywarrMoneroPay extends Gateway
     {
         View::addNamespace('paywarr-moneropay',__DIR__.'/resources/views');
         require __DIR__.'/routes.php';
-        Event::listen('navigation.dashboard',static fn()=>self::staffNavigation());
+        CryptoNavigation::register();
         if (!app()->runningInConsole()) { return; }
         Artisan::command('paywarr:monero-stage-sweep',function(){
             try { StageRuntime::sweep(MoneroPayClient::configured(),WalletRpc::configured()); } catch (\Throwable) {

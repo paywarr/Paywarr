@@ -87,18 +87,24 @@ deliveries() { api GET "/stores/$STORE/webhooks/$HOOK/deliveries?count=100"; }
 pay() { btc sendtoaddress "$1" "$2"; }
 times() { awk -v a="$1" -v b="$2" 'BEGIN{printf "%.8f", a*b}'; }
 [ "$(shop setup "$STORE" "$KEY" regtest-webhook-secret | jq -r .connected)" = true ] || fail 'the shop cannot use BTCPay Server'
+[ "$(shop diagnostic | jq -r '.connection+" "+.chain+" "+.wallet+" "+.sync')" = 'ok enabled ok synced' ] || fail 'readiness did not match BTCPay 2.5.1'
+[ "$(shop diagnostic-saved | jq -r '.result.connection')" = ok ] || fail 'readiness was not persisted across processes'
 code="$(docker exec "$N-shop" curl -s -o /dev/null -w '%{http_code}' -d '{}' -H 'BTCPay-Sig: sha256=00' http://shop/btcpay/webhook/test)"
 [ "$code" = 403 ] || fail "forged webhook answered $code"
+[ "$(shop webhook-saved | jq -r '.result.delivery')" = null ] || fail 'forged webhook became delivery evidence'
 
 echo '1. Order, exact payment, confirmations, active service'
 o="$(shop order)"; id="$(field "$o" .attempt)"
 [ "$(field "$o" '.service+.invoice')" = pendingpending ] || fail "new order is not waiting: $o"
 TX="$(pay "$(field "$o" .address)" "$(field "$o" .amount)")"
 until_ok 90 'payment not seen through the webhook' stored "$id" .reason confirming
+[ "$(shop webhook-saved | jq -r '.result.delivery')" = received ] || fail 'real signed webhook delivery not recorded'
 until_ok 60 'no confirmation count' is "$id" '.progress|tojson' '{"count":0,"required":2}'
 [ "$(shop state "$id" | jq -r '.service+.invoice')" = pendingpending ] || fail 'active before confirmation'
 [ "$(shop key "$LIMITED_KEY" | jq -r .connected)" = true ] || fail 'limited key cannot read invoices'
 [ "$(shop wallet | jq -r .diagnostic)" = forbidden ] || fail 'wallet connection check did not identify missing permission'
+[ "$(shop diagnostic-saved | jq -r '.result.connection')" = null ] || fail 'old readiness survived key change'
+[ "$(shop diagnostic | jq -r '.connection+" "+.wallet')" = 'ok forbidden' ] || fail 'readiness did not separate wallet denial'
 until_ok 90 'wallet denial not diagnosed' is "$id" '.counter_diagnostic' 'forbidden'
 [ "$(shop state "$id" | jq -r '.service+" "+.invoice+" "+(.progress|tostring)')" = 'pending pending null' ] || fail 'wallet denial changed settlement or invented count'
 [ "$(shop key "$KEY" | jq -r .connected)" = true ] || fail 'wallet key restoration failed'

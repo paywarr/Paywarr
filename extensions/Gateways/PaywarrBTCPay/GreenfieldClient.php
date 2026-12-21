@@ -61,6 +61,29 @@ final class GreenfieldClient
         $store=$this->request('GET','');
         return ($store['id']??null)===$this->storeId && array_is_list($this->request('GET','/invoices?take=1'));
     }
+    /** BTCPay 2.5.1: existing store-settings permission, no config or wallet secrets requested. */
+    public function enabledMethods(): array
+    {
+        $methods=$this->request('GET','/payment-methods?onlyEnabled=true&includeConfig=false');
+        if (!array_is_list($methods)) { throw new RuntimeException('Invalid payment methods',1002); }
+        $enabled=[];
+        foreach ($methods as $method) {
+            if (!is_array($method)||!is_string($method['paymentMethodId']??null)||!is_bool($method['enabled']??null)) {
+                throw new RuntimeException('Invalid payment method',1002);
+            }
+            if ($method['enabled']) { $enabled[]=$method['paymentMethodId']; }
+        }
+        return $enabled;
+    }
+
+    /** Server-reported sync only, not payment or incoming-liquidity evidence. */
+    public function synchronized(): bool
+    {
+        $info=$this->request('GET','/server/info',[],true);
+        if (!is_bool($info['fullySynched']??null)) { throw new RuntimeException('Invalid server info',1002); }
+        return $info['fullySynched'];
+    }
+
     /** Probe only read access, without returning wallet data to staff or callers. */
     public function checkWallet(): bool
     {

@@ -8,11 +8,11 @@ use App\Models\Invoice;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
 use Illuminate\Validation\ValidationException;
 use Paymenter\Extensions\Gateways\PaywarrCrypto\CheckoutPolicy;
 use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages;
+use Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoNavigation;
 
 #[ExtensionMeta(name:'BTCPay Server',description:'Bitcoin on-chain, and optionally Lightning, through your own BTCPay Server.',version:'1.0.0',author:'Paywarr',url:'https://github.com/paywarr/Paywarr')]
 final class PaywarrBTCPay extends Gateway
@@ -76,14 +76,19 @@ final class PaywarrBTCPay extends Gateway
             throw ValidationException::withMessages(['selectedMethod'=>__('Bitcoin payment is not available for this invoice right now. If you have already sent a payment, contact support before paying again.')]);
         }
     }
+    public static function staffNavigation(): array
+    {
+        return [
+            'name'=>__('Bitcoin payments'),'route'=>'extensions.paywarr-btcpay.admin',
+            'icon'=>'ri-bit-coin','priority'=>30,'paywarr_section'=>'admin','condition'=>Pages::canView(Auth::user()),
+        ];
+    }
+
     public function boot()
     {
         View::addNamespace('paywarr-btcpay',__DIR__.'/resources/views');
         require __DIR__.'/routes.php';
-        Event::listen('navigation.dashboard',static fn()=>[
-            'name'=>__('Bitcoin payments'),'route'=>'extensions.paywarr-btcpay.admin',
-            'icon'=>'ri-bit-coin','priority'=>30,'paywarr_section'=>'admin','condition'=>Pages::canView(Auth::user()),
-        ]);
+        CryptoNavigation::register();
         if (!app()->runningInConsole()) { return; }
         Artisan::command('paywarr:btcpay-sweep',function(){ Runtime::sweep(); });
         $register=static function(Schedule $schedule){

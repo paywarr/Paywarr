@@ -109,6 +109,8 @@ seasons="$(artisan tinker --execute='foreach (\App\Helpers\ExtensionHelper::getI
 case "$seasons" in *"seasons "[0-9]*) ;; *) echo "Paywarr Seasons is not ready to install: $seasons"; exit 1 ;; esac
 
 # Every design with content: products, checkout, a service, an invoice, a ticket, Seasons and Stats.
+docker exec "$NAME" mkdir -p /app/extensions/Gateways/PaymentFeedbackFixture
+docker cp "$(dirname "$0")/PaymentFeedbackFixture.php" "$NAME:/app/extensions/Gateways/PaymentFeedbackFixture/PaymentFeedbackFixture.php"
 docker cp "$(dirname "$0")/theme-fixtures.php" "$NAME:/tmp/theme-fixtures.php" >/dev/null
 content="$(artisan tinker --execute='require "/tmp/theme-fixtures.php";' | tail -n 1)"
 case "$content" in "theme-content-ready "*) ;; *) echo "The design test content failed: $content"; exit 1 ;; esac
@@ -125,6 +127,11 @@ dashboard_layout() {
     \App\Models\Setting::updateOrCreate(["key" => "theme_'"$1"'_$k", "settingable_type" => null], ["type" => $type, "value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 }
 themes_failed=0
+for design in default paywarr; do
+  artisan app:settings:change theme "$design"
+  artisan paywarr:theme-check
+  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$design" PAYWARR_THEME_IDS="${content#* }" node "$(dirname "$0")/payment-feedback-test.cjs" || themes_failed=1
+done
 for source in "$(dirname "$0")"/../theme-packs/paywarr-*/; do
   pack="$(basename "$source")"
   artisan app:settings:change theme "$pack"
@@ -136,6 +143,7 @@ for source in "$(dirname "$0")"/../theme-packs/paywarr-*/; do
   ')"
   test "$selected" = "$pack"
   BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
+  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$(dirname "$0")/payment-feedback-test.cjs" || themes_failed=1
   # The dashboard in the layouts of the design's fields, with parts moved and left out.
   for layout in single: rail:invoices,summary board:membership,tickets,subscriptions,invoices; do
     dashboard_layout "$pack" "${layout%%:*}" "${layout#*:}"

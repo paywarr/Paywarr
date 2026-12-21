@@ -10,6 +10,7 @@ use App\Helpers\ExtensionHelper;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Paymenter\Extensions\Gateways\PaywarrCrypto\CheckoutPolicy;
+use Paymenter\Extensions\Gateways\PaywarrCrypto\InvoiceReservation;
 use RuntimeException;
 
 final class Runtime
@@ -81,9 +82,9 @@ final class Runtime
     }
 
     /** Saved encrypted, or not at all. */
-    public static function secret(string $environment): string
+    public static function secret(string $environment,?Gateway $gateway=null): string
     {
-        $row=self::record()->settings->firstWhere('key',$environment.'_webhook_secret');
+        $row=($gateway??self::record())->settings->firstWhere('key',$environment.'_webhook_secret');
         return $row&&$row->encrypted&&is_string($row->value)?$row->value:'';
     }
 
@@ -110,7 +111,7 @@ final class Runtime
         $reserved=DB::transaction(static function()use($invoiceId,$active,$quote,$snapshot,$order,$environment,$gateway) {
             if ($active!==null) {
                 // MoneroPay reserves under this same native invoice lock. Check and insert together.
-                $invoice=Invoice::query()->whereKey($invoiceId)->lockForUpdate()->firstOrFail();
+                $invoice=InvoiceReservation::lock($invoiceId);
                 if ($invoice->status!==Invoice::STATUS_PENDING||
                     CheckoutPolicy::quote($invoice->currency_code,$invoice->remaining)!==$quote) {
                     throw new RuntimeException('Invoice balance changed');

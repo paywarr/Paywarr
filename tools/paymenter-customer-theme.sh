@@ -67,6 +67,22 @@ patch_view "$component" '$this->pay = ExtensionHelper::pay(Gateway::where(' \
         }' 'Paywarr gateway validation feedback'
 grep -Fq 'Paywarr gateway validation feedback' "$component" || exit 1
 
+# Separate markers allow upgrades from the first feedback patch.
+patch_view "$component" 'public function processPayment()' \
+    '    /* Paywarr payment selection reset */
+    public function updatedSelectedMethod()
+    {
+        $this->resetValidation("selectedMethod");
+    }
+
+    public function processPayment()' 'Paywarr payment selection reset'
+patch_view "$component" '$this->addError("selectedMethod", $messages["selectedMethod"][0]);' \
+    '            $this->addError("selectedMethod", $messages["selectedMethod"][0]);
+            /* Paywarr payment error focus */
+            $this->dispatch("paywarr-payment-error");' 'Paywarr payment error focus'
+grep -Fq 'Paywarr payment selection reset' "$component" || exit 1
+grep -Fq 'Paywarr payment error focus' "$component" || exit 1
+
 for theme in "$1"/themes/* "$1"/themes_default/*; do
     view="$theme/views/invoices/partials/payment-options.blade.php"
     [ -f "$view" ] || continue
@@ -77,4 +93,45 @@ for theme in "$1"/themes/* "$1"/themes_default/*; do
         @enderror
         <x-button.primary class="w-full" wire:click="processPayment" wire:loading.attr="disabled"' \
         'Paywarr gateway validation feedback'
+    # Network/mode comes from the gateway policy, never from the configurable display name.
+    # These anchors are identical on the two supported Paymenter versions.
+    if grep -Fq '@foreach($this->gateways as $method)' "$view"; then
+        patch_view "$view" '@foreach($this->gateways as $method)' \
+            '            @foreach($this->gateways as $method)
+            {{-- Paywarr gateway network identity --}}
+            @php($pwGatewayMode = class_exists(\Paymenter\Extensions\Gateways\PaywarrCrypto\GatewayMode::class) ? \Paymenter\Extensions\Gateways\PaywarrCrypto\GatewayMode::describe($method) : null)' \
+            'Paywarr gateway network identity'
+        patch_view "$view" '@if($method->meta?->icon)' \
+            '                        {{-- Paywarr gateway currency icon --}}
+                        @if(($pwGatewayMode["coin"] ?? null) === "BTC")
+                        <x-ri-bit-coin-fill class="size-5 text-primary" aria-hidden="true" />
+                        @elseif(($pwGatewayMode["coin"] ?? null) === "XMR")
+                        <span class="text-xs font-semibold text-primary" aria-hidden="true">XMR</span>
+                        @elseif($method->meta?->icon)' 'Paywarr gateway currency icon'
+        patch_view "$view" '<p class="font-medium">{{ $method->name }}</p>' \
+            '                        @if($pwGatewayMode)
+                            <p data-paywarr-gateway-mode="{{ $pwGatewayMode["mode"] }}" data-paywarr-gateway-coin="{{ $pwGatewayMode["coin"] }}" class="font-medium break-words">{{ $pwGatewayMode["label"] }}</p>
+                            @if($method->name !== $pwGatewayMode["label"])
+                                <p class="text-sm break-words">{{ __("Gateway name: :name", ["name" => $method->name]) }}</p>
+                            @endif
+                        @else
+                            <p class="font-medium">{{ $method->name }}</p>
+                        @endif' 'data-paywarr-gateway-mode'
+        patch_view "$view" '<p class="text-sm text-base/50">{{ __('"'"'invoices.one_time_payment'"'"') }}</p>' \
+            '                        {{-- Paywarr gateway payment effect --}}
+                        <p class="text-sm {{ $pwGatewayMode ? "text-base" : "text-base/50" }}">{{ $pwGatewayMode["effect"] ?? __("invoices.one_time_payment") }}</p>' 'Paywarr gateway payment effect'
+        # Known crypto entries get an explicit network/effect; ordinary methods retain their name.
+        grep -Fq 'data-paywarr-gateway-mode' "$view" || exit 1
+        grep -Fq 'Paywarr gateway payment effect' "$view" || exit 1
+    fi
+    # Upgrade existing installed views as well as clean builds.
+    patch_view "$view" '<p role="alert" class="mb-3 text-sm text-error">{{ $message }}</p>' \
+        '            <div data-paywarr-payment-error role="alert" tabindex="-1"
+                x-data x-init="$nextTick(() => $el.focus())"
+                x-on:paywarr-payment-error.window="$nextTick(() => $el.focus())"
+                class="mb-3 rounded-lg border border-neutral bg-background-secondary p-3 text-sm text-base break-words">
+                <p class="font-medium">{{ $message }}</p>
+                <p class="mt-2">{{ __("If you have already sent a payment, do not send another. Contact support with the reference below.") }}</p>
+                <p class="mt-2 font-medium">{{ __("Support reference: Invoice :invoice", ["invoice" => $invoice->getRouteKey()]) }}</p>
+            </div>' 'data-paywarr-payment-error'
 done

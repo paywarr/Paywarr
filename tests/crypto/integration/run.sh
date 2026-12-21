@@ -42,7 +42,7 @@ docker exec "$NAME" php /tmp/paymenter-monero-form.php /app
 docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource.php
 docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource/Pages/CreateGateway.php
 docker exec "$NAME" php -l /app/app/Admin/Resources/GatewayResource/Pages/EditGateway.php
-# This test deliberately checks sequential credit/replay, not concurrent workers.
+# Stop background workers; the reservation test uses two independent DB connections.
 docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
 artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' artisan "$@"; }
 artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force
@@ -53,11 +53,13 @@ for _ in $(seq 1 20); do
   if docker exec "$NAME" php -r '$s=@fsockopen("wallet-digest-it",28081); if (!$s) exit(1); fclose($s);' ; then break; fi
   sleep 1
 done
-out="$(artisan tinker --execute='require "/it/checkout.php"; require "/it/moneropay.php"; require "/it/moneropay-live.php"; require "/it/moneropay-sandbox.php"; require "/it/moneropay-config.php"; require "/it/moneropay-native-form.php"; require "/it/navigation.php"; require "/it/btcpay.php"; require "/it/moneropay-digest.php"; require "/it/moneropay-throttle.php";' 2>&1)"
+out="$(artisan tinker --execute='require "/it/checkout.php"; require "/it/moneropay.php"; require "/it/moneropay-live.php"; require "/it/moneropay-sandbox.php"; require "/it/moneropay-config.php"; require "/it/moneropay-native-form.php"; require "/it/navigation.php"; require "/it/btcpay.php"; require "/it/btcpay-readiness.php"; require "/it/gateway-modes.php"; require "/it/moneropay-digest.php"; require "/it/moneropay-throttle.php";' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'CRYPTO-INTEGRATION-OK' <<<"$out"
 grep -qx 'BTCPAY-INTEGRATION-OK' <<<"$out"
 grep -qx 'BTCPAY-AUTOMATIC-INTEGRATION-OK' <<<"$out"
+grep -qx 'BTCPAY-READINESS-INTEGRATION-OK' <<<"$out"
+grep -qx 'CRYPTO-GATEWAY-MODES-INTEGRATION-OK' <<<"$out"
 
 grep -qx 'MONEROPAY-STAGENET-INTEGRATION-OK' <<<"$out"
 
@@ -74,3 +76,5 @@ grep -qx 'MONEROPAY-DIGEST-INTEGRATION-OK' <<<"$out"
 grep -qx 'MONEROPAY-THROTTLE-INTEGRATION-OK' <<<"$out"
 
 grep -qx 'MONEROPAY-SANDBOX-INTEGRATION-OK' <<<"$out"
+
+grep -qx 'CRYPTO-RESERVATION-RACE-OK' <<<"$out"

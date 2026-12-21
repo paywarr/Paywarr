@@ -18,16 +18,29 @@
                         <p role="note" class="pw-monero__sandbox">{{ __('Mainnet blocked by deployment policy. Keep it off until verification is complete.') }}</p>
                     @endif
                     <p>{{ $network['server'] ?? __('Not set up yet. Fill in the address, store ID and API key on the gateway.') }}</p>
+                    <p>{{ $network['counter'] ? __('Block confirmation counter enabled. The API key needs View wallet permission for this store.') : __('The block confirmation counter is disabled. Enable it in the gateway settings.') }}</p>
+                    <p>{{ !$network['webhook'] ? __('No webhook secret: scheduled reconciliation is used instead.') : ($network['delivery'] ? __('Signed webhook received: :time',['time'=>$network['delivery']['checked_at']]) : __('Webhook secret saved — delivery not verified.')) }}</p>
+                    @if($network['diagnostic'])
+                        <div data-btcpay-diagnostic class="grid gap-2">
+                            <p class="pw-monero__hint">{{ __('Last connection check: :time',['time'=>$network['diagnostic']['checked_at']]) }}</p>
+                            <dl class="grid gap-2">
+                                @foreach(['connection'=>__('API and store'),'chain'=>__('On-chain method'),'wallet'=>__('Wallet read permission'),'sync'=>__('Node synchronization'),'lightning'=>__('Lightning method')] as $key=>$label)
+                                    <div><dt class="font-semibold">{{ $label }}</dt><dd>{{ \Paymenter\Extensions\Gateways\PaywarrBTCPay\Pages::diagnosticLabel($network['diagnostic']['result'][$key]??'not_checked') }}</dd></div>
+                                @endforeach
+                            </dl>
+                        </div>
+                    @else
+                        <p class="pw-monero__hint">{{ __('No connection check for these settings yet.') }}</p>
+                    @endif
+                    <p class="pw-monero__hint">{{ __('These are historical checks, not proof of checkout readiness. Verify Lightning node reachability and incoming liquidity in BTCPay Server before enabling Lightning.') }}</p>
                     @if($network['server'])
-                        <p>{{ $network['counter'] ? __('Block confirmation counter enabled. The API key needs View wallet permission for this store.') : __('The block confirmation counter is disabled. Enable it in the gateway settings.') }}</p>
-                        <p>{{ $network['webhook'] ? __('Webhook secret saved — delivery not verified.') : __('No webhook secret: scheduled reconciliation is used instead.') }}</p>
                         <div><label class="pw-monero__eyebrow" for="webhook-{{ $environment }}">{{ __('Webhook address for BTCPay Server') }}</label>
                             <input id="webhook-{{ $environment }}" readonly value="{{ route('extensions.paywarr-btcpay.webhook',['environment'=>$environment]) }}"></div>
-                        <form method="post" action="{{ route('extensions.paywarr-btcpay.connection') }}">@csrf
-                            <input type="hidden" name="environment" value="{{ $environment }}">
-                            <button class="pw-monero__button">{{ __('Test connection') }}</button>
-                        </form>
                     @endif
+                    <form method="post" action="{{ route('extensions.paywarr-btcpay.connection') }}">@csrf
+                        <input type="hidden" name="environment" value="{{ $environment }}">
+                        <button class="pw-monero__button">{{ __('Test connection') }}</button>
+                    </form>
                 </div></article>
             @endforeach
         </div>
@@ -63,7 +76,7 @@
                             @if($row['help'])<p class="{{ $row['attention'] ? '' : 'pw-monero__hint' }}">{{ $row['help'] }}</p>@endif
                             @if($row['last_checked_at'])<p class="pw-monero__hint">{{ __('Last checked: :time',['time'=>$row['last_checked_at']]) }}</p>@endif
                             @if(!empty($row['seen']['unavailable']))<p class="pw-monero__hint">{{ __('BTCPay Server did not answer the last check.') }}</p>@endif</td>
-                        <td class="p-3">{{ $row['invoice_id']??'' }}</td>
+                        <td class="p-3">@if(isset($invoiceLinks[$row['invoice_id']??0]))<a class="underline" href="{{ $invoiceLinks[$row['invoice_id']] }}">#{{ $row['invoice_id'] }}</a>@else {{ $row['invoice_id']??'' }} @endif</td>
                         <td class="p-3 whitespace-nowrap">{{ $row['price'] }} {{ $row['currency'] }}
                             @if(isset($nativeRefunds[$row['order_id']]))
                                 <div data-btcpay-native-refunds class="pw-monero__hint">{{ __('Refunded locally: :amount :currency',['amount'=>$nativeRefunds[$row['order_id']]['refunded'],'currency'=>$row['currency']]) }}</div>

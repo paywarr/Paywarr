@@ -23,4 +23,21 @@ foreach (['PaywarrMoneroPay','PaywarrCrypto','PaywarrBTCPay'] as $gatewayName) {
         }
     }
 }
+$navClass=\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoNavigation::class;
+$dispatcher=\Illuminate\Support\Facades\Event::getFacadeRoot();
+$navClass::register();
+$listenerCount=count($dispatcher->getListeners('navigation.dashboard'));
+$navClass::register();
+checkCrypto(count($dispatcher->getListeners('navigation.dashboard'))===$listenerCount,'crypto navigation listener was duplicated');
+\Illuminate\Support\Facades\Auth::login($user);
+checkCrypto($navClass::item()===[],'customer can see crypto staff links');
+\Illuminate\Support\Facades\Auth::login($nativeAdmin);
+$item=$navClass::item();
+if (\Illuminate\Support\Facades\Route::has('extensions.paywarr-btcpay.admin')) {
+    checkCrypto(in_array('extensions.paywarr-btcpay.admin',array_column($item['children'],'route'),true),'Bitcoin staff link missing');
+}
+if (\Illuminate\Support\Facades\Route::has('extensions.paywarr-moneropay.wallet')&&\Illuminate\Support\Facades\Route::has('extensions.paywarr-moneropay.stage')) {
+    checkCrypto(count(array_filter($item['children'],static fn($child)=>$child['route']==='extensions.paywarr-moneropay.wallet'))===2,'Monero wallet links missing');
+}
+\Illuminate\Support\Facades\Auth::login($user);
 echo "CRYPTO-NAVIGATION-INTEGRATION-OK\n";

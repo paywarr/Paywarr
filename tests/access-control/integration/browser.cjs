@@ -14,7 +14,7 @@ for (const view of ['client/shop-access', 'client/shop-application', 'client/sho
   }
 }
 async function themeTokenChanges(locator, token, value, css, property = 'backgroundColor') {
-  const colors = await locator.evaluate((element, args) => {
+  const colors = await locator.evaluate(async (element, args) => {
     const body = document.body;
     const previous = body.style.getPropertyValue(args.token);
     const priority = body.style.getPropertyPriority(args.token);
@@ -24,7 +24,16 @@ async function themeTokenChanges(locator, token, value, css, property = 'backgro
       body.style.setProperty(args.token, args.value);
       probe.style[args.property] = args.css;
       body.appendChild(probe);
-      return { before, after: getComputedStyle(element)[args.property], expected: getComputedStyle(probe)[args.property] };
+      const expected = getComputedStyle(probe)[args.property];
+      // Theme changes may animate on interactive controls. Check the actual settled
+      // value, not the first frame; still fail if the token never controls the view.
+      const deadline = performance.now() + 1500;
+      let after = getComputedStyle(element)[args.property];
+      while (after !== expected && performance.now() < deadline) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        after = getComputedStyle(element)[args.property];
+      }
+      return { before, after, expected };
     } finally {
       probe.remove();
       if (previous) body.style.setProperty(args.token, previous, priority);
