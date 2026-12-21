@@ -49,7 +49,7 @@ class PaywarrUpdates extends Page
     public function getSubheading(): ?string
     {
         return Wizarr::inDocker()
-            ? 'Checked on GitHub every 6 hours. In Docker, a new release comes as a new image (below).'
+            ? __('Checked every 6 hours. Dev and Beta versions are read from the published Docker channel.')
             : 'Checked on GitHub every 6 hours. Updating is done on the server, with the commands below.';
     }
 
@@ -66,15 +66,19 @@ class PaywarrUpdates extends Page
         $sections = [];
         $commands = [];
         foreach (Wizarr::updateStatus() as $row) {
-            $newer = $row['latest'] && version_compare($row['latest'], $row['installed'], '>');
+            $newer = Wizarr::hasUpdate($row);
+            $prerelease = in_array($row['channel'] ?? 'stable', ['dev', 'beta'], true);
+            $latestHelp = $prerelease
+                ? ($newer ? __('The published channel version differs from the installed version. Check your configured Docker tag before updating.') : __('The published channel version matches the installed version.'))
+                : ($newer ? 'A newer source version is available.' : 'Up to date.');
             $changes = '';
             foreach ($row['newer'] as $version => $markdown) {
                 $changes .= '<h3 style="font-weight:700;margin:1rem 0 .3rem">' . e($version) . '</h3><div class="paywarr-md" style="opacity:.9">' . Str::markdown($markdown, ['html_input' => 'escape', 'allow_unsafe_links' => false]) . '</div>';
             }
             $sections[] = Section::make($row['name'])->columns(['default' => 1, 'lg' => 3])->schema([
                 TextEntry::make('i' . $row['name'])->label('Installed')->state($row['installed'])->helperText(ucfirst($row['channel'] ?? 'stable') . ' channel'),
-                TextEntry::make('l' . $row['name'])->label('Newest')->state($row['latest'] ?? '—')->badge()->color($newer ? 'success' : 'gray')
-                    ->helperText($row['error'] !== '' ? $row['error'] : ($newer ? 'A newer source version is available.' : 'Up to date.')),
+                TextEntry::make('l' . $row['name'])->label($prerelease ? __('Published channel') : 'Newest')->state($row['latest'] ?? '—')->badge()->color($newer ? 'success' : 'gray')
+                    ->helperText($row['error'] !== '' ? $row['error'] : $latestHelp),
                 TextEntry::make('r' . $row['name'])->label('On GitHub')->state('github.com/' . $row['repo'])->url('https://github.com/' . $row['repo'], true),
                 Text::make(new HtmlString($changes !== '' ? '<style>.paywarr-md ul{list-style:disc;padding-left:1.3rem}.paywarr-md li{margin:.2rem 0}.paywarr-md code{font-size:.85em}</style>' . $changes : ''))->columnSpanFull(),
             ]);
@@ -105,7 +109,9 @@ class PaywarrUpdates extends Page
         $newer = $p['latest'] !== null && $p['installed'] !== '' && version_compare($p['latest'], $p['installed'], '>');
         [$color, $text] = match (true) {
             $p['error'] !== '' => ['gray', $p['error']],
-            $p['state'] === 'blocked' => ['danger', 'The compatibility gate blocked this version. Stay on the verified image.'],
+            ($p['explicit_broken'] ?? false) => ['danger', __('This version is explicitly blocked for release. Review compatibility before updating.')],
+            $p['state'] === 'blocked' && !$newer && $p['latest'] === $p['installed'] => ['warning', __('Already installed. A recorded candidate check failed or did not complete on its tested revision. This is not a runtime health check or stable approval.')],
+            $p['state'] === 'blocked' => ['danger', __('The compatibility gate blocked this candidate. Stay on the verified image.')],
             !$newer => ['gray', 'No newer upstream version detected.'],
             $p['state'] === 'release_approved' => ['success', 'Listed for release review. Verify that an image for your channel has actually been published.'],
             $p['state'] === 'candidate_passed' => ['info', 'Candidate tests passed. Release approval is still required.'],
@@ -114,8 +120,12 @@ class PaywarrUpdates extends Page
         $how = Wizarr::inDocker()
             ? 'Never update Paymenter inside the Paywarr container. Keep a pre-update database and appdata backup, record the current image digest, and update only to a verified published image for your channel.'
             : 'Back up the database, encryption key and uploaded files. Follow the verified release instructions before updating Paymenter.';
-        $evidence = TextEntry::make('paymenterEvidence')->label('Latest candidate check (UTC)')
-            ->state($p['checked_at'] ?: 'Not recorded')->helperText($p['evidence_error']);
+        $evidenceHelp = $p['evidence_error'];
+        if (!empty($p['evidence_revision']) && !empty($p['evidence_result'])) {
+            $evidenceHelp = __('Result: :result · Tested revision: :revision. Not a check of the installed container.', ['result' => $p['evidence_result'], 'revision' => substr($p['evidence_revision'], 0, 12)]);
+        }
+        $evidence = TextEntry::make('paymenterEvidence')->label(__('Recorded candidate check (UTC)'))
+            ->state($p['checked_at'] ?: 'Not recorded')->helperText($evidenceHelp);
         if ($p['run_id'] !== '') {
             $evidence->url('https://github.com/paywarr/Paywarr/actions/runs/' . $p['run_id'], true);
         }

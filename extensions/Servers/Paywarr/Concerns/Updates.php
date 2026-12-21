@@ -7,8 +7,8 @@ use Illuminate\Support\Facades\Http;
 use Throwable;
 
 /**
- * Is there a newer Paywarr? Asks GitHub for the version on main and the
- * changelog, every 6 hours, for Paywarr → Updates. Paywarr Stats and Paywarr
+ * Is there a newer Paywarr? Checks the published prerelease Docker channel,
+ * or GitHub main and the changelog for stable, every 6 hours. Paywarr Stats and Paywarr
  * Seasons are in the same repository and update with it.
  * Part of Wizarr (Paywarr).
  */
@@ -88,14 +88,91 @@ trait Updates
         return $sections;
     }
 
+    /** Prerelease aliases are mutable; hash suffixes must not be sorted as semver. */
+    public static function hasUpdate(array $row): bool
+    {
+        if (empty($row['latest'])) {
+            return false;
+        }
+
+        return in_array($row['channel'] ?? 'stable', ['dev', 'beta'], true)
+            ? $row['latest'] !== $row['installed']
+            : version_compare($row['latest'], $row['installed'], '>');
+    }
+
+    /** Read only the published public channel alias, never a develop branch or release tag.
+     * The optional transport is for deterministic tests; no registry credentials are required.
+     */
+    public static function publishedChannelVersion(string $channel, ?callable $get = null): ?string
+    {
+        if (!in_array($channel, ['dev', 'beta'], true)) {
+            return null;
+        }
+
+        $get ??= static function (string $url, array $headers): ?string {
+            $response = Http::withHeaders($headers)->connectTimeout(3)->timeout(8)
+                ->withOptions(['allow_redirects' => ['max' => 3, 'protocols' => ['https']]])->get($url);
+
+            return $response->successful() ? $response->body() : null;
+        };
+        $digestValid = static fn ($digest): bool => is_string($digest) && preg_match('/^sha256:[0-9a-f]{64}$/D', $digest) === 1;
+        $decode = static function (?string $body, ?string $digest = null): ?array {
+            if ($body === null || strlen($body) > 1048576 || ($digest !== null && 'sha256:' . hash('sha256', $body) !== $digest)) {
+                return null;
+            }
+            $data = json_decode($body, true);
+
+            return is_array($data) ? $data : null;
+        };
+        try {
+            $root = 'https://ghcr.io/v2/paywarr/paywarr/';
+            $auth = $decode($get('https://ghcr.io/token?service=ghcr.io&scope=repository%3Apaywarr%2Fpaywarr%3Apull', []));
+            $token = $auth['token'] ?? null;
+            if (!is_string($token) || $token === '' || strlen($token) > 8192 || preg_match('/[\r\n]/', $token)) {
+                return null;
+            }
+            $headers = ['Authorization' => 'Bearer ' . $token, 'Accept' => 'application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json'];
+            $manifest = $decode($get($root . 'manifests/' . $channel, $headers));
+            if (isset($manifest['manifests'])) {
+                $amd64 = array_values(array_filter((array) $manifest['manifests'], static fn ($entry) =>
+                    is_array($entry) && ($entry['platform']['os'] ?? null) === 'linux' && ($entry['platform']['architecture'] ?? null) === 'amd64'));
+                if (count($amd64) !== 1 || !$digestValid($amd64[0]['digest'] ?? null)) {
+                    return null;
+                }
+                $digest = $amd64[0]['digest'];
+                $manifest = $decode($get($root . 'manifests/' . $digest, $headers), $digest);
+            }
+            $digest = $manifest['config']['digest'] ?? null;
+            if (!$digestValid($digest)) {
+                return null;
+            }
+            $config = $decode($get($root . 'blobs/' . $digest, ['Authorization' => 'Bearer ' . $token]), $digest);
+            if (($config['os'] ?? null) !== 'linux' || ($config['architecture'] ?? null) !== 'amd64') {
+                return null;
+            }
+            $version = $config['config']['Labels']['org.opencontainers.image.version'] ?? null;
+            $revision = $config['config']['Labels']['org.opencontainers.image.revision'] ?? null;
+            if (!is_string($version) || !is_string($revision) || !preg_match('/^[0-9a-f]{40}$/D', $revision)) {
+                return null;
+            }
+            if ($channel === 'dev') {
+                return preg_match('/^\d+\.\d+\.\d+-dev\.([0-9a-f]{12})$/D', $version, $m) && $m[1] === substr($revision, 0, 12) ? $version : null;
+            }
+
+            return preg_match('/^\d+\.\d+\.\d+-beta\.[1-9][0-9]*$/D', $version) ? $version : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
     /** What is installed and what is on GitHub: [key => [name, installed, latest, newer (sections), folder, error]]. */
     public static function updateStatus(bool $fresh = false): array
     {
         if ($fresh) {
-            Cache::forget('paywarr:updates:v3');
+            Cache::forget('paywarr:updates:v4');
         }
 
-        return Cache::remember('paywarr:updates:v3', 6 * 3600, function () {
+        return Cache::remember('paywarr:updates:v4', 6 * 3600, function () {
             $out = [];
             foreach (self::UPDATE_SOURCES as $key => $source) {
                 if (!class_exists($source['class'])) {
@@ -111,10 +188,13 @@ trait Updates
                 $channel = $identity['channel'];
                 $row = ['channel' => $channel, 'name' => $source['name'], 'installed' => $installed, 'latest' => null, 'newer' => [], 'folder' => $source['folder'], 'repo' => $source['repo'], 'error' => ''];
                 if ($channel !== 'stable') {
-                    // GitHub main is not proof of a published dev or beta image.
+                    // Only the registry alias proves which image is actually published.
+                    if (self::inDocker() && in_array($channel, ['dev', 'beta'], true)) {
+                        $row['latest'] = self::publishedChannelVersion($channel);
+                    }
                     $row['error'] = $channel === 'unknown'
-                        ? 'Docker image version could not be verified. Check the installed image and configured channel before updating.'
-                        : 'Check your configured Docker channel for updates. Published prerelease discovery is not available here.';
+                        ? __('Docker image version could not be verified. Check the installed image and configured channel before updating.')
+                        : ($row['latest'] === null ? __('Published channel image could not be verified. Check your configured Docker channel.') : '');
                     $out[$key] = $row;
                     continue;
                 }
@@ -144,7 +224,7 @@ trait Updates
             $paymenter = self::paymenterStatus();
             $paymenterReady = $paymenter['latest'] !== null && version_compare($paymenter['latest'], $paymenter['installed'], '>') && $paymenter['state'] === 'release_approved';
 
-            return count(array_filter(self::updateStatus(), fn ($r) => $r['latest'] && version_compare($r['latest'], $r['installed'], '>'))) + ($paymenterReady ? 1 : 0);
+            return count(array_filter(self::updateStatus(), fn ($r) => self::hasUpdate($r))) + ($paymenterReady ? 1 : 0);
         } catch (Throwable $e) {
             return 0;
         }
@@ -184,20 +264,20 @@ trait Updates
      * Paywarr was checked with the newest (paymenter-compat.json on GitHub,
      * kept separately from daily candidate evidence). Every 6 hours.
      *
-     * @return array{installed: string, latest: ?string, state: string, tested: list<string>, error: string, checked_at: string, run_id: string, evidence_error: string}
+     * @return array{installed: string, latest: ?string, state: string, tested: list<string>, error: string, checked_at: string, run_id: string, evidence_error: string, evidence_revision: string, evidence_result: string, explicit_broken: bool}
      */
     public static function paymenterStatus(bool $fresh = false): array
     {
         if ($fresh) {
-            Cache::forget('paywarr:paymenter-update:v2');
+            Cache::forget('paywarr:paymenter-update:v3');
         }
 
-        return Cache::remember('paywarr:paymenter-update:v2', 6 * 3600, function () {
+        return Cache::remember('paywarr:paymenter-update:v3', 6 * 3600, function () {
             $installed = ltrim((string) config('app.version'), 'v');
             if (self::inDocker() && preg_match('/^paymenter=v?(\d+\.\d+\.\d+)\r?$/m', (string) @file_get_contents('/app/paywarr-versions.txt'), $m)) {
                 $installed = $m[1];
             }
-            $row = ['installed' => $installed, 'latest' => null, 'state' => 'unknown', 'tested' => [], 'error' => '', 'checked_at' => '', 'run_id' => '', 'evidence_error' => ''];
+            $row = ['installed' => $installed, 'latest' => null, 'state' => 'unknown', 'tested' => [], 'error' => '', 'checked_at' => '', 'run_id' => '', 'evidence_error' => '', 'evidence_revision' => '', 'evidence_result' => '', 'explicit_broken' => false];
             try {
                 $release = Http::timeout(10)->withHeaders(['Accept' => 'application/vnd.github+json'])->get('https://api.github.com/repos/Paymenter/Paymenter/releases/latest');
                 $tag = $release->successful() ? (string) ($release->json()['tag_name'] ?? '') : '';
@@ -221,6 +301,13 @@ trait Updates
                         }
                     }
                     $row['state'] = self::paymenterCompatibilityState($row['latest'], $data, $record);
+                    $row['explicit_broken'] = in_array($row['latest'], (array) ($data['broken'] ?? []), true);
+                    if (is_string($record['revision'] ?? null) && preg_match('/^[0-9a-f]{40}$/D', $record['revision'])) {
+                        $row['evidence_revision'] = $record['revision'];
+                    }
+                    if (in_array($record['result'] ?? null, ['success', 'failure', 'cancelled', 'skipped'], true)) {
+                        $row['evidence_result'] = $record['result'];
+                    }
                     if (is_string($record['checked_at'] ?? null) && preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/D', $record['checked_at'])) {
                         $row['checked_at'] = $record['checked_at'];
                     }
