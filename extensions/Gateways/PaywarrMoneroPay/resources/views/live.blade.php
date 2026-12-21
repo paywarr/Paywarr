@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.9' }}">
+<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.10' }}">
 <section class="pw-monero pw-crypto-checkout" data-monero-stage data-checkout="true" data-phase="{{ $phase }}" data-timely="{{ $progress['detected_before_deadline']?'true':'false' }}"
     data-status-url="{{ route('extensions.paywarr-moneropay.live-status',['invoiceId'=>$invoice->id]) }}" data-remaining="{{ $remaining }}"
     data-refresh-url="{{ route('extensions.paywarr-moneropay.live-refresh',['invoiceId'=>$invoice->id]) }}" data-csrf="{{ csrf_token() }}"

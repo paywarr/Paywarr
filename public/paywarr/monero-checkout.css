@@ -242,7 +242,7 @@
 @media (max-width:360px) { [data-btcpay] .pw-btc__receipt { grid-template-columns:1fr; } }
 
 /* Shared crypto checkout: status animations never represent a block count. */
-.pw-crypto-checkout { --pw-crypto-success:hsl(var(--color-success, var(--color-primary, 213 90% 50%))); }
+.pw-crypto-checkout { grid-template-columns:minmax(0,1fr); --pw-crypto-success:hsl(var(--color-success, var(--color-primary, 213 90% 50%))); }
 .pw-crypto-checkout .pw-monero__summary { grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto; gap:1.25rem; }
 .pw-crypto-checkout .pw-crypto__status { display:flex; align-items:center; gap:1rem; min-width:0; }
 .pw-crypto-checkout .pw-crypto__status-copy { min-width:0; }
@@ -258,7 +258,7 @@
 .pw-crypto-checkout .pw-crypto__activity { margin-top:.3rem; display:flex; align-items:center; gap:.45rem; }
 .pw-crypto-checkout .pw-crypto__activity::before { content:""; width:.5rem; height:.5rem; border-radius:50%; background:currentColor; flex:none; }
 .pw-crypto-checkout[data-poll-state=offline] .pw-crypto__activity { color:var(--pw-ink); }
-.pw-crypto-checkout .pw-crypto__body { display:grid; gap:1rem; }
+.pw-crypto-checkout .pw-crypto__body { display:grid; grid-template-columns:minmax(0,1fr); gap:1rem; }
 .pw-crypto-checkout .pw-monero__notice { margin-top:0 !important; }
 .pw-crypto-checkout .pw-crypto__confirmation { display:grid; gap:.8rem; border:1px solid var(--pw-line); background:var(--pw-bg); border-radius:.9rem; padding:clamp(.9rem,3vw,1.3rem); min-width:0; }
 .pw-crypto-checkout .pw-crypto__confirmation-main { display:grid; gap:.55rem; }

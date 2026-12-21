@@ -1,4 +1,4 @@
-<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.9' }}">
+<link rel="stylesheet" href="{{ asset('paywarr/monero-checkout.css') . '?v=0.6.10' }}">
 @php
     $test=$row['environment']==='test';
     $payment=$now['payment'];
