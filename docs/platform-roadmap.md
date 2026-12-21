@@ -59,18 +59,21 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 | BTC-3 Lightning | Reuse optional BTC-LN, BOLT11/network policy, payment-hash claims and existing QR/status views | Implemented; verify real testnet Lightning, expiration, failure, mixed methods and node outages without weakening on-chain behavior |
 | BTC-4 Refunds | New demonstrated gap: existing gateway cannot refund; extend native invoice refunds and BTCPay's invoice-refund/pull-payment/payout facilities, not a bespoke wallet or ledger | Planned; full/partial/excess refunds, reconciled payout status, separate least-privilege credentials, admin-selectable disabled/manual/automatic policy (default disabled); automation requires explicit security approval and sandbox evidence |
 | BTC-5 Administration | Extend existing gateway settings, Pages, CheckoutPages and native admin permissions; consolidate status, review, refund controls, health and audit | Existing pages implemented; refund UI and any verified UX gaps planned. Responsive, accessible, translated, no folded admin sections |
-| BTC-6 Verification | Extend existing tests/crypto and exact-candidate CI; validate real BTCPay Server 2.x on-chain and Lightning, refunds, browser, concurrency, installation/rollback | Open. Real testnet evidence plus owner-operated small mainnet smoke and explicit approval are required before customer mainnet availability |
+| BTC-6 Verification | Extend existing tests/crypto and exact-candidate CI; validate real BTCPay Server 2.x on-chain and Lightning, refunds, browser, concurrency, installation/rollback | On-chain regtest and owner-observed public sandbox completed; remaining exact-candidate checks, Lightning, XMR Stagenet and refund verification tracked in #191/#193. No mainnet authorization |
 
-### Evidence: real server and sandbox (2026-12-20)
+### Evidence: real server and sandbox (updated 2026-12-21)
 
 | Evidence | Covers | Does not cover |
 | --- | --- | --- |
 | `tests/crypto/btcpay.php`, `tests/crypto/integration/btcpay.php` (simulated server) | Rules, mainnet and Lightning paths, sandbox, forged and repeated webhooks, double activation | BTCPay Server's own behavior |
 | `tests/crypto/btcpay-server/run.sh` (real BTCPay Server 2.5.1, NBXplorer and Bitcoin Core on a private chain) | Order to active service, confirmation count, part, too much, lost and repeated webhooks, expired and late | Lightning, public testnet, mainnet, refunds |
-| Public testnet payment | **Not done** | |
-| Mainnet smoke by the owner | **Not done** | |
+| Public BTC testnet sandbox (owner-observed, 2026-12-21) | Invoice 26 reached paid with 1/1 confirmations retained on the completed receipt after enabling the counter; service activation was owner-observed in earlier sandbox checkout | Independent repeat, failure injection, Lightning, mainnet |
+| [PR #203 candidate](https://github.com/paywarr/Paywarr/actions/runs/50781387115) | Native payment error/retry/reference browser coverage at 320/390px across shipped themes; simulated BTC/XMR transport/auth/redirect/invalid responses on SQLite/MariaDB | Actual provider outage or full accessibility certification |
+| [PR #204 BTCPay 2.5.1 regtest](https://github.com/paywarr/Paywarr/actions/runs/50781965537) | Actual private-chain API/store/wallet-read/sync checks and signed webhook delivery; diagnostic persistence and invalidation tested separately | Lightning node/liquidity, production readiness |
+| Public XMR Stagenet full native checkout | Pending independent full-flow evidence on the exact candidate (existing fixtures and owner sandbox setup are not equivalent) | Real checkout, restart/reconciliation on Stagenet |
+| Mainnet smoke by the owner | **Not done; not authorized** | |
 
-Next: one public testnet payment in Sandbox on a test installation, on-chain and over Lightning; then Lightning nodes in the real-server test. Both are needed before mainnet.
+Next: real Lightning node and BOLT11 evidence (#191), real XMR Stagenet full native checkout, and remaining exact-candidate checks (#193). The owner-observed BTC on-chain sandbox is recorded above, not evidence for every provider case. Re-run the regression matrix on the exact candidate before any separate mainnet approval. Refund quote foundation is not a payout integration; see [refund design](btcpay-refunds.md).
 
 ### Refund design boundaries
 

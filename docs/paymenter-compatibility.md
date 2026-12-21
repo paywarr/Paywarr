@@ -43,6 +43,12 @@ bash docker/recovery-checkpoint.sh extract /mnt/backup/paywarr-before-upgrade /m
 
 A successful checksum is not proof of database consistency. Test restore before rollout. In Unraid, use the digest from the extracted image.json as Repository, point appdata and uploads to fresh restored directories, and restore an external dump into a **separate** database before starting. If the digest is no longer available from the registry, load the trusted checkpoint with `docker image load -i /mnt/backup/paywarr-before-upgrade/image.tar`, verify the loaded image ID against image.json and use a unique local recovery tag. Never point an older image at a migrated database. Verify login, encrypted keys, paid subscriptions, invoices, uploads and integrations before reopening traffic. Never automatically downgrade or delete data after a failed health check.
 
+## Verified Dev checkpoint — 2026-12-21
+
+The develop image `ghcr.io/paywarr/paywarr:2.29.0-dev.f649a65dac92` used the pinned Paymenter v1.6.1 and was published and pulled back by [Dev image job 156733164320](https://github.com/paywarr/Paywarr/actions/runs/50785314740/job/156733164320), manifest `sha256:57fcae989d3fb961aa129d30f29b1cb2d1005a639b4fb4228b664b9070edae26`. The mutable `dev` alias resolved to that manifest at the time. The job reports smoke, upgrade, restart and restore checks; the complete run includes SQLite/MariaDB crypto and admission integration. The candidate upstream reference is recorded in [`paymenter-candidate.json`](../paymenter-candidate.json). This verifies that specific **Dev** checkpoint, not a later commit or the stable channel.
+
+`paymenter-compat.json` is the separate stable approval list, not the Dev evidence record. Do not add v1.6.1 to that list simply because Dev passed; any stable approval needs separate owner authorization and the exact stable candidate gates. Keep main, stable and latest unchanged during develop verification. Remaining live crypto verification is tracked in #191 and #193.
+
 ## Verification limits
 
 The test suite reduces risk, not every possible real external integration failure. Live payment-provider and Plex sandbox checks, repository-secret configuration, the scheduled main rollout and the new recovery helper against real stopped containers must be verified before claiming full operational readiness.
