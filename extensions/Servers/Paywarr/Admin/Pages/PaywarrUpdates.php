@@ -109,7 +109,7 @@ class PaywarrUpdates extends Page
         $newer = $p['latest'] !== null && $p['installed'] !== '' && version_compare($p['latest'], $p['installed'], '>');
         [$color, $text] = match (true) {
             $p['error'] !== '' => ['gray', $p['error']],
-            ($p['explicit_broken'] ?? false) => ['danger', __('This version is explicitly blocked for release. Review compatibility before updating.')],
+            $p['explicit_broken'] => ['danger', __('This version is explicitly blocked for release. Review compatibility before updating.')],
             $p['state'] === 'blocked' && !$newer && $p['latest'] === $p['installed'] => ['warning', __('Already installed. A recorded candidate check failed or did not complete on its tested revision. This is not a runtime health check or stable approval.')],
             $p['state'] === 'blocked' => ['danger', __('The compatibility gate blocked this candidate. Stay on the verified image.')],
             !$newer => ['gray', 'No newer upstream version detected.'],
