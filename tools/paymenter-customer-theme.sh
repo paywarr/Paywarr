@@ -93,6 +93,37 @@ for theme in "$1"/themes/* "$1"/themes_default/*; do
         @enderror
         <x-button.primary class="w-full" wire:click="processPayment" wire:loading.attr="disabled"' \
         'Paywarr gateway validation feedback'
+    # Network/mode comes from the gateway policy, never from the configurable display name.
+    # These anchors are identical on the two supported Paymenter versions.
+    if grep -Fq '@foreach($this->gateways as $method)' "$view"; then
+        patch_view "$view" '@foreach($this->gateways as $method)' \
+            '            @foreach($this->gateways as $method)
+            {{-- Paywarr gateway network identity --}}
+            @php($pwGatewayMode = class_exists(\Paymenter\Extensions\Gateways\PaywarrCrypto\GatewayMode::class) ? \Paymenter\Extensions\Gateways\PaywarrCrypto\GatewayMode::describe($method) : null)' \
+            'Paywarr gateway network identity'
+        patch_view "$view" '@if($method->meta?->icon)' \
+            '                        {{-- Paywarr gateway currency icon --}}
+                        @if(($pwGatewayMode["coin"] ?? null) === "BTC")
+                        <x-ri-bit-coin-fill class="size-5 text-primary" aria-hidden="true" />
+                        @elseif(($pwGatewayMode["coin"] ?? null) === "XMR")
+                        <span class="text-xs font-semibold text-primary" aria-hidden="true">XMR</span>
+                        @elseif($method->meta?->icon)' 'Paywarr gateway currency icon'
+        patch_view "$view" '<p class="font-medium">{{ $method->name }}</p>' \
+            '                        @if($pwGatewayMode)
+                            <p data-paywarr-gateway-mode="{{ $pwGatewayMode["mode"] }}" data-paywarr-gateway-coin="{{ $pwGatewayMode["coin"] }}" class="font-medium break-words">{{ $pwGatewayMode["label"] }}</p>
+                            @if($method->name !== $pwGatewayMode["label"])
+                                <p class="text-sm break-words">{{ __("Gateway name: :name", ["name" => $method->name]) }}</p>
+                            @endif
+                        @else
+                            <p class="font-medium">{{ $method->name }}</p>
+                        @endif' 'data-paywarr-gateway-mode'
+        patch_view "$view" '<p class="text-sm text-base/50">{{ __('"'"'invoices.one_time_payment'"'"') }}</p>' \
+            '                        {{-- Paywarr gateway payment effect --}}
+                        <p class="text-sm {{ $pwGatewayMode ? "text-base" : "text-base/50" }}">{{ $pwGatewayMode["effect"] ?? __("invoices.one_time_payment") }}</p>' 'Paywarr gateway payment effect'
+        # Known crypto entries get an explicit network/effect; ordinary methods retain their name.
+        grep -Fq 'data-paywarr-gateway-mode' "$view" || exit 1
+        grep -Fq 'Paywarr gateway payment effect' "$view" || exit 1
+    fi
     # Upgrade existing installed views as well as clean builds.
     patch_view "$view" '<p role="alert" class="mb-3 text-sm text-error">{{ $message }}</p>' \
         '            <div data-paywarr-payment-error role="alert" tabindex="-1"

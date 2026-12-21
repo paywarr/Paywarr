@@ -95,6 +95,11 @@ $sbStatus=static fn()=>$sbPages->status((int)$sandboxInvoice->id)->getData(true)
 $sbReady=$sbStatus();
 checkCrypto($sbReady['phase']==='awaiting'&&$sbReady['payment_available']===true,'pending sandbox status not payable');
 checkCrypto($sbReady['payment']['amount']==='0.099'&&$sbReady['payment']['address']===$stageReceive,'incorrect pinned payment details');
+putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=0');
+$sbDisabled=$sbStatus();
+checkCrypto($sbDisabled['phase']==='unavailable'&&$sbDisabled['payment']===null&&!$sbDisabled['payment_available'],'disabled sandbox still requested funds');
+putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=1');
+checkCrypto($sbStatus()['payment']===$sbReady['payment']&&$sbCreates===1,'re-enabled sandbox replaced the pinned payment');
 $sbUnavailable=true;
 LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
 $sbPaused=$sbStatus();

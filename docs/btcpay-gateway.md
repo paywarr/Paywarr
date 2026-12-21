@@ -32,7 +32,7 @@ Sandbox uses the testnet server and test coins, but the payment pays the invoice
 3. Sign in as staff who manage gateways, order a product, choose the gateway on the invoice and pay with test coins. Customers are never offered Sandbox.
 4. The page follows the payment by itself. After the chosen number of confirmations the invoice is paid and the service is active.
 
-Sandbox payments are marked as such on the payment page and in the records. A payment made in plain Testnet can never pay an invoice afterwards.
+The native payment selector identifies Bitcoin and the effective network/mode separately from the administrator's chosen gateway name, with the invoice effect stated explicitly. Sandbox payments are marked as such on the payment page and in the records. A payment made in plain Testnet can never pay an invoice afterwards.
 
 **Confirmations.** Choose 1, 2 or 6 block confirmations for each network; 6 is the default. A change applies to new payments. BTCPay Server decides when they are reached.
 

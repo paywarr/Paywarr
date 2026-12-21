@@ -19,7 +19,7 @@ final class PaywarrMoneroPay extends Gateway
     public function getConfig($values=[])
     {
         return [['name'=>'checkout_mode','label'=>__('Checkout mode'),'type'=>'select','required'=>true,
-            'default'=>'disabled','options'=>['disabled'=>__('Disabled — diagnostic payments only'),'sandbox'=>__('Sandbox — Stagenet test checkout'),'verified_auto'=>__('Verified automatic settlement (experimental)')]]];
+            'default'=>'disabled','options'=>['disabled'=>__('Disabled — diagnostic payments only'),'sandbox'=>__('Sandbox — Stagenet test checkout'),'verified_auto'=>__('Mainnet — verified automatic settlement (experimental)')]]];
     }
     public function supportsBillingAgreements(): bool { return false; }
     public function canUseGateway($total,$currency,$type,$items=[]): bool
