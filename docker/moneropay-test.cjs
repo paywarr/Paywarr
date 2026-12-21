@@ -20,7 +20,7 @@ const assert = require('node:assert/strict');
     await field('stage_rpc_user').fill('tester');
     const secrets = ['stage_password', 'stage_rpc_password', 'stage_daemon_password'];
     for (const key of secrets) await field(key).fill('fixture-' + key);
-    await page.getByText('Mainnet — real XMR', { exact: true }).click();
+    assert.ok(await field('live_url').isVisible(), 'Mainnet configuration must remain expanded');
     await field('live_url').fill('http://invalid-mainnet');
     await page.getByRole('button', { name: 'Save & test connection' }).click();
     await page.getByText('Stagenet connection test', { exact: true }).waitFor();

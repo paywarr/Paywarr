@@ -6,10 +6,13 @@ $dir=rtrim($root,'/').'/app/Admin/Resources/';
 if (!is_dir($dir)) { exit(0); } // Extension-only manual installation.
 $class='\Paymenter\Extensions\Gateways\PaywarrMoneroPay\GatewayForm';
 $marker='/* Paywarr native MoneroPay form */';
+$native="Grid::make()->schema(fn (Get \$get) => ExtensionHelper::getConfigAsInputs('gateway', \$get('extension'), \$get('settings')))->key('settings'),";
+$oldResource=$marker."\n                        ".'Grid::make()->schema(fn (Get $get) => $get(\'extension\') === \'PaywarrMoneroPay\' ? '.$class.'::components() : ExtensionHelper::getConfigAsInputs(\'gateway\', $get(\'extension\'), $get(\'settings\')))->key(\'settings\'),';
+$bitcoin='\Paymenter\Extensions\Gateways\PaywarrBTCPay\GatewayForm';
+$newResource=$marker."\n                        ".'Grid::make()->schema(fn (Get $get) => match ($get(\'extension\')) { \'PaywarrMoneroPay\' => '.$class.'::components(), \'PaywarrBTCPay\' => '.$bitcoin.'::components($get(\'settings\') ?? []), default => ExtensionHelper::getConfigAsInputs(\'gateway\', $get(\'extension\'), $get(\'settings\')) })->key(\'settings\'),';
 $changes=[
     'GatewayResource.php'=>[
-        'Grid::make()->schema(fn (Get $get) => ExtensionHelper::getConfigAsInputs(\'gateway\', $get(\'extension\'), $get(\'settings\')))->key(\'settings\'),'=>
-        $marker."\n                        ".'Grid::make()->schema(fn (Get $get) => $get(\'extension\') === \'PaywarrMoneroPay\' ? '.$class.'::components() : ExtensionHelper::getConfigAsInputs(\'gateway\', $get(\'extension\'), $get(\'settings\')))->key(\'settings\'),',
+        $native=>$newResource,
     ],
     'GatewayResource/Pages/CreateGateway.php'=>[
         '        $data[\'enabled\'] = true;'=>
@@ -30,6 +33,11 @@ foreach ($changes as $file=>$edits) {
     $path=$dir.$file;
     $original=file_get_contents($path);
     if ($original===false) { throw new RuntimeException("Missing Paymenter gateway file: $file"); }
+    // Upgrade the previous, already-installed Monero-only form patch in place.
+    if ($file==='GatewayResource.php'&&substr_count($original,$oldResource)===1) {
+        $pending[$path]=str_replace($oldResource,$newResource,$original);
+        continue;
+    }
     if (str_contains($original,$marker)) {
         foreach ($edits as $replacement) {
             if (!str_contains($original,$replacement)) { throw new RuntimeException("Incomplete native gateway patch: $file"); }

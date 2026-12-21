@@ -7,6 +7,45 @@ const { BASE: base, PAYWARR_PACK: pack, PAYWARR_THEME_IDS: ids, PAYWARR_THEME_SH
 const invoice = ids.split(' ')[1];
 const staffInvoice = ids.split(' ')[4];
 if (shots) fs.mkdirSync(shots,{recursive:true});
+// Measure readable labels against the actual opaque surface, not the theme token name.
+async function textContrast(locator) {
+    return locator.evaluate(element => {
+        const ctx=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
+        const rgba=value=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=value;ctx.fillRect(0,0,1,1);return Array.from(ctx.getImageData(0,0,1,1).data);};
+        const over=(top,bottom)=>{
+            const a=top[3]/255,b=bottom[3]/255,alpha=a+b*(1-a);
+            return alpha===0?[0,0,0,0]:[0,1,2].map(i=>(top[i]*a+bottom[i]*b*(1-a))/alpha).concat(alpha*255);
+        };
+        let bg=[0,0,0,0];
+        for(let node=element;node&&bg[3]<254.9;node=node.parentElement){
+            const style=getComputedStyle(node);
+            if(style.backgroundImage!=='none') return null;
+            bg=over(bg,rgba(style.backgroundColor));
+        }
+        if(bg[3]<254.9) return null;
+        const fg=over(rgba(getComputedStyle(element).color),bg);
+        const lum=rgb=>rgb.slice(0,3).map(v=>{v/=255;return v<=.04045?v/12.92:((v+.055)/1.055)**2.4;}).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0);
+        const a=lum(fg),b=lum(bg);
+        return (Math.max(a,b)+.05)/(Math.min(a,b)+.05);
+    });
+}
+async function checkTextContrast(locator,label) {
+    const ratio=await textContrast(locator);
+    assert.ok(ratio!==null&&ratio>=4.5,label+' text contrast: '+ratio);
+    console.log(pack+': '+label+' contrast '+ratio.toFixed(2)+':1');
+}
+async function checkZoom(page, choice, radio, width, scheme) {
+    // At 768px verify 200% root text size in addition to the 320px reflow case.
+    if(width!==768) return;
+    await page.evaluate(()=>{const root=document.documentElement;root.style.fontSize=(parseFloat(getComputedStyle(root).fontSize)*2)+'px';});
+    try {
+        await radio.scrollIntoViewIfNeeded();
+        assert.ok(await choice.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1),'payment choice overflows at 200% text size');
+        assert.ok(await radio.isVisible(),'radio lost at 200% text size');
+        if(shots) await page.screenshot({path:path.join(shots,`${pack}-payment-zoom-${scheme}.png`)});
+    } finally { await page.evaluate(()=>document.documentElement.style.removeProperty('font-size')); }
+}
+
 (async () => {
     const browser = await chromium.launch();
     try {
@@ -49,7 +88,9 @@ if (shots) fs.mkdirSync(shots,{recursive:true});
             await page.keyboard.press('Space');
             await page.waitForFunction(()=>document.querySelector('[data-paywarr-payment-choice] input:checked')?.closest('label')?.textContent.includes('Payment feedback fixture'));
             assert.ok(await fixtureRadio.isChecked(),'keyboard selection failed');
-            assert.ok(await fixtureRadio.evaluate(e=>e.matches(':focus-visible')),'keyboard focus not visible');
+            assert.ok(await fixtureRadio.evaluate(e=>{ const s=getComputedStyle(e); return e.matches(':focus-visible')&&((s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0)||s.boxShadow!=='none'); }),'keyboard focus indicator missing');
+            await checkTextContrast(fixture,'payment method title');
+            await checkZoom(page,page.locator('[data-paywarr-payment-choice]').filter({has:fixture}),fixtureRadio,width,scheme);
             if (shots) await page.screenshot({path:path.join(shots,`${pack}-payment-choice-${width}-${scheme}.png`)});
             await pay.click();
             await alert.waitFor();
@@ -99,8 +140,22 @@ if (shots) fs.mkdirSync(shots,{recursive:true});
             assert.match(await method.innerText(),/Test coins only\. Does not pay the invoice\./);
             assert.match(await method.innerText(),/Gateway name: Bitcoin live label fixture/);
             assert.ok(await btc.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1),'cryptocurrency mode overflows mobile dialog');
+            await checkTextContrast(btc,'Bitcoin network title');
+            await checkZoom(staff,method,btcRadio,width,scheme);
+            if(shots) await staff.screenshot({path:path.join(shots,`${pack}-btc-selector-${width}-${scheme}.png`)});
+            if(width===768&&scheme==='dark'){
+                const id=(await btcRadio.getAttribute('value')).replace(/^gateway-/,'');
+                assert.match(id,/^\d+$/,'expected native gateway record');
+                await staff.goto(base+'/admin/gateways/'+id+'/edit',{waitUntil:'networkidle'});
+                await staff.getByText('Mainnet — real BTC',{exact:true}).waitFor();
+                await staff.getByText('Testnet — test BTC',{exact:true}).waitFor();
+                for(const key of ['checkout_mode','live_url','test_url','live_api_key','test_api_key']){
+                    assert.ok(await staff.locator('[id$=".settings.'+key+'"]').isVisible(),'native BTC field missing or folded: '+key);
+                }
+                if(shots) await staff.screenshot({path:path.join(shots,`${pack}-btc-native-settings.png`),fullPage:true});
+            }
             await staffContext.close();
         }
-        console.log(pack+': native payment radio keyboard, feedback and layout at 320/390/768/1440px in light/dark');
+        console.log(pack+': native payment radio keyboard, feedback and layout at 320/390/768/1440px in light/dark; focus, title contrast and 200% text size');
     } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

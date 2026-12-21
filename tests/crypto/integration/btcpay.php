@@ -21,6 +21,11 @@ foreach (['live','test'] as $e) {
     $set($e.'_api_key',$e.'-key',true); $set($e.'_webhook_secret',$e.'-secret',true);
 }
 $set('live_confirmations',false); // Explicit opt-out is still honored.
+$btcForm=\Paymenter\Extensions\Gateways\PaywarrBTCPay\GatewayForm::components(ExtensionHelper::settingsToArray($bp->fresh()->settings));
+checkCrypto(count($btcForm)===3,'Bitcoin form must have checkout and two network sections');
+checkCrypto(array_map(static fn($section)=>$section->getHeading(),$btcForm)===[__('Checkout mode'),__('Mainnet — real BTC'),__('Testnet — test BTC')],'Bitcoin form network headings incorrect');
+foreach ($btcForm as $section) { checkCrypto(!$section->isCollapsible(),'Bitcoin configuration must remain expanded'); }
+
 $mode=static fn(string $value)=>$set('checkout_mode',$value);
 $plugin=static fn()=>new PaywarrBTCPay(ExtensionHelper::settingsToArray($bp->fresh()->settings));
 

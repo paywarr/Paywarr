@@ -127,7 +127,7 @@ final class GatewayForm
             ])->columnSpanFull();
             $components[]=Section::make($network==='stagenet'?__('Stagenet — test XMR'):__('Mainnet — real XMR'))
                 ->description($network==='stagenet'?__('Diagnostic payments never credit invoices. Sandbox checkout can activate services on a test deployment. Save & test updates only Stagenet.'):__('Optional production configuration. Save the settings before testing.'))
-                ->schema($inputs)->columns(2)->collapsible()->collapsed($network==='mainnet')->columnSpanFull();
+                ->schema($inputs)->columns(2)->columnSpanFull();
         }
         return $components;
     }
