@@ -20,11 +20,38 @@ class Show {
 PHP
 for dir in "$TMP/themes/default" "$TMP/themes_default/default"; do
   cat > "$dir/views/invoices/partials/payment-options.blade.php" <<'BLADE'
+<div wire:click="$set('selectedMethod', 'credit')"
+    class="flex">
+    <div>Credit</div>
+    <div
+        class="size-5 rounded-full border">
+        @if($selectedMethod === 'credit') Selected @endif
+    </div>
+</div>
+@foreach($this->savedPaymentMethods as $method)
+<div wire:click="$set('selectedMethod', '{{ $method->ulid }}')"
+    class="flex">
+    <div>Saved method</div>
+    <div
+        class="size-5 rounded-full border">
+        @if($selectedMethod === $method->ulid) Selected @endif
+    </div>
+</div>
+@endforeach
 @foreach($this->gateways as $method)
-    @if($method->meta?->icon)
-    @endif
-    <p class="font-medium">{{ $method->name }}</p>
-    <p class="text-sm text-base/50">{{ __('invoices.one_time_payment') }}</p>
+<div wire:click="$set('selectedMethod', 'gateway-{{ $method->id }}')"
+    class="flex">
+    <div>
+        @if($method->meta?->icon)
+        @endif
+        <p class="font-medium">{{ $method->name }}</p>
+        <p class="text-sm text-base/50">{{ __('invoices.one_time_payment') }}</p>
+    </div>
+    <div
+        class="size-5 rounded-full border">
+        @if($selectedMethod === 'gateway-' . $method->id) Selected @endif
+    </div>
+</div>
 @endforeach
 <div class="mt-6">
         <x-button.primary class="w-full" wire:click="processPayment" wire:loading.attr="disabled"
@@ -49,5 +76,10 @@ for dir in "$TMP/themes/default" "$TMP/themes_default/default"; do
   test "$(grep -c 'data-paywarr-gateway-mode' "$view")" = 1
   grep -Fq 'Paywarr gateway payment effect' "$view"
   grep -Fq 'Paywarr gateway currency icon' "$view"
+  test "$(grep -c 'data-paywarr-payment-choice' "$view")" = 3
+  test "$(grep -c 'type="radio" name="paywarr-payment-method"' "$view")" = 3
+  test "$(grep -c 'wire:model.live="selectedMethod"' "$view")" = 3
+  test "$(grep -c '</label>' "$view")" = 3
+  ! grep -Fq 'wire:click="$set(' "$view"
 done
 echo 'Native payment feedback patch: focus, reference, selection reset, idempotency OK'
