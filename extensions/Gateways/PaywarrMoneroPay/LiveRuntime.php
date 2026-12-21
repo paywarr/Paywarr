@@ -10,6 +10,7 @@ use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Paymenter\Extensions\Gateways\PaywarrCrypto\InvoiceReservation;
 use RuntimeException;
 
 final class LiveRuntime
@@ -100,7 +101,7 @@ final class LiveRuntime
         $height=$wallet->height();
         $order='pw-xmr-'.($client->network==='stagenet'?'stage':'live').'-'.bin2hex(random_bytes(16));
         DB::transaction(static function()use($invoiceId,$actor,$gateway,$client,$wallet,$quote,$height,$order,$fiat) {
-            $fresh=Invoice::query()->whereKey($invoiceId)->where('user_id',$actor)->lockForUpdate()->firstOrFail();
+            $fresh=InvoiceReservation::lock($invoiceId,$actor);
             if ($fresh->status!==Invoice::STATUS_PENDING||self::quote($fresh)!==$fiat||$quote['expires_at']<=now()->timestamp||
                 !self::enabled(self::record(),$client->network)) { throw new RuntimeException('Invoice or gateway changed'); }
             foreach (['paywarr_crypto_attempts','paywarr_btcpay_attempts'] as $legacy) {

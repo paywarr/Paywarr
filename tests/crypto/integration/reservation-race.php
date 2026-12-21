@@ -97,13 +97,10 @@ try {
         }
         checkCrypto($raceHit,'reservation interleaving did not execute');
         checkCrypto($raceFirst->transactionLevel()===0&&$raceSecond->transactionLevel()===0,'reservation leaked transaction');
-        if ($raceStartError!==null) {
-            checkCrypto($raceDriver==='sqlite'&&$raceBlocked($raceStartError)&&$raceError===null&&is_string($raceResult),
-                'unexpected first reservation failure: '.$raceStartError->getMessage());
-        } else {
-            checkCrypto(is_string($raceStartResult)&&$raceBlocked($raceError)&&$raceResult===null,
-                'competing connection did not fail on the reservation lock: '.($raceError?->getMessage()??'no error'));
-        }
+        checkCrypto($raceStartError===null&&is_string($raceStartResult),
+            'first reservation must succeed: '.($raceStartError?->getMessage()??'no result'));
+        checkCrypto($raceBlocked($raceError)&&$raceResult===null,
+            'competing connection did not fail on the reservation lock: '.($raceError?->getMessage()??'no error'));
         $raceBtcRow=DB::table('paywarr_btcpay_attempts')->where('invoice_id',$raceId)->first();
         $raceXmrRow=LiveRuntime::find($raceId);
         checkCrypto(($raceBtcRow!==null)!==($raceXmrRow!==null),'competing gateways persisted two or zero attempts');
@@ -131,7 +128,7 @@ try {
     }
 
     // A competing invoice edit cannot pass unnoticed between the locked read
-    // and persistence. SQLite may reject either writer; MariaDB locks the row.
+    // and persistence. SQLite holds the writer lock; MariaDB locks the row.
     [$raceInvoice]=$order();
     $raceId=(int)$raceInvoice->id;
     $raceActor=(int)$raceInvoice->user_id;
@@ -147,18 +144,8 @@ try {
         $raceArmed=false;
     }
     checkCrypto($raceHit,'invoice status interleaving did not execute');
-    if ($raceStartError!==null) {
-        checkCrypto($raceDriver==='sqlite'&&$raceBlocked($raceStartError)&&$raceError===null&&$raceResult===1,
-            'unexpected invoice mutation race failure: '.$raceStartError->getMessage());
-        checkCrypto($raceInvoice->fresh()->status==='paid'&&$n===$raceBefore&&
-            DB::table('paywarr_btcpay_attempts')->where('invoice_id',$raceId)->doesntExist(),
-            'changed invoice acquired a receiving destination');
-        rejectsCrypto(fn()=>Runtime::begin($bp->fresh(),'test',['currency'=>'USD','price'=>'99.00'],$raceId,$raceActor,'https://shop.example/invoice'),
-            'paid invoice accepted on retry');
-    } else {
-        checkCrypto($raceBlocked($raceError)&&$raceInvoice->fresh()->status==='pending'&&$n===$raceBefore+1,
-            'invoice mutation was not serialized against reservation');
-    }
+    checkCrypto($raceStartError===null&&$raceBlocked($raceError)&&$raceInvoice->fresh()->status==='pending'&&$n===$raceBefore+1,
+        'invoice mutation was not serialized against reservation: '.($raceStartError?->getMessage()??$raceError?->getMessage()??'no error'));
     checkCrypto($raceInvoice->transactions()->count()===0,'reservation manufactured invoice credit');
 } finally {
     $raceArmed=false;
