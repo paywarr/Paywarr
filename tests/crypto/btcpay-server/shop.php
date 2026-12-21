@@ -55,6 +55,14 @@ use Paymenter\Extensions\Gateways\PaywarrBTCPay\{CheckoutPages, Runtime};
             $gateway->settings()->updateOrCreate(['key'=>'test_api_key'],['value'=>$args[0],'encrypted'=>true]);
             return ['connected'=>Runtime::client($gateway->fresh(),'test')->check()];
         })(),
+        'wallet'=>(static function() {
+            try { return ['readable'=>Runtime::client(Runtime::record(),'test')->checkWallet()]; }
+            catch (\Throwable $error) { return ['readable'=>false,'diagnostic'=>\Paymenter\Extensions\Gateways\PaywarrBTCPay\GreenfieldClient::diagnostic($error)]; }
+        })(),
+        'required'=>(static function() use($args) {
+            Runtime::record()->settings()->updateOrCreate(['key'=>'test_required_confirmations'],['value'=>$args[0],'encrypted'=>false]);
+            return ['done'=>true];
+        })(),
         'state'=>$state($args[0]),
         'database'=>$facts($args[0]),
         'sweep'=>(static function() { \Illuminate\Support\Facades\Artisan::call('paywarr:btcpay-sweep'); return ['done'=>true]; })(),

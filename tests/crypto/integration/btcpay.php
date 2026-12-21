@@ -39,6 +39,9 @@ $fake=static function(Request $request) use(&$server,&$n,&$down,$address,&$walle
     if ($down) { return Http::response('',502); }
     $env=str_contains($request->url(),'bp-test')?'test':'live';
     checkCrypto($request->hasHeader('Authorization',"token $env-key"),'key of the other network used');
+    if (str_contains($request->url(),'/wallet/transactions?')) {
+        return $walletDenied?Http::response('',403):Http::response([]);
+    }
     if (str_contains($request->url(),'/wallet/transactions/')) {
         $walletCalls++;
         checkCrypto(str_contains($request->url(),"/stores/$env-store/payment-methods/BTC-CHAIN/"),'wrong wallet scope');
@@ -227,10 +230,12 @@ $hook($a['provider_id'],'test');
 checkCrypto($status($a)['confirmation']['progress']===null&&$observed()['confirmation_diagnostic']==='invalid_response','wrong wallet transaction accepted or not diagnosed');
 $wallet[$tx]['transactionHash']=$tx;
 $walletDenied=true;
+rejectsCrypto(fn()=>Runtime::client($bp->fresh(),'test')->checkWallet(),'wallet permission probe accepted denial');
 checkCrypto($hook($a['provider_id'],'test')===204&&$status($a)['confirmation']['progress']===null,'optional wallet denial broke payment verification');
 checkCrypto($observed()['confirmation_diagnostic']==='forbidden','wallet permission denial not diagnosed');
 checkCrypto($inv->fresh()->status==='pending','wallet denial credited invoice');
 $walletDenied=false;
+checkCrypto(Runtime::client($bp->fresh(),'test')->checkWallet(),'wallet permission probe rejected readable wallet');
 $hook($a['provider_id'],'test');
 $second=hash('sha256','second-count');
 $wallet[$second]=['transactionHash'=>$second,'confirmations'=>'1','status'=>'Confirmed'];
@@ -251,7 +256,8 @@ $down=false;
 $walletDenied=true; $beforeWallet=$walletCalls;
 $pays($a['provider_id'],['t'=>0.001]); checkCrypto($hook($a['provider_id'],'test')===204,'test webhook refused');
 $done=$status($a);
-checkCrypto($done['confirmation']===null&&$walletCalls===$beforeWallet,'settlement relied on wallet counter');
+checkCrypto($done['confirmation']['complete']&&$done['confirmation']['progress']===null&&$walletCalls>$beforeWallet&&
+    $observed()['confirmation_diagnostic']==='forbidden','wallet denial blocked settlement or invented completion count');
 $walletDenied=false; $set('test_confirmations',false);
 checkCrypto($done['receipt']['received']==='0.001'&&!empty($done['receipt']['completed_at'])&&
     $done['receipt']['first_received_at']===$waiting['receipt']['first_received_at']&&
@@ -288,13 +294,17 @@ checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'both switches accepte
 $mode('mainnet'); checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'mainnet open on a sandbox installation');
 $mode('sandbox'); putenv('PAYWARR_BTCPAY_LIVE_ENABLED');
 Auth::login($user); checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'sandbox offered to a customer'); Auth::login($staff);
-$set('test_required_confirmations','1');
+$set('test_required_confirmations','1'); $set('test_confirmations',true);
+$sandboxHash=hash('sha256','sand');
+$wallet[$sandboxHash]=['transactionHash'=>$sandboxHash,'confirmations'=>'0','status'=>'Unconfirmed'];
 $a=Runtime::find(basename($plugin()->pay($inv,99)));
 checkCrypto($a['environment']==='test'&&(int)$a['invoice_id']===$inv->id&&str_starts_with($status($a)['payment']['address'],'tb1')&&
     $server[$a['provider_id']]['invoice']['checkout']['speedPolicy']==='MediumSpeed','sandbox checkout wrong');
 checkCrypto(basename($plugin()->pay($inv,99))===$a['order_id'],'second sandbox checkout for the same invoice');
 $pays($a['provider_id'],['sand'=>0.001],'Processing'); $hook($a['provider_id'],'test');
 checkCrypto($service->fresh()->status==='pending'&&$inv->fresh()->status==='pending','service active before confirmation');
+checkCrypto($status($a)['confirmation']['progress']===['count'=>0,'required'=>1],'one-confirmation invoice does not show zero');
+$wallet[$sandboxHash]['confirmations']='1'; $wallet[$sandboxHash]['status']='Confirmed';
 $pays($a['provider_id'],['sand'=>0.001]); $activated=0;
 \Illuminate\Support\Facades\Event::listen(\App\Events\Invoice\Paid::class,static function($e) use(&$activated,$inv) { if ($e->invoice->id===$inv->id) { $activated++; } });
 putenv('PAYWARR_BTCPAY_SANDBOX_ENABLED'); $hook($a['provider_id'],'test');
@@ -302,7 +312,10 @@ checkCrypto($inv->fresh()->status==='pending','sandbox recorded while switched o
 putenv('PAYWARR_BTCPAY_SANDBOX_ENABLED=1');
 for ($i=0;$i<3;$i++) { $hook($a['provider_id'],'test'); Runtime::sweep(); }
 checkCrypto($inv->fresh()->status==='paid'&&$inv->transactions()->count()===1&&$service->fresh()->status==='active'&&$activated===1,'sandbox did not activate the service exactly once: '.json_encode([$inv->fresh()->status,$inv->transactions()->count(),$service->fresh()->status,$activated,$row($inv)['state'],$row($inv)['observation_json']]));
-checkCrypto($status($a)['label']===__('Invoice paid')&&str_contains($pages->index($a['order_id'])->getContent(),'data-paid'),'sandbox result not shown');
+$done=$status($a); $beforeWallet=$walletCalls;
+checkCrypto($done['label']===__('Invoice paid')&&$done['confirmation']['complete']&&$done['confirmation']['progress']===['count'=>1,'required'=>1],'sandbox completed confirmation missing');
+$completedPage=$pages->index($a['order_id'])->getContent();
+checkCrypto(str_contains($completedPage,'data-paid')&&str_contains($completedPage,'data-block-count>1</span>')&&$walletCalls===$beforeWallet,'completed counter absent after reload or provider polled');
 checkCrypto(DB::table('paywarr_crypto_credit_claims')->where('order_id',$a['order_id'])->value('provider')==='btcpay_sandbox','sandbox not marked in the claims');
 // A plain test payment made before can never be recorded afterwards.
 rejectsCrypto(fn()=>Runtime::approve(DB::table('paywarr_btcpay_attempts')->where('state','test_paid')->value('order_id'),str_repeat('0',64),123),'plain test recorded');

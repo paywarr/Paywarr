@@ -84,11 +84,13 @@ final class CheckoutPages
         // Optional wallet evidence is independent of invoice settlement and never used to approve a payment.
         // A check timestamp denotes an attempted check, not a guarantee of fresh provider evidence.
         $confirmation=null;
-        if ($phase==='confirming') {
+        if ($phase==='confirming'||($phase==='credited'&&!empty($seen['chain_only'])&&
+            !empty($seen['full'])&&($seen['confirmation_diagnostic']??null)!=='disabled')) {
             $received=InvoicePolicy::decimal($seen['paid']??null);
             $confirmation=['received'=>$received!=='0'?$received:null,
                 'checked_at'=>empty($row['last_checked_at'])?null:\Illuminate\Support\Carbon::parse($row['last_checked_at'])->utc()->toIso8601String(),
                 'unavailable'=>!empty($seen['unavailable']),
+                'complete'=>$phase==='credited',
                 'progress'=>empty($seen['unavailable'])?($seen['confirmation_progress']??null):null];
         }
         $receipt=null;
