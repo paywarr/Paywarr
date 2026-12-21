@@ -2,6 +2,8 @@
 
 Diagnostic Stagenet payments never credit customer invoices. The separate opt-in sandbox checkout below deliberately credits native invoices and activates services on a disposable test installation. Keep mainnet checkout disabled until end-to-end verification is complete.
 
+The Stagenet diagnostics page lists your own test requests in pages of 50. Filter by status or search the exact `pw-xmr-stage-…` order reference to locate older requests; this history is independent of customer invoice attempts and does not contact the wallet.
+
 - API URL: the MoneroPay receive service, e.g. http://moneropay-stagenet:5000. Leave API credentials empty if the isolated internal service does not use authentication.
 - Wallet RPC URL: the actual listener, e.g. http://monero-wallet-rpc-stagenet:28081. Select HTTP Digest for native monero-wallet-rpc. Enter the wallet RPC user and password, not a seed, spend key or wallet file password.
 - Daemon RPC URL: the actual Stagenet daemon endpoint. Prefer verified HTTPS. Select None for a public unauthenticated daemon; never enter wallet credentials in daemon fields. For mainnet, separately authenticated HTTPS endpoints and a restricted read-only verification wallet/proxy remain required.
