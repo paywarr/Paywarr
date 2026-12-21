@@ -30,6 +30,7 @@ docker run -d --name "$NAME" --network "$NAME" --network-alias wallet-digest-it 
   -v "$ROOT/extensions/Gateways/PaywarrCrypto:/app/extensions/Gateways/PaywarrCrypto:ro" \
   -v "$ROOT/extensions/Gateways/PaywarrBTCPay:/app/extensions/Gateways/PaywarrBTCPay:ro" \
   -v "$ROOT/extensions/Gateways/PaywarrMoneroPay:/app/extensions/Gateways/PaywarrMoneroPay:ro" \
+  -v "$ROOT/tools/crypto-invoice-evidence.php:/crypto-invoice-evidence.php:ro" \
   -v "$HERE:/it:ro" "$IMAGE" >/dev/null
 for _ in $(seq 1 90); do
   docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break

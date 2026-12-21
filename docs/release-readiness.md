@@ -53,6 +53,33 @@ payment safety gates are unchanged.
 
 The 2026-12-12 candidate at 927545a09ed274a50ec614eb572fc3bd2fef7bf4 passed [tests](https://github.com/paywarr/Paywarr/actions/runs/48968697231), [Docker candidate gates](https://github.com/paywarr/Paywarr/actions/runs/48968697135) and [public Dev publication](https://github.com/paywarr/Paywarr/actions/runs/48968697116). 735 scenario checks passed, alongside browser, PHPStan, database integration, fresh install, login, populated upgrade/rollback and critical fixable vulnerability gates. AMD64 was verified. The published immutable Dev tag is 2.28.0-dev.927545a09ed2. Later revisions must pass their own gates.
 
+### Verified Dev checkpoint — 2026-12-21
+
+[Dev publication 50858978425](https://github.com/paywarr/Paywarr/actions/runs/50858978425) passed all 11 jobs. The [image job](https://github.com/paywarr/Paywarr/actions/runs/50858978425/job/156977842116) verifies revision `1853c675ff138f89d68ad91d598e54d1ccc6011d`, Paymenter v1.6.1 and immutable Dev tag `2.29.0-dev.1853c675ff13` plus `dev` at digest `sha256:567b1caca7efe983b74954c201d8175c4adc1bb69c998c5218e101e4d59794e0`. The upstream pin is in [paymenter-candidate.json](../paymenter-candidate.json). This is evidence for that Dev revision only, not for newer commits, real-provider settlement, or stable approval. Keep the compatibility allowlist unchanged until explicit approval.
+
+### Remaining crypto acceptance (#191, #193, #151)
+
+Run only against a disposable test installation, with fake products/customer accounts and the mainnet flags off. Use the actual immutable candidate image, not the moving dev tag. Record candidate digest, Paymenter version, provider version/network, timestamps, expected versus actual outcome, and sanitized screenshots. Do not copy addresses, wallet keys, secrets, raw provider responses or real customer records into GitHub.
+
+| Check | Expected evidence |
+|---|---|
+| BTC public testnet sandbox | Owner previously observed payment with 1/1 retained; independently repeat exact-candidate checkout, signed webhook or scheduler recovery, one native transaction and one activation. |
+| XMR Stagenet sandbox | [Full checkout](moneropay-rpc.md#full-checkout-sandbox), pending invoice before 10 confirmations and independent unlocked-wallet verification, completed receipt, exactly one native transaction and activation. |
+| Duplicate, partial, excess, late or missed receipt | Record each network separately against its documented rules. Never assume a simulated fixture or regtest result is a public network receipt. Verify repeat refresh and restart do not duplicate credit or provisioning. |
+| Lightning | Actual synchronized test node and incoming liquidity, BOLT11 amount/expiry evidence and one real test payment. Missing liquidity/readiness must not be reported as a successful payment. See #191. |
+| Paid admission | Separate test invoice per accepted gateway, reservation release/late settlement and refund handling; verify no extra seat or accidental service revocation. Keep paid admission off for live selling pending evidence. |
+| Refund | Read-only quote/accounting review and authorized sandbox verification when available; provider-controlled payout is not implemented by a quote. Do not initiate a real refund as a test. |
+
+For a local accounting checkpoint, copy the read-only helper from the checked-out repo to a **disposable** Paywarr container, then use its existing environment. Replace `Paywarr-test` and `123` with that test container and invoice:
+
+```bash
+docker cp tools/crypto-invoice-evidence.php Paywarr-test:/tmp/crypto-invoice-evidence.php
+docker exec -w /app Paywarr-test sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="echo json_encode((require \"/tmp/crypto-invoice-evidence.php\")(123), JSON_PRETTY_PRINT);"'
+docker exec Paywarr-test rm -f /tmp/crypto-invoice-evidence.php
+```
+
+Record before transfer, after detection, after verified settlement and after repeated checks/restart. The report lists only local invoice status, counts of native transactions, service statuses, network/state and recorded confirmation/credit-claim counts. It makes no provider calls, cannot distinguish simulated from real chain receipts, and does not prove a provider account was actually provisioned. The operator must supply separate provider-side and provisioning evidence; a missing count remains unknown. More than one BTC claim may be legitimate for a split payment; the native credit must still be exactly once for a fresh single-payment test invoice.
+
 ## Scope and known limitations
 
 | Area | Scope |
