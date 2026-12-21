@@ -1,6 +1,5 @@
 <form id="shop-application" wire:submit.prevent="submit" class="pw-entry-form pw-entry-application">
     @if($available)
-        <h2>{{ $copy['application_heading'] }}</h2>
         <div class="pw-entry-field"><label for="entry-email">{{ $copy['application_email'] }}</label>
         <input id="entry-email" type="email" autocomplete="email" maxlength="254" wire:model="email" required @readonly(auth()->check())>
         @error('email') <p role="alert">{{ $message }}</p> @enderror</div>
