@@ -134,7 +134,7 @@ final class Pages
             return $row+['seen'=>$seen,'label'=>$label,'help'=>$help,'attention'=>$row['state']==='review'||($seen['reason']??'')==='paid_late'&&$row['state']==='review_ready'];
         },array_map(static fn($row)=>(array)$row,$pagination->items()));
         return view('layouts.app',['slot'=>new HtmlString(view('paywarr-btcpay::admin',[
-            'rows'=>$rows,'pagination'=>$pagination,'filters'=>$filters,'mode'=>$mode,'sandbox'=>$gateway!==null&&Runtime::settles(Runtime::settings($gateway),'test'),'networks'=>$networks,'gateway'=>$gateway,'nativeRefunds'=>self::nativeRefunds($rows),
+            'rows'=>$rows,'invoiceLinks'=>CryptoPages::invoiceLinks(array_column($rows,'invoice_id')),'pagination'=>$pagination,'filters'=>$filters,'mode'=>$mode,'sandbox'=>$gateway!==null&&Runtime::settles(Runtime::settings($gateway),'test'),'networks'=>$networks,'gateway'=>$gateway,'nativeRefunds'=>self::nativeRefunds($rows),
             'canConfigure'=>CryptoPages::canConfigure(Auth::user()),'canApprove'=>CryptoPages::canApprove(Auth::user()),
         ])->render()),'title'=>__('Bitcoin payments')]);
     }
