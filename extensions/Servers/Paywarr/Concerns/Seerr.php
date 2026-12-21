@@ -277,6 +277,9 @@ trait Seerr
 
     public function syncSeerr(Service $service, array $productSettings, array $properties, string $state): void
     {
+        if ($state === 'active') {
+            $this->syncSiloStreamLimits($service, $productSettings, $properties);
+        }
         if ($this->usesDirectRequests($productSettings)) {
             $disabledState = $state === 'ended' ? 'ended' : 'suspended';
             try {
@@ -709,28 +712,63 @@ trait Seerr
 
             return;
         }
-        $users = array_values(array_filter($usersFor ? $usersFor(false) : $this->allUsers($properties, resolve: false, primaryOnly: true), fn ($user) => $user['type'] === 'silo'));
-        if (!$users) {
-            $users = array_values(array_filter($usersFor ? $usersFor(true) : $this->allUsers($properties, primaryOnly: true), fn ($user) => $user['type'] === 'silo'));
+        $users = $usersFor ? $usersFor(false) : $this->siloPrimaryRequestUsers($service, $properties);
+        if (!$users && $usersFor) {
+            $users = $usersFor(true);
         }
+        $users = array_values(array_filter($users, fn ($user) => $user['type'] === 'silo'));
         if (!$users) {
             return; // no account yet
         }
         $plan = $state === 'active' ? $this->withExtraRequests($this->seerrPlan($productSettings, $properties), $properties) : null;
         $key = $plan === null ? 'off' : $this->quotaKey($plan);
-        if ($scope !== '') {
-            $key = implode(',', array_column($users, 'id')) . ':' . $key;
-        }
+        // Include each account, including on the primary server: another
+        // paid seat may claim its invitation after the first was synchronized.
+        $identities = array_map(fn ($user) => $user['id'] . ':' . rawurlencode($user['username']), $users);
+        sort($identities);
+        $key = implode(',', $identities) . ':' . $key;
         if ((string) ($properties[self::PROP_SILO_REQUESTS] ?? '') === $key) {
             return;
         }
+        $client = $this->client();
+        if (!$client instanceof SiloClient) {
+            return;
+        }
         foreach ($users as $user) {
-            $this->client()->setRequestsAllowed($user['id'], $plan !== null);
+            $client->setRequestsAllowed($user['id'], $plan !== null, $user['username']);
             if ($plan !== null) {
-                $this->client()->setRequestLimit($user['id'], $plan['limit'], $plan['days']);
+                $client->setRequestLimit($user['id'], $plan['limit'], $plan['days'], $user['username']);
             }
         }
         $this->setRequestAccountProperty($service, $scope, self::PROP_SILO_REQUESTS, 'Silo requests', $key);
+    }
+
+    /** Resolve each unclaimed primary seat independently, even when another is already recorded. */
+    private function siloPrimaryRequestUsers(Service $service, array $properties): array
+    {
+        $users = [];
+        foreach ($this->grantKeys($properties) as $grant) {
+            if ($this->isAdditionalGrant($grant)) {
+                continue;
+            }
+            $rows = $this->withGrant($grant, function () use ($service, $properties) {
+                $view = $this->grantView($properties);
+                $this->assertGrantConnection($view);
+                $recorded = $this->parseUsers((string) ($view[self::PROP_USERS] ?? ''));
+                if ($recorded) {
+                    return $recorded;
+                }
+                $found = $this->resolveUsers($view, $this->findInvitation($view));
+                if ($found) {
+                    $this->rememberUsers($service, $found);
+                }
+
+                return $found;
+            });
+            $users = array_merge($users, $rows);
+        }
+
+        return $users;
     }
 
     private static bool $seerrGuardListener = false;

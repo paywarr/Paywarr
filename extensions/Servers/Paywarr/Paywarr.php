@@ -1000,6 +1000,31 @@ class Wizarr extends Server
             ? ['type' => 'select', 'multiple' => true, 'database_type' => 'array', 'options' => $libraries]
             : ['type' => 'text', 'placeholder' => '2,3'];
 
+        $groupFields = [];
+        $client = $this->isSilo() ? $this->client() : null;
+        if ($client instanceof SiloClient) {
+            $saved = trim((string) ($values['silo_access_group_id'] ?? ''));
+            $options = [];
+            $hint = null;
+            try {
+                $options = $client->accessGroups();
+            } catch (Throwable $e) {
+                $hint = 'Silo access groups could not be read. Check the connection and API permissions.';
+            }
+            if ($saved !== '' && !in_array($saved, array_column($options, 'value'), true)) {
+                $options[] = ['value' => $saved, 'label' => 'Previously selected group (' . $saved . ')'];
+                $hint ??= 'The saved group is no longer listed. Choose an available group before inviting new users.';
+            }
+            $groupFields[] = [
+                'name' => 'silo_access_group_id',
+                'label' => 'Silo access group',
+                'type' => 'select',
+                'required' => false,
+                'options' => $options,
+                'description' => 'Group for new invitations to the main Silo server. Leave empty to use its default group.',
+            ] + ($hint !== null ? ['hint' => $hint] : []);
+        }
+
         return [
             [
                 'name' => 'server_ids',
@@ -1007,6 +1032,7 @@ class Wizarr extends Server
                 'required' => true,
                 'description' => 'The server that provides the main connection.',
             ] + $serverField,
+            ...$groupFields,
             [
                 'name' => 'library_ids',
                 'label' => 'Libraries',
@@ -1060,7 +1086,7 @@ class Wizarr extends Server
                 'type' => 'number',
                 'required' => false,
                 'validation' => 'nullable|integer|min:1|max:20',
-                'description' => 'Optional. More at the same time on one subscription are stopped or warned about (the server\'s "Too many streams at once"). Needs Tracearr or Tautulli (Settings -> Connections). Empty: no limit.',
+                'description' => 'Optional. Silo enforces the limit per account in stop mode without monitoring. Shared limits across accounts and warning mode require Tracearr or Tautulli (Settings -> Connections). Empty: no product limit; existing Silo policy is retained.',
             ],
             [
                 'name' => 'free_access',
@@ -1909,6 +1935,11 @@ class Wizarr extends Server
 
         // Silo's own requests, with the package bought.
         $silo = (string) ($properties[self::PROP_SILO_REQUESTS] ?? '');
+        // The synchronization key can include account identities; the final segment is the quota.
+        // Legacy services still have a plain quota (e.g. 10/30, default or off).
+        if (($separator = strrpos($silo, ':')) !== false) {
+            $silo = substr($silo, $separator + 1);
+        }
         if ($silo !== '' && $silo !== 'off') {
             [$limit, $days] = array_pad(explode('/', $silo, 2), 2, '');
             $actions[] = ['type' => 'text', 'label' => self::t('Requests'), 'text' => match (true) {

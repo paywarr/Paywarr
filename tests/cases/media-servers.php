@@ -365,6 +365,23 @@ test('Silo: the product page lists Silo and its libraries', function () {
     same(['Silo: Movies', 'Silo: Shows'], array_column($fields['library_ids']['options'], 'label'), 'its libraries');
     ok(!isset($fields['additional_server_ids']), 'one configured server has no additional server picker');
 });
+test('Silo: a product lists and propagates the selected access group to a claimed account', function () {
+    $fields = array_column(silo()->getProductConfig(), null, 'name');
+    same([['value' => '1', 'label' => 'Default'], ['value' => '7', 'label' => 'Premium']], $fields['silo_access_group_id']['options'], 'available groups');
+    $service = service();
+    $data = silo()->createServer($service, siloSettings(['silo_access_group_id' => '7']), props($service));
+    $posts = array_values(array_filter(siloState()['requests'], fn ($r) => $r['method'] === 'POST' && $r['path'] === '/api/v2/admin/invitations'));
+    same('7', $posts[0]['body']['access_group_id'] ?? null, 'product group, not default');
+    $claim = stub('/_test/silo-accept', ['link' => $data['invite_url'], 'username' => 'premium']);
+    ok(!empty($claim['account']), 'invitation claimed');
+    $accounts = array_column(siloState()['accounts'], null, 'id');
+    same('7', $accounts[$claim['account']]['access_group_id'], 'group retained on account');
+});
+test('Silo: missing configured access group does not create a default-group invitation', function () {
+    $service = service();
+    throws(fn () => silo()->createServer($service, siloSettings(['silo_access_group_id' => '999']), props($service)), 'selected Silo access group', 'reject missing group');
+    same([], siloState()['invitations'], 'no access granted');
+});
 test('Silo: first payment makes one link invitation for an ordinary account, with the chosen libraries', function () {
     $service = service();
     $data = silo()->createServer($service, siloSettings(), $service->propertyArray());
@@ -378,6 +395,34 @@ test('Silo: first payment makes one link invitation for an ordinary account, wit
     $actions = silo()->getActions($service, siloSettings(), $service->propertyArray());
     same(['text:Status=Waiting for you to create your user', 'button:Create your user', 'button:Problems? Get a new link'], labels($actions), 'waiting');
     same($data['invite_url'], acts($actions)[1]['url'], 'the button opens the stored link');
+});
+test('Silo: native stream cap follows the subscription without a monitoring server', function () {
+    [$service, $account] = siloSubscribed();
+    $ext = silo();
+    $ext->syncSeerr($service, siloSettings(['max_streams' => '3']), props($service), 'active');
+    same(3, siloAccount($account)['max_streams'], 'native cap');
+    $ext->syncSeerr($service, siloSettings(['max_streams' => '1']), props($service), 'active');
+    same(1, siloAccount($account)['max_streams'], 'downgrade');
+    $before = count(siloState()['requests']);
+    $ext->syncSeerr($service, siloSettings(['max_streams' => '1']), props($service), 'active');
+    same($before, count(siloState()['requests']), 'unchanged policy is idempotent');
+    $ext->syncSeerr($service, siloSettings(), props($service), 'active');
+    same(null, siloAccount($account)['max_streams'], 'restore original inherited policy');
+});
+test('Silo: warn mode does not turn a monitoring warning into a native playback block', function () {
+    [$service, $account] = siloSubscribed();
+    silo(['streams_over_limit' => 'warn'])->syncSeerr($service, siloSettings(['max_streams' => '2']), props($service), 'active');
+    same(null, siloAccount($account)['max_streams'] ?? null, 'no native block in warn mode');
+});
+test('Silo: native stream cap preserves the account original override when removed', function () {
+    [$service, $account] = siloSubscribed();
+    $client = new \Paymenter\Extensions\Servers\Wizarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
+    $client->updateMaxStreams((int) $account, 'mette', fn ($current) => ['max_streams' => 5]);
+    $ext = silo();
+    $ext->syncSeerr($service, siloSettings(['max_streams' => '2']), props($service), 'active');
+    same(2, siloAccount($account)['max_streams'], 'product cap');
+    $ext->syncSeerr($service, siloSettings(), props($service), 'active');
+    same(5, siloAccount($account)['max_streams'], 'existing account override restored');
 });
 test('Silo: once the account exists the client area shows it, with reset and "Open"', function () {
     [$service, $account] = siloSubscribed();

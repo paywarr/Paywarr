@@ -69,6 +69,25 @@ class SiloClient implements MediaAccessClient
         ], $this->request('get', '/api/v2/libraries')['items'] ?? []);
     }
 
+    /** @return array<int, array{value: string, label: string}> */
+    public function accessGroups(): array
+    {
+        $items = $this->request('get', '/api/v2/admin/access-groups')['items'] ?? null;
+        if (!is_array($items)) {
+            throw new WizarrException('Invalid Silo access group list.');
+        }
+
+        $groups = [];
+        foreach ($items as $item) {
+            if (!is_array($item) || !is_string($item['id'] ?? null) || trim($item['id']) === '' || !is_string($item['name'] ?? null)) {
+                throw new WizarrException('Invalid Silo access group.');
+            }
+            $groups[] = ['value' => $item['id'], 'label' => $item['name']];
+        }
+
+        return $groups;
+    }
+
     /**
      * Pending, used and expired invitations, as Wizarr lists them. A revoked
      * one is left out: for Paywarr it no longer exists. Silo never lists the
@@ -206,23 +225,23 @@ class SiloClient implements MediaAccessClient
     }
 
     /** Silo's own requests on or off for this account (an account override). */
-    public function setRequestsAllowed(int $id, bool $allowed): void
+    public function setRequestsAllowed(int $id, bool $allowed, ?string $username = null): void
     {
-        $this->guarded('put', $id, ['requests_allowed' => $allowed]);
+        $this->guardedPath('put', '/api/v2/admin/users/' . $id, ['requests_allowed' => $allowed], $id, $username);
     }
 
     /**
      * The account's request limit: null for Silo's default (its group's),
      * 0 for no limit, otherwise $limit requests every $days days.
      */
-    public function setRequestLimit(int $id, ?int $limit, ?int $days): void
+    public function setRequestLimit(int $id, ?int $limit, ?int $days, ?string $username = null): void
     {
         $body = match (true) {
             $limit === null => ['limit_mode' => 'inherit', 'max_requests' => null, 'window_days' => null, 'approval_mode' => 'inherit'],
             $limit === 0 => ['limit_mode' => 'unlimited', 'max_requests' => null, 'window_days' => null, 'approval_mode' => 'inherit'],
             default => ['limit_mode' => 'custom', 'max_requests' => $limit, 'window_days' => max(1, (int) ($days ?: 7)), 'approval_mode' => 'inherit'],
         };
-        $this->guardedPath('put', '/api/v2/admin/request-users/' . $id . '/limit', $body, $id);
+        $this->guardedPath('put', '/api/v2/admin/request-users/' . $id . '/limit', $body, $id, $username);
     }
 
     /**
@@ -482,21 +501,59 @@ class SiloClient implements MediaAccessClient
      * $path's resource, changed under Silo's edit guard. With $account, the
      * account is read first and an administrator refused.
      */
-    private function guardedPath(string $method, string $path, array $body, ?int $account = null): void
+    private function guardedPath(string $method, string $path, array $body, ?int $account = null, ?string $username = null): void
     {
         for ($attempt = 1; ; $attempt++) {
             if ($account !== null && $path !== '/api/v2/admin/users/' . $account) {
                 [$owner] = $this->requestWithEtag('/api/v2/admin/users/' . $account);
+                if ($username !== null && ($owner['username'] ?? null) !== $username) {
+                    throw new WizarrException('The Silo account identity changed. Review the subscription before updating its requests.');
+                }
                 if (self::isAdmin($owner)) {
                     throw new WizarrException('Paywarr does not change Silo administrators (account ' . $account . ').', 403);
                 }
             }
             [$current, $etag] = $this->requestWithEtag($path);
+            if ($path === '/api/v2/admin/users/' . $account && $username !== null && ($current['username'] ?? null) !== $username) {
+                throw new WizarrException('The Silo account identity changed. Review the subscription before updating its requests.');
+            }
             if ($path === '/api/v2/admin/users/' . $account && self::isAdmin($current)) {
                 throw new WizarrException('Paywarr does not change Silo administrators (account ' . $account . ').', 403);
             }
             try {
                 $this->request($method, $path, $body, retry: false, headers: ['If-Match' => $etag]);
+
+                return;
+            } catch (WizarrException $e) {
+                if ($e->status !== 412 || $attempt >= 2) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
+    /**
+     * Read the native nullable override and perform a guarded edit. The planner
+     * persists the original value before writing; an empty array means no edit.
+     * @param callable(?int): array<string, ?int> $plan
+     */
+    public function updateMaxStreams(int $id, string $username, callable $plan): void
+    {
+        $path = '/api/v2/admin/users/' . $id;
+        for ($attempt = 1; ; $attempt++) {
+            [$account, $etag] = $this->requestWithEtag($path);
+            if (self::isAdmin($account) || ($account['username'] ?? null) !== $username) {
+                throw new WizarrException('Cannot change stream limits on a different Silo account or administrator.');
+            }
+            if (!array_key_exists('max_streams', $account) || ($account['max_streams'] !== null && !is_int($account['max_streams']))) {
+                throw new WizarrException('This Silo account editor does not expose a supported max_streams override.');
+            }
+            $body = $plan($account['max_streams']);
+            if ($body === []) {
+                return;
+            }
+            try {
+                $this->request('put', $path, $body, retry: false, headers: ['If-Match' => $etag]);
 
                 return;
             } catch (WizarrException $e) {

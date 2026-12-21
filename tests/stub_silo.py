@@ -30,7 +30,7 @@ SCOPED_KEY = "sa_users_only"  # admin:users only
 PUBLIC = "https://silo.example.com"
 
 INVITATION_FIELDS = {"delivery", "email", "role", "access_group_id", "library_ids", "create_profile", "show_tour", "note"}
-ACCOUNT_FIELDS = {"username", "email", "enabled", "password", "role", "library_ids", "requests_allowed"}
+ACCOUNT_FIELDS = {"username", "email", "enabled", "password", "role", "library_ids", "requests_allowed", "max_streams"}
 LIMIT_FIELDS = {"limit_mode", "max_requests", "window_days", "approval_mode"}
 
 
@@ -41,6 +41,7 @@ def now() -> str:
 def fresh() -> dict:
     return {
         "libraries": [{"id": "1", "name": "Movies", "type": "movies"}, {"id": "2", "name": "Shows", "type": "series"}],
+        "access_groups": [{"id": "1", "name": "Default"}, {"id": "7", "name": "Premium"}],
         "invitations": [],
         "accounts": [{"id": "1", "username": "owner", "email": "owner@example.com", "role": "admin", "enabled": True, "password_login": True, "rev": 1, "is_owner": True}],
         "reset_links": [],
@@ -83,7 +84,7 @@ def public_account(acc: dict) -> dict:
     return {"id": acc["id"], "username": acc["username"], "email": acc["email"], "role": acc["role"], "permissions": [],
             "enabled": acc["enabled"], "library_ids": acc.get("library_ids"), "password_login": acc["password_login"],
             "password_change_required": False, "is_owner": acc.get("is_owner", False), "break_glass": False,
-            "access_group_id": None, "requests_allowed": acc.get("requests_allowed"),
+            "access_group_id": acc.get("access_group_id"), "requests_allowed": acc.get("requests_allowed"), "max_streams": acc.get("max_streams"),
             "created_at": "2026-11-01T00:00:00.000Z", "updated_at": now(), "last_active_at": None}
 
 
@@ -187,6 +188,9 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
     if method == "GET" and path == "/api/v2/libraries":
         return 200, {"items": silo["libraries"]}, {}
 
+    if method == "GET" and path == "/api/v2/admin/access-groups":
+        return 200, {"items": silo["access_groups"]}, {}
+
     if method == "GET" and path == "/api/v2/admin/invitations":
         rows = [public_invitation(i) for i in sorted(silo["invitations"], key=lambda i: int(i["id"]), reverse=True)]
         return 200, page(rows, query), {}
@@ -205,7 +209,11 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
             known = {lib["id"] for lib in silo["libraries"]}
             if not all(isinstance(x, str) and x in known for x in libraries):
                 return (*problem(422, "validation_failed", "body.library_ids"), {})
+        group = body.get("access_group_id")
+        if group is not None and group not in {g["id"] for g in silo["access_groups"]}:
+            return (*problem(422, "validation_failed", "body.access_group_id"), {})
         inv = {
+            "access_group_id": group,
             "id": str(silo["next_invitation"]), "email": "", "delivery": "link", "role": body.get("role", "user"),
             "library_ids": libraries, "create_profile": body.get("create_profile", True), "show_tour": body.get("show_tour", True),
             "note": body.get("note", ""), "invited_by": "1", "invited_by_name": "owner", "status": "pending",
@@ -290,8 +298,13 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
             if method == "DELETE":
                 silo["accounts"].remove(acc)
                 return 204, None, {}
-            if not isinstance(body, dict) or set(body) - ACCOUNT_FIELDS or any(v is None for k, v in body.items() if k != "library_ids"):
+            if not isinstance(body, dict) or set(body) - ACCOUNT_FIELDS or any(v is None for k, v in body.items() if k not in ("library_ids", "max_streams")):
                 return (*problem(422, "validation_failed"), {})
+            if "max_streams" in body:
+                value = body["max_streams"]
+                if value is not None and (type(value) is not int or value < 0):
+                    return (*problem(422, "validation_failed", "body.max_streams"), {})
+                acc["max_streams"] = value
             if "enabled" in body:
                 acc["enabled"] = bool(body["enabled"])
             if "requests_allowed" in body:
@@ -356,7 +369,7 @@ def handle_test(state: dict, path: str, body: dict) -> object:
         if any(a["username"].lower() == body["username"].lower() or a["email"].lower() == email.lower() for a in silo["accounts"]):
             return {"error": "conflict: username or email taken"}  # 409 in Silo; the link stays usable
         acc = {"id": str(silo["next_account"]), "username": body["username"], "email": email,
-               "role": inv["role"], "enabled": True, "password_login": True, "rev": 1, "library_ids": inv["library_ids"]}
+               "role": inv["role"], "enabled": True, "password_login": True, "rev": 1, "library_ids": inv["library_ids"], "access_group_id": inv["access_group_id"]}
         silo["next_account"] += 1
         silo["accounts"].append(acc)
         inv.update(status="accepted", accepted_user_id=acc["id"], accepted_at=now(), email=acc["email"])
