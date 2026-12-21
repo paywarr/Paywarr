@@ -1,0 +1,62 @@
+# Server identity migration (#150)
+
+## Phase 1 — inventory and preservation fixture
+
+Current develop at `1853c675ff138f89d68ad91d598e54d1ccc6011d` uses the pinned
+Paymenter v1.6.1 development candidate (see `paymenter-candidate.json`).
+This is a preparation phase: it does not rename a class, database row, route,
+property, cache key, or queue payload. Production activation and stable approval
+are not implied.
+
+| Contract | Existing source | Migration rule |
+| --- | --- | --- |
+| Extension discovery and instantiation | [Paymenter v1.6.1 ExtensionHelper](https://github.com/Paymenter/Paymenter/blob/v1.6.1/app/Helpers/ExtensionHelper.php) (`getAvailableExtensions`, `getExtension`); Composer PSR-4 maps `Paymenter\\Extensions\\` to `extensions/` | Filesystem and classmap discovery must expose one server extension; a discoverable legacy class and canonical class together would duplicate it. |
+| Persisted server ID | [Server](https://github.com/Paymenter/Paymenter/blob/v1.6.1/app/Models/Server.php) uses the extensions table (type server); [Extension](https://github.com/Paymenter/Paymenter/blob/v1.6.1/app/Models/Extension.php) uses the stored extension name in path/namespace and owns polymorphic settings | Update only the extension discriminator after staging compatible classes; never recreate server rows or renumber IDs, products, or settings. Inspect soft-deleted and conflicting rows explicitly. |
+| Boot and native jobs | [AppServiceProvider](https://github.com/Paymenter/Paymenter/blob/v1.6.1/app/Providers/AppServiceProvider.php) deduplicates boot by stored extension name; [CreateJob](https://github.com/Paymenter/Paymenter/blob/v1.6.1/app/Jobs/Server/CreateJob.php) uses a native Service model and ExtensionHelper | Mixed names can boot twice. Stop all writers/workers during cutover; verify queued native jobs follow the current server identity. |
+| Paywarr queued classes | `extensions/Servers/Paywarr/Jobs/QueueHeartbeat.php` has the legacy namespace | Preserve deserialization compatibility for old serialized class names, or explicitly drain/reconcile before migration. Never automatically retry or delete failed jobs. Historical paths and errors are immutable. |
+| Install/runtime | `docker/Dockerfile`, `docker/entrypoint.sh`, `install.sh`, `tools/phpstan.sh`, `tools/paymenter-server-label.sh` | All entry points and tests must agree on canonical runtime path and migration order; account for extensions_default restoration and Composer caches. |
+| Persisted properties, routes and theme hooks | `Paywarr.php` contains grant keys such as `wizarr_invitation_id` and `wizarr_users`; `routes.php`, theme bindings and signed links use legacy internal contracts | Keep existing keys/readers and signed/deep links until an explicitly verified compatibility strategy exists. Do not global search-and-replace persisted values or change user-facing behavior. |
+
+### Read-only inventory
+
+`tools/server-identity-audit.php` exposes `paywarrServerIdentityAudit(PDO $db)`.
+Use on a disposable DB copy or a separately configured read-only connection.
+For a disposable Paywarr container, copy the file to /tmp and run:
+
+```sh
+docker cp tools/server-identity-audit.php Paywarr-test:/tmp/server-identity-audit.php
+docker exec -w /app Paywarr-test sh -c '. /usr/local/bin/paywarr-env; php artisan tinker --execute="require \"/tmp/server-identity-audit.php\"; echo json_encode(paywarrServerIdentityAudit(\\Illuminate\\Support\\Facades\\DB::connection()->getPdo()), JSON_PRETTY_PRINT);"'
+```
+
+The function executes only SELECTs. It reports counts (not settings values,
+customer details, queue contents, or exception text), including soft-deleted
+server records, linked products/services, legacy keys, and default database
+queue payload references. It never unserializes queue data. The surrounding
+application bootstrap is not guaranteed read-only; prefer a copy. Custom or
+external queues, opaque/encrypted payloads, and other serialized class references
+need separate inventory. A zero legacy count does not establish migration safety.
+
+### Regression gate
+
+`docker/upgrade-test.sh` now extends the existing real SQLite/MariaDB business
+upgrade fixture: server and product IDs, encrypted server setting bytes,
+single native discoverability, real delayed QueueHeartbeat payload and its
+synthetic failed-job history are compared before upgrade, after upgrade,
+restart and backup rollback. Only the deliberately synthetic job is
+deserialized (allowlisted), never run; it uses a private fixture queue with a
+future availability time. The fixture proves unchanged legacy compatibility,
+not a canonical migration. Current candidate CI must pass before any merge.
+
+### Next phases (not implemented)
+
+1. Stage a canonical runtime class/path with explicit non-discoverable legacy
+   class compatibility, and verify discovery and boot exactly once.
+2. Implement an idempotent discriminator migration in maintenance mode,
+   preserving IDs, settings, grants and queue records; stop on conflicts.
+   Retain internal legacy property/route compatibility until separately tested.
+3. Extend the real upgrade gate to expect the intended canonical identity
+   while verifying unchanged IDs, secrets, job payloads, user/provider flows,
+   deep links, restart and backup rollback. Cover actual worker rehydration
+   and safe execution of controlled synthetic jobs. Review logs separately.
+4. Require owner approval of the tested develop candidate. No main/stable/latest
+   changes or production migration before verification.

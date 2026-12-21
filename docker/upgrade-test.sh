@@ -83,6 +83,33 @@ if (count($p) !== 3 || (int) $item->reference_id !== (int) $s->id || $item->refe
 echo json_encode(["user" => $u->id, "service" => $s->id, "status" => $s->status, "price" => (string) $s->price, "expires" => (string) $s->expires_at, "product" => $s->product_id, "plan" => $s->plan_id, "invoice" => $i->id, "invoice_status" => $i->status, "item" => $item->id, "item_price" => (string) $item->price, "item_reference" => $item->reference_id, "grants" => $p], JSON_THROW_ON_ERROR);'
 }
 
+# Preserve native extension discovery, server settings and actual serialized
+# job payloads. Queue entries are fixture-only, never run or retried.
+identity_snapshot() {
+  artisan tinker --execute='
+$server = \App\Models\Server::where("name", "Upgrade fixture (not connected)")->sole();
+$product = \App\Models\Product::where("slug", "upgrade-monthly")->sole();
+if ((int) $product->server_id !== (int) $server->id) { throw new RuntimeException("Server link changed"); }
+$discovered = array_values(array_filter(\App\Helpers\ExtensionHelper::getExtensions("server"), fn ($ext) => ($ext["meta"]->name ?? null) === "Paywarr"));
+if (count($discovered) !== 1 || $discovered[0]["name"] !== $server->extension) { throw new RuntimeException("Paywarr extension discovery inconsistent"); }
+$instance = \App\Helpers\ExtensionHelper::getExtension("server", $server->extension, []);
+$settings = $server->settings()->where("key", "upgrade_identity_fixture")->sole();
+$raw = \Illuminate\Support\Facades\DB::table("settings")->where("id", $settings->id)->value("value");
+if (\Illuminate\Support\Facades\Crypt::decryptString($raw) !== "identity-fixture-secret") { throw new RuntimeException("Server credential lost"); }
+$queued = \Illuminate\Support\Facades\DB::table("jobs")->where("queue", "paywarr-identity-fixture")->sole();
+$failed = \Illuminate\Support\Facades\DB::table("failed_jobs")->where("queue", "paywarr-identity-fixture")->sole();
+$payload = json_decode($queued->payload, true, flags: JSON_THROW_ON_ERROR);
+$legacy = \Paymenter\Extensions\Servers\Wizarr\Jobs\QueueHeartbeat::class;
+if (($payload["data"]["commandName"] ?? null) !== $legacy || !(unserialize($payload["data"]["command"], ["allowed_classes" => [$legacy]]) instanceof $legacy)) { throw new RuntimeException("Legacy fixture job cannot be deserialized"); }
+if ($failed->payload !== $queued->payload || !str_contains($failed->exception, "Servers/Wizarr/Jobs/QueueHeartbeat.php")) { throw new RuntimeException("Historical failed job changed"); }
+echo json_encode(["server" => $server->id, "extension" => $server->extension, "class" => get_class($instance), "setting" => $settings->id, "setting_hash" => hash("sha256", $raw), "job" => $queued->id, "job_payload" => hash("sha256", $queued->payload), "failed" => $failed->id, "failed_payload" => hash("sha256", $failed->payload), "failed_exception" => hash("sha256", $failed->exception)], JSON_THROW_ON_ERROR);'
+}
+
+identity_inventory() {
+  docker cp "$(dirname "$0")/../tools/server-identity-audit.php" "$NAME:/tmp/server-identity-audit.php"
+  artisan tinker --execute='require "/tmp/server-identity-audit.php"; echo json_encode(paywarrServerIdentityAudit(\Illuminate\Support\Facades\DB::connection()->getPdo()), JSON_THROW_ON_ERROR);'
+}
+
 verify() {
   local phase=$1
   curl --noproxy '*' -fsS "$BASE/" > "$WORK/home.html"
@@ -96,6 +123,18 @@ verify() {
   # Users, roles, orders, services and invoices: as many as before.
   test "$(counts)" = "$(cat "$WORK/counts")"
   test "$(business_snapshot)" = "$(cat "$WORK/business.json")"
+  test "$(identity_snapshot)" = "$(cat "$WORK/identity.json")"
+  identity_inventory > "$WORK/identity-$phase.json"
+  python3 - "$WORK/identity-$phase.json" <<'PY'
+import json, sys
+with open(sys.argv[1]) as f:
+    data = json.load(f)
+assert data["legacy_servers"] >= 1 and data["canonical_servers"] == 0
+assert data["linked_products"] >= 1 and data["linked_services"] >= 1
+assert data["legacy_property_keys"] >= 3 and data["linked_server_settings"] >= 1
+assert data["jobs"]["legacy_class_reference"] >= 1
+assert data["failed_jobs"]["legacy_class_reference"] >= 1
+PY
   BASE="$BASE" node "$(dirname "$0")/upgrade-test.cjs"
   echo "$phase: admin login (as the admin), decryption key, upload, custom theme and existing accounts verified."
 }
@@ -130,6 +169,7 @@ artisan tinker --execute='
     \Illuminate\Support\Facades\DB::transaction(function () {
         $u = \App\Models\User::create(["first_name" => "Upgrade", "last_name" => "Business", "email" => "upgrade-business@example.com", "password" => bcrypt("Upgrade-test-only-123"), "email_verified_at" => now()]);
         $server = \App\Models\Server::create(["name" => "Upgrade fixture (not connected)", "extension" => "Wizarr", "type" => "server", "enabled" => false]);
+        $server->settings()->create(["key" => "upgrade_identity_fixture", "value" => \Illuminate\Support\Facades\Crypt::encryptString("identity-fixture-secret")]);
         $category = \App\Models\Category::create(["name" => "Upgrade fixture", "slug" => "upgrade-fixture"]);
         $product = \App\Models\Product::create(["name" => "Upgrade monthly", "slug" => "upgrade-monthly", "category_id" => $category->id, "server_id" => $server->id]);
         $plan = $product->plans()->create(["name" => "Monthly", "type" => "recurring", "billing_period" => 1, "billing_unit" => "month"]);
@@ -143,6 +183,15 @@ artisan tinker --execute='
 });
 echo "business-fixture-ready";' > "$WORK/seed-result"
 grep -Fxq 'business-fixture-ready' "$WORK/seed-result"
+# A genuine queue payload for the legacy FQCN, delayed and on a private test
+# queue; the historical failure stores its original bytes and diagnostic path.
+artisan tinker --execute='
+\Illuminate\Support\Facades\Queue::connection("database")->later(now()->addDays(30), new \Paymenter\Extensions\Servers\Wizarr\Jobs\QueueHeartbeat, "", "paywarr-identity-fixture");
+$row = \Illuminate\Support\Facades\DB::table("jobs")->where("queue", "paywarr-identity-fixture")->sole();
+\Illuminate\Support\Facades\DB::table("failed_jobs")->insert(["uuid" => (string) \Illuminate\Support\Str::uuid(), "connection" => "database", "queue" => "paywarr-identity-fixture", "payload" => $row->payload, "exception" => "Synthetic failure at /app/extensions/Servers/Wizarr/Jobs/QueueHeartbeat.php", "failed_at" => now()]);
+echo "identity-fixture-ready";' > "$WORK/identity-seed"
+grep -Fxq 'identity-fixture-ready' "$WORK/identity-seed"
+identity_snapshot > "$WORK/identity.json"
 business_snapshot > "$WORK/business.json"
 python3 - "$WORK/business.json" <<'PY'
 import json, sys
