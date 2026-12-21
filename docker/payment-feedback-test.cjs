@@ -23,7 +23,18 @@ const invoice = ids.split(' ')[1];
                 await ask.click();
                 await page.locator('#paywarr-ask').waitFor({state:'detached'});
             }
+            // The seeded service is still preparing. Dismiss its real status banner, which
+            // otherwise covers payment controls in the short mobile viewport.
+            const banner=page.locator('#wizarr-banner');
+            if (await banner.isVisible()) {
+                await banner.locator('button[data-close]').click();
+                await banner.waitFor({state:'hidden'});
+            }
             await page.goto(base+'/invoices/'+invoice+'?pay=true',{waitUntil:'networkidle'});
+            if (await banner.isVisible()) {
+                await banner.locator('button[data-close]').click();
+                await banner.waitFor({state:'hidden'});
+            }
             const fixture=page.getByText('Payment feedback fixture',{exact:true});
             const pay=page.locator('button[wire\\:click="processPayment"]');
             const alert=page.locator('[data-paywarr-payment-error]');
