@@ -49,6 +49,9 @@ fi
 docker run -d --name "$NAME" --network "$NAME" "${ports[@]}" -e APP_URL="$base" "${db[@]}" \
   -v "$WORK/Wizarr:/app/extensions/Servers/Wizarr:ro" \
   -v "$ROOT/themes/paywarr:/app/themes/paywarr:ro" \
+  -v "$ROOT/extensions/Gateways/PaywarrCrypto:/app/extensions/Gateways/PaywarrCrypto:ro" \
+  -v "$ROOT/extensions/Gateways/PaywarrBTCPay:/app/extensions/Gateways/PaywarrBTCPay:ro" \
+  -v "$ROOT/extensions/Gateways/PaywarrMoneroPay:/app/extensions/Gateways/PaywarrMoneroPay:ro" \
   -v "$ROOT/tests/access-control/integration:/it:ro" "$IMAGE" >/dev/null
 for _ in $(seq 1 90); do
   docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
@@ -59,6 +62,9 @@ docker exec "$NAME" paywarr-healthcheck >/dev/null
 docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
 # This checkout's additive seat tables (the pinned image predates them; its entrypoint runs them from now on).
 docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan migrate --path=extensions/Servers/Wizarr/migrations --force'
+for gateway in PaywarrCrypto PaywarrBTCPay PaywarrMoneroPay; do
+  docker exec -w /app "$NAME" sh -ec ". /usr/local/bin/paywarr-env; exec su-exec nginx php artisan migrate --path=extensions/Gateways/$gateway/migrations --force"
+done
 out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/check.php\"; require \"/it/onboarding.php\";"' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'ADMISSION-STORAGE-INTEGRATION-OK' <<<"$out"
