@@ -198,8 +198,29 @@ try {
     $refund = $buyer('refund');
     $invoice = $start($refund);
     $pay($invoice, 'refund');
+    // Fixture an existing unrelated subscription without invoking an external
+    // media provider. Refunding shop access must not mutate it or its order.
+    $existingOrder = Order::withoutEvents(fn () => Order::create(['user_id' => $refund->id, 'currency_code' => $money]));
+    $existingService = Service::withoutEvents(fn () => $existingOrder->services()->create([
+        'user_id' => $refund->id, 'currency_code' => $money, 'product_id' => $feeProduct->id,
+        'plan_id' => $feePlan->id, 'price' => 9, 'quantity' => 1, 'status' => 'active',
+    ]));
+    $existingService->refresh();
+    served($existingService->status === 'active', 'unrelated service fixture starts active');
+    $serviceBefore = $existingService->getRawOriginal();
+    $orderBefore = $existingOrder->fresh()->getRawOriginal();
+    $slotsBeforeRefund = $seats->available(Fee::POOL);
+    $productSlotsBeforeRefund = $seats->available('premium');
+    $nativeBeforeRefund = $invoice->transactions()->count();
     (new Payments)->resolve((int) $seatOf($invoice->id)->id, 'refund');
     served(!$allowed($refund) && $seatOf($invoice->id)->release_reason === 'refunded', 'staff end a refunded place');
+    (new Payments)->reconcile();
+    served($seats->available(Fee::POOL) === $slotsBeforeRefund + 1
+        && $seats->available('premium') === $productSlotsBeforeRefund, 'refund releases precisely the one-time place');
+    served($existingService->fresh()->getRawOriginal() === $serviceBefore
+        && $existingOrder->fresh()->getRawOriginal() === $orderBefore, 'refund and reconciliation preserve the unrelated active subscription and order');
+    served($invoice->fresh()->status === 'paid' && $invoice->transactions()->count() === $nativeBeforeRefund,
+        'staff recording the refund does not initiate a payout or change native invoice history');
     $late = $buyer('late');
     $invoice = $start($late);
     DB::table('paywarr_admission_seats')->where('invoice_id', $invoice->id)->update(['reserved_until' => time() - 1]);
