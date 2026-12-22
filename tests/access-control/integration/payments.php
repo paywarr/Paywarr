@@ -316,7 +316,59 @@ try {
     pay_ok($seat($hold->id)->state === 'reserved' && $seats->available('premium') === 0, 'a processing payment keeps its hold within the settlement window');
     $terms = json_decode((string) $seat($hold->id)->terms, true);
     pay_ok((int) $seat($hold->id)->reserved_until <= (int) $terms['settle_until'], 'a hold is never extended beyond the settlement window');
+    // Provider observations precede the native succeeded transaction. Use real
+    // gateway migrations but synthetic local records; no network or credit.
     DB::table('paywarr_admission_pools')->where('pool', 'premium')->update(['capacity' => 5]);
+    foreach (['btc', 'xmr'] as $network) {
+        $customer = $person('hold-' . $network);
+        $cryptoInvoice = $buy($customer);
+        $id = (int) $cryptoInvoice->id;
+        $common = ['invoice_id' => $id, 'gateway_id' => $gateway, 'order_id' => bin2hex(random_bytes(16)),
+            'currency' => $currency, 'state' => 'pending', 'created_at' => now(), 'updated_at' => now()];
+        if ($network === 'btc') {
+            $table = 'paywarr_btcpay_attempts';
+            DB::table($table)->insert($common + ['environment' => 'live', 'store_id' => 'fixture-store',
+                'server_url' => 'https://btc.example', 'price' => '12.50', 'provider_id' => 'fixture-' . $tag,
+                'observation_json' => json_encode(['first_received_at' => time(), 'payments' => [['confirmations' => 0]]])]);
+        } else {
+            $table = 'paywarr_monero_live_attempts';
+            DB::table($table)->insert(array_replace($common, ['network' => 'mainnet', 'endpoint' => 'https://xmr.example',
+                'wallet_identity' => str_repeat('a', 64), 'created_height' => 100, 'fiat_price' => '12.50',
+                'fiat_rate' => '100', 'rate_at' => time(), 'atomic_amount' => 125000000000,
+                'expires_at' => time() + 1800, 'state' => 'confirming',
+                'first_seen_at' => time(), 'observed_tx_hash' => str_repeat('b', 64)]));
+        }
+        DB::table('paywarr_admission_seats')->where('invoice_id', $id)->update(['reserved_until' => time() - 1]);
+        pay_ok(!$cryptoInvoice->transactions()->exists(), "$network fixture has no native payment");
+        $seats->allocate('premium', fn () => (new Payments)->expireHolds(time()));
+        pay_ok($seat($id)->state === 'reserved' && $cryptoInvoice->fresh()->status === 'pending',
+            "$network observed funds survive allocation cleanup");
+        pay_ok((new Payments)->settle($id) === 'reserved' && $decide($customer) !== 'allow',
+            "$network observed funds extend the hold without granting access");
+        $deadline = (int) json_decode((string) $seat($id)->terms, true)['settle_until'];
+        pay_ok((int) $seat($id)->reserved_until > time() && (int) $seat($id)->reserved_until <= $deadline,
+            "$network extension stays within the hard deadline");
+        pay_ok((new Payments)->settle($id, $deadline + 1) === 'review' && $cryptoInvoice->fresh()->status === 'pending'
+            && $decide($customer) !== 'allow', "$network past deadline goes to review without cancelling or granting");
+        DB::table($table)->where('invoice_id', $id)->delete();
+    }
+
+    // A created checkout without money is not a receipt. A later observation
+    // must not silently grant a place that has already been released.
+    $lateCustomer = $person('late-btc');
+    $lateInvoice = $buy($lateCustomer);
+    DB::table('paywarr_btcpay_attempts')->insert(['invoice_id' => $lateInvoice->id, 'gateway_id' => $gateway,
+        'order_id' => bin2hex(random_bytes(16)), 'currency' => $currency, 'state' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+        'environment' => 'live', 'store_id' => 'fixture-store', 'server_url' => 'https://btc.example',
+        'price' => '12.50', 'provider_id' => 'late-' . $tag, 'observation_json' => json_encode(['payments' => []])]);
+    DB::table('paywarr_admission_seats')->where('invoice_id', $lateInvoice->id)->update(['reserved_until' => time() - 1]);
+    pay_ok((new Payments)->settle((int) $lateInvoice->id) === 'released' && $lateInvoice->fresh()->status === 'cancelled',
+        'an empty crypto checkout does not keep a place');
+    DB::table('paywarr_btcpay_attempts')->where('invoice_id', $lateInvoice->id)
+        ->update(['observation_json' => json_encode(['first_received_at' => time(), 'payments' => [['confirmations' => 0]]])]);
+    pay_ok((new Payments)->settle((int) $lateInvoice->id) === 'review' && $decide($lateCustomer) !== 'allow',
+        'late crypto observation after cancellation is reviewed without granting');
+    DB::table('paywarr_btcpay_attempts')->where('invoice_id', $lateInvoice->id)->delete();
 
     // 3. Only the offer's gateways, before money moves; staff-entered money is never proof.
     $other = DB::table('extensions')->insertGetId(['name' => "IT other $tag", 'extension' => "ItOther$tag", 'type' => 'gateway',
@@ -467,6 +519,9 @@ try {
     Auth::forgetUser();
     $ids = array_map(fn ($u) => $u->id, $users);
     $invoices = DB::table('invoices')->whereIn('user_id', $ids)->pluck('id');
+    foreach (['paywarr_btcpay_attempts', 'paywarr_monero_live_attempts'] as $table) {
+        DB::table($table)->whereIn('invoice_id', $invoices)->delete();
+    }
     DB::table('invoice_transactions')->whereIn('invoice_id', $invoices)->delete();
     DB::table('invoice_items')->whereIn('invoice_id', $invoices)->delete();
     if (DB::getSchemaBuilder()->hasTable('invoice_snapshots')) {
