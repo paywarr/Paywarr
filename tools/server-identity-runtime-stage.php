@@ -32,10 +32,35 @@ $newRoot = $canonical . '\\Paywarr';
 $command = $payload['data']['command'] ?? null;
 $check(($payload['data']['commandName'] ?? null) === $oldJob && is_string($command), 'Expected the synthetic legacy heartbeat payload.');
 
-// Only the disposable container's copy of Paywarr is moved. Old Composer
-// classmap entries reference a missing path and must not rediscover Wizarr.
-$check(rename($legacyPath, $canonicalPath), 'Could not stage canonical extension path.');
-$check(rename($canonicalPath . '/Wizarr.php', $canonicalPath . '/Paywarr.php'), 'Could not stage canonical root class.');
+// Docker overlay filesystems may reject renaming a lower-layer directory
+// with EXDEV. Copy the complete fixture tree instead, then remove the old
+// tree in this disposable container only. Keep the old path actually absent:
+// stale Composer classmap entries must not rediscover Wizarr.
+$check(mkdir($canonicalPath, 0755), 'Could not create canonical extension path.');
+$sourceFiles = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($legacyPath, FilesystemIterator::SKIP_DOTS),
+    RecursiveIteratorIterator::SELF_FIRST,
+);
+foreach ($sourceFiles as $entry) {
+    $relative = substr($entry->getPathname(), strlen($legacyPath) + 1);
+    $target = $canonicalPath . '/' . ($relative === 'Wizarr.php' ? 'Paywarr.php' : $relative);
+    $check(!$entry->isLink(), 'Unexpected symlink in staged extension.');
+    if ($entry->isDir()) {
+        $check(mkdir($target, 0755), 'Could not create staged extension directory.');
+    } else {
+        $check($entry->isFile() && copy($entry->getPathname(), $target), 'Could not copy staged extension file.');
+    }
+}
+$check(is_file($canonicalPath . '/Paywarr.php'), 'Canonical root file was not copied.');
+$oldFiles = new RecursiveIteratorIterator(
+    new RecursiveDirectoryIterator($legacyPath, FilesystemIterator::SKIP_DOTS),
+    RecursiveIteratorIterator::CHILD_FIRST,
+);
+foreach ($oldFiles as $entry) {
+    $check($entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname()),
+        'Could not remove a staged legacy fixture entry.');
+}
+$check(rmdir($legacyPath) && !file_exists($legacyPath), 'Legacy fixture path still exists.');
 
 // Rewrite PHP namespace references and the exact ROOT class; never rewrite
 // property keys, database discriminator strings, route names, provider names

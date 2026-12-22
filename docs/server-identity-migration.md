@@ -70,11 +70,14 @@ cutover still require verification.
 
 ### Phase 2B — isolated canonical runtime and old-job rehearsal
 
-The upgrade gate exports only its synthetic delayed heartbeat payload and
-starts a fresh networkless container from the exact candidate, without a
+After baseline verification and before the longer upgrade/restart/restore
+cycle, the upgrade gate exports only its synthetic delayed heartbeat payload
+and starts a fresh networkless container from the exact candidate, without a
 database or persistent application volumes. The test-only
 `tools/server-identity-runtime-stage.php` stages the actual server source
-under `extensions/Servers/Paywarr/Paywarr.php`, rewrites only the namespace
+under `extensions/Servers/Paywarr/Paywarr.php` by copying the isolated tree
+and removing the legacy fixture path (avoiding cross-device directory renames
+on Docker overlay filesystems), rewrites only the namespace
 and root class references, and installs two explicit class aliases (old
 root and old heartbeat) in that test process. Native Paymenter discovery
 must expose one canonical server; native lookup by either name must resolve
