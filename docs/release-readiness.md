@@ -80,6 +80,33 @@ docker exec Paywarr-test rm -f /tmp/crypto-invoice-evidence.php
 
 Record before transfer, after detection, after verified settlement and after repeated checks/restart. The report lists only local invoice status, counts of native transactions, service statuses, network/state and recorded confirmation/credit-claim counts. It makes no provider calls, cannot distinguish simulated from real chain receipts, and does not prove a provider account was actually provisioned. The operator must supply separate provider-side and provisioning evidence; a missing count remains unknown. More than one BTC claim may be legitimate for a split payment; the native credit must still be exactly once for a fresh single-payment test invoice.
 
+For the fresh **single-payment on-chain BTC or XMR sandbox** acceptance
+case, save four reports as `before.json`, `detected.json`, `settled.json`
+and `restart.json` (after repeated refresh and restart of the same isolated
+container). Capture the first checkpoint **after starting checkout but before
+transferring**, the second after detection below the configured confirmation
+threshold, the third after verified settlement and service activation, and
+the last after restart. A missing checkpoint or unavailable confirmation is
+incomplete evidence, not a pass. The report now includes the synthetic local
+attempt ID and separate sandbox/live claim counts. On a development machine
+with Python 3, run:
+
+```bash
+python3 tools/check-crypto-sandbox-evidence.py --coin BTC before.json detected.json settled.json restart.json
+# Use --coin XMR for Stagenet.
+```
+
+The check requires a single unchanged local invoice/attempt and service,
+no competing gateway, no native credit before settlement, one sandbox claim
+and one native transaction after settlement, retained confirmation evidence
+and identical local accounting after restart. It rejects a live-network
+claim, missing data or duplicate credit. It is intentionally not the check
+for Lightning, multi-transaction/split receipts, paid admission, refunds,
+other providers or production data. A PASS only validates local accounting;
+record the actual candidate digest, exact source revision, real independent
+provider/wallet receipt, native service provisioning and redacted screenshots
+separately. Never send new funds to recover a missing checkpoint.
+
 ## Scope and known limitations
 
 | Area | Scope |
