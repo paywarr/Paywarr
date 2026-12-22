@@ -24,7 +24,7 @@ if awk '
         print "                        $options = [];"
         print "                        foreach ($servers as $server) {"
         print "                            $name = $server[\047name\047];"
-        print "                            $isPaywarr = $name === \047Wizarr\047 && ($server[\047meta\047]->name ?? null) === \047Paywarr\047;"
+        print "                            $isPaywarr = $name === \047Paywarr\047 && ($server[\047meta\047]->name ?? null) === \047Paywarr\047;"
         print "                            if ($operation !== \047create\047 || $isPaywarr) {"
         print "                                $options[$name] = $isPaywarr ? \047Paywarr\047 : $name;"
         print "                            }"

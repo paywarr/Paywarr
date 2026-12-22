@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -28,8 +28,8 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Collection;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -37,7 +37,7 @@ use Throwable;
  */
 class PaywarrInvitations extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -101,7 +101,7 @@ class PaywarrInvitations extends Page implements HasTable
                         ->afterStateUpdated(fn (Set $set) => $set('product', null)),
                     Select::make('product')->label('Access product')->required()->searchable()
                         ->disabled(fn (Get $get) => !$get('server'))
-                        ->options(fn (Get $get) => (new Wizarr([]))->publicInviteProducts((int) $get('server')))
+                        ->options(fn (Get $get) => (new Paywarr([]))->publicInviteProducts((int) $get('server')))
                         ->helperText('Choose a product with a free plan for this server. The product sets library access and any trial duration.'),
                     TextInput::make('code')->label('Invitation code')->maxLength(32)
                         ->placeholder('Generate automatically')
@@ -117,7 +117,7 @@ class PaywarrInvitations extends Page implements HasTable
                 ->action(function (array $data): void {
                     abort_unless(self::canChange(), 403);
                     try {
-                        (new Wizarr([]))->createPublicInvite((int) $data['server'], (int) $data['product'], $data['code'] ?? null,
+                        (new Paywarr([]))->createPublicInvite((int) $data['server'], (int) $data['product'], $data['code'] ?? null,
                             (int) $data['days'], empty($data['unlimited']) ? (int) $data['limit'] : null);
                         Notification::make()->title('Shared link created')->body('Copy it from Shared invitation links.')->success()->send();
                     } catch (DisplayException $e) {
@@ -128,12 +128,12 @@ class PaywarrInvitations extends Page implements HasTable
                 ->visible(fn () => self::canChange())
                 ->modalDescription('Stops new claims. Members who already claimed access keep their subscriptions.')
                 ->schema([
-                    Select::make('code')->label('Shared link')->required()->searchable()->options(fn () => collect((new Wizarr([]))->publicInvites())
+                    Select::make('code')->label('Shared link')->required()->searchable()->options(fn () => collect((new Paywarr([]))->publicInvites())
                         ->filter(fn (array $invite) => $invite['state'] === 'active')->keys()->mapWithKeys(fn ($code) => [$code => $code])->all()),
                 ])
                 ->action(function (array $data): void {
                     abort_unless(self::canChange(), 403);
-                    (new Wizarr([]))->revokePublicInvite((string) $data['code']);
+                    (new Paywarr([]))->revokePublicInvite((string) $data['code']);
                     Notification::make()->title('Shared link revoked')->success()->send();
                 }),
             Action::make('newInvitation')->label('New invitation')->icon('ri-mail-send-line')
@@ -184,8 +184,8 @@ class PaywarrInvitations extends Page implements HasTable
 
     private function sharedLinkServers(): array
     {
-        return Server::where('extension', 'Wizarr')->with('settings')->orderBy('name')->get()
-            ->filter(fn (Server $server) => (new Wizarr(Wizarr::serverSettings($server)))->backendKind() !== 'unconfigured')
+        return Server::where('extension', 'Paywarr')->with('settings')->orderBy('name')->get()
+            ->filter(fn (Server $server) => (new Paywarr(Paywarr::serverSettings($server)))->backendKind() !== 'unconfigured')
             ->pluck('name', 'id')->all();
     }
 
@@ -194,7 +194,7 @@ class PaywarrInvitations extends Page implements HasTable
         if (!self::canChange()) {
             return [];
         }
-        $invites = (new Wizarr([]))->publicInvites();
+        $invites = (new Paywarr([]))->publicInvites();
         if (!$invites) {
             return [TextEntry::make('sharedLinkEmpty')->hiddenLabel()->state('No shared links yet.')];
         }
@@ -216,7 +216,7 @@ class PaywarrInvitations extends Page implements HasTable
     private function invitationTargets(): Builder
     {
         return Service::query()->where('status', 'active')
-            ->whereHas('product.server', fn (Builder $server) => $server->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn (Builder $server) => $server->where('extension', 'Paywarr'))
             ->with(['user', 'product']);
     }
 
@@ -238,7 +238,7 @@ class PaywarrInvitations extends Page implements HasTable
                 if (!$service) {
                     throw new DisplayException('Choose an active Paywarr subscription.');
                 }
-                $ext = (new Wizarr([]))->forService($service);
+                $ext = (new Paywarr([]))->forService($service);
                 $settings = ExtensionHelper::settingsToArray($service->product->settings);
                 if ($ext->isGift($settings) || $ext->isTopUp($settings)) {
                     throw new DisplayException('Choose a subscription that gives access to a media server.');
@@ -395,10 +395,10 @@ class PaywarrInvitations extends Page implements HasTable
             $id = (int) $record['owner']['service'];
             try {
                 $service = Service::with(['user', 'product.server.settings', 'properties'])->find($id);
-                if (!$service || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+                if (!$service || ($service->product?->server?->extension ?? null) !== 'Paywarr') {
                     throw new DisplayException('That Paywarr subscription is unavailable.');
                 }
-                $ext = (new Wizarr([]))->forService($service);
+                $ext = (new Paywarr([]))->forService($service);
                 $ext->adminResendInvitation($service, $record['code'], $record['backend_key']);
                 $sent++;
             } catch (Throwable $e) {

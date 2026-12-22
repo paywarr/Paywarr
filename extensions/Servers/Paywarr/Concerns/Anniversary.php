@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -33,7 +33,7 @@ trait Anniversary
         if ($every < 1) {
             return [];
         }
-        $services ??= Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+        $services ??= Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['product.settings', 'product.server', 'user'])->get();
         $byUser = [];
         foreach ($services as $service) {

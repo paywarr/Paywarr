@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -32,14 +32,14 @@ use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** The Requests tab and extra requests (top-ups). Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait Requests
@@ -112,7 +112,7 @@ trait Requests
             $services ??= Service::where('user_id', $user->id)->where('status', 'active')->with(['product.server', 'properties'])->orderBy('id')->get();
             $links = [];
             foreach ($services as $service) {
-                if (($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {
+                if (($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Paywarr') {
                     continue;
                 }
                 try {
@@ -193,7 +193,7 @@ trait Requests
             $links = [];
             $create = self::t('Create your user');
             foreach (Service::where('user_id', $user->id)->where('status', 'active')->with(['product.server', 'product.settings', 'properties'])->orderBy('id')->get() as $service) {
-                if ($service->product?->server?->extension !== 'Wizarr') {
+                if ($service->product?->server?->extension !== 'Paywarr') {
                     continue;
                 }
                 try {
@@ -954,7 +954,7 @@ trait Requests
         foreach ($services as $service) {
             if ($userId < 1 || (int) $service->user_id !== $userId
                 || ($service->expires_at !== null && strtotime((string) $service->expires_at) <= $now)
-                || (int) $service->id === $exceptId || ($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {
+                || (int) $service->id === $exceptId || ($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Paywarr') {
                 continue;
             }
             $ext = $this->forServiceServer($service);

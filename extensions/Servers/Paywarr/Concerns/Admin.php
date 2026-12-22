@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -32,17 +32,17 @@ use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
-use Paymenter\Extensions\Servers\Wizarr\OwnClient;
-use Paymenter\Extensions\Servers\Wizarr\PlexAccessClient;
-use Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\OwnClient;
+use Paymenter\Extensions\Servers\Paywarr\PlexAccessClient;
+use Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** What the Paywarr pages in admin do. Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait Admin
@@ -727,7 +727,7 @@ trait Admin
         $users = [];
         $invitations = [];
         foreach ($services as $service) {
-            if (($service->product?->server?->extension ?? null) !== 'Wizarr') {
+            if (($service->product?->server?->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             $ext = $this->forServiceServer($service);
@@ -897,8 +897,8 @@ trait Admin
     public function dashboardNotice(): HtmlString|string
     {
         try {
-            $problems = \Paymenter\Extensions\Servers\Wizarr\Admin\Pages\PaywarrCustomers::problemCount();
-            $down = \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::downCount();
+            $problems = \Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrCustomers::problemCount();
+            $down = \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::downCount();
             $queue = self::queueStuckSince();
         } catch (Throwable $e) {
             return '';
@@ -1161,7 +1161,7 @@ trait Admin
             $rows[] = compact('level', 'what', 'detail', 'where');
         };
         try {
-            $missingTheme = class_exists(\Paymenter\Extensions\Servers\Wizarr\Security\ThemeCheck::class) ? \Paymenter\Extensions\Servers\Wizarr\Security\ThemeCheck::missing() : null;
+            $missingTheme = class_exists(\Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::class) ? \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::missing() : null;
         } catch (\Throwable $e) {
             $missingTheme = null;
         }
@@ -1171,17 +1171,17 @@ trait Admin
         }
 
         // Pages that answered 500 (Security\PageErrors).
-        $pageErrors = class_exists(\Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class) ? \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::recent(86400) : [];
+        $pageErrors = class_exists(\Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::class) ? \Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::recent(86400) : [];
         if ($pageErrors) {
             $last = end($pageErrors);
-            $add(count(\Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::recent(3600)) >= 5 ? 'error' : 'warning',
+            $add(count(\Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::recent(3600)) >= 5 ? 'error' : 'warning',
                 count($pageErrors) . ' page(s) answered an error (500) in the last 24 hours',
                 'The last at ' . date('M j, H:i', (int) $last['at']) . ': ' . $last['method'] . ' ' . $last['path'] . ' (' . $last['error'] . '). The full error is in Paymenter\'s log (storage/logs).');
         }
 
         // Accounts sharing an email address apart from case (sign-ins with them are refused).
         try {
-            foreach (\Paymenter\Extensions\Servers\Wizarr\Security\Emails::conflicts() as $address => $accounts) {
+            foreach (\Paymenter\Extensions\Servers\Paywarr\Security\Emails::conflicts() as $address => $accounts) {
                 $add('error', 'Several accounts share the email address ' . $address,
                     'Accounts ' . implode(', ', array_map(fn ($r) => '#' . $r['id'] . ' (' . $r['email'] . ')', $accounts)) . '. A sign-in with another case than the stored one is refused, so nobody lands in the wrong account. Give one of them another address under Users; nothing is merged or deleted by itself.', 'page:users');
             }

@@ -159,7 +159,7 @@ class PaywarrStats extends Extension
         }
         try {
             // Paywarr 1.37+: Tracearr is under Paywarr -> Settings.
-            $paywarr = 'Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr';
+            $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
             if (class_exists($paywarr) && method_exists($paywarr, 'globalSettings') && ($global = $paywarr::globalSettings()) !== null) {
                 $found = trim((string) ($global['tracearr_url'] ?? '')) !== '' && trim((string) ($global['tracearr_api_key'] ?? '')) !== ''
                     ? ['tracearr_url' => (string) $global['tracearr_url'], 'tracearr_api_key' => (string) $global['tracearr_api_key']] : [];
@@ -170,7 +170,7 @@ class PaywarrStats extends Extension
 
                 return self::$paywarrTracearr = $found;
             }
-            foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                 $settings = \App\Helpers\ExtensionHelper::settingsToArray($server->settings);
                 if (trim((string) ($settings['tracearr_url'] ?? '')) !== '' && trim((string) ($settings['tracearr_api_key'] ?? '')) !== '') {
                     return self::$paywarrTracearr = ['tracearr_url' => (string) $settings['tracearr_url'], 'tracearr_api_key' => (string) $settings['tracearr_api_key']];
@@ -193,7 +193,7 @@ class PaywarrStats extends Extension
         }
         $servers = [];
         try {
-            foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->orderBy('id')->get() as $server) {
+            foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->orderBy('id')->get() as $server) {
                 $servers[] = \App\Helpers\ExtensionHelper::settingsToArray($server->settings);
             }
         } catch (Throwable $e) {
@@ -416,7 +416,7 @@ class PaywarrStats extends Extension
         $rows = [];
         foreach ($services as $service) {
             $product = $service->product ?? null;
-            if (($product?->server?->extension ?? null) !== 'Wizarr') {
+            if (($product?->server?->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             $settings = $this->settingsArray($product->settings ?? []);
@@ -474,14 +474,14 @@ class PaywarrStats extends Extension
      */
     private function requestRows(iterable $services): ?array
     {
-        $paywarr = 'Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr';
+        $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
         if (!class_exists($paywarr) || !method_exists($paywarr, 'requestQuotaOf')) {
             return null;
         }
         $wizarr = new $paywarr([]);
         $byUser = [];
         foreach ($services as $service) {
-            if (($service->status ?? '') === 'active' && ($service->product?->server?->extension ?? null) === 'Wizarr' && $service->user) {
+            if (($service->status ?? '') === 'active' && ($service->product?->server?->extension ?? null) === 'Paywarr' && $service->user) {
                 $byUser[$service->user_id ?? $service->user->id][] = $service;
             }
         }
@@ -547,7 +547,7 @@ class PaywarrStats extends Extension
         $index = [];
         $services = Service::with(['properties', 'product.server', 'user'])->whereIn('status', ['active', 'suspended'])->get();
         foreach ($services as $service) {
-            if ($service->product?->server?->extension !== 'Wizarr') {
+            if ($service->product?->server?->extension !== 'Paywarr') {
                 continue;
             }
             $user = $service->user;
@@ -602,7 +602,7 @@ class PaywarrStats extends Extension
         }
         $now ??= time();
         $since = $now - $days * 86400;
-        $paywarr = 'Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr';
+        $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
         $notify ??= function (Service $service, string $title, string $text, array $button) use ($paywarr, $days) {
             if (!class_exists($paywarr) || !method_exists($paywarr, 'notifyCustomer')) {
                 return false;
@@ -636,7 +636,7 @@ class PaywarrStats extends Extension
 
         $reminded = [];
         foreach ($services as $service) {
-            if (($service->status ?? '') !== 'active' || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+            if (($service->status ?? '') !== 'active' || ($service->product?->server?->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             $settings = $this->settingsArray($service->product->settings ?? []);
@@ -810,7 +810,7 @@ class PaywarrStats extends Extension
     {
         $list = [];
         foreach (Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])->with(['properties', 'product.server'])->get() as $service) {
-            if ($service->product?->server?->extension === 'Wizarr') {
+            if ($service->product?->server?->extension === 'Paywarr') {
                 $list[] = $service;
             }
         }

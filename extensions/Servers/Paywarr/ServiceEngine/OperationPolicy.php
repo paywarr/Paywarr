@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Paymenter\Extensions\Servers\Wizarr\ServiceEngine;
+namespace Paymenter\Extensions\Servers\Paywarr\ServiceEngine;
 
 use InvalidArgumentException;
 

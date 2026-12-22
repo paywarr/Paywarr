@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin;
 
 use Filament\Pages\Enums\SubNavigationPosition;
 

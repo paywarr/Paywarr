@@ -93,7 +93,7 @@ legacy grant keys or signed routes. It is an isolated source rehearsal, not
 a production source rewrite tool or a substitute for the final committed
 cutover and real worker/boot verification.
 
-### Next phases (not implemented)
+### Prior preparation plan (superseded by the cutover candidate)
 
 1. Convert the actual repository runtime, Docker/installer/PHPStan paths and
    dependent extensions to the rehearsed canonical identity; wire explicit
@@ -108,3 +108,41 @@ cutover and real worker/boot verification.
    and safe execution of controlled synthetic jobs. Review logs separately.
 4. Require owner approval of the tested develop candidate. No main/stable/latest
    changes or production migration before verification.
+
+
+## Canonical cutover candidate — not yet approved or published
+
+The proposed runtime is now `extensions/Servers/Paywarr/Paywarr.php` in the
+`Paymenter\\Extensions\\Servers\\Paywarr` namespace. Native server records,
+Stats, Seasons, admin hooks and new jobs use the canonical name. The old
+`Wizarr` extension directory must not coexist with it. An explicit bootstrap
+compatibility file aliases only the previous root and delayed heartbeat class
+for old records/job payloads during upgrade, not a second discoverable
+extension. Persisted `wizarr_*` grant keys, legacy signed URLs/route names,
+historical logs and provider compatibility labels remain unchanged intentionally.
+
+**Owner-controlled maintenance:** before installing this candidate, stop
+all application instances, queue workers/schedulers and other writers. Verify
+a consistent pre-cutover backup of DB, APP_KEY, uploads, extensions and
+configuration, and retain the exact previous image. Do not upgrade a running
+multi-replica installation. Inspect the read-only inventory above. Mixed server
+identities or case variants cause the database migration to fail closed. For
+the Docker upgrade, set `PAYWARR_SERVER_IDENTITY_CUTOVER=1` only for the
+maintenance cutover; startup refuses legacy records without this confirmation.
+Fresh/canonical databases need no flag. Remove the flag after verification.
+The non-Docker installer requires the same consent and moves old source outside
+extension discovery, retaining it for restore (do not skip the full backup).
+
+The narrow migration runs in a transaction before workers start; only the
+server discriminator changes. On any failure stop, investigate, and restore the
+pre-cutover database/key/files with the exact previous image. Do not run a
+destructive reverse migration, delete historical jobs, or start both images
+against a shared database. The upgrade fixture now checks actual native
+discovery in the built image, committed SQLite/MariaDB cutover and restart,
+old delayed job bytes, a real worker processing a disposable copy of that old
+job, native account/setting/service/grant preservation, and restoration of the
+unchanged legacy snapshot. Isolated upstream provider contract tests are separate;
+no real customer/provider calls are performed by this migration.
+
+CI on the exact candidate and explicit owner approval are mandatory before
+merge: new code is not yet a verified upgrade or a production migration.

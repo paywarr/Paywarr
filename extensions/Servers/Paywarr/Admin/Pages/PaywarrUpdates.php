@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
@@ -11,7 +11,7 @@ use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr updates: the installed versions, what's newer on GitHub, what
@@ -19,7 +19,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrUpdates extends Page
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-download-cloud-2-line';
 
@@ -36,7 +36,7 @@ class PaywarrUpdates extends Page
 
     public static function getNavigationBadge(): ?string
     {
-        $n = Wizarr::updatesWaiting();
+        $n = Paywarr::updatesWaiting();
 
         return $n > 0 ? (string) $n : null;
     }
@@ -48,7 +48,7 @@ class PaywarrUpdates extends Page
 
     public function getSubheading(): ?string
     {
-        return Wizarr::inDocker()
+        return Paywarr::inDocker()
             ? __('Checked every 6 hours. Dev and Beta versions are read from the published Docker channel.')
             : 'Checked on GitHub every 6 hours. Updating is done on the server, with the commands below.';
     }
@@ -56,8 +56,8 @@ class PaywarrUpdates extends Page
     protected function getHeaderActions(): array
     {
         return [Action::make('check')->label('Check now')->icon('ri-refresh-line')->color('gray')->action(function () {
-            Wizarr::updateStatus(true);
-            Wizarr::paymenterStatus(true);
+            Paywarr::updateStatus(true);
+            Paywarr::paymenterStatus(true);
         })];
     }
 
@@ -65,8 +65,8 @@ class PaywarrUpdates extends Page
     {
         $sections = [];
         $commands = [];
-        foreach (Wizarr::updateStatus() as $row) {
-            $newer = Wizarr::hasUpdate($row);
+        foreach (Paywarr::updateStatus() as $row) {
+            $newer = Paywarr::hasUpdate($row);
             $prerelease = in_array($row['channel'] ?? 'stable', ['dev', 'beta'], true);
             $latestHelp = $prerelease
                 ? ($newer ? __('The published channel version differs from the installed version. Check your configured Docker tag before updating.') : __('The published channel version matches the installed version.'))
@@ -87,7 +87,7 @@ class PaywarrUpdates extends Page
             }
         }
         $sections[] = $this->paymenterSection();
-        if ($commands && Wizarr::inDocker()) {
+        if ($commands && Paywarr::inDocker()) {
             $sections[] = Section::make('Update the Docker image')->schema([Text::make(new HtmlString(
                 'Check that an image for your configured channel has been published. Back up, then apply it: in Unraid <strong>Docker → Check for Updates → apply update</strong>; '
                 . 'with docker compose <code>docker compose pull &amp;&amp; docker compose up -d</code>.'))]);
@@ -105,7 +105,7 @@ class PaywarrUpdates extends Page
     /** Paymenter itself: installed, newest, and whether Paywarr was checked with the newest. */
     private function paymenterSection(): Section
     {
-        $p = Wizarr::paymenterStatus();
+        $p = Paywarr::paymenterStatus();
         $newer = $p['latest'] !== null && $p['installed'] !== '' && version_compare($p['latest'], $p['installed'], '>');
         [$color, $text] = match (true) {
             $p['error'] !== '' => ['gray', $p['error']],
@@ -117,7 +117,7 @@ class PaywarrUpdates extends Page
             $p['state'] === 'candidate_passed' => ['info', 'Candidate tests passed. Release approval is still required.'],
             default => ['warning', 'No verified compatibility result yet. Keep the existing version.'],
         };
-        $how = Wizarr::inDocker()
+        $how = Paywarr::inDocker()
             ? 'Never update Paymenter inside the Paywarr container. Keep a pre-update database and appdata backup, record the current image digest, and update only to a verified published image for your channel.'
             : 'Back up the database, encryption key and uploaded files. Follow the verified release instructions before updating Paymenter.';
         $evidenceHelp = $p['evidence_error'];

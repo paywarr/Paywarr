@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
@@ -14,7 +14,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → Mail → Sent: Paywarr's mails lately, per kind, and the last 300.
@@ -22,7 +22,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrMailSent extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -46,8 +46,8 @@ class PaywarrMailSent extends Page implements HasTable
 
     public function content(Schema $schema): Schema
     {
-        $week = Wizarr::mailCountsSince('mail_counts', 7);
-        $month = Wizarr::mailCountsSince('mail_counts', 30);
+        $week = Paywarr::mailCountsSince('mail_counts', 7);
+        $month = Paywarr::mailCountsSince('mail_counts', 30);
         $tiles = [
             TextEntry::make('week')->label('Last 7 days')->state((string) array_sum($week)),
             TextEntry::make('month')->label('Last 30 days')->state((string) array_sum($month)),
@@ -68,10 +68,10 @@ class PaywarrMailSent extends Page implements HasTable
 
     public function table(Table $table): Table
     {
-        $names = array_map(fn ($e) => $e['name'], Wizarr::mailCatalog());
+        $names = array_map(fn ($e) => $e['name'], Paywarr::mailCatalog());
 
         return $table
-            ->records(fn () => Wizarr::storeGet('mail_log', []))
+            ->records(fn () => Paywarr::storeGet('mail_log', []))
             ->paginated([25, 50, 100])
             ->columns([
                 TextColumn::make('at')->label('When')->formatStateUsing(fn ($state) => date('M j, H:i', (int) $state)),

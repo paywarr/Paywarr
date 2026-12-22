@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Forms\Components\FileUpload;
@@ -10,7 +10,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -19,7 +19,7 @@ use Throwable;
  */
 class PaywarrBackup extends Page
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-archive-line';
 
@@ -41,7 +41,7 @@ class PaywarrBackup extends Page
 
     public function content(Schema $schema): Schema
     {
-        $data = Wizarr::backupData()['data'];
+        $data = Paywarr::backupData()['data'];
         $size = strlen((string) json_encode($data));
 
         return $schema->components([Section::make('What is in it')->schema([
@@ -54,7 +54,7 @@ class PaywarrBackup extends Page
         return [
             Action::make('download')->label('Download a backup')->icon('ri-download-2-line')
                 ->action(function () {
-                    $json = json_encode(Wizarr::backupData(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+                    $json = json_encode(Paywarr::backupData(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
                     return response()->streamDownload(fn () => print ($json), 'paywarr-backup-' . date('Y-m-d') . '.json', ['Content-Type' => 'application/json']);
                 }),
@@ -66,7 +66,7 @@ class PaywarrBackup extends Page
                     try {
                         $file = $data['file'];
                         $backup = json_decode((string) (is_object($file) && method_exists($file, 'get') ? $file->get() : ''), true);
-                        $count = Wizarr::restoreBackup(is_array($backup) ? $backup : []);
+                        $count = Paywarr::restoreBackup(is_array($backup) ? $backup : []);
                         Notification::make()->title('Restored')->body($count . ' parts from ' . date('M j, Y', (int) ($backup['made'] ?? time())) . '.')->success()->send();
                     } catch (Throwable $e) {
                         Notification::make()->title('Not restored')->body($e->getMessage())->danger()->send();

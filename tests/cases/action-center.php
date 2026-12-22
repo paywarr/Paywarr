@@ -1,6 +1,6 @@
 <?php
 
-use Paymenter\Extensions\Servers\Wizarr\ActionCenter\RetryObservation;
+use Paymenter\Extensions\Servers\Paywarr\ActionCenter\RetryObservation;
 
 require_once __DIR__ . '/../../extensions/Servers/Paywarr/ActionCenter/RetryObservation.php';
 

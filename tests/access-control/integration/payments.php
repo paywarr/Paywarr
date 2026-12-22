@@ -11,18 +11,18 @@ use App\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionGuard;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionOnboarding;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments as Payments;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow as Flow;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionGuard;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionOnboarding;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionPayments as Payments;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow as Flow;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\PremiumAccess;
 use App\Models\Category;
 use App\Models\Product;
 use App\Models\Server;
 use App\Models\Service;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats as Seats;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore as Store;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats as Seats;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore as Store;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\StorefrontAccess;
 
 function pay_ok(bool $condition, string $what): void
 {

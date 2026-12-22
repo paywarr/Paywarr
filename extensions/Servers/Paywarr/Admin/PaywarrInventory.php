@@ -1,16 +1,16 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Server;
 use App\Models\Service;
 use Illuminate\Support\Facades\Cache;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * What the Paywarr pages in admin show, asked from every Wizarr and Silo
- * behind your Paymenter servers, kept for a minute (Wizarr::adminInventory()).
+ * behind your Paymenter servers, kept for a minute (Paywarr::adminInventory()).
  */
 class PaywarrInventory
 {
@@ -19,8 +19,8 @@ class PaywarrInventory
     /** @return array<int, array> one entry per Wizarr or Silo */
     public static function get(): array
     {
-        $inventory = Cache::remember(self::KEY, 60, fn () => (new Wizarr([]))->adminInventory(
-            Server::where('extension', 'Wizarr')->with('settings')->get(),
+        $inventory = Cache::remember(self::KEY, 60, fn () => (new Paywarr([]))->adminInventory(
+            Server::where('extension', 'Paywarr')->with('settings')->get(),
             self::services(),
         ));
         // For the menu badge and the dashboard, which never ask themselves.
@@ -53,7 +53,7 @@ class PaywarrInventory
     public static function services(): iterable
     {
         return Service::query()
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['user', 'product.server.settings', 'properties'])
             ->get();
     }
@@ -71,9 +71,9 @@ class PaywarrInventory
     }
 
     /** Paywarr set up for a backend from get(). */
-    public static function wizarrFor(array $backend): Wizarr
+    public static function wizarrFor(array $backend): Paywarr
     {
-        return new Wizarr(ExtensionHelper::settingsToArray(Server::findOrFail($backend['server_id'])->settings));
+        return new Paywarr(ExtensionHelper::settingsToArray(Server::findOrFail($backend['server_id'])->settings));
     }
 
     /** A label for a backend: "Wizarr (wizarr.example.com)" or "Silo (silo.example.com)". */

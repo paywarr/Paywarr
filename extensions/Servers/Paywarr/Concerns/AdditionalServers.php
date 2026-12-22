@@ -1,9 +1,9 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Models\Server;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** One product can include additional direct Paymenter server connections. */
 trait AdditionalServers
@@ -15,7 +15,7 @@ trait AdditionalServers
 
     protected function additionalServerRecords(): iterable
     {
-        return Server::where('extension', 'Wizarr')->with('settings')->orderBy('name')->get();
+        return Server::where('extension', 'Paywarr')->with('settings')->orderBy('name')->get();
     }
 
     /** @return array<int, array{name: string, ext: static}> */

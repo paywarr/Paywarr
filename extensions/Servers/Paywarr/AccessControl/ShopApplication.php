@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Paymenter\Extensions\Servers\Wizarr\AccessControl;
+namespace Paymenter\Extensions\Servers\Paywarr\AccessControl;
 
 use App\Traits\Captchable;
 use Illuminate\Support\Facades\Auth;

@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Forms\Components\ColorPicker;
@@ -14,7 +14,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → Mail → Design: the colour, the logo and a line at the bottom of
@@ -22,7 +22,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrMailDesign extends Page
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-palette-line';
 
@@ -42,8 +42,8 @@ class PaywarrMailDesign extends Page
 
     public function mount(): void
     {
-        $design = Wizarr::mailDesign();
-        $this->form->fill(['colour' => Wizarr::mailAccent(), 'logo' => $design['logo'], 'footer' => $design['footer']]);
+        $design = Paywarr::mailDesign();
+        $this->form->fill(['colour' => Paywarr::mailAccent(), 'logo' => $design['logo'], 'footer' => $design['footer']]);
     }
 
     public function getSubheading(): ?string
@@ -67,7 +67,7 @@ class PaywarrMailDesign extends Page
                         ->helperText('E.g. your company name and address. Empty: the site\'s name.'),
                 ]),
                 Section::make('Preview')->schema([
-                    Text::make(fn () => PaywarrMails::frame((new Wizarr([]))->mailExample('trial_ending')['html'] ?? '')),
+                    Text::make(fn () => PaywarrMails::frame((new Paywarr([]))->mailExample('trial_ending')['html'] ?? '')),
                 ]),
             ]),
         ]);
@@ -78,7 +78,7 @@ class PaywarrMailDesign extends Page
         return [
             Action::make('save')->label('Save')->icon('ri-save-line')->action(function () {
                 $state = $this->form->getState();
-                Wizarr::storePut('mail_design', ['colour' => (string) ($state['colour'] ?? ''), 'logo' => (string) ($state['logo'] ?? 'paymenter'), 'footer' => trim((string) ($state['footer'] ?? ''))]);
+                Paywarr::storePut('mail_design', ['colour' => (string) ($state['colour'] ?? ''), 'logo' => (string) ($state['logo'] ?? 'paymenter'), 'footer' => trim((string) ($state['footer'] ?? ''))]);
                 Notification::make()->title('Saved')->success()->send();
             }),
         ];

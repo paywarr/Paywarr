@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Servers\Wizarr\ArrClient;
+use Paymenter\Extensions\Servers\Paywarr\ArrClient;
 use Throwable;
 
 trait DirectRequests
@@ -59,7 +59,7 @@ trait DirectRequests
 
         $sources = [];
         foreach (Service::where('user_id', $user->id)->where('status', 'active')->with(['product.server', 'product.settings', 'properties', 'configs.configOption', 'configs.configValue'])->get() as $service) {
-            if (!self::activeRequestService($service) || $service->product?->server?->extension !== 'Wizarr') {
+            if (!self::activeRequestService($service) || $service->product?->server?->extension !== 'Paywarr') {
                 continue;
             }
             $ext = $this->forServiceServer($service);

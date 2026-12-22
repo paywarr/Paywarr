@@ -12,16 +12,16 @@ use App\Models\Invoice;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionOnboarding;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments as Payments;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionRegistration;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats as Seats;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore as Store;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow as Flow;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\PoolFull;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionActions;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionOnboarding;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionPayments as Payments;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionRegistration;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats as Seats;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore as Store;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow as Flow;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\PoolFull;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\StorefrontAccess;
 
 function seat_ok(bool $condition, string $what): void
 {

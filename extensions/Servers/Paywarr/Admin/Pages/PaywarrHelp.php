@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
@@ -13,7 +13,7 @@ use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → Help page: the guides and questions customers see under Help.
@@ -21,7 +21,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrHelp extends Page
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-question-line';
 
@@ -41,7 +41,7 @@ class PaywarrHelp extends Page
 
     public function mount(): void
     {
-        $this->form->fill(Wizarr::helpContent());
+        $this->form->fill(Paywarr::helpContent());
     }
 
     public function getSubheading(): ?string
@@ -84,13 +84,13 @@ class PaywarrHelp extends Page
             Action::make('reset')->label('Start over')->icon('ri-refresh-line')->color('gray')->requiresConfirmation()
                 ->modalDescription('Back to Paywarr\'s own guides and questions (in the customer\'s language). Your changes are lost.')
                 ->action(function () {
-                    Wizarr::storePut('help', []);
-                    $this->form->fill(Wizarr::helpContent());
+                    Paywarr::storePut('help', []);
+                    $this->form->fill(Paywarr::helpContent());
                     Notification::make()->title('Back to Paywarr\'s texts')->success()->send();
                 }),
             Action::make('save')->label('Save')->icon('ri-save-line')->action(function () {
                 $state = $this->form->getState();
-                Wizarr::storePut('help', ['intro' => (string) ($state['intro'] ?? ''), 'guides' => array_values($state['guides'] ?? []), 'faq' => array_values($state['faq'] ?? [])]);
+                Paywarr::storePut('help', ['intro' => (string) ($state['intro'] ?? ''), 'guides' => array_values($state['guides'] ?? []), 'faq' => array_values($state['faq'] ?? [])]);
                 Notification::make()->title('Saved')->success()->send();
             }),
         ];

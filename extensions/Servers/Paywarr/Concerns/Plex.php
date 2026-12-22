@@ -1,9 +1,9 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\PlexClient;
+use Paymenter\Extensions\Servers\Paywarr\PlexClient;
 use RuntimeException;
 
 /**

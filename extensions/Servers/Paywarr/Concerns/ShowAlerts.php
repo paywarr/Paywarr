@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -102,7 +102,7 @@ trait ShowAlerts
         }
         $owners = [];
         $serviceOf = [];
-        foreach (Service::where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        foreach (Service::where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with(['product.server', 'properties', 'user'])->get() as $service) {
             foreach ($this->streamAccounts(ExtensionHelper::getServiceProperties($service)) as $account) {
                 $owners[$account] = (int) $service->user_id;

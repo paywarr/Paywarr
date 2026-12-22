@@ -61,7 +61,7 @@ artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; ex
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "not-installed"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 artisan paywarr:theme-check
 code="$(curl -s --noproxy '*' -m 10 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/")"
-state="$(artisan tinker --execute='echo \App\Models\Setting::whereNull("settingable_type")->where("key", "theme")->value("value"), "/", \Paymenter\Extensions\Servers\Wizarr\Security\ThemeCheck::missing();')"
+state="$(artisan tinker --execute='echo \App\Models\Setting::whereNull("settingable_type")->where("key", "theme")->value("value"), "/", \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::missing();')"
 artisan tinker --execute='\App\Models\Setting::whereNull("settingable_type")->where("key", "paywarr_missing_theme")->delete(); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 if [ "$code" != 200 ]; then echo "With a theme that isn't installed the front page answered $code."; exit 1; fi
 case "$state" in *"default/not-installed"*) ;; *) echo "The theme check left: $state"; exit 1 ;; esac
@@ -69,7 +69,7 @@ case "$state" in *"default/not-installed"*) ;; *) echo "The theme check left: $s
 # The renamed theme: WaffleHub (chosen, or remembered while missing) becomes the Paywarr theme, with its settings.
 artisan tinker --execute='foreach (["theme" => "default", "paywarr_missing_theme" => "wafflehub", "theme_wafflehub_hero_title" => "Moved headline"] as $k => $v) { \App\Models\Setting::updateOrCreate(["key" => $k, "settingable_type" => null], ["value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 artisan paywarr:theme-check
-state="$(artisan tinker --execute='echo \App\Models\Setting::whereNull("settingable_type")->where("key", "theme")->value("value"), "/", \App\Models\Setting::whereNull("settingable_type")->where("key", "theme_paywarr_hero_title")->value("value"), "/", \Paymenter\Extensions\Servers\Wizarr\Security\ThemeCheck::missing() ?? "none";')"
+state="$(artisan tinker --execute='echo \App\Models\Setting::whereNull("settingable_type")->where("key", "theme")->value("value"), "/", \App\Models\Setting::whereNull("settingable_type")->where("key", "theme_paywarr_hero_title")->value("value"), "/", \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::missing() ?? "none";')"
 case "$state" in *"paywarr/Moved headline/none"*) ;; *) echo "WaffleHub did not become the Paywarr theme: $state"; exit 1 ;; esac
 for path in / /login; do
   page="$(curl -s --noproxy '*' -m 10 -w '\n%{http_code}' "http://127.0.0.1:$PORT$path")"
@@ -118,7 +118,7 @@ case "$content" in "theme-content-ready "*) ;; *) echo "The design test content 
 shop_access() {
   test "$(artisan tinker --execute='
     \Illuminate\Support\Facades\Auth::setUser(\App\Models\User::where("email", "smoke@example.com")->firstOrFail());
-    $settings = \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings::class;
+    $settings = \Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings::class;
     $settings::save("'"$1"'", true, "How did you hear about us?", $settings::read()["version"], "'"$1"'");
     echo $settings::read()["mode"];
   ')" = "$1"

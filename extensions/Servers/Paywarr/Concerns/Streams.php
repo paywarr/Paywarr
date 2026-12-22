@@ -1,15 +1,15 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\PlaySource;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\TautulliClient;
-use Paymenter\Extensions\Servers\Wizarr\TracearrClient;
+use Paymenter\Extensions\Servers\Paywarr\PlaySource;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Throwable;
 
 /**
@@ -151,7 +151,7 @@ trait Streams
             return $this->playClient();
         }
         try {
-            foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                 $ext = new static(self::serverSettings($server));
                 if ($ext->playSourceConfigured()) {
                     return $ext->playClient();
@@ -224,7 +224,7 @@ trait Streams
             return [];
         }
         $services ??= Service::where('status', 'active')
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->whereHas('product.settings', fn ($query) => $query->where('key', 'max_streams')->where('value', '!=', ''))
             ->with(['product.settings', 'product.server', 'properties', 'user'])->get();
         $limited = [];

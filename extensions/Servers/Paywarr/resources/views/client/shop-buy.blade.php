@@ -49,7 +49,7 @@
                             @unless(config('settings.registration_disabled'))
                                 <form method="post" action="{{ route('extensions.wizarr.shop-access.buy.register') }}">
                                     @csrf
-                                    <input type="hidden" name="access" value="{{ \Paymenter\Extensions\Servers\Wizarr\AccessControl\OneTimeAccess::POOL }}">
+                                    <input type="hidden" name="access" value="{{ \Paymenter\Extensions\Servers\Paywarr\AccessControl\OneTimeAccess::POOL }}">
                                     <button class="pw-entry-primary" type="submit">{{ $copy['buy_register_button'] }}</button>
                                 </form>
                             @endunless

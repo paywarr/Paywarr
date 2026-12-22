@@ -45,8 +45,8 @@ use App\Helpers\NotificationHelper;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 $STUB = 'http://127.0.0.1:' . ($argv[1] ?? '8766');
 
@@ -138,7 +138,7 @@ function test(string $name, callable $fn): void
     \Illuminate\Support\Facades\Cache::$store = [];
     // Paywarr -> Settings: each test starts with the settings on its server.
     \App\Models\Property::$rows = array_values(array_filter(\App\Models\Property::$rows, fn ($r) => ($r['key'] ?? '') !== 'settings'));
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::forgetGlobalSettings();
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::forgetGlobalSettings();
     NotificationHelper::$sent = [];
     NotificationHelper::$fail = false;
     \App\Models\Service::$all = [];
@@ -159,11 +159,11 @@ function test(string $name, callable $fn): void
 /* ---------- fixtures ---------- */
 
 /** The extension, with Discord's API pointed at the stub. */
-class TestWizarr extends Wizarr
+class TestWizarr extends Paywarr
 {
     public static array $additionalServers = [];
 
-    private ?\Paymenter\Extensions\Servers\Wizarr\StubClient $stub = null;
+    private ?\Paymenter\Extensions\Servers\Paywarr\StubClient $stub = null;
 
     public function backendKind(): string
     {
@@ -172,13 +172,13 @@ class TestWizarr extends Wizarr
         return $kind === 'unconfigured' ? 'wizarr' : $kind;
     }
 
-    protected function primaryClient(): \Paymenter\Extensions\Servers\Wizarr\MediaAccessClient
+    protected function primaryClient(): \Paymenter\Extensions\Servers\Paywarr\MediaAccessClient
     {
         if ($this->backendKind() !== 'wizarr') {
             return parent::primaryClient();
         }
 
-        return $this->stub ??= new \Paymenter\Extensions\Servers\Wizarr\StubClient(
+        return $this->stub ??= new \Paymenter\Extensions\Servers\Paywarr\StubClient(
             (string) $this->config('host'),
             (string) $this->config('api_key'),
         );
@@ -205,7 +205,7 @@ class TestWizarr extends Wizarr
     }
 }
 
-function ext(array $config = []): Wizarr
+function ext(array $config = []): Paywarr
 {
     global $STUB;
 
@@ -309,7 +309,7 @@ function grantProp($serviceOrProperties, string $name): ?string
 function legacySubscription(array $settings, string $username = 'mette', int $id = 1): Service
 {
     global $STUB;
-    $invitation = (new \Paymenter\Extensions\Servers\Wizarr\StubClient($STUB . '/', 'stub-key'))->createInvitation([
+    $invitation = (new \Paymenter\Extensions\Servers\Paywarr\StubClient($STUB . '/', 'stub-key'))->createInvitation([
         'server_ids' => array_map('intval', is_array($settings['server_ids']) ? $settings['server_ids'] : explode(',', $settings['server_ids'])),
         'duration' => 'unlimited',
         'unlimited' => false,

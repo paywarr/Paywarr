@@ -295,11 +295,11 @@ JS;
             return $result;
         }
         $year = (int) date('Y', $now);
-        $paywarr = 'Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr';
+        $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
         $services ??= Service::with(['properties', 'product.server', 'user'])->where('status', 'active')->get();
         $byUser = [];
         foreach ($services as $service) {
-            if (($service->product?->server?->extension ?? null) === 'Wizarr' && $service->user) {
+            if (($service->product?->server?->extension ?? null) === 'Paywarr' && $service->user) {
                 $byUser[$service->user_id ?? $service->user->id][] = $service;
             }
         }
@@ -377,7 +377,7 @@ JS;
 
     private function postServerYear(int $year, ?callable $announce): bool
     {
-        $paywarr = 'Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr';
+        $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
         $announce ??= function (string $text) use ($paywarr) {
             return class_exists($paywarr) && method_exists($paywarr, 'announce') && (new $paywarr([]))->announce($text);
         };

@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin;
 
 use App\Admin\Resources\ProductResource;
 use App\Admin\Resources\ServerResource;
@@ -8,7 +8,7 @@ use Filament\Navigation\NavigationItem;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Servers\Wizarr\Admin\Pages as P;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Pages as P;
 use Throwable;
 
 /**

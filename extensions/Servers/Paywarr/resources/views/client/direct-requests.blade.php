@@ -1,5 +1,5 @@
 @php
-    $t = \Paymenter\Extensions\Servers\Wizarr\Wizarr::t(...);
+    $t = \Paymenter\Extensions\Servers\Paywarr\Paywarr::t(...);
     $direct = fn (array $params = []) => route('extensions.wizarr.requests.direct', $params + ['service' => $serviceId, 'type' => $type]);
     $label = fn ($type) => $type === 'movie' ? $t('Movies') : $t('TV episodes');
 @endphp

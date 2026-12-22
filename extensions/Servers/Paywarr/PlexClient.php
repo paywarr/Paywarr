@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;

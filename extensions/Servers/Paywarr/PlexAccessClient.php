@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 /** Paywarr invitations backed by server-specific Plex shares. */
 class PlexAccessClient extends OwnClient

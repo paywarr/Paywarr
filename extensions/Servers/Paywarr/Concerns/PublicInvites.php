@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -31,7 +31,7 @@ trait PublicInvites
     /** A shared link grants a free plan on exactly the chosen media server. */
     private function publicInvitePlan(?Product $product, int $server): ?Plan
     {
-        if (!$product || (int) $product->server_id !== $server || $product->server?->extension !== 'Wizarr') {
+        if (!$product || (int) $product->server_id !== $server || $product->server?->extension !== 'Paywarr') {
             return null;
         }
         $settings = ExtensionHelper::settingsToArray($product->settings);

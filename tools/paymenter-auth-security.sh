@@ -6,7 +6,7 @@
 # silently isn't there is worse than a build that stops.
 set -eu
 providers="${1:?Paymenter directory required}/bootstrap/providers.php"
-line='    \Paymenter\Extensions\Servers\Wizarr\Security\SecurityServiceProvider::class,'
+line='    \Paymenter\Extensions\Servers\Paywarr\Security\SecurityServiceProvider::class,'
 
 if [ ! -f "$providers" ]; then
     echo "Paywarr: $providers not found; the sign-in fixes can't be turned on." >&2

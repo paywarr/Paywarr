@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\Product;
 use App\Models\Server;
@@ -18,7 +18,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -28,7 +28,7 @@ use Throwable;
  */
 class PaywarrMessages extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -70,14 +70,14 @@ class PaywarrMessages extends Page implements HasTable
             'status:active' => 'Paying (active, not on trial)', 'status:trial' => 'On a trial', 'status:suspended' => 'Suspended (unpaid or paused)', 'status:cancelled' => 'Cancelled, with nothing running',
         ]];
         try {
-            foreach (Server::where('extension', 'Wizarr')->get() as $server) {
+            foreach (Server::where('extension', 'Paywarr')->get() as $server) {
                 $options['By server']['server:' . $server->id] = $server->name;
             }
-            foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->orderBy('name')->get() as $product) {
+            foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->orderBy('name')->get() as $product) {
                 $options['By product']['product:' . $product->id] = $product->name;
             }
             // One customer: everyone with a Paywarr subscription (type to search).
-            foreach (\App\Models\User::whereHas('services', fn ($q) => $q->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr')))
+            foreach (\App\Models\User::whereHas('services', fn ($q) => $q->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr')))
                 ->orderBy('first_name')->limit(2000)->get(['id', 'first_name', 'last_name', 'email']) as $user) {
                 $name = trim($user->first_name . ' ' . $user->last_name);
                 $options['One customer']['user:' . $user->id] = ($name !== '' ? $name . ' · ' : '') . $user->email;
@@ -94,7 +94,7 @@ class PaywarrMessages extends Page implements HasTable
     public static function send(string $to, array $data): string
     {
         $button = trim((string) ($data['button_label'] ?? '')) !== '' && trim((string) ($data['button_url'] ?? '')) !== '' ? [trim($data['button_label']), trim($data['button_url'])] : null;
-        $result = (new Wizarr([]))->broadcast($to, trim((string) $data['subject']), trim((string) $data['text']), $button, (array) ($data['channels'] ?? []), (string) (Auth::user()?->email ?? ''));
+        $result = (new Paywarr([]))->broadcast($to, trim((string) $data['subject']), trim((string) $data['text']), $button, (array) ($data['channels'] ?? []), (string) (Auth::user()?->email ?? ''));
 
         return $result['recipients'] . ' customer(s): ' . $result['mail'] . ' mail(s)' . (($result['not_on_list'] ?? 0) ? ' (' . $result['not_on_list'] . ' not on the mail list)' : '') . ', ' . $result['discord'] . ' Discord message(s), ' . $result['app'] . ' under the bell'
             . ($result['channel'] ? ', and posted in the channel' : '') . '.';
@@ -128,7 +128,7 @@ class PaywarrMessages extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->records(fn () => array_combine(array_map(fn ($i) => 'm' . $i, array_keys($log = Wizarr::storeGet('broadcasts', []))), $log) ?: [])
+            ->records(fn () => array_combine(array_map(fn ($i) => 'm' . $i, array_keys($log = Paywarr::storeGet('broadcasts', []))), $log) ?: [])
             ->paginated(false)
             ->columns([
                 TextColumn::make('at')->label('Sent')->formatStateUsing(fn ($state) => date('M j, Y H:i', (int) $state))->description(fn (array $record) => $record['by'] ?? ''),

@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -51,7 +51,7 @@ trait Loyalty
             return $this;
         }
         try {
-            foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                 $settings = self::serverSettings($server);
                 if (trim((string) ($settings[$key] ?? '')) !== '') {
                     return new static($settings);
@@ -131,7 +131,7 @@ trait Loyalty
     public function pausePage($service)
     {
         $service = Service::with(['product.settings', 'product.server', 'properties', 'user'])->find((int) $service);
-        if (!$service || (int) $service->user_id !== (int) Auth::id() || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+        if (!$service || (int) $service->user_id !== (int) Auth::id() || ($service->product?->server?->extension ?? null) !== 'Paywarr') {
             abort(404);
         }
         $ext = $this->forServiceServer($service);
@@ -227,7 +227,7 @@ trait Loyalty
             return [];
         }
         $services ??= Service::whereIn('status', ['cancelled', 'active', 'suspended', 'pending'])
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['product.settings', 'product.server', 'user', 'cancellation'])->get();
         $byUser = [];
         foreach ($services as $service) {
@@ -402,7 +402,7 @@ trait Loyalty
         $rewarded = [];
         foreach ($invoice->items ?? [] as $item) {
             $service = ($item->reference_type ?? null) === Service::class ? Service::with(['user', 'properties', 'product.server', 'coupon'])->find($item->reference_id) : null;
-            if (!$service || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+            if (!$service || ($service->product?->server?->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             $referrer = $this->referrerOfCoupon((int) ($service->coupon_id ?? 0));
@@ -429,7 +429,7 @@ trait Loyalty
         $months = max(1, (int) ($this->config('referral_reward_months') ?: 1));
         $candidates = [];
         foreach (Service::where('user_id', $userId)->where('status', 'active')
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['product.settings', 'user'])->get() as $service) {
             $settings = ExtensionHelper::settingsToArray($service->product->settings);
             if ($service->expires_at && !$this->isTrial($settings) && !$this->isGift($settings) && !$this->isTopUp($settings)) {
@@ -464,7 +464,7 @@ trait Loyalty
         if (!$user || !$this->referralOn()) {
             return false;
         }
-        foreach (Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->with('product.settings')->get() as $service) {
+        foreach (Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->with('product.settings')->get() as $service) {
             $settings = ExtensionHelper::settingsToArray($service->product->settings);
             if (!$this->isTrial($settings) && !$this->isGift($settings) && !$this->isTopUp($settings)) {
                 return true;
@@ -547,7 +547,7 @@ trait Loyalty
     /** The page of the product the customer has, when the friend's code is on it and it is in the shop. */
     private function referrerProductUrl(int $userId, array $products): ?string
     {
-        foreach (Service::where('user_id', $userId)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        foreach (Service::where('user_id', $userId)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with('product.category')->orderBy('id')->get() as $service) {
             $product = $service->product;
             if ($product && !$product->hidden && $product->category && (!$products || in_array((int) $product->id, $products, true))) {

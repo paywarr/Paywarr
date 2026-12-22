@@ -1,8 +1,8 @@
 <?php
 
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\TracearrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 
 test('Seerr: a saved restore value does not prove suspension succeeded', function () {
     $service = seerrCustomer(true);

@@ -10,9 +10,9 @@ use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionActions;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionPayments;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats;
 
 // The HTTP fixture deliberately exercises Paymenter's default theme. The
 // Chromium fixture also verifies the Paywarr theme's private navigation.
@@ -20,7 +20,7 @@ Setting::updateOrCreate(['key' => 'theme', 'settingable_type' => null], ['value'
 // Mail on (delivery stays queued: the worker is stopped), so registration writes Paymenter's verification mail to its email log.
 Setting::updateOrCreate(['key' => 'mail_disable', 'settingable_type' => null], ['value' => '0']);
 Cache::forget('settings');
-Server::firstOrCreate(['extension' => 'Wizarr'], ['name' => 'Access preview', 'type' => 'server', 'enabled' => true]);
+Server::firstOrCreate(['extension' => 'Paywarr'], ['name' => 'Access preview', 'type' => 'server', 'enabled' => true]);
 $admin = User::where('email', 'admin@example.com')->firstOrFail();
 Auth::setUser($admin);
 $user = User::forceCreate(['first_name' => 'Shop', 'last_name' => 'Customer', 'email' => 'recipient@example.com',
@@ -60,7 +60,7 @@ AdmissionPayments::save(['mode' => 'on', 'products' => $offered, 'capacity' => '
 $hash = bcrypt('Portal-pass-12345');
 for ($i = 1; $i <= 45; $i++) {
     $member = User::forceCreate(['first_name' => 'Bulk', 'last_name' => "Member $i", 'email' => "bulk-$i@example.com", 'password' => $hash, 'email_verified_at' => now()]);
-    $identity = \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore::key($member->email);
+    $identity = \Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore::key($member->email);
     DB::table('paywarr_admission_seats')->insert(['identity' => $identity, 'live_identity' => $identity, 'user_id' => $member->id, 'pool' => 'ordinary',
         'state' => 'active', 'source' => 'retained', 'granted_at' => time() - $i * 3600, 'created_at' => now(), 'updated_at' => now()]);
 }

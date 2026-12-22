@@ -11,7 +11,7 @@ use Paymenter\Extensions\Gateways\PaywarrMoneroPay\WalletRpc;
 Auth::login($user);
 $sandboxInvoice=$makeInvoice();
 // Attach a genuine pending native service, with no external provider credentials.
-$sbServer=\App\Models\Server::create(['name'=>'Sandbox fixture (no provider)','extension'=>'Wizarr','type'=>'server','enabled'=>false]);
+$sbServer=\App\Models\Server::create(['name'=>'Sandbox fixture (no provider)','extension'=>'Paywarr','type'=>'server','enabled'=>false]);
 $sbCategory=\App\Models\Category::create(['name'=>'Sandbox fixture','slug'=>'monero-sandbox-fixture']);
 $sbProduct=\App\Models\Product::create(['name'=>'Sandbox monthly','slug'=>'monero-sandbox-monthly','category_id'=>$sbCategory->id,'server_id'=>$sbServer->id]);
 $sbPlan=$sbProduct->plans()->create(['name'=>'Monthly','type'=>'recurring','billing_period'=>1,'billing_unit'=>'month']);

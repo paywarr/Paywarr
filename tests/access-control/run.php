@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\ShopAdmission;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\ShopAdmission;
 
 require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/ShopAdmission.php';
 

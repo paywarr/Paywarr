@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\User;
 use Filament\Notifications\Notification;
@@ -11,19 +11,19 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionCopy;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\OneTimeAccess;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionActions;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionCopy;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionPayments;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\OneTimeAccess;
 use Throwable;
 
 class PaywarrShopAccess extends Page
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-lock-line';
     protected static ?string $navigationLabel = 'Shop access';
@@ -543,7 +543,7 @@ class PaywarrShopAccess extends Page
             $serviceNames = array_map(fn ($service) => $service['name'], $productOptions);
             // Per service: in use, held and free, from the same rows the checkout counts.
             $services = [];
-            foreach (\Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess::catalog($sales) as $id => $service) {
+            foreach (\Paymenter\Extensions\Servers\Paywarr\AccessControl\PremiumAccess::catalog($sales) as $id => $service) {
                 $scope = AdmissionSeats::scope($id);
                 $services[$id] = ['name' => $service['name'], 'free' => $service['free'],
                     'active' => DB::table('paywarr_admission_seats')->where('scope', $scope)->where('state', 'active')->count(),

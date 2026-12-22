@@ -1,12 +1,12 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin;
 
 use App\Admin\Resources\ServerResource;
 use App\Admin\Resources\ProductResource;
 use App\Models\Product;
 use App\Models\Server;
-use Paymenter\Extensions\Servers\Wizarr\Admin\Pages\PaywarrChecks;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrChecks;
 
 final class DashboardSetup
 {
@@ -16,9 +16,9 @@ final class DashboardSetup
             return '';
         }
 
-        if (Server::where('extension', 'Wizarr')->exists()) {
+        if (Server::where('extension', 'Paywarr')->exists()) {
             if (!ProductResource::canCreate() || !PaywarrChecks::canAccess()
-                || Product::whereHas('server', fn ($query) => $query->where('extension', 'Wizarr'))->exists()) {
+                || Product::whereHas('server', fn ($query) => $query->where('extension', 'Paywarr'))->exists()) {
                 return '';
             }
 

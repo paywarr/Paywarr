@@ -33,7 +33,7 @@ namespace Illuminate\Support\Facades {
     }
 }
 
-namespace Paymenter\Extensions\Servers\Wizarr\AccessControl {
+namespace Paymenter\Extensions\Servers\Paywarr\AccessControl {
     // Boundary double: the real mode()/forUser() run on SQLite and MariaDB (integration/enforce.php).
     final class AdmissionStore
     {
@@ -59,8 +59,8 @@ namespace Paymenter\Extensions\Servers\Wizarr\AccessControl {
 
 namespace {
     use App\Models\User;
-    use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
-    use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
+    use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
+    use Paymenter\Extensions\Servers\Paywarr\AccessControl\StorefrontAccess;
 
     require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/ShopAdmission.php';
     require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/StorefrontAccess.php';

@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Classes\FilamentInput;
 use Filament\Actions\Action;
@@ -14,13 +14,13 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /** Shop-wide settings. Media connections are managed under Servers. */
 class PaywarrSettings extends Page
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-settings-3-line';
 
@@ -95,7 +95,7 @@ class PaywarrSettings extends Page
     private static function fields(): array
     {
         $byName = [];
-        foreach ((new Wizarr([]))->allConfigFields() as $field) {
+        foreach ((new Paywarr([]))->allConfigFields() as $field) {
             $byName[$field['name']] = $field;
         }
 
@@ -104,14 +104,14 @@ class PaywarrSettings extends Page
 
     public function mount(): void
     {
-        Wizarr::migrateSettings();
-        $values = Wizarr::globalSettings() ?? [];
+        Paywarr::migrateSettings();
+        $values = Paywarr::globalSettings() ?? [];
         $fill = [];
         foreach (self::fields() as $name => $field) {
-            if (!in_array($name, Wizarr::globalKeys(), true)) {
+            if (!in_array($name, Paywarr::globalKeys(), true)) {
                 continue;
             }
-            if (in_array($name, Wizarr::secretKeys(), true)) {
+            if (in_array($name, Paywarr::secretKeys(), true)) {
                 $fill[$name] = null; // never sent to the browser; empty keeps the stored one
 
                 continue;
@@ -142,7 +142,7 @@ class PaywarrSettings extends Page
     {
         $fields = self::fields();
         $tabs = [];
-        foreach (Wizarr::SETTING_TABS as $label => $names) {
+        foreach (Paywarr::SETTING_TABS as $label => $names) {
             $components = [Text::make(self::TAB_HELP[$label])->color('gray')->columnSpanFull()];
             array_push($components, ...($label === 'Connections'
                 ? $this->connectionSections($fields, $names)
@@ -173,7 +173,7 @@ class PaywarrSettings extends Page
     {
         $sections = [];
         $connectionFields = array_intersect_key($fields, array_flip($names));
-        $secrets = Wizarr::secretKeys();
+        $secrets = Paywarr::secretKeys();
         foreach (self::INTEGRATIONS as $prefix => [$title, $help]) {
             $integration = array_values(array_filter($names, fn ($name) => str_starts_with($name, $prefix)));
             foreach (array_intersect($integration, $secrets) as $name) {
@@ -181,7 +181,7 @@ class PaywarrSettings extends Page
                 $connectionFields[$name]['description'] = trim(($field['description'] ?? '') . ' Leave blank to keep a saved credential.');
             }
             $description = function () use ($help, $integration, $prefix): string {
-                $values = Wizarr::globalSettings() ?? [];
+                $values = Paywarr::globalSettings() ?? [];
                 $saved = array_filter($integration, fn ($name) => trim((string) ($values[$name] ?? '')) !== '');
                 $status = match (true) {
                     $saved === [] => 'Not set up',
@@ -226,9 +226,9 @@ class PaywarrSettings extends Page
         return [
             Action::make('save')->label('Save')->icon('ri-save-line')->action(function () {
                 $state = $this->form->getState();
-                // Secrets are not in the form: an empty one keeps what is stored (Wizarr::updateGlobalSettings).
-                Wizarr::updateGlobalSettings(array_intersect_key($state, array_flip(Wizarr::globalKeys())));
-                foreach (Wizarr::secretKeys() as $secret) {
+                // Secrets are not in the form: an empty one keeps what is stored (Paywarr::updateGlobalSettings).
+                Paywarr::updateGlobalSettings(array_intersect_key($state, array_flip(Paywarr::globalKeys())));
+                foreach (Paywarr::secretKeys() as $secret) {
                     $this->data[$secret] = null;
                 }
                 Cache::forget('wizarr:coming-on');

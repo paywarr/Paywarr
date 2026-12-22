@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -17,7 +17,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -26,7 +26,7 @@ use Throwable;
  */
 class PaywarrCampaigns extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -63,8 +63,8 @@ class PaywarrCampaigns extends Page implements HasTable
                 ->modalSubmitActionLabel('Create')
                 ->action(function (array $data) {
                     try {
-                        $c = (new Wizarr([]))->createCampaign(self::times($data) + $data);
-                        Notification::make()->title(Wizarr::campaignStatus($c) === 'running' ? 'Running now' : 'Planned: starts ' . date('M j, H:i', $c['starts']))
+                        $c = (new Paywarr([]))->createCampaign(self::times($data) + $data);
+                        Notification::make()->title(Paywarr::campaignStatus($c) === 'running' ? 'Running now' : 'Planned: starts ' . date('M j, H:i', $c['starts']))
                             ->body($c['code'] !== '' ? 'Code: ' . $c['code'] : null)->success()->send();
                     } catch (Throwable $e) {
                         Notification::make()->title('Not created')->body($e->getMessage())->danger()->send();
@@ -87,7 +87,7 @@ class PaywarrCampaigns extends Page implements HasTable
             TextInput::make('code')->label('Code')->placeholder('Made from the title, e.g. BLACKFRIDAY25')->visible(fn ($get) => (bool) $get('new')),
             TextInput::make('periods')->label('Periods the code is off for')->numeric()->minValue(1)->helperText('1: only the first period.')->visible(fn ($get) => (bool) $get('new')),
             Toggle::make('existing')->label('Existing customers: their next renewal in the period is cheaper'),
-            Select::make('products')->label('Products')->multiple()->placeholder('Every subscription')->options(fn () => (new Wizarr([]))->campaignProducts()),
+            Select::make('products')->label('Products')->multiple()->placeholder('Every subscription')->options(fn () => (new Paywarr([]))->campaignProducts()),
             \Filament\Schemas\Components\Fieldset::make('Where it shows')->columns(1)->schema([
                 Toggle::make('show_visitors')->label('Banner for visitors (the front page, the shop and every page)'),
                 Toggle::make('show_customers')->label('Banner for customers (signed in)'),
@@ -104,7 +104,7 @@ class PaywarrCampaigns extends Page implements HasTable
 
     private static function places(array $record): string
     {
-        $c = Wizarr::campaignWith($record);
+        $c = Paywarr::campaignWith($record);
 
         return implode(', ', array_keys(array_filter(['visitors' => $c['show_visitors'], 'customers' => $c['show_customers'], 'mail + Discord' => $c['announce_mail'], 'channel' => $c['announce_channel']]))) ?: 'nowhere';
     }
@@ -119,8 +119,8 @@ class PaywarrCampaigns extends Page implements HasTable
         return $table
             ->records(function () {
                 $rows = [];
-                foreach (array_reverse(Wizarr::campaigns()) as $c) {
-                    $rows['c' . $c['id']] = $c + Wizarr::campaignResults($c) + ['status' => Wizarr::campaignStatus($c)];
+                foreach (array_reverse(Paywarr::campaigns()) as $c) {
+                    $rows['c' . $c['id']] = $c + Paywarr::campaignResults($c) + ['status' => Paywarr::campaignStatus($c)];
                 }
 
                 return $rows;
@@ -138,12 +138,12 @@ class PaywarrCampaigns extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('edit')->label('Edit')->icon('ri-pencil-line')->visible(fn (array $record) => self::canChange() && $record['status'] !== 'ended')
-                    ->fillForm(fn (array $record) => Wizarr::campaignWith($record) + ['new' => $record['code'] !== '', 'starts' => date('Y-m-d H:i', $record['starts']), 'ends' => date('Y-m-d H:i', $record['ends'])])
+                    ->fillForm(fn (array $record) => Paywarr::campaignWith($record) + ['new' => $record['code'] !== '', 'starts' => date('Y-m-d H:i', $record['starts']), 'ends' => date('Y-m-d H:i', $record['ends'])])
                     ->schema(fn () => self::fields(false))
                     ->modalSubmitActionLabel('Save')
                     ->action(function (array $record, array $data) {
                         try {
-                            (new Wizarr([]))->updateCampaign($record['id'], self::times($data) + $data);
+                            (new Paywarr([]))->updateCampaign($record['id'], self::times($data) + $data);
                             Notification::make()->title('Saved')->success()->send();
                         } catch (Throwable $e) {
                             Notification::make()->title('Not saved')->body($e->getMessage())->danger()->send();
@@ -153,21 +153,21 @@ class PaywarrCampaigns extends Page implements HasTable
                 Action::make('start')->label('Start now')->icon('ri-play-circle-line')->color('success')->requiresConfirmation()
                     ->visible(fn (array $record) => self::canChange() && $record['status'] === 'planned')
                     ->action(function (array $record) {
-                        (new Wizarr([]))->updateCampaign($record['id'], ['starts' => time(), 'ends' => $record['ends']] + Wizarr::campaignWith($record) + ['products' => $record['products']]);
-                        (new Wizarr([]))->runCampaigns();
+                        (new Paywarr([]))->updateCampaign($record['id'], ['starts' => time(), 'ends' => $record['ends']] + Paywarr::campaignWith($record) + ['products' => $record['products']]);
+                        (new Paywarr([]))->runCampaigns();
                         Notification::make()->title('Running now')->success()->send();
                         $this->resetTable();
                     }),
                 Action::make('stop')->label('End now')->icon('ri-stop-circle-line')->color('warning')->requiresConfirmation()
                     ->visible(fn (array $record) => self::canChange() && $record['status'] === 'running')
                     ->action(function (array $record) {
-                        (new Wizarr([]))->stopCampaign($record['id']);
+                        (new Paywarr([]))->stopCampaign($record['id']);
                         $this->resetTable();
                     }),
                 Action::make('delete')->label('Delete')->icon('ri-delete-bin-line')->color('danger')->requiresConfirmation()
                     ->visible(fn (array $record) => self::canChange() && $record['status'] !== 'running')
                     ->action(function (array $record) {
-                        (new Wizarr([]))->deleteCampaign($record['id']);
+                        (new Paywarr([]))->deleteCampaign($record['id']);
                         $this->resetTable();
                     }),
             ])

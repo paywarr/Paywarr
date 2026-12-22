@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -28,20 +28,20 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionRegistration;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionRegistration;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** Discord: membership, the shop gate, roles, logging in, leavers. Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait Discord
@@ -58,7 +58,7 @@ trait Discord
 
         // Only this extension's products, and only the customer's own checkout:
         // an admin creating a service by hand is never blocked.
-        if (!$server || $server->extension !== 'Wizarr' || !Auth::check() || (int) Auth::id() !== (int) $service->user_id) {
+        if (!$server || $server->extension !== 'Paywarr' || !Auth::check() || (int) Auth::id() !== (int) $service->user_id) {
             return;
         }
 
@@ -375,7 +375,7 @@ trait Discord
 
         $wanted = [];
         foreach ($user->services()->with(['product.settings', 'product.server'])->get() as $service) {
-            if ($service->product?->server?->extension !== 'Wizarr') {
+            if ($service->product?->server?->extension !== 'Paywarr') {
                 continue;
             }
             $isActive = ($changed !== null && $service->id === $changed->id) ? (bool) $active : $service->status === 'active';
@@ -436,7 +436,7 @@ trait Discord
         $known = [];
         $done = [];
         foreach ($services as $service) {
-            if (!in_array($service->status ?? '', ['active', 'suspended'], true) || $service->product?->server?->extension !== 'Wizarr') {
+            if (!in_array($service->status ?? '', ['active', 'suspended'], true) || $service->product?->server?->extension !== 'Paywarr') {
                 continue;
             }
             $serverSettings = self::serverSettings($service->product->server);

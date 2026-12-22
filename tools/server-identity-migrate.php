@@ -7,7 +7,7 @@ declare(strict_types=1);
  * transaction. The caller must stop all writers/workers and stage the
  * canonical runtime before committing on a real installation.
  *
- * Not a startup migration or a standalone command.
+ * Used by the explicit guarded canonical startup migration and isolated rehearsal.
  */
 function paywarrMigrateServerIdentity(PDO $db): int
 {

@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -97,7 +97,7 @@ class ChristmasCalendar
     public static function enabled(): bool
     {
         return self::$extension !== null && filter_var(self::$extension->config('calendar') ?? false, FILTER_VALIDATE_BOOLEAN)
-            && class_exists(Wizarr::class);
+            && class_exists(Paywarr::class);
     }
 
     public static function now(): DateTimeImmutable
@@ -539,12 +539,12 @@ class ChristmasCalendar
     /** Use the same eligibility snapshot for the door and any request gift. */
     private static function eligibleServices(User $user, array $rules, bool $lock = false): array
     {
-        if (!class_exists(Wizarr::class)) {
+        if (!class_exists(Paywarr::class)) {
             return [];
         }
-        $wizarr = new Wizarr([]);
+        $wizarr = new Paywarr([]);
         $services = Service::where('user_id', $user->id)->where('status', 'active')->where('expires_at', '>', now())
-            ->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->withCount(['invoices as paid_invoices' => fn ($q) => $q->where('status', 'paid')])
             ->with(['product.settings', 'product.server'])->orderBy('expires_at')->orderBy('id');
         if ($lock) {
@@ -686,7 +686,7 @@ class ChristmasCalendar
         $date = fn (int $time) => date(PaywarrSeasons::t('M j, Y'), $time);
         switch ($gift['type']) {
             case 'requests':
-                $wizarr = new Wizarr([]);
+                $wizarr = new Paywarr([]);
                 if (method_exists($wizarr, 'giftExtraRequests') && ($target = $wizarr->giftExtraRequests($user->id, $amount, Calendar::REQUEST_DAYS, $eligible, $now)) !== null) {
                     return ['service_id' => (int) $target->id, 'text' => PaywarrSeasons::t(':n free requests, to use within :days days.', ['n' => $amount, 'days' => Calendar::REQUEST_DAYS])];
                 }
@@ -722,7 +722,7 @@ class ChristmasCalendar
 
     private static function giveDays(Service $service, int $days): Service
     {
-        (new Wizarr([]))->forService($service)->adminGiveDays($service, $days, false);
+        (new Paywarr([]))->forService($service)->adminGiveDays($service, $days, false);
 
         return $service->fresh() ?? $service;
     }
@@ -741,10 +741,10 @@ class ChristmasCalendar
         $coupon = Coupon::create(['type' => 'percentage', 'applies_to' => 'price', 'code' => $code, 'value' => $percent,
             'recurring' => 1, 'max_uses' => 1, 'max_uses_per_user' => 1,
             'starts_at' => date('Y-m-d H:i:s'), 'expires_at' => date('Y-m-d H:i:s', $until)]);
-        $wizarr = new Wizarr([]);
+        $wizarr = new Paywarr([]);
         $products = method_exists($wizarr, 'giftableProductIds') && is_callable([$wizarr, 'giftableProductIds'])
             ? $wizarr->giftableProductIds()
-            : Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->pluck('id')->all();
+            : Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->pluck('id')->all();
         if ($products) {
             $coupon->products()->sync($products);
         }
@@ -769,7 +769,7 @@ class ChristmasCalendar
         $day = fn ($date) => $date ? date('Y-m-d', strtotime((string) $date)) : '';
         if (!Calendar::discountLine([
             'in_transaction' => $item->getConnection()->transactionLevel() > 0,
-            'paywarr' => ($service->product?->server?->extension ?? null) === 'Wizarr',
+            'paywarr' => ($service->product?->server?->extension ?? null) === 'Paywarr',
             'price' => (float) $item->price,
             'invoice_status' => (string) $invoice->status,
             'same_user' => (int) $invoice->user_id === (int) $user->id,

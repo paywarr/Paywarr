@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Paymenter\Extensions\Servers\Wizarr\AccessControl;
+namespace Paymenter\Extensions\Servers\Paywarr\AccessControl;
 
 use App\Exceptions\DisplayException;
 use App\Models\Category;
@@ -34,7 +34,7 @@ final class AdmissionGuard
 
     private static bool $registered = false;
 
-    /** Called by Wizarr::boot(); once per process. */
+    /** Called by Paywarr::boot(); once per process. */
     public static function register(): void
     {
         if (self::$registered) {

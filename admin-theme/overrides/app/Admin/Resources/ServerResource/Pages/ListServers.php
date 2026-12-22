@@ -42,7 +42,7 @@ class ListServers extends ListRecords
                     if (!$record->enabled) {
                         return $da ? 'Deaktiveret' : 'Disabled';
                     }
-                    if ($record->extension !== 'Wizarr') {
+                    if ($record->extension !== 'Paywarr') {
                         return $da ? 'Aktiveret' : 'Enabled';
                     }
 

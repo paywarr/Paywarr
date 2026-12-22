@@ -7,9 +7,9 @@ declare(strict_types=1);
 require __DIR__.'/../bootstrap.php';
 require __DIR__.'/../support.php';
 
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 $url = (string) getenv('SILO_FIXTURE_URL');
 if (!preg_match('#\Ahttp://127\.0\.0\.1:[0-9]{1,5}\z#D', $url)) {
@@ -86,9 +86,9 @@ try {
 
     $step = 'invitation and account';
     $service = service(3201, 'subscriber@example.test');
-    $service->configs = [Wizarr::REQUESTS_OPTION => '20/30'];
+    $service->configs = [Paywarr::REQUESTS_OPTION => '20/30'];
     $service->status = 'active';
-    $service->product = (object) ['server' => (object) ['id' => 32, 'extension' => 'Wizarr', 'settings' => $config], 'settings' => $settings];
+    $service->product = (object) ['server' => (object) ['id' => 32, 'extension' => 'Paywarr', 'settings' => $config], 'settings' => $settings];
     $issued = $ext->createServer($service, $settings, props($service));
     $token = parse_url($issued['invite_url'], PHP_URL_FRAGMENT);
     ok(is_string($token) && $token !== '', 'real invitation fragment present');
@@ -118,7 +118,7 @@ try {
     echo "SILO-QUOTA-AND-STREAM-POLICY-OK\n";
 
     $step = 'change quota and stream cap';
-    $service->configs = [Wizarr::REQUESTS_OPTION => 'unlimited'];
+    $service->configs = [Paywarr::REQUESTS_OPTION => 'unlimited'];
     $settings['max_streams'] = '1';
     $service->product->settings = $settings;
     $ext->syncSeerr($service, $settings, props($service), 'active');

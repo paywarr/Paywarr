@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -14,7 +14,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -25,7 +25,7 @@ use Throwable;
  */
 class PaywarrSharing extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -100,12 +100,12 @@ class PaywarrSharing extends Page implements HasTable
     public static function rows(): array
     {
         return Cache::remember('paywarr:admin:sharing', 300, function () {
-            $services = Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            $services = Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
                 ->with(['product.server', 'product.settings', 'properties', 'user'])->get();
             $rows = [];
             $name = fn ($service) => $service ? (trim(($service->user->first_name ?? '') . ' ' . ($service->user->last_name ?? '')) ?: (string) ($service->user->email ?? '?')) : '';
             foreach ($services as $service) {
-                foreach (json_decode((string) (ExtensionHelper::getServiceProperties($service)[Wizarr::PROP_STREAMS_OVER] ?? '[]'), true) ?: [] as $i => $event) {
+                foreach (json_decode((string) (ExtensionHelper::getServiceProperties($service)[Paywarr::PROP_STREAMS_OVER] ?? '[]'), true) ?: [] as $i => $event) {
                     if ((int) $event['at'] > time() - 30 * 86400) {
                         $rows['l' . $service->id . '-' . $i] = ['at' => (int) $event['at'], 'kind' => 'limit', 'user' => $service->user_id, 'customer' => $name($service),
                             'product' => (string) ($service->product->name ?? '') . ' #' . $service->id,
@@ -115,7 +115,7 @@ class PaywarrSharing extends Page implements HasTable
                 }
             }
             $first = $services->first();
-            $wizarr = $first ? (new Wizarr([]))->forService($first) : new Wizarr([]);
+            $wizarr = $first ? (new Paywarr([]))->forService($first) : new Paywarr([]);
             foreach ($wizarr->sharingRows($services) as $i => $row) {
                 $service = $row['service'];
                 $rows['r' . $i] = ['at' => (int) $row['at'], 'kind' => 'rule', 'user' => $service?->user_id, 'customer' => $service ? $name($service) : $row['username'] . ' (no subscription)',

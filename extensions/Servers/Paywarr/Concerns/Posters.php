@@ -1,14 +1,14 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Servers\Wizarr\TautulliClient;
-use Paymenter\Extensions\Servers\Wizarr\TracearrClient;
+use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Throwable;
 
 /**
@@ -189,7 +189,7 @@ trait Posters
                 return ['seed' => null, 'items' => []];
             }
             $accounts = [];
-            foreach (Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+            foreach (Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
                 ->with(['product.server', 'properties'])->get() as $service) {
                 foreach ($this->streamAccounts(ExtensionHelper::getServiceProperties($service)) as $account) {
                     $accounts[$account] = true;
@@ -264,7 +264,7 @@ trait Posters
             $accounts = [];
             $silo = [];
             $viaTracearr = $this->tracearrHasSilo();
-            foreach (Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+            foreach (Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
                 ->with(['product.server', 'properties'])->get() as $service) {
                 $properties = ExtensionHelper::getServiceProperties($service);
                 foreach ($this->streamAccounts($properties) as $account) {

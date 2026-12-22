@@ -1,7 +1,7 @@
 <?php
 
 test('release identity: show actual Docker build without confusing channels', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     same(['version' => '2.28.0', 'channel' => 'stable'], $W::releaseIdentity('2.28.0', null), 'manual install');
     same(['version' => '2.28.0', 'channel' => 'stable'], $W::releaseIdentity('2.28.0', "paywarr=v2.28.0\n"), 'legacy stable image');
     same(['version' => '3.0.0-beta.1', 'channel' => 'beta'], $W::releaseIdentity('2.28.0', "paywarr=3.0.0-beta.1\nstats=v1.28.0\n"), 'actual beta image');
@@ -15,7 +15,7 @@ test('release identity: show actual Docker build without confusing channels', fu
 
 
 test('published channel identity uses registry config and rejects wrong platform or mismatched digest', function () {
-    $W=\Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W=\Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $root='https://ghcr.io/v2/paywarr/paywarr/';
     $token='https://ghcr.io/token?service=ghcr.io&scope=repository%3Apaywarr%2Fpaywarr%3Apull';
     $revision=str_repeat('a',40);
@@ -65,7 +65,7 @@ test('published channel identity uses registry config and rejects wrong platform
 });
 
 test('historic candidate failure never becomes stable approval', function () {
-    $W=\Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W=\Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $record=['version'=>'v1.6.1','revision'=>str_repeat('a',40),'run_id'=>'123','checked_at'=>'2026-12-18T12:43:13Z','result'=>'failure'];
     same('blocked',$W::paymenterCompatibilityState('1.6.1',['tested'=>['1.5.9']],$record),'failure stays blocked');
     $record['result']='success';

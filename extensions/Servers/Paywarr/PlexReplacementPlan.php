@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 /** Read-only suggestions. Numeric Plex section IDs are not portable. */
 final class PlexReplacementPlan
@@ -115,7 +115,7 @@ final class PlexReplacementPlan
         }
         $host = self::host($host);
         $key = 'plex-logical-inventory:' . $serverId;
-        $old = Wizarr::storeGet($key, []);
+        $old = Paywarr::storeGet($key, []);
         $old = is_array($old) && !empty($old['machine']) ? $old : $previousHostSnapshot;
         $plan = self::staged($serverId);
         if (!empty($old['machine']) && $old['machine'] !== $machine) {
@@ -127,11 +127,11 @@ final class PlexReplacementPlan
             // Same physical machine on a different address: keep the original
             // replacement identity and its product reviews.
             $plan['host'] = $host;
-            Wizarr::storePut('plex-replacement:' . $serverId, $plan);
+            Paywarr::storePut('plex-replacement:' . $serverId, $plan);
         }
         $current = ['host' => $host, 'machine' => $machine, 'libraries' => $libraries];
         if ($old !== $current) {
-            Wizarr::storePut($key, $current);
+            Paywarr::storePut($key, $current);
         }
     }
 
@@ -156,7 +156,7 @@ final class PlexReplacementPlan
 
     private static function stageFromInventory(int $serverId, string $host, string $machine, array $libraries, array $old): void
     {
-        Wizarr::storePut('plex-replacement:' . $serverId, [
+        Paywarr::storePut('plex-replacement:' . $serverId, [
             'id' => bin2hex(random_bytes(16)), 'host' => $host, 'machine' => $machine,
             'old' => $old['libraries'] ?? [], 'new' => $libraries,
             'mapping' => self::libraries($old['libraries'] ?? [], $libraries),
@@ -166,7 +166,7 @@ final class PlexReplacementPlan
 
     public static function staged(int $serverId): array
     {
-        $value = Wizarr::storeGet('plex-replacement:' . $serverId, []);
+        $value = Paywarr::storeGet('plex-replacement:' . $serverId, []);
 
         return is_array($value) ? $value : [];
     }
@@ -180,14 +180,14 @@ final class PlexReplacementPlan
 
     public static function productReview(int $productId, int $serverId = 0): array
     {
-        $value = Wizarr::storeGet(self::productKey($productId, $serverId), []);
+        $value = Paywarr::storeGet(self::productKey($productId, $serverId), []);
 
         return is_array($value) ? $value : [];
     }
 
     public static function rememberProduct(int $productId, string $planId, array $before, array $after, int $serverId = 0): void
     {
-        Wizarr::storePut(self::productKey($productId, $serverId), [
+        Paywarr::storePut(self::productKey($productId, $serverId), [
             'plan' => $planId, 'before' => $before, 'after' => $after, 'at' => time(),
         ]);
     }
@@ -258,7 +258,7 @@ final class PlexReplacementPlan
 
     public static function snapshot(string $host): array
     {
-        $value = Wizarr::storeGet(self::key($host), []);
+        $value = Paywarr::storeGet(self::key($host), []);
 
         return is_array($value) ? $value : [];
     }
@@ -267,7 +267,7 @@ final class PlexReplacementPlan
     {
         $value = ['machine' => $machine, 'libraries' => $libraries];
         if (self::snapshot($host) !== $value) {
-            Wizarr::storePut(self::key($host), $value);
+            Paywarr::storePut(self::key($host), $value);
         }
     }
 }

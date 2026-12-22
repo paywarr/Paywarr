@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow as Flow;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore as Store;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow as Flow;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore as Store;
 
 require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/AdmissionWorkflow.php';
 require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/AdmissionStore.php';

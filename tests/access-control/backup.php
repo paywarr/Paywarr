@@ -22,7 +22,7 @@ namespace {
 
     final class BackupFixture
     {
-        use \Paymenter\Extensions\Servers\Wizarr\Concerns\Backup;
+        use \Paymenter\Extensions\Servers\Paywarr\Concerns\Backup;
         public static array $writes = [];
         public static function secretKeys(): array { return ['api_key']; }
         public static function storePut(string $key, mixed $value): void { self::$writes[$key] = $value; }

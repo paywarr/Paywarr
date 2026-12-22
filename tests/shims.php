@@ -466,7 +466,7 @@ namespace App\Models {
                 public function get(): array
                 {
                     return $this->paywarrOnly
-                        ? array_values(array_filter(Service::$all, fn ($service) => $service->product?->server?->extension === 'Wizarr'))
+                        ? array_values(array_filter(Service::$all, fn ($service) => $service->product?->server?->extension === 'Paywarr'))
                         : Service::$all;
                 }
             };
@@ -817,7 +817,7 @@ namespace Illuminate\Support\Facades {
 
 
 /*
- * Framework pieces used by Wizarr::boot(). Method names and behaviour copied
+ * Framework pieces used by Paywarr::boot(). Method names and behaviour copied
  * from Laravel 13.40 (the version Paymenter v1.5.9 locks), so calling a
  * method that does not exist there fails here too.
  */
@@ -885,7 +885,7 @@ namespace Illuminate\Console\Scheduling {
 }
 
 namespace Illuminate\Foundation {
-    /** Only the Container methods Wizarr::boot() is allowed to rely on. */
+    /** Only the Container methods Paywarr::boot() is allowed to rely on. */
     class FakeApplication
     {
         public static ?FakeApplication $instance = null;

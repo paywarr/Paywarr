@@ -6,9 +6,11 @@ includes:
     - phpstan-baseline.neon
 
 parameters:
+    scanFiles:
+        - /src/tools/server-identity-migrate.php
     level: 5
     paths:
-        - /app/extensions/Servers/Wizarr
+        - /app/extensions/Servers/Paywarr
         - /app/extensions/Others/PaywarrThemeStudio
     tmpDir: /tmp/phpstan
     ignoreErrors:

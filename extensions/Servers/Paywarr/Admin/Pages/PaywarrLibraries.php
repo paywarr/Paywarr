@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Product;
@@ -22,9 +22,9 @@ use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
 
 /**
  * Paywarr → Libraries per product: which media servers and libraries each
@@ -32,7 +32,7 @@ use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
  */
 class PaywarrLibraries extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -56,7 +56,7 @@ class PaywarrLibraries extends Page implements HasTable
 
     protected function getHeaderActions(): array
     {
-        return [\Paymenter\Extensions\Servers\Wizarr\Admin\PlexMigrationAction::make(), \Paymenter\Extensions\Servers\Wizarr\Admin\PlexMigrationAction::prepare()];
+        return [\Paymenter\Extensions\Servers\Paywarr\Admin\PlexMigrationAction::make(), \Paymenter\Extensions\Servers\Paywarr\Admin\PlexMigrationAction::prepare()];
     }
 
     public function content(Schema $schema): Schema
@@ -68,7 +68,7 @@ class PaywarrLibraries extends Page implements HasTable
     {
         return $table
             ->query(fn () => Product::query()
-                ->whereHas('server', fn (Builder $query) => $query->where('extension', 'Wizarr'))
+                ->whereHas('server', fn (Builder $query) => $query->where('extension', 'Paywarr'))
                 ->with(['server', 'settings', 'category']))
             ->paginated(false)
             ->columns([
@@ -111,7 +111,7 @@ class PaywarrLibraries extends Page implements HasTable
                         try {
                             DB::transaction(function () use ($record, $data) {
                                 $locked = Product::query()->with(['server.settings', 'settings'])->lockForUpdate()->findOrFail($record->id);
-                                $ext = new Wizarr(Wizarr::serverSettings($locked->server));
+                                $ext = new Paywarr(Paywarr::serverSettings($locked->server));
                                 $plan = $ext->adminPlexReplacement((int) $locked->server_id);
                                 if (!$plan || !hash_equals((string) $plan['id'], (string) ($data['plan_id'] ?? ''))) {
                                     throw new \RuntimeException('The replacement changed. Reopen this action.');
@@ -153,7 +153,7 @@ class PaywarrLibraries extends Page implements HasTable
                                 [$serverId, $planId] = explode(':', $target, 2);
                                 $serverId = (int) $serverId;
                                 $server = Server::query()->with('settings')->findOrFail($serverId);
-                                $plan = (new Wizarr(Wizarr::serverSettings($server)))->adminPlexReplacement($serverId);
+                                $plan = (new Paywarr(Paywarr::serverSettings($server)))->adminPlexReplacement($serverId);
                                 if (!$plan || !hash_equals((string) $plan['id'], $planId)) {
                                     throw new \RuntimeException('The replacement changed.');
                                 }
@@ -183,9 +183,9 @@ class PaywarrLibraries extends Page implements HasTable
     {
         $ids = $this->ids($this->settings($record)['additional_server_ids'] ?? null);
         $options = [];
-        foreach (Server::query()->whereIn('id', $ids)->where('extension', 'Wizarr')->with('settings')->get() as $server) {
+        foreach (Server::query()->whereIn('id', $ids)->where('extension', 'Paywarr')->with('settings')->get() as $server) {
             $plan = PlexReplacementPlan::staged((int) $server->id);
-            $config = Wizarr::serverSettings($server);
+            $config = Paywarr::serverSettings($server);
             if (($plan['host'] ?? null) === strtolower(rtrim(trim((string) ($config['host'] ?? '')), '/'))) {
                 $options[$server->id . ':' . $plan['id']] = (string) $server->name;
             }
@@ -205,7 +205,7 @@ class PaywarrLibraries extends Page implements HasTable
         if (!$server) {
             return [];
         }
-        $config = Wizarr::serverSettings($server);
+        $config = Paywarr::serverSettings($server);
         if (($config['connection_type'] ?? '') !== 'plex' && ($config['media_type'] ?? '') !== 'plex') {
             return [];
         }

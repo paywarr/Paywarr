@@ -60,7 +60,7 @@ trait AccountCheck
         $lists = [];
         foreach (Service::where('user_id', $user->id)->with(['properties', 'product.server'])->get() as $service) {
             $server = $service->product?->server ?? null;
-            if (($server->extension ?? null) !== 'Wizarr') {
+            if (($server->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             $properties = $this->propertiesOf($service);

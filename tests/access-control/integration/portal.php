@@ -6,10 +6,10 @@ use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionActions;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionCopy;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSettings;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionActions;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionCopy;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow;
 
 $denied = static function (callable $call, string $test): void {
     try {

@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Exceptions\DisplayException;
 use App\Models\Service;
@@ -20,8 +20,8 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -31,7 +31,7 @@ use Throwable;
  */
 class PaywarrUsers extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -65,7 +65,7 @@ class PaywarrUsers extends Page implements HasTable
                 TextColumn::make('owner')->label('Subscription')
                     ->state(fn (array $record) => $record['owner'] ? $record['owner']['customer'] . ' · ' . $record['owner']['product'] . ' #' . $record['owner']['service'] : 'No subscription')
                     ->description(fn (array $record) => $record['owner'] ? ucfirst($record['owner']['status'])
-                        : (isset(Wizarr::shopInvites()[$record['backend_key'] . '|' . $record['id']]) ? 'Invited to the shop ' . date('M j', (int) Wizarr::shopInvites()[$record['backend_key'] . '|' . $record['id']]['at']) : null))
+                        : (isset(Paywarr::shopInvites()[$record['backend_key'] . '|' . $record['id']]) ? 'Invited to the shop ' . date('M j', (int) Paywarr::shopInvites()[$record['backend_key'] . '|' . $record['id']]['at']) : null))
                     ->badge(fn (array $record) => !$record['owner'])
                     ->color(fn (array $record) => $record['owner'] ? null : 'warning'),
                 TextColumn::make('state')->label('Status')
@@ -96,13 +96,13 @@ class PaywarrUsers extends Page implements HasTable
 
                         return 'Linked: ' . PaywarrInventory::wizarrFor($backend)->forService($service)->adminLinkUser($service, (int) $record['id'], PaywarrInventory::services());
                     })),
-                Action::make('keep')->label(fn (array $record) => isset(Wizarr::cleanupKeep()[$record['backend_key'] . '|' . $record['id']]) ? 'Don\'t keep' : 'Keep')
+                Action::make('keep')->label(fn (array $record) => isset(Paywarr::cleanupKeep()[$record['backend_key'] . '|' . $record['id']]) ? 'Don\'t keep' : 'Keep')
                     ->icon('ri-shield-user-line')
                     ->visible(fn (array $record) => !$record['owner'] && self::canChange())
                     ->tooltip('Kept users are never switched off or deleted by the clean-up')
                     ->action(function (array $record) {
                         $key = $record['backend_key'] . '|' . $record['id'];
-                        Wizarr::setCleanupKeep($key, !isset(Wizarr::cleanupKeep()[$key]));
+                        Paywarr::setCleanupKeep($key, !isset(Paywarr::cleanupKeep()[$key]));
                         $this->resetTable();
                     }),
                 Action::make('disable')->label('Disable')->icon('ri-forbid-line')->requiresConfirmation()
@@ -126,7 +126,7 @@ class PaywarrUsers extends Page implements HasTable
                         . (config('settings.mail_must_verify') ? '' : ' Tip: turn on "Must verify email" under Settings → Mail, so customers confirm their address before they buy.'))
                     ->schema([Toggle::make('keep')->label('Keep them (the clean-up leaves them alone until they buy)')->default(true)])
                     ->action(function (Collection $records, array $data) {
-                        [$sent, $skipped] = (new Wizarr([]))->inviteToShop($records->all(), (bool) ($data['keep'] ?? false));
+                        [$sent, $skipped] = (new Paywarr([]))->inviteToShop($records->all(), (bool) ($data['keep'] ?? false));
                         Notification::make()->title(count($sent) . ' invited' . ($skipped ? ', ' . count($skipped) . ' skipped' : ''))
                             ->body($skipped ? implode("\n", array_slice($skipped, 0, 15)) . (count($skipped) > 15 ? "\n…" : '') : null)
                             ->status($sent ? 'success' : 'warning')->send();
@@ -136,7 +136,7 @@ class PaywarrUsers extends Page implements HasTable
                 BulkAction::make('bulkKeep')->label('Keep')->icon('ri-shield-user-line')->visible(fn () => self::canChange())
                     ->requiresConfirmation()->modalDescription(fn (Collection $records) => self::count($records) . ' are kept: the clean-up never switches them off or deletes them.')
                     ->action(fn (Collection $records) => $this->bulkRun($records, 'kept', function (array $record) {
-                        Wizarr::setCleanupKeep($record['backend_key'] . '|' . $record['id'], true);
+                        Paywarr::setCleanupKeep($record['backend_key'] . '|' . $record['id'], true);
                     }))
                     ->deselectRecordsAfterCompletion(),
                 BulkAction::make('bulkDisable')->label('Disable')->icon('ri-forbid-line')->visible(fn () => self::canChange())
@@ -150,7 +150,7 @@ class PaywarrUsers extends Page implements HasTable
                     ->modalSubmitActionLabel('Delete')
                     ->action(fn (Collection $records) => $this->bulkRun($records, 'deleted', function (array $record) {
                         PaywarrInventory::wizarrFor($this->backend($record))->adminUserAction((int) $record['id'], 'delete');
-                        Wizarr::forgetShopInvite($record['backend_key'] . '|' . $record['id']);
+                        Paywarr::forgetShopInvite($record['backend_key'] . '|' . $record['id']);
                     }))
                     ->deselectRecordsAfterCompletion(),
             ])
@@ -168,7 +168,7 @@ class PaywarrUsers extends Page implements HasTable
                 ->modalDescription('Users without a subscription are switched off after "Clean-up: switch off after (days)" and deleted after "Clean-up: delete after (days)" more, set in Paywarr Settings. Expired invitations that belong to nobody are removed a week after they expired.')
                 ->modalSubmitAction(false)->modalCancelActionLabel('Close')
                 ->schema(fn () => [\Filament\Infolists\Components\TextEntry::make('log')->hiddenLabel()
-                    ->state(array_map(fn ($e) => date('M j, Y H:i', (int) $e['at']) . ' · ' . $e['what'], array_slice(Wizarr::cleanupLog(), 0, 50)) ?: ['Nothing yet'])->listWithLineBreaks()]),
+                    ->state(array_map(fn ($e) => date('M j, Y H:i', (int) $e['at']) . ' · ' . $e['what'], array_slice(Paywarr::cleanupLog(), 0, 50)) ?: ['Nothing yet'])->listWithLineBreaks()]),
         ];
     }
 
@@ -179,10 +179,10 @@ class PaywarrUsers extends Page implements HasTable
             return '';
         }
         $key = $record['backend_key'] . '|' . $record['id'];
-        if (isset(Wizarr::cleanupKeep()[$key])) {
+        if (isset(Paywarr::cleanupKeep()[$key])) {
             return 'Kept';
         }
-        $row = Wizarr::cleanupState()[$key] ?? null;
+        $row = Paywarr::cleanupState()[$key] ?? null;
         if ($row === null) {
             return '';
         }

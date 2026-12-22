@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\User;
 use Filament\Infolists\Components\TextEntry;
@@ -14,7 +14,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -24,7 +24,7 @@ use Throwable;
  */
 class PaywarrSatisfaction extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -48,9 +48,9 @@ class PaywarrSatisfaction extends Page implements HasTable
 
     protected function getHeaderActions(): array
     {
-        return [\Paymenter\Extensions\Servers\Wizarr\Admin\Csv::action('paywarr-satisfaction', function () {
+        return [\Paymenter\Extensions\Servers\Paywarr\Admin\Csv::action('paywarr-satisfaction', function () {
             $rows = [];
-            foreach (Wizarr::storeGet('nps', []) as $a) {
+            foreach (Paywarr::storeGet('nps', []) as $a) {
                 $user = User::find((int) $a['user']);
                 $rows[] = [date('Y-m-d', (int) $a['at']), $user?->email ?? '#' . $a['user'], $a['score'], $a['comment']];
             }
@@ -61,16 +61,16 @@ class PaywarrSatisfaction extends Page implements HasTable
 
     public function content(Schema $schema): Schema
     {
-        $answers = Wizarr::storeGet('nps', []);
-        $year = Wizarr::npsScore($answers, time() - 365 * 86400);
-        $half = Wizarr::npsScore($answers, time() - 182 * 86400);
-        $why = Wizarr::storeGet('cancel_reasons', []);
+        $answers = Paywarr::storeGet('nps', []);
+        $year = Paywarr::npsScore($answers, time() - 365 * 86400);
+        $half = Paywarr::npsScore($answers, time() - 182 * 86400);
+        $why = Paywarr::storeGet('cancel_reasons', []);
         $counts = array_count_values(array_column($why, 'reason'));
         arsort($counts);
         $paymenter = [];
         try {
             foreach (\App\Models\ServiceCancellation::with('service.product.server')->where('created_at', '>=', now()->subDays(182))->latest()->limit(30)->get() as $c) {
-                if (($c->service?->product?->server?->extension ?? null) === 'Wizarr' && trim((string) $c->reason) !== '') {
+                if (($c->service?->product?->server?->extension ?? null) === 'Paywarr' && trim((string) $c->reason) !== '') {
                     $paymenter[] = date('M j', strtotime((string) $c->created_at)) . ' · ' . mb_substr((string) $c->reason, 0, 160);
                 }
             }
@@ -88,7 +88,7 @@ class PaywarrSatisfaction extends Page implements HasTable
             ]),
             Grid::make(['default' => 1, 'lg' => 2])->schema([
                 Section::make('Why they cancelled')->description('One-click answers in the mail after cancelling')->schema([
-                    TextEntry::make('why')->hiddenLabel()->state($counts ? array_map(fn ($r, $n) => Wizarr::cancelReasonLabel($r) . ': ' . $n, array_keys($counts), $counts) : ['No answers yet'])->listWithLineBreaks(),
+                    TextEntry::make('why')->hiddenLabel()->state($counts ? array_map(fn ($r, $n) => Paywarr::cancelReasonLabel($r) . ': ' . $n, array_keys($counts), $counts) : ['No answers yet'])->listWithLineBreaks(),
                 ]),
                 Section::make('In their own words')->description('The reason written when cancelling in Paymenter')->schema([
                     TextEntry::make('own')->hiddenLabel()->state($paymenter ?: ['None in the last 6 months'])->listWithLineBreaks(),
@@ -103,7 +103,7 @@ class PaywarrSatisfaction extends Page implements HasTable
         return $table
             ->heading('Answers')
             ->records(function () {
-                $rows = Wizarr::storeGet('nps', []);
+                $rows = Paywarr::storeGet('nps', []);
                 uasort($rows, fn ($a, $b) => $b['at'] <=> $a['at']);
 
                 return $rows;

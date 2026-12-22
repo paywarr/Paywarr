@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Paymenter\Extensions\Servers\Wizarr\AccessControl;
+namespace Paymenter\Extensions\Servers\Paywarr\AccessControl;
 
 /**
  * Admission decision only: does not create accounts, grant media access or

@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -53,7 +53,7 @@ trait MonthlyReport
         $from = strtotime($month . '-01 00:00:00');
         $to = min($now, strtotime(date('Y-m-01', $from) . ' +1 month'));
         $in = fn (?int $at) => $at !== null && $at >= $from && $at < $to;
-        $services ??= Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+        $services ??= Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['product.settings', 'product.server', 'properties', 'user', 'cancellation'])->get();
 
         $subs = ['new' => 0, 'trials' => 0, 'converted' => 0, 'cancelled' => 0, 'paying' => 0, 'suspended' => 0, 'gifts' => 0];

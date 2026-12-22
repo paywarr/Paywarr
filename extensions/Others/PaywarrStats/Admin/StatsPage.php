@@ -59,7 +59,7 @@ trait StatsPage
         return SubNavigationPosition::Top;
     }
 
-    private const MENU = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\PaywarrMenu';
+    private const MENU = 'Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\PaywarrMenu';
 
     private static function paywarrMenu(string $method): string|int|null
     {

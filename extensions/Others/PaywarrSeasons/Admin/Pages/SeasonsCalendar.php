@@ -253,7 +253,7 @@ class SeasonsCalendar extends Page implements HasTable
     private static function products(): array
     {
         try {
-            return Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->orderBy('name')->pluck('name', 'id')->all();
+            return Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->orderBy('name')->pluck('name', 'id')->all();
         } catch (Throwable $e) {
             return [];
         }

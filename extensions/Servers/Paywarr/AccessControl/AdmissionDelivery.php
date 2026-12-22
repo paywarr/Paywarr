@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Paymenter\Extensions\Servers\Wizarr\AccessControl;
+namespace Paymenter\Extensions\Servers\Paywarr\AccessControl;
 
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Mail\Message;

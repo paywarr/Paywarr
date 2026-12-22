@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\Property;
 use App\Models\Service;
@@ -13,7 +13,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -22,7 +22,7 @@ use Throwable;
  */
 class PaywarrReferrals extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -41,7 +41,7 @@ class PaywarrReferrals extends Page implements HasTable
 
     protected function getHeaderActions(): array
     {
-        return [\Paymenter\Extensions\Servers\Wizarr\Admin\Csv::action('paywarr-referrals', fn () => [['Name', 'Email', 'Code', 'Friends', 'Still paying', 'Paid by friends', 'Free months'],
+        return [\Paymenter\Extensions\Servers\Paywarr\Admin\Csv::action('paywarr-referrals', fn () => [['Name', 'Email', 'Code', 'Friends', 'Still paying', 'Paid by friends', 'Free months'],
             array_map(fn ($r) => [$r['name'], $r['email'], $r['code'], $r['friends'], $r['paying'], implode(' ', array_map(fn ($c, $a) => $a . ' ' . $c, array_keys($r['paid']), $r['paid'])), $r['months']], self::rows())])];
     }
 
@@ -54,13 +54,13 @@ class PaywarrReferrals extends Page implements HasTable
     public static function rows(): array
     {
         $rows = [];
-        $months = max(1, (int) ((new Wizarr([]))->anyServer('referral_reward_months')->config('referral_reward_months') ?: 1));
-        foreach (Property::where('model_type', User::class)->where('key', Wizarr::PROP_REFERRAL_CODE)->get() as $property) {
+        $months = max(1, (int) ((new Paywarr([]))->anyServer('referral_reward_months')->config('referral_reward_months') ?: 1));
+        foreach (Property::where('model_type', User::class)->where('key', Paywarr::PROP_REFERRAL_CODE)->get() as $property) {
             $user = User::find($property->model_id);
             if (!$user) {
                 continue;
             }
-            $friends = json_decode((string) ($user->properties()->where('key', Wizarr::PROP_REFERRALS)->value('value') ?? '[]'), true) ?: [];
+            $friends = json_decode((string) ($user->properties()->where('key', Paywarr::PROP_REFERRALS)->value('value') ?? '[]'), true) ?: [];
             $services = $friends ? Service::whereIn('id', $friends)->get() : collect();
             $paid = [];
             try {

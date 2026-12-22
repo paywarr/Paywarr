@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\Service;
 use Filament\Actions\Action;
@@ -15,7 +15,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → At risk: paying customers who haven't watched for a while,
@@ -23,7 +23,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrAtRisk extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -59,7 +59,7 @@ class PaywarrAtRisk extends Page implements HasTable
         return $table
             ->records(function (array $filters) {
                 $min = (int) ($filters['idle']['value'] ?? 14) ?: 14;
-                $rows = array_filter((new Wizarr([]))->atRiskNow(), fn ($r) => $r['idle'] >= $min);
+                $rows = array_filter((new Paywarr([]))->atRiskNow(), fn ($r) => $r['idle'] >= $min);
                 uasort($rows, fn ($a, $b) => [$a['renews'] ?? PHP_INT_MAX, -$a['idle']] <=> [$b['renews'] ?? PHP_INT_MAX, -$b['idle']]);
 
                 return array_map(fn ($r) => ['id' => (int) $r['service']->id, 'user' => (int) $r['service']->user_id, 'email' => (string) ($r['service']->user->email ?? ''),
@@ -87,7 +87,7 @@ class PaywarrAtRisk extends Page implements HasTable
                     ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.services.update'))
                     ->action(function (array $record) {
                         $service = Service::with(['product.server', 'user'])->find($record['id']);
-                        $used = $service ? (new Wizarr([]))->remindInactiveMail($service, $record['idle']) : [];
+                        $used = $service ? (new Paywarr([]))->remindInactiveMail($service, $record['idle']) : [];
                         if ($used) {
                             $service->user->properties()->updateOrCreate(['key' => 'paywarr_stats_reminded'], ['name' => 'Paywarr Stats: reminded (watched nothing)', 'value' => (string) time()]);
                         }

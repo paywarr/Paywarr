@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow as Flow;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow as Flow;
 
 require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/AdmissionWorkflow.php';
 

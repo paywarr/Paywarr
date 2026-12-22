@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 /** A media server's account and invitation operations used by Paywarr. */
 interface MediaAccessClient

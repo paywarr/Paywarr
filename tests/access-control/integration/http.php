@@ -19,8 +19,8 @@ use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore as Store;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow as Flow;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore as Store;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow as Flow;
 
 function served(bool $condition, string $what): void
 {
@@ -110,7 +110,7 @@ $users = [];
 $made = [];
 $before = $modeRow()->first();
 try {
-    $server = Server::where('extension', 'Wizarr')->first() ?? Server::create(['name' => "HTTP $tag", 'extension' => 'Wizarr', 'type' => 'server', 'enabled' => true]);
+    $server = Server::where('extension', 'Paywarr')->first() ?? Server::create(['name' => "HTTP $tag", 'extension' => 'Paywarr', 'type' => 'server', 'enabled' => true]);
     $made['server'] = $server->wasRecentlyCreated ? $server : null;
     $category = Category::create(['name' => "Admission Shop $tag", 'slug' => "admission-$tag"]);
     $product = Product::create(['name' => "Admission Plan $tag", 'slug' => "plan-$tag", 'category_id' => $category->id, 'server_id' => $server->id]);

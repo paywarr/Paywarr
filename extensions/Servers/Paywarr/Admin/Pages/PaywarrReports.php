@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
@@ -11,7 +11,7 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Url;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -20,7 +20,7 @@ use Throwable;
  */
 class PaywarrReports extends Page
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-file-chart-line';
 
@@ -50,15 +50,15 @@ class PaywarrReports extends Page
 
     protected function getHeaderActions(): array
     {
-        $months = array_keys(Wizarr::storeGet('monthly_reports', []));
+        $months = array_keys(Paywarr::storeGet('monthly_reports', []));
         $actions = [Action::make('now')->label('This month so far')->color($this->month === '' ? 'primary' : 'gray')->url(static::getUrl())];
         foreach (array_slice($months, 0, 6) as $month) {
             $actions[] = Action::make('m' . str_replace('-', '', $month))->label(date('M Y', strtotime($month . '-01')))
                 ->color($this->month === $month ? 'primary' : 'gray')->url(static::getUrl(['month' => $month]));
         }
-        $actions[] = \Paymenter\Extensions\Servers\Wizarr\Admin\Csv::action('paywarr-monthly-reports', function () {
+        $actions[] = \Paymenter\Extensions\Servers\Paywarr\Admin\Csv::action('paywarr-monthly-reports', function () {
             $rows = [];
-            foreach (Wizarr::storeGet('monthly_reports', []) as $r) {
+            foreach (Paywarr::storeGet('monthly_reports', []) as $r) {
                 $rows[] = [$r['month'], implode(' ', array_map(fn ($c, $a) => $a . ' ' . $c, array_keys($r['money']), $r['money'])), $r['subscriptions']['paying'], $r['subscriptions']['new'],
                     $r['subscriptions']['cancelled'], $r['subscriptions']['trials'], $r['subscriptions']['converted'], $r['subscriptions']['gifts'],
                     $r['care']['pauses'], $r['care']['winbacks'], $r['care']['referrals'], $r['care']['anniversaries'],
@@ -71,7 +71,7 @@ class PaywarrReports extends Page
             ->visible(fn () => $this->month !== '')
             ->action(function () {
                 try {
-                    $wizarr = new Wizarr([]);
+                    $wizarr = new Paywarr([]);
                     $wizarr->saveMonthlyReport($wizarr->monthlyReport($this->month));
                     Notification::make()->title('Made again')->success()->send();
                 } catch (Throwable $e) {
@@ -87,11 +87,11 @@ class PaywarrReports extends Page
         if ($this->report !== null) {
             return $this->report;
         }
-        if ($this->month !== '' && ($stored = Wizarr::storeGet('monthly_reports', [])[$this->month] ?? null)) {
+        if ($this->month !== '' && ($stored = Paywarr::storeGet('monthly_reports', [])[$this->month] ?? null)) {
             return $this->report = $stored;
         }
 
-        return $this->report = (new Wizarr([]))->monthlyReport($this->month !== '' ? $this->month : date('Y-m'));
+        return $this->report = (new Paywarr([]))->monthlyReport($this->month !== '' ? $this->month : date('Y-m'));
     }
 
     public function content(Schema $schema): Schema

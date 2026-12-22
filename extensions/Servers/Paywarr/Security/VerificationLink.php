@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Security;
+namespace Paymenter\Extensions\Servers\Paywarr\Security;
 
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\Request;
@@ -9,7 +9,7 @@ use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
@@ -75,12 +75,12 @@ class VerificationLink
             return null;
         }
         [$title, $text] = match ($reason) {
-            'expired' => [Wizarr::t('This link has expired'), Wizarr::t('Verification links work for a limited time. Send yourself a new one and use the newest mail.')],
-            'account' => [Wizarr::t('This link is for another account'), Wizarr::t('You are signed in with a different account than the one this mail was sent to. Log out, sign in with the account you registered, and open the link again.')],
-            default => [Wizarr::t('This link doesn\'t work'), Wizarr::t('It may be incomplete or changed on the way. Send yourself a new verification mail.')],
+            'expired' => [Paywarr::t('This link has expired'), Paywarr::t('Verification links work for a limited time. Send yourself a new one and use the newest mail.')],
+            'account' => [Paywarr::t('This link is for another account'), Paywarr::t('You are signed in with a different account than the one this mail was sent to. Log out, sign in with the account you registered, and open the link again.')],
+            default => [Paywarr::t('This link doesn\'t work'), Paywarr::t('It may be incomplete or changed on the way. Send yourself a new verification mail.')],
         };
-        [$href, $label] = !Auth::check() ? [route('login'), Wizarr::t('Log in')]
-            : ($reason === 'account' ? [route('dashboard'), Wizarr::t('Dashboard')] : [route('verification.notice'), Wizarr::t('Send a new link')]);
+        [$href, $label] = !Auth::check() ? [route('login'), Paywarr::t('Log in')]
+            : ($reason === 'account' ? [route('dashboard'), Paywarr::t('Dashboard')] : [route('verification.notice'), Paywarr::t('Send a new link')]);
         $html = '<div class="container mt-14" style="max-width:40rem" data-verify-link="' . e($reason) . '"><h1 style="font-size:1.6rem;font-weight:800;margin-bottom:.6rem">' . e($title) . '</h1>'
             . '<p style="opacity:.85;margin-bottom:1rem">' . e($text) . '</p>'
             . '<a href="' . e($href) . '" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . e($label) . '</a></div>';

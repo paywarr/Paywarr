@@ -45,11 +45,12 @@ create_volumes() {
 
 start() {
   local image=$1 data=$2 code=000
-  local dbargs=()
+  local dbargs=() cutover=()
+  if [[ "$image" == "$CANDIDATE" && "$data" == live ]]; then cutover=(-e PAYWARR_SERVER_IDENTITY_CUTOVER=1); fi
   if [[ "$DB" = mariadb ]]; then
     dbargs=(--network "$NET" -e DB_HOST="$NAME-db-$data" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=upgrade-db)
   fi
-  docker run -d --name "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Upgrade test' -e PAYWARR_TEST_WHOAMI=1 "${dbargs[@]}" \
+  docker run -d --name "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Upgrade test' -e PAYWARR_TEST_WHOAMI=1 "${dbargs[@]}" "${cutover[@]}" \
     -v "$NAME-$data-var:/app/var" -v "$NAME-$data-uploads:/app/storage/app/public" \
     -v "$NAME-$data-theme:/app/themes/paywarr-upgrade" -v "$NAME-$data-assets:/app/public/paywarr-upgrade" "$image" >/dev/null
   for _ in $(seq 1 60); do
@@ -100,7 +101,10 @@ $queued = \Illuminate\Support\Facades\DB::table("jobs")->where("queue", "paywarr
 $failed = \Illuminate\Support\Facades\DB::table("failed_jobs")->where("queue", "paywarr-identity-fixture")->sole();
 $payload = json_decode($queued->payload, true, flags: JSON_THROW_ON_ERROR);
 $legacy = \Paymenter\Extensions\Servers\Wizarr\Jobs\QueueHeartbeat::class;
-if (($payload["data"]["commandName"] ?? null) !== $legacy || !(unserialize($payload["data"]["command"], ["allowed_classes" => [$legacy]]) instanceof $legacy)) { throw new RuntimeException("Legacy fixture job cannot be deserialized"); }
+$canonical = \Paymenter\Extensions\Servers\Paywarr\Jobs\QueueHeartbeat::class;
+$job = unserialize($payload["data"]["command"], ["allowed_classes" => [$legacy, $canonical]]);
+$expected = $server->extension === "Paywarr" ? $canonical : $legacy;
+if (($payload["data"]["commandName"] ?? null) !== $legacy || !is_object($job) || get_class($job) !== $expected) { throw new RuntimeException("Legacy fixture job cannot be deserialized"); }
 if ($failed->payload !== $queued->payload || !str_contains($failed->exception, "Servers/Wizarr/Jobs/QueueHeartbeat.php")) { throw new RuntimeException("Historical failed job changed"); }
 echo json_encode(["server" => $server->id, "extension" => $server->extension, "class" => get_class($instance), "setting" => $settings->id, "setting_hash" => hash("sha256", $raw), "job" => $queued->id, "job_payload" => hash("sha256", $queued->payload), "failed" => $failed->id, "failed_payload" => hash("sha256", $failed->payload), "failed_exception" => hash("sha256", $failed->exception)], JSON_THROW_ON_ERROR);'
 }
@@ -123,13 +127,23 @@ verify() {
   # Users, roles, orders, services and invoices: as many as before.
   test "$(counts)" = "$(cat "$WORK/counts")"
   test "$(business_snapshot)" = "$(cat "$WORK/business.json")"
-  test "$(identity_snapshot)" = "$(cat "$WORK/identity.json")"
+  identity_snapshot > "$WORK/identity-snapshot-$phase.json"
   identity_inventory > "$WORK/identity-$phase.json"
-  python3 - "$WORK/identity-$phase.json" <<'PY'
+  python3 - "$WORK/identity-$phase.json" "$WORK/identity.json" "$WORK/identity-snapshot-$phase.json" "$phase" <<'PY'
 import json, sys
 with open(sys.argv[1]) as f:
     data = json.load(f)
-assert data["legacy_servers"] >= 1 and data["canonical_servers"] == 0
+with open(sys.argv[2]) as f:
+    expected = json.load(f)
+with open(sys.argv[3]) as f:
+    actual = json.load(f)
+if sys.argv[4] in ("Upgrade", "Restart"):
+    expected["extension"] = "Paywarr"
+    expected["class"] = r"Paymenter\Extensions\Servers\Paywarr\Paywarr"
+    assert data["legacy_servers"] == 0 and data["canonical_servers"] >= 1
+else:
+    assert data["legacy_servers"] >= 1 and data["canonical_servers"] == 0
+assert expected == actual, "Identity or preserved bytes changed"
 assert data["linked_products"] >= 1 and data["linked_services"] >= 1
 assert data["legacy_property_keys"] >= 3 and data["linked_server_settings"] >= 1
 assert data["jobs"]["legacy_class_reference"] >= 1
@@ -203,10 +217,10 @@ PY
 counts > "$WORK/counts"
 verify Baseline
 
-# Rehearse the canonical namespace/path on the exact candidate in a fresh,
+# Assert the canonical installed namespace/path on the exact candidate in a fresh,
 # networkless disposable container, with only the synthetic legacy job
 # payload mounted. No database, persistent application mounts or workers.
-# Run before the longer upgrade/restart/restore cycle so staging failures
+# Run before the longer upgrade/restart/restore cycle so native discovery failures
 # fail fast; later identity snapshots still prove the original bytes survived.
 artisan tinker --execute='echo \Illuminate\Support\Facades\DB::table("jobs")->where("queue", "paywarr-identity-fixture")->sole()->payload;' > "$WORK/identity-payload.json"
 stage="$(realpath "$(dirname "$0")/../tools/server-identity-runtime-stage.php")"
@@ -232,6 +246,21 @@ docker run --rm --entrypoint tar \
 
 start "$CANDIDATE" live
 verify Upgrade
+# Run only a copy of the real synthetic old payload on a dedicated queue.
+# The delayed original and historical failure remain unchanged.
+docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
+artisan tinker --execute='
+$row = \Illuminate\Support\Facades\DB::table("jobs")->where("queue", "paywarr-identity-fixture")->sole();
+\Illuminate\Support\Facades\DB::table("jobs")->insert(["queue" => "paywarr-identity-run", "payload" => $row->payload, "attempts" => 0, "available_at" => time(), "created_at" => time()]);
+\Illuminate\Support\Facades\Cache::forget("paywarr:queue:ran");
+echo "legacy-copy-ready";' > "$WORK/legacy-copy"
+grep -Fxq 'legacy-copy-ready' "$WORK/legacy-copy"
+artisan queue:work database --queue=paywarr-identity-run --once --tries=1 --timeout=10
+artisan tinker --execute='
+if (\Illuminate\Support\Facades\DB::table("jobs")->where("queue", "paywarr-identity-run")->exists() || \Illuminate\Support\Facades\DB::table("failed_jobs")->where("queue", "paywarr-identity-run")->exists() || !(int) \Illuminate\Support\Facades\Cache::get("paywarr:queue:ran")) { throw new RuntimeException("Old heartbeat was not executed by the real worker"); }
+echo "canonical-worker-passed";' > "$WORK/canonical-worker"
+grep -Fxq 'canonical-worker-passed' "$WORK/canonical-worker"
+docker exec "$NAME" supervisorctl -c /etc/supervisord.conf start queue-worker scheduler
 # A restart of the same container keeps everything too.
 docker restart "$NAME" >/dev/null
 for _ in $(seq 1 60); do

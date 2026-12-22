@@ -95,17 +95,17 @@
       @endforeach
     @endif
 
-    @if(auth()->user()?->hasPermission('admin.services.view') && class_exists(\Paymenter\Extensions\Servers\Wizarr\Wizarr::class))
+    @if(auth()->user()?->hasPermission('admin.services.view') && class_exists(\Paymenter\Extensions\Servers\Paywarr\Paywarr::class))
       @php
         $mediaCards = [];
         try {
-          $base = \App\Models\Service::query()->where('status','active')->whereHas('product.server', fn ($q) => $q->where('extension','Wizarr'));
+          $base = \App\Models\Service::query()->where('status','active')->whereHas('product.server', fn ($q) => $q->where('extension','Paywarr'));
           $mediaCards['Free Paywarr subscriptions'] = (clone $base)->where('price',0)->count();
           $mediaCards['Paid Paywarr subscriptions'] = (clone $base)->where('price','>',0)->count();
           $mediaCards['Paywarr renewals · 7 days'] = (clone $base)->whereBetween('expires_at',[now(),now()->addDays(7)])->count();
         } catch (\Throwable $e) {}
         $inventory = null;
-        try { $inventory = \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::cached(); } catch (\Throwable $e) {}
+        try { $inventory = \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::cached(); } catch (\Throwable $e) {}
         $complete = is_array($inventory) && count($inventory)>0 && collect($inventory)->every(fn ($b) => !empty($b['ok']));
         $invitations = $complete ? collect($inventory)->flatMap(fn ($b) => $b['invitations'] ?? []) : null;
         foreach (['pending'=>'Unused invitations','used'=>'Used invitations','expired'=>'Expired invitations'] as $status=>$label) {
@@ -115,7 +115,7 @@
         $streamRows = null; $serverRows = null;
         try {
           $snapshot = \Illuminate\Support\Facades\Cache::remember('paywarr:media:dashboard:v1',60,function () {
-            $client = (new \Paymenter\Extensions\Servers\Wizarr\Wizarr([]))->tracearrOrAny();
+            $client = (new \Paymenter\Extensions\Servers\Paywarr\Paywarr([]))->tracearrOrAny();
             $result = ['streams'=>null,'servers'=>null];
             if ($client) {
               try { $result['streams']=$client->streams(); } catch (\Throwable $e) {}

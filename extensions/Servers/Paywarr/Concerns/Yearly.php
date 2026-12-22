@@ -1,10 +1,10 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Models\Service;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionGuard;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionGuard;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
@@ -152,7 +152,7 @@ trait Yearly
     public function yearlyChoices($user): array
     {
         $rows = [];
-        foreach (Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->with(['product', 'plan', 'properties'])->get() as $service) {
+        foreach (Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->with(['product', 'plan', 'properties'])->get() as $service) {
             $pending = $this->yearlyPending($service);
             $offer = $pending ? null : $this->yearlyOffer($service);
             if ($pending || $offer) {

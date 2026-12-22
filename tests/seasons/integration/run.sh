@@ -42,9 +42,6 @@ trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "  ok    $*"; }
 
-# Paywarr as the image has it: the server extension under Wizarr, its main file as Wizarr.php.
-cp -r "$ROOT/extensions/Servers/Paywarr" "$WORK/Wizarr"
-mv "$WORK/Wizarr/Paywarr.php" "$WORK/Wizarr/Wizarr.php"
 chmod -R a+rX "$WORK" "$HERE"
 
 docker network create "$NAME" >/dev/null
@@ -60,9 +57,9 @@ if [ "$DB" = mariadb ]; then
   done
   db=(-e DB_HOST="$NAME-db" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=paymenter-pass-it)
 fi
-docker run -d --name "$NAME" --network "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Calendar test' "${db[@]}" \
-  -v "$ROOT/extensions/Others/PaywarrSeasons:/app/extensions/Others/PaywarrSeasons:ro" -v "$ROOT/themes/paywarr:/app/themes/paywarr:ro" \
-  -v "$WORK/Wizarr:/app/extensions/Servers/Wizarr:ro" -v "$HERE:/it:ro" "$IMAGE" >/dev/null
+docker run -d --entrypoint /bin/ash -e PAYWARR_IDENTITY_FIXTURE=1 -v "$ROOT:/pw-source:ro" --name "$NAME" --network "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Calendar test' "${db[@]}" \
+  -v "$ROOT/themes/paywarr:/app/themes/paywarr:ro" \
+  -v "$HERE:/it:ro" "$IMAGE" /pw-source/tests/identity-fixture-entrypoint.sh >/dev/null
 for _ in $(seq 1 90); do
   docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
   sleep 2

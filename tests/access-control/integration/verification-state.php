@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\PremiumAccess;
 
 $user = User::where('email', 'fresh-buyer@example.com')->firstOrFail();
 $choice = PremiumAccess::choice($user);
