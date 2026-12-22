@@ -158,12 +158,12 @@ class PaywarrStats extends Extension
             return self::$paywarrTracearr;
         }
         try {
-            // Paywarr 1.37+: Tracearr is under Paywarr -> Settings.
+            // Tracearr (or Tautulli) is under Paywarr -> Settings.
             $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
-            if (class_exists($paywarr) && method_exists($paywarr, 'globalSettings') && ($global = $paywarr::globalSettings()) !== null) {
+            if (class_exists($paywarr) && ($global = $paywarr::globalSettings()) !== null) {
                 $found = trim((string) ($global['tracearr_url'] ?? '')) !== '' && trim((string) ($global['tracearr_api_key'] ?? '')) !== ''
                     ? ['tracearr_url' => (string) $global['tracearr_url'], 'tracearr_api_key' => (string) $global['tracearr_api_key']] : [];
-                // Paywarr 2.19+: "Watch data from" Tautulli (Plex only).
+                // "Watch data from" Tautulli (Plex only).
                 if (($global['play_source'] ?? '') === 'tautulli') {
                     $found = ['play_source' => 'tautulli', 'tautulli_url' => (string) ($global['tautulli_url'] ?? ''), 'tautulli_api_key' => (string) ($global['tautulli_api_key'] ?? '')];
                 }
@@ -604,18 +604,12 @@ class PaywarrStats extends Extension
         $since = $now - $days * 86400;
         $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
         $notify ??= function (Service $service, string $title, string $text, array $button) use ($paywarr, $days) {
-            if (!class_exists($paywarr) || !method_exists($paywarr, 'notifyCustomer')) {
+            if (!class_exists($paywarr)) {
                 return false;
             }
-            // Paywarr 1.36+: its "Watched nothing for a while" mail, with new titles (editable under Mail).
-            if (method_exists($paywarr, 'remindInactiveMail')) {
-                return (new $paywarr([]))->forService($service)->remindInactiveMail($service, $days) !== [];
-            }
 
-            // Paywarr 1.35+: tagged, so the customer can unsubscribe from just these.
-            $kind = (new \ReflectionMethod($paywarr, 'notifyCustomer'))->getNumberOfParameters() >= 8 ? ['kind' => 'reminders'] : [];
-
-            return (new $paywarr([]))->forService($service)->notifyCustomer($service, $title, $text, $button, ...$kind) !== [];
+            // Paywarr's "Watched nothing for a while" mail (editable under Mail).
+            return (new $paywarr([]))->forService($service)->remindInactiveMail($service, $days) !== [];
         };
         $services ??= Service::with(['properties', 'product.server', 'product.settings', 'user.properties'])->whereIn('status', ['active'])->get();
 

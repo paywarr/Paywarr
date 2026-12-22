@@ -304,14 +304,12 @@ JS;
             }
         }
         $notify ??= function ($service, string $title, string $text, array $button) use ($paywarr) {
-            if (!class_exists($paywarr) || !method_exists($paywarr, 'notifyCustomer')) {
+            if (!class_exists($paywarr)) {
                 return false;
             }
 
-            // Paywarr 1.35+: tagged, so the customer can unsubscribe from just these.
-            $kind = (new \ReflectionMethod($paywarr, 'notifyCustomer'))->getNumberOfParameters() >= 8 ? ['kind' => 'stats'] : [];
-
-            return (new $paywarr([]))->forService($service)->notifyCustomer($service, $title, $text, $button, ...$kind) !== [];
+            // Tagged, so the customer can unsubscribe from just these.
+            return (new $paywarr([]))->forService($service)->notifyCustomer($service, $title, $text, $button, kind: 'stats') !== [];
         };
         $everyone = [];
         foreach ($byUser as $userId => $list) {
