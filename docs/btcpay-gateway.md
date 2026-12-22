@@ -46,6 +46,10 @@ Without a webhook secret payments are still found, up to a minute later, by Paym
 
 **Lightning** needs a synchronized Lightning node connected to the same store and sufficient incoming channel liquidity. Confirm Bitcoin Core and NBXplorer have synchronized as well. Turn on **Also offer Lightning** afterwards. The customer chooses one payment method; after a receipt the alternate Lightning instructions are withheld. For BTCPay 2.5.1, the [Lightning payment handler](https://github.com/btcpayserver/btcpayserver/blob/v2.5.1/BTCPayServer/Payments/Lightning/LightningLikePaymentHandler.cs) requests an invoice using the calculated due and expiration, adjusts its prompt for the amount returned by the Lightning backend and publishes the BOLT11 returned by that backend. Paywarr displays the exact provider Lightning amount separately from the rounded on-chain amount and hides the Lightning alternative if the provider expiry is missing/expired, no successful observation was made within 60 seconds, or Lightning is disabled. The provider expiry is an upper bound; it is **not** an independently decoded BOLT11 expiry or proof of incoming liquidity. An already received payment is reconciled using the existing settlement rules even after the alternate instructions disappear. Verify the actual BOLT11 amount, expiry and testnet receipt using a trusted wallet/node before enabling mainnet; do not broaden Greenfield API permissions.
 
+## Real Lightning sandbox evidence
+
+Use [the Core Lightning sandbox procedure](btcpay-lightning-evidence.md) to compare a fresh native checkout against a real node-decoded BOLT11, node settlement, and local accounting. The verifier rejects mainnet and never pays, credits, or calls a provider. Its deterministic tests use simulated captures only; actual Lightning settlement and readiness remain open under #191.
+
 ## Docker and Unraid
 
 The official image contains the gateway and runs its database change when it starts. No new Paywarr ports or volumes are required. Store settings are managed in admin; mainnet requires the separate deployment opt-in.

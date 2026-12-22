@@ -6,6 +6,8 @@ includes:
     - phpstan-baseline.neon
 
 parameters:
+    scanFiles:
+        - /src/tools/server-identity-migrate.php
     level: 5
     paths:
         - /app/extensions/Servers/Paywarr

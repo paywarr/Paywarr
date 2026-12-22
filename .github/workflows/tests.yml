@@ -86,6 +86,12 @@ jobs:
       - name: Single develop publication pipeline
         run: bash tests/dev-pipeline-test.sh
 
+      - name: Sandbox local accounting evidence validation
+        run: python3 tests/crypto/sandbox-evidence-test.py
+
+      - name: Lightning sandbox evidence verifier (synthetic captures)
+        run: python3 tests/crypto/lightning-evidence-test.py
+
       - name: Native invoice payment feedback patch
         run: bash tests/payment-feedback-patch.sh
       - name: Scripts parse

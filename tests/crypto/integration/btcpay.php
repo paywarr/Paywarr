@@ -351,7 +351,7 @@ checkCrypto($service->fresh()->status==='pending'&&$inv->fresh()->status==='pend
 checkCrypto($status($a)['confirmation']['progress']===['count'=>0,'required'=>1],'one-confirmation invoice does not show zero');
 $readEvidence=require '/crypto-invoice-evidence.php';
 $pendingEvidence=$readEvidence((int)$inv->id);
-checkCrypto($pendingEvidence['invoice_status']==='pending'&&$pendingEvidence['native_transactions']===0&&$pendingEvidence['attempts']['BTC'][0]['recorded_confirmations']===0,'local pending BTC evidence incorrect');
+checkCrypto($pendingEvidence['invoice_status']==='pending'&&$pendingEvidence['native_transactions']===0&&$pendingEvidence['attempts']['BTC'][0]['sandbox_credit_claims']===0&&$pendingEvidence['attempts']['BTC'][0]['live_credit_claims']===0&&$pendingEvidence['attempts']['BTC'][0]['recorded_confirmations']===0,'local pending BTC evidence incorrect');
 $wallet[$sandboxHash]['confirmations']='1'; $wallet[$sandboxHash]['status']='Confirmed';
 $pays($a['provider_id'],['sand'=>0.001]); $activated=0;
 \Illuminate\Support\Facades\Event::listen(\App\Events\Invoice\Paid::class,static function($e) use(&$activated,$inv) { if ($e->invoice->id===$inv->id) { $activated++; } });
@@ -366,7 +366,7 @@ $completedPage=$pages->index($a['order_id'])->getContent();
 checkCrypto(str_contains($completedPage,'data-paid')&&str_contains($completedPage,'pw-crypto__signal-check')&&str_contains($completedPage,'data-block-count>1</span>')&&$walletCalls===$beforeWallet,'completed counter absent after reload or provider polled');
 checkCrypto(DB::table('paywarr_crypto_credit_claims')->where('order_id',$a['order_id'])->value('provider')==='btcpay_sandbox','sandbox not marked in the claims');
 $paidEvidence=$readEvidence((int)$inv->id);
-checkCrypto($paidEvidence['invoice_status']==='paid'&&$paidEvidence['native_transactions']===1&&($paidEvidence['service_status_counts']['active']??0)===1&&$paidEvidence['attempts']['BTC'][0]['matching_native_transactions']===1&&$paidEvidence['attempts']['BTC'][0]['credit_claims']===1&&$paidEvidence['attempts']['BTC'][0]['recorded_confirmations']===1,'local paid BTC evidence incorrect');
+checkCrypto($paidEvidence['invoice_status']==='paid'&&$paidEvidence['native_transactions']===1&&($paidEvidence['service_status_counts']['active']??0)===1&&$paidEvidence['attempts']['BTC'][0]['matching_native_transactions']===1&&$paidEvidence['attempts']['BTC'][0]['credit_claims']===1&&$paidEvidence['attempts']['BTC'][0]['sandbox_credit_claims']===1&&$paidEvidence['attempts']['BTC'][0]['live_credit_claims']===0&&$paidEvidence['attempts']['BTC'][0]['local_attempt_id']===$pendingEvidence['attempts']['BTC'][0]['local_attempt_id']&&$paidEvidence['attempts']['BTC'][0]['recorded_confirmations']===1,'local paid BTC evidence incorrect');
 checkCrypto(!str_contains(json_encode($paidEvidence),$a['order_id'])&&!str_contains(json_encode($paidEvidence),$sandboxHash),'evidence leaked provider identifiers');
 require __DIR__.'/reservation-race.php';
 // A plain test payment made before can never be recorded afterwards.
