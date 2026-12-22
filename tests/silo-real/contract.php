@@ -9,6 +9,7 @@ require __DIR__.'/../support.php';
 
 use Paymenter\Extensions\Servers\Wizarr\Wizarr;
 use Paymenter\Extensions\Servers\Wizarr\SiloClient;
+use Paymenter\Extensions\Servers\Wizarr\WizarrException;
 
 $url = (string) getenv('SILO_FIXTURE_URL');
 if (!preg_match('#\Ahttp://127\.0\.0\.1:[0-9]{1,5}\z#D', $url)) {
@@ -108,19 +109,31 @@ try {
     $settings['max_streams'] = '1';
     $service->product->settings = $settings;
     $ext->syncSeerr($service, $settings, props($service), 'active');
+    $step = 'read back unlimited quota';
     same('unlimited', $limit()['limit_mode'], 'native unlimited quota');
+    echo "SILO-QUOTA-CHANGE-OK\n";
+    $step = 'read back changed stream cap';
     same(1, $account()['effective_policy']['max_streams'], 'downgraded effective cap');
 
     $step = 'remove cap';
     unset($settings['max_streams']);
     $service->product->settings = $settings;
     $ext->syncSeerr($service, $settings, props($service), 'active');
+    $step = 'read back restored stream cap';
     $row = $account();
     same(null, $row['max_streams'], 'restore original inherited account policy');
     same(5, $row['effective_policy']['max_streams'], 'restore group effective cap');
     echo "SILO-REAL-ACCOUNT-CONTRACT-OK\n";
 } catch (Throwable $e) {
     // All values are synthetic, but avoid echoing exception bodies, tokens or passwords.
-    fwrite(STDERR, "Real Silo fixture failed at: $step (".get_class($e).")\n");
+    // Report only a bounded status/method/path and never the provider body or exception text.
+    $context = '';
+    if ($e instanceof WizarrException) {
+        $context = ' status='.$e->status;
+        if (preg_match('#\\b(GET|PUT) (/api/v2/admin/(?:users/[0-9]+|request-users/[0-9]+/limit))\\b#', $e->getMessage(), $match)) {
+            $context .= ' '.$match[1].' '.$match[2];
+        }
+    }
+    fwrite(STDERR, "Real Silo fixture failed at: $step (".get_class($e).")$context\n");
     exit(1);
 }

@@ -174,16 +174,17 @@ final class InvoicePolicy
         $required=self::msat($pin['amount'])-999;
         // Only offer the alternative before any receipt. The on-chain quote may round up by <1 satoshi.
         // Never invite a second Lightning payment or a mismatched provider quote after a partial payment.
-        $lightning=null;
+        $lightning=null; $lightningAmount=null;
         if ($ids===[]&&isset($found['BTC-LN'])) {
             $lnDue=self::msat($found['BTC-LN']['due']??null);
             $chainDue=self::msat($chain['due']);
             if ($lnDue>0&&$lnDue===self::msat($found['BTC-LN']['amount'])&&
-                $chainDue>=$lnDue&&$chainDue-$lnDue<=999) { $lightning=$found['BTC-LN']['destination']; }
+                $chainDue>=$lnDue&&$chainDue-$lnDue<=999) { $lightning=$found['BTC-LN']['destination']; $lightningAmount=self::btc($lnDue); }
         }
         return ['address'=>$chain['destination'],'lightning'=>$lightning,
             'due'=>self::btc(max(0,self::msat($chain['due']))),'paid'=>self::btc($sum),'excess'=>self::btc(max(0,-$due)),
-            'payments'=>$ids,'chain_transactions'=>array_values(array_unique($chainTransactions)),'chain_only'=>$onChain&&$chainOnly,'settled'=>$settled&&$ids!==[],'full'=>$ids!==[]&&$due<=0&&$sum>=$required];
+            'payments'=>$ids,'chain_transactions'=>array_values(array_unique($chainTransactions)),'chain_only'=>$onChain&&$chainOnly,'settled'=>$settled&&$ids!==[],'full'=>$ids!==[]&&$due<=0&&$sum>=$required]
+            +($lightningAmount===null?[]:['lightning_amount'=>$lightningAmount]);
     }
 
     public static function assess(array $attempt,array $remote,array $methods): array
@@ -198,6 +199,17 @@ final class InvoicePolicy
         if ($open&&$methods===[]) { return $is('pending','awaiting_payment'); }
         try { $seen=self::observe($attempt,$methods); } catch (\Throwable) { return $is('review','method_mismatch'); }
         if ($open) {
+            // Provider envelope only: BTCPay requests the Lightning node to use this expiry.
+            // No BOLT11 decoding, no new authority over settlement.
+            if (($seen['lightning']??null)!==null) {
+                $expiry=$remote['expirationTime']??null;
+                if ($status==='New'&&is_int($expiry)&&$expiry>0) {
+                    $seen['lightning_expires_at']=$expiry;
+                } else {
+                    $seen['lightning']=null;
+                    unset($seen['lightning_amount']);
+                }
+            }
             return $is('pending',$seen['payments']===[]&&$status==='New'?'awaiting_payment':
                 ($status==='New'&&!$seen['full']?'partial':'confirming'));
         }

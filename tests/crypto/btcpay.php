@@ -80,11 +80,15 @@ $yesLightning=json_encode(['address'=>$method['destination'],'amount'=>'0.001','
 cryptoCheck(InvoicePolicy::automatic(InvoicePolicy::assess(array_replace($attempt,['pin_json'=>$yesLightning]),$remote,[array_replace($method,['due'=>'0.00000001','payments'=>[]]),$ln])),'explicit Lightning checkout still accepted');
 
 // A Lightning alternative is only displayed for an unpaid, matching provider quote.
-$unpaidRemote=array_replace($remote,['status'=>'New','paidAmount'=>'0']);
+$unpaidRemote=array_replace($remote,['status'=>'New','paidAmount'=>'0','expirationTime'=>1800000000]);
 $unpaidChain=array_replace($method,['due'=>'0.001','payments'=>[]]);
 $unpaidLn=array_replace($ln,['due'=>$ln['amount'],'payments'=>[]]);
 $shown=InvoicePolicy::assess($attempt,$unpaidRemote,[$unpaidChain,$unpaidLn]);
-cryptoCheck($shown['lightning']===$unpaidLn['destination'],'matching unpaid Lightning quote hidden');
+cryptoCheck($shown['lightning']===$unpaidLn['destination']&&$shown['lightning_amount']===$unpaidLn['amount']&&$shown['lightning_expires_at']===1800000000,'matching unpaid Lightning quote missing amount or provider expiry');
+foreach ([null,0,'1800000000'] as $badExpiry) {
+    $missing=InvoicePolicy::assess($attempt,array_replace($unpaidRemote,['expirationTime'=>$badExpiry]),[$unpaidChain,$unpaidLn]);
+    cryptoCheck($missing['lightning']===null&&$missing['due']==='0.001'&&$missing['state']==='pending','invalid Lightning envelope did not preserve on-chain quote');
+}
 $mismatch=InvoicePolicy::assess($attempt,$unpaidRemote,[$unpaidChain,array_replace($unpaidLn,['due'=>'0.0005'])]);
 cryptoCheck(($mismatch['lightning']??null)===null,'mismatched Lightning quote displayed');
 $partLn=InvoicePolicy::assess($attempt,array_replace($unpaidRemote,['additionalStatus'=>'PaidPartial']),

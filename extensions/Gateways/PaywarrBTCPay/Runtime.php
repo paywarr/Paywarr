@@ -147,6 +147,7 @@ final class Runtime
             $pin=InvoicePolicy::pin($methods,$environment,$lightning);
             $row=['provider_id'=>$remote['id'],'pin_json'=>json_encode($pin,JSON_THROW_ON_ERROR)]+$snapshot+['order_id'=>$order];
             $seen=InvoicePolicy::assess($row,$remote,$methods);
+            if (!empty($seen['lightning'])) { $seen['lightning_observed_at']=now()->timestamp; }
             if ($seen['state']!=='pending'||$seen['payments']!==[]) { throw new RuntimeException('Unexpected new invoice'); }
             if ($mine->update(['provider_id'=>$remote['id'],'checkout_url'=>$remote['checkoutLink'],'pin_json'=>$row['pin_json'],
                 'address_hash'=>hash('sha256',$pin['address']),'observation_json'=>json_encode($seen,JSON_THROW_ON_ERROR),
@@ -214,6 +215,8 @@ final class Runtime
             } else {
                 $remote=$client->fetch($row['provider_id']);
                 $result=InvoicePolicy::assess($row,$remote,$client->methods($row['provider_id']));
+                // Timestamp the successful provider observation, not an attempted or failed poll.
+                if (!empty($result['lightning'])) { $result['lightning_observed_at']=now()->timestamp; }
                 if ($row['state']==='review_ready'&&$result['state']==='pending') {
                     $result=['state'=>'review','reason'=>'settlement_regressed'];
                 }

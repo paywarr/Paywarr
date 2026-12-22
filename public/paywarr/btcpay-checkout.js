@@ -22,7 +22,8 @@
         pollStatus('waiting');
         root.dataset.providerUnavailable = one('[data-check-unavailable]').hidden ? '0' : '1';
         let payable = !one('[data-payment]').hidden;
-        let lightning = root.dataset.lightningAvailable === '1';
+        let lightningEnds = Date.now() + Number(root.dataset.lightningRemaining || 0) * 1000;
+        let lightning = root.dataset.lightningAvailable === '1' && Date.now() < lightningEnds;
         const selectMethod = () => {
             const selected = one('input[name="btc-method"]:checked');
             if (!lightning && selected?.value === 'lightning') one('input[value="chain"]').checked = true;
@@ -110,7 +111,8 @@
             if (final) root.dataset.final = '';
             const pay = now.payment;
             payable = Boolean(pay) && now.remaining > 0;
-            lightning = Boolean(pay?.lightning);
+            lightningEnds = Date.now() + Number(pay?.lightning_remaining || 0) * 1000;
+            lightning = Boolean(pay?.lightning) && Date.now() < lightningEnds;
             one('[data-deadline]').hidden = !payable;
             selectMethod();
             for (const el of root.querySelectorAll('[data-value]')) {
@@ -146,6 +148,10 @@
             }
             const left = Math.max(0, Math.round((ends - Date.now()) / 1000));
             one('[data-countdown]').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+            if (lightning && Date.now() >= lightningEnds) {
+                lightning = false;
+                selectMethod();
+            }
             if (left === 0) {
                 payable = false;
                 selectMethod();

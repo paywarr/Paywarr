@@ -209,7 +209,22 @@ DB::table('paywarr_monero_live_attempts')->where('id',$monero['id'])->update(['i
 
 // Lightning only when it is turned on.
 $set('lightning',true); $inv=$makeInvoice(); $a=$start($inv);
-checkCrypto(str_starts_with((string)$status($a)['payment']['lightning'],'lnbc'),'Lightning missing'); $set('lightning',false);
+$lnQuote=$status($a)['payment'];
+checkCrypto(str_starts_with((string)$lnQuote['lightning'],'lnbc')&&$lnQuote['lightning_amount']==='0.001'&&$lnQuote['lightning_remaining']>0&&$lnQuote['lightning_remaining']<=60,'Lightning quote missing or unsafe');
+$lnId=$a['provider_id'];
+$server[$lnId]['invoice']['expirationTime']=now()->timestamp-1;
+$hook($lnId);
+checkCrypto($status($a)['payment']['lightning']===null&&$status($a)['payment']['address']!==null,'expired Lightning envelope exposed or on-chain removed');
+$server[$lnId]['invoice']['expirationTime']=now()->addMinutes(15)->timestamp;
+$hook($lnId);
+$lnSeen=json_decode(Runtime::find($a['order_id'])['observation_json'],true);
+$lnSeen['lightning_observed_at']=now()->timestamp-61;
+DB::table('paywarr_btcpay_attempts')->where('order_id',$a['order_id'])->update(['observation_json'=>json_encode($lnSeen)]);
+checkCrypto($status($a)['payment']['lightning']===null,'stale Lightning quote exposed');
+$hook($lnId);
+checkCrypto($status($a)['payment']['lightning']!==null,'fresh Lightning quote did not recover');
+$set('lightning',false);
+checkCrypto($status($a)['payment']['lightning']===null&&$status($a)['payment']['address']!==null,'disabled Lightning remained visible');
 checkCrypto(InvoicePolicy::address(json_decode($a['pin_json'],true)['address'],'live'),'fixture address');
 checkCrypto(json_decode($a['pin_json'],true)['lightning_allowed']===true,'Lightning choice was not pinned');
 $lnId=$a['provider_id'];

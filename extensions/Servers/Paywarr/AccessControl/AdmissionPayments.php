@@ -16,6 +16,7 @@ use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Schema;
 use Throwable;
 
 /**
@@ -426,6 +427,35 @@ final class AdmissionPayments
         }, 3);
     }
 
+    /**
+     * Provider attempts can record incoming money before Paymenter has a
+     * native transaction. This is a hold/review signal only, never proof
+     * of settlement or authority to grant access.
+     */
+    private static function cryptoReceiptObserved(Invoice $invoice): bool
+    {
+        if (Schema::hasTable('paywarr_btcpay_attempts')) {
+            $attempts = DB::table('paywarr_btcpay_attempts')->where('invoice_id', $invoice->id)
+                ->whereNotNull('provider_id')->get(['state', 'observation_json']);
+            foreach ($attempts as $attempt) {
+                $observation = json_decode((string) $attempt->observation_json, true);
+                if (!empty($observation['first_received_at']) || !empty($observation['payments'])
+                    || in_array($attempt->state, ['review_ready', 'crediting', 'credited'], true)) {
+                    return true;
+                }
+            }
+        }
+        if (Schema::hasTable('paywarr_monero_live_attempts')
+            && DB::table('paywarr_monero_live_attempts')->where('invoice_id', $invoice->id)
+                ->whereNotNull('first_seen_at')->whereNotNull('observed_tx_hash')->exists()) {
+            return true;
+        }
+
+        return Schema::hasTable('paywarr_crypto_attempts')
+            && DB::table('paywarr_crypto_attempts')->where('invoice_id', $invoice->id)
+                ->whereNotNull('provider_id')->whereIn('state', ['evidence_ready', 'crediting', 'credited'])->exists();
+    }
+
     private function transition(int $invoiceId, int $now, AdmissionSeats $seats): string
     {
         $seat = DB::table('paywarr_admission_seats')->where('invoice_id', $invoiceId)->lockForUpdate()->first();
@@ -481,12 +511,16 @@ final class AdmissionPayments
             if ($invoice->status === 'cancelled') {
                 // An externally payable invoice can still receive money after cancellation.
                 // Release capacity now but keep never-granted attempts eligible for late-payment review.
-                return $paid === 'none' ? $close('cancelled', false) : $review('cancelled');
+                return $paid === 'none' && !self::cryptoReceiptObserved($invoice) ? $close('cancelled', false) : $review('cancelled');
+            }
+            $cryptoObserved = self::cryptoReceiptObserved($invoice);
+            if ($cryptoObserved && $now >= $deadline) {
+                return $review('crypto-unsettled');
             }
             if ((int) $seat->reserved_until > $now) {
                 return 'reserved';
             }
-            if ($invoice->transactions()->where('status', InvoiceTransactionStatus::Processing)->exists() && $now < $deadline) {
+            if (($cryptoObserved || $invoice->transactions()->where('status', InvoiceTransactionStatus::Processing)->exists()) && $now < $deadline) {
                 // A pending crypto or bank payment keeps the place, never beyond the declared settlement window.
                 $update(['reserved_until' => min($deadline, $now + 3600)]);
 
@@ -502,7 +536,7 @@ final class AdmissionPayments
 
             return 'released';
         }
-        if ($seat->state === 'released' && $paid !== 'none') {
+        if ($seat->state === 'released' && ($paid !== 'none' || self::cryptoReceiptObserved($invoice))) {
             // Paid after the attempt lapsed, was cancelled or sales stopped, never granted: review, once.
             return $review('late');
         }
@@ -552,7 +586,7 @@ final class AdmissionPayments
             ->whereNotNull('invoice_id')->where('reserved_until', '<=', $now)->limit(50)->get();
         foreach ($overdue as $seat) {
             $invoice = Invoice::query()->lockForUpdate()->find($seat->invoice_id);
-            if ($invoice !== null && ($invoice->status === 'paid' || $invoice->transactions()->exists())) {
+            if ($invoice !== null && ($invoice->status === 'paid' || $invoice->transactions()->exists() || self::cryptoReceiptObserved($invoice))) {
                 continue;
             }
             if ($invoice !== null) {
