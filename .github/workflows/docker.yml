@@ -22,7 +22,7 @@ jobs:
       IMAGE: ghcr.io/paywarr/paywarr
       VERSION: ${{ inputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -33,7 +33,7 @@ jobs:
           source_version="$(grep -oP "version: '\\K[^']+" extensions/Servers/Paywarr/Paywarr.php)"
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(bash tools/public-stable-policy.sh tag "$GITHUB_EVENT_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REF" "$GITHUB_SHA" "$tip" "$source_version")" = "$VERSION"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
       - name: Build and verify exact candidate
@@ -71,7 +71,7 @@ jobs:
           test "$(docker image inspect paywarr:stable-candidate --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
           test "$(docker image inspect paywarr:stable-candidate --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
       - name: Registry login
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

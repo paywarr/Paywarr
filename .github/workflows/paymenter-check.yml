@@ -34,7 +34,7 @@ jobs:
       pinned: ${{ steps.which.outputs.pinned }}
       digest: ${{ steps.base.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'develop' || github.sha }}
           persist-credentials: false
@@ -96,7 +96,7 @@ jobs:
             --build-arg "PAYMENTER_VERSION=$PAYMENTER_VERSION" --build-arg "PAYMENTER_BASE=$PAYMENTER_BASE" .
           docker run --rm --entrypoint cat paywarr:check /app/paywarr-versions.txt | grep -Fx "paymenter=$PAYMENTER_VERSION"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.which.outputs.skip == 'false'
         with:
           node-version: '22'
@@ -111,7 +111,7 @@ jobs:
           bash docker/auth-test.sh paywarr:check sqlite
           bash docker/auth-test.sh paywarr:check mariadb
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
         with:
           php-version: '8.3'

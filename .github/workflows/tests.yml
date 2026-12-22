@@ -14,9 +14,9 @@ jobs:
   tests:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.3'
           coverage: none
@@ -47,7 +47,7 @@ jobs:
       - name: Paywarr Stats (against the Tracearr, Tautulli and Silo stub)
         run: bash tests/stats/run.sh
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
 
@@ -129,7 +129,7 @@ jobs:
   phpstan:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: PHPStan
         run: |
@@ -150,9 +150,9 @@ jobs:
       matrix:
         db: [mariadb, sqlite]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
 
@@ -170,7 +170,7 @@ jobs:
 
       - name: Screenshots (${{ matrix.db }})
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: seasons-screenshots-${{ matrix.db }}
           path: ${{ runner.temp }}/shots
@@ -182,7 +182,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Playwright
         run: |
@@ -206,7 +206,7 @@ jobs:
       matrix:
         db: [sqlite, mariadb]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Browser for the access portal
         if: matrix.db == 'sqlite'
         run: |
@@ -219,7 +219,7 @@ jobs:
           NODE_PATH: ${{ runner.temp }}/pw/node_modules
           SHOTS: ${{ runner.temp }}/shop-access
         run: bash tests/access-control/integration/run.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && matrix.db == 'sqlite'
         with:
           name: shop-access-preview
@@ -234,7 +234,7 @@ jobs:
       matrix:
         db: [sqlite, mariadb]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Native invoice checkout and reviewed credit
         env:
           DB: ${{ matrix.db }}

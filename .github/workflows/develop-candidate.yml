@@ -67,7 +67,7 @@ jobs:
     env:
       PAYWARR_THEME_SHOTS: ${{ github.workspace }}/theme-previews
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -78,9 +78,9 @@ jobs:
           paymenter="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
           base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json paymenter-candidate.json dev)"
           printf 'base=%s\nsecurity_refresh=%s\n' "$base" "$(date -u +%F)" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build local AMD64 candidate with reusable layers
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           file: docker/Dockerfile
@@ -101,7 +101,7 @@ jobs:
             type=gha,scope=paywarr-develop-candidate
           cache-to: type=gha,scope=paywarr-develop-candidate,mode=max,ignore-error=true,timeout=2m
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
       - name: Exercise the publication verifier without registry writes
@@ -128,7 +128,7 @@ jobs:
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Customer theme screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: native-theme-previews
           path: ${{ github.workspace }}/theme-previews
