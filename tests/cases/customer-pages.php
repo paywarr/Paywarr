@@ -842,6 +842,10 @@ test('queue watch: a job sent and not run for 15 minutes means Paymenter\'s queu
     same(null, $w::queueStuckSince(), 'it ran');
     \Illuminate\Support\Facades\Cache::put('paywarr:queue:sent', time() - 300, 3600);
     same(null, $w::queueStuckSince(), 'sent 5 minutes ago: give it time');
+    same(null, $w::addressMismatch('https://WaffleHub.net', 'wafflehub.net'), 'same host, any case: no warning');
+    same(null, $w::addressMismatch('http://localhost', 'localhost'), 'local install: no warning');
+    same(true, str_contains((string) $w::addressMismatch('http://localhost', 'wafflehub.net'), 'opened on wafflehub.net'), 'localhost address on a real host: warning');
+    same(true, str_contains((string) $w::addressMismatch('', 'shop.example.com'), 'is empty'), 'no address: warning');
     \Illuminate\Support\Facades\Cache::put('paywarr:queue:sent', time() - 1200, 3600);
     \Illuminate\Support\Facades\Cache::put('paywarr:queue:ran', 0, 3600);
     ok(str_contains(implode(' ', array_column(ext()->adminHealth([], [], [], []), 'what')), 'queue stands still'), 'Checks says so');
