@@ -22,6 +22,15 @@ final class StagePages
             ->with('monero_stage_message',__($message));
     }
 
+    public static function historyStates(): array
+    {
+        return [
+            'creating'=>__('In progress'),'pending'=>__('Awaiting test payment'),
+            'confirming'=>__('Confirming'),'test_paid'=>__('Test payment detected and unlocked'),
+            'expired'=>__('Expired'),'review'=>__('Requires review'),
+        ];
+    }
+
     public function index(Request $request)
     {
         $actor=$this->actor();
@@ -29,6 +38,14 @@ final class StagePages
         abort_if($order!==null && (!is_string($order)||!preg_match('/\Apw-xmr-stage-[a-f0-9]{32}\z/',$order)),404);
         $selected=$order===null?null:StageRuntime::find($actor,$order);
         abort_if($order!==null && $selected===null,404);
+        $filters=$request->validate([
+            'state'=>'nullable|in:'.implode(',',array_keys(self::historyStates())),
+            'reference'=>['nullable','string','regex:/\Apw-xmr-stage-[a-f0-9]{32}\z/'],
+            'page'=>'nullable|integer|min:1|max:1000000',
+        ]);
+        $page=(int)($filters['page']??1);
+        unset($filters['page']);
+        $history=StageRuntime::historyPage($actor,$filters,$page)->appends($filters+($order===null?[]:['order'=>$order]));
         $configured=false; $paymentAvailable=false; $qr=null;
         try {
             $client=MoneroPayClient::configured(); $wallet=WalletRpc::configured(); $configured=true;
@@ -40,7 +57,7 @@ final class StagePages
         } catch (\Throwable) {}
         return response()->view('layouts.app',[
             'slot'=>new HtmlString(view('paywarr-moneropay::stage',[
-                'rows'=>StageRuntime::history($actor),'selected'=>$selected,'configured'=>$configured,
+                'history'=>$history,'filters'=>$filters,'states'=>self::historyStates(),'selected'=>$selected,'configured'=>$configured,
                 'paymentAvailable'=>$paymentAvailable,'qr'=>$qr,'ratesConfigured'=>MarketRates::configured(),
             ])->render()),'title'=>__('MoneroPay Stagenet'),'sidebar'=>true,
         ])->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
