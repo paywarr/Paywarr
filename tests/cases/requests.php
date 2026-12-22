@@ -338,6 +338,43 @@ test('more Seerr: Test Connection checks every Seerr, and half-filled ones', fun
 });
 
 /* ---------- Silo's own requests, sold with the "seerr" option ---------- */
+test('Silo throttling: retry short reads and guarded writes, never invitation creation or long waits', function () {
+    $client = new \Paymenter\Extensions\Servers\Wizarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
+    $caps = '/api/v2/admin/invitations/capabilities';
+    $throttle = fn ($method, $path, $after = 0) => stub('/_test/silo-rate-limit', [
+        'method' => $method, 'path' => $path, 'after' => $after,
+    ]);
+    $count = fn ($method, $path) => count(array_filter(siloState()['requests'], fn ($r) => $r['method'] === $method && $r['path'] === $path));
+
+    $before = $count('GET', $caps);
+    $throttle('GET', $caps);
+    same('available', $client->status()['state'], 'read resumes after provider Retry-After');
+    same($before + 2, $count('GET', $caps), 'one bounded retry');
+    $before = $count('GET', $caps);
+    $throttle('GET', $caps, 60);
+    $error = tryHook(fn () => $client->status());
+    ok($error instanceof \Paymenter\Extensions\Servers\Wizarr\WizarrException && $error->status === 429, 'long throttle deferred');
+    same($before + 1, $count('GET', $caps), 'no early retry');
+
+    $invite = '/api/v2/admin/invitations';
+    $before = $count('POST', $invite);
+    $throttle('POST', $invite);
+    $error = tryHook(fn () => $client->createInvitation([]));
+    ok($error instanceof \Paymenter\Extensions\Servers\Wizarr\WizarrException && $error->status === 429, 'non-idempotent invite not retried');
+    same($before + 1, $count('POST', $invite), 'exactly one invite request');
+
+    [$service, $account] = siloWithRequests('5');
+    $path = '/api/v2/admin/request-users/' . $account . '/limit';
+    $before = $count('PUT', $path);
+    $service->configs = [Wizarr::REQUESTS_OPTION => '20/30'];
+    $throttle('PUT', $path);
+    silo()->syncSeerr($service, siloSettings(), props($service), 'active');
+    same([true, 'custom', 20, 30], siloLimit($account), 'guarded quota update resumes after rejection');
+    same($before + 2, $count('PUT', $path), 'single guarded retry');
+    $writes = array_values(array_filter(siloState()['requests'], fn ($r) => $r['method'] === 'PUT' && $r['path'] === $path));
+    $last = array_slice($writes, -2);
+    ok($last[0]['if_match'] && $last[0]['if_match'] === $last[1]['if_match'], 'retry preserves exact guard');
+});
 test('Silo requests: a package sets Silo\'s own requests and limit on the account, and the client area says so', function () {
     [$service, $account] = siloWithRequests('10/30');
     same([true, 'custom', 10, 30], siloLimit($account), 'allowed, 10 per 30 days');

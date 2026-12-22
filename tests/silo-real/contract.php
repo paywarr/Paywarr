@@ -16,7 +16,7 @@ if (!preg_match('#\Ahttp://127\.0\.0\.1:[0-9]{1,5}\z#D', $url)) {
     throw new RuntimeException('An isolated loopback fixture URL is required.');
 }
 
-function siloFixtureApi(string $method, string $path, ?array $body = null, ?string $key = null): array
+function siloFixtureApi(string $method, string $path, ?array $body = null, ?string $key = null, int $attempt = 1): array
 {
     global $url;
     $curl = curl_init($url.'/api/v2'.$path);
@@ -33,9 +33,22 @@ function siloFixtureApi(string $method, string $path, ?array $body = null, ?stri
         CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 30, CURLOPT_PROXY => '',
     ]);
+    $retryAfter = '';
+    curl_setopt($curl, CURLOPT_HEADERFUNCTION, static function ($curl, string $line) use (&$retryAfter): int {
+        if (stripos($line, 'Retry-After:') === 0) {
+            $retryAfter = trim(substr($line, strlen('Retry-After:')));
+        }
+        return strlen($line);
+    });
     $raw = curl_exec($curl);
     $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
     curl_close($curl);
+    // Independent readback must also respect the real provider's burst budget.
+    // Preserve all assertions and never replay setup, claim or creation.
+    if ($method === 'GET' && $status === 429 && $attempt < 3 && ctype_digit($retryAfter) && (int) $retryAfter <= 5) {
+        sleep(max(1, (int) $retryAfter));
+        return siloFixtureApi($method, $path, $body, $key, $attempt + 1);
+    }
     if (!is_string($raw) || $status < 200 || $status >= 300) {
         // Do not dump provider bodies, credentials or one-time invitation tokens.
         throw new RuntimeException("Silo fixture $method $path failed ($status)");

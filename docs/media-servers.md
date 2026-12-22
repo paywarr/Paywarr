@@ -127,6 +127,7 @@ Good to know:
 - Paywarr changes an account with Silo's edit guard (`If-Match`), so a change
   made at the same moment in Silo's admin is not overwritten; Paywarr reads the
   account again and retries once.
+- Short Silo HTTP 429 responses (a numeric Retry-After of at most five seconds) are honored for reads and ETag-guarded account/quota edits, with at most three total attempts. Longer or invalid delays fail closed for later reconciliation; invitation creation and other actions are never retried on rate limits.
 
 ### Silo acceptance testing
 
