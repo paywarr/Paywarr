@@ -30,6 +30,7 @@ def verify(coin, reports):
     names = ("before", "detected", "settled", "restart")
     invoice_id = None
     attempt_id = None
+    service_id = None
     for name, report in zip(names, reports):
         require(isinstance(report, dict), f"{name}: malformed report.")
         require(report.get("evidence_scope") == "local accounting only; not independent provider evidence",
@@ -62,6 +63,12 @@ def verify(coin, reports):
         require(isinstance(services, dict) and set(services) == {expected_service}
                 and integer(services[expected_service]) and services[expected_service] == 1,
                 f"{name}: expected exactly one test service in the correct state.")
+        ids = report.get("local_service_ids")
+        require(isinstance(ids, list) and len(ids) == 1 and integer(ids[0]) and ids[0] > 0,
+                f"{name}: expected exactly one local service ID.")
+        if service_id is None:
+            service_id = ids[0]
+        require(ids[0] == service_id, f"{name}: service changed.")
         for field in ("native_transactions",):
             require(integer(report.get(field)) and report[field] == count,
                     f"{name}: unexpected native transaction count.")
