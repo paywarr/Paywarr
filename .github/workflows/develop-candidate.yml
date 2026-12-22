@@ -2,6 +2,8 @@ name: Develop candidate
 
 # Explicit diagnostics and targeted PR validation only. The channel workflow
 # performs the complete candidate gate on each develop push before publishing.
+# Tests.yml owns all nine general PR jobs; the image gate runs independently.
+# A manual dispatch still runs the entire suite before its candidate build.
 on:
   pull_request:
     branches: [develop]
@@ -31,7 +33,8 @@ permissions:
 
 concurrency:
   group: develop-candidate-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer PR revision supersedes diagnostics, never a publisher.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   guard:
@@ -46,11 +49,19 @@ jobs:
           fi
 
   tests:
+    if: github.event_name == 'workflow_dispatch'
     needs: guard
     uses: ./.github/workflows/tests.yml
 
   candidate:
-    needs: tests
+    needs: [guard, tests]
+    # The PR's standalone Tests workflow is mandatory for merge, not a
+    # prerequisite for starting this independent, read-only image build.
+    # Manual diagnostics must still pass their own full suite.
+    if: >-
+      ${{ !cancelled() && needs.guard.result == 'success' &&
+      ((github.event_name == 'pull_request' && needs.tests.result == 'skipped') ||
+      (github.event_name == 'workflow_dispatch' && needs.tests.result == 'success')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -60,15 +71,35 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Build local AMD64 candidate
+      - name: Resolve approved base and daily security refresh
+        id: build-inputs
         run: |
           set -euo pipefail
           paymenter="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
           base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json paymenter-candidate.json dev)"
-          docker buildx build --builder default --load --platform linux/amd64 \
-            --file docker/Dockerfile --tag paywarr:develop-candidate \
-            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --build-arg "PAYWARR_VERSION=dev.$GITHUB_SHA" --build-arg "PAYMENTER_BASE=$base" .
+          printf 'base=%s\nsecurity_refresh=%s\n' "$base" "$(date -u +%F)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+      - name: Build local AMD64 candidate with reusable layers
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          pull: true
+          push: false
+          tags: paywarr:develop-candidate
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          build-args: |
+            PAYWARR_VERSION=dev.${{ github.sha }}
+            PAYMENTER_BASE=${{ steps.build-inputs.outputs.base }}
+            SECURITY_REFRESH=${{ steps.build-inputs.outputs.security_refresh }}
+          # Read base-branch layers when available; candidate runs write
+          # only their separate scope, never the publication cache.
+          cache-from: |
+            type=gha,scope=paywarr-channel
+            type=gha,scope=paywarr-develop-candidate
+          cache-to: type=gha,scope=paywarr-develop-candidate,mode=max,ignore-error=true,timeout=2m
 
       - uses: actions/setup-node@v4
         with:
@@ -91,6 +122,9 @@ jobs:
             docker image inspect "$image" --format 'Image ID: {{.Id}}'
             echo "Fresh install, auth (SQLite/MariaDB), SQLite/MariaDB upgrade/rollback and critical vulnerability gate passed."
             echo "Not published. Registry evidence still required for public beta."
+            if [[ "$GITHUB_EVENT_NAME" = pull_request ]]; then
+              echo "Merge additionally requires the standalone Tests workflow and all applicable checks for this PR revision."
+            fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Customer theme screenshots
         if: always()
