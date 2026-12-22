@@ -124,7 +124,10 @@ jobs:
           [[ "$IMAGE_TAG" = "$VERSION" && "$IMAGE_TAG" != stable && "$IMAGE_TAG" != latest ]]
           # Do not publish a stale candidate after a newer merge during testing.
           tip="$(git ls-remote --exit-code origin refs/heads/develop | cut -f1)"
-          test "$tip" = "$GITHUB_SHA"
+          if [[ "$tip" != "$GITHUB_SHA" ]]; then
+            echo "Develop advanced to $tip; nothing published, the newer commit's run publishes." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           ref="$IMAGE:$IMAGE_TAG"
           # Never treat a generic network/auth failure as proof that a tag is absent.
           if output="$(docker manifest inspect "$ref" 2>&1)"; then
