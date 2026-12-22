@@ -51,17 +51,24 @@ return static function (int $invoiceId): array {
                     if (($row->reason ?? null) === 'verification_unavailable') { $count = null; }
                 }
 
+                $sandboxProvider = $coin === 'BTC' ? 'btcpay_sandbox' : 'monero_sandbox';
+                $liveProvider = $coin === 'BTC' ? 'btcpay' : 'moneropay';
+                $claims = $claimsAvailable ? DB::table('paywarr_crypto_credit_claims')
+                    ->where('order_id', $row->order_id)->whereIn('provider', [$sandboxProvider, $liveProvider])
+                    ->selectRaw('provider, COUNT(*) AS total')->groupBy('provider')
+                    ->pluck('total', 'provider')->map(static fn ($n) => (int) $n)->all() : null;
+
                 return [
+                    'local_attempt_id' => (int) $row->id,
                     'network' => $row->$networkField,
                     'state' => $row->state,
                     'recorded_confirmations' => $count,
                     'required_confirmations' => $required,
                     'matching_native_transactions' => $invoice->transactions()
                         ->where('gateway_id', $row->gateway_id)->where('transaction_id', $prefix.$row->order_id)->count(),
-                    'credit_claims' => $claimsAvailable ? DB::table('paywarr_crypto_credit_claims')
-                        ->where('order_id', $row->order_id)
-                        ->whereIn('provider', $coin === 'BTC' ? ['btcpay', 'btcpay_sandbox'] : ['moneropay', 'monero_sandbox'])
-                        ->count() : null,
+                    'credit_claims' => $claims === null ? null : array_sum($claims),
+                    'sandbox_credit_claims' => $claims === null ? null : ($claims[$sandboxProvider] ?? 0),
+                    'live_credit_claims' => $claims === null ? null : ($claims[$liveProvider] ?? 0),
                 ];
             })->all();
         }
