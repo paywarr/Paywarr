@@ -22,6 +22,7 @@ Maximize useful implementation progress while minimizing token consumption.
 - Reuse existing architecture, services, components and tests. Do not reinvent Paymenter or Paywarr functionality.
 - Batch related changes and fix root causes rather than symptoms.
 - Use targeted tests during development and run the full relevant test suite before completion.
+- Follow [CI/CD verification and performance](docs/ci-cd.md): require standalone Tests and all applicable exact-revision PR checks to pass; a green Develop candidate alone is not merge approval. Avoid redundant suite runs, but never weaken an exact-image publication gate.
 - Make routine technical decisions independently; ask when decisions materially affect security, compatibility or functionality.
 - Avoid lengthy explanations, progress reports and repeated summaries.
 - Never sacrifice payment security, correctness or required verification to save tokens.
