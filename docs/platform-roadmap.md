@@ -73,7 +73,7 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 | Public XMR Stagenet full native checkout | Pending independent full-flow evidence on the exact candidate (existing fixtures and owner sandbox setup are not equivalent) | Real checkout, restart/reconciliation on Stagenet |
 | Mainnet smoke by the owner | **Not done; not authorized** | |
 
-Next: real Lightning node and BOLT11 evidence (#191), real XMR Stagenet full native checkout, and remaining exact-candidate checks (#193). The owner-observed BTC on-chain sandbox is recorded above, not evidence for every provider case. Re-run the regression matrix on the exact candidate before any separate mainnet approval. Refund quote foundation is not a payout integration; see [refund design](btcpay-refunds.md).
+Next: execute the [read-only Lightning sandbox procedure](btcpay-lightning-evidence.md) on the real node and record BOLT11/settlement evidence (#191; synthetic verifier coverage is not a real node result), real XMR Stagenet full native checkout, and remaining exact-candidate checks (#193). The owner-observed BTC on-chain sandbox is recorded above, not evidence for every provider case. Re-run the regression matrix on the exact candidate before any separate mainnet approval. Refund quote foundation is not a payout integration; see [refund design](btcpay-refunds.md).
 
 ### Refund design boundaries
 
