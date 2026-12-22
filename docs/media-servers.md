@@ -114,7 +114,9 @@ Good to know:
 
 - Set invitation expiry in Silo. The product's invitation expiry applies to
   Plex, Jellyfin and Emby links.
+- Choose an optional **Silo access group** in the product's Server tab. No selection uses Silo's default; a removed selection prevents the invitation instead of silently assigning a different group. Group IDs are specific to their server.
 - Set download and live TV permissions on the Silo access group or account.
+- In **stop** mode, a positive product stream limit becomes a native per-account Silo override, even without Tracearr or Tautulli. Removing the managed cap restores the prior account override (including inherited policy). Warn mode does not silently block playback; aggregate limits across multiple accounts/servers still need monitoring.
 - **Requests on Silo** are Silo's own, not Seerr: the same `requests` option and
   request packages (see *Request packages*) switch them on per account with
   the package's limit (`5` = 5 requests a week, `10/30`, `unlimited`, `yes` =
@@ -125,6 +127,13 @@ Good to know:
 - Paywarr changes an account with Silo's edit guard (`If-Match`), so a change
   made at the same moment in Silo's admin is not overwritten; Paywarr reads the
   account again and retries once.
+- Short Silo HTTP 429 responses (a numeric Retry-After of at most five seconds) are honored for reads and ETag-guarded account/quota edits, with at most three total attempts. Longer or invalid delays fail closed for later reconciliation; invitation creation and other actions are never retried on rate limits.
+
+### Silo acceptance testing
+
+`bash tests/silo-real/run.sh` starts a fresh, isolated upstream Silo pinned to commit `117e792bf8784d50f7813f7403e4c92d9a92a422`. The test uses an ephemeral admin key and synthetic account, drives Paywarr's scenario harness through product selection, invitation claim and reconciliation, and reads back the account's native and effective stream policies plus request quota. It never uses existing data or credentials. The separate **Real Silo contract** CI run must pass; this is not a two-client playback test or full Paymenter deployment acceptance.
+
+For final acceptance on a disposable Paywarr/Silo deployment, claim a product invitation with two test clients, check the selected group and 20/30 quota, start a valid local test video with a one-stream cap and confirm a second simultaneous stream is refused; then change/remove the cap and verify the restored group policy. Do not use real subscribers or change production credentials. Record the exact Silo build and Paywarr Dev digest.
 
 ## Silo through Tracearr
 

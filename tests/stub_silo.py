@@ -124,6 +124,11 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
         state["fail_next"] -= 1
         return (*problem(503, "unavailable"), {})
 
+    throttle = silo.get("rate_limit_next")
+    if throttle and throttle["method"] == method and throttle["path"] == path and throttle["times"] > 0:
+        throttle["times"] -= 1
+        return (*problem(429, "rate_limited"), {"Retry-After": throttle["after"]})
+
     parts = path.strip("/").split("/")  # api v2 ...
 
     if method == "GET" and path.startswith("/img/"):
@@ -189,7 +194,7 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
         return 200, {"items": silo["libraries"]}, {}
 
     if method == "GET" and path == "/api/v2/admin/access-groups":
-        return 200, {"items": silo["access_groups"]}, {}
+        return 200, page(silo["access_groups"], {**query, "limit": 1}), {}
 
     if method == "GET" and path == "/api/v2/admin/invitations":
         rows = [public_invitation(i) for i in sorted(silo["invitations"], key=lambda i: int(i["id"]), reverse=True)]
@@ -378,6 +383,10 @@ def handle_test(state: dict, path: str, body: dict) -> object:
         for inv in silo["invitations"]:
             if inv["id"] == str(body["id"]):
                 inv["status"] = "expired"
+        return {"ok": True}
+    if path == "/_test/silo-rate-limit":
+        silo["rate_limit_next"] = {"method": body["method"], "path": body["path"],
+                                   "times": int(body.get("times", 1)), "after": str(body.get("after", 0))}
         return {"ok": True}
     if path == "/_test/silo-stale":  # the next N account reads are outdated by the time Paywarr writes
         silo["stale_next"] = int(body.get("times", 1))

@@ -1,0 +1,26 @@
+name: Real Silo contract
+
+on:
+  pull_request:
+    paths:
+      - 'extensions/Servers/Paywarr/**'
+      - 'tests/silo-real/**'
+      - '.github/workflows/silo-real.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  silo-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: curl
+          coverage: none
+      - name: Real isolated Silo account contract
+        run: bash tests/silo-real/run.sh

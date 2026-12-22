@@ -72,10 +72,7 @@ class SiloClient implements MediaAccessClient
     /** @return array<int, array{value: string, label: string}> */
     public function accessGroups(): array
     {
-        $items = $this->request('get', '/api/v2/admin/access-groups')['items'] ?? null;
-        if (!is_array($items)) {
-            throw new WizarrException('Invalid Silo access group list.');
-        }
+        $items = $this->pages('/api/v2/admin/access-groups');
 
         $groups = [];
         foreach ($items as $item) {
@@ -615,7 +612,12 @@ class SiloClient implements MediaAccessClient
     private function request(string $method, string $path, array $data = [], bool $retry = true, array $headers = [], ?callable $onResponse = null): array
     {
         $url = rtrim($this->baseUrl, '/') . $path;
-        $attempts = $retry ? self::ATTEMPTS : 1;
+        // Silo's rate-limit middleware rejects before the handler and supplies
+        // Retry-After in seconds. Only reads and an explicitly guarded PUT may
+        // honor a short throttle; never replay an invitation or another action.
+        $rateRetry = ($method === 'get' && $retry)
+            || ($method === 'put' && !empty($headers['If-Match']) && $headers['If-Match'] !== '*');
+        $attempts = $retry || $rateRetry ? self::ATTEMPTS : 1;
         $response = null;
         $lastError = null;
 
@@ -641,7 +643,16 @@ class SiloClient implements MediaAccessClient
                 $lastError = $e->getMessage();
             }
 
-            if ($response !== null && $response->status() < 500) {
+            if ($response !== null && $response->status() === 429) {
+                $after = trim((string) $response->header('Retry-After'));
+                // Do not guess, wait indefinitely, or retry before the provider's window.
+                if (!$rateRetry || $attempt >= $attempts || !ctype_digit($after) || (int) $after > 5) {
+                    break;
+                }
+                sleep(max(1, (int) $after));
+                continue;
+            }
+            if (!$retry || ($response !== null && $response->status() < 500)) {
                 break;
             }
             if ($attempt < $attempts) {
