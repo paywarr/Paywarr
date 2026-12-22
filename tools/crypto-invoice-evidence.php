@@ -79,6 +79,8 @@ return static function (int $invoiceId): array {
             'invoice_status' => $invoice->status,
             'native_transactions' => $invoice->transactions()->count(),
             'service_status_counts' => $services,
+            'local_service_ids' => DB::table('services')->whereIn('id', $serviceIds)
+                ->orderBy('id')->pluck('id')->map(static fn ($id) => (int) $id)->all(),
             'attempts' => $attempts,
         ];
     });
