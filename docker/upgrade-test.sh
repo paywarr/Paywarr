@@ -253,4 +253,15 @@ artisan tinker --execute='require "/tmp/server-identity-migrate.php"; require "/
 grep -Fxq 'identity-discriminator-rehearsal-passed' "$WORK/identity-rehearsal"
 test "$(identity_snapshot)" = "$(cat "$WORK/identity.json")"
 test "$(business_snapshot)" = "$(cat "$WORK/business.json")"
-echo "$DB upgrade, isolated rollback and discriminator rehearsal passed."
+# Rehearse the canonical namespace/path on the exact candidate in a fresh,
+# networkless disposable container, with only the synthetic legacy job
+# payload mounted. No database, persistent application mounts or workers.
+artisan tinker --execute='echo \Illuminate\Support\Facades\DB::table("jobs")->where("queue", "paywarr-identity-fixture")->sole()->payload;' > "$WORK/identity-payload.json"
+stage="$(realpath "$(dirname "$0")/../tools/server-identity-runtime-stage.php")"
+docker run --rm --network none --user 0:0 --entrypoint php \
+  -e PAYWARR_IDENTITY_STAGE_FIXTURE=1 \
+  -v "$stage:/tmp/server-identity-runtime-stage.php:ro" \
+  -v "$WORK/identity-payload.json:/tmp/identity-payload.json:ro" \
+  "$CANDIDATE" /tmp/server-identity-runtime-stage.php /tmp/identity-payload.json | tee "$WORK/identity-stage"
+grep -Fxq 'canonical-runtime-stage-passed' "$WORK/identity-stage"
+echo "$DB upgrade, isolated rollback, discriminator and canonical runtime rehearsal passed."

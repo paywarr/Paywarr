@@ -68,10 +68,34 @@ then verifies the original snapshots after rollback. It is not a production
 entrypoint or an activated upgrade; the canonical runtime and end-to-end
 cutover still require verification.
 
+### Phase 2B — isolated canonical runtime and old-job rehearsal
+
+The upgrade gate exports only its synthetic delayed heartbeat payload and
+starts a fresh networkless container from the exact candidate, without a
+database or persistent application volumes. The test-only
+`tools/server-identity-runtime-stage.php` stages the actual server source
+under `extensions/Servers/Paywarr/Paywarr.php`, rewrites only the namespace
+and root class references, and installs two explicit class aliases (old
+root and old heartbeat) in that test process. Native Paymenter discovery
+must expose one canonical server; native lookup by either name must resolve
+to the same canonical root. The fixture's original serialized heartbeat must
+rehydrate to the canonical class and execute against an in-memory cache.
+New heartbeat serialization must name the canonical class. The preserved
+legacy jobs and failed-job history on the restored installation remain
+untouched.
+
+This deliberately does not boot DB-dependent providers or change the
+installed extension, entrypoint, persistent discriminator, live queue,
+legacy grant keys or signed routes. It is an isolated source rehearsal, not
+a production source rewrite tool or a substitute for the final committed
+cutover and real worker/boot verification.
+
 ### Next phases (not implemented)
 
-1. Stage a canonical runtime class/path with explicit non-discoverable legacy
-   class compatibility, and verify discovery and boot exactly once.
+1. Convert the actual repository runtime, Docker/installer/PHPStan paths and
+   dependent extensions to the rehearsed canonical identity; wire explicit
+   legacy compatibility outside discovery, and verify real application boot
+   exactly once. Preserve internal grant keys and route contracts.
 2. Wire the rehearsed discriminator operation into the actual maintenance-mode
    cutover after runtime staging; verify committed migration and rollback.
    Retain internal legacy property/route compatibility until separately tested.
