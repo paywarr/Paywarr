@@ -8,6 +8,7 @@
 @endphp
 <section class="pw-monero pw-crypto-checkout" data-btcpay data-phase="{{ $now['phase'] }}" data-status-url="{{ route('extensions.paywarr-btcpay.status',['order'=>$row['order_id']]) }}"
     data-lightning-available="{{ empty($payment['lightning']) ? '0' : '1' }}"
+    data-lightning-remaining="{{ $payment['lightning_remaining']??0 }}"
     data-remaining="{{ $now['remaining'] }}" @if($now['final']) data-final @endif
     data-copied="{{ __('Copied') }}" data-copy-failed="{{ __('Could not copy. The text is selected, so you can copy it yourself.') }}"
     data-offline="{{ __('No connection. Do not send a payment until this page is updating again.') }}">
@@ -112,6 +113,7 @@
                     <a class="pw-monero__button" data-href="lightning_uri" href="{{ $payment['lightning_uri']??'#' }}">{{ __('Open in Lightning wallet') }}</a>
                 </div>
                 <div class="pw-monero__fields">
+                    <div><label for="btc-lightning-amount">{{ __('Amount in BTC') }}</label><div class="pw-monero__input-row"><input id="btc-lightning-amount" data-value="lightning_amount" readonly value="{{ $payment['lightning_amount']??'' }}">{!! $copy('btc-lightning-amount',__('Copy amount')) !!}</div></div>
                     <div><label for="btc-lightning">{{ __('Lightning invoice') }}</label><textarea id="btc-lightning" data-value="lightning" readonly rows="4" spellcheck="false">{{ $payment['lightning']??'' }}</textarea>{!! $copy('btc-lightning',__('Copy Lightning invoice')) !!}</div>
                     <p class="pw-monero__hint">{{ __('Lightning can be faster. Your wallet determines routing fees. Pay only once.') }}</p>
                 </div>
@@ -124,4 +126,4 @@
         </footer>
     </article>
 </section>
-<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.8' }}" defer></script>
+<script src="{{ asset('paywarr/btcpay-checkout.js') . '?v=1.0.9' }}" defer></script>

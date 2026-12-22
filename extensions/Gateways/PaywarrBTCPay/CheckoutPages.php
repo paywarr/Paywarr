@@ -52,8 +52,9 @@ final class CheckoutPages
             try {
                 $gateway=Runtime::record((int)$row['gateway_id']);
                 $client=Runtime::client($gateway,$row['environment']);
-                $payable=empty($seen['unavailable'])&&$gateway->enabled&&Runtime::mode(Runtime::settings($gateway))===$row['environment']&&
-                    Runtime::settles(Runtime::settings($gateway),$row['environment'])===Runtime::bound($row)&&
+                $settings=Runtime::settings($gateway);
+                $payable=empty($seen['unavailable'])&&$gateway->enabled&&Runtime::mode($settings)===$row['environment']&&
+                    Runtime::settles($settings,$row['environment'])===Runtime::bound($row)&&
                     $client->url===$row['server_url']&&$client->storeId===$row['store_id']&&
                     InvoicePolicy::address((string)($seen['address']??''),$row['environment'])&&($seen['due']??'0')!=='0'&&
                     ($invoice===null||($invoice->status===Invoice::STATUS_PENDING&&
@@ -65,8 +66,22 @@ final class CheckoutPages
         if ($payable) {
             $uri='bitcoin:'.$seen['address'].'?amount='.$seen['due'];
             $bolt=$seen['lightning']??null;
+            $lnAmount=InvoicePolicy::decimal($seen['lightning_amount']??null);
+            $lnObserved=$seen['lightning_observed_at']??null;
+            $lnExpiry=$seen['lightning_expires_at']??null;
+            $now=now()->timestamp;
+            // Hide only the alternative if its provider evidence is absent/stale.
+            // Keep the on-chain quote and existing settlement authority unchanged.
+            $lnLeft=0;
+            if (is_int($lnObserved)&&$lnObserved>0&&$lnObserved<=$now&&is_int($lnExpiry)&&
+                $lnAmount!==null&&$lnAmount!=='0'&&InvoicePolicy::bolt11($bolt,$row['environment'])&&
+                (bool)($settings['lightning']??false)) {
+                $lnLeft=max(0,min($lnObserved+60,$lnExpiry,(int)$row['expires_at'])-$now);
+            }
+            if ($lnLeft===0) { $bolt=null; }
             $payment=['amount'=>$seen['due'],'address'=>$seen['address'],'uri'=>$uri,'qr'=>self::qr($uri),
-                'lightning'=>$bolt,'lightning_uri'=>$bolt?'lightning:'.$bolt:null,'lightning_qr'=>$bolt?self::qr('LIGHTNING:'.strtoupper($bolt)):null];
+                'lightning'=>$bolt,'lightning_amount'=>$bolt?$lnAmount:null,'lightning_remaining'=>$lnLeft,
+                'lightning_uri'=>$bolt?'lightning:'.$bolt:null,'lightning_qr'=>$bolt?self::qr('LIGHTNING:'.strtoupper($bolt)):null];
         }
         $test=!Runtime::bound($row);
         [$label,$notice]=match ($phase) {

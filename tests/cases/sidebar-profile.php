@@ -32,7 +32,8 @@ test('Monero Stagenet diagnostics shares theme-aware wallet surfaces without los
         'data-stage-label', 'data-stage-countdown', 'data-stage-payment', 'data-stage-copy', 'data-stage-checked',
         'extensions.paywarr-moneropay.connection', 'extensions.paywarr-moneropay.create',
         'extensions.paywarr-moneropay.create-fiat', 'extensions.paywarr-moneropay.refresh',
-        '$paymentAvailable', '$ratesConfigured', '$selected', '$rows'] as $required) {
+        '$paymentAvailable', '$ratesConfigured', '$selected', '@forelse($history as $row)',
+        '$history->links()', 'name="state"', 'name="reference"'] as $required) {
         ok(str_contains($view, $required), 'missing diagnostic layout or behavior: ' . $required);
     }
     ok(substr_count($view, '@csrf') === 4, 'all four diagnostic POST forms retain CSRF');
