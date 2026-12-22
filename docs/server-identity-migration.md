@@ -47,12 +47,33 @@ deserialized (allowlisted), never run; it uses a private fixture queue with a
 future availability time. The fixture proves unchanged legacy compatibility,
 not a canonical migration. Current candidate CI must pass before any merge.
 
+### Phase 2 preparation — one-time discriminator cutover rehearsal
+
+The owner currently operates the only Paywarr installation. Prefer a single
+maintenance window with a verified backup and a transactional in-place change,
+rather than a permanent dual-discovery or broad data-rewrite layer.
+
+`tools/server-identity-migrate.php` implements the narrow discriminator
+operation against the real Paymenter extensions table. It must run inside a
+caller-owned transaction, after stopping writers/workers and staging a
+compatible canonical runtime. It includes soft-deleted servers, refuses
+mixed identities or unexpected case spellings before writes, and changes only
+the discriminator. Re-running on canonical records is a no-op.
+
+The SQLite/MariaDB upgrade gate rehearses it on the restored disposable
+installation only, never commits it, asserts that server IDs and other server
+columns, linked products/services, encrypted settings, grant keys and queued
+and failed job bytes are unchanged, checks conflict rejection and idempotence,
+then verifies the original snapshots after rollback. It is not a production
+entrypoint or an activated upgrade; the canonical runtime and end-to-end
+cutover still require verification.
+
 ### Next phases (not implemented)
 
 1. Stage a canonical runtime class/path with explicit non-discoverable legacy
    class compatibility, and verify discovery and boot exactly once.
-2. Implement an idempotent discriminator migration in maintenance mode,
-   preserving IDs, settings, grants and queue records; stop on conflicts.
+2. Wire the rehearsed discriminator operation into the actual maintenance-mode
+   cutover after runtime staging; verify committed migration and rollback.
    Retain internal legacy property/route compatibility until separately tested.
 3. Extend the real upgrade gate to expect the intended canonical identity
    while verifying unchanged IDs, secrets, job payloads, user/provider flows,
