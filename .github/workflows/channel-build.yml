@@ -130,13 +130,19 @@ jobs:
           fi
           ref="$IMAGE:$IMAGE_TAG"
           # Never treat a generic network/auth failure as proof that a tag is absent.
-          if output="$(docker manifest inspect "$ref" 2>&1)"; then
-            echo "Version tag already exists; refusing to overwrite $ref." >&2
-            exit 1
-          elif ! grep -Eiq 'manifest unknown|name unknown|no such manifest' <<<"$output"; then
-            printf '%s\n' "$output" >&2
-            exit 1
-          fi
+          # GHCR sometimes answers "unknown blob" for a while: ask again until it says found or not found.
+          for i in 1 2 3 4 5 6; do
+            if output="$(docker manifest inspect "$ref" 2>&1)"; then
+              echo "Version tag already exists; refusing to overwrite $ref." >&2
+              exit 1
+            elif grep -Eiq 'manifest unknown|name unknown|no such manifest' <<<"$output"; then
+              break
+            elif [[ $i = 6 ]] || ! grep -Fiq 'unknown blob' <<<"$output"; then
+              printf '%s\n' "$output" >&2
+              exit 1
+            fi
+            sleep $((i * 10))
+          done
           docker tag paywarr:channel-candidate "$ref"
           pushlog="$(docker push "$ref")"
           printf '%s\n' "$pushlog"
