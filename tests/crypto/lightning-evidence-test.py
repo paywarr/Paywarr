@@ -35,9 +35,9 @@ def records(network="testnet"):
     attempt = {"network": "test", "state": "pending", "recorded_confirmations": None,
                "required_confirmations": None, "matching_native_transactions": 0, "credit_claims": 0, "local_attempt_id": 7,
                "sandbox_credit_claims": 0, "live_credit_claims": 0}
-    before = {"invoice_id": 42, "invoice_status": "pending", "native_transactions": 0,
+    before = {"evidence_scope": "local accounting only; not independent provider evidence", "invoice_id": 42, "invoice_status": "pending", "native_transactions": 0,
               "service_status_counts": {"pending": 1}, "attempts": {"BTC": [attempt], "XMR": []}}
-    after = {"invoice_id": 42, "invoice_status": "paid", "native_transactions": 1,
+    after = {"evidence_scope": "local accounting only; not independent provider evidence", "invoice_id": 42, "invoice_status": "paid", "native_transactions": 1,
              "service_status_counts": {"active": 1},
              "attempts": {"BTC": [dict(attempt, state="credited", credit_claims=1,
                                        matching_native_transactions=1, sandbox_credit_claims=1)], "XMR": []}}
@@ -86,6 +86,9 @@ class LightningEvidenceTests(unittest.TestCase):
             (4, ("receipt", "transactions"), ["redacted"]),
             (4, ("receipt", "received"), "1"),
             (5, ("native_transactions",), 1),
+            (5, ("evidence_scope",), "provider evidence"),
+            (5, ("service_status_counts",), {"pending": True}),
+            (6, ("attempts", "XMR"), None),
             (5, ("service_status_counts",), {"active": 1}),
             (6, ("invoice_id",), 43),
             (6, ("native_transactions",), 2),
@@ -111,6 +114,15 @@ class LightningEvidenceTests(unittest.TestCase):
             with self.subTest(index=index), self.assertRaises(ln.EvidenceError):
                 ln.verify_settlement(*args)
 
+    def test_restart_must_preserve_accounting(self):
+        after = records()[6]
+        ln.verify_restart(after, copy.deepcopy(after))
+        for field, value in (("native_transactions", 2), ("invoice_id", 43), ("service_status_counts", {"pending": 1})):
+            changed = copy.deepcopy(after)
+            changed[field] = value
+            with self.subTest(field=field), self.assertRaises(ln.EvidenceError):
+                ln.verify_restart(after, changed)
+
     def test_cli_and_redaction(self):
         args = records()
         now = int(time.time())
@@ -127,6 +139,9 @@ class LightningEvidenceTests(unittest.TestCase):
                 path = pathlib.Path(tmp) / (name + ".json")
                 path.write_text(json.dumps(value))
                 flags.extend(("--" + name, str(path)))
+            restart = pathlib.Path(tmp) / "restart.json"
+            restart.write_text(json.dumps(args[6]))
+            flags.extend(("--restart", str(restart)))
             result = subprocess.run(flags, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0)
             self.assertEqual(result.stdout.strip(), "sandbox-lightning-settlement-consistent")
