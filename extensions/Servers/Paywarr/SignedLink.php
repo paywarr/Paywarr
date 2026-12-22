@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Closure;
 use Illuminate\Http\Request;
@@ -25,7 +25,7 @@ class SignedLink
             return $next($request);
         }
 
-        return response(Wizarr::badLinkPage(), 403);
+        return response(Paywarr::badLinkPage(), 403);
     }
 
     /**

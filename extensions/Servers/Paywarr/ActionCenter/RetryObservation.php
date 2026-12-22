@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Paymenter\Extensions\Servers\Wizarr\ActionCenter;
+namespace Paymenter\Extensions\Servers\Paywarr\ActionCenter;
 
 /** Read-only projection of the last completed subscription retry run. */
 final class RetryObservation

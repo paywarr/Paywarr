@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -70,7 +70,7 @@ trait AtRisk
                 return [];
             }
         }) : [];
-        $services = Service::where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        $services = Service::where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with(['product.settings', 'product.server', 'properties', 'user'])->get();
 
         return $this->atRiskRows($services, $last, $since);

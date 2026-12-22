@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow as Flow;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore as Store;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow as Flow;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore as Store;
 
 // Loaded by Paymenter's autoloader from this checkout's Paywarr (run.sh mounts it as the Wizarr extension).
 

@@ -11,8 +11,8 @@ use App\Helpers\NotificationHelper;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 function bannerFor(Service $service, ?int $now = null): ?array
 {
@@ -27,8 +27,8 @@ function freshBoot(bool $scheduleAlreadyResolved): \Illuminate\Foundation\FakeAp
     \Illuminate\Support\Facades\Event::$listeners = [];
     \Illuminate\Support\Facades\View::$namespaces = [];
     // A new request is a new PHP process: nothing registered yet.
-    (new ReflectionProperty(Wizarr::class, 'refundListener'))->setValue(null, false);
-    (new ReflectionProperty(Wizarr::class, 'seerrGuardListener'))->setValue(null, false);
+    (new ReflectionProperty(Paywarr::class, 'refundListener'))->setValue(null, false);
+    (new ReflectionProperty(Paywarr::class, 'seerrGuardListener'))->setValue(null, false);
     if ($scheduleAlreadyResolved) {
         $app->make(\Illuminate\Console\Scheduling\Schedule::class);
     }
@@ -63,7 +63,7 @@ function customerWithRole(string $role = '500'): Service
     discordMember();
     $service = service();
     $service->user->properties()->updateOrCreate(['key' => 'discord_id'], ['name' => 'Discord ID', 'value' => '4242']);
-    $service->product = (object) ['server' => (object) ['extension' => 'Wizarr'], 'settings' => settings(['discord_role_id' => $role])];
+    $service->product = (object) ['server' => (object) ['extension' => 'Paywarr'], 'settings' => settings(['discord_role_id' => $role])];
     $service->user->serviceList = [$service];
 
     return $service;
@@ -85,7 +85,7 @@ function seerrUsers(): array
 function seerrCustomer(bool $addOn, string $username = 'mette'): Service
 {
     $service = subscribed(settings(), $username);
-    $service->product = (object) ['server' => (object) ['extension' => 'Wizarr'], 'settings' => settings()];
+    $service->product = (object) ['server' => (object) ['extension' => 'Paywarr'], 'settings' => settings()];
     if ($addOn) {
         $service->configs = ['seerr' => 'ja'];
     }
@@ -162,7 +162,7 @@ function requestsCustomer(string $choice, int $id = 70): Service
 {
     $service = service($id, "customer$id@example.com");
     $service->configs = ['media_server' => $choice, 'seerr' => 'yes'];
-    $service->product = (object) ['server' => (object) ['extension' => 'Wizarr', 'settings' => []], 'settings' => allServers()];
+    $service->product = (object) ['server' => (object) ['extension' => 'Paywarr', 'settings' => []], 'settings' => allServers()];
     $data = ext(threeSeerr())->createServer($service, allServers(), props($service));
     foreach ($data['invites'] as $invite) {
         redeem($invite['code'], "user$id", "customer$id@example.com");
@@ -190,8 +190,8 @@ function mediaSettings(array $overrides = []): array
 function chosen(string $choice, int $id = 1): Service
 {
     $service = service($id, "customer$id@example.com");
-    $service->configs = $choice === '' ? [] : [Wizarr::MEDIA_OPTION => $choice];
-    $service->product = (object) ['server' => (object) ['extension' => 'Wizarr', 'settings' => []], 'settings' => mediaSettings()];
+    $service->configs = $choice === '' ? [] : [Paywarr::MEDIA_OPTION => $choice];
+    $service->product = (object) ['server' => (object) ['extension' => 'Paywarr', 'settings' => []], 'settings' => mediaSettings()];
 
     return $service;
 }
@@ -243,7 +243,7 @@ function refundedInvoice(array $services, array $transactions, string $reference
     return $transactions[0];
 }
 
-function refundService(int $id, array $settings = [], string $extension = 'Wizarr'): Service
+function refundService(int $id, array $settings = [], string $extension = 'Paywarr'): Service
 {
     $original = wizarrService($id, $settings, $extension);
     $service = new class($id, $original->user) extends Service {
@@ -273,7 +273,7 @@ function refundService(int $id, array $settings = [], string $extension = 'Wizar
     return $service;
 }
 
-function wizarrService(int $id, array $serverSettings = [], string $extension = 'Wizarr'): \App\Models\Service
+function wizarrService(int $id, array $serverSettings = [], string $extension = 'Paywarr'): \App\Models\Service
 {
     $service = service($id, "customer$id@example.com");
     $service->product = (object) ['server' => (object) ['extension' => $extension, 'settings' => $serverSettings], 'settings' => settings()];
@@ -334,7 +334,7 @@ function trialService(int $ago = 60, ?Service $service = null, string $username 
             stub('/_test/set-user', ['id' => $u['id'], 'created_at' => $created]);
         }
     }
-    $service->product = (object) ['server' => (object) ['extension' => 'Wizarr'], 'settings' => $product];
+    $service->product = (object) ['server' => (object) ['extension' => 'Paywarr'], 'settings' => $product];
     $service->user->serviceList[] = $service;
     ext()->getActions($service, $product, $service->propertyArray()); // records the user, starts the clock
 
@@ -344,7 +344,7 @@ function trialService(int $ago = 60, ?Service $service = null, string $username 
 function paidService(Service $trial): Service
 {
     $paid = new Service(99, $trial->user);
-    $paid->product = (object) ['server' => (object) ['extension' => 'Wizarr'], 'settings' => settings()];
+    $paid->product = (object) ['server' => (object) ['extension' => 'Paywarr'], 'settings' => settings()];
     $trial->user->serviceList[] = $paid;
 
     return $paid;
@@ -356,7 +356,7 @@ function terminateLikePaymenter(): callable
 }
 
 /** The extension on a Paymenter server set to Silo (stub_silo.py under /silo). */
-function silo(array $config = []): Wizarr
+function silo(array $config = []): Paywarr
 {
     global $STUB;
 
@@ -399,7 +399,7 @@ function siloSubscribed(string $username = 'mette', int $id = 1): array
     return [$service, siloAccept($data['invite_url'], $username)];
 }
 
-function own(string $type = 'jellyfin', array $config = []): Wizarr
+function own(string $type = 'jellyfin', array $config = []): Paywarr
 {
     global $STUB;
 
@@ -439,8 +439,8 @@ function siloWithRequests(string $option, int $id = 1): array
 {
     global $STUB;
     $service = service($id);
-    $service->configs = $option === '' ? [] : [Wizarr::REQUESTS_OPTION => $option];
-    $service->product = (object) ['server' => (object) ['id' => 9, 'extension' => 'Wizarr', 'settings' => ['backend' => 'silo', 'host' => $STUB . '/silo', 'public_url' => 'https://watch.example.com', 'api_key' => 'sa_full']], 'settings' => siloSettings()];
+    $service->configs = $option === '' ? [] : [Paywarr::REQUESTS_OPTION => $option];
+    $service->product = (object) ['server' => (object) ['id' => 9, 'extension' => 'Paywarr', 'settings' => ['backend' => 'silo', 'host' => $STUB . '/silo', 'public_url' => 'https://watch.example.com', 'api_key' => 'sa_full']], 'settings' => siloSettings()];
     $data = silo()->createServer($service, siloSettings(), props($service));
     $account = siloAccept($data['invite_url'], 'customer' . $id);
     silo()->getActions($service, siloSettings(), props($service)); // notes the account, as the client area does
@@ -461,8 +461,8 @@ function reportCustomer(string $option = 'yes', int $id = 50, string $status = '
     global $STUB;
     $service = service($id);
     $service->status = $status;
-    $service->configs = $option === '' ? [] : [Wizarr::REQUESTS_OPTION => $option];
-    $service->product = (object) ['name' => 'Jellyfin Plus', 'server' => (object) ['id' => 1, 'extension' => 'Wizarr', 'settings' => [
+    $service->configs = $option === '' ? [] : [Paywarr::REQUESTS_OPTION => $option];
+    $service->product = (object) ['name' => 'Jellyfin Plus', 'server' => (object) ['id' => 1, 'extension' => 'Paywarr', 'settings' => [
         'host' => $STUB . '/', 'public_url' => 'https://join.example.com/', 'api_key' => 'stub-key', 'seerr_url' => $STUB . '/seerr', 'seerr_api_key' => 'seerr-key']], 'settings' => settings()];
 
     return $service;
@@ -479,8 +479,8 @@ function seerrTabCustomer(string $option = '10/30', int $id = 60): array
     global $STUB;
     $service = subscribed(settings(), 'tab' . $id, service($id));
     $service->status = 'active';
-    $service->configs = [Wizarr::REQUESTS_OPTION => $option];
-    $service->product = (object) ['name' => 'Jellyfin Plus', 'server' => (object) ['id' => 1, 'extension' => 'Wizarr', 'settings' => seerrSettings([
+    $service->configs = [Paywarr::REQUESTS_OPTION => $option];
+    $service->product = (object) ['name' => 'Jellyfin Plus', 'server' => (object) ['id' => 1, 'extension' => 'Paywarr', 'settings' => seerrSettings([
         'host' => $STUB . '/', 'public_url' => 'https://join.example.com/', 'api_key' => 'stub-key'])], 'settings' => settings()];
     ext(seerrSettings())->syncSeerr($service, settings(), props($service), 'active');
 
@@ -512,7 +512,7 @@ function topUpService(int $id, int $quantity = 1, int $extra = 5): Service
     $topUp = service($id);
     $topUp->status = 'active';
     $topUp->quantity = $quantity;
-    $topUp->product = (object) ['name' => 'Extra requests', 'server' => (object) ['id' => 9, 'extension' => 'Wizarr', 'settings' => ['backend' => 'silo', 'host' => $STUB . '/silo', 'public_url' => 'https://watch.example.com', 'api_key' => 'sa_full']],
+    $topUp->product = (object) ['name' => 'Extra requests', 'server' => (object) ['id' => 9, 'extension' => 'Paywarr', 'settings' => ['backend' => 'silo', 'host' => $STUB . '/silo', 'public_url' => 'https://watch.example.com', 'api_key' => 'sa_full']],
         'settings' => siloSettings(['extra_requests' => (string) $extra])];
 
     return $topUp;
@@ -568,9 +568,9 @@ function mailsTo(string $email): array
 }
 
 /** A Tracearr that records what it was asked to stop. */
-function fakeTracearr(): \Paymenter\Extensions\Servers\Wizarr\TracearrClient
+function fakeTracearr(): \Paymenter\Extensions\Servers\Paywarr\TracearrClient
 {
-    return new class('http://x', 'k') extends \Paymenter\Extensions\Servers\Wizarr\TracearrClient
+    return new class('http://x', 'k') extends \Paymenter\Extensions\Servers\Paywarr\TracearrClient
     {
         public array $stopped = [];
 

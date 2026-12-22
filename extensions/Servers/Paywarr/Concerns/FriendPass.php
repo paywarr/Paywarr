@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -42,7 +42,7 @@ trait FriendPass
         if (!$user) {
             return null;
         }
-        foreach (Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        foreach (Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with(['product.settings', 'product.server', 'properties'])->orderBy('id')->get() as $service) {
             $settings = ExtensionHelper::settingsToArray($service->product->settings ?? []);
             if ((float) $service->price > 0 && !$this->isTrial($this->trialSettings($settings, ExtensionHelper::getServiceProperties($service)))
@@ -104,7 +104,7 @@ trait FriendPass
         $title = self::t(':name gave you a week of movies and shows', ['name' => $giver]);
         $body = self::t('Hi :friend! :name gave you a free week on our media server. Create your user with the button; the week starts then. The link works for :days days.', [
             'friend' => $name !== '' ? $name : self::t('there'), 'name' => $giver, 'days' => self::PASS_DAYS]);
-        if ($ext->client() instanceof \Paymenter\Extensions\Servers\Wizarr\OwnClient) { // the client-area link (not Wizarr's own page)
+        if ($ext->client() instanceof \Paymenter\Extensions\Servers\Paywarr\OwnClient) { // the client-area link (not Wizarr's own page)
             $body .= "\n\n" . self::t('First sign in, or create an account, with this mail address (:email): the link opens only for it.', ['email' => $email]);
         }
         $this->sendMail($email, $title, $this->mailLayout($title, $this->paragraphs($body), [self::t('Create your user'), $url]));
@@ -151,11 +151,11 @@ trait FriendPass
                 }
                 if ($now >= $pass['ends']) {
                     $friend = User::where('email', $pass['email'])->first();
-                    $bought = $friend ? Service::where('user_id', $friend->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+                    $bought = $friend ? Service::where('user_id', $friend->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
                         ->with(['product.settings', 'product.server', 'properties', 'user'])->orderByDesc('id')->first() : null;
                     if ($bought) {
                         try {
-                            $this->forServiceServer($bought)->adminLinkUser($bought, (int) $pass['user'], \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::services());
+                            $this->forServiceServer($bought)->adminLinkUser($bought, (int) $pass['user'], \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::services());
                         } catch (Throwable $e) {
                             Log::info('Paywarr: friend pass user not moved onto the new subscription (it keeps its own): ' . $e->getMessage());
                         }

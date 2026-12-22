@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\Coupon;
 use App\Models\InvoiceItem;
@@ -18,7 +18,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → Discount codes: every code Paywarr made (gift cards, come-back,
@@ -27,7 +27,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrCodes extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -54,8 +54,8 @@ class PaywarrCodes extends Page implements HasTable
     /** One row per code, newest first (the last 1000). */
     public static function rows(): array
     {
-        $friend = array_flip(array_map('intval', Property::where('model_type', User::class)->where('key', Wizarr::PROP_REFERRAL_COUPON)->pluck('value')->all()));
-        $campaigns = array_flip(array_map(fn ($c) => strtoupper((string) $c['code']), array_filter(Wizarr::campaigns(), fn ($c) => ($c['code'] ?? '') !== '')));
+        $friend = array_flip(array_map('intval', Property::where('model_type', User::class)->where('key', Paywarr::PROP_REFERRAL_COUPON)->pluck('value')->all()));
+        $campaigns = array_flip(array_map(fn ($c) => strtoupper((string) $c['code']), array_filter(Paywarr::campaigns(), fn ($c) => ($c['code'] ?? '') !== '')));
         $coupons = Coupon::orderByDesc('id')->limit(1000)->get();
         $services = Service::whereIn('coupon_id', $coupons->pluck('id'))->get(['id', 'coupon_id', 'currency_code']);
         $paid = [];
@@ -71,7 +71,7 @@ class PaywarrCodes extends Page implements HasTable
         foreach ($coupons as $c) {
             $expired = $c->expires_at && strtotime((string) $c->expires_at) < time();
             $usedUp = $c->max_uses && ($uses[$c->id] ?? 0) >= (int) $c->max_uses;
-            $rows['c' . $c->id] = ['id' => (int) $c->id, 'code' => (string) $c->code, 'kind' => Wizarr::couponKind((string) $c->code, (int) $c->id, $friend, $campaigns),
+            $rows['c' . $c->id] = ['id' => (int) $c->id, 'code' => (string) $c->code, 'kind' => Paywarr::couponKind((string) $c->code, (int) $c->id, $friend, $campaigns),
                 'value' => $c->type === 'percentage' ? rtrim(rtrim(number_format((float) $c->value, 2), '0'), '.') . '%' : number_format((float) $c->value, 2) . ' ' . $currency,
                 'uses' => (int) ($uses[$c->id] ?? 0), 'max' => $c->max_uses ? (int) $c->max_uses : null, 'paid' => round($paid[$c->id] ?? 0, 2), 'currency' => $currency,
                 'expires' => $c->expires_at ? strtotime((string) $c->expires_at) : null, 'state' => $usedUp ? 'used' : ($expired ? 'expired' : 'open'), 'created' => strtotime((string) $c->created_at) ?: 0];

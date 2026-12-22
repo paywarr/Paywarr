@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Product;
@@ -25,10 +25,10 @@ trait Storefront
         return Cache::remember('wizarr:storefront', 600, function () {
             try {
                 $types = [];
-                foreach (Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+                foreach (Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                     $types[(int) $server->id] = self::serverType(self::serverSettings($server));
                 }
-                $products = Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->with('settings')->get();
+                $products = Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with('settings')->get();
                 $active = Service::where('status', 'active')->whereIn('product_id', $products->pluck('id'))
                     ->selectRaw('product_id, count(*) as n')->groupBy('product_id')->pluck('n', 'product_id')->all();
 

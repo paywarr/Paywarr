@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -33,12 +33,12 @@ trait Reminders
     {
         $now ??= time();
         $services ??= Service::where('status', 'active')
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['product.server', 'product.settings', 'properties', 'user'])->get();
         $invoiceFor ??= fn (Service $service) => method_exists($service, 'invoices') ? $service->invoices()->where('status', 'pending')->orderBy('due_at')->first() : null;
         $sent = [];
         foreach ($services as $service) {
-            if (($service->status ?? '') !== 'active' || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+            if (($service->status ?? '') !== 'active' || ($service->product?->server?->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             try {
@@ -152,7 +152,7 @@ trait Reminders
             return; // the last one hasn't run yet
         }
         Cache::put('paywarr:queue:sent', $now, 7 * 86400);
-        dispatch(new \Paymenter\Extensions\Servers\Wizarr\Jobs\QueueHeartbeat);
+        dispatch(new \Paymenter\Extensions\Servers\Paywarr\Jobs\QueueHeartbeat);
     }
 
     /** Since when Paymenter's queue stands still (a job sent and not run for 15 minutes), or null. */

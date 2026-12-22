@@ -18,10 +18,7 @@ cleanup() {
 }
 trap cleanup EXIT
 docker network create "$NAME" >/dev/null
-# This checkout's Paywarr as the image has it: the server extension under Wizarr, its main file as Wizarr.php.
 WORK="$(mktemp -d)"
-cp -r "$ROOT/extensions/Servers/Paywarr" "$WORK/Wizarr"
-mv "$WORK/Wizarr/Paywarr.php" "$WORK/Wizarr/Wizarr.php"
 chmod -R a+rX "$WORK"
 db=()
 source "$ROOT/tools/ci-pull-image.sh"
@@ -46,13 +43,12 @@ if [[ "${PORTAL_BROWSER:-0}" == 1 ]]; then
   base="http://127.0.0.1:8898"
   ports=(-p "127.0.0.1:8898:80")
 fi
-docker run -d --name "$NAME" --network "$NAME" "${ports[@]}" -e APP_URL="$base" "${db[@]}" \
-  -v "$WORK/Wizarr:/app/extensions/Servers/Wizarr:ro" \
+docker run -d --entrypoint /bin/ash -e PAYWARR_IDENTITY_FIXTURE=1 -v "$ROOT:/pw-source:ro" --name "$NAME" --network "$NAME" "${ports[@]}" -e APP_URL="$base" "${db[@]}" \
   -v "$ROOT/themes/paywarr:/app/themes/paywarr:ro" \
   -v "$ROOT/extensions/Gateways/PaywarrCrypto:/app/extensions/Gateways/PaywarrCrypto:ro" \
   -v "$ROOT/extensions/Gateways/PaywarrBTCPay:/app/extensions/Gateways/PaywarrBTCPay:ro" \
   -v "$ROOT/extensions/Gateways/PaywarrMoneroPay:/app/extensions/Gateways/PaywarrMoneroPay:ro" \
-  -v "$ROOT/tests/access-control/integration:/it:ro" "$IMAGE" >/dev/null
+  -v "$ROOT/tests/access-control/integration:/it:ro" "$IMAGE" /pw-source/tests/identity-fixture-entrypoint.sh >/dev/null
 for _ in $(seq 1 90); do
   docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
   sleep 2
@@ -61,7 +57,7 @@ docker exec "$NAME" paywarr-healthcheck >/dev/null
 # Quiesce unrelated writers for this sequential stale-snapshot fixture.
 docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker
 # This checkout's additive seat tables (the pinned image predates them; its entrypoint runs them from now on).
-docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan migrate --path=extensions/Servers/Wizarr/migrations --force'
+docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan migrate --path=extensions/Servers/Paywarr/migrations --force'
 for gateway in PaywarrCrypto PaywarrBTCPay PaywarrMoneroPay; do
   docker exec -w /app "$NAME" sh -ec ". /usr/local/bin/paywarr-env; exec su-exec nginx php artisan migrate --path=extensions/Gateways/$gateway/migrations --force"
 done

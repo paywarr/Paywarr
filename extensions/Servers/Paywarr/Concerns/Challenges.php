@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -102,7 +102,7 @@ trait Challenges
         $byAccount = [];
         $silo = [];
         $viaTracearr = $this->tracearrHasSilo();
-        foreach (Service::whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        foreach (Service::whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with(['product.server', 'properties'])->get() as $service) {
             $properties = ExtensionHelper::getServiceProperties($service);
             foreach ($this->streamAccounts($properties) as $account) {
@@ -204,7 +204,7 @@ trait Challenges
                 continue;
             }
             $service = Service::with(['product.server', 'user'])->where('user_id', $userId)->whereIn('status', ['active', 'suspended'])
-                ->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->orderBy('id')->first();
+                ->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->orderBy('id')->first();
             if (!$service || !$service->user) {
                 continue;
             }

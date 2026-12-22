@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Product;
@@ -26,8 +26,8 @@ use Filament\Tables\Table;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -37,7 +37,7 @@ use Throwable;
  */
 class PaywarrFree extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -63,7 +63,7 @@ class PaywarrFree extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        $r = Wizarr::freeRules();
+        $r = Paywarr::freeRules();
 
         return ($r['enabled'] ? 'On: ' : 'Off (only shown): ') . 'nothing watched for ' . $r['days'] . ' days → a warning; ' . $r['warn_days'] . ' days later the access goes '
             . '(Plex: the share is removed; Jellyfin, Emby, Silo: switched off, deleted ' . $r['delete_days'] . ' days later; a free subscription is cancelled). '
@@ -75,10 +75,10 @@ class PaywarrFree extends Page implements HasTable
         if ($this->rows !== null) {
             return $this->rows;
         }
-        $wizarr = new Wizarr([]);
+        $wizarr = new Paywarr([]);
         $services = PaywarrInventory::services();
         $members = $wizarr->freeMembers(PaywarrInventory::get(), $services);
-        $rules = Wizarr::freeRules();
+        $rules = Paywarr::freeRules();
         try {
             $last = $wizarr->lastPlays($members, max(90, $rules['days'] + $rules['warn_days'] + 7));
         } catch (Throwable $e) {
@@ -93,7 +93,7 @@ class PaywarrFree extends Page implements HasTable
     {
         return [
             Action::make('rules')->label('Rules')->icon('ri-settings-3-line')->visible(fn () => self::canChange())
-                ->fillForm(fn () => Wizarr::freeRules())
+                ->fillForm(fn () => Paywarr::freeRules())
                 ->schema([
                     Toggle::make('enabled')->label('On: warn and remove automatically')->helperText('Off: the page only shows who would be warned and removed.'),
                     TextInput::make('days')->label('Nothing watched for (days)')->numeric()->minValue(1)->required(),
@@ -101,14 +101,14 @@ class PaywarrFree extends Page implements HasTable
                     TextInput::make('grace_days')->label('New users are left alone for (days)')->numeric()->minValue(0)->required(),
                     TextInput::make('delete_days')->label('Switched-off users (Jellyfin, Emby, Silo) deleted after (days)')->numeric()->minValue(1)->required(),
                     Select::make('paid_product')->label('Move to paid: product')->placeholder('The same media server (found by itself)')
-                        ->options(fn () => (new Wizarr([]))->paidProducts())->helperText('Chosen first under "Move to paid"; you can change it there.'),
+                        ->options(fn () => (new Paywarr([]))->paidProducts())->helperText('Chosen first under "Move to paid"; you can change it there.'),
                     TextInput::make('pay_days')->label('Move to paid: pay within (days)')->numeric()->minValue(1)->required(),
                     TextInput::make('paid_discount')->label('Move to paid: welcome discount on the first invoice (%)')->numeric()->minValue(0)->maxValue(100)->required(),
                     TextInput::make('pay_remind_days')->label('Move to paid: remind those who haven\'t paid (days before the deadline)')->numeric()->minValue(0)->required()->helperText('0: no reminder.'),
                 ])
                 ->modalSubmitActionLabel('Save')
                 ->action(function (array $data) {
-                    Wizarr::setFreeRules($data);
+                    Paywarr::setFreeRules($data);
                     Notification::make()->title('Saved')->success()->send();
                 }),
             Action::make('paid')->label('Move to paid')->icon('ri-bank-card-line')->color('warning')->visible(fn () => self::canChange())
@@ -141,7 +141,7 @@ class PaywarrFree extends Page implements HasTable
                 ])
                 ->action(function (array $data) {
                     try {
-                        $service = (new Wizarr([]))->giveFreeAccess(User::findOrFail($data['user']), Product::findOrFail($data['product']));
+                        $service = (new Paywarr([]))->giveFreeAccess(User::findOrFail($data['user']), Product::findOrFail($data['product']));
                         Notification::make()->title('Given')->body('Subscription #' . $service->id . '; the invitation is on its way.')->success()->send();
                     } catch (Throwable $e) {
                         report($e);
@@ -154,10 +154,10 @@ class PaywarrFree extends Page implements HasTable
             Action::make('log')->label('Log')->icon('ri-history-line')->color('gray')
                 ->modalHeading('Warned and removed')->modalSubmitAction(false)->modalCancelActionLabel('Close')
                 ->schema(fn () => [\Filament\Infolists\Components\TextEntry::make('log')->hiddenLabel()
-                    ->state(array_map(fn ($e) => date('M j, Y H:i', (int) $e['at']) . ' · ' . $e['what'], array_slice(Wizarr::freeLog(), 0, 100)) ?: ['Nothing yet'])->listWithLineBreaks()]),
+                    ->state(array_map(fn ($e) => date('M j, Y H:i', (int) $e['at']) . ' · ' . $e['what'], array_slice(Paywarr::freeLog(), 0, 100)) ?: ['Nothing yet'])->listWithLineBreaks()]),
             Action::make('refresh')->label('Refresh')->icon('ri-refresh-line')->color('gray')
                 ->action(function () {
-                    Cache::forget('paywarr:free:last:' . max(90, Wizarr::freeRules()['days'] + Wizarr::freeRules()['warn_days'] + 7));
+                    Cache::forget('paywarr:free:last:' . max(90, Paywarr::freeRules()['days'] + Paywarr::freeRules()['warn_days'] + 7));
                     PaywarrInventory::forget();
                     $this->rows = null;
                     $this->resetTable();
@@ -169,7 +169,7 @@ class PaywarrFree extends Page implements HasTable
     public static function freeProducts(): array
     {
         $options = [];
-        foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->with('settings')->get() as $product) {
+        foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with('settings')->get() as $product) {
             $settings = ExtensionHelper::settingsToArray($product->settings);
             if (!empty($settings['free_access']) && !in_array($settings['free_access'], ['0', 0, false], true)) {
                 $options[$product->id] = $product->name;
@@ -179,8 +179,8 @@ class PaywarrFree extends Page implements HasTable
         if ($options) {
             return $options;
         }
-        $wizarr = new Wizarr([]);
-        foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->with('settings')->get() as $product) {
+        $wizarr = new Paywarr([]);
+        foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with('settings')->get() as $product) {
             if ($wizarr->plainProduct(ExtensionHelper::settingsToArray($product->settings))) {
                 $options[$product->id] = $product->name; // not a trial, gift card or top-up: those don't count as free
             }
@@ -195,7 +195,7 @@ class PaywarrFree extends Page implements HasTable
     private static function paidFields(): array
     {
         return [
-            Select::make('product')->label('Paid product')->placeholder('The same media server (found by itself)')->options(fn () => (new Wizarr([]))->paidProducts()),
+            Select::make('product')->label('Paid product')->placeholder('The same media server (found by itself)')->options(fn () => (new Paywarr([]))->paidProducts()),
             TextInput::make('days')->label('Pay within (days)')->numeric()->minValue(1)->required(),
             TextInput::make('discount')->label('Welcome discount on the first invoice (%)')->numeric()->minValue(0)->maxValue(100)->default(0)
                 ->helperText('0: none. Only the first invoice; later ones are the full price.'),
@@ -204,7 +204,7 @@ class PaywarrFree extends Page implements HasTable
 
     private static function paidDefaults(): array
     {
-        $rules = Wizarr::freeRules();
+        $rules = Paywarr::freeRules();
 
         return ['product' => $rules['paid_product'], 'days' => $rules['pay_days'], 'discount' => $rules['paid_discount']];
     }
@@ -223,12 +223,12 @@ class PaywarrFree extends Page implements HasTable
     {
         $rows = $this->rows();
 
-        return $only ? array_intersect_key($rows, array_flip($only)) : Wizarr::paidFilter($rows, $filter);
+        return $only ? array_intersect_key($rows, array_flip($only)) : Paywarr::paidFilter($rows, $filter);
     }
 
     private function movePaid(iterable $rows, array $data): void
     {
-        $wizarr = new Wizarr([]);
+        $wizarr = new Paywarr([]);
         $done = [];
         $failed = [];
         foreach ($rows as $row) {
@@ -239,7 +239,7 @@ class PaywarrFree extends Page implements HasTable
                 $failed[] = $row['name'] . ': ' . $e->getMessage();
             }
         }
-        Wizarr::logFreeAll($done);
+        Paywarr::logFreeAll($done);
         Notification::make()->title(count($done) . ' moved' . ($failed ? ', ' . count($failed) . ' not' : ''))
             ->body(implode("\n", array_slice(array_merge($failed, $done), 0, 10)) ?: 'Nobody was chosen.')
             ->{$failed ? 'warning' : 'success'}()->persistent((bool) $failed)->send();
@@ -272,7 +272,7 @@ class PaywarrFree extends Page implements HasTable
                     ->color(fn (string $state) => $state === 'subscription' ? 'info' : 'gray'),
                 TextColumn::make('last')->label('Last watched')
                     ->formatStateUsing(fn ($state) => $state ? date('M j, Y', (int) $state) : '')
-                    ->placeholder('Not in the last ' . max(90, Wizarr::freeRules()['days'] + Wizarr::freeRules()['warn_days'] + 7) . ' days')
+                    ->placeholder('Not in the last ' . max(90, Paywarr::freeRules()['days'] + Paywarr::freeRules()['warn_days'] + 7) . ' days')
                     ->description(fn (array $record) => $record['idle_days'] === 1 ? '1 day without watching' : $record['idle_days'] . ' days without watching'),
                 TextColumn::make('status')->label('Status')->badge()
                     ->formatStateUsing(fn (string $state) => match ($state) {
@@ -283,7 +283,7 @@ class PaywarrFree extends Page implements HasTable
                         'warned' => 'Warned ' . date('M j', (int) $record['warned_at']) . ', removed ' . date('M j', (int) $record['goes_at']),
                         'removed' => 'Deleted ' . date('M j', (int) $record['goes_at']),
                         'offered' => 'Goes ' . date('M j', (int) $record['goes_at']) . ' without a subscription',
-                        'active' => 'Warned on ' . date('M j', (int) $record['goes_at'] - Wizarr::freeRules()['warn_days'] * 86400) . ' if nothing until then',
+                        'active' => 'Warned on ' . date('M j', (int) $record['goes_at'] - Paywarr::freeRules()['warn_days'] * 86400) . ' if nothing until then',
                         default => null,
                     }),
             ])
@@ -296,7 +296,7 @@ class PaywarrFree extends Page implements HasTable
                     ->visible(fn () => self::canChange())
                     ->tooltip('Exempt users (family, your own) are never warned or removed')
                     ->action(function (array $record) {
-                        Wizarr::setFreeExempt($record['key'], $record['status'] !== 'exempt');
+                        Paywarr::setFreeExempt($record['key'], $record['status'] !== 'exempt');
                         $this->rows = null;
                         $this->resetTable();
                     }),
@@ -311,7 +311,7 @@ class PaywarrFree extends Page implements HasTable
                     ->modalDescription(fn (array $record) => $record['kind'] === 'subscription' ? 'Cancels the free subscription and removes its users.' : 'Plex: removes the share. Jellyfin, Emby, Silo: switches the user off.')
                     ->action(function (array $record) {
                         try {
-                            (new Wizarr([]))->freeAct('remove', $record);
+                            (new Paywarr([]))->freeAct('remove', $record);
                             Notification::make()->title('Removed')->success()->send();
                         } catch (Throwable $e) {
                             report($e);

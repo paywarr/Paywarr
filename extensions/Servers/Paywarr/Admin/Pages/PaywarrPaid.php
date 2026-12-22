@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\Invoice;
 use App\Models\Service;
@@ -15,8 +15,8 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -25,7 +25,7 @@ use Throwable;
  */
 class PaywarrPaid extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -48,7 +48,7 @@ class PaywarrPaid extends Page implements HasTable
     public static function shouldRegisterNavigation(): bool
     {
         try {
-            return Wizarr::storeGet('paid_moves', []) !== [] && static::canAccess();
+            return Paywarr::storeGet('paid_moves', []) !== [] && static::canAccess();
         } catch (Throwable $e) {
             return false;
         }
@@ -69,7 +69,7 @@ class PaywarrPaid extends Page implements HasTable
         if ($this->rows !== null) {
             return $this->rows;
         }
-        $moves = Wizarr::storeGet('paid_moves', []);
+        $moves = Paywarr::storeGet('paid_moves', []);
         $services = Service::with(['product', 'user'])->whereIn('id', array_keys($moves) ?: [0])->get()->keyBy('id');
         $invoices = Invoice::whereIn('id', array_column($moves, 'invoice') ?: [0])->pluck('status', 'id')->all();
         $rows = [];
@@ -80,7 +80,7 @@ class PaywarrPaid extends Page implements HasTable
                 'product' => (string) ($service?->product?->name ?? '?'), 'price' => $service ? number_format((float) $service->price, 2) . ' ' . $service->currency_code : '',
                 'invoice' => (int) $move['invoice'], 'at' => (int) $move['at'], 'due' => (int) $move['due'], 'discount' => (int) ($move['discount'] ?? 0),
                 'reminded' => $move['reminded'] ?? null, 'new' => !empty($move['from']['new']),
-                'status' => Wizarr::paidMoveStatus($move, $invoices[$move['invoice']] ?? null, $service?->status, time()),
+                'status' => Paywarr::paidMoveStatus($move, $invoices[$move['invoice']] ?? null, $service?->status, time()),
             ];
         }
         uasort($rows, fn ($a, $b) => $b['at'] <=> $a['at']);
@@ -90,7 +90,7 @@ class PaywarrPaid extends Page implements HasTable
 
     protected function getHeaderActions(): array
     {
-        return [\Paymenter\Extensions\Servers\Wizarr\Admin\Csv::action('paywarr-moved-to-paid', fn () => [['Name', 'Email', 'Product', 'Price', 'Invoice', 'Moved', 'Due', 'Discount %', 'Status'],
+        return [\Paymenter\Extensions\Servers\Paywarr\Admin\Csv::action('paywarr-moved-to-paid', fn () => [['Name', 'Email', 'Product', 'Price', 'Invoice', 'Moved', 'Due', 'Discount %', 'Status'],
             array_map(fn ($r) => [$r['name'], $r['email'], $r['product'], $r['price'], $r['invoice'], date('Y-m-d', $r['at']), date('Y-m-d', $r['due']), $r['discount'], $r['status']], $this->rows())])];
     }
 
@@ -132,7 +132,7 @@ class PaywarrPaid extends Page implements HasTable
                         . ($record['new'] ? ' (at 0, as it was made by the move).' : ' (its old product and renewal).') . ' A suspended one is opened again.')
                     ->action(function (array $record) {
                         try {
-                            (new Wizarr([]))->backToFree($record['service']);
+                            (new Paywarr([]))->backToFree($record['service']);
                             Notification::make()->title('Free again')->success()->send();
                         } catch (Throwable $e) {
                             report($e);

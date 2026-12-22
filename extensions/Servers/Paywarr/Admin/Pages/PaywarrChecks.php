@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\Product;
 use App\Models\Server;
@@ -16,17 +16,17 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\ActionCenter\RetryObservation;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\ActionCenter\RetryObservation;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → Checks: what might be wrong in the setup, worst first, each with
- * where to fix it (Wizarr::adminHealth()).
+ * where to fix it (Paywarr::adminHealth()).
  */
 class PaywarrChecks extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -48,7 +48,7 @@ class PaywarrChecks extends Page implements HasTable
         return $schema->components([
             Section::make('Action Center — subscription retries')->schema([
                 Text::make(function (): string {
-                    $summary = RetryObservation::summarize(Wizarr::retryPendingSummary(), time());
+                    $summary = RetryObservation::summarize(Paywarr::retryPendingSummary(), time());
                     $message = match ($summary['state']) {
                         'attention' => 'Failed access operations require attention.',
                         'stale' => 'Last observation is stale; current status is unknown.',
@@ -112,10 +112,10 @@ class PaywarrChecks extends Page implements HasTable
     /** The checks, keyed for the table. */
     public static function rows(): array
     {
-        $rows = (new Wizarr([]))->adminHealth(
+        $rows = (new Paywarr([]))->adminHealth(
             PaywarrInventory::get(),
-            Server::where('extension', 'Wizarr')->with('settings')->get(),
-            Product::whereHas('server', fn ($query) => $query->where('extension', 'Wizarr'))->with(['settings', 'configOptions.children'])->get(),
+            Server::where('extension', 'Paywarr')->with('settings')->get(),
+            Product::whereHas('server', fn ($query) => $query->where('extension', 'Paywarr'))->with(['settings', 'configOptions.children'])->get(),
             PaywarrInventory::services(),
         );
         $keyed = [];

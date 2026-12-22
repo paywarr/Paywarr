@@ -50,11 +50,21 @@ chmod 700 /app/var
 [ -L /app/public/storage ] || { rm -rf /app/public/storage; ln -s /app/storage/app/public /app/public/storage; }
 
 run() { su-exec nginx:nginx php artisan "$@"; }
+identity="$(run tinker --execute='echo \Illuminate\Support\Facades\Schema::hasTable("extensions") && \Illuminate\Support\Facades\DB::table("extensions")->where("type", "server")->whereRaw("LOWER(extension) = ?", ["wizarr"])->exists() ? "legacy" : "ready";' | tail -n1)"
+case "$identity" in
+  ready) ;;
+  legacy)
+    if [ "${PAYWARR_SERVER_IDENTITY_CUTOVER:-}" != 1 ]; then
+      echo "Paywarr: stop all writers, verify a pre-cutover backup, and explicitly set PAYWARR_SERVER_IDENTITY_CUTOVER=1 before upgrading legacy server records." >&2
+      exit 1
+    fi ;;
+  *) echo "Paywarr: server identity preflight failed; refusing startup." >&2; exit 1 ;;
+esac
 run migrate --seed --force
 run migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force
 run migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force
 run migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force
-run migrate --path=extensions/Servers/Wizarr/migrations --force
+run migrate --path=extensions/Servers/Paywarr/migrations --force
 run optimize:clear >/dev/null
 # Email addresses: trimmed and in lower case; accounts that share one apart from case are only reported.
 run paywarr:emails --fix || echo "Paywarr: the email address check did not run." >&2

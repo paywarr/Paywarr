@@ -1,11 +1,11 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\ArrClient;
+use Paymenter\Extensions\Servers\Paywarr\ArrClient;
 use Throwable;
 
 trait ArrOperations

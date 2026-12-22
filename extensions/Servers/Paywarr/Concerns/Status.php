@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -139,7 +139,7 @@ trait Status
         if ($siloUp === null) {
             $siloUp = [];
             try {
-                foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+                foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                     $ext = new static(self::serverSettings($server));
                     if ($ext->isSilo()) {
                         try {
@@ -299,7 +299,7 @@ trait Status
     {
         $servers = [];
         $types = [];
-        foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->with(['product.server', 'properties'])->get() as $service) {
+        foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->with(['product.server', 'properties'])->get() as $service) {
             if (!in_array($service->status, ['active', 'suspended'], true)) {
                 continue;
             }

@@ -11,8 +11,8 @@ use App\Helpers\NotificationHelper;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 test('Plex: paying after a suspension sends a new invitation, because Plex cannot re-enable', function () {
     $plex = settings(['server_ids' => ['2'], 'library_ids' => ['20'], 'login_url' => 'https://app.plex.tv']);
@@ -94,7 +94,7 @@ test('media: the client area shows each server\'s link, then a reset button per 
     same(['resetPassword1', 'resetPassword2'], array_values(array_filter(array_column(array_filter($actions, fn ($a) => $a['type'] === 'button'), 'function'))), 'numbered buttons');
     same(['view', 'overview', 'overviewView'], [$actions[0]['type'], $actions[0]['name'], $actions[0]['function']], 'the Overview tab, first');
     $service->status = 'active';
-    $service->product->server->extension = 'Wizarr';
+    $service->product->server->extension = 'Paywarr';
     same([['label' => 'Open Jellyfin', 'url' => 'https://jellyfin.example.com'], ['label' => 'Open Emby', 'url' => 'https://emby.example.com']],
         ext()->navWatchLinks((object) ['id' => 1], [$service]), 'the top bar: one link per server the customer has');
 
@@ -205,13 +205,13 @@ test('media: switching later: adding Emby sends its link, dropping Jellyfin remo
     redeem($data['invite_code'], 'mette');
     ext()->getActions($service, mediaSettings(), props($service));
 
-    $service->configs = [Wizarr::MEDIA_OPTION => 'both'];
+    $service->configs = [Paywarr::MEDIA_OPTION => 'both'];
     ext()->upgradeServer($service, mediaSettings(), props($service));
     same(1, count(array_filter(state()['invitations'], fn ($i) => $i['server_ids'] === [4])), 'Emby invitation');
     same(['Emby'], array_column(\App\Helpers\NotificationHelper::$sent[0]['data']['invites'] ?? [], 'server'), 'mailed');
     ok(userOn(1) !== null && !userOn(1)['is_disabled'], 'Jellyfin untouched');
 
-    $service->configs = [Wizarr::MEDIA_OPTION => 'emby'];
+    $service->configs = [Paywarr::MEDIA_OPTION => 'emby'];
     ext()->upgradeServer($service, mediaSettings(), props($service));
     same(null, userOn(1), 'Jellyfin user removed');
     same(['4'], ext()->grantKeys(props($service)), 'only Emby left');
@@ -219,7 +219,7 @@ test('media: switching later: adding Emby sends its link, dropping Jellyfin remo
 });
 test('media: a pre-1.11 subscription can add Emby; its Jellyfin user stays where it is', function () {
     $service = legacySubscription(settings());
-    $service->configs = [Wizarr::MEDIA_OPTION => 'both'];
+    $service->configs = [Paywarr::MEDIA_OPTION => 'both'];
     ext()->upgradeServer($service, mediaSettings(), props($service));
 
     same(['', '4'], ext()->grantKeys(props($service)), 'old grant kept, Emby added');
@@ -249,7 +249,7 @@ test('media: Emby added to the product later is not handed out for free', functi
 test('media: a pre-1.11 link withdrawn when overdue comes back for the same server only', function () {
     // Never redeemed, overdue, and the product has Emby by the time they pay.
     global $STUB;
-    $invitation = (new \Paymenter\Extensions\Servers\Wizarr\StubClient($STUB . '/', 'stub-key'))->createInvitation(['server_ids' => [1], 'duration' => 'unlimited', 'unlimited' => false]);
+    $invitation = (new \Paymenter\Extensions\Servers\Paywarr\StubClient($STUB . '/', 'stub-key'))->createInvitation(['server_ids' => [1], 'duration' => 'unlimited', 'unlimited' => false]);
     $service = service(3);
     foreach (['wizarr_invitation_id' => (string) $invitation['id'], 'wizarr_invite_code' => $invitation['code'], 'wizarr_invite_url' => 'https://join.example.com/j/' . $invitation['code']] as $key => $value) {
         $service->properties()->updateOrCreate(['key' => $key], ['name' => $key, 'value' => $value]);
@@ -296,7 +296,7 @@ test('media: Seerr connected to Emby imports the customer\'s Emby user', functio
 });
 test('media: a trial on both servers hands both users to the subscription bought after it', function () {
     $trial = chosen('both');
-    $trial->product = (object) ['server' => (object) ['extension' => 'Wizarr'], 'settings' => mediaSettings(['trial_days' => '7'])];
+    $trial->product = (object) ['server' => (object) ['extension' => 'Paywarr'], 'settings' => mediaSettings(['trial_days' => '7'])];
     $data = ext()->createServer($trial, mediaSettings(['trial_days' => '7']), props($trial));
     redeem($data['invites'][0]['code'], 'mette');
     redeem($data['invites'][1]['code'], 'mette');
@@ -304,8 +304,8 @@ test('media: a trial on both servers hands both users to the subscription bought
     ext()->getActions($trial, mediaSettings(['trial_days' => '7']), props($trial));
 
     $paid = new Service(99, $trial->user);
-    $paid->configs = [Wizarr::MEDIA_OPTION => 'both'];
-    $paid->product = (object) ['server' => (object) ['extension' => 'Wizarr'], 'settings' => mediaSettings()];
+    $paid->configs = [Paywarr::MEDIA_OPTION => 'both'];
+    $paid->product = (object) ['server' => (object) ['extension' => 'Paywarr'], 'settings' => mediaSettings()];
     $before = count(state()['invitations']);
     ext()->createServer($paid, mediaSettings(), props($paid));
 
@@ -345,7 +345,7 @@ test('a longer outage fails the suspension loudly instead of pretending it worke
 /* ---------- Silo, directly, without Wizarr ---------- */
 
 test('Silo: a configured access group reaches the ordinary account invitation', function () {
-    $client = new \Paymenter\Extensions\Servers\Wizarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
     $client->createInvitation(['duration' => 'unlimited', 'library_ids' => ['1'], 'access_group_id' => '7']);
     $posts = array_values(array_filter(siloState()['requests'], fn ($r) => $r['method'] === 'POST' && $r['path'] === '/api/v2/admin/invitations'));
     same(1, count($posts), 'one invitation only');
@@ -416,7 +416,7 @@ test('Silo: warn mode does not turn a monitoring warning into a native playback 
 });
 test('Silo: native stream cap preserves the account original override when removed', function () {
     [$service, $account] = siloSubscribed();
-    $client = new \Paymenter\Extensions\Servers\Wizarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
     $client->updateMaxStreams((int) $account, 'mette', fn ($current) => ['max_streams' => 5]);
     $ext = silo();
     $ext->syncSeerr($service, siloSettings(['max_streams' => '2']), props($service), 'active');
@@ -499,10 +499,10 @@ test('own: testConfig talks to Jellyfin itself; a wrong key says so', function (
 test('fresh Paywarr: an empty or retired connection never falls back to the gateway', function () {
     $host = $GLOBALS['STUB'];
     foreach ([[], ['backend' => 'wizarr'], ['connection_type' => 'wizarr', 'backend' => 'own']] as $settings) {
-        $native = new Wizarr($settings + ['host' => $host, 'api_key' => 'stub-key']);
+        $native = new Paywarr($settings + ['host' => $host, 'api_key' => 'stub-key']);
         same('Choose a direct connection in Servers: Plex, Jellyfin, Emby or Silo.', $native->testConfig(), 'invalid configuration requires a direct connection');
     }
-    $own = new Wizarr(['connection_type' => 'jellyfin', 'host' => $host . '/jellyfin', 'api_key' => 'jf-key']);
+    $own = new Paywarr(['connection_type' => 'jellyfin', 'host' => $host . '/jellyfin', 'api_key' => 'jf-key']);
     same(true, $own->testConfig(), 'the production factory can still connect directly');
     same([], array_filter(state()['requests'], fn ($r) => str_starts_with($r['path'], '/api/')), 'no gateway requests were made');
 });
@@ -519,8 +519,8 @@ test('direct servers: one Silo subscription grants a separate Plex invitation an
     $base = $GLOBALS['STUB'];
     $siloConfig = ['connection_type' => 'silo', 'host' => $base . '/silo', 'api_key' => 'sa_full', 'public_url' => 'https://silo.example.com'];
     $plexConfig = ['connection_type' => 'plex', 'host' => $base . '/', 'api_key' => 'plex-token', 'public_url' => 'https://app.plex.tv'];
-    $silo = (object) ['id' => 20, 'name' => 'Silo', 'settings' => $siloConfig, 'extension' => 'Wizarr'];
-    $plex = (object) ['id' => 21, 'name' => 'Family Plex', 'settings' => $plexConfig, 'extension' => 'Wizarr'];
+    $silo = (object) ['id' => 20, 'name' => 'Silo', 'settings' => $siloConfig, 'extension' => 'Paywarr'];
+    $plex = (object) ['id' => 21, 'name' => 'Family Plex', 'settings' => $plexConfig, 'extension' => 'Paywarr'];
     TestWizarr::$additionalServers = [$silo, $plex];
     $ext = ext($siloConfig);
     $settings = siloSettings(['additional_server_ids' => ['21'], 'additional_library_ids' => ['21:202']]);
@@ -566,8 +566,8 @@ test('Requests: Silo and Plex on one subscription have separate quotas and one s
     $siloConfig = ['connection_type' => 'silo', 'host' => $base . '/silo', 'api_key' => 'sa_full', 'public_url' => 'https://silo.example.com'];
     $plexConfig = threeSeerr(['connection_type' => 'plex', 'host' => $base . '/', 'api_key' => 'plex-token',
         'public_url' => 'https://app.plex.tv', 'requests_seerr_instance' => '3']);
-    $silo = (object) ['id' => 20, 'name' => 'Silo', 'settings' => $siloConfig, 'extension' => 'Wizarr'];
-    $plex = (object) ['id' => 21, 'name' => 'Family Plex', 'settings' => $plexConfig, 'extension' => 'Wizarr'];
+    $silo = (object) ['id' => 20, 'name' => 'Silo', 'settings' => $siloConfig, 'extension' => 'Paywarr'];
+    $plex = (object) ['id' => 21, 'name' => 'Family Plex', 'settings' => $plexConfig, 'extension' => 'Paywarr'];
     TestWizarr::$additionalServers = [$silo, $plex];
     $ext = ext($siloConfig);
     $settings = siloSettings(['additional_server_ids' => ['21'], 'request_server_ids' => ['primary', '21']]);
@@ -635,9 +635,9 @@ test('Requests: Silo and Plex on one subscription have separate quotas and one s
 });
 test('Requests: a bundled Silo server can be the only destination', function () {
     $base = $GLOBALS['STUB'];
-    $main = (object) ['id' => 20, 'name' => 'Jellyfin', 'extension' => 'Wizarr', 'settings' => [
+    $main = (object) ['id' => 20, 'name' => 'Jellyfin', 'extension' => 'Paywarr', 'settings' => [
         'connection_type' => 'jellyfin', 'host' => $base . '/jellyfin', 'api_key' => 'jf-key', 'public_url' => 'https://jellyfin.example.com']];
-    $secondary = (object) ['id' => 21, 'name' => 'Cinema Silo', 'extension' => 'Wizarr', 'settings' => [
+    $secondary = (object) ['id' => 21, 'name' => 'Cinema Silo', 'extension' => 'Paywarr', 'settings' => [
         'connection_type' => 'silo', 'host' => $base . '/silo', 'api_key' => 'sa_full', 'public_url' => 'https://silo.example.com']];
     TestWizarr::$additionalServers = [$main, $secondary];
     $ext = ext($main->settings);
@@ -724,15 +724,15 @@ test('own Plex: a replaced server never revokes or reports an old machine share'
 test('Plex replacement library mapping never guesses from reused IDs or duplicate names', function () {
     $old = [['id' => 1, 'name' => 'Movies'], ['id' => 2, 'name' => 'TV'], ['id' => 3, 'name' => 'Kids']];
     $new = [['id' => 8, 'name' => ' movies '], ['id' => 1, 'name' => 'Unrelated'], ['id' => 9, 'name' => 'TV'], ['id' => 10, 'name' => 'TV']];
-    $plan = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::libraries($old, $new);
+    $plan = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::libraries($old, $new);
     same([1 => 8], $plan['matched'], 'unique name maps to new ID');
     same([2 => 'ambiguous', 3 => 'missing'], $plan['review'], 'no guesses for duplicate or missing names');
-    same([], \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::libraries([], $new)['matched'], 'no old inventory means no automatic matches');
+    same([], \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::libraries([], $new)['matched'], 'no old inventory means no automatic matches');
 });
 
 test('Plex replacement: staged plans are bound to the target machine and product approval', function () {
     \App\Models\Property::$rows = [];
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $host = $GLOBALS['STUB'];
     $ext = ext(['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $host]);
     $new = [['id' => 101, 'name' => 'Movies'], ['id' => 202, 'name' => 'Shows']];
@@ -751,7 +751,7 @@ test('Plex replacement: staged plans are bound to the target machine and product
 
 test('Plex replacement: additional library selections and approval are isolated by server', function () {
     \App\Models\Property::$rows = [];
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $raw = ['21:101', '22:101', '22:202'];
     same([101], $P::additionalSelection($raw, 21), 'only chosen server');
     same(['22:101', '22:202', '21:202'], $P::replaceAdditionalSelection($raw, 21, [202]), 'other server unchanged');
@@ -764,12 +764,12 @@ test('Plex replacement: additional library selections and approval are isolated 
 
 test('Plex replacement: recovering an additional grant keeps the primary invitation and retries safely', function () {
     \App\Models\Property::$rows = [];
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $base = $GLOBALS['STUB'];
     $siloConfig = ['connection_type' => 'silo', 'host' => $base . '/silo', 'api_key' => 'sa_full', 'public_url' => 'https://silo.example.com'];
     $plexConfig = ['connection_type' => 'plex', 'host' => $base . '/', 'api_key' => 'plex-token', 'public_url' => 'https://app.plex.tv'];
-    $silo = (object) ['id' => 20, 'name' => 'Silo', 'settings' => $siloConfig, 'extension' => 'Wizarr'];
-    $plex = (object) ['id' => 21, 'name' => 'Plex', 'settings' => $plexConfig, 'extension' => 'Wizarr'];
+    $silo = (object) ['id' => 20, 'name' => 'Silo', 'settings' => $siloConfig, 'extension' => 'Paywarr'];
+    $plex = (object) ['id' => 21, 'name' => 'Plex', 'settings' => $plexConfig, 'extension' => 'Paywarr'];
     TestWizarr::$additionalServers = [$silo, $plex];
     $settings = siloSettings(['additional_server_ids' => ['21'], 'additional_library_ids' => ['21:202']]);
     $service = wizarrService(1, $siloConfig);
@@ -807,12 +807,12 @@ test('Plex replacement: recovering an additional grant keeps the primary invitat
 
 test('Plex replacement: bulk defaults require product approval and do not silently map customer overrides', function () {
     \App\Models\Property::$rows = [];
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $base = $GLOBALS['STUB'];
     $config = ['connection_type' => 'plex', 'host' => $base, 'api_key' => 'plex-token', 'public_url' => 'https://app.plex.tv'];
     $settings = ownSettings(['library_ids' => ['202']]);
     $service = wizarrService(1, $config);
-    $service->product = (object) ['id' => 42, 'server_id' => 7, 'server' => (object) ['id' => 7, 'extension' => 'Wizarr', 'settings' => $config], 'settings' => $settings];
+    $service->product = (object) ['id' => 42, 'server_id' => 7, 'server' => (object) ['id' => 7, 'extension' => 'Paywarr', 'settings' => $config], 'settings' => $settings];
     $ext = ext($config);
     $ext->createServer($service, $settings, []);
     $old = grantProp($service, 'wizarr_invite_code');
@@ -839,14 +839,14 @@ test('Plex replacement: bulk defaults require product approval and do not silent
     $ext->adminRecoverPlexDefault($service, $plan['id']);
     $new = grantProp($service, 'wizarr_invite_code');
     ok($new !== $old, 'new link on the replacement');
-    same('', (string) (props($service)[Wizarr::PROP_LIBRARIES] ?? ''), 'product inheritance is preserved');
+    same('', (string) (props($service)[Paywarr::PROP_LIBRARIES] ?? ''), 'product inheritance is preserved');
     ok($ext->joinTarget($service->user_id, $new, [$service]) !== null, 'new invitation opens on the replacement');
     $ext->adminRecoverPlexDefault($service, $plan['id']);
     same($new, grantProp($service, 'wizarr_invite_code'), 'bulk retry does not replace link');
 });
 
 test('Plex replacement: only complete unique mappings are suggested and explicit target choices are validated', function () {
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $plan = ['matched' => [1 => 8, 2 => 9], 'review' => [3 => 'missing']];
     same([8, 9], $P::suggestSelection([1, 2], $plan), 'complete mapping');
     same([], $P::suggestSelection([1, 3], $plan), 'partial mapping never preselected');
@@ -894,8 +894,8 @@ test('own Plex: friends shared outside Paywarr are taken in, can be linked, paus
 test('Media server users: invite to the shop; a purchase with the same confirmed address takes over the user', function () {
     \App\Models\Property::$rows = [];
     \Illuminate\Support\Facades\Mail::$sent = [];
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('shop_invites', []);
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('cleanup_keep', []);
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::storePut('shop_invites', []);
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::storePut('cleanup_keep', []);
     $config = ['connection_type' => 'plex', 'api_key' => 'plex-token', 'host' => $GLOBALS['STUB'] . '/'];
     $ext = ext($config);
     $backend = $ext->adminInventory([(object) ['id' => 7, 'name' => 'Plex', 'settings' => $config]], [])[0];
@@ -910,30 +910,30 @@ test('Media server users: invite to the shop; a purchase with the same confirmed
     same(['paid: has a subscription', 'nomail: no mail address'], $skipped, 'never a user with a subscription, nor one without an address');
     same(1, count(mailsTo('anna@example.com')), 'one mail');
     ok(str_contains(mailsTo('anna@example.com')[0]['html'] ?? json_encode(mailsTo('anna@example.com')[0]), 'anna@example.com'), 'it names the address to buy with');
-    ok(isset(\Paymenter\Extensions\Servers\Wizarr\Wizarr::cleanupKeep()[$backend['key'] . '|' . $rows['anna']['id']]), 'kept until they buy');
+    ok(isset(\Paymenter\Extensions\Servers\Paywarr\Paywarr::cleanupKeep()[$backend['key'] . '|' . $rows['anna']['id']]), 'kept until they buy');
     same([[], ['anna: invited already']], $ext->inviteToShop([$rows['anna']]), 'not mailed twice');
 
     $settings = ownSettings(['library_ids' => ['202']]);
-    $product = (object) ['server_id' => 7, 'server' => (object) ['id' => 7, 'extension' => 'Wizarr'], 'settings' => []];
+    $product = (object) ['server_id' => 7, 'server' => (object) ['id' => 7, 'extension' => 'Paywarr'], 'settings' => []];
     $stranger = service(2, 'anna@example.com');
     $stranger->product = $product;
     $ext->createServer($stranger, $settings, $stranger->propertyArray());
     same(null, grantProp($stranger, 'wizarr_users'), 'an unconfirmed address: not given the user (a normal invitation instead)');
-    ok(isset(\Paymenter\Extensions\Servers\Wizarr\Wizarr::shopInvites()[$backend['key'] . '|' . $rows['anna']['id']]), 'the invitation stays');
+    ok(isset(\Paymenter\Extensions\Servers\Paywarr\Paywarr::shopInvites()[$backend['key'] . '|' . $rows['anna']['id']]), 'the invitation stays');
 
     $anna = service(3, 'Anna@Example.com');
     $anna->product = $product;
     $anna->user->email_verified_at = '2026-12-01 10:00:00';
     $before = count(array_filter(state()['requests'], fn ($r) => $r['path'] === 'plex:invite'));
     $ext->createServer($anna, $settings, $anna->propertyArray());
-    same([], \Paymenter\Extensions\Servers\Wizarr\Wizarr::shopInvites(), 'confirmed address: the invitation is used');
-    same([], \Paymenter\Extensions\Servers\Wizarr\Wizarr::cleanupKeep(), 'and no longer kept: the subscription has it now');
+    same([], \Paymenter\Extensions\Servers\Paywarr\Paywarr::shopInvites(), 'confirmed address: the invitation is used');
+    same([], \Paymenter\Extensions\Servers\Paywarr\Paywarr::cleanupKeep(), 'and no longer kept: the subscription has it now');
     same($rows['anna']['id'] . ':anna:plex', grantProp($anna, 'wizarr_users'), 'anna\'s user belongs to the new subscription');
     same($before, count(array_filter(state()['requests'], fn ($r) => $r['path'] === 'plex:invite')), 'no new Plex invitation: the same share');
 });
 test('shop invitations: forgotten by the clean-up once the user has a subscription some other way, or is gone', function () {
     \App\Models\Property::$rows = [];
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $invite = fn (int $id, string $name, bool $keep) => ['email' => $name . '@example.com', 'user_id' => $id, 'server_id' => 7, 'username' => $name, 'server' => 'Plex', 'at' => 1, 'keep' => $keep];
     $W::storePut('shop_invites', ['b|1' => $invite(1, 'waiting', true), 'b|2' => $invite(2, 'bought', true), 'b|3' => $invite(3, 'gone', false), 'other|4' => $invite(4, 'unseen', false)]);
     $W::storePut('cleanup_keep', ['b|1' => 1, 'b|2' => 1, 'b|3' => 1]);
@@ -947,10 +947,10 @@ test('shop invitations: forgotten by the clean-up once the user has a subscripti
 });
 test('Silo: an administrator or the owner is never listed', function () {
     same([true, true, true, false], [
-        \Paymenter\Extensions\Servers\Wizarr\SiloClient::isAdmin(['role' => 'admin']),
-        \Paymenter\Extensions\Servers\Wizarr\SiloClient::isAdmin(['role' => 'Owner']),
-        \Paymenter\Extensions\Servers\Wizarr\SiloClient::isAdmin(['role' => 'user', 'is_owner' => true]),
-        \Paymenter\Extensions\Servers\Wizarr\SiloClient::isAdmin(['role' => 'user', 'is_owner' => false]),
+        \Paymenter\Extensions\Servers\Paywarr\SiloClient::isAdmin(['role' => 'admin']),
+        \Paymenter\Extensions\Servers\Paywarr\SiloClient::isAdmin(['role' => 'Owner']),
+        \Paymenter\Extensions\Servers\Paywarr\SiloClient::isAdmin(['role' => 'user', 'is_owner' => true]),
+        \Paymenter\Extensions\Servers\Paywarr\SiloClient::isAdmin(['role' => 'user', 'is_owner' => false]),
     ], 'role admin or owner, or the owner flag');
 });
 test('own: payment makes an invitation that opens in the client area, for that customer only', function () {
@@ -964,7 +964,7 @@ test('own: payment makes an invitation that opens in the client area, for that c
     same(null, own()->joinTarget(999, $code, [$service]), 'another customer: nothing');
     same(null, own()->joinTarget($service->user_id, str_repeat('a', 16), [$service]), 'a made-up code: nothing');
     same('invitation', own()->joinTarget($service->user_id, $code, [$service])['kind'] ?? null, 'the customer: their invitation');
-    $client = new \Paymenter\Extensions\Servers\Wizarr\OwnClient('jellyfin', $GLOBALS['STUB'] . '/jellyfin', 'jf-key');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\OwnClient('jellyfin', $GLOBALS['STUB'] . '/jellyfin', 'jf-key');
     same(null, $client->invitations()[0]['opened_at'] ?? null, 'checking eligibility does not count as opening');
     own()->joinTarget(999, $code, [$service], trackOpened: true);
     same(null, $client->invitations()[0]['opened_at'] ?? null, 'someone else cannot mark it opened');
@@ -978,10 +978,10 @@ test('own: a friend pass link opens for the friend signed in with that address, 
     $giver->status = 'active';
     \App\Models\Service::$all = [41 => $giver];
     own()->createServer($giver, ownSettings(), $giver->propertyArray());
-    $client = new \Paymenter\Extensions\Servers\Wizarr\OwnClient('jellyfin', $GLOBALS['STUB'] . '/jellyfin', 'jf-key');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\OwnClient('jellyfin', $GLOBALS['STUB'] . '/jellyfin', 'jf-key');
     $invitation = $client->createInvitation(['server_ids' => [1], 'duration' => 'unlimited', 'unlimited' => false, 'expires_in_days' => 7]);
     $code = (string) $invitation['code'];
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('friend_passes', ['p1' => ['id' => 'p1', 'by' => 1, 'service' => 41, 'email' => 'friend@example.com', 'name' => '', 'grant' => '1',
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::storePut('friend_passes', ['p1' => ['id' => 'p1', 'by' => 1, 'service' => 41, 'email' => 'friend@example.com', 'name' => '', 'grant' => '1',
         'invitation' => (string) $invitation['id'], 'code' => $code, 'created' => time(), 'claimed' => null, 'user' => null, 'ends' => null, 'warned' => null, 'done' => null, 'outcome' => null]]);
     $friend = new \App\Models\User('Friend@Example.com');
     $friend->id = 77;
@@ -997,7 +997,7 @@ test('own: a friend pass link opens for the friend signed in with that address, 
     same(null, own()->joinTarget(77, $code, []), 'used: nothing');
     \App\Models\User::$all = [];
     \App\Models\Service::$all = [];
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('friend_passes', []);
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::storePut('friend_passes', []);
 });
 test('own: the customer makes their user with the product\'s libraries; checked names and passwords', function () {
     \App\Models\Property::$rows = [];
@@ -1009,7 +1009,7 @@ test('own: the customer makes their user with the product\'s libraries; checked 
         try {
             own()->joinSubmit($target, $name, $pw, $again);
             ok(false, 'refused: ' . $name);
-        } catch (\Paymenter\Extensions\Servers\Wizarr\WizarrException $e) {
+        } catch (\Paymenter\Extensions\Servers\Paywarr\WizarrException $e) {
             ok(str_contains($e->getMessage(), $says), $says . ': ' . $e->getMessage());
         }
     }
@@ -1071,7 +1071,7 @@ test('own: overdue disables the same user, paid enables it, ended deletes it; ad
     same(null, ownUser('jellyfin', 'mette'), 'deleted when it ended');
     same('owner', state()['jellyfin']['users'][0]['Name'], 'the owner is still there');
     same(['owner'], array_values(array_diff(array_column(state()['jellyfin']['users'], 'Name'), [])), 'nothing else left');
-    $client = new \Paymenter\Extensions\Servers\Wizarr\OwnClient('jellyfin', $GLOBALS['STUB'] . '/jellyfin', 'jf-key');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\OwnClient('jellyfin', $GLOBALS['STUB'] . '/jellyfin', 'jf-key');
     same([], array_column($client->users(), 'username'), 'administrators are not even listed');
 });
 test('own: a new password in the client area, with a link that works once', function () {
@@ -1106,7 +1106,7 @@ test('media: with one server on the product the choice is left alone, so it can\
     $data = ext()->createServer($service, settings(['server_ids' => ['1']]), props($service));
     ok(($data['invite_code'] ?? '') !== '', 'an invitation was made');
     $silo = service(2);
-    $silo->configs = [Wizarr::MEDIA_OPTION => 'jellyfin,plex'];
+    $silo->configs = [Paywarr::MEDIA_OPTION => 'jellyfin,plex'];
     ok(str_contains(silo()->createServer($silo, siloSettings(), props($silo))['invite_url'], 'silo.example.com'), 'on Silo too');
 });
 test('client area: paid and no invitation yet says "being prepared", later offers a new link', function () {
@@ -1141,11 +1141,11 @@ test('Silo: administrators are never changed, and other accounts never matched',
     silo()->suspendServer($service, siloSettings(), $service->propertyArray());
     same([true, false], [siloAccount('2')['enabled'], siloAccount($account)['enabled']], 'only the account the invitation made');
 
-    $client = new \Paymenter\Extensions\Servers\Wizarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
     try {
         $client->disableUser(1);
         $refused = false;
-    } catch (\Paymenter\Extensions\Servers\Wizarr\WizarrException $e) {
+    } catch (\Paymenter\Extensions\Servers\Paywarr\WizarrException $e) {
         $refused = true;
     }
     same([true, true], [$refused, siloAccount('1')['enabled']], 'the owner is refused, client side');
@@ -1155,7 +1155,7 @@ test('Silo: long account and invitation lists are read page by page', function (
     for ($i = 0; $i < 230; $i++) {
         stub('/_test/silo-add', ['username' => "user$i", 'email' => "user$i@example.com"]);
     }
-    $client = new \Paymenter\Extensions\Servers\Wizarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
     same(230, count($client->users()), 'all of them, owner left out');
     $pages = array_filter(siloState()['requests'], fn ($r) => str_starts_with($r['path'], '/api/v2/admin/users'));
     same(2, count($pages), 'two pages of 200');
@@ -1189,7 +1189,7 @@ test('streams: over "Max streams at once" the newest are stopped, the customer w
     same([], ext()->enforceStreamLimits([$stream('a', 1), $stream('b', 1), $stream('c', 1)], [adminCustomer()], $now, fakeTracearr()), 'no limit on the product: nothing');
 });
 /* ---------- Tautulli instead of Tracearr (Plex only) ---------- */
-function tautulliExt(array $config = []): \Paymenter\Extensions\Servers\Wizarr\Wizarr
+function tautulliExt(array $config = []): \Paymenter\Extensions\Servers\Paywarr\Paywarr
 {
     global $STUB;
 
@@ -1233,16 +1233,16 @@ test('Tautulli: plays, new titles and libraries in Tracearr\'s fields; posters o
 
     $added = $source->recentlyAdded($now - 7 * 86400);
     same([['The Show', 'show', 'tautulli:100'], ['Film', 'movie', 'tautulli:42']], array_map(fn ($r) => [$r['title'], $r['media_type'], $r['poster_url']], $added), 'a show once (episode and season), the movie; nothing older');
-    same('tautulli:42', \Paymenter\Extensions\Servers\Wizarr\Wizarr::addedPosterPath($added[1]), 'its poster path is kept');
+    same('tautulli:42', \Paymenter\Extensions\Servers\Paywarr\Paywarr::addedPosterPath($added[1]), 'its poster path is kept');
     same([['E2', '100'], ['Season 1', '100']], array_map(fn ($r) => [$r['title'], $r['grandparent_rating_key']], $source->recentlyAddedEpisodes($now - 7 * 86400)), 'new episodes, by their show');
-    same(['movies' => 120, 'shows' => 30, 'episodes' => 900, 'uhd' => 0, 'bytes' => 0], \Paymenter\Extensions\Servers\Wizarr\Wizarr::libraryTotals($source->libraries()), 'the library in numbers, without removed libraries');
+    same(['movies' => 120, 'shows' => 30, 'episodes' => 900, 'uhd' => 0, 'bytes' => 0], \Paymenter\Extensions\Servers\Paywarr\Paywarr::libraryTotals($source->libraries()), 'the library in numbers, without removed libraries');
 
     same('image/png', $source->poster('tautulli:42')['type'] ?? null, 'a poster');
     same(null, $source->poster('tautulli:7'), 'no image: none (it is left out from then on)');
     foreach (['tautulli:0', 'tautulli:42/../x', '/library/metadata/42/thumb', 'tautulli:42?cmd=get_users'] as $bad) {
         same(null, $source->poster($bad), 'only a title ID: ' . $bad);
     }
-    ok(\Paymenter\Extensions\Servers\Wizarr\Wizarr::isPosterPath('tautulli:42') && \Paymenter\Extensions\Servers\Wizarr\Wizarr::isPosterPath('/api/v1/images/proxy?x=1'), 'both kinds of poster may be listed');
+    ok(\Paymenter\Extensions\Servers\Paywarr\Paywarr::isPosterPath('tautulli:42') && \Paymenter\Extensions\Servers\Paywarr\Paywarr::isPosterPath('/api/v1/images/proxy?x=1'), 'both kinds of poster may be listed');
     same([], $source->violations($now - 86400), 'no rule breaks in Tautulli');
 });
 test('Tautulli: stream limits stop the newest Plex stream through Tautulli', function () {
@@ -1268,9 +1268,9 @@ test('Tautulli: a wrong key or an unreachable Tautulli never puts the key in an 
     $errors = [];
     foreach ([[$STUB . '/tautulli', 'wrong-secret-key'], ['http://127.0.0.1:1', 'tau_test']] as [$url, $key]) {
         try {
-            (new \Paymenter\Extensions\Servers\Wizarr\TautulliClient($url, $key, 2))->history(time() - 86400);
+            (new \Paymenter\Extensions\Servers\Paywarr\TautulliClient($url, $key, 2))->history(time() - 86400);
             $errors[] = '';
-        } catch (\Paymenter\Extensions\Servers\Wizarr\WizarrException $e) {
+        } catch (\Paymenter\Extensions\Servers\Paywarr\WizarrException $e) {
             $errors[] = $e->getMessage();
         }
     }
@@ -1279,7 +1279,7 @@ test('Tautulli: a wrong key or an unreachable Tautulli never puts the key in an 
 });
 test('Plex: not set up says so; set up, it tests the server and never shows the token in an error', function () {
     global $STUB;
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $keep = \App\Models\Property::$rows;
     ok(!ext()->plexConfigured(), 'not set up');
     $threw = '';
@@ -1311,7 +1311,7 @@ test('Plex: not set up says so; set up, it tests the server and never shows the 
 test('Plex: shares next to the customers, problems first; only real shares can be removed', function () {
     global $STUB;
     stub('/_test/reset');
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $keep = \App\Models\Property::$rows;
     $W::updateGlobalSettings(['plex_url' => $STUB, 'plex_token' => 'plex-token']);
     $W::storePut('plex_machine', 'machine-1');
@@ -1344,7 +1344,7 @@ test('Plex: shares next to the customers, problems first; only real shares can b
 test('Plex: sign-in PIN, and only private networks are looked on', function () {
     global $STUB;
     stub('/_test/reset');
-    $C = \Paymenter\Extensions\Servers\Wizarr\PlexClient::class;
+    $C = \Paymenter\Extensions\Servers\Paywarr\PlexClient::class;
     $pin = $C::startPin('client-1', $STUB . '/plextv');
     same(['4242', 'pin-code'], [$pin['id'], $pin['code']], 'a PIN');
     ok(str_starts_with($pin['url'], 'https://app.plex.tv/auth#?') && str_contains($pin['url'], 'pin-code'), 'the page to approve it');
@@ -1363,7 +1363,7 @@ test('Plex: sign-in PIN, and only private networks are looked on', function () {
 test('Plex: an XML server response can verify a connection', function () {
     $base = $GLOBALS['STUB'];
     stub('/_test/set', ['plex' => ['xml_identity' => true]]);
-    $client = new \Paymenter\Extensions\Servers\Wizarr\PlexClient($base, 'plex-token', 'client-1', $base . '/plextv');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\PlexClient($base, 'plex-token', 'client-1', $base . '/plextv');
     same(['name' => 'Home Plex', 'version' => '1.41.0', 'machine' => 'machine-1', 'owner' => 'plex-owner'], $client->test(), 'XML media server plus JSON Plex account');
 });
 test('Plex page: while a sign-in waits, the section itself asks plex.tv again (wire:poll on a Text is not drawn)', function () {
@@ -1374,7 +1374,7 @@ test('Plex page: while a sign-in waits, the section itself asks plex.tv again (w
 
 
 test('Plex migration: batch defaults match complete explicit selections against live names and never guess', function () {
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $plan = ['id' => 'p1', 'old' => [['id' => 1, 'name' => 'Movies'], ['id' => 2, 'name' => 'TV']], 'new' => [['id' => 8, 'name' => 'Movies'], ['id' => 9, 'name' => 'TV']]];
     same([8, 9], $P::migrationSelection([2, 1], $plan, []), 'complete selection migrated and canonicalized');
     same([], $P::migrationSelection([], $plan, []), 'implicit all requires review');
@@ -1389,7 +1389,7 @@ test('Plex migration: batch defaults match complete explicit selections against 
 
 test('Plex migration: ordinary address change on the same machine is not a replacement', function () {
     \App\Models\Property::$rows = [];
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $old = [['id' => 101, 'name' => 'Movies']];
     $P::remember('http://old.example.test', 'machine-1', $old);
     $P::stage(7, 'http://old.example.test', 'http://new.example.test', 'machine-1', $old);
@@ -1399,7 +1399,7 @@ test('Plex migration: ordinary address change on the same machine is not a repla
 
 test('Plex migration: logical server observation detects manual address and machine changes without losing old names', function () {
     \App\Models\Property::$rows = [];
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $old = [['id' => 101, 'name' => 'Movies']];
     $new = [['id' => 202, 'name' => 'Movies']];
     $P::observe(7, 'http://old.example.test', 'machine-1', $old);
@@ -1416,7 +1416,7 @@ test('Plex migration: logical server observation detects manual address and mach
 
 test('Plex migration: missing prior inventory is not fabricated from the replacement', function () {
     \App\Models\Property::$rows = [];
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $P::observe(7, 'http://new.example.test', 'machine-2', [['id' => 202, 'name' => 'Movies']]);
     same([], $P::staged(7), 'first observation cannot know the old server');
 });
@@ -1424,12 +1424,12 @@ test('Plex migration: missing prior inventory is not fabricated from the replace
 
 test('Plex migration: automatic override mapping is explicit and retry preserves inherited defaults', function () {
     \App\Models\Property::$rows = [];
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $base = $GLOBALS['STUB'];
     $config = ['connection_type' => 'plex', 'host' => $base, 'api_key' => 'plex-token', 'public_url' => 'https://app.plex.tv'];
     $oldSettings = ownSettings(['library_ids' => ['101', '202']]);
     $service = wizarrService(1, $config);
-    $service->product = (object) ['id' => 42, 'server_id' => 7, 'server' => (object) ['id' => 7, 'extension' => 'Wizarr', 'settings' => $config], 'settings' => $oldSettings];
+    $service->product = (object) ['id' => 42, 'server_id' => 7, 'server' => (object) ['id' => 7, 'extension' => 'Paywarr', 'settings' => $config], 'settings' => $oldSettings];
     $ext = ext($config);
     $ext->createServer($service, $oldSettings, []);
     $ext->adminSetLibraries($service, [101]);
@@ -1440,7 +1440,7 @@ test('Plex migration: automatic override mapping is explicit and retry preserves
     $P::rememberProduct(42, $plan['id'], [101, 202], [101, 202]);
     $ext = ext($config);
     $ext->adminRecoverPlexDefault($service, $plan['id'], true);
-    same('101', (string) (props($service)[Wizarr::PROP_LIBRARIES] ?? ''), 'customer override remains restricted');
+    same('101', (string) (props($service)[Paywarr::PROP_LIBRARIES] ?? ''), 'customer override remains restricted');
     $new = grantProp($service, 'wizarr_invite_code');
     ok($new !== $old, 'new replacement link');
     $ext->adminRecoverPlexDefault($service, $plan['id'], true);
@@ -1450,7 +1450,7 @@ test('Plex migration: automatic override mapping is explicit and retry preserves
 
 test('Plex migration: a subsequent physical replacement never guesses mixed-generation library IDs', function () {
     \App\Models\Property::$rows = [];
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $P::observe(7, 'http://old.example.test', 'machine-1', [['id' => 1, 'name' => 'Movies']]);
     $P::observe(7, 'http://new.example.test', 'machine-2', [['id' => 2, 'name' => 'Movies']]);
     $P::observe(7, 'http://third.example.test', 'machine-3', [['id' => 3, 'name' => 'Movies']]);
@@ -1460,7 +1460,7 @@ test('Plex migration: a subsequent physical replacement never guesses mixed-gene
 
 test('Plex migration: explicit preparation works without old inventory and does not reset a reviewed plan', function () {
     \App\Models\Property::$rows = [];
-    $P = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::class;
     $new = [['id' => 202, 'name' => 'Movies']];
     same(false, $P::prepareSaved(7, 'http://new.example.test', 'machine-2', $new, ['machine' => 'machine-2', 'libraries' => $new]), 'known same machine is only reconnect');
     same(true, $P::prepareSaved(7, 'http://new.example.test', 'machine-2', $new, []), 'administrator may stage a manually saved replacement');

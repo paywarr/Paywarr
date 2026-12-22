@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -47,7 +47,7 @@ trait Satisfaction
         if (!$this->truthy($this->config('survey') ?? false)) {
             return $result;
         }
-        $services ??= Service::where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        $services ??= Service::where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with(['product.settings', 'product.server', 'user'])->get();
         $byUser = [];
         foreach ($services as $service) {
@@ -83,7 +83,7 @@ trait Satisfaction
         $askedWhy = self::storeGet('survey_why_asked', []);
         foreach ($cancellations as $cancellation) {
             $service = $cancellation->service;
-            if (!$service || !$service->user || ($service->product?->server?->extension ?? null) !== 'Wizarr' || isset($askedWhy[$cancellation->id])) {
+            if (!$service || !$service->user || ($service->product?->server?->extension ?? null) !== 'Paywarr' || isset($askedWhy[$cancellation->id])) {
                 continue;
             }
             try {

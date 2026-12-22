@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
@@ -48,7 +48,7 @@ trait WatchParty
             return [];
         }
 
-        return Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        return Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->pluck('product_id')->map(fn ($id) => (int) $id)->all();
     }
 
@@ -156,7 +156,7 @@ trait WatchParty
             $party = $all[$id];
             foreach (array_keys($party['going']) as $userId) {
                 $service = Service::with(['product.server', 'user'])->where('user_id', $userId)->where('status', 'active')
-                    ->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->first();
+                    ->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->first();
                 if (!$service) {
                     continue;
                 }

@@ -11,8 +11,8 @@ use App\Helpers\NotificationHelper;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 
 /* ---------- Discord membership at checkout ---------- */
@@ -238,7 +238,7 @@ test('discord leavers: only Discord-only products, with the setting on, and cust
 });
 test('discord leavers: Discord not answering changes nothing, and each customer is asked once', function () {
     $log = [];
-    $down = fn () => throw new \Paymenter\Extensions\Servers\Wizarr\DiscordException('Discord is down');
+    $down = fn () => throw new \Paymenter\Extensions\Servers\Paywarr\DiscordException('Discord is down');
     same([], leavers([discordCustomer(99)], 1000, $down, $log), 'nothing done');
     same([], $log, 'nobody told');
     $asked = 0;
@@ -256,8 +256,8 @@ test('discord leavers: a suspension for another reason is not lifted on rejoin',
 });
 test('discord leavers: the customer messages are translated', function () {
     inLocale('da', function () {
-        same('Din adgang er sat på pause', \Paymenter\Extensions\Servers\Wizarr\Wizarr::t('Your access is paused'), 'title');
-        ok(str_contains(\Paymenter\Extensions\Servers\Wizarr\Wizarr::t('Your subscription :service needs you on our Discord. Join again within :hours hours, or your access will be paused.', ['service' => 'Silo', 'hours' => 24]), 'inden for 24 timer'), 'body');
+        same('Din adgang er sat på pause', \Paymenter\Extensions\Servers\Paywarr\Paywarr::t('Your access is paused'), 'title');
+        ok(str_contains(\Paymenter\Extensions\Servers\Paywarr\Paywarr::t('Your subscription :service needs you on our Discord. Join again within :hours hours, or your access will be paused.', ['service' => 'Silo', 'hours' => 24]), 'inden for 24 timer'), 'body');
     });
 });
 
@@ -268,11 +268,11 @@ test('Discord commands: signed requests only, and answers for the customer who a
     $body = '{"type":1}';
     $ts = (string) time();
     $signature = bin2hex(sodium_crypto_sign_detached($ts . $body, sodium_crypto_sign_secretkey($keys)));
-    same(true, \Paymenter\Extensions\Servers\Wizarr\Wizarr::discordSignatureValid($public, $signature, $ts, $body), 'signed');
-    same(false, \Paymenter\Extensions\Servers\Wizarr\Wizarr::discordSignatureValid($public, $signature, $ts, '{"type":2}'), 'changed body');
-    same(false, \Paymenter\Extensions\Servers\Wizarr\Wizarr::discordSignatureValid($public, $signature, (string) (time() - 3600), $body), 'old');
-    same(['status', 'newlink', 'stats', 'password'], array_column(\Paymenter\Extensions\Servers\Wizarr\Wizarr::commandDefinitions(), 'name'), 'four commands');
-    same('nytlink', \Paymenter\Extensions\Servers\Wizarr\Wizarr::commandDefinitions()[1]['name_localizations']['da'], 'in Danish too');
+    same(true, \Paymenter\Extensions\Servers\Paywarr\Paywarr::discordSignatureValid($public, $signature, $ts, $body), 'signed');
+    same(false, \Paymenter\Extensions\Servers\Paywarr\Paywarr::discordSignatureValid($public, $signature, $ts, '{"type":2}'), 'changed body');
+    same(false, \Paymenter\Extensions\Servers\Paywarr\Paywarr::discordSignatureValid($public, $signature, (string) (time() - 3600), $body), 'old');
+    same(['status', 'newlink', 'stats', 'password'], array_column(\Paymenter\Extensions\Servers\Paywarr\Paywarr::commandDefinitions(), 'name'), 'four commands');
+    same('nytlink', \Paymenter\Extensions\Servers\Paywarr\Paywarr::commandDefinitions()[1]['name_localizations']['da'], 'in Danish too');
 
     ok(str_contains(ext()->answerCommand('status', '999'), 'Connect Discord'), 'unknown: connect first');
     $service = adminCustomer(false);

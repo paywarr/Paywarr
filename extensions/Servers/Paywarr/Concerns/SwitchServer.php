@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -213,7 +213,7 @@ trait SwitchServer
     public function switchPage($service)
     {
         $service = Service::with(['product.settings', 'product.server', 'properties', 'user', 'plan'])->find((int) $service);
-        if (!$service || (int) $service->user_id !== (int) Auth::id() || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+        if (!$service || (int) $service->user_id !== (int) Auth::id() || ($service->product?->server?->extension ?? null) !== 'Paywarr') {
             abort(404);
         }
         $ext = $this->forServiceServer($service);

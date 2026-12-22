@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -60,8 +60,8 @@ trait Help
         }
 
         return (bool) \Illuminate\Support\Facades\Cache::remember('wizarr:has-subscription:' . $user->id, 300, function () use ($user) {
-            foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->with('product.server')->get() as $service) {
-                if (in_array($service->status, ['active', 'suspended'], true) && ($service->product?->server?->extension ?? null) === 'Wizarr') {
+            foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->with('product.server')->get() as $service) {
+                if (in_array($service->status, ['active', 'suspended'], true) && ($service->product?->server?->extension ?? null) === 'Paywarr') {
                     return true;
                 }
             }
@@ -77,7 +77,7 @@ trait Help
             return [];
         }
         $types = [];
-        foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->with(['product.server', 'properties'])->get() as $service) {
+        foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->with(['product.server', 'properties'])->get() as $service) {
             if (!in_array($service->status, ['active', 'suspended'], true)) {
                 continue;
             }

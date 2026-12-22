@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Models\Service;
 use Illuminate\Support\Facades\Log;
@@ -180,7 +180,7 @@ trait ShopInvites
     /** Every subscription on a Wizarr server: who owns which user. */
     protected function wizarrServices(): iterable
     {
-        return \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::services();
+        return \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::services();
     }
 
     private function adoptInvitedUserQuietly(Service $service, array $settings, array $properties): bool

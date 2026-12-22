@@ -11,8 +11,8 @@ use App\Helpers\NotificationHelper;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 
 /* ---------- "your access is ready" banner ---------- */
@@ -113,13 +113,13 @@ test('shop gate: member gets in, non-member is sent to join', function () {
     same('join', access(true, false, '4242', false), 'not a member');
 });
 test('shop gate: Discord down -> "try again", never silently open', function () {
-    same('unavailable', access(true, false, '4242', new \Paymenter\Extensions\Servers\Wizarr\DiscordException('down')), 'closed');
+    same('unavailable', access(true, false, '4242', new \Paymenter\Extensions\Servers\Paywarr\DiscordException('down')), 'closed');
     same(1, count(Log::$warnings), 'logged');
 });
 
 /* ---------- languages ---------- */
 test('admin: the sidebar and the dashboard use the same groups, and every Paywarr page is in one', function () {
-    $M = \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrMenu::class;
+    $M = \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrMenu::class;
     $listed = [];
     foreach ($M::GROUPS as [, $pages]) {
         $listed = array_merge($listed, $pages);
@@ -129,12 +129,12 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     foreach (glob(dirname(__DIR__) . '/../extensions/Servers/Paywarr/Admin/Pages/Paywarr*.php') as $file) {
         $name = basename($file, '.php');
         if ($name !== 'PaywarrOverview') {
-            $files[] = 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\' . $name;
-            ok(str_contains((string) file_get_contents($file), 'use \\Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\InPaywarrMenu;'), $name . ' takes its place from the menu');
+            $files[] = 'Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\Pages\\' . $name;
+            ok(str_contains((string) file_get_contents($file), 'use \\Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\InPaywarrMenu;'), $name . ' takes its place from the menu');
         }
     }
     same([], array_values(array_diff($files, $listed)), 'pages missing from the menu');
-    same('Paywarr: Customers', $M::groupOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrCustomers'), 'a group');
+    same('Paywarr: Customers', $M::groupOf('Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\Pages\\PaywarrCustomers'), 'a group');
     foreach ($M::GROUPS as $title => [$description]) {
         same($description, $M::groupDescription($title, 'en'), 'preserve English group description');
         $da = $M::groupDescription($title, 'da');
@@ -142,7 +142,7 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     }
     same('Adgang', $M::menuLabel('Access', 'da'), 'Danish access hub');
     same('Custom', $M::menuLabel('Custom', 'da'), 'unknown labels survive');
-    same('Paywarr: Setup and status', $M::groupOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrStatus'), 'another');
+    same('Paywarr: Setup and status', $M::groupOf('Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\Pages\\PaywarrStatus'), 'another');
     same(['Customers', 'Viewing', 'Mail and offers', 'Setup and status'], array_keys($M::GROUPS), 'four groups, in this order');
     same('Paywarr: Viewing', $M::groupOf('Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\StatsServers'), 'Paywarr Stats\' pages, once');
     same('Paywarr: Mail and offers', $M::groupOf('Paymenter\\Extensions\\Others\\PaywarrSeasons\\Admin\\Pages\\SeasonsCalendar'), 'the Christmas calendar');
@@ -155,7 +155,7 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
         ok(str_contains($code, 'use InPaywarrMenu;') || str_contains($code, 'extends EventListPage'), $name . ' uses the menu');
         same('Paywarr: Mail and offers', $M::groupOf('Paymenter\\Extensions\\Others\\PaywarrSeasons\\Admin\\Pages\\' . $name), $name . ' is in the menu');
     }
-    ok($M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrPrices') < $M::sortOf('Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\Pages\\PaywarrSettings'), 'groups in order');
+    ok($M::sortOf('Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\Pages\\PaywarrPrices') < $M::sortOf('Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\Pages\\PaywarrSettings'), 'groups in order');
     same(null, $M::groupOf('Nobody'), 'not ours');
     $hubbed = [];
     foreach ($M::HUBS as $hub => [$icon, $pages]) {
@@ -235,23 +235,23 @@ test('admin theme: Paymenter files are only replaced where they are Paymenter\'s
         [$hash, $name] = preg_split('/\s+/', $line, 2);
         same($hash, hash_file('sha256', $root . '/public/paywarr-admin/vendor/' . $name), $name . ' matches SHA256SUMS');
     }
-    $tags = (new ReflectionClass(\Paymenter\Extensions\Servers\Wizarr\Admin\AdminTheme::class))->getConstant('FILES');
+    $tags = (new ReflectionClass(\Paymenter\Extensions\Servers\Paywarr\Admin\AdminTheme::class))->getConstant('FILES');
     foreach ($tags as $file) {
         ok(is_file($root . '/public/paywarr-admin/' . $file), $file . ' is there');
     }
 });
 test('languages: English by default, Danish when Paymenter is set to Danish', function () {
-    same('Reset password', Wizarr::t('Reset password'), 'English');
-    same('Nulstil adgangskode', inLocale('da', fn () => Wizarr::t('Reset password')), 'Danish');
-    same('Nulstil adgangskode', inLocale('da_DK', fn () => Wizarr::t('Reset password')), 'da_DK uses da');
-    same('Reset password', inLocale('de', fn () => Wizarr::t('Reset password')), 'no German file: English');
-    same('Reset password', inLocale('../../x', fn () => Wizarr::t('Reset password')), 'odd locale: English, no file read');
+    same('Reset password', Paywarr::t('Reset password'), 'English');
+    same('Nulstil adgangskode', inLocale('da', fn () => Paywarr::t('Reset password')), 'Danish');
+    same('Nulstil adgangskode', inLocale('da_DK', fn () => Paywarr::t('Reset password')), 'da_DK uses da');
+    same('Reset password', inLocale('de', fn () => Paywarr::t('Reset password')), 'no German file: English');
+    same('Reset password', inLocale('../../x', fn () => Paywarr::t('Reset password')), 'odd locale: English, no file read');
 });
 test('languages: placeholders are filled in, in both languages', function () {
     same('4 days left', ext()->remainingText(4 * 86400), 'English');
     same('4 dage tilbage', inLocale('da', fn () => ext()->remainingText(4 * 86400)), 'Danish');
-    same('Discord forbundet som Mette.', inLocale('da', fn () => Wizarr::t('Discord connected as :name.', ['name' => 'Mette'])), 'name');
-    same(':date – ends Nov 19', Wizarr::t(':remaining – ends :date', ['remaining' => ':date', 'date' => 'Nov 19']), 'a value that looks like a placeholder stays as it is');
+    same('Discord forbundet som Mette.', inLocale('da', fn () => Paywarr::t('Discord connected as :name.', ['name' => 'Mette'])), 'name');
+    same(':date – ends Nov 19', Paywarr::t(':remaining – ends :date', ['remaining' => ':date', 'date' => 'Nov 19']), 'a value that looks like a placeholder stays as it is');
 });
 test('languages: the client area, the box and the Discord button follow the language', function () {
     $service = subscribed(settings());
@@ -270,13 +270,13 @@ test('languages: no Danish translation is left over (new texts may stay English:
     foreach ($files as $file) {
         $code .= file_get_contents($dir . '/' . $file);
     }
-    preg_match_all('/(?:self::t|Wizarr::t|\$t)\(\s*(\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*")/', $code, $m);
+    preg_match_all('/(?:self::t|Paywarr::t|\$t)\(\s*(\'(?:[^\'\\\\]|\\\\.)*\'|"(?:[^"\\\\]|\\\\.)*")/', $code, $m);
     // PHP's own rules: in '...' only \\ and \' are escapes.
     $unquote = fn ($literal) => $literal[0] === "'"
         ? strtr(substr($literal, 1, -1), ['\\\\' => '\\', "\\'" => "'"])
         : stripcslashes(substr($literal, 1, -1));
     // Translated where they are shown, from the list.
-    $used = array_unique([...array_map($unquote, $m[1]), ...array_values(Wizarr::REPORT_PROBLEMS)]);
+    $used = array_unique([...array_map($unquote, $m[1]), ...array_values(Paywarr::REPORT_PROBLEMS)]);
     $danish = json_decode(file_get_contents($dir . '/lang/da.json'), true);
     ok(count($used) > 50, 'found the texts (' . count($used) . ')');
     same([], array_values(array_diff(array_keys($danish), $used)), 'not used any more');
@@ -285,7 +285,7 @@ test('languages: no Danish translation is left over (new texts may stay English:
 /* ---------- welcome mail, gift cards, reminders, queue ---------- */
 test('unsubscribe: one kind at a time from the link in each mail; mails about access always come', function () {
     \Illuminate\Support\Facades\Mail::$sent = [];
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $ext = ext([]);
     $user = new \App\Models\User('off@example.com');
     $user->id = 42;
@@ -310,7 +310,7 @@ test('unsubscribe: one kind at a time from the link in each mail; mails about ac
 test('mail center: every automatic mail in a list; your own words with {placeholders}, or off; a log and the design', function () {
     \Illuminate\Support\Facades\Mail::$sent = [];
     $keep = \App\Models\Property::$rows;
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     foreach ($W::mailCatalog() as $id => $entry) {
         ok(in_array($entry['kind'], ['essential', 'news', 'events', 'reminders', 'stats', 'shows'], true) && $entry['name'] !== '' && $entry['about'] !== '', $id . ': a name, a kind and when');
         if (isset($entry['make'])) {
@@ -357,12 +357,12 @@ test('capacity: seats per media server count users, unused invitations and unpai
     $rows = ext()->capacityRows($inventory, [$plus], $pending, ['w1|1' => 10], $now);
     same([8, 1, 1, 10, 0], [$rows['w1|1']['users'], $rows['w1|1']['invitations'], $rows['w1|1']['pending'], $rows['w1|1']['used'], $rows['w1|1']['free']], 'users + unused invitation + unpaid order = full');
     same(null, $rows['w1|2']['free'], 'no maximum: no limit');
-    same([7 => 0], \Paymenter\Extensions\Servers\Wizarr\Wizarr::productFreeSeats($rows), 'the product sells out');
+    same([7 => 0], \Paymenter\Extensions\Servers\Paywarr\Paywarr::productFreeSeats($rows), 'the product sells out');
     $rows = ext()->capacityRows($inventory, [$plus], [], ['w1|1' => 12, 'w1|2' => 4], $now);
-    same([7 => 1], \Paymenter\Extensions\Servers\Wizarr\Wizarr::productFreeSeats($rows), 'on two servers: the fewest free');
+    same([7 => 1], \Paymenter\Extensions\Servers\Paywarr\Paywarr::productFreeSeats($rows), 'on two servers: the fewest free');
 });
 test('waiting list: in order, once per address; free seats mail the next, held 48 hours, then the next in line', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $keep = \App\Models\Property::$rows;
     $now = 1_800_000_000;
     same(1, $W::joinWaitlist(7, 'A@example.com', null, $now), 'first');
@@ -379,7 +379,7 @@ test('waiting list: in order, once per address; free seats mail the next, held 4
 });
 
 test('waiting list: decimal-looking hexadecimal IDs remain strings even when PHP casts keys', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $now = 1_800_000_000;
     $all = [
         '1234567890' => ['id' => '1234567890', 'product' => 7, 'at' => $now - 49 * 3600, 'mailed' => $now - 49 * 3600],
@@ -389,7 +389,7 @@ test('waiting list: decimal-looking hexadecimal IDs remain strings even when PHP
 });
 
 test('my devices: streams now and devices in 30 days for the customer\'s own users only', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $accounts = ['jellyfin|anna' => true];
     $streams = [['id' => 's1', 'server_type' => 'jellyfin', 'username' => 'Anna'], ['id' => 's2', 'server_type' => 'jellyfin', 'username' => 'bo']];
     same(['s1'], array_column($W::streamsFor($streams, $accounts), 'id'), 'only theirs');
@@ -426,12 +426,12 @@ test('media operations: queue signals, stalled downloads and disk space from bot
     same('Folder is empty', $status['Sonarr']['queue'][1]['detail'], 'provider message');
     ok(in_array($status['Sonarr']['disks']['/media']['days'], [15, 16], true), 'time to fill at the current usage rate');
     same(0, $status['Radarr']['disks']['/archive']['days'], 'disk already full');
-    $sample = Wizarr::arrQueueObservations([$downloading], [], $now - 7200);
-    $sample = Wizarr::arrQueueObservations([$downloading], $sample, $now - 3600);
-    $sample = Wizarr::arrQueueObservations([$downloading], $sample, $now);
-    same([], Wizarr::arrQueueIssues([array_replace($downloading, ['sizeleft' => 1000])], $sample, $now), 'progress clears the stall');
-    same([], Wizarr::arrQueueIssues([$downloading], $sample, $now + 7200), 'old measurements do not count as a stall');
-    same(null, Wizarr::arrDaysUntilFull([['free' => 100, 'total' => 200, 'at' => $now - 86400]], ['free' => 50, 'total' => 200, 'at' => $now], $now), 'too few measurements');
+    $sample = Paywarr::arrQueueObservations([$downloading], [], $now - 7200);
+    $sample = Paywarr::arrQueueObservations([$downloading], $sample, $now - 3600);
+    $sample = Paywarr::arrQueueObservations([$downloading], $sample, $now);
+    same([], Paywarr::arrQueueIssues([array_replace($downloading, ['sizeleft' => 1000])], $sample, $now), 'progress clears the stall');
+    same([], Paywarr::arrQueueIssues([$downloading], $sample, $now + 7200), 'old measurements do not count as a stall');
+    same(null, Paywarr::arrDaysUntilFull([['free' => 100, 'total' => 200, 'at' => $now - 86400]], ['free' => 50, 'total' => 200, 'at' => $now], $now), 'too few measurements');
 });
 test('media operations: Arr edits preserve the rest of each resource and record the actor and changes', function () {
     $host = $GLOBALS['STUB'];
@@ -462,7 +462,7 @@ test('designs: posters only when the selection is for visitors, and only their a
 });
 
 test('coming soon: Sonarr episodes per show and day, Radarr movies on their home release; nothing already there', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $now = strtotime('2026-11-24T12:00:00Z');
     $poster = [['coverType' => 'poster', 'remoteUrl' => 'https://image.tmdb.org/p.jpg']];
     $eps = [
@@ -479,13 +479,13 @@ test('coming soon: Sonarr episodes per show and day, Radarr movies on their home
     same([['Dune 3', '2027-02-01']], array_map(fn ($i) => [$i['title'], gmdate('Y-m-d', $i['at'])], $movies), 'on the digital release; cinema only is left out');
 });
 test('save with yearly: periods a year and the saving', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     same([12, 4, 0, 0], [$W::periodsPerYear('month', 1), $W::periodsPerYear('month', 3), $W::periodsPerYear('month', 12), $W::periodsPerYear('year', 1)], 'monthly, quarterly; yearly is not offered');
     same(['now' => 588.0, 'save' => 99.0, 'percent' => 16], $W::yearlySaving(49, 12, 489), '49 a month or 489 a year');
     same(0, $W::yearlySaving(49, 12, 600)['save'], 'yearly not cheaper: no offer');
 });
 test('at risk: paying customers by how long since they watched; trials and Silo-only left out', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $now = 1_800_000_000;
     $last = $W::lastPlayPer([['server_type' => 'jellyfin', 'user' => ['username' => 'customer81'], 'started_at' => date('c', $now - 20 * 86400)]]);
     $paying = wizarrService(81);
@@ -500,14 +500,14 @@ test('at risk: paying customers by how long since they watched; trials and Silo-
     ok(str_contains($parts['text'], 'Dune, Up') && $parts['kind'] === 'reminders', 'the mail has new titles and can be unsubscribed from');
 });
 test('discount codes: which Paywarr feature made a code', function () {
-    $P = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $P = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     same(['gift', 'back', 'thanks', 'friend', 'campaign', 'other'], [
         $P::couponKind('GIFT-AB12-CD34', 1, [], []), $P::couponKind('BACK-AB12-CD34', 2, [], []), $P::couponKind('THANKS-AB12-CD34', 3, [], []),
         $P::couponKind('ANNA-5BK3', 4, [4 => 0], []), $P::couponKind('BLACKFRIDAY25', 5, [], ['BLACKFRIDAY25' => 0]), $P::couponKind('MYOWN', 6, [], []),
     ], 'by prefix, the friend coupons and the campaigns');
 });
 test('settings: the server keeps the connection; the rest is moved once to Paywarr -> Settings and read from there', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $keep = \App\Models\Property::$rows;
     $names = array_column(ext()->allConfigFields(), 'name');
     same([], array_values(array_diff($names, $W::CONNECTION_KEYS, $W::globalKeys())), 'every setting is on the server or a tab');
@@ -517,7 +517,7 @@ test('settings: the server keeps the connection; the rest is moved once to Paywa
     same(['plex', 'jellyfin', 'emby', 'silo'], array_column($freshFields['connection_type']['options'], 'value'), 'only direct connections can be chosen');
     same('', $freshFields['connection_type']['default'], 'a fresh server asks which connection to use');
     $plexFields = array_column(ext()->getConfig(['backend' => 'own', 'media_type' => 'plex']), null, 'name');
-    same(\Paymenter\Extensions\Servers\Wizarr\Admin\ConnectPlexServer::class, $plexFields['host']['action'], 'Plex shows a sign-in action on the server form');
+    same(\Paymenter\Extensions\Servers\Paywarr\Admin\ConnectPlexServer::class, $plexFields['host']['action'], 'Plex shows a sign-in action on the server form');
     same(['Plex token', 'http://192.168.1.10:32400', 'https://app.plex.tv/'], [$plexFields['api_key']['label'], $plexFields['host']['placeholder'], $plexFields['public_url']['placeholder']], 'direct Plex sees Plex-specific examples');
     same('plex', $plexFields['connection_type']['default'], 'existing direct Plex settings select Plex');
     foreach (['plex', 'jellyfin', 'emby', 'silo'] as $backend) {
@@ -538,12 +538,12 @@ test('settings: the server keeps the connection; the rest is moved once to Paywa
     $W::forgetGlobalSettings();
     same(['5', 'secret', null, 'http://w'], [ext(['news_day' => '7', 'host' => 'http://w'])->config('news_day'), ext()->config('discord_bot_token'), ext(['winback_days' => '30'])->config('winback_days'), ext(['host' => 'http://w'])->config('host')],
         'after: from Settings (an empty one stays empty), the connection from the server');
-    ok(str_starts_with((string) (\Paymenter\Extensions\Servers\Wizarr\Wizarr::storeGet('settings')['discord_bot_token'] ?? ''), 'enc:'), 'secrets are kept encrypted');
+    ok(str_starts_with((string) (\Paymenter\Extensions\Servers\Paywarr\Paywarr::storeGet('settings')['discord_bot_token'] ?? ''), 'enc:'), 'secrets are kept encrypted');
     \App\Models\Property::$rows = $keep;
     $W::forgetGlobalSettings();
 });
 test('because you watched: what others who watched your latest title also watched, without what you have seen', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $poster = fn ($t) => '/api/v1/images/proxy?server=s&url=' . $t;
     $play = fn ($user, $title, $at) => ['server_type' => 'jellyfin', 'user' => ['username' => $user], 'media_type' => 'movie', 'media_title' => $title, 'poster_url' => $poster($title), 'started_at' => date('c', $at)];
     $now = 1_800_000_000;
@@ -559,7 +559,7 @@ test('because you watched: what others who watched your latest title also watche
     same(['seed' => null, 'items' => []], $W::recommendFor($plays, ['jellyfin|nobody' => true]), 'nothing watched: nothing');
 });
 test('most wanted: a request is a vote, others add theirs once, done when on the server', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $keep = \App\Models\Property::$rows;
     same(1, $W::voteWish(1, 'movie', 101, 'Dune', 2021, 'https://image.tmdb.org/p.jpg'), 'the request');
     same(2, $W::voteWish(2, 'movie', 101), 'a second customer');
@@ -576,21 +576,21 @@ test('home-screen app: the manifest, and a square icon', function () {
     ok(! str_contains(ext()->serviceWorkerFile()->content, "'fetch'"), 'the service worker leaves page loads to the browser');
     $m = ext()->appManifest();
     same(['standalone', '192x192', '512x512'], [$m['display'], $m['icons'][0]['sizes'], $m['icons'][1]['sizes']], 'installable as an app');
-    $png = \Paymenter\Extensions\Servers\Wizarr\Wizarr::squareIcon(null, 192, '#0b0a14');
+    $png = \Paymenter\Extensions\Servers\Paywarr\Paywarr::squareIcon(null, 192, '#0b0a14');
     ok(str_starts_with($png, "\x89PNG"), 'a PNG even without a logo');
     if (function_exists('imagecreatetruecolor')) {
         same([192, 192], array_slice(getimagesizefromstring($png), 0, 2), 'square, the size asked');
     }
 });
 test('updates: the version in a file, and the changelog sections newer than what is installed', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     same('1.38.0', $W::versionIn("#[ExtensionMeta(\n    name: 'Paywarr',\n    version: '1.38.0',\n)]"), 'read from the attribute');
     $log = "# Changelog\n\n## 1.38.0 (2026-11-26)\n\n- New A\n\n## 1.37.2 (2026-11-25)\n\n- Fix B\n\n## 1.37.1 (2026-11-25)\n\n- C\n";
     same(['1.38.0' => '- New A', '1.37.2' => '- Fix B'], $W::newerSections($log, '1.37.1'), 'only what is newer');
 });
 
 test('updates: Paymenter compatibility evidence is not release approval', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $record = ['version' => 'v1.6.1', 'result' => 'success', 'revision' => str_repeat('a', 40), 'run_id' => '123', 'checked_at' => '2026-12-12T10:00:00Z'];
     same('candidate_passed', $W::paymenterCompatibilityState('1.6.1', ['tested' => ['1.5.9']], $record), 'test success is not release approval');
     same('release_approved', $W::paymenterCompatibilityState('1.6.1', ['tested' => ['1.5.9', '1.6.1']], $record), 'separate release approval');
@@ -604,7 +604,7 @@ test('updates: Paymenter compatibility evidence is not release approval', functi
 });
 
 test('updates: preserve prerelease versions and stable channel boundaries', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     same('3.0.0-beta.1', $W::versionIn("version: '3.0.0-beta.1',"), 'beta version is not a stable version');
     same(null, $W::versionIn("version: '3.0.0-beta.0',"), 'invalid beta version rejected');
     same(null, $W::versionIn("version: '3.0.0-beta.1-extra',"), 'unknown suffix rejected');
@@ -615,7 +615,7 @@ test('updates: preserve prerelease versions and stable channel boundaries', func
 });
 
 test('backup: everything Paywarr keeps, without secrets; restoring keeps the keys you have', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $backup = $W::backupData(['campaigns' => '[{"id":"a"}]', 'settings' => json_encode(['news_day' => '5', 'discord_bot_token' => 'enc:x'])], '1.38.0');
     same([['id' => 'a']], $backup['data']['campaigns'], 'the data');
     same(['news_day' => '5'], $backup['data']['settings'], 'no token in the file');
@@ -634,7 +634,7 @@ test('backup: everything Paywarr keeps, without secrets; restoring keeps the key
     $W::forgetGlobalSettings();
 });
 test('backup: malformed settings are rejected before changing any stored data', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $keep = \App\Models\Property::$rows;
     try {
         $W::storePut('settings', ['news_day' => '1', 'discord_bot_token' => 'enc:mine']);
@@ -657,7 +657,7 @@ test('backup: malformed settings are rejected before changing any stored data', 
 });
 
 test('silo through tracearr: silo users count once tracearr watches silo; posters and status follow', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $props = ['wizarr_users' => '7:Mette:silo,11:anna:jellyfin'];
     same(['jellyfin|anna'], ext()->streamAccounts($props, false), 'without: Silo is asked itself, not through Tracearr');
     same(['silo|mette', 'jellyfin|anna'], ext()->streamAccounts($props, true), 'with: Silo users like the others');
@@ -668,7 +668,7 @@ test('silo through tracearr: silo users count once tracearr watches silo; poster
     ok(is_array($state), 'status with a Silo server in Tracearr: no second check of Silo');
 });
 test('tracearr extras: library numbers, and new devices per customer (once each)', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $libs = [
         ['server_type' => 'jellyfin', 'movie_count' => 1200, 'show_count' => 0, 'episode_count' => 0, 'total_file_size' => 10, 'resolutions' => ['4k' => 150, '1080p' => 1000]],
         ['server_type' => 'jellyfin', 'movie_count' => 0, 'show_count' => 300, 'episode_count' => 9000, 'total_file_size' => 20, 'resolutions' => ['2160p' => 20]],
@@ -699,17 +699,17 @@ test('catalog counts use the subscribed server and count each selected library o
         ['server_id' => 'plex-live', 'library_id' => '12', 'movie_count' => 1742],
     ];
     $target = ['type' => 'silo', 'name' => 'Silo', 'connection' => 'silo|https://silo.example.com', 'libraries' => null];
-    $scoped = Wizarr::catalogLibraries($libraries, $servers, [$target, $target]);
-    same([1741, 105], array_values(array_intersect_key(Wizarr::libraryTotals($scoped), array_flip(['movies', 'shows']))), 'only the active Silo server, even with repeated subscriptions');
+    $scoped = Paywarr::catalogLibraries($libraries, $servers, [$target, $target]);
+    same([1741, 105], array_values(array_intersect_key(Paywarr::libraryTotals($scoped), array_flip(['movies', 'shows']))), 'only the active Silo server, even with repeated subscriptions');
     $movieOnly = array_replace($target, ['libraries' => ['12']]);
-    same([$movieLibrary], Wizarr::catalogLibraries($libraries, $servers, [$movieOnly]), 'only permitted library IDs on the matching server');
+    same([$movieLibrary], Paywarr::catalogLibraries($libraries, $servers, [$movieOnly]), 'only permitted library IDs on the matching server');
 
     $servers[] = ['server_id' => 'silo-other', 'server_type' => 'silo', 'server_name' => 'Another Silo'];
-    same([], Wizarr::catalogLibraries($libraries, $servers, [array_replace($target, ['name' => 'Unmatched'])]), 'never guess between two live servers of the same type');
-    same($scoped, Wizarr::catalogLibraries($libraries, $servers, [$target]), 'a matching name isolates one of the two live Silo servers');
+    same([], Paywarr::catalogLibraries($libraries, $servers, [array_replace($target, ['name' => 'Unmatched'])]), 'never guess between two live servers of the same type');
+    same($scoped, Paywarr::catalogLibraries($libraries, $servers, [$target]), 'a matching name isolates one of the two live Silo servers');
 });
 test('new episodes of your shows: matched by the show on the server, to those who watch it; once a day at 17', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $plays = [
         ['server_type' => 'jellyfin', 'user' => ['username' => 'anna'], 'media_type' => 'episode', 'show_title' => 'Severance', 'grandparent_rating_key' => 'sev'],
         ['server_type' => 'jellyfin', 'user' => ['username' => 'bo'], 'media_type' => 'episode', 'show_title' => 'The Bear', 'grandparent_rating_key' => 'bear'],
@@ -772,7 +772,7 @@ test('gift card: sent on a day the buyer chooses, at 8:00; cancelled; dropped on
     $service->product->settings = ['gift_months' => '1'];
     \App\Models\Service::$all = [$service];
     $code = ext()->createGift($service, $service->product->settings, fn () => 502)['gift_code'];
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     tellsCustomer(fn () => ext()->planGift($service, 'friend@example.com', '', '', date('Y-m-d')), 'from tomorrow', 'today is not later');
     tellsCustomer(fn () => ext()->planGift($service, 'friend@example.com', '', '', '2026-02-31'), 'from tomorrow', 'not a day');
     $on = date('Y-m-d', strtotime('+3 days'));
@@ -834,7 +834,7 @@ test('reminders: trial ending, unused link, renewal with an unpaid invoice; each
 });
 test('queue watch: a job sent and not run for 15 minutes means Paymenter\'s queue stands still', function () {
     \Illuminate\Support\Facades\Cache::$store = [];
-    $w = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $w = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     same(null, $w::queueStuckSince(), 'nothing sent yet');
     \Illuminate\Support\Facades\Cache::put('paywarr:queue:sent', time() - 1200, 3600);
     same(time() - 1200, $w::queueStuckSince(), 'sent 20 minutes ago, never ran');
@@ -847,15 +847,15 @@ test('queue watch: a job sent and not run for 15 minutes means Paymenter\'s queu
     ok(str_contains(implode(' ', array_column(ext()->adminHealth([], [], [], []), 'what')), 'queue stands still'), 'Checks says so');
 });
 test('Checks: says so when customers need not confirm their email address', function () {
-    $check = fn (bool $verify) => array_values(array_filter((new class ($verify) extends \Paymenter\Extensions\Servers\Wizarr\Wizarr {
+    $check = fn (bool $verify) => array_values(array_filter((new class ($verify) extends \Paymenter\Extensions\Servers\Paywarr\Paywarr {
         public function __construct(private bool $verify) { parent::__construct([]); }
         protected function mailMustBeVerified(): bool { return $this->verify; }
     })->adminHealth([], [], [], []), fn ($r) => str_contains($r['what'], 'confirm their email')));
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('shop_invites', ['b|1' => ['email' => 'a@example.com']]);
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::storePut('shop_invites', ['b|1' => ['email' => 'a@example.com']]);
     same('warning', $check(false)[0]['level'] ?? null, 'a warning, not forced on');
     ok(str_contains($check(false)[0]['detail'] ?? '', '1 invitation(s) wait'), 'with the shop invitations that need it');
     same([], $check(true), 'nothing when it is on');
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('shop_invites', []);
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::storePut('shop_invites', []);
 });
 
 /* ---------- loyalty: pause, come back, invite a friend ---------- */
@@ -946,15 +946,15 @@ test('invite a friend: a code per customer, not for oneself, and free months onc
 /* ---------- help, checklist, switching, unpaid orders, uptime, satisfaction, CSV ---------- */
 test('help: Paywarr\'s guides and questions until edited; the edit wins', function () {
     \App\Models\Property::$rows = [];
-    $help = \Paymenter\Extensions\Servers\Wizarr\Wizarr::helpContent();
+    $help = \Paymenter\Extensions\Servers\Paywarr\Paywarr::helpContent();
     ok(count($help['guides']) >= 5 && count($help['faq']) >= 5, 'built-in guides and questions');
     ok((bool) array_filter($help['guides'], fn ($g) => in_array('plex', $g['types'], true)), 'a guide for Plex');
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('help', ['intro' => 'Hej', 'guides' => [['title' => 'Mit TV', 'types' => ['jellyfin'], 'text' => 'Trin 1']], 'faq' => []]);
-    same(['Mit TV', [], 'Hej'], [\Paymenter\Extensions\Servers\Wizarr\Wizarr::helpContent()['guides'][0]['title'], \Paymenter\Extensions\Servers\Wizarr\Wizarr::helpContent()['faq'], \Paymenter\Extensions\Servers\Wizarr\Wizarr::helpContent()['intro']], 'your own texts');
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::storePut('help', ['intro' => 'Hej', 'guides' => [['title' => 'Mit TV', 'types' => ['jellyfin'], 'text' => 'Trin 1']], 'faq' => []]);
+    same(['Mit TV', [], 'Hej'], [\Paymenter\Extensions\Servers\Paywarr\Paywarr::helpContent()['guides'][0]['title'], \Paymenter\Extensions\Servers\Paywarr\Paywarr::helpContent()['faq'], \Paymenter\Extensions\Servers\Paywarr\Paywarr::helpContent()['intro']], 'your own texts');
     \App\Models\Property::$rows = [];
 });
 test('help: a guide page per media server, and QR codes that are only a link to it', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $guides = [['title' => 'TV', 'types' => ['jellyfin']], ['title' => 'Plex app', 'types' => ['plex']], ['title' => 'Everyone', 'types' => []]];
     same(['TV', 'Everyone'], array_column($W::guidesFor($guides, 'jellyfin'), 'title'), 'Jellyfin: its own guides and those for everyone');
     same(['TV', 'Plex app', 'Everyone'], array_column($W::guidesFor($guides, 'all'), 'title'), 'all: every guide');
@@ -967,7 +967,7 @@ test('help: a guide page per media server, and QR codes that are only a link to 
     ok($svg === '' || (str_starts_with($svg, '<svg') && !str_contains($svg, '<?xml')), 'inline SVG, or nothing without the QR library');
 });
 test('what\'s new: published news newest first; what came since the last visit is new', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     \App\Models\Property::$rows = [];
     $now = time();
     $a = $W::saveNews(['title' => 'Old', 'published' => $now - 10 * 86400]);
@@ -991,7 +991,7 @@ test('what\'s new: published news newest first; what came since the last visit i
     \App\Models\Property::$rows = [];
 });
 test('what\'s new: the customer\'s count follows new news at once, and is gone after looking', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     \App\Models\Property::$rows = [];
     $user = new \App\Models\User('news@example.com');
     $user->id = 41;
@@ -1005,7 +1005,7 @@ test('what\'s new: the customer\'s count follows new news at once, and is gone a
     \App\Models\Property::$rows = [];
 });
 test('what\'s new: only http(s) links or paths in the shop', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     foreach (['/paywarr/help' => '/paywarr/help', 'https://example.com/a?b=1' => 'https://example.com/a?b=1', ' http://x.dk ' => 'http://x.dk',
         'javascript:alert(1)' => '', '//evil.example' => '', 'data:text/html,x' => '', 'https://a b' => '', '/a"b' => '', 'ftp://x' => '', '' => ''] as $in => $out) {
         same($out, $W::newsLink($in), "link $in");
@@ -1053,10 +1053,10 @@ test('uptime: checks per server per day, as percent, and day bars', function () 
     $down = [['server_name' => 'Plex', 'server_type' => 'plex', 'status' => 'down', 'historical' => false]];
     for ($i = 0; $i < 9; $i++) { ext()->monitorStatus($now + $i * 60, $up, []); }
     ext()->monitorStatus($now + 600, $down, []);
-    $u = \Paymenter\Extensions\Servers\Wizarr\Wizarr::uptime(30, $now + 700)['tracearr:Plex'];
+    $u = \Paymenter\Extensions\Servers\Paywarr\Paywarr::uptime(30, $now + 700)['tracearr:Plex'];
     same([90.0, 90.0], [$u['percent'], end($u['days'])], '9 of 10 checks up');
     same(30, count($u['days']), '30 days');
-    ok(str_contains(\Paymenter\Extensions\Servers\Wizarr\Wizarr::uptimeBars($u['days']), '#ef4444'), 'a red day (below 95%)');
+    ok(str_contains(\Paymenter\Extensions\Servers\Paywarr\Paywarr::uptimeBars($u['days']), '#ef4444'), 'a red day (below 95%)');
     \App\Models\Property::$rows = [];
 });
 test('satisfaction: asked after a month and every half year; NPS counted; why they cancelled', function () {
@@ -1074,16 +1074,16 @@ test('satisfaction: asked after a month and every half year; NPS counted; why th
     same(['nps' => [], 'why' => []], ext(['survey' => '1'])->sendSurveys([$paying], [$cancellation], $now + 86400), 'not again');
     same(['nps' => [130], 'why' => []], ext(['survey' => '1'])->sendSurveys([$paying], [], $now + 183 * 86400), 'half a year later');
     $answers = [['score' => 10, 'at' => $now], ['score' => 9, 'at' => $now], ['score' => 7, 'at' => $now], ['score' => 3, 'at' => $now], ['score' => 0, 'at' => $now - 400 * 86400]];
-    same(['score' => 25, 'promoters' => 2, 'passives' => 1, 'detractors' => 1, 'count' => 4], \Paymenter\Extensions\Servers\Wizarr\Wizarr::npsScore($answers, $now - 365 * 86400), 'NPS: 50% - 25%');
+    same(['score' => 25, 'promoters' => 2, 'passives' => 1, 'detractors' => 1, 'count' => 4], \Paymenter\Extensions\Servers\Paywarr\Paywarr::npsScore($answers, $now - 365 * 86400), 'NPS: 50% - 25%');
     \App\Models\Property::$rows = [];
 });
 test('CSV: a header and rows Excel opens (UTF-8, semicolons, quotes)', function () {
     require_once dirname(__DIR__) . '/../extensions/Servers/Paywarr/Admin/Csv.php';
-    $text = \Paymenter\Extensions\Servers\Wizarr\Admin\Csv::text(['Name', 'Note'], [['Ølgod', 'a; b'], ['x', ['y', 'z']]]);
+    $text = \Paymenter\Extensions\Servers\Paywarr\Admin\Csv::text(['Name', 'Note'], [['Ølgod', 'a; b'], ['x', ['y', 'z']]]);
     same("\xEF\xBB\xBFName;Note\nØlgod;\"a; b\"\nx;\"y, z\"\n", $text, 'as Excel reads it');
 });
 test('dashboard: what needs doing, most urgent first, only the customer\'s own', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $now = strtotime('2026-12-05 12:00:00');
     $prop = fn (string $k, string $v) => (object) ['key' => $k, 'value' => $v];
     $svc = fn (int $id, string $status, string $created, array $props = []) => (object) ['id' => $id, 'status' => $status, 'created_at' => $created,
@@ -1097,8 +1097,8 @@ test('dashboard: what needs doing, most urgent first, only the customer\'s own',
         $svc(4, 'active', '2026-12-01 09:00:00', [$prop('trial_ends_at', date(DATE_ATOM, $now + 10 * 86400))]),
         $svc(5, 'active', '2026-12-01 09:00:00', [$prop('trial_ends_at', date(DATE_ATOM, $now + 86400)), $prop('trial_converted_to', '9')]),
     ];
-    same("Expired", Wizarr::subscriptionState("active", $now - 1, $now), "never promise a past renewal");
-    same("Pending", Wizarr::subscriptionState("pending", null, $now), "pending is not active");
+    same("Expired", Paywarr::subscriptionState("active", $now - 1, $now), "never promise a past renewal");
+    same("Pending", Paywarr::subscriptionState("pending", null, $now), "pending is not active");
     $actions = $W::dashboardActions(null, $services, $invoices, $now);
     same(['danger', 'warning', 'warning', 'warning', 'party'], array_column($actions, 3), 'overdue invoice, waiting invoice, paused, trial ending, anniversary');
     ok(str_contains($actions[0][1], 'overdue') && $actions[0][2][1] === '/invoices/7', 'the overdue invoice with its own link');
@@ -1107,7 +1107,7 @@ test('dashboard: what needs doing, most urgent first, only the customer\'s own',
     same([], $W::dashboardActions(null, [$svc(1, 'active', '2026-01-01 09:00:00')], [], $now), 'nothing to do: no banner');
 });
 test('dashboard: requests left in words; the old My page leads to the dashboard; shown once per page', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     same(['Unlimited requests'], $W::requestsLeftTexts(['unlimited' => true]), 'unlimited');
     same(['Movie requests left: 2', 'Show requests left: 1'], $W::requestsLeftTexts(['parts' => [['label' => 'movies', 'remaining' => 2], ['label' => 'tv', 'remaining' => 1]]]), 'per part');
     same([], $W::requestsLeftTexts(null), 'no quota');
@@ -1128,7 +1128,7 @@ test('dashboard: requests left in words; the old My page leads to the dashboard;
     ok($hook !== false && $details !== false && $hook < $details, 'Paywarr first, the account at the bottom');
 });
 test('dashboard: staff get "Open admin" at the top, customers never', function () {
-    $ext = (new ReflectionClass(\Paymenter\Extensions\Servers\Wizarr\Wizarr::class))->newInstanceWithoutConstructor();
+    $ext = (new ReflectionClass(\Paymenter\Extensions\Servers\Paywarr\Paywarr::class))->newInstanceWithoutConstructor();
     $bar = fn ($user) => (new ReflectionMethod($ext, 'dashboardStaffBar'))->invoke($ext, $user);
     same('', $bar((object) ['id' => 1, 'role_id' => null]), 'a customer: nothing');
     same('', $bar((object) ['id' => 1]), 'no role at all: nothing');
@@ -1136,7 +1136,7 @@ test('dashboard: staff get "Open admin" at the top, customers never', function (
     ok(str_contains($html, 'Open admin') && str_contains($html, '/admin'), 'staff: a button into admin');
 });
 test('front page: each subscription\'s servers, screens, trial, requests and the most popular', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     same('silo', $W::serverType(['backend' => 'silo']), 'Silo');
     same('plex', $W::serverType(['backend' => 'own', 'media_type' => 'plex']), 'Plex directly');
     same('jellyfin', $W::serverType(['backend' => 'own']), 'Jellyfin when no type is chosen');
@@ -1199,7 +1199,7 @@ test('my devices: isolate same-name streams and history by the recorded grant se
 
 
 test('backup: failure during a later write rolls back earlier data and preserves secrets', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $keep = \App\Models\Property::$rows;
     try {
         $W::storePut('settings', ['news_day' => '1', 'discord_bot_token' => 'enc:mine']);
@@ -1248,7 +1248,7 @@ test('switching: a failed finalization retains the move for a later retry', func
 
 
 test('updates: Docker version metadata identifies prerelease channel without treating main as its update feed', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     same('2.28.0-dev.60d7e4f2996c', $W::installedImageVersion("paywarr=2.28.0-dev.60d7e4f2996c\nstats=v1.2.3\n", '2.28.0'), 'published dev identity');
     same('3.0.0-beta.1', $W::installedImageVersion("paywarr=3.0.0-beta.1\n", '2.28.0'), 'beta image identity');
     same('2.28.0', $W::installedImageVersion("paywarr=v2.28.0\n", '2.28.0'), 'legacy stable');

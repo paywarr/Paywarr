@@ -1,12 +1,12 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\OwnClient;
-use Paymenter\Extensions\Servers\Wizarr\PlexServerCredential;
+use Paymenter\Extensions\Servers\Paywarr\OwnClient;
+use Paymenter\Extensions\Servers\Paywarr\PlexServerCredential;
 use Throwable;
 
 /**
@@ -181,7 +181,7 @@ trait Settings
 
                 return null;
             }
-            $servers ??= \App\Models\Server::where('extension', 'Wizarr')->with('settings')->get();
+            $servers ??= \App\Models\Server::where('extension', 'Paywarr')->with('settings')->get();
             if (count(is_array($servers) ? $servers : iterator_to_array($servers)) === 0) {
                 return null; // no server yet: nothing to move
             }

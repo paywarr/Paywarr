@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\User;
 use Filament\Actions\Action;
@@ -17,7 +17,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -26,7 +26,7 @@ use Throwable;
  */
 class PaywarrChallenges extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -56,7 +56,7 @@ class PaywarrChallenges extends Page implements HasTable
                     'ends' => now()->startOfDay()->addDays(31)->format('Y-m-d H:i'), 'month' => true, 'announce' => true])
                 ->schema([
                     TextInput::make('title')->label('Title')->required()->placeholder('Movie December'),
-                    Select::make('metric')->label('What counts')->options(Wizarr::CHALLENGE_METRICS)->required(),
+                    Select::make('metric')->label('What counts')->options(Paywarr::CHALLENGE_METRICS)->required(),
                     TextInput::make('goal')->label('Goal')->numeric()->minValue(1)->required(),
                     DateTimePicker::make('starts')->label('Starts')->seconds(false)->required(),
                     DateTimePicker::make('ends')->label('Ends')->seconds(false)->required()->after('starts'),
@@ -68,7 +68,7 @@ class PaywarrChallenges extends Page implements HasTable
                 ->modalSubmitActionLabel('Create')
                 ->action(function (array $data) {
                     try {
-                        (new Wizarr([]))->createChallenge(['starts' => strtotime((string) $data['starts']), 'ends' => strtotime((string) $data['ends'])] + $data);
+                        (new Paywarr([]))->createChallenge(['starts' => strtotime((string) $data['starts']), 'ends' => strtotime((string) $data['ends'])] + $data);
                         Notification::make()->title('Created')->success()->send();
                     } catch (Throwable $e) {
                         Notification::make()->title('Not created')->body($e->getMessage())->danger()->send();
@@ -81,7 +81,7 @@ class PaywarrChallenges extends Page implements HasTable
     private static function roles(): array
     {
         try {
-            $ext = (new Wizarr([]))->anyServer('discord_guild_id');
+            $ext = (new Paywarr([]))->anyServer('discord_guild_id');
 
             return $ext->discordRoleOptions();
         } catch (Throwable $e) {
@@ -99,18 +99,18 @@ class PaywarrChallenges extends Page implements HasTable
         return $table
             ->records(function () {
                 $rows = [];
-                $all = Wizarr::challenges();
+                $all = Paywarr::challenges();
                 uasort($all, fn ($a, $b) => $b['starts'] <=> $a['starts']);
                 foreach ($all as $c) {
-                    $rows['c' . $c['id']] = $c + ['status' => Wizarr::challengeStatus($c), 'made' => count(array_filter($c['progress'], fn ($v) => $v >= $c['goal'])), 'joined' => count($c['progress'])];
+                    $rows['c' . $c['id']] = $c + ['status' => Paywarr::challengeStatus($c), 'made' => count(array_filter($c['progress'], fn ($v) => $v >= $c['goal'])), 'joined' => count($c['progress'])];
                 }
 
                 return $rows;
             })
             ->paginated(false)
             ->columns([
-                TextColumn::make('title')->label('Challenge')->description(fn (array $record) => (new Wizarr([]))->challengeGoalText($record)),
-                TextColumn::make('made')->label('Made it')->description(fn (array $record) => $record['joined'] . ' watching · prize: ' . (new Wizarr([]))->prizeText($record)),
+                TextColumn::make('title')->label('Challenge')->description(fn (array $record) => (new Paywarr([]))->challengeGoalText($record)),
+                TextColumn::make('made')->label('Made it')->description(fn (array $record) => $record['joined'] . ' watching · prize: ' . (new Paywarr([]))->prizeText($record)),
                 TextColumn::make('progress')->label('Top')->state(fn (array $record) => self::top($record))->wrap(),
                 TextColumn::make('status')->label('Status')->badge()
                     ->formatStateUsing(fn (string $state) => match ($state) { 'running' => 'Running', 'planned' => 'Planned', 'ending' => 'Ending', default => 'Done' })
@@ -121,7 +121,7 @@ class PaywarrChallenges extends Page implements HasTable
                     ->modalDescription('Removes the challenge. Prizes already given stay.')
                     ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.services.update'))
                     ->action(function (array $record) {
-                        (new Wizarr([]))->deleteChallenge($record['id']);
+                        (new Paywarr([]))->deleteChallenge($record['id']);
                         $this->resetTable();
                     }),
             ])

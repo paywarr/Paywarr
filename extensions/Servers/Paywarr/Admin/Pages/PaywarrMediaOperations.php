@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Exceptions\DisplayException;
 use Filament\Actions\Action;
@@ -14,12 +14,12 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 class PaywarrMediaOperations extends Page
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-hard-drive-3-line';
 
@@ -48,7 +48,7 @@ class PaywarrMediaOperations extends Page
 
     private function editArrAction(string $type, string $label, Select|TextInput $field): Action
     {
-        $extension = new Wizarr([]);
+        $extension = new Paywarr([]);
         return Action::make('editArr' . ucfirst($type))->label($label)->icon('ri-pencil-line')
             ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.servers.update') && $extension->arrConnectionNames() !== [])
             ->modalDescription('Changes affect future downloads on the selected server. Leave fields blank to keep their current values.')
@@ -89,7 +89,7 @@ class PaywarrMediaOperations extends Page
 
     public function content(Schema $schema): Schema
     {
-        $sources = (new Wizarr([]))->arrOperations();
+        $sources = (new Paywarr([]))->arrOperations();
         if (!$sources) {
             return $schema->components([Section::make('Connect Sonarr or Radarr')
                 ->description('Add the server URL and API key under Paywarr → Settings → Connections.')]);

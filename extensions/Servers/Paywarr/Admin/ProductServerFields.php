@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin;
 
 use App\Admin\Resources\ConfigOptionResource;
 use App\Models\Product;
@@ -9,8 +9,8 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Hidden;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
-use Paymenter\Extensions\Servers\Wizarr\OwnClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\OwnClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 final class ProductServerFields
 {
@@ -26,7 +26,7 @@ final class ProductServerFields
 
     public static function layout(Server $server, array $fields, array $values): array
     {
-        $extension = new Wizarr(Wizarr::serverSettings($server));
+        $extension = new Paywarr(Paywarr::serverSettings($server));
         if (!in_array($extension->backendKind(), ['own', 'silo'], true)) {
             return $fields;
         }
@@ -84,7 +84,7 @@ final class ProductServerFields
         return $basic;
     }
 
-    private static function requestPreview(Wizarr $extension, array $values, ?Product $product): array
+    private static function requestPreview(Paywarr $extension, array $values, ?Product $product): array
     {
         $destinations = [];
         $report = $extension->requestSetupReport($values);
@@ -97,7 +97,7 @@ final class ProductServerFields
         foreach ($product?->configOptions()->whereIn('env_variable', ['requests', 'seerr'])->with('children')->get() ?? [] as $option) {
             foreach ($option->children as $choice) {
                 $value = (string) ($choice->env_variable ?? $choice->name);
-                $plan = Wizarr::requestPackagePlan($value);
+                $plan = Paywarr::requestPackagePlan($value);
                 $limit = match ($plan['limit'] ?? null) {
                     0 => 'Unlimited',
                     null => $plan === null ? 'Uses the product or shop default below' : $packageDefault,

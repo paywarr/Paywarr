@@ -1,9 +1,9 @@
 <?php
 
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 test('shared invitations explain terminal states and the next provider step', function () {
-    $ext = new Wizarr([]);
+    $ext = new Paywarr([]);
     foreach (['expired', 'full', 'revoked', 'claimed', 'unavailable'] as $state) {
         $messages[] = $ext->inviteGuidance($state, 'plex');
     }

@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -64,7 +64,7 @@ use Throwable;
     author: 'Paywarr',
     url: 'https://github.com/paywarr/Paywarr',
 )]
-class Wizarr extends Server
+class Paywarr extends Server
 {
     use Concerns\ClientArea;
     use Concerns\AdditionalServers;
@@ -322,7 +322,7 @@ class Wizarr extends Server
             $fields[] = match ($name) {
                 'connection_type' => array_replace($field, ['default' => $connection]),
                 'host' => array_replace($field, ['placeholder' => $example, 'description' => $addressHelp],
-                    $connection === 'plex' ? ['action' => \Paymenter\Extensions\Servers\Wizarr\Admin\ConnectPlexServer::class] : []),
+                    $connection === 'plex' ? ['action' => \Paymenter\Extensions\Servers\Paywarr\Admin\ConnectPlexServer::class] : []),
                 'public_url' => array_replace($field, ['placeholder' => $access]),
                 'api_key' => array_replace($field, ['label' => $connection === 'plex' ? 'Plex token' : 'API key', 'description' => $credential]),
                 default => $field,

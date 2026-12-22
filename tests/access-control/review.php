@@ -48,7 +48,7 @@ namespace Illuminate\Support\Facades {
     }
 }
 
-namespace Paymenter\Extensions\Servers\Wizarr\AccessControl {
+namespace Paymenter\Extensions\Servers\Paywarr\AccessControl {
     // In-memory boundary double; actual persistence is verified by the DB matrix.
     final class AdmissionStore
     {
@@ -84,9 +84,9 @@ namespace {
     }
     use App\Models\User;
     use Illuminate\Support\Facades\Auth;
-    use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionReview;
-    use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
-    use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow;
+    use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionReview;
+    use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
+    use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow;
 
     require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/AdmissionWorkflow.php';
     require __DIR__ . '/../../extensions/Servers/Paywarr/AccessControl/AdmissionReview.php';

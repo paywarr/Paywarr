@@ -1,21 +1,21 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionRegistration;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\ShopPortal;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionRegistration;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\PremiumAccess;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\ShopPortal;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\StorefrontAccess;
 
 /**
  * The shop's pages (categories, products, cart, and Paywarr's catalog and
  * shared-invitation pages) for whoever may buy.
  *
- * Always in the "web" middleware group (Wizarr::boot()). First the private
+ * Always in the "web" middleware group (Paywarr::boot()). First the private
  * storefront (Access Control): in Application Only and Invite Only, only
  * admitted accounts and staff get the shop pages; in Public nothing changes.
  * Then, when "Only Discord members can see the shop" is on, Discord
@@ -27,10 +27,10 @@ use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
  */
 class ShopGate
 {
-    /** The booted extension, with the server's settings. Set by Wizarr::boot(). */
-    public static ?Wizarr $extension = null;
+    /** The booted extension, with the server's settings. Set by Paywarr::boot(). */
+    public static ?Paywarr $extension = null;
 
-    /** Whether the Discord shop gate is on. Set by Wizarr::boot(). */
+    /** Whether the Discord shop gate is on. Set by Paywarr::boot(). */
     public static bool $discord = false;
 
     public const GATED_ROUTES = ['category.show', 'products.show', 'products.checkout', 'cart'];
@@ -117,9 +117,9 @@ class ShopGate
         return match (self::$extension->shopAccessForCurrentUser()) {
             'allow' => $next($request),
             'login' => redirect()->guest(route('login')),
-            'connect' => $this->toDiscordPage(Wizarr::t('Connect your Discord account to see the subscriptions.')),
-            'join' => $this->toDiscordPage(Wizarr::t('The subscriptions are for members of our Discord only. Join the server, then check again.')),
-            default => $this->toDiscordPage(Wizarr::t("We can't check your Discord membership right now. Please try again shortly.")),
+            'connect' => $this->toDiscordPage(Paywarr::t('Connect your Discord account to see the subscriptions.')),
+            'join' => $this->toDiscordPage(Paywarr::t('The subscriptions are for members of our Discord only. Join the server, then check again.')),
+            default => $this->toDiscordPage(Paywarr::t("We can't check your Discord membership right now. Please try again shortly.")),
         };
     }
 

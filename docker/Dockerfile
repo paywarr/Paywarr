@@ -35,9 +35,9 @@ LABEL org.opencontainers.image.title="Paywarr" \
       org.opencontainers.image.licenses="MIT" \
       org.opencontainers.image.version="${PAYWARR_VERSION}"
 
-COPY --chown=nginx:nginx extensions/Servers/Paywarr /app/extensions/Servers/Wizarr
-COPY tools/paymenter-server-label.sh tools/paymenter-dashboard-hook.sh tools/paymenter-product-form.sh tools/paymenter-config-options.sh tools/paymenter-customer-theme.sh tools/paymenter-auth-security.sh tools/paymenter-open-plans.sh tools/paymenter-gateway-options.sh tools/paymenter-monero-form.php /tmp/
-RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr/Wizarr.php \
+COPY --chown=nginx:nginx extensions/Servers/Paywarr /app/extensions/Servers/Paywarr
+COPY tools/server-identity-aliases.php tools/server-identity-migrate.php tools/paymenter-server-identity.sh tools/paymenter-server-label.sh tools/paymenter-dashboard-hook.sh tools/paymenter-product-form.sh tools/paymenter-config-options.sh tools/paymenter-customer-theme.sh tools/paymenter-auth-security.sh tools/paymenter-open-plans.sh tools/paymenter-gateway-options.sh tools/paymenter-monero-form.php /tmp/
+RUN sh /tmp/paymenter-server-identity.sh /app \
  && sh /tmp/paymenter-server-label.sh /app \
  && sh /tmp/paymenter-dashboard-hook.sh /app \
  && sh /tmp/paymenter-product-form.sh /app \
@@ -47,7 +47,7 @@ RUN mv /app/extensions/Servers/Wizarr/Paywarr.php /app/extensions/Servers/Wizarr
  && sh /tmp/paymenter-open-plans.sh /app \
  && sh /tmp/paymenter-gateway-options.sh /app \
  && php /tmp/paymenter-monero-form.php /app \
- && rm /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh /tmp/paymenter-gateway-options.sh /tmp/paymenter-monero-form.php
+ && rm /tmp/server-identity-aliases.php /tmp/server-identity-migrate.php /tmp/paymenter-server-identity.sh /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh /tmp/paymenter-gateway-options.sh /tmp/paymenter-monero-form.php
 # Paywarr Stats, Paywarr Seasons, Theme Studio (install them under Extensions) and the Paywarr theme (choose it under Settings → Theme).
 COPY --chown=nginx:nginx extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
 COPY --chown=nginx:nginx extensions/Others/PaywarrSeasons /app/extensions/Others/PaywarrSeasons
@@ -78,6 +78,8 @@ RUN --mount=type=bind,source=build,target=/build \
     for part in extensions themes public; do \
       if [ -d "/build/extras/$part" ]; then cp -r "/build/extras/$part/." "/app/$part/"; fi; \
     done \
+ && test ! -e /app/extensions/Servers/Wizarr \
+ && test ! -e /app/extensions_default/Servers/Wizarr \
  && chown -R nginx:nginx /app/extensions /app/themes /app/public
 
 RUN apk add --no-cache su-exec \
@@ -86,7 +88,7 @@ RUN apk add --no-cache su-exec \
       kind="$(basename "$(dirname "$dir")")"; name="$(basename "$dir")"; \
       [ -e "/app/extensions_default/$kind/$name" ] || { mkdir -p "/app/extensions_default/$kind" && cp -rp "$dir" "/app/extensions_default/$kind/"; }; \
     done \
- && rm -rf /app/extensions_default/Servers/Wizarr && cp -rp /app/extensions/Servers/Wizarr /app/extensions_default/Servers/Wizarr \
+ && rm -rf /app/extensions_default/Servers/Paywarr && cp -rp /app/extensions/Servers/Paywarr /app/extensions_default/Servers/Paywarr \
  && for dir in /app/themes/*; do [ -e "/app/themes_default/$(basename "$dir")" ] || cp -rp "$dir" /app/themes_default/; done \
  # The scheduler under supervisord (with the container's settings), as the web server's user; no cron.
  && : > /var/spool/cron/crontabs/root \

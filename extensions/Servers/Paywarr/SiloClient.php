@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -110,7 +110,7 @@ class SiloClient implements MediaAccessClient
                 'id' => (int) $invitation['id'],
                 'code' => self::code($invitation),
                 'status' => $status,
-                // Read by Wizarr::resolveUsers() like Wizarr's own "<User 12>".
+                // Read by Paywarr::resolveUsers() like Wizarr's own "<User 12>".
                 'used_by' => $status === 'used' && ctype_digit($accepted) ? '<User ' . $accepted . '>' : null,
                 'server_names' => [$this->name],
                 'expires' => $invitation['expires_at'] ?? null,

@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
@@ -424,7 +424,7 @@ class OwnClient implements MediaAccessClient
 
     protected function state(): array
     {
-        $state = Wizarr::storeGet($this->storeKey(), []);
+        $state = Paywarr::storeGet($this->storeKey(), []);
 
         return is_array($state) ? $state : [];
     }
@@ -434,7 +434,7 @@ class OwnClient implements MediaAccessClient
     {
         $run = function () use ($change) {
             [$state, $result] = $change($this->state());
-            Wizarr::storePut($this->storeKey(), $state);
+            Paywarr::storePut($this->storeKey(), $state);
 
             return $result;
         };

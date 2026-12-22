@@ -1,7 +1,7 @@
 <?php
 
 /*
- * Renders the real banner HTML (Wizarr::bannerHtml) into small test pages,
+ * Renders the real banner HTML (Paywarr::bannerHtml) into small test pages,
  * with the colour variables of the default theme and of a warm dark custom theme.
  *
  *   php render.php <out-dir>
@@ -27,7 +27,7 @@ $themes = [
     'dark' => '--color-primary:38 92% 56%;--color-on-primary:24 40% 9%;--color-neutral:25 14% 19%;--color-base:38 40% 94%;--color-muted:30 10% 62%;--color-background:24 18% 7%;--color-background-secondary:24 15% 10%;',
 ];
 
-$extension = new Paymenter\Extensions\Servers\Wizarr\Wizarr([]);
+$extension = new Paymenter\Extensions\Servers\Paywarr\Paywarr([]);
 
 $choice = (new ReflectionMethod($extension, 'mailChoiceHtml'))->invoke($extension, '/paywarr/mail-list');
 file_put_contents("$out/mail.html", '<!doctype html><meta charset="utf-8"><body>' . $choice . '</body>');

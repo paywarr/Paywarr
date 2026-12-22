@@ -22,7 +22,7 @@ if (DB::connection()->getDriverName() === 'sqlite') {
 
 $seasons = Extension::updateOrCreate(['extension' => 'PaywarrSeasons', 'type' => 'other'], ['enabled' => true, 'name' => 'PaywarrSeasons']);
 $seasons->settings()->updateOrCreate(['key' => 'calendar'], ['value' => '1']);
-$server = Server::create(['name' => 'Media', 'extension' => 'Wizarr', 'type' => 'server', 'enabled' => true]);
+$server = Server::create(['name' => 'Media', 'extension' => 'Paywarr', 'type' => 'server', 'enabled' => true]);
 $category = Category::create(['name' => 'Streaming', 'slug' => 'streaming']);
 $product = Product::create(['name' => 'Monthly', 'slug' => 'monthly', 'category_id' => $category->id, 'server_id' => $server->id]);
 $plan = $product->plans()->create(['name' => 'Monthly', 'type' => 'recurring', 'billing_period' => 1, 'billing_unit' => 'month']);

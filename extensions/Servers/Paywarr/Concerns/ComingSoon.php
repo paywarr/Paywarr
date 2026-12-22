@@ -1,11 +1,11 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Servers\Wizarr\ArrClient;
+use Paymenter\Extensions\Servers\Paywarr\ArrClient;
 use Throwable;
 
 /**

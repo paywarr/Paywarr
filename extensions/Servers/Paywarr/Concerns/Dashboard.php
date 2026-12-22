@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Invoice;
@@ -123,7 +123,7 @@ HTML;
     private function dashboardServices($user, bool $includePending = false): iterable
     {
         return Service::where('user_id', $user->id)->whereIn('status', $includePending ? ['active', 'suspended', 'pending'] : ['active', 'suspended'])
-            ->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with(['product.server.settings', 'product.settings', 'properties', 'configs.configOption', 'configs.configValue'])->orderBy('id')->get();
     }
 

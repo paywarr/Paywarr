@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -84,7 +84,7 @@ trait Commands
     {
         $candidates = [$this];
         try {
-            foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                 $candidates[] = new static(self::serverSettings($server));
             }
         } catch (Throwable $e) {
@@ -113,7 +113,7 @@ trait Commands
                 return self::t('I don\'t know you yet. Connect Discord under your account first: :url', ['url' => $this->accountDiscordUrl()]);
             }
             $services = [];
-            foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
                 ->with(['product.settings', 'product.server', 'properties', 'user'])->get() as $service) {
                 $settings = ExtensionHelper::settingsToArray($service->product->settings);
                 if (in_array($service->status, ['active', 'suspended', 'pending'], true) && !$this->isGift($settings) && !$this->isTopUp($settings)) {
@@ -275,7 +275,7 @@ trait Commands
         if ($allServers) {
             $done = false;
             try {
-                foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+                foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                     $done = (new static(self::serverSettings($server)))->registerDiscordCommandsIfNeeded(false) || $done;
                 }
             } catch (Throwable $e) {

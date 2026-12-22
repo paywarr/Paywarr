@@ -17,8 +17,8 @@ NAME="paywarr-stats-it-$$"
 cleanup() { docker logs "$NAME" > "${LOG:-/dev/null}" 2>&1 || true; docker rm -f -v "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-docker run -d --name "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Stats test' \
-  -v "$ROOT/extensions/Others/PaywarrStats:/app/extensions/Others/PaywarrStats:ro" "$IMAGE" >/dev/null
+docker run -d --entrypoint /bin/ash -e PAYWARR_IDENTITY_FIXTURE=1 -v "$ROOT:/pw-source:ro" --name "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Stats test' \
+  "$IMAGE" /pw-source/tests/identity-fixture-entrypoint.sh >/dev/null
 
 code=000
 for _ in $(seq 1 90); do

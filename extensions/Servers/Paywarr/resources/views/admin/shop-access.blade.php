@@ -49,7 +49,7 @@
                 <div><dt>Pending</dt><dd><span data-pending-count="{{ $pending }}">{{ $pending }}</span> applications</dd></div>
                 @if($pools)
                     @foreach($pools as $name => $pool)
-                        <div><dt>{{ \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats::LABELS[$name] }} places</dt>
+                        <div><dt>{{ \Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats::LABELS[$name] }} places</dt>
                             <dd data-pool-count="{{ $name }}" data-active="{{ $pool['active'] }}" data-reserved="{{ $pool['reserved'] }}" data-available="{{ $pool['available'] ?? 'unlimited' }}" data-status="{{ $pool['status'] }}">
                                 {{ $pool['active'] }} in use · {{ $pool['reserved'] }} held · {{ $pool['available'] === null ? '' : $pool['available'] . ' free · ' }}{{ ucfirst($pool['status']) }}
                             </dd></div>
@@ -122,7 +122,7 @@
                         <h2>Members and places</h2>
                         <div class="pa-filters">
                             <label>Search by email<input type="search" wire:model.live.debounce.400ms="seatSearch" placeholder="name@example.com"></label>
-                            <label>Pool<select wire:model.live="seatPool"><option value="all">All</option>@foreach(\Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats::LABELS as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select></label>
+                            <label>Pool<select wire:model.live="seatPool"><option value="all">All</option>@foreach(\Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats::LABELS as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach</select></label>
                             <label>Status<select wire:model.live="seatState">
                                 @foreach(['current' => 'Current', 'active' => 'In use', 'reserved' => 'Held', 'attention' => 'Needs attention', 'review' => 'Payment review', 'released' => 'Ended', 'all' => 'All'] as $value => $label)
                                     <option value="{{ $value }}">{{ $label }}</option>
@@ -136,7 +136,7 @@
                                 <div class="pa-seat" data-seat="{{ $seat->state }}" data-pool="{{ $seat->pool }}" wire:key="seat-{{ $seat->id }}-{{ $seat->version }}">
                                     <span>
                                         <button type="button" class="pa-link" wire:click="inspectSeat({{ $seat->id }})">{{ $seat->user_id ? ($seatEmails[$seat->user_id] ?? 'Account #' . $seat->user_id) : 'Unused invitation' }}</button><br>
-                                        <small>{{ \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats::LABELS[$seat->pool] ?? $seat->pool }}@if(str_starts_with((string) $seat->scope, 'service:')) · {{ $serviceNames[(int) substr($seat->scope, 8)] ?? 'Service' }}@endif · {{ ucfirst($seat->source) }}
+                                        <small>{{ \Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats::LABELS[$seat->pool] ?? $seat->pool }}@if(str_starts_with((string) $seat->scope, 'service:')) · {{ $serviceNames[(int) substr($seat->scope, 8)] ?? 'Service' }}@endif · {{ ucfirst($seat->source) }}
                                             @if($seat->invoice_id) · <a href="{{ url('admin/invoices/' . $seat->invoice_id . '/edit') }}">Invoice #{{ $seat->invoice_id }}</a>@endif
                                             @if($seat->state === 'active') · {{ $seat->expires_at ? 'until ' . gmdate('M j, Y', $seat->expires_at) . ' UTC' : 'until revoked' }}@endif
                                             @if($seat->state === 'reserved' && $seat->reserved_until) · held until {{ gmdate('M j, H:i', $seat->reserved_until) }} UTC @endif
@@ -161,7 +161,7 @@
                                 <p>No places match.</p>
                             @endforelse
                         </div>
-                        @php($lastPage = max(1, (int) ceil($seatTotal / \Paymenter\Extensions\Servers\Wizarr\Admin\Pages\PaywarrShopAccess::SEAT_PAGE)))
+                        @php($lastPage = max(1, (int) ceil($seatTotal / \Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrShopAccess::SEAT_PAGE)))
                         <nav class="pa-row" aria-label="Places pages">
                             @if($seatPage > 1)<button type="button" wire:click="seatPageTo({{ $seatPage - 1 }})">Previous</button>@endif
                             <span data-seat-page="{{ $seatPage }}">Page {{ $seatPage }} of {{ $lastPage }}</span>
@@ -172,7 +172,7 @@
                         @if($seatDetail)
                             <section aria-label="Selected place" data-seat-detail="{{ $seatDetail->state }}" wire:key="seat-detail-{{ $seatDetail->id }}-{{ $seatDetail->version }}">
                                 <h2>{{ $seatDetailEmail ?? 'Unused invitation' }}</h2>
-                                <p>{{ \Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats::LABELS[$seatDetail->pool] ?? $seatDetail->pool }} place · {{ ucfirst($seatDetail->source) }} · {{ ['active' => 'In use', 'reserved' => 'Held', 'review' => 'Payment review', 'released' => 'Ended'][$seatDetail->state] ?? $seatDetail->state }}</p>
+                                <p>{{ \Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats::LABELS[$seatDetail->pool] ?? $seatDetail->pool }} place · {{ ucfirst($seatDetail->source) }} · {{ ['active' => 'In use', 'reserved' => 'Held', 'review' => 'Payment review', 'released' => 'Ended'][$seatDetail->state] ?? $seatDetail->state }}</p>
                                 <p>
                                     @if($seatDetail->granted_at) Granted {{ gmdate('M j, Y H:i', $seatDetail->granted_at) }} UTC · @endif
                                     @if($seatDetail->state === 'active') {{ $seatDetail->expires_at ? 'until ' . gmdate('M j, Y H:i', $seatDetail->expires_at) . ' UTC' : 'until revoked' }} @endif
@@ -255,7 +255,7 @@
                         <p>Sell shop access for a one-time fee, with a product, or both. Plans, prices and billing periods of products are edited in Paymenter. Customers need a verified email and confirmed payment for shop access.</p>
                         <form wire:submit="saveSales">
                             <label>Premium Access<select wire:model.live="paidAccess">
-                                @foreach(\Paymenter\Extensions\Servers\Wizarr\Admin\Pages\PaywarrShopAccess::PAID_ACCESS as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                                @foreach(\Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrShopAccess::PAID_ACCESS as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                             </select></label>
                             @error('paidAccess') <p role="alert">{{ $message }}</p> @enderror
                             @if(in_array($paidAccess, ['onetime', 'both'], true))
@@ -287,7 +287,7 @@
                                 </fieldset>
                                 <fieldset data-premium-capacity><legend>Capacity and purchase limits</legend>
                                     <label>Capacity<select wire:model.live="sales.capacity">
-                                        @foreach(\Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments::CAPACITY as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
+                                        @foreach(\Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionPayments::CAPACITY as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                                     </select></label>
                                     @if(($sales['capacity'] ?? 'shared') === 'shared')
                                         <label>Premium places for all services<input type="number" min="0" wire:model="premiumCapacity" placeholder="Unlimited"></label>

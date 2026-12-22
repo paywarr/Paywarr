@@ -26,12 +26,12 @@ if [ "$DB" = mariadb ]; then
   done
   db=(-e DB_HOST="$NAME-db" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=paymenter-pass-it)
 fi
-docker run -d --name "$NAME" --network "$NAME" --network-alias wallet-digest-it -e APP_URL=https://paywarr.example "${db[@]}" \
+docker run -d --entrypoint /bin/ash -e PAYWARR_IDENTITY_FIXTURE=1 -v "$ROOT:/pw-source:ro" --name "$NAME" --network "$NAME" --network-alias wallet-digest-it -e APP_URL=https://paywarr.example "${db[@]}" \
   -v "$ROOT/extensions/Gateways/PaywarrCrypto:/app/extensions/Gateways/PaywarrCrypto:ro" \
   -v "$ROOT/extensions/Gateways/PaywarrBTCPay:/app/extensions/Gateways/PaywarrBTCPay:ro" \
   -v "$ROOT/extensions/Gateways/PaywarrMoneroPay:/app/extensions/Gateways/PaywarrMoneroPay:ro" \
   -v "$ROOT/tools/crypto-invoice-evidence.php:/crypto-invoice-evidence.php:ro" \
-  -v "$HERE:/it:ro" "$IMAGE" >/dev/null
+  -v "$HERE:/it:ro" "$IMAGE" /pw-source/tests/identity-fixture-entrypoint.sh >/dev/null
 for _ in $(seq 1 90); do
   docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
   sleep 2

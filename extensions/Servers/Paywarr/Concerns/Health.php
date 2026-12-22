@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -32,14 +32,14 @@ use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** The safety net for failed suspensions, and alerts. Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait Health
@@ -66,7 +66,7 @@ trait Health
         $started = time();
         $databaseScan = $services === null;
         $services ??= Service::whereHas('properties', fn ($query) => $query->where('key', self::PROP_PENDING))
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))->get();
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))->get();
         $run ??= fn (string $action, Service $service) => $action === 'suspend'
             ? ExtensionHelper::suspendServer($service)
             : ExtensionHelper::terminateServer($service);
@@ -80,7 +80,7 @@ trait Health
             // Re-read before deciding; this narrows the race, not a distributed lock.
             try {
                 $service->refresh();
-                if ($databaseScan && $service->product?->server?->extension !== 'Wizarr') {
+                if ($databaseScan && $service->product?->server?->extension !== 'Paywarr') {
                     continue;
                 }
             } catch (Throwable $e) {
@@ -182,7 +182,7 @@ trait Health
         $active ??= Service::where('status', Service::STATUS_ACTIVE)->with(['properties', 'product.server'])->get();
         $stuck = [];
         foreach ($active as $service) {
-            if ($service->product?->server?->extension !== 'Wizarr') {
+            if ($service->product?->server?->extension !== 'Paywarr') {
                 continue;
             }
             $properties = ExtensionHelper::getServiceProperties($service);
@@ -270,13 +270,13 @@ trait Health
         $now ??= time();
         $posted = null;
         try {
-            $errors = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::recent(600, $now);
+            $errors = \Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::recent(600, $now);
             $alerted = Cache::get('wizarr:page-errors-alert');
             if (count($errors) >= 5 && (!is_array($alerted) || $now - (int) $alerted['at'] >= 6 * 3600)) {
                 $last = end($errors);
                 $posted = '**Paywarr: the shop is answering errors.** ' . count($errors) . ' pages answered 500 in the last 10 minutes. The last: '
                     . $last['method'] . ' ' . $last['path'] . ' (' . $last['error'] . '). The full error is in Paymenter\'s log; Paywarr -> Checks has a summary.';
-            } elseif (is_array($alerted) && \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::recent(1800, $now) === []) {
+            } elseif (is_array($alerted) && \Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::recent(1800, $now) === []) {
                 $posted = '**Paywarr: pages answer normally again.** No page has failed for 30 minutes.';
             }
 

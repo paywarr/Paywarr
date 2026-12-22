@@ -26,7 +26,7 @@ jobs:
           bash tests/release-docs-test.sh
           bash tools/release-docs.sh
 
-      - name: Scenarios (extension against the Wizarr, Discord and Seerr stub)
+      - name: Scenarios (Paywarr extension against the media-provider, Discord and Seerr stub)
         run: bash tests/run.sh
 
       - name: Service Engine operation policy
@@ -99,6 +99,9 @@ jobs:
           php -l tools/server-identity-migrate.php
           php -l tools/server-identity-rehearsal.php
           php -l tools/server-identity-runtime-stage.php
+          php -l tools/server-identity-aliases.php
+          sh -n tools/paymenter-server-identity.sh
+          sh -n tests/identity-fixture-entrypoint.sh
           bash -n docker/upgrade-test.sh
           bash -n tests/stats/run.sh
           bash -n tests/stats/integration/run.sh

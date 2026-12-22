@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -16,7 +16,7 @@ trait Updates
 {
     public const UPDATE_SOURCES = [
         'paywarr' => ['name' => 'Paywarr', 'repo' => 'paywarr/Paywarr', 'file' => 'extensions/Servers/Paywarr/Paywarr.php', 'folder' => '/opt/paywarr',
-            'class' => \Paymenter\Extensions\Servers\Wizarr\Wizarr::class],
+            'class' => \Paymenter\Extensions\Servers\Paywarr\Paywarr::class],
     ];
 
     /** The version in an extension's PHP file ("version: '1.2.3'"). */

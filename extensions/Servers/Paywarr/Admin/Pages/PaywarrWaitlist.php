@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\Product;
 use Filament\Actions\Action;
@@ -13,7 +13,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → Waiting list: who waits for a seat on a sold-out product, and
@@ -21,7 +21,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrWaitlist extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -40,7 +40,7 @@ class PaywarrWaitlist extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return 'When a product is sold out (Capacity), visitors can join this list. When seats open, as many as there are free seats get a mail, in turn; ' . Wizarr::WAITLIST_HOLD_HOURS . ' hours later, if a seat is still free, the next. The shop is open to everyone then, so it is first come. Those who order leave the list by themselves.';
+        return 'When a product is sold out (Capacity), visitors can join this list. When seats open, as many as there are free seats get a mail, in turn; ' . Paywarr::WAITLIST_HOLD_HOURS . ' hours later, if a seat is still free, the next. The shop is open to everyone then, so it is first come. Those who order leave the list by themselves.';
     }
 
     public function content(Schema $schema): Schema
@@ -52,7 +52,7 @@ class PaywarrWaitlist extends Page implements HasTable
     {
         return $table
             ->records(function () {
-                $rows = Wizarr::waitlist();
+                $rows = Paywarr::waitlist();
                 uasort($rows, fn ($a, $b) => [$a['product'], $a['at']] <=> [$b['product'], $b['at']]);
 
                 return $rows;
@@ -70,10 +70,10 @@ class PaywarrWaitlist extends Page implements HasTable
                     ->modalDescription('Mails them that a seat is free, even if the product is still full. Raise the maximum under Capacity first, or they can\'t order.')
                     ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.services.update'))
                     ->action(function (array $record) {
-                        $all = Wizarr::waitlist();
-                        if ((new Wizarr([]))->mailWaitlistSeat($record)) {
+                        $all = Paywarr::waitlist();
+                        if ((new Paywarr([]))->mailWaitlistSeat($record)) {
                             $all[$record['id']]['mailed'] = time();
-                            Wizarr::storePut('waitlist', $all);
+                            Paywarr::storePut('waitlist', $all);
                             Notification::make()->title('Mailed')->success()->send();
                         } else {
                             Notification::make()->title('Not sent')->danger()->send();
@@ -83,7 +83,7 @@ class PaywarrWaitlist extends Page implements HasTable
                 Action::make('remove')->label('Remove')->icon('ri-delete-bin-line')->color('danger')->requiresConfirmation()
                     ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.services.update'))
                     ->action(function (array $record) {
-                        Wizarr::leaveWaitlist($record['id']);
+                        Paywarr::leaveWaitlist($record['id']);
                         $this->resetTable();
                     }),
             ])

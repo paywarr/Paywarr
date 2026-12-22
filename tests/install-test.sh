@@ -14,7 +14,7 @@ leftovers() { find "$PM" -name '.paywarr-*' | grep . && fail "staging folders le
 
 # The other tools patch Paymenter's own files, which this folder does not have: their complaints are fine here.
 bash "$ROOT/install.sh" "$PM" >/dev/null 2>&1 || true
-[ -f "$PM/extensions/Servers/Wizarr/Wizarr.php" ] && [ ! -e "$PM/extensions/Servers/Wizarr/Paywarr.php" ] || fail "Paywarr not installed as Wizarr"
+[ -f "$PM/extensions/Servers/Paywarr/Paywarr.php" ] && [ ! -e "$PM/extensions/Servers/Wizarr" ] || fail "Canonical Paywarr not installed"
 [ -f "$PM/extensions/Gateways/PaywarrCrypto/PaywarrCrypto.php" ] && diff -rq "$ROOT/extensions/Gateways/PaywarrCrypto" "$PM/extensions/Gateways/PaywarrCrypto" >/dev/null || fail "Crypto gateway not installed"
 [ -f "$PM/extensions/Gateways/PaywarrBTCPay/PaywarrBTCPay.php" ] && diff -rq "$ROOT/extensions/Gateways/PaywarrBTCPay" "$PM/extensions/Gateways/PaywarrBTCPay" >/dev/null || fail "BTCPay gateway not installed"
 [ -f "$PM/extensions/Gateways/PaywarrMoneroPay/PaywarrMoneroPay.php" ] && diff -rq "$ROOT/extensions/Gateways/PaywarrMoneroPay" "$PM/extensions/Gateways/PaywarrMoneroPay" >/dev/null || fail "MoneroPay gateway not installed"
@@ -59,3 +59,12 @@ PATH="$WORK/bin:$PATH" bash "$ROOT/install.sh" "$PM" >/dev/null 2>&1 && fail "a 
 [ "$(cat "$PM/extensions/Others/PaywarrSeasons/marker" 2>/dev/null)" = mine ] || fail "a failed copy should leave the installed Seasons as it was"
 leftovers
 echo "  ok    a copy that fails half-way leaves the installed extension as it was"
+
+# Existing legacy install must refuse until the owner explicitly authorizes
+# a stopped/backup cutover. No canonical source may be staged in that case.
+LEGACY_PM="$WORK/legacy"
+mkdir -p "$LEGACY_PM/extensions/Gateways/Stripe" "$LEGACY_PM/extensions/Servers/Wizarr"
+printf 'legacy-source\n' > "$LEGACY_PM/extensions/Servers/Wizarr/Wizarr.php"
+PAYWARR_SERVER_IDENTITY_CUTOVER=0 bash "$ROOT/install.sh" "$LEGACY_PM" >/dev/null 2>&1 && fail "legacy install changed without cutover consent"
+[ ! -e "$LEGACY_PM/extensions/Servers/Paywarr" ] && grep -Fxq 'legacy-source' "$LEGACY_PM/extensions/Servers/Wizarr/Wizarr.php" || fail "legacy refusal modified source"
+echo "  ok    refuses an unapproved legacy cutover"

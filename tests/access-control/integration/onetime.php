@@ -18,13 +18,13 @@ use Illuminate\Http\Client\Pool;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionGuard;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionPayments as Payments;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionSeats as Seats;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore as Store;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\OneTimeAccess as Fee;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\PremiumAccess;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\StorefrontAccess;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionGuard;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionPayments as Payments;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats as Seats;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore as Store;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\OneTimeAccess as Fee;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\PremiumAccess;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\StorefrontAccess;
 
 $fails = static function (callable $call, string $what): void {
     try {

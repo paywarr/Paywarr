@@ -52,8 +52,8 @@ if [ -f "$provider" ] && ! grep -Fq "$marker" "$provider"; then
           print "            /* Paywarr Admin Theme */"
           print "            ->renderHook("
           print "                \\Filament\\View\\PanelsRenderHook::HEAD_END,"
-          print "                fn (): string => class_exists(\\Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\AdminTheme::class)"
-          print "                    ? \\Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\AdminTheme::tags() : \047\047,"
+          print "                fn (): string => class_exists(\\Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\AdminTheme::class)"
+          print "                    ? \\Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\AdminTheme::tags() : \047\047,"
           print "            )"
           changed++
       }

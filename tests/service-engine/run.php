@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Paymenter\Extensions\Servers\Wizarr\ServiceEngine\OperationPolicy;
+use Paymenter\Extensions\Servers\Paywarr\ServiceEngine\OperationPolicy;
 
 require __DIR__ . '/../../extensions/Servers/Paywarr/ServiceEngine/OperationPolicy.php';
 

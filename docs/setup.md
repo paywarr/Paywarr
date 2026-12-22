@@ -54,9 +54,8 @@ bash /opt/paywarr/install.sh /opt/paymenter          # regular install or LXC
 bash /opt/paywarr/install.sh /path/to/compose-folder  # Docker
 ```
 
-The script copies the Paywarr source to `<folder>/extensions/Servers/Wizarr/`
-under Paymenter's existing extension ID. That ID is used by saved servers
-and Paywarr Stats.
+The script installs the canonical server at `<folder>/extensions/Servers/Paywarr/`.
+For legacy installations, stop all writers, verify a consistent backup and follow [the one-time server identity migration](server-identity-migration.md) before upgrading. Existing internal grant keys and routes are preserved.
 
 - **Regular install or LXC:** it also reloads Paymenter (clears the caches and
   restarts the queue workers) as the owner of `storage/`, usually `www-data`.
@@ -107,8 +106,7 @@ you control, then open it as the test customer.
 In Paymenter, open **Admin → Servers → New server**. The Paywarr image
 and installations with Paymenter's application files available to the
 installer preselect **Paywarr**. If you mounted only the extensions folder
-into a standard Paymenter 1.5.9 image, its list uses **Wizarr** as the label
-for Paywarr. Add one connection for each media server and give it a name
+into a standard Paymenter installation, its server extension is named **Paywarr**. Add one connection for each media server and give it a name
 you can recognize on products, such as **Plex Home** or **Silo**.
 
 | Field | Value |

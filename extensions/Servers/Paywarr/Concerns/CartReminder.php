@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Models\Service;
 use Illuminate\Support\Facades\Log;
@@ -33,7 +33,7 @@ trait CartReminder
             return [];
         }
         $again = (int) ($this->config('cart_reminder_again_hours') ?? 0);
-        $services ??= Service::where('status', 'pending')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        $services ??= Service::where('status', 'pending')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with(['product.server', 'product.settings', 'properties', 'user'])->get();
         $invoiceFor ??= fn (Service $service) => method_exists($service, 'invoices') ? $service->invoices()->where('status', 'pending')->orderBy('id')->first() : null;
         $sent = [];

@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Server;
@@ -105,7 +105,7 @@ trait FreeAccess
     {
         $members = [];
         foreach ($services as $service) {
-            if ($service->status !== 'active' || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+            if ($service->status !== 'active' || ($service->product?->server?->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             if (!$this->isFreeSubscription($service, ExtensionHelper::settingsToArray($service->product->settings ?? []))) {
@@ -267,8 +267,8 @@ trait FreeAccess
             Cache::put('paywarr:free:ran', date('Y-m-d', $now), 2 * 86400);
             try {
                 $members = $this->freeMembers(
-                    $this->adminInventory(Server::where('extension', 'Wizarr')->with('settings')->get(), \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::services()),
-                    \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::services());
+                    $this->adminInventory(Server::where('extension', 'Paywarr')->with('settings')->get(), \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::services()),
+                    \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::services());
                 $lastPlays = $this->lastPlays($members, max(90, $rules['days'] + $rules['warn_days'] + 7));
             } catch (Throwable $e) {
                 Log::warning('Paywarr: free access not checked: ' . $e->getMessage());

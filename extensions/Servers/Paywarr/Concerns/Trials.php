@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -32,14 +32,14 @@ use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** Trial products: the clock, the end, the take-over by a purchase. Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait Trials
@@ -76,7 +76,7 @@ trait Trials
         $server = $this->serverIdOf($service);
         $history = [];
         foreach ($others as $other) {
-            if ($other->id === $service->id || $other->product?->server?->extension !== 'Wizarr' || $this->serverIdOf($other) !== $server) {
+            if ($other->id === $service->id || $other->product?->server?->extension !== 'Paywarr' || $this->serverIdOf($other) !== $server) {
                 continue;
             }
             $props = ExtensionHelper::getServiceProperties($other);
@@ -200,7 +200,7 @@ trait Trials
     public function adoptTrialUser(Service $service): bool
     {
         foreach ($service->user->services()->with(['product.settings', 'product.server'])->get() as $other) {
-            if ($other->id === $service->id || $other->product?->server?->extension !== 'Wizarr' || $this->serverIdOf($other) !== $this->serverIdOf($service)) {
+            if ($other->id === $service->id || $other->product?->server?->extension !== 'Paywarr' || $this->serverIdOf($other) !== $this->serverIdOf($service)) {
                 continue; // a trial on another server (e.g. Silo) stays its own
             }
             $props = ExtensionHelper::getServiceProperties($other);
@@ -292,7 +292,7 @@ trait Trials
     public function processTrials(?iterable $services = null): void
     {
         $services ??= Service::whereIn('status', ['active', 'cancelled'])
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['product.settings'])
             ->get();
         foreach ($services as $service) {
@@ -336,7 +336,7 @@ trait Trials
     {
         $now ??= time();
         foreach ($user->services()->with(['product.settings', 'product.server'])->get() as $service) {
-            if ($service->status !== 'cancelled' || $service->product?->server?->extension !== 'Wizarr') {
+            if ($service->status !== 'cancelled' || $service->product?->server?->extension !== 'Paywarr') {
                 continue;
             }
             $props = ExtensionHelper::getServiceProperties($service);

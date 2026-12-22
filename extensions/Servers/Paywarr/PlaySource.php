@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 /**
  * Where Paywarr learns what is watched: Tracearr (Plex, Jellyfin, Emby,

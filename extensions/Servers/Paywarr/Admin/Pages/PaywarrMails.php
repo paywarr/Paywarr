@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
@@ -16,7 +16,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -25,7 +25,7 @@ use Throwable;
  */
 class PaywarrMails extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -90,10 +90,10 @@ class PaywarrMails extends Page implements HasTable
     {
         return $table
             ->records(function () {
-                $choices = Wizarr::mailChoices();
-                $sent = Wizarr::mailCountsSince('mail_counts_by_mail', 30);
+                $choices = Paywarr::mailChoices();
+                $sent = Paywarr::mailCountsSince('mail_counts_by_mail', 30);
                 $rows = [];
-                foreach (Wizarr::mailCatalog() as $id => $entry) {
+                foreach (Paywarr::mailCatalog() as $id => $entry) {
                     $choice = $choices[$id] ?? [];
                     $rows[$id] = ['id' => $id, 'name' => $entry['name'], 'about' => $entry['about'], 'kind' => $entry['kind'], 'html' => !empty($entry['html']),
                         'status' => !empty($choice['off']) ? 'off' : (($choice['subject'] ?? '') !== '' || ($choice['text'] ?? '') !== '' ? 'own' : 'on'),
@@ -116,7 +116,7 @@ class PaywarrMails extends Page implements HasTable
                     ->modalHeading(fn (array $record) => $record['name'])
                     ->modalDescription(fn (array $record) => $record['html'] ? 'The last one sent.' : 'With example values.')
                     ->modalContent(function (array $record) {
-                        $example = (new Wizarr([]))->mailExample($record['id']);
+                        $example = (new Paywarr([]))->mailExample($record['id']);
 
                         return $example ? self::frame($example['html']) : new HtmlString('<p>None sent yet: the preview shows after the first one.</p>');
                     })
@@ -124,7 +124,7 @@ class PaywarrMails extends Page implements HasTable
                 Action::make('test')->label('Send me a test')->icon('ri-send-plane-line')->color('gray')
                     ->visible(fn (array $record) => self::canChange() && !$record['html'])
                     ->action(function (array $record) {
-                        $example = (new Wizarr([]))->mailExample($record['id']);
+                        $example = (new Paywarr([]))->mailExample($record['id']);
                         $to = (string) Auth::user()?->email;
                         try {
                             \Illuminate\Support\Facades\Mail::html($example['html'], fn ($mail) => $mail->to($to)->subject('[Test] ' . $example['subject']));
@@ -135,11 +135,11 @@ class PaywarrMails extends Page implements HasTable
                     }),
                 Action::make('edit')->label('Edit')->icon('ri-pencil-line')->visible(fn () => self::canChange())
                     ->modalHeading(fn (array $record) => $record['name'])
-                    ->fillForm(fn (array $record) => ['on' => empty(Wizarr::mailChoices()[$record['id']]['off'])] + (Wizarr::mailChoices()[$record['id']] ?? []) + ['subject' => '', 'text' => ''])
+                    ->fillForm(fn (array $record) => ['on' => empty(Paywarr::mailChoices()[$record['id']]['off'])] + (Paywarr::mailChoices()[$record['id']] ?? []) + ['subject' => '', 'text' => ''])
                     ->schema(fn (array $record) => self::fields($record))
                     ->modalSubmitActionLabel('Save')
                     ->action(function (array $record, array $data) {
-                        Wizarr::setMailChoice($record['id'], ['off' => empty($data['on'])] + $data);
+                        Paywarr::setMailChoice($record['id'], ['off' => empty($data['on'])] + $data);
                         Notification::make()->title('Saved')->success()->send();
                         $this->resetTable();
                     }),
@@ -147,7 +147,7 @@ class PaywarrMails extends Page implements HasTable
                     ->modalDescription('Back to Paywarr\'s own subject and text, and on.')
                     ->visible(fn (array $record) => self::canChange() && $record['status'] !== 'on')
                     ->action(function (array $record) {
-                        Wizarr::setMailChoice($record['id'], []);
+                        Paywarr::setMailChoice($record['id'], []);
                         $this->resetTable();
                     }),
             ]);
@@ -155,8 +155,8 @@ class PaywarrMails extends Page implements HasTable
 
     private static function fields(array $record): array
     {
-        $entry = Wizarr::mailCatalog()[$record['id']];
-        [$title, $text] = Wizarr::mailDefaultWords($record['id']);
+        $entry = Paywarr::mailCatalog()[$record['id']];
+        [$title, $text] = Paywarr::mailDefaultWords($record['id']);
         $vars = array_filter(array_keys($entry['vars'] ?? []), fn ($k) => !str_starts_with($k, '_'));
         $help = $vars ? 'You can use ' . implode(', ', array_map(fn ($k) => '{' . $k . '}', $vars)) . '. Your words are used in every language.' : 'Your words are used in every language.';
 

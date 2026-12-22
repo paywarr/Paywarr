@@ -62,7 +62,7 @@ namespace App\Models {
 
         public function whereHas($relation, $callback): static
         {
-            $this->filters[] = fn ($row) => $row->product?->server?->extension === 'Wizarr';
+            $this->filters[] = fn ($row) => $row->product?->server?->extension === 'Paywarr';
 
             return $this;
         }

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 test('customer dashboard: native theme controls appearance without a V2-only selector', function () {
     $root = dirname(__DIR__, 2);
-    $css = (new ReflectionClass(Wizarr::class))->getConstant('DASHBOARD_CSS');
+    $css = (new ReflectionClass(Paywarr::class))->getConstant('DASHBOARD_CSS');
     ok(is_string($css) && str_contains($css, 'var(--pw-dash-grid-template,'), 'grid has native theme override and fallback');
     ok(!str_contains($css, '.wh-v2'), 'dashboard CSS works independently of the active theme');
     $colors = (string) file_get_contents($root . '/themes/paywarr/views/layouts/colors.blade.php');

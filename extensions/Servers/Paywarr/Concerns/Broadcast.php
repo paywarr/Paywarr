@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -23,7 +23,7 @@ trait Broadcast
      */
     public function broadcastRecipients(string $to, ?iterable $services = null): array
     {
-        $services ??= Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+        $services ??= Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['product.server', 'product.settings', 'properties', 'user'])->get();
         [$kind, $value] = array_pad(explode(':', $to, 2), 2, '');
         $byUser = [];

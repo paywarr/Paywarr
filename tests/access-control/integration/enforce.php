@@ -14,10 +14,10 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionGuard;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionStore as Store;
-use Paymenter\Extensions\Servers\Wizarr\AccessControl\AdmissionWorkflow as Flow;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionGuard;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore as Store;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow as Flow;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
 
 function enforced(bool $condition, string $what): void
 {
@@ -260,7 +260,7 @@ try {
     $monthly = $productModel->plans()->where('billing_unit', 'month')->firstOrFail();
     $subscription = fn (User $owner) => Service::create(['user_id' => $owner->id, 'product_id' => $product, 'plan_id' => $monthly->id, 'status' => 'active',
         'currency_code' => $GLOBALS['itCurrency'], 'price' => 10, 'quantity' => 1, 'expires_at' => now()->addDays(10)]);
-    $paywarr = new \Paymenter\Extensions\Servers\Wizarr\Wizarr([]);
+    $paywarr = new \Paymenter\Extensions\Servers\Paywarr\Paywarr([]);
     $revokedService = $subscription($users['revoked']);
     $approvedService = $subscription($users['approved']);
     $setMode(null);

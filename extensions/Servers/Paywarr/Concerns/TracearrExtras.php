@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Product;
@@ -119,7 +119,7 @@ trait TracearrExtras
     private function catalogTargets(Product $product, array $properties = []): array
     {
         $server = $product->server;
-        if ($server?->extension !== 'Wizarr') {
+        if ($server?->extension !== 'Paywarr') {
             return [];
         }
         $ext = new static(self::serverSettings($server));
@@ -252,7 +252,7 @@ trait TracearrExtras
             return [];
         }
         $owners = [];
-        foreach (Service::whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        foreach (Service::whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with(['product.server', 'properties'])->get() as $service) {
             foreach ($this->streamAccounts(\App\Helpers\ExtensionHelper::getServiceProperties($service)) as $account) {
                 $owners[$account] = (int) $service->user_id;
@@ -282,7 +282,7 @@ trait TracearrExtras
                 continue;
             }
             $play = end($new[$userId]);
-            $service = Service::where('user_id', $userId)->whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->first();
+            $service = Service::where('user_id', $userId)->whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->first();
             if (!$service) {
                 continue;
             }

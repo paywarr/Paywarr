@@ -16,7 +16,7 @@ if awk '
     /^[[:space:]]*TextInput::make\(\047env_variable\047\)[[:space:]]*$/ { pending = 1 }
     { print }
     pending && /->label\(\047Environment Variable\047\)/ {
-        helper = "\\Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\RequestOptionFields"
+        helper = "\\Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\RequestOptionFields"
         match($0, /^[[:space:]]*/)
         indent = substr($0, 1, RLENGTH)
         if (++fields == 1) {

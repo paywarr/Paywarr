@@ -47,7 +47,7 @@ trait People
             return $cached['data'];
         }
         $services = Service::with(['product.server', 'product.settings', 'plan', 'properties', 'user.properties', 'cancellation'])
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))->get();
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))->get();
         $data = $this->gatherPeople($services, time());
         Cache::put('paywarr-stats:people:v1', ['scope' => $scope, 'data' => $data],
             $data['errors'] ? 60 : self::PEOPLE_CACHE_SECONDS);
@@ -89,7 +89,7 @@ trait People
     {
         // Only Paywarr's subscriptions: another extension's are never read.
         $services = array_values(array_filter(is_array($services) ? $services : iterator_to_array($services),
-            fn ($service) => ($service->product?->server?->extension ?? null) === 'Wizarr'));
+            fn ($service) => ($service->product?->server?->extension ?? null) === 'Paywarr'));
         $errors = [];
         $owners = $this->accountOwners($services);
         ksort($owners);

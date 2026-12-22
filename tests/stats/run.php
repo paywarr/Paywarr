@@ -588,7 +588,7 @@ test('outage: a source that is down shows its last numbers and says from when, t
 
 test('outage: numbers with a source missing are kept 1 minute, so the page recovers soon', function () {
     tracearrWithCustomers();
-    $subscription = fn (int $user, array $properties) => (object) ['user_id' => $user, 'status' => 'active', 'product' => (object) ['server' => (object) ['extension' => 'Wizarr']], 'properties' => new \App\Models\PropertyList($properties)];
+    $subscription = fn (int $user, array $properties) => (object) ['user_id' => $user, 'status' => 'active', 'product' => (object) ['server' => (object) ['extension' => 'Paywarr']], 'properties' => new \App\Models\PropertyList($properties)];
     \App\Models\Service::$rows = [$subscription(1, ['wizarr_users:1' => '1:mette:jellyfin'])];
     $forUser = fn (PaywarrStats $stats) => (new ReflectionMethod(PaywarrStats::class, 'statsForUser'))->invoke($stats, (object) ['id' => 1]);
     $forUser(stats());
@@ -613,7 +613,7 @@ test('account check: settings, the noted users, Tracearr and the page, and it as
     global $STUB;
     tracearrWithCustomers();
     $subscription = fn (int $user, string $status, array $properties) => (object) ['id' => 40 + $user, 'user_id' => $user, 'status' => $status,
-        'product' => (object) ['name' => 'Gold', 'server' => (object) ['extension' => 'Wizarr', 'name' => 'Home', 'settings' => []]], 'properties' => new \App\Models\PropertyList($properties)];
+        'product' => (object) ['name' => 'Gold', 'server' => (object) ['extension' => 'Paywarr', 'name' => 'Home', 'settings' => []]], 'properties' => new \App\Models\PropertyList($properties)];
     \App\Models\Service::$rows = [
         $subscription(1, 'active', ['wizarr_users:1' => '1:mette:jellyfin', 'wizarr_server:1' => 'Jellyfin']),
         $subscription(1, 'cancelled', []),
@@ -645,7 +645,7 @@ test('account check: Silo asked directly; a source that is down is a problem, an
     tracearrWithCustomers();
     siloWithCustomers();
     $subscription = fn (int $user, array $properties) => (object) ['id' => 50 + $user, 'user_id' => $user, 'status' => 'suspended',
-        'product' => (object) ['name' => 'Silo plan', 'server' => (object) ['extension' => 'Wizarr', 'name' => 'Silo', 'settings' => ['backend' => 'silo']]], 'properties' => new \App\Models\PropertyList($properties)];
+        'product' => (object) ['name' => 'Silo plan', 'server' => (object) ['extension' => 'Paywarr', 'name' => 'Silo', 'settings' => ['backend' => 'silo']]], 'properties' => new \App\Models\PropertyList($properties)];
     \App\Models\Service::$rows = [$subscription(1, ['wizarr_users:2' => '7:anna:silo', 'wizarr_users:1' => '1:mette:jellyfin'])];
     $lines = checkLines(siloStats(), 1);
     same('ok Subscription #51 "Silo plan" (suspended, server "Silo", Silo): anna (silo), mette (jellyfin)', $lines['Subscriptions'][0], 'a suspended subscription counts');
@@ -819,7 +819,7 @@ test('silo: the page says "last 12 months" for Silo, in Danish too', function ()
 
 test('stats: real numbers are kept 10 minutes, "nothing yet" only 1, so a first play shows up soon', function () {
     tracearrWithCustomers();
-    $subscription = fn (int $user, array $properties) => (object) ['user_id' => $user, 'status' => 'active', 'product' => (object) ['server' => (object) ['extension' => 'Wizarr']], 'properties' => new \App\Models\PropertyList($properties)];
+    $subscription = fn (int $user, array $properties) => (object) ['user_id' => $user, 'status' => 'active', 'product' => (object) ['server' => (object) ['extension' => 'Paywarr']], 'properties' => new \App\Models\PropertyList($properties)];
     \App\Models\Service::$rows = [
         $subscription(1, ['wizarr_users:1' => '1:mette:jellyfin']),
         $subscription(2, ['wizarr_users:1' => '5:newbie:jellyfin']),
@@ -898,7 +898,7 @@ function overviewFixture(): void
     $subscription = fn (string $first, string $email, string $product, string $status, array $properties) => (object) [
         'user_id' => $email, 'status' => $status, 'expires_at' => '2026-12-01 00:00:00',
         'user' => (object) ['first_name' => $first, 'last_name' => 'Test', 'email' => $email],
-        'product' => (object) ['name' => $product, 'server' => (object) ['extension' => 'Wizarr']],
+        'product' => (object) ['name' => $product, 'server' => (object) ['extension' => 'Paywarr']],
         'properties' => new \App\Models\PropertyList($properties),
     ];
     \App\Models\Service::$rows = [
@@ -1467,7 +1467,7 @@ test('business: trial days given in admin count as a trial', function () {
     $stats = overviewStats();
     $service = (object) ['id' => 9, 'status' => 'active', 'price' => 0, 'quantity' => 1, 'currency_code' => 'DKK', 'created_at' => null, 'updated_at' => null, 'expires_at' => null,
         'user' => (object) ['first_name' => 'Fie', 'last_name' => '', 'email' => 'fie@example.com', 'properties' => []],
-        'product' => (object) ['name' => 'Jellyfin Plus', 'settings' => [], 'server' => (object) ['extension' => 'Wizarr', 'name' => 'Jellyfin']],
+        'product' => (object) ['name' => 'Jellyfin Plus', 'settings' => [], 'server' => (object) ['extension' => 'Paywarr', 'name' => 'Jellyfin']],
         'properties' => new \App\Models\PropertyList(['trial_days_given' => '7'])];
     same([true], array_column($stats->businessRows([$service]), 'trial'), 'a trial');
 });
@@ -1504,7 +1504,7 @@ test('remind inactive: paying customers who watched nothing for N days, once a m
                 public function updateOrCreate($match, $values) { $this->user->props[$match['key']] = $values['value']; $this->user->properties = $this->user->props; }
                 public function pluck($v, $k) { return $this->user->props; }
             }; }
-        }, 'product' => (object) ['name' => 'Jellyfin Plus', 'settings' => $settings, 'server' => (object) ['extension' => 'Wizarr']], 'properties' => new \App\Models\PropertyList($props)];
+        }, 'product' => (object) ['name' => 'Jellyfin Plus', 'settings' => $settings, 'server' => (object) ['extension' => 'Paywarr']], 'properties' => new \App\Models\PropertyList($props)];
     };
     $ole = $make(1, 'ole@example.com', ['wizarr_users:1' => '3:ole:jellyfin']);            // watched in the fixture's history
     $nobody = $make(2, 'nobody@example.com', ['wizarr_users:1' => '8:nobody:jellyfin']);    // nothing
@@ -1857,10 +1857,10 @@ test('Silo: Paywarr\'s Silo server is used when Paywarr Stats has no address and
 /** Paywarr's shop-wide settings, as Paywarr 2.19 keeps them (a stand-in for its Wizarr class). */
 function paywarrSettings(?array $settings): void
 {
-    if (!class_exists('Paymenter\Extensions\Servers\Wizarr\Wizarr')) {
-        eval('namespace Paymenter\Extensions\Servers\Wizarr; class Wizarr { public static ?array $settings = null; public static function globalSettings(): ?array { return self::$settings; } }');
+    if (!class_exists('Paymenter\Extensions\Servers\Paywarr\Paywarr')) {
+        eval('namespace Paymenter\Extensions\Servers\Paywarr; class Paywarr { public static ?array $settings = null; public static function globalSettings(): ?array { return self::$settings; } }');
     }
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::$settings = $settings;
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::$settings = $settings;
     (new ReflectionProperty(PaywarrStats::class, 'paywarrTracearr'))->setValue(null, null);
 }
 

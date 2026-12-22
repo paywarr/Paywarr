@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -27,7 +27,7 @@ trait Checklist
             return null;
         }
         $services = [];
-        foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->with(['product.server', 'product.settings', 'properties'])->get() as $service) {
+        foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->with(['product.server', 'product.settings', 'properties'])->get() as $service) {
             $settings = ExtensionHelper::settingsToArray($service->product->settings ?? []);
             if (in_array($service->status, ['active', 'suspended'], true) && !$this->isGift($settings) && !$this->isTopUp($settings)) {
                 $services[] = $service;

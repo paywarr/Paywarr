@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -35,10 +35,10 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan;
+use Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan;
 use Livewire\Attributes\Url;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -49,7 +49,7 @@ use Throwable;
  */
 class PaywarrCustomers extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -91,7 +91,7 @@ class PaywarrCustomers extends Page implements HasTable
     {
         return (int) Cache::remember('paywarr:admin:problems', 300, fn () => Service::query()
             ->whereIn('status', ['active', 'suspended'])
-            ->whereHas('properties', fn (Builder $p) => $p->whereIn('key', [Wizarr::PROP_LINK_FAILED, Wizarr::PROP_DISCORD_LEFT]))
+            ->whereHas('properties', fn (Builder $p) => $p->whereIn('key', [Paywarr::PROP_LINK_FAILED, Paywarr::PROP_DISCORD_LEFT]))
             ->count());
     }
 
@@ -108,11 +108,11 @@ class PaywarrCustomers extends Page implements HasTable
     protected function getHeaderActions(): array
     {
         return [
-            \Paymenter\Extensions\Servers\Wizarr\Admin\PlexMigrationAction::make(),
-            \Paymenter\Extensions\Servers\Wizarr\Admin\PlexMigrationAction::prepare(),
+            \Paymenter\Extensions\Servers\Paywarr\Admin\PlexMigrationAction::make(),
+            \Paymenter\Extensions\Servers\Paywarr\Admin\PlexMigrationAction::prepare(),
             Action::make('back')->label('All customers')->icon('ri-arrow-left-line')->color('gray')
                 ->visible(fn () => $this->customer !== null)->url(fn () => static::getUrl()),
-            \Paymenter\Extensions\Servers\Wizarr\Admin\Csv::action('paywarr-customers', fn () => self::csvRows())->visible(fn () => $this->customer === null),
+            \Paymenter\Extensions\Servers\Paywarr\Admin\Csv::action('paywarr-customers', fn () => self::csvRows())->visible(fn () => $this->customer === null),
             Action::make('message')->label('Send a message')->icon('ri-send-plane-line')->color('gray')
                 ->visible(fn () => $this->customer !== null && self::canChange())
                 ->modalWidth('2xl')->schema(PaywarrMessages::messageFields(false))->modalSubmitActionLabel('Send')
@@ -133,12 +133,12 @@ class PaywarrCustomers extends Page implements HasTable
                     $done = [];
                     $failed = [];
                     $services = Service::query()->where('status', 'active')
-                        ->whereHas('product.server', fn (Builder $query) => $query->where('extension', 'Wizarr'))
+                        ->whereHas('product.server', fn (Builder $query) => $query->where('extension', 'Paywarr'))
                         ->with(['user', 'product.server', 'product.settings', 'properties'])->get();
                     foreach ($services as $service) {
                         try {
-                            if ((new Wizarr([]))->forService($service)->adminReinvite($service, true)) {
-                                Wizarr::logAdmin($service->user, $service->id, 'Re-invited: the user on the media server was gone', (string) Auth::user()?->email);
+                            if ((new Paywarr([]))->forService($service)->adminReinvite($service, true)) {
+                                Paywarr::logAdmin($service->user, $service->id, 'Re-invited: the user on the media server was gone', (string) Auth::user()?->email);
                                 $done[] = '#' . $service->id;
                             }
                         } catch (Throwable $e) {
@@ -160,8 +160,8 @@ class PaywarrCustomers extends Page implements HasTable
                     $done = [];
                     foreach ($this->problemQuery(Service::query(), 'expired')->where('status', 'active')->with(['user', 'product.server', 'product.settings', 'properties'])->get() as $service) {
                         try {
-                            (new Wizarr([]))->forService($service)->adminNewInvitation($service, true);
-                            Wizarr::logAdmin($service->user, $service->id, 'New invitation (expired link, all at once)', (string) Auth::user()?->email);
+                            (new Paywarr([]))->forService($service)->adminNewInvitation($service, true);
+                            Paywarr::logAdmin($service->user, $service->id, 'New invitation (expired link, all at once)', (string) Auth::user()?->email);
                             $done[] = '#' . $service->id;
                         } catch (Throwable $e) {
                             report($e);
@@ -197,11 +197,11 @@ class PaywarrCustomers extends Page implements HasTable
         }
         $props = $user->properties->pluck('value', 'key');
         $services = Service::where('user_id', $user->id)
-            ->whereHas('product.server', fn (Builder $query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn (Builder $query) => $query->where('extension', 'Paywarr'))
             ->with(['product.server', 'product.settings', 'properties'])->get();
         $requests = [];
         try {
-            $wizarr = new Wizarr([]);
+            $wizarr = new Paywarr([]);
             foreach ($wizarr->requestsSources($user, $services) as $source) {
                 $quota = $wizarr->requestQuotaOf($source);
                 if ($quota !== null) {
@@ -212,7 +212,7 @@ class PaywarrCustomers extends Page implements HasTable
             $requests[] = 'Can\'t be read right now';
         }
         $log = array_map(fn ($entry) => date('M j, Y H:i', (int) $entry['at']) . ' · ' . ($entry['service'] ? '#' . $entry['service'] . ' · ' : '') . $entry['what'] . ($entry['by'] !== '' ? ' (' . $entry['by'] . ')' : ''),
-            json_decode((string) ($props[Wizarr::PROP_LOG] ?? '[]'), true) ?: []);
+            json_decode((string) ($props[Paywarr::PROP_LOG] ?? '[]'), true) ?: []);
 
         return [Section::make('Customer')->columns(4)->schema([
             TextEntry::make('email')->label('Email')->state($user->email),
@@ -220,7 +220,7 @@ class PaywarrCustomers extends Page implements HasTable
             TextEntry::make('since')->label('Customer since')->state($user->created_at?->format('M j, Y') ?? '—'),
             TextEntry::make('subscriptions')->label('Paywarr subscriptions')->state($services->count() . ' (' . $services->where('status', 'active')->count() . ' active)'),
             TextEntry::make('requests')->label('Requests')->state($requests ?: ['None'])->listWithLineBreaks(),
-            TextEntry::make('note')->label('Note')->state((string) ($props[Wizarr::PROP_NOTE] ?? '') ?: '—')->columnSpan(3),
+            TextEntry::make('note')->label('Note')->state((string) ($props[Paywarr::PROP_NOTE] ?? '') ?: '—')->columnSpan(3),
             TextEntry::make('streams')->label('Streams and sharing')->state($this->sharingLines($user, $services) ?: ['Nothing in the last 30 days'])->listWithLineBreaks()->columnSpanFull(),
             TextEntry::make('log')->label('What was done here')->state($log ?: ['Nothing yet'])->listWithLineBreaks()->columnSpanFull(),
         ])];
@@ -231,7 +231,7 @@ class PaywarrCustomers extends Page implements HasTable
     {
         $lines = [];
         foreach ($services as $service) {
-            foreach (json_decode((string) (ExtensionHelper::getServiceProperties($service)[Wizarr::PROP_STREAMS_OVER] ?? '[]'), true) ?: [] as $event) {
+            foreach (json_decode((string) (ExtensionHelper::getServiceProperties($service)[Paywarr::PROP_STREAMS_OVER] ?? '[]'), true) ?: [] as $event) {
                 if ((int) $event['at'] > time() - 30 * 86400) {
                     $lines[(int) $event['at'] . '-' . count($lines)] = date('M j, H:i', (int) $event['at']) . ' · #' . $service->id . ' · ' . $event['streams'] . ' streams at once (max ' . $event['max'] . ')'
                         . (!empty($event['which']) ? ($event['stopped'] ? ', stopped: ' : ', over: ') . implode('; ', $event['which']) : '');
@@ -239,7 +239,7 @@ class PaywarrCustomers extends Page implements HasTable
             }
         }
         try {
-            $wizarr = new Wizarr([]);
+            $wizarr = new Paywarr([]);
             $ext = $services->first() ? $wizarr->forService($services->first()) : $wizarr;
             foreach ($ext->sharingRows($services) as $row) {
                 if ($row['service'] !== null && (int) $row['service']->user_id === (int) $user->id) {
@@ -258,7 +258,7 @@ class PaywarrCustomers extends Page implements HasTable
     public static function csvRows(): array
     {
         $rows = [];
-        $wizarr = new Wizarr([]);
+        $wizarr = new Paywarr([]);
         foreach (PaywarrInventory::services() as $service) {
             $props = ExtensionHelper::getServiceProperties($service);
             $users = [];
@@ -281,13 +281,13 @@ class PaywarrCustomers extends Page implements HasTable
     private function problemQuery(Builder $query, ?string $problem): Builder
     {
         return match ($problem) {
-            'failed' => $query->whereHas('properties', fn (Builder $p) => $p->where('key', Wizarr::PROP_LINK_FAILED)),
+            'failed' => $query->whereHas('properties', fn (Builder $p) => $p->where('key', Paywarr::PROP_LINK_FAILED)),
             'expired' => $query
                 ->whereHas('properties', fn (Builder $p) => $p->where('key', 'like', 'wizarr_invite_expires%')->where('value', '<', now()->utc()->format('Y-m-d\\TH:i:s')))
                 ->whereDoesntHave('properties', fn (Builder $p) => $p->where('key', 'like', 'wizarr_users%')->where('value', '!=', '')),
-            'new_link' => $query->whereHas('properties', fn (Builder $p) => $p->where('key', Wizarr::PROP_NEW_LINK)),
-            'discord_left' => $query->whereHas('properties', fn (Builder $p) => $p->where('key', Wizarr::PROP_DISCORD_LEFT)),
-            'paused' => $query->whereHas('properties', fn (Builder $p) => $p->where('key', Wizarr::PROP_PAUSED)),
+            'new_link' => $query->whereHas('properties', fn (Builder $p) => $p->where('key', Paywarr::PROP_NEW_LINK)),
+            'discord_left' => $query->whereHas('properties', fn (Builder $p) => $p->where('key', Paywarr::PROP_DISCORD_LEFT)),
+            'paused' => $query->whereHas('properties', fn (Builder $p) => $p->where('key', Paywarr::PROP_PAUSED)),
             'trial_over' => $query->where('status', 'cancelled')
                 ->whereHas('properties', fn (Builder $p) => $p->where('key', 'trial_ended_at'))
                 ->whereDoesntHave('properties', fn (Builder $p) => $p->where('key', 'trial_converted_to')),
@@ -299,7 +299,7 @@ class PaywarrCustomers extends Page implements HasTable
     {
         return $table
             ->query(fn () => Service::query()
-                ->whereHas('product.server', fn (Builder $query) => $query->where('extension', 'Wizarr'))
+                ->whereHas('product.server', fn (Builder $query) => $query->where('extension', 'Paywarr'))
                 ->when($this->customer, fn (Builder $query) => $query->where('user_id', $this->customer))
                 ->with(['user.properties', 'product.server', 'product.settings', 'properties']))
             ->columns([
@@ -315,7 +315,7 @@ class PaywarrCustomers extends Page implements HasTable
                         ->orWhere('first_name', 'like', '%' . $search . '%')
                         ->orWhere('last_name', 'like', '%' . $search . '%')
                         ->orWhereHas('properties', fn (Builder $property) => $property
-                            ->whereIn('key', ['discord_username', 'discord_id', Wizarr::PROP_NOTE])
+                            ->whereIn('key', ['discord_username', 'discord_id', Paywarr::PROP_NOTE])
                             ->where('value', 'like', '%' . $search . '%')))),
                 TextColumn::make('product.name')
                     ->label('Subscription')
@@ -345,7 +345,7 @@ class PaywarrCustomers extends Page implements HasTable
             ])
             ->filters([
                 SelectFilter::make('status')->options(['active' => 'Active', 'pending' => 'Pending', 'suspended' => 'Suspended', 'cancelled' => 'Cancelled']),
-                SelectFilter::make('server')->label('Server')->relationship('product.server', 'name', fn (Builder $query) => $query->where('extension', 'Wizarr')),
+                SelectFilter::make('server')->label('Server')->relationship('product.server', 'name', fn (Builder $query) => $query->where('extension', 'Paywarr')),
                 SelectFilter::make('problem')->label('Problems')
                     ->options([
                         'failed' => 'Link used, no user made',
@@ -369,7 +369,7 @@ class PaywarrCustomers extends Page implements HasTable
                     $this->action('newInvitation', 'New invitation', 'ri-mail-send-line')
                         ->modalDescription('Makes a new invitation for every media server where the customer has no user yet. The old link stops working.')
                         ->schema([Toggle::make('mail')->label('Email the link to the customer')->default(true)])
-                        ->action(fn (Service $record, array $data) => $this->run($record, function (Wizarr $wizarr) use ($record, $data) {
+                        ->action(fn (Service $record, array $data) => $this->run($record, function (Paywarr $wizarr) use ($record, $data) {
                             $links = $wizarr->adminNewInvitation($record, (bool) $data['mail']);
 
                             return 'New link: ' . implode(', ', $links);
@@ -377,20 +377,20 @@ class PaywarrCustomers extends Page implements HasTable
                     $this->action('allowNewLink', 'Allow a new link', 'ri-link')
                         ->modalDescription('The customer gets "Get a new invitation link" on their subscription, once, even after using their invitation. Use it when creating the user failed, e.g. a Plex share.')
                         ->visible(fn (Service $record) => !$this->summary($record)['new_link'])
-                        ->action(fn (Service $record) => $this->run($record, function (Wizarr $wizarr) use ($record) {
+                        ->action(fn (Service $record) => $this->run($record, function (Paywarr $wizarr) use ($record) {
                             $wizarr->adminAllowNewLink($record);
 
                             return 'The customer can now get a new link on their subscription.';
                         })),
                     $this->action('withdrawNewLink', 'Withdraw the new link', 'ri-link-unlink')
                         ->visible(fn (Service $record) => $this->summary($record)['new_link'])
-                        ->action(fn (Service $record) => $this->run($record, function (Wizarr $wizarr) use ($record) {
+                        ->action(fn (Service $record) => $this->run($record, function (Paywarr $wizarr) use ($record) {
                             $wizarr->adminAllowNewLink($record, false);
 
                             return 'Withdrawn.';
                         })),
                     $this->action('sync', 'Sync now', 'ri-refresh-line', confirm: false)
-                        ->action(fn (Service $record) => $this->run($record, function (Wizarr $wizarr) use ($record) {
+                        ->action(fn (Service $record) => $this->run($record, function (Paywarr $wizarr) use ($record) {
                             $found = $wizarr->adminSync($record);
 
                             return $found ? 'Found: ' . implode(', ', $found) . '.' : 'No user on the media server yet.';
@@ -403,7 +403,7 @@ class PaywarrCustomers extends Page implements HasTable
                             Toggle::make('delete')->label('Also delete the user on the media server')->default(false)
                                 ->helperText('Watch history there is lost. Off: the user stays there, without a subscription (see Media server users).'),
                         ])
-                        ->action(fn (Service $record, array $data) => $this->run($record, function (Wizarr $wizarr) use ($record, $data) {
+                        ->action(fn (Service $record, array $data) => $this->run($record, function (Paywarr $wizarr) use ($record, $data) {
                             $links = $wizarr->adminResetUser($record, (bool) $data['mail'], (bool) ($data['delete'] ?? false));
 
                             return 'Reset. New link: ' . implode(', ', $links);
@@ -411,7 +411,7 @@ class PaywarrCustomers extends Page implements HasTable
                     $this->action('passwordReset', 'Password reset link', 'ri-lock-password-line', confirm: false)
                         ->modalDescription('A link where the customer chooses a new password on Jellyfin, Emby or Silo. Plex users use their own Plex account.')
                         ->schema([Toggle::make('mail')->label('Email the link to the customer')->default(true)])
-                        ->action(fn (Service $record, array $data) => $this->run($record, function (Wizarr $wizarr) use ($record, $data) {
+                        ->action(fn (Service $record, array $data) => $this->run($record, function (Paywarr $wizarr) use ($record, $data) {
                             $links = $wizarr->adminPasswordReset($record, (bool) $data['mail']);
 
                             return 'Password link: ' . implode(', ', array_map(fn ($server, $url) => $server . ' ' . $url, array_keys($links), $links));
@@ -424,7 +424,7 @@ class PaywarrCustomers extends Page implements HasTable
                                 ->options(collect(PaywarrInventory::backendFor((int) ($record->product->server->id ?? 0))['libraries'] ?? [])
                                     ->mapWithKeys(fn ($l) => [(string) $l['id'] => $l['name'] . ($l['server'] !== '' ? ' · ' . $l['server'] : '')])->all()),
                         ])
-                        ->action(fn (Service $record, array $data) => $this->run($record, function (Wizarr $wizarr) use ($record, $data) {
+                        ->action(fn (Service $record, array $data) => $this->run($record, function (Paywarr $wizarr) use ($record, $data) {
                             $wizarr->adminSetLibraries($record, $data['libraries'] ?? []);
 
                             return ($data['libraries'] ?? []) ? 'Own libraries saved for the next invitation.' : 'Back to the product\'s libraries.';
@@ -450,7 +450,7 @@ class PaywarrCustomers extends Page implements HasTable
                             $this->run($record, function () use ($record, $data) {
                                 return DB::transaction(function () use ($record, $data) {
                                     $locked = Service::query()->with(['product.server.settings', 'product.settings', 'properties', 'user'])->lockForUpdate()->findOrFail($record->id);
-                                    return (new Wizarr([]))->forService($locked)->adminRecoverPlexAccess($locked, (string) ($data['plan_id'] ?? ''), $data['libraries'] ?? []);
+                                    return (new Paywarr([]))->forService($locked)->adminRecoverPlexAccess($locked, (string) ($data['plan_id'] ?? ''), $data['libraries'] ?? []);
                                 });
                             });
                         }),
@@ -470,14 +470,14 @@ class PaywarrCustomers extends Page implements HasTable
                                         throw new DisplayException('The replacement changed. Reopen this action.');
                                     }
                                     [$grant, $plan] = explode(':', $target, 2);
-                                    return (new Wizarr([]))->forService($locked)->adminRecoverPlexAccess($locked, $plan, [], $grant);
+                                    return (new Paywarr([]))->forService($locked)->adminRecoverPlexAccess($locked, $plan, [], $grant);
                                 });
                             });
                         }),
                     $this->action('reinvite', 'Re-invite missing users', 'ri-user-received-line', confirm: false)
                         ->modalDescription('For a new media server, or a user deleted there: where the customer\'s user no longer exists, they get a new invitation. A user that exists is left alone.')
                         ->schema([Toggle::make('mail')->label('Email the link to the customer')->default(true)])
-                        ->action(fn (Service $record, array $data) => $this->run($record, function (Wizarr $wizarr) use ($record, $data) {
+                        ->action(fn (Service $record, array $data) => $this->run($record, function (Paywarr $wizarr) use ($record, $data) {
                             $links = $wizarr->adminReinvite($record, (bool) $data['mail']);
 
                             return $links ? 'Re-invited: ' . implode(', ', $links) : 'Nothing to do: the customer\'s user exists.';
@@ -487,7 +487,7 @@ class PaywarrCustomers extends Page implements HasTable
                         ->schema(fn (Service $record) => [
                             Select::make('user')->label('User on the media server')->required()->searchable()->options($this->freeUsers($record)),
                         ])
-                        ->action(fn (Service $record, array $data) => $this->run($record, fn (Wizarr $wizarr) => 'Linked: ' . $wizarr->adminLinkUser($record, (int) $data['user'], PaywarrInventory::services()))),
+                        ->action(fn (Service $record, array $data) => $this->run($record, fn (Paywarr $wizarr) => 'Linked: ' . $wizarr->adminLinkUser($record, (int) $data['user'], PaywarrInventory::services()))),
                     $this->action('note', 'Note', 'ri-sticky-note-line', confirm: false)
                         ->modalDescription('About the customer, for you only. Shown here and found by the search.')
                         ->fillForm(fn (Service $record) => ['note' => $this->note($record)])
@@ -495,8 +495,8 @@ class PaywarrCustomers extends Page implements HasTable
                         ->action(function (Service $record, array $data) {
                             $note = trim((string) ($data['note'] ?? ''));
                             $note === ''
-                                ? $record->user->properties()->where('key', Wizarr::PROP_NOTE)->delete()
-                                : $record->user->properties()->updateOrCreate(['key' => Wizarr::PROP_NOTE], ['name' => 'Paywarr note', 'value' => $note]);
+                                ? $record->user->properties()->where('key', Paywarr::PROP_NOTE)->delete()
+                                : $record->user->properties()->updateOrCreate(['key' => Paywarr::PROP_NOTE], ['name' => 'Paywarr note', 'value' => $note]);
                             Notification::make()->title('Note saved')->success()->send();
                         }),
                 ])->label('Access')->tooltip('Access: invitation, new link, sync, reset')->icon('ri-key-2-line'),
@@ -505,7 +505,7 @@ class PaywarrCustomers extends Page implements HasTable
                         ->visible(fn (Service $record) => $record->status === 'active' && !$this->summary($record)['paused'])
                         ->modalDescription('The access is switched off as when unpaid, without telling the customer, and the paid time left is kept. Paymenter sends no invoice while paused. A card or PayPal subscription at the payment provider keeps charging: pause it there too. On Plex the share is removed, and the customer gets a new invitation when it resumes.')
                         ->schema([DateTimePicker::make('until')->label('Resume by itself on')->seconds(false)->helperText('Empty: until you resume it.')])
-                        ->action(fn (Service $record, array $data) => $this->run($record, function (Wizarr $wizarr) use ($record, $data) {
+                        ->action(fn (Service $record, array $data) => $this->run($record, function (Paywarr $wizarr) use ($record, $data) {
                             $wizarr->adminPause($record, $data['until'] ? strtotime($data['until']) : null);
 
                             return 'Paused' . ($data['until'] ? ' until ' . date('M j, Y H:i', strtotime($data['until'])) : '') . '.';
@@ -513,7 +513,7 @@ class PaywarrCustomers extends Page implements HasTable
                     $this->action('resume', 'Resume', 'ri-play-circle-line')
                         ->visible(fn (Service $record) => (bool) $this->summary($record)['paused'])
                         ->modalDescription('The access is switched on again, with the paid time that was left.')
-                        ->action(fn (Service $record) => $this->run($record, function (Wizarr $wizarr) use ($record) {
+                        ->action(fn (Service $record) => $this->run($record, function (Paywarr $wizarr) use ($record) {
                             $wizarr->adminResume($record);
 
                             return 'Resumed.';
@@ -530,7 +530,7 @@ class PaywarrCustomers extends Page implements HasTable
                             DateTimePicker::make('start')->label('Start')->seconds(false),
                             DateTimePicker::make('end')->label('End')->seconds(false)->required()->helperText('An end in the past ends the trial now; a later end reopens a trial that had ended.'),
                         ])
-                        ->action(fn (Service $record, array $data) => $this->run($record, function (Wizarr $wizarr) use ($record, $data) {
+                        ->action(fn (Service $record, array $data) => $this->run($record, function (Paywarr $wizarr) use ($record, $data) {
                             $result = $wizarr->adminSetTrial($record, $data['start'] ? strtotime($data['start']) : null, strtotime($data['end']));
 
                             return $this->trialResult($result);
@@ -538,20 +538,20 @@ class PaywarrCustomers extends Page implements HasTable
                     $this->action('extendTrial', 'Extend', 'ri-add-circle-line', confirm: false)
                         ->visible(fn (Service $record) => $this->summary($record)['trial'] !== null)
                         ->schema([TextInput::make('days')->label('Days')->integer()->minValue(1)->default(7)->required()])
-                        ->action(fn (Service $record, array $data) => $this->run($record, fn (Wizarr $wizarr) => $this->trialResult($wizarr->adminExtendTrial($record, (int) $data['days'])))),
+                        ->action(fn (Service $record, array $data) => $this->run($record, fn (Paywarr $wizarr) => $this->trialResult($wizarr->adminExtendTrial($record, (int) $data['days'])))),
                     $this->action('restartTrial', 'Start over', 'ri-restart-line')
                         ->visible(fn (Service $record) => $this->summary($record)['trial'] !== null)
                         ->modalDescription('The trial starts again now, with its full number of days.')
-                        ->action(fn (Service $record) => $this->run($record, fn (Wizarr $wizarr) => $this->trialResult($wizarr->adminRestartTrial($record)))),
+                        ->action(fn (Service $record) => $this->run($record, fn (Paywarr $wizarr) => $this->trialResult($wizarr->adminRestartTrial($record)))),
                     $this->action('endTrial', 'End now', 'ri-stop-circle-line')
                         ->color('danger')
                         ->visible(fn (Service $record) => ($t = $this->summary($record)['trial']) !== null && !$t['ended'])
                         ->modalDescription('The user is disabled and the subscription closed, as at the normal end of the trial.')
-                        ->action(fn (Service $record) => $this->run($record, fn (Wizarr $wizarr) => $this->trialResult($wizarr->adminEndTrial($record)))),
+                        ->action(fn (Service $record) => $this->run($record, fn (Paywarr $wizarr) => $this->trialResult($wizarr->adminEndTrial($record)))),
                     $this->action('allowNewTrial', 'May try again', 'ri-loop-left-line')
                         ->visible(fn (Service $record) => ($t = $this->summary($record)['trial']) !== null && !$t['forgiven'])
                         ->modalDescription('This trial no longer counts: the customer may order a trial on this server again. A "Per user limit" on the product in Paymenter still applies; "Give trial days" always works.')
-                        ->action(fn (Service $record) => $this->run($record, function (Wizarr $wizarr) use ($record) {
+                        ->action(fn (Service $record) => $this->run($record, function (Paywarr $wizarr) use ($record) {
                             $wizarr->adminAllowNewTrial($record);
 
                             return 'The customer may take a trial on this server again.';
@@ -560,7 +560,7 @@ class PaywarrCustomers extends Page implements HasTable
                         ->modalDescription(fn (Service $record) => 'Makes this subscription a trial: it ends after the days given, and closes as any trial.'
                             . ((float) $record->price > 0 ? ' Careful: this is a paid subscription, and it will be closed when the trial ends.' : ''))
                         ->schema([TextInput::make('days')->label('Days')->integer()->minValue(1)->default(7)->required()])
-                        ->action(fn (Service $record, array $data) => $this->run($record, fn (Wizarr $wizarr) => $this->trialResult($wizarr->adminGiveTrialDays($record, (int) $data['days'])))),
+                        ->action(fn (Service $record, array $data) => $this->run($record, fn (Paywarr $wizarr) => $this->trialResult($wizarr->adminGiveTrialDays($record, (int) $data['days'])))),
                 ])->label('Trial')->tooltip('Trial: dates, extend, start over, end, give days')->icon('ri-timer-line'),
             ])
             ->toolbarActions([
@@ -582,7 +582,7 @@ class PaywarrCustomers extends Page implements HasTable
                                 try {
                                     $result = DB::transaction(function () use ($record, $serverId, $planId) {
                                         $locked = Service::query()->with(['product.server.settings', 'product.settings', 'properties', 'user'])->lockForUpdate()->findOrFail($record->id);
-                                        $ext = (new Wizarr([]))->forService($locked);
+                                        $ext = (new Paywarr([]))->forService($locked);
                                         if ((int) $locked->product->server_id === (int) $serverId) {
                                             return $ext->adminRecoverPlexDefault($locked, $planId);
                                         }
@@ -593,7 +593,7 @@ class PaywarrCustomers extends Page implements HasTable
                                         $grant = explode(':', reset($matching), 2)[0];
                                         return $ext->adminRecoverPlexAccess($locked, $planId, [], $grant);
                                     });
-                                    Wizarr::logAdmin($record->user, $record->id, $result, (string) Auth::user()?->email);
+                                    Paywarr::logAdmin($record->user, $record->id, $result, (string) Auth::user()?->email);
                                     $done[] = '#' . $record->id;
                                 } catch (DisplayException | \InvalidArgumentException $e) {
                                     $failed[] = '#' . $record->id . ': ' . $e->getMessage();
@@ -607,11 +607,11 @@ class PaywarrCustomers extends Page implements HasTable
                             Notification::make()->title(count($done) . ' ready or already invited, ' . count($failed) . ' need review')
                                 ->body(implode("\n", $failed))->persistent()->{$failed ? 'warning' : 'success'}()->send();
                         }),
-                    $this->bulk('bulkSync', 'Sync now', 'ri-refresh-line', fn (Wizarr $wizarr, Service $service) => $wizarr->adminSync($service)),
-                    $this->bulk('bulkNewLink', 'Allow a new link', 'ri-link', fn (Wizarr $wizarr, Service $service) => $wizarr->adminAllowNewLink($service)),
-                    $this->bulk('bulkInvite', 'New invitation (mailed)', 'ri-mail-send-line', fn (Wizarr $wizarr, Service $service) => $wizarr->adminNewInvitation($service, true)),
-                    $this->bulk('bulkReinvite', 'Re-invite missing users (mailed)', 'ri-user-received-line', fn (Wizarr $wizarr, Service $service) => $wizarr->adminReinvite($service, true)),
-                    $this->bulk('bulkDays', 'Give extra days', 'ri-calendar-check-line', fn (Wizarr $wizarr, Service $service, array $data) => $wizarr->adminGiveDays($service, (int) $data['days'], (bool) $data['tell']))
+                    $this->bulk('bulkSync', 'Sync now', 'ri-refresh-line', fn (Paywarr $wizarr, Service $service) => $wizarr->adminSync($service)),
+                    $this->bulk('bulkNewLink', 'Allow a new link', 'ri-link', fn (Paywarr $wizarr, Service $service) => $wizarr->adminAllowNewLink($service)),
+                    $this->bulk('bulkInvite', 'New invitation (mailed)', 'ri-mail-send-line', fn (Paywarr $wizarr, Service $service) => $wizarr->adminNewInvitation($service, true)),
+                    $this->bulk('bulkReinvite', 'Re-invite missing users (mailed)', 'ri-user-received-line', fn (Paywarr $wizarr, Service $service) => $wizarr->adminReinvite($service, true)),
+                    $this->bulk('bulkDays', 'Give extra days', 'ri-calendar-check-line', fn (Paywarr $wizarr, Service $service, array $data) => $wizarr->adminGiveDays($service, (int) $data['days'], (bool) $data['tell']))
                         ->modalDescription('Adds the days to each subscription (a trial gets a longer trial). With "Tell them", the customer gets "Extra days" (Mail → Automatic mails).')
                         ->schema([TextInput::make('days')->label('Days')->integer()->minValue(1)->maxValue(366)->default(7)->required(), Toggle::make('tell')->label('Tell them')->default(true)]),
                     BulkAction::make('bulkMessage')->label('Send a message')->icon('ri-send-plane-line')->modalWidth('2xl')
@@ -641,8 +641,8 @@ class PaywarrCustomers extends Page implements HasTable
                 $failed = [];
                 foreach ($records as $record) {
                     try {
-                        $fn((new Wizarr([]))->forService($record), $record, $data);
-                        Wizarr::logAdmin($record->user, $record->id, $label . ' (several at once)', (string) Auth::user()?->email);
+                        $fn((new Paywarr([]))->forService($record), $record, $data);
+                        Paywarr::logAdmin($record->user, $record->id, $label . ' (several at once)', (string) Auth::user()?->email);
                         $done[] = '#' . $record->id;
                     } catch (Throwable $e) {
                         $failed[] = '#' . $record->id . ': ' . $e->getMessage();
@@ -667,9 +667,9 @@ class PaywarrCustomers extends Page implements HasTable
     private function run(Service $record, callable $fn): void
     {
         try {
-            $message = $fn((new Wizarr([]))->forService($record));
+            $message = $fn((new Paywarr([]))->forService($record));
             Notification::make()->title('Done')->body($message)->success()->send();
-            Wizarr::logAdmin($record->user, $record->id, $message, (string) Auth::user()?->email);
+            Paywarr::logAdmin($record->user, $record->id, $message, (string) Auth::user()?->email);
         } catch (DisplayException $e) {
             Notification::make()->title('Not done')->body($e->getMessage())->warning()->send();
         } catch (Throwable $e) {
@@ -684,7 +684,7 @@ class PaywarrCustomers extends Page implements HasTable
     /** Progress is local; acceptance is verified separately in Invitations. */
     private function plexRecoveryLines(Service $record): array
     {
-        $ext = (new Wizarr([]))->forService($record);
+        $ext = (new Paywarr([]))->forService($record);
         $plan = $this->plexReplacementPlan($record);
         $lines = [];
         if ($plan) {
@@ -708,9 +708,9 @@ class PaywarrCustomers extends Page implements HasTable
             return $this->replacementOptions;
         }
         $options = [];
-        foreach (Server::query()->where('extension', 'Wizarr')->with('settings')->get() as $server) {
+        foreach (Server::query()->where('extension', 'Paywarr')->with('settings')->get() as $server) {
             $plan = PlexReplacementPlan::staged((int) $server->id);
-            $config = Wizarr::serverSettings($server);
+            $config = Paywarr::serverSettings($server);
             if (($plan['host'] ?? null) === strtolower(rtrim(trim((string) ($config['host'] ?? '')), '/'))) {
                 $options[$server->id . ':' . $plan['id']] = (string) $server->name;
             }
@@ -723,7 +723,7 @@ class PaywarrCustomers extends Page implements HasTable
     {
         $options = [];
         $servers = $this->plexReplacementOptions();
-        $ext = (new Wizarr([]))->forService($record);
+        $ext = (new Paywarr([]))->forService($record);
         foreach ($ext->grantKeys(ExtensionHelper::getServiceProperties($record)) as $grant) {
             if ((int) $grant <= 1000000000) {
                 continue;
@@ -731,7 +731,7 @@ class PaywarrCustomers extends Page implements HasTable
             $serverId = (int) $grant - 1000000000;
             foreach ($servers as $key => $label) {
                 if (str_starts_with($key, $serverId . ':')) {
-                    $options[$grant . ':' . explode(':', $key, 2)[1]] = $label . ' · seat ' . Wizarr::seatOf($grant);
+                    $options[$grant . ':' . explode(':', $key, 2)[1]] = $label . ' · seat ' . Paywarr::seatOf($grant);
                 }
             }
         }
@@ -745,7 +745,7 @@ class PaywarrCustomers extends Page implements HasTable
         if (!$server) {
             return [];
         }
-        $config = Wizarr::serverSettings($server);
+        $config = Paywarr::serverSettings($server);
         if (($config['connection_type'] ?? '') !== 'plex' && ($config['media_type'] ?? '') !== 'plex') {
             return [];
         }
@@ -756,7 +756,7 @@ class PaywarrCustomers extends Page implements HasTable
 
     private function note(Service $record): string
     {
-        return (string) ($record->user->properties->firstWhere('key', Wizarr::PROP_NOTE)?->value ?? '');
+        return (string) ($record->user->properties->firstWhere('key', Paywarr::PROP_NOTE)?->value ?? '');
     }
 
     /** Users on the subscription's media servers that no subscription has yet. */
@@ -775,7 +775,7 @@ class PaywarrCustomers extends Page implements HasTable
 
     private function summary(Service $record): array
     {
-        return $this->summaries[$record->id] ??= (new Wizarr([]))->adminSummary($record);
+        return $this->summaries[$record->id] ??= (new Paywarr([]))->adminSummary($record);
     }
 
     /** @return string[] one line per media server */

@@ -12,8 +12,8 @@
 use App\Helpers\ExtensionHelper;
 use App\Models\Server;
 use App\Models\User;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 $root = rtrim($argv[1] ?? '/opt/paymenter', '/');
 $email = $argv[2] ?? null;
@@ -39,7 +39,7 @@ $step = function (string $label, callable $fn) {
     }
 };
 
-$server = Server::where('extension', 'Wizarr')->first();
+$server = Server::where('extension', 'Paywarr')->first();
 $settings = ExtensionHelper::settingsToArray($server->settings);
 echo PHP_EOL . "1. Seerr settings on the Wizarr server \"{$server->name}\"" . PHP_EOL;
 $found = 0;
@@ -77,18 +77,18 @@ if (!$user) {
     echo '  FAIL  no Paymenter user with that e-mail' . PHP_EOL;
     exit(1);
 }
-$extension = new Wizarr($settings);
+$extension = new Paywarr($settings);
 
 foreach ($user->services()->with(['product.settings', 'product.server'])->get() as $service) {
-    if ($service->product?->server?->extension !== 'Wizarr') {
+    if ($service->product?->server?->extension !== 'Paywarr') {
         continue;
     }
     $productSettings = ExtensionHelper::settingsToArray($service->product->settings);
     $properties = ExtensionHelper::getServiceProperties($service);
 
     echo PHP_EOL . '  Service ' . $service->id . ' (' . $service->product->name . '), status ' . $service->status . PHP_EOL;
-    $option = Wizarr::requestsChoice($properties);
-    echo '  ' . ($option === null ? '-     ' : 'OK    ') . 'configurable option "' . Wizarr::REQUESTS_OPTION . '": '
+    $option = Paywarr::requestsChoice($properties);
+    echo '  ' . ($option === null ? '-     ' : 'OK    ') . 'configurable option "' . Paywarr::REQUESTS_OPTION . '": '
         . ($option === null ? 'not on this service (environment variable of the option must be "requests", or "seerr" as before)' : '"' . $option . '"') . PHP_EOL;
     echo '  ' . (($productSettings['seerr_included'] ?? false) ? 'OK    ' : '-     ') . 'Requests included in product: ' . (($productSettings['seerr_included'] ?? false) ? 'yes' : 'no') . PHP_EOL;
     $plan = $extension->seerrPlan($productSettings, $properties);

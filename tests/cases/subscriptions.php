@@ -11,8 +11,8 @@ use App\Helpers\NotificationHelper;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 
 /* ---------- configuration ---------- */
@@ -533,7 +533,7 @@ test('trial: only for customers who never had a trial or a subscription', functi
 });
 test('trial: one per server, so Silo and Jellyfin can each be tried once', function () {
     $user = new User('mette@example.com');
-    $on = function (int $id, int $server, bool $trial, string $extension = 'Wizarr') use ($user) {
+    $on = function (int $id, int $server, bool $trial, string $extension = 'Paywarr') use ($user) {
         $service = new Service($id, $user);
         $service->product = (object) ['server_id' => $server, 'server' => (object) ['id' => $server, 'extension' => $extension], 'settings' => $trial ? trialSettings() : settings()];
 
@@ -569,7 +569,7 @@ test('trial: a user recorded before the clock existed gets an end date on the ne
     redeem($data['invite_code'], 'mette');
     // recorded by an older version: users known, no clock
     $service->properties()->updateOrCreate(['key' => 'wizarr_users'], ['name' => 'x', 'value' => '1:mette:jellyfin']);
-    $service->product = (object) ['server' => (object) ['extension' => 'Wizarr'], 'settings' => $product];
+    $service->product = (object) ['server' => (object) ['extension' => 'Paywarr'], 'settings' => $product];
 
     $actions = labels(ext()->getActions($service, $product, $service->propertyArray()));
     ok((bool) array_filter($actions, fn ($a) => str_starts_with($a, 'text:Trial=')), 'shown at once: ' . json_encode($actions));
@@ -708,7 +708,7 @@ test('deleting a customer removes their access everywhere first', function () {
 test('deleting a customer whose invitation was never used removes the link', function () {
     $service = service();
     ext()->createServer($service, settings(), []);
-    $service->product = (object) ['server' => (object) ['extension' => 'Wizarr'], 'settings' => settings()];
+    $service->product = (object) ['server' => (object) ['extension' => 'Paywarr'], 'settings' => settings()];
     $service->user->serviceList = [$service];
 
     same([], ext()->removeAccessForUser($service->user, fn ($s) => ext()->terminateServer($s, settings(), $s->propertyArray())), 'ok');
@@ -755,14 +755,14 @@ test('free access: who is free, the rules, warned, then removed; watching again 
     $members = ext()->freeMembers([$backend], [$free, $paid, $trial, $product]);
     same(['service:110', 'service:113', 'user:wizarr|x|7', 'user:wizarr|x|8'], array_keys($members), 'free subscriptions (price 0, or "Free access"), and users without one; not trials, paid or owned users');
 
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::setFreeRules(['enabled' => true, 'days' => 30, 'warn_days' => 7, 'grace_days' => 14, 'delete_days' => 30]);
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::setFreeRules(['enabled' => true, 'days' => 30, 'warn_days' => 7, 'grace_days' => 14, 'delete_days' => 30]);
     $plays = ['plex|freja' => $now - 40 * $day, 'jellyfin|oldfriend' => $now - 5 * $day];
     $rows = ext()->freeRows($members, $plays, $now);
     same(['idle', 'active', 'new'], [$rows['service:110']['status'], $rows['user:wizarr|x|7']['status'], $rows['user:wizarr|x|8']['status']], 'idle 40 days; watched 5 days ago; new');
 
     $did = [];
     $act = function ($action, $row) use (&$did) { $did[] = $action . ' ' . $row['name']; return true; };
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::setFreeExempt('service:113', true);
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::setFreeExempt('service:113', true);
     ext()->runFreeAccess($members, $plays, $now, $act);
     same(['warn customer110@example.com'], array_values(array_filter($did, fn ($d) => str_contains($d, '110'))), 'warned first');
     ok(!array_filter($did, fn ($d) => str_contains($d, '113')), 'the exempt one is left alone');
@@ -772,24 +772,24 @@ test('free access: who is free, the rules, warned, then removed; watching again 
     same('remove customer110@example.com', end($did), 'removed after them');
 
     $did = [];
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::storePut('free_state', []);
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::storePut('free_state', []);
     $members2 = ['user:wizarr|x|7' => $members['user:wizarr|x|7']];
     $old = ['jellyfin|oldfriend' => $now - 60 * $day];
     ext()->runFreeAccess($members2, $old, $now, $act);
     ext()->runFreeAccess($members2, ['jellyfin|oldfriend' => $now + $day], $now + 2 * $day, $act);
-    same([], \Paymenter\Extensions\Servers\Wizarr\Wizarr::storeGet('free_state'), 'watched after the warning: back to normal');
+    same([], \Paymenter\Extensions\Servers\Paywarr\Paywarr::storeGet('free_state'), 'watched after the warning: back to normal');
     ext()->runFreeAccess($members2, $old, $now + 3 * $day, $act);
     ext()->runFreeAccess($members2, $old, $now + 11 * $day, $act);
-    same('Switched off', substr(\Paymenter\Extensions\Servers\Wizarr\Wizarr::freeLog()[0]['what'], 0, 12), 'a Jellyfin user switched off');
+    same('Switched off', substr(\Paymenter\Extensions\Servers\Paywarr\Paywarr::freeLog()[0]['what'], 0, 12), 'a Jellyfin user switched off');
     ext()->runFreeAccess($members2, $old, $now + 42 * $day, $act);
     same('delete oldfriend', end($did), 'deleted 30 days later');
 
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::setFreeRules(['enabled' => false]);
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::setFreeRules(['enabled' => false]);
     same([], ext()->runFreeAccess($members, $plays, $now, fn () => throw new RuntimeException('off')), 'off: nothing');
     \App\Models\Property::$rows = [];
 });
 test('move to paid: the filter, the plan and price, and users without an account lose the access at the deadline', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $rows = [
         'service:1' => ['kind' => 'subscription', 'status' => 'active', 'product' => 'Free Plex', 'name' => 'a'],
         'service:2' => ['kind' => 'subscription', 'status' => 'idle', 'product' => 'Free Plex', 'name' => 'b'],
@@ -828,7 +828,7 @@ test('move to paid: the filter, the plan and price, and users without an account
     \App\Models\Property::$rows = [];
 });
 test('move to paid: paid, waiting or not paid; reminded once before the deadline', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $now = time();
     $move = ['due' => $now + 3 * 86400, 'invoice' => 5];
     same('paid', $W::paidMoveStatus($move, 'paid', 'active', $now), 'paid');
@@ -849,7 +849,7 @@ test('move to paid: paid, waiting or not paid; reminded once before the deadline
         'within 2 days and unpaid; not too early, not paid, not twice, not past the deadline');
 });
 test('events: campaigns run and end; movie nights are for the right products and reminded once; challenges count; friend passes once a month', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $now = time();
     $c = ['id' => 'a', 'starts' => $now - 10, 'ends' => $now + 100, 'stopped' => null];
     same(['running', 'planned', 'ended', 'ended'], [$W::campaignStatus($c, $now), $W::campaignStatus($c, $now - 20), $W::campaignStatus($c, $now + 100), $W::campaignStatus(['stopped' => $now] + $c, $now)], 'campaign: running, planned, ended, stopped');
@@ -884,7 +884,7 @@ test('events: campaigns run and end; movie nights are for the right products and
     same(null, $W::nextPassAt(6, $now, $passes), 'never: now');
 });
 test('posters: a path for each media server, popular by how many watched, continue watching half-watched ones', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     same('/api/v1/images/proxy?server=s1&url=%2Flibrary%2Fmetadata%2F42%2Fthumb&width=300&height=450&fallback=poster', $W::addedPosterPath(['server_id' => 's1', 'server_type' => 'plex', 'rating_key' => '42']), 'Plex');
     same('/api/v1/images/proxy?server=s2&url=%2FItems%2Fabc%2FImages%2FPrimary&width=300&height=450&fallback=poster', $W::addedPosterPath(['server_id' => 's2', 'server_type' => 'jellyfin', 'rating_key' => 'abc']), 'Jellyfin');
     same(null, $W::addedPosterPath(['server_id' => 's2', 'server_type' => 'emby']), 'no ID: none');
@@ -901,7 +901,7 @@ test('posters: a path for each media server, popular by how many watched, contin
     same(['b', 'c'], array_column($W::usablePosters($items, ['a' => true], 2), 'key'), 'a poster without an image: the other server\'s copy instead');
 });
 test('posters open the title itself on Jellyfin and Silo, else the server', function () {
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     same('g1', $W::titleId(['media_type' => 'episode', 'rating_key' => 'e1', 'grandparent_rating_key' => 'g1']), 'an episode: its show');
     same('m1', $W::titleId(['media_type' => 'movie', 'rating_key' => 'm1']), 'a movie: itself');
     same('https://jf.example.com/web/index.html#/details?id=abc', $W::titleLink(['server_type' => 'jellyfin', 'id' => 'abc'], 'https://jf.example.com/web/index.html'), 'Jellyfin');
@@ -914,7 +914,7 @@ test('posters open the title itself on Jellyfin and Silo, else the server', func
 
 test('retry monitor: unknown before the first run, counts only completed work without storing secrets', function () {
     \Illuminate\Support\Facades\Cache::$store = [];
-    same(null, \Paymenter\Extensions\Servers\Wizarr\Wizarr::retryPendingSummary(), 'no recorded run');
+    same(null, \Paymenter\Extensions\Servers\Paywarr\Paywarr::retryPendingSummary(), 'no recorded run');
     $service = subscribed(settings());
     $service->status = 'suspended';
     $service->properties()->updateOrCreate(['key' => 'wizarr_pending'], ['name' => 'x', 'value' => 'suspend']);
@@ -923,12 +923,12 @@ test('retry monitor: unknown before the first run, counts only completed work wi
         throw new RuntimeException('token=secret-monitor-test');
     });
     same(1, $result['failed'], 'failure retained');
-    $summary = \Paymenter\Extensions\Servers\Wizarr\Wizarr::retryPendingSummary();
+    $summary = \Paymenter\Extensions\Servers\Paywarr\Paywarr::retryPendingSummary();
     same([0, 1], [$summary['retried'], $summary['failed']], 'failure recorded');
     ok($summary['finished_at'] >= $before && $summary['finished_at'] <= time(), 'actual completion time');
     ok(!str_contains(json_encode($summary), 'secret-monitor-test'), 'no exception payload in monitor');
     ext()->retryPending([], function () {});
-    $summary = \Paymenter\Extensions\Servers\Wizarr\Wizarr::retryPendingSummary();
+    $summary = \Paymenter\Extensions\Servers\Paywarr\Paywarr::retryPendingSummary();
     same([0, 0], [$summary['retried'], $summary['failed']], 'subsequent empty run is truthful');
 });
 

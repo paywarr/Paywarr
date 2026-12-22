@@ -8,7 +8,7 @@ final class PaywarrCatalog
 {
     public static function provider(string $extension, array $settings): ?string
     {
-        if ($extension !== 'Wizarr') {
+        if ($extension !== 'Paywarr') {
             return $extension;
         }
         $type = $settings['connection_type'] ?? '';
@@ -22,7 +22,7 @@ final class PaywarrCatalog
 
     public static function writeSetting(string $extension, array $settings, string $key): bool
     {
-        return array_key_exists($key, $settings) || ($extension !== 'Wizarr' && self::module($extension) === null);
+        return array_key_exists($key, $settings) || ($extension !== 'Paywarr' && self::module($extension) === null);
     }
 
     public static function module(string $extension, bool $da = false): ?array
