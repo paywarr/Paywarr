@@ -903,10 +903,14 @@ trait Admin
         } catch (Throwable $e) {
             return '';
         }
-        if ($problems === 0 && $down === 0 && $queue === null) {
+        $address = self::addressMismatch((string) config('app.url'), request()->getHost());
+        if ($problems === 0 && $down === 0 && $queue === null && $address === null) {
             return '';
         }
         $parts = [];
+        if ($address !== null) {
+            $parts[] = '<a href="' . e(url('admin/settings')) . '" style="font-weight:600;text-decoration:underline">' . e($address) . '</a>';
+        }
         if ($queue !== null) {
             $parts[] = '<a href="' . e(url('admin/paywarr-checks')) . '" style="font-weight:600;text-decoration:underline">Paymenter\'s queue stands still since ' . e(date('M j, H:i', $queue)) . '</a>';
         }
@@ -919,6 +923,22 @@ trait Admin
 
         return new HtmlString('<div style="margin-bottom:1rem;padding:.75rem 1rem;border-radius:.75rem;border:1px solid rgb(245 158 11 / .5);background:rgb(245 158 11 / .1);font-size:.875rem">'
             . '<strong>Paywarr:</strong> ' . implode(' · ', $parts) . ' · <a href="' . e(url('admin/paywarr-checks')) . '" style="text-decoration:underline">Checks</a></div>');
+    }
+
+    /**
+     * Why the shop's address (Settings → App URL) looks wrong for the host this page was opened on, else null.
+     * Only the host is compared: behind a proxy the scheme seen here can be http while customers use https.
+     */
+    public static function addressMismatch(string $appUrl, string $host): ?string
+    {
+        $configured = strtolower((string) parse_url($appUrl, PHP_URL_HOST));
+        $host = strtolower($host);
+        if ($configured === $host || $host === '' || in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
+            return null;
+        }
+
+        return 'The shop\'s address is ' . ($appUrl === '' ? 'empty' : $appUrl) . ', but this page was opened on ' . $host
+            . '. Styles, links and emails use that address; set App URL in Settings';
     }
 
     /** Remembers that the link was used without a user, for the admin page's "Problems" filter. */
