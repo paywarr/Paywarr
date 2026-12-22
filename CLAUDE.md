@@ -21,6 +21,10 @@ Maximize useful implementation progress while minimizing token consumption.
 - Read relevant files only and avoid rereading unchanged files.
 - Reuse existing architecture, services, components and tests. Do not reinvent Paymenter or Paywarr functionality.
 - Batch related changes and fix root causes rather than symptoms.
+- Merge approved PRs individually after all applicable CI is green. Do not
+  trigger or wait for a Dev Docker publication after each merge; publish once
+  at the end of the owner-approved batch. Keep targeted PR image checks and
+  all exact-tip release gates. Follow `docs/ci-cd.md` for the explicit trigger.
 - Use targeted tests during development and run the full relevant test suite before completion.
 - Follow [CI/CD verification and performance](docs/ci-cd.md): require standalone Tests and all applicable exact-revision PR checks to pass; a green Develop candidate alone is not merge approval. Avoid redundant suite runs, but never weaken an exact-image publication gate.
 - Make routine technical decisions independently; ask when decisions materially affect security, compatibility or functionality.

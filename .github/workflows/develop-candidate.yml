@@ -1,7 +1,7 @@
 name: Develop candidate
 
 # Explicit diagnostics and targeted PR validation only. The channel workflow
-# performs the complete candidate gate on each develop push before publishing.
+# performs the complete candidate gate only on explicit publication.
 # Tests.yml owns all nine general PR jobs; the image gate runs independently.
 # A manual dispatch still runs the entire suite before its candidate build.
 on:

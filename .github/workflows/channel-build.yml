@@ -1,6 +1,7 @@
 name: Dev and beta channel
-# Automatic dev after a develop push passes exact-commit Tests and Docker gates.
-# Explicit dev tags remain a fallback; beta requires an explicit matching tag.
+# Dev publication is opt-in after a batch; routine develop pushes run Tests only.
+# Explicit dev tags and manual develop dispatch retain all publication gates.
+# Beta still requires an explicit matching beta tag.
 # The legacy v* release is unaffected. No publishing from PRs or forks.
 on:
   pull_request:
@@ -17,8 +18,8 @@ on:
       - 'tools/paymenter-build-ref.sh'
       - 'paymenter-compat.json'
       - 'paymenter-candidate.json'
+  workflow_dispatch:
   push:
-    branches: [develop]
     tags: ['dev-*', 'beta-v*']
 permissions:
   contents: read
@@ -43,7 +44,7 @@ jobs:
       - run: bash tests/parallel-image-gates-test.sh
       - run: bash tests/paymenter-compatibility-policy-test.sh
       - name: Require authorized publication and exact current develop commit
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
         id: tag
         run: |
           set -euo pipefail
@@ -54,11 +55,11 @@ jobs:
           # The rollback test must actually support MariaDB before publication.
           grep -q 'mariadb-dump' docker/upgrade-test.sh
   tests:
-    if: github.event_name == 'push' && github.repository == 'paywarr/Paywarr'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'paywarr/Paywarr'
     needs: policy
     uses: ./.github/workflows/tests.yml
   image:
-    if: github.event_name == 'push' && github.repository == 'paywarr/Paywarr'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'paywarr/Paywarr'
     needs: [policy, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 60

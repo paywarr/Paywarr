@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keep routine develop pushes on one tested publication pipeline.
+# Keep routine develop pushes non-publishing and all publication gates intact.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 wf=.github/workflows
@@ -7,13 +7,19 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 push_section() {
   awk '/^  push:/{p=1; next} p && /^  [^ ]/{exit} p && /^[^ #]/{exit} p {print}' "$1"
 }
-for file in "$wf/tests.yml" "$wf/develop-candidate.yml"; do
+for file in "$wf/channel-build.yml" "$wf/develop-candidate.yml"; do
   if push_section "$file" | grep -qw develop; then
-    fail "$file duplicates the develop publication pipeline"
+    fail "$file must not build/publish on routine develop pushes"
   fi
 done
 channel="$wf/channel-build.yml"
-push_section "$channel" | grep -qw develop || fail 'automatic develop publication missing'
+grep -q '^  workflow_dispatch:' "$channel" || fail 'explicit dev dispatch missing'
+push_section "$wf/tests.yml" | grep -qw develop || fail 'routine develop tests missing'
+# No wildcard branch push or broad push trigger on the publisher.
+! push_section "$channel" | grep -q '^    branches' || fail 'publisher must not listen to branch pushes'
+test "$(push_section "$channel" | grep -c "tags: \['dev-\*', 'beta-v\*'\]")" = 1 || fail 'publisher tags must remain explicit'
+test "$(grep -Fc "if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.repository == 'paywarr/Paywarr'" "$channel")" = 2 || fail 'publisher event/repository guards changed'
+grep -Fq "if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'" "$channel" || fail 'publication policy guard missing'
 push_section "$channel" | grep -Fq "tags: ['dev-*', 'beta-v*']" || fail 'explicit channel tags missing'
 grep -q '^  pull_request:' "$wf/tests.yml" || fail 'PR tests removed'
 grep -q '^  workflow_call:' "$wf/tests.yml" || fail 'reusable tests removed'
@@ -48,4 +54,4 @@ for gate in 'org.opencontainers.image.revision' 'org.opencontainers.image.versio
 done
 grep -Fq 'cache-from: type=gha,scope=paywarr-channel' "$channel" || fail 'Docker layer cache missing'
 grep -Fq 'SECURITY_REFRESH=' "$channel" || fail 'security refresh missing'
-echo 'Single develop pipeline and retained publication gates passed.'
+echo 'Batched develop pipeline and retained publication gates passed.'

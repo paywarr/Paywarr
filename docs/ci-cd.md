@@ -21,10 +21,28 @@ candidate cache. A cache hit is not verification; all image gates run again.
 PR runs never publish to the registry. Only superseded candidate PR runs
 are cancelled; manual runs and publication concurrency remain unchanged.
 
-On push to develop, the channel pipeline continues to run the full suite,
-build the actual post-merge revision, check the exact image and publish an
-immutable Dev tag only after verification, anonymous pull and identity
-checks per existing policy. Beta and stable publication authorization,
+Routine pushes to develop run the standalone Tests suite only. Batch related
+PRs, merge each after its applicable green exact-revision CI, and publish one
+Dev image at the end of the approved batch, not after every merge.
+
+To publish, first confirm the current develop tip and its green Tests run.
+Use an explicit `dev-<first 12 lowercase hex characters of develop SHA>` tag
+on that exact tip. After explicit owner approval, from a clean repository:
+
+```bash
+git fetch origin develop
+sha=$(git rev-parse origin/develop)
+tag=dev-${sha:0:12}
+git tag "$tag" "$sha"
+git push origin "refs/tags/$tag"
+```
+
+Never move an existing tag. The channel workflow also supports manual dispatch on
+develop once `workflow_dispatch` is present on the default branch; until
+then, use the explicit tag. Do not publish from main or create a release for
+these tags. The publisher reruns the full suite on the exact tip, builds the
+actual post-merge revision, checks the exact image and publishes an immutable
+Dev tag only after verification, anonymous pull and identity checks. Beta and stable publication authorization,
 real-provider tests, compatibility checks and approval requirements remain
 unchanged. Never reuse results for another revision or promote a failed,
 cancelled, pending or stale check.

@@ -2,8 +2,8 @@ name: Tests
 
 on:
   push:
-    # Develop pushes invoke this suite once through channel-build.yml.
-    branches: [main]
+    # Validate routine merges without publishing Docker images.
+    branches: [main, develop]
   pull_request:
   workflow_call:
 
@@ -83,7 +83,7 @@ jobs:
           bash tests/recovery-checkpoint-test.sh
           bash tests/public-stable-policy-test.sh
 
-      - name: Single develop publication pipeline
+      - name: Batched develop publication policy
         run: bash tests/dev-pipeline-test.sh
 
       - name: Sandbox local accounting evidence validation
