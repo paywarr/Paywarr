@@ -4,6 +4,7 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- Plex server sign-in: the window now moves on to Choose server by itself once Plex approves the sign-in. Next still works.
 - Docker: an address in `APP_URL` written as `HTTPS://…` or with a trailing slash is now used. Before, Paymenter refused it, kept `http://localhost`, and the shop showed a blank white page. An address without `http://` or `https://` is reported in the container's log.
 - Bitcoin through your own BTCPay Server, as an optional gateway beside MoneroPay. Off until it is set up under Gateways, with testnet for staff and mainnet kept apart. Payments are recorded by themselves from BTCPay's signed webhook and a check of the invoice itself; part, late, double and too large payments are handled. Lightning is optional. It replaces the retired BTCPay gateway, whose earlier records are kept. See [the guide](docs/btcpay-gateway.md).
 - Bitcoin: a Sandbox for test installations, where staff pay with test coins and the service is activated as with a real payment. It needs `PAYWARR_BTCPAY_SANDBOX_ENABLED=1` and cannot be on together with mainnet. The number of block confirmations can be chosen for each network (6 unless changed).

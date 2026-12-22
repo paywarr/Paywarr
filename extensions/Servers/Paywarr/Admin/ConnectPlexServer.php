@@ -9,6 +9,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -16,6 +17,7 @@ use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Js;
 use Paymenter\Extensions\Servers\Paywarr\PlexClient;
 use Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan;
 use Paymenter\Extensions\Servers\Paywarr\PlexServerCredential;
@@ -60,6 +62,7 @@ final class ConnectPlexServer extends Action
                         Action::make('openPlex')->label('Open Plex sign-in')
                             ->url(fn () => session(self::SESSION . '.pin.url'), shouldOpenInNewTab: true),
                     ]),
+                    Html::make(fn () => $this->approvalWatcher()),
                 ])->afterValidation(fn () => $this->discoverServers()),
                 Step::make('Choose server')->schema([
                     Select::make('server')->label('Plex connection')->required()
@@ -69,6 +72,38 @@ final class ConnectPlexServer extends Action
             ])
             ->modalSubmitActionLabel('Use this server')
             ->action(fn (array $data, Set $set, Get $get) => $this->applyConnection((string) ($data['server'] ?? ''), $set, $get));
+    }
+
+    /**
+     * Asks plex.tv every few seconds, from the browser, whether the sign-in was approved, and then moves on by itself.
+     * The browser only learns that it was; the next step reads the token on the server, as the Next button does.
+     */
+    private function approvalWatcher(): string
+    {
+        $pin = session(self::SESSION . '.pin');
+        if (!is_array($pin) || !ctype_digit((string) ($pin['id'] ?? ''))) {
+            return '';
+        }
+        $url = Js::from('https://plex.tv/api/v2/pins/' . $pin['id'] . '?code=' . rawurlencode((string) $pin['code']));
+        $client = Js::from(Paywarr::plexClientId());
+
+        return <<<HTML
+            <p class="text-sm text-gray-500 dark:text-gray-400" role="status" x-data="{
+                done: false,
+                async check() {
+                    if (this.done || document.hidden) return;
+                    try {
+                        const r = await fetch({$url}, { headers: { Accept: 'application/json', 'X-Plex-Client-Identifier': {$client} } });
+                        if (!r.ok || !(await r.json()).authToken) return;
+                    } catch (e) { return; }
+                    this.done = true;
+                    const wizard = this.\$el.closest('.fi-sc-wizard');
+                    if (wizard) Alpine.\$data(wizard).requestNextStep();
+                },
+                init() { this.timer = setInterval(() => this.check(), 3000); this.end = setTimeout(() => clearInterval(this.timer), 15 * 60 * 1000); },
+                destroy() { clearInterval(this.timer); clearTimeout(this.end); },
+            }"><span x-show="!done">Waiting for Plex to approve the sign-in. This moves on by itself.</span><span x-show="done" x-cloak>Signed in. Looking for your servers…</span></p>
+            HTML;
     }
 
     private function discoverServers(): void
