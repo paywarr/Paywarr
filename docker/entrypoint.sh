@@ -73,6 +73,17 @@ run paywarr:theme-check || echo "Paywarr: the theme check did not run." >&2
 # APP_URL: Paymenter's name and address (as "php artisan app:init" would), while
 # Paymenter still has its own default address (http://localhost) or none.
 if [ -n "$APP_URL" ]; then
+  # Paymenter only takes a lower-case "http": "HTTPS://shop" would leave http://localhost and a blank page.
+  given="$APP_URL"
+  scheme="$(printf '%s' "${APP_URL%%://*}" | tr '[:upper:]' '[:lower:]')"
+  APP_URL="${scheme}://${APP_URL#*://}"
+  APP_URL="${APP_URL%/}"
+  case "$APP_URL" in
+    http://*|https://*) ;;
+    *) echo "Paywarr: APP_URL must start with https:// (it is \"$given\"); the address was not set." >&2; APP_URL="" ;;
+  esac
+fi
+if [ -n "$APP_URL" ]; then
   current="$(run tinker --execute='echo \App\Models\Setting::where("key","app_url")->value("value") ?? "";' 2>/dev/null | tail -n1)"
   if [ -z "$current" ] || [ "$current" = "http://localhost" ]; then
     run app:init "${SITE_NAME:-Paywarr}" "$APP_URL" >/dev/null && echo "Paywarr: the address is $APP_URL."
