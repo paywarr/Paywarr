@@ -96,6 +96,9 @@ jobs:
           php -l tools/seerr-check.php
           php -l tools/stats-check.php
           php -l tools/server-identity-audit.php
+          php -l tools/server-identity-migrate.php
+          php -l tools/server-identity-rehearsal.php
+          php -l tools/server-identity-runtime-stage.php
           bash -n docker/upgrade-test.sh
           bash -n tests/stats/run.sh
           bash -n tests/stats/integration/run.sh
