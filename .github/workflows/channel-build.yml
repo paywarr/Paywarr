@@ -144,7 +144,9 @@ jobs:
             sleep $((i * 10))
           done
           docker tag paywarr:channel-candidate "$ref"
-          pushlog="$(docker push "$ref")"
+          # GHCR can drop a layer mid-upload ("unknown blob"); pushing the same image again is harmless.
+          push() { local log; for i in 1 2 3; do log="$(docker push "$1" 2>&1)" && { printf '%s\n' "$log"; return 0; }; printf '%s\n' "$log" >&2; sleep $((i * 15)); done; return 1; }
+          pushlog="$(push "$ref")"
           printf '%s\n' "$pushlog"
           digest="$(sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' <<<"$pushlog" | tail -1)"
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
@@ -165,7 +167,7 @@ jobs:
             exit 0
           fi
           docker tag paywarr:channel-candidate "$IMAGE:$CHANNEL"
-          aliaslog="$(docker push "$IMAGE:$CHANNEL")"
+          aliaslog="$(push "$IMAGE:$CHANNEL")"
           printf '%s\n' "$aliaslog"
           grep -Fq "digest: $digest" <<<"$aliaslog"
           pull "$IMAGE:$CHANNEL"
