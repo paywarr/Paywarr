@@ -78,7 +78,7 @@ docker exec -w /app Paywarr-test sh -ec '. /usr/local/bin/paywarr-env; exec su-e
 docker exec Paywarr-test rm -f /tmp/crypto-invoice-evidence.php
 ```
 
-Record before transfer, after detection, after verified settlement and after repeated checks/restart. The report lists only local invoice status, counts of native transactions, service statuses, network/state and recorded confirmation/credit-claim counts. It makes no provider calls, cannot distinguish simulated from real chain receipts, and does not prove a provider account was actually provisioned. The operator must supply separate provider-side and provisioning evidence; a missing count remains unknown. More than one BTC claim may be legitimate for a split payment; the native credit must still be exactly once for a fresh single-payment test invoice.
+Record before transfer, after detection, after verified settlement and after repeated checks/restart. The report lists only local invoice status, counts of native transactions, service statuses, network/state and recorded confirmation/credit-claim counts. It makes no provider calls, cannot distinguish simulated from real chain receipts, and does not prove a provider account was actually provisioned. The operator must supply separate provider-side and provisioning evidence; a missing count remains unknown. Local service IDs must identify the same disposable service throughout; never use these captures from production. More than one BTC claim may be legitimate for a split payment; the native credit must still be exactly once for a fresh single-payment test invoice.
 
 For the fresh **single-payment on-chain BTC or XMR sandbox** acceptance
 case, save four reports as `before.json`, `detected.json`, `settled.json`
@@ -88,7 +88,7 @@ transferring**, the second after detection below the configured confirmation
 threshold, the third after verified settlement and service activation, and
 the last after restart. A missing checkpoint or unavailable confirmation is
 incomplete evidence, not a pass. The report now includes the synthetic local
-attempt ID and separate sandbox/live claim counts. On a development machine
+attempt and service IDs and separate sandbox/live claim counts. On a development machine
 with Python 3, run:
 
 ```bash
