@@ -243,4 +243,14 @@ if [[ "$DB" = mariadb ]]; then
 fi
 start "$BASELINE" restore
 verify Restore
-echo "$DB upgrade and isolated rollback passed."
+# Exercise the candidate's one-time discriminator migration only inside a
+# transaction on the isolated restored database. The legacy runtime remains
+# unchanged; no canonical identity is committed or exposed to workers.
+for file in server-identity-migrate.php server-identity-rehearsal.php; do
+  docker cp "$(dirname "$0")/../tools/$file" "$NAME:/tmp/$file"
+done
+artisan tinker --execute='require "/tmp/server-identity-migrate.php"; require "/tmp/server-identity-rehearsal.php"; paywarrRehearseServerIdentityMigration();' > "$WORK/identity-rehearsal"
+grep -Fxq 'identity-discriminator-rehearsal-passed' "$WORK/identity-rehearsal"
+test "$(identity_snapshot)" = "$(cat "$WORK/identity.json")"
+test "$(business_snapshot)" = "$(cat "$WORK/business.json")"
+echo "$DB upgrade, isolated rollback and discriminator rehearsal passed."
