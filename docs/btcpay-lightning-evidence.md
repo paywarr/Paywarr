@@ -31,19 +31,19 @@ Use the installed node's CLI help if its socket or argument convention differs; 
 
 Only after a successful quote check, use a separate test-only wallet with a valid route to pay the exact invoice **once**. Do not pay the on-chain alternative. If there is no route/insufficient liquidity, record the failure, do not report a receipt, and do not retry an uncertain payment blindly.
 
-Capture the receiver's updated record, the same native checkout status after reconciliation (`final.json`), and the same local accounting report (`after.json`). Use the original before-payment files and timestamps.
+Capture the receiver's updated record, the same native checkout status after reconciliation (`final.json`), and the same local accounting report (`after.json`). Use the original before-payment files and timestamps. After duplicate signed delivery/repeated reconciliation and a restart of the same isolated sandbox, collect the local accounting checkpoint again as `restart.json`.
 
 ```bash
 docker exec "$LN" lightning-cli -k listinvoices invstring="$BOLT11" > settled.json
 python3 /path/to/Paywarr/tools/lightning-evidence.py settled \
   --network "$NETWORK" --checkout checkout.json --decoded decoded.json \
   --unpaid unpaid.json --before before.json --settled settled.json \
-  --final final.json --after after.json --observed-at "$OBSERVED_AT" \
+  --final final.json --after after.json --restart restart.json --observed-at "$OBSERVED_AT" \
   --provider-expires-at "$PROVIDER_EXPIRES_AT"
 unset BOLT11
 ```
 
-A successful result (`sandbox-lightning-settlement-consistent`) means the supplied records agree: exact Lightning amount, receiver-paid state and private preimage/hash consistency, payment before both expiries, no on-chain fallback or transaction identifier, completed receipt without invented block confirmations, the same local attempt and invoice, exactly one sandbox claim and no live claim, one native transaction and one active local service. Repeat the local accounting checkpoint after duplicate signed delivery/repeated reconciliation and after a sandbox restart; rerun the settled check and separately verify provisioning on the actual service provider. The operator must attest the provenance, capture times, same invoice and same node/store. An unpaid/mismatched attempt or partial/overpayment is not accepted as a successful exact-amount smoke test. This does not cover mixed payments, expired payments, stale observations, zero incoming liquidity or an unavailable node end-to-end: record these separately and keep the live Lightning gate closed.
+A successful result (`sandbox-lightning-settlement-consistent`) means the supplied records agree: exact Lightning amount, receiver-paid state and private preimage/hash consistency, payment before both expiries, no on-chain fallback or transaction identifier, completed receipt without invented block confirmations, the same local attempt and invoice, exactly one sandbox claim and no live claim, one native transaction and one active local service. The settled check requires the restart checkpoint to match the settled local accounting exactly. Separately verify provisioning on the actual service provider. The operator must attest the provenance, capture times, same invoice and same node/store. An unpaid/mismatched attempt or partial/overpayment is not accepted as a successful exact-amount smoke test. This does not cover mixed payments, expired payments, stale observations, zero incoming liquidity or an unavailable node end-to-end: record these separately and keep the live Lightning gate closed.
 
 **Privacy:** raw checkout/status files may contain payment identifiers, and node responses may contain a payment secret/preimage, route hints, descriptions or node identifiers. Keep captures local, access-restricted and outside Git; never attach them, terminal history, HAR files, credentials or raw CLI output to an issue. Share only redacted results, node/network/version, the candidate commit and pass/fail. Delete private scratch captures when no longer needed. The script prints only fixed consistency markers or bounded diagnostic messages; it cannot prove the captures were collected from a real node.
 

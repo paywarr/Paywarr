@@ -93,15 +93,19 @@ def verify_quote(checkout, decoded, unpaid, network, observed, provider_expiry):
 
 def local_state(snapshot, paid):
     snapshot = object_at(snapshot)
+    require(snapshot.get("evidence_scope") == "local accounting only; not independent provider evidence",
+            "unsupported local evidence scope")
     invoice_id = integer(snapshot.get("invoice_id"), 1)
     count = int(paid)
     require(snapshot.get("invoice_status") == ("paid" if paid else "pending")
             and integer(snapshot.get("native_transactions")) == count,
             "local invoice or native transaction count differs")
-    require(snapshot.get("service_status_counts") == ({"active": 1} if paid else {"pending": 1}),
+    services = object_at(snapshot.get("service_status_counts"))
+    expected = "active" if paid else "pending"
+    require(set(services) == {expected} and integer(services[expected]) == 1,
             "expected one sandbox service in the required state")
     attempts = object_at(snapshot.get("attempts"))
-    require(attempts.get("XMR") in ([], None), "unexpected Monero attempt")
+    require(attempts.get("XMR") == [], "unexpected Monero attempt or missing accounting table")
     rows = attempts.get("BTC")
     require(isinstance(rows, list) and len(rows) == 1, "expected one Bitcoin attempt")
     row = object_at(rows[0])
@@ -138,6 +142,12 @@ def verify_settlement(checkout, decoded, unpaid, settled, final, before, after,
     require(local_state(before, False) == local_state(after, True), "local invoice or attempt changed")
 
 
+def verify_restart(after, restart):
+    require(local_state(after, True) == local_state(restart, True),
+            "local invoice or attempt changed after restart")
+    require(after == restart, "local accounting changed after restart")
+
+
 def load(path):
     # Never print raw captures (including JSON parsing exceptions).
     with Path(path).open("rb") as stream:
@@ -155,7 +165,7 @@ def main():
     parser.add_argument("--unpaid", required=True)
     parser.add_argument("--observed-at", type=int, required=True)
     parser.add_argument("--provider-expires-at", type=int, required=True)
-    for name in ("settled", "final", "before", "after"):
+    for name in ("settled", "final", "before", "after", "restart"):
         parser.add_argument("--" + name)
     args = parser.parse_args()
     try:
@@ -170,8 +180,13 @@ def main():
             local_state(load(args.before), False)
             print("sandbox-lightning-quote-consistent")
         else:
-            verify_settlement(*quote, load(args.settled), load(args.final),
-                              load(args.before), load(args.after), *context)
+            settled = load(args.settled)
+            after = load(args.after)
+            verify_settlement(*quote, settled, load(args.final),
+                              load(args.before), after, *context)
+            require(settled["invoices"][0]["paid_at"] <= int(time.time()),
+                    "recorded payment is in the future")
+            verify_restart(after, load(args.restart))
             print("sandbox-lightning-settlement-consistent")
     except EvidenceError as exc:
         print("Evidence rejected: " + str(exc), file=sys.stderr)

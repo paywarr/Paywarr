@@ -22,6 +22,7 @@ def fixture(coin):
             "invoice_id": 123,
             "invoice_status": "paid" if settled else "pending",
             "native_transactions": n,
+            "local_service_ids": [77],
             "service_status_counts": {"active" if settled else "pending": 1},
             "attempts": {coin: [{
                 "local_attempt_id": 8,
@@ -49,6 +50,10 @@ class SandboxEvidence(unittest.TestCase):
             cases = [
                 (0, "invoice_id", 321),
                 (1, "native_transactions", 1),
+                (1, "local_service_ids", [78]),
+                (2, "local_service_ids", []),
+                (2, "local_service_ids", [77, 78]),
+                (3, "local_service_ids", [True]),
                 (1, "service_status_counts", {"active": 1}),
                 (2, "native_transactions", 2),
                 (3, "invoice_status", "pending"),
