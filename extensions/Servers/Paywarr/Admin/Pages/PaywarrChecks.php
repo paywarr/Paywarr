@@ -112,12 +112,13 @@ class PaywarrChecks extends Page implements HasTable
     /** The checks, keyed for the table. */
     public static function rows(): array
     {
-        $rows = (new Paywarr([]))->adminHealth(
-            PaywarrInventory::get(),
-            Server::where('extension', 'Paywarr')->with('settings')->get(),
-            Product::whereHas('server', fn ($query) => $query->where('extension', 'Paywarr'))->with(['settings', 'configOptions.children'])->get(),
-            PaywarrInventory::services(),
-        );
+        $servers = Server::where('extension', 'Paywarr')->with('settings')->get();
+        $products = Product::whereHas('server', fn ($query) => $query->where('extension', 'Paywarr'))->with(['settings', 'configOptions.children'])->get();
+        $rows = (new Paywarr([]))->adminHealth(PaywarrInventory::get(), $servers, $products, PaywarrInventory::services());
+        // Nothing to check is not "all set": the dashboard asks for a product too.
+        if ($servers->isNotEmpty() && $products->isEmpty()) {
+            $rows[] = ['level' => 'warning', 'what' => 'No product yet', 'detail' => 'Customers can buy nothing until a product uses a Paywarr server.', 'where' => 'new-product'];
+        }
         $keyed = [];
         foreach ($rows as $i => $row) {
             $keyed['check-' . $i] = $row;
@@ -135,6 +136,7 @@ class PaywarrChecks extends Page implements HasTable
             'product' => route('filament.admin.resources.products.edit', ['record' => $id]),
             'option' => route('filament.admin.resources.config-options.edit', ['record' => $id]),
             'page' => url('admin/' . $id),
+            'new-product' => route('filament.admin.resources.products.create'),
             default => null,
         };
     }

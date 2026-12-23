@@ -4,6 +4,7 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- Admin → Checks: with a media server but no product yet, Checks now says "No product yet" with a link to create one, instead of "Everything looks right" while the dashboard asks to finish setup.
 - Address fields (Tracearr, Tautulli, Silo, Seerr, Sonarr, Radarr, Plex, customer URL and others) only accept an http(s) address. Before, a browser could fill in an email address and Stats showed "URI must include a scheme and host".
 - Paymenter 1.6.1 is approved for stable (`paymenter-compat.json`), on the exact candidate digest in `paymenter-candidate.json`.
 - Admin dashboard: a warning when the shop's address (App URL) has another host than the one the admin page was opened on, or is empty. A wrong address gives a blank-looking shop and wrong links in emails.
