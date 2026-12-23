@@ -62,13 +62,14 @@ class Customers extends Page
 
     private function query(string $segment)
     {
-        $late = fn ($q) => $q->where('status', Invoice::STATUS_PENDING)->where('due_at', '<', now());
+        // Lists of ids, not a lookup per customer: SQLite has no index on user_id.
+        $having = fn (string $status) => Service::where('status', $status)->select('user_id');
 
         return match ($segment) {
-            'active' => self::everyone()->whereHas('services', fn ($q) => $q->where('status', Service::STATUS_ACTIVE)),
-            'late' => self::everyone()->whereHas('invoices', $late),
-            'suspended' => self::everyone()->whereHas('services', fn ($q) => $q->where('status', Service::STATUS_SUSPENDED)),
-            'none' => self::everyone()->whereDoesntHave('services')->whereNull('role_id'),
+            'active' => self::everyone()->whereIn('id', $having(Service::STATUS_ACTIVE)),
+            'late' => self::everyone()->whereIn('id', Invoice::where('status', Invoice::STATUS_PENDING)->where('due_at', '<', now())->select('user_id')),
+            'suspended' => self::everyone()->whereIn('id', $having(Service::STATUS_SUSPENDED)),
+            'none' => self::everyone()->whereNotIn('id', Service::whereNotNull('user_id')->select('user_id'))->whereNull('role_id'),
             'new' => self::everyone()->where('created_at', '>=', now()->startOfMonth()),
             default => self::everyone(),
         };
@@ -88,6 +89,8 @@ class Customers extends Page
             ->latest('id')->simplePaginate(20);
         $counts = Cache::remember('paywarr-console:' . auth()->id() . ':segments', 30, fn () => array_map(fn (string $segment) => $this->query($segment)->count(), array_combine($keys = array_keys(self::SEGMENTS), $keys)));
         $person = $this->open ? self::everyone()->find($this->open) : null;
+        // Seeing the list does not always mean seeing the person.
+        $person = $person && (UserResource::canView($person) || UserResource::canEdit($person)) ? $person : null;
 
         return ['people' => $people, 'counts' => $counts, 'mayServices' => \App\Admin\Resources\ServiceResource::canViewAny(),
             'pane' => $person ? Person::of(Person::counted(User::whereKey($person->id))->first()) : null];

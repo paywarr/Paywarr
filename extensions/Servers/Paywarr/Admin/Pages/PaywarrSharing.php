@@ -101,7 +101,7 @@ class PaywarrSharing extends Page implements HasTable
     {
         return Cache::remember('paywarr:admin:sharing', 300, function () {
             $services = Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
-                ->with(['product.server', 'product.settings', 'properties', 'user'])->get();
+                ->with(['product.server', 'product.settings', 'properties', 'user', 'configs.configOption', 'configs.configValue'])->get();
             $rows = [];
             $name = fn ($service) => $service ? (trim(($service->user->first_name ?? '') . ' ' . ($service->user->last_name ?? '')) ?: (string) ($service->user->email ?? '?')) : '';
             foreach ($services as $service) {

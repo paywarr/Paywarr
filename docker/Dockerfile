@@ -48,10 +48,12 @@ RUN sh /tmp/paymenter-server-identity.sh /app \
  && sh /tmp/paymenter-gateway-options.sh /app \
  && php /tmp/paymenter-monero-form.php /app \
  && rm /tmp/server-identity-aliases.php /tmp/server-identity-migrate.php /tmp/paymenter-server-identity.sh /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh /tmp/paymenter-gateway-options.sh /tmp/paymenter-monero-form.php
-# Paywarr Stats, Paywarr Seasons, Theme Studio (install them under Extensions) and the Paywarr theme (choose it under Settings → Theme).
+# Paywarr Stats, Paywarr Seasons, Theme Studio, Paywarr Console (install them under Extensions) and the Paywarr theme (choose it under Settings → Theme).
 COPY --chown=nginx:nginx extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
 COPY --chown=nginx:nginx extensions/Others/PaywarrSeasons /app/extensions/Others/PaywarrSeasons
 COPY --chown=nginx:nginx extensions/Others/PaywarrThemeStudio /app/extensions/Others/PaywarrThemeStudio
+COPY --chown=nginx:nginx extensions/Others/PaywarrConsole /app/extensions/Others/PaywarrConsole
+COPY --chown=nginx:nginx public/paywarr-console /app/public/paywarr-console
 COPY --chown=nginx:nginx extensions/Gateways/PaywarrCrypto /app/extensions/Gateways/PaywarrCrypto
 COPY --chown=nginx:nginx extensions/Gateways/PaywarrBTCPay /app/extensions/Gateways/PaywarrBTCPay
 COPY --chown=nginx:nginx extensions/Gateways/PaywarrMoneroPay /app/extensions/Gateways/PaywarrMoneroPay

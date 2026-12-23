@@ -123,7 +123,10 @@
     }, true);
     document.addEventListener('input', (e) => { if (e.target.matches('.c-palette-field input')) search(); if (e.target.matches('[data-c-setting]')) { clearTimeout(timer); timer = setTimeout(() => setting(e.target), 160) } });
     document.addEventListener('change', (e) => { if (e.target.matches('[data-c-accent]')) { $('.c-shell').style.setProperty('--c-accent', e.target.value); keep('accent', e.target.value) } });
-    const start = () => { kept = null; paint(); drawStars() };
+    // A table cell without text is still a link in Filament; the rest of its row leads to the same page.
+    const quietCells = () => document.querySelectorAll('a.fi-ta-col').forEach((a) => { const empty = !a.textContent.trim() && !a.querySelector('img, svg'); a.toggleAttribute('inert', empty) });
+    document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(quietCells)));
+    const start = () => { quietCells(); kept = null; paint(); drawStars() };
     document.addEventListener('livewire:navigated', start);
     start();
 })();

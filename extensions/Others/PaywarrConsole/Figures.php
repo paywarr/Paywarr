@@ -131,17 +131,19 @@ final class Figures
         return self::kept('outstanding', function () {
             $buckets = array_fill_keys(['Not due', '1–7 days late', '8–30 days late', 'Over 30 days late'], ['count' => 0, 'sums' => []]);
             $total = [];
-            // In cents, rounded line by line as the model does.
-            $items = DB::table('invoice_items')->selectRaw('coalesce(sum(round(price * 100) * quantity), 0)')->whereColumn('invoice_id', 'invoices.id');
-            $notes = class_exists(AdjustmentNoteStatus::class)
-                ? DB::table('adjustment_notes')->selectRaw('coalesce(round(sum(amount) * 100), 0)')->whereColumn('invoice_id', 'invoices.id')->where('status', AdjustmentNoteStatus::Active->value)
-                : DB::query()->selectRaw('0');
-            $paid = DB::table('invoice_transactions')->selectRaw('coalesce(sum(round(invoice_transactions.amount * 100) - ' . (self::refunds() ? 'round(invoice_transactions.refunded_amount * 100)' : '0') . '), 0)')->whereColumn('invoice_id', 'invoices.id')->where('status', InvoiceTransactionStatus::Succeeded->value);
-            [$now, $week, $month] = [now(), now()->subDays(8), now()->subDays(31)];
-            $rows = InvoiceResource::getEloquentQuery()->reorder()->where('invoices.status', Invoice::STATUS_PENDING)->select('invoices.currency_code as code')
-                ->selectRaw('case when invoices.due_at is null or invoices.due_at > ? then 0 when invoices.due_at > ? then 1 when invoices.due_at > ? then 2 else 3 end as late', [$now->copy()->subDay(), $week, $month])
-                ->selectSub($items, 'items')->selectSub($notes, 'notes')->selectSub($paid, 'paid');
-            foreach (DB::query()->fromSub($rows, 'open')->selectRaw('code, late, count(*) as invoices, sum(items + notes - paid) as cents')->groupBy('code', 'late')->get() as $row) {
+            // In cents, rounded line by line as the model does. Each table is summed once for the open invoices:
+            // Paymenter has no indexes on these columns in SQLite, where a lookup per invoice takes minutes.
+            $open = InvoiceResource::getEloquentQuery()->reorder()->where('invoices.status', Invoice::STATUS_PENDING);
+            $sums = fn (string $table, string $cents) => DB::table($table)->select('invoice_id')->selectRaw("$cents as cents")->whereIn('invoice_id', (clone $open)->select('invoices.id')->toBase())->groupBy('invoice_id');
+            $rows = (clone $open)->select('invoices.currency_code as code')
+                ->leftJoinSub($sums('invoice_items', 'sum(round(price * 100) * quantity)'), 'items', 'items.invoice_id', '=', 'invoices.id')
+                ->leftJoinSub($sums('invoice_transactions', 'sum(round(amount * 100)' . (self::refunds() ? ' - round(refunded_amount * 100)' : '') . ')')->where('status', InvoiceTransactionStatus::Succeeded->value), 'paid', 'paid.invoice_id', '=', 'invoices.id')
+                ->selectRaw('case when invoices.due_at is null or invoices.due_at > ? then 0 when invoices.due_at > ? then 1 when invoices.due_at > ? then 2 else 3 end as late', [now()->subDay(), now()->subDays(8), now()->subDays(31)]);
+            if (self::refunds()) {
+                $rows->leftJoinSub($sums('adjustment_notes', 'round(sum(amount) * 100)')->where('status', AdjustmentNoteStatus::Active->value), 'notes', 'notes.invoice_id', '=', 'invoices.id');
+            }
+            $rows->selectRaw('coalesce(items.cents, 0) - coalesce(paid.cents, 0)' . (self::refunds() ? ' + coalesce(notes.cents, 0)' : '') . ' as cents');
+            foreach (DB::query()->fromSub($rows, 'open')->selectRaw('code, late, count(*) as invoices, sum(cents) as cents')->groupBy('code', 'late')->get() as $row) {
                 $bucket = array_keys($buckets)[(int) $row->late];
                 $buckets[$bucket]['count'] += (int) $row->invoices;
                 $buckets[$bucket]['sums'][$row->code] = $row->cents / 100;
