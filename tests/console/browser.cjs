@@ -27,9 +27,19 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
   };
   const places = (page) => page.evaluate(() => [...new Set(JSON.parse(document.querySelector('[data-c-index]').textContent).map((p) => new URL(p.u).pathname))]);
   const shot = async (page, name) => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, `${name}.png`) }); } };
-  const step = async (name, run) => { await run(); console.log(`ok ${name}`); };
+  let shown;
+  // A failure in CI says what was on the screen.
+  const step = async (name, run) => {
+    try { await run(); } catch (error) {
+      const seen = shown && await shown.evaluate(() => [location.href, ...[...document.querySelectorAll('.fi-no, .fi-fo-field-wrp-error-message, input[id$="value"]')].map((e) => e.value ?? e.innerText)]).catch(() => 'the page is gone');
+      console.error(`FAIL ${name}`, seen, errors);
+      throw error;
+    }
+    console.log(`ok ${name}`);
+  };
   try {
     const page = await signIn('smoke');
+    shown = page;
     const open = async (url) => { await page.goto(base + url, { waitUntil: 'networkidle' }); };
     await step('the console opens on Today, and every place in it opens', async () => {
       await open('/admin');
