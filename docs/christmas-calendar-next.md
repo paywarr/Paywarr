@@ -4,6 +4,11 @@ Status: prototype on `feature/advent-next`. Nothing here is on unless a shop cho
 is still the classic page by default, and opening a door still uses the same code (`ChristmasCalendar::open()`) as before.
 Phase 4 and later wait for the owner's approval.
 
+**Update, 2026-12-23.** The owner turned down the Paper Town look (flat, childish). Its page stays in the branch, off, only until
+the new direction replaces it; the opening protocol, skip, motion levels and refusals carry over. The Studio's one-place idea and
+the engine plan in section 3 are approved in principle, subject to the proof in "Before the engine is switched". Three new
+directions are being shown before one is chosen.
+
 ## 1. What there is today
 
 | Part | Verdict | Why |
@@ -63,6 +68,20 @@ Not recommended: a predetermined pool of winning tickets. Stock gives the same c
 The tables are additive. A copy step reads the opened doors from customer properties, can run again and never deletes.
 For one version both places are written, so going back only means installing the older version. Gifts already given, plans,
 drafts, rules and rewards keep their format. The switch happens outside December.
+
+### Before the engine is switched
+
+Read in the code so far; none of it is proven by a test under load yet. Each line must be, on MariaDB and SQLite, before approval.
+
+| Question | Today | What the new engine must do, and the proof |
+|---|---|---|
+| Transaction | Gift, code and record are one transaction; the customer's row is locked first | Same transaction also writes the ledger row and takes the stock. Proof: an error thrown after each step leaves nothing behind |
+| Twice the same door | The record is read again after the lock | The unique key refuses it too. Proof: 50 requests at once for one door give one gift |
+| Publishing while doors open | One shop-wide cache lock, which lapses after 30 s even if the work has not finished | A row for the calendar year: an opening reads it with a shared lock, publishing with an exclusive one, so openings no longer wait for each other. SQLite has one writer, so there the present lock stays. Proof: publish during 200 openings; no opened door changes |
+| Stock | None | One `UPDATE ... SET left = left - 1 WHERE left > 0`; no row changed means the gift has run out and the draw is made again without it. Fixed order (customer, year, stock) so two openings cannot block each other for good. Proof: 100 openings for 10 pieces give exactly 10 |
+| Budget | None | A stock row counted in value, same statement. The budget may never go below zero; it may stop short of it |
+| Earlier years | JSON on the customer | Copied, never deleted; the copy can run twice. Proof: counts and content equal for every customer, and a door that cannot be read is reported, not skipped |
+| Going back | - | Both places are written for one version. Proof: install the older version after new openings; they still show as opened and give nothing again |
 
 ## 4. Studio
 
