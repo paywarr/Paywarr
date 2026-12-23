@@ -64,7 +64,8 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 ### Unified admin (checkpoint 2026-12-23)
 
 - Done: [Paywarr Console](admin-console.md) with the Nocturne look, personal preferences, Dashboard Studio, one flow for creating and editing, English and Danish, and tests on Paymenter 1.5.9 and 1.6.1 with SQLite and MariaDB. In the image and installer, switched off.
-- Remaining: the owner's final approval, exact-revision CI, a test shop, and Danish for the help texts of existing pages.
+- Done after approval of design and architecture: amounts never cut, a fast badge for Streams and sharing, Danish for the existing pages, Firefox and WebKit, keyboard, documentation.
+- Remaining: merge approval, one Dev image, a test shop, a listen with a real screen reader. Then on by default for new shops, when the owner decides.
 
 ### Meridian customer design (checkpoint 2026-12-23)
 

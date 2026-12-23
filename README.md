@@ -78,7 +78,7 @@ bash /opt/paywarr/install.sh /opt/paymenter
 | 💬 **Discord** | Sign in with Discord, roles that follow the subscription, commands. |
 | 📊 **Stats** | "My stats" for customers and a viewing overview for you. |
 | 🎄 **Seasons** | Snow, leaves and fireworks through the year, and a Christmas calendar. |
-| 🧭 **An admin that helps** | Customers, invitations, mails, reports, checks and updates in one place. |
+| 🧭 **An admin that helps** | Customers, invitations, mails, reports, checks and updates in one place. Or all of the shop in one admin with the optional [Paywarr Console](docs/admin-console.md), off until you install it. |
 
 <details>
 <summary><b>Screenshots</b></summary>
@@ -115,7 +115,7 @@ Never share a database or appdata between a stable and a test container. What ch
 - [How it works](docs/how-it-works.md): what happens when a customer pays, is late or cancels
 - [Running it for real](docs/running.md): backups, alerts and mail that arrives
 - [Media servers](docs/media-servers.md) · [Discord](docs/discord.md) · [Requests](docs/requests.md) · [Stats](docs/stats.md) · [Seasons](docs/seasons.md)
-- [Themes](docs/theme.md) · [Theme Studio](docs/theme-studio.md) · [Admin pages](docs/admin.md)
+- [Themes](docs/theme.md) · [Theme Studio](docs/theme-studio.md) · [Admin pages](docs/admin.md) · [Paywarr Console](docs/admin-console.md)
 - [Crypto payments (BTCPay, Monero)](docs/btcpay-gateway.md): optional, test networks first
 - [For developers](docs/development.md)
 

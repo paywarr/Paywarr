@@ -1,13 +1,26 @@
 # Paywarr Console: the unified admin
 
-Status 2026-12-23: complete on `feature/unified-admin`, waiting for the owner's final
-approval. It is in the image and `install.sh`, and does nothing until it is installed
-under **Extensions**.
+Status 2026-12-23: design and architecture approved by the owner; complete on
+`feature/unified-admin`, to be tested on the Dev image. It is in the image and
+`install.sh`, and does nothing until it is installed under **Extensions**.
 
 Paywarr Console is one administration for everything Paymenter and Paywarr do,
 arranged by what staff want to do. It is an optional module
 (`extensions/Others/PaywarrConsole`). Turn it off, or choose **Classic admin** in
 your menu, and the admin is exactly as before.
+
+## Turning it on and off
+
+- **New shop or update:** the files come with the image or `install.sh`. Nothing changes:
+  the module is off until someone installs it. An update never turns it on.
+- **On:** Extensions → Install Extension → **Paywarr Console** → **Install**, turn on **Enabled** and
+  save. The next page you open in the admin is the console. There is nothing to migrate.
+- **For yourself, back and forth:** your menu → **Classic admin**; from the classic admin,
+  open `/admin?shell=console`. It lasts until you sign out.
+- **For everyone, classic first:** Extensions → Paywarr Console → *Staff start in* → The classic admin.
+- **Off:** disable or uninstall it under Extensions. The classic admin is back at once.
+  Dashboards and preferences stay with each account, for if you turn it on again.
+- **If the console itself does not open:** `/admin?shell=classic`.
 
 ## Using it
 
@@ -121,13 +134,18 @@ that Paymenter made or endorses the console.
 
 ## Languages
 
-The console's own words are complete in English and Danish; a test fails when one is missing
-in Danish. The labels, buttons, columns, tabs and headings of Paymenter's and Paywarr's
-existing pages go through the same list. The shop never loads it.
+English and Danish; each person chooses in their own menu. The console's own words, and the
+labels, buttons, columns, help texts, choices, status words, empty states, notices and dialogs of
+Paymenter's and Paywarr's existing pages, all go through one list, `lang/da.json`. What Filament
+itself has in English only is filled in from the same list. The shop never loads it.
 
-**Still English when Danish is chosen:** help texts and long descriptions on the existing
-pages, choices in drop-downs, status words in tables, and headings written directly in a few
-Paywarr pages (Christmas calendar, reports). Those texts are fixed in the pages' own code.
+A sentence with a number or a quoted name has one line with `#` for each, in the same order:
+`"Server # needs a connection"`. A test fails when a word of the console is missing in Danish, or
+when a line loses a placeholder.
+
+**Stays as written:** what people typed (product names, custom fields, mail texts, the Christmas
+calendar's greetings), names of services, API and log contents, and a few lines in Paymenter's own
+update page.
 
 ## Checked
 
@@ -142,19 +160,21 @@ On local copies with invented data, without Docker and without any live connecti
 | Upgrade | A 1.5.9 database with a personal dashboard, opened on 1.6.1: dashboard kept, sums right |
 | Way back | Module off, files removed while on, classic admin chosen: the classic admin works each time |
 | Large shop | 20,000 customers, 18,000 subscriptions, 100,000 invoices, see below |
+| Browsers | Chromium, Firefox 132 and WebKit 18.2 (Safari's engine): the 40 interactions, and every place at 1440, 768 and 375 without overflow |
+| Keyboard | In all three: skip link, every stop visible with a ring, menus and search open, close with Escape and give the focus back, a page change moves the focus to the new page |
+| Screen reader | The accessibility tree: one main heading and landmarks, names on every control, figures and charts as text. Not listened to with a real screen reader |
 | Accessibility | axe (WCAG 2.2 AA), light and dark, on the console's pages, forms and a sample of existing ones; widths 1440, 1100, 768 and 375 |
 | Static analysis | PHPStan level 5, no findings in the console |
 
 **Large shop**, time until the page is ready: Today 0.24–0.26 s, Customers 0.32–0.50 s, a
-customer 0.16–0.21 s, Money 0.23–0.34 s. Two limits remain. Once every five minutes the badge
-for *Streams and sharing* reads all subscriptions (about 2 s with 18,000; it was 5 s, and the
-classic admin has it too). Sums over the whole shop may be up to 30 seconds old.
+customer 0.16–0.21 s, Money 0.23–0.34 s. The badge for
+*Streams and sharing*, read every five minutes, takes 0.02–0.19 s (it was 1.8–2.7 s) with the same
+result. Sums over the whole shop may be up to 30 seconds old.
 
 `tests/console/` repeats the core of this in CI on both versions and databases, and
-`tests/cases/admin-console.php` guards places, steps, dashboards and Danish. **CI has not run
-on this branch yet**, and the built image has not been tested.
+`tests/cases/admin-console.php` guards places, steps, dashboards and Danish.
 
-Not checked: a screen reader, browsers other than Chromium, and real staff in a real shop.
+Not checked: a real screen reader, Safari on a real Mac or iPhone, and real staff in a real shop.
 
 ## Risks
 
@@ -167,12 +187,10 @@ Not checked: a screen reader, browsers other than Chromium, and real staff in a 
 
 ## Roadmap
 
-1. Done: look, preferences on the account, Dashboard Studio, creating and editing, Danish for
-   the console and the labels of existing pages, accessibility, large shops, packaging
-   (switched off).
-2. The owner's final approval, then CI on the exact revision, then a test shop on the Dev image.
-3. The remaining Danish texts listed above, page by page.
-4. On by default for new shops. The classic look is retired only when the owner agrees.
+1. Done: look, preferences on the account, Dashboard Studio, creating and editing, Danish,
+   accessibility, large shops, packaging (switched off).
+2. A test shop on the Dev image.
+3. On by default for new shops. The classic look is retired only when the owner agrees.
 
 Going back is turning the module off. There is no data to convert; the preferences stay in
 `properties` under `paywarr-console` until the person is deleted.

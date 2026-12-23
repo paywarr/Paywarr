@@ -3,6 +3,8 @@
 - Texts are English. New texts get no Danish line in `lang/da.json` (the
   owner chose to stop adding them); the Danish already there stays.
   Exception: Paywarr Console is complete in Danish (`extensions/Others/PaywarrConsole/lang/da.json`); a test checks it.
+- Every admin page needs a place in the console (`extensions/Others/PaywarrConsole/Map.php`); a test checks it.
+  The console is optional and off until installed; the classic admin must keep working without it. See [its guide](docs/admin-console.md).
 - Admin pages show everything open: no `->collapsed()` or `->collapsible()`
   sections or lists (the owner doesn't want folded menus). A test checks it.
 
