@@ -156,6 +156,59 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       }
       await dark.evaluate(`window.Livewire.find(${calls}).$call('prefer', 'theme', 'system')`);
     });
+    await step('a chosen accent colors the console, reads well and stays', async () => {
+      const own = await signIn('smoke', { colorScheme: 'light' });
+      await own.goto(base + '/admin/access', { waitUntil: 'networkidle' });
+      // Colors as drawn: the main button and its text, the open area's icon, a primary field color on the page.
+      const seen = () => own.evaluate(() => {
+        const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+        const rgb = (color) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = color; pen.fillRect(0, 0, 1, 1); return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3) };
+        const light = (c) => { const [r, g, b] = c.map((v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b };
+        const ratio = (a, b) => { const [x, y] = [light(rgb(a)), light(rgb(b))].sort((m, n) => n - m); return (x + .05) / (y + .05) };
+        // A probe on the body, where dialogs are too.
+        const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'transition: none' }));
+        const token = (name) => { probe.style.color = `var(${name})`; return getComputedStyle(probe).color };
+        const button = getComputedStyle(document.querySelector('.c-new .c-button')), accent = token('--c-accent'), rail = token('--c-mint');
+        const out = {
+          button: rgb(button.backgroundColor), gradient: button.backgroundImage !== 'none', rail, accent,
+          reads: { button: button.backgroundImage === 'none' ? ratio(button.color, button.backgroundColor) : 21, text: Math.min(...['--c-canvas', '--c-paper'].map((on) => ratio(accent, token(on)))), on: ratio(token('--c-on'), accent), rail: ratio(rail, '#25233f') },
+        };
+        probe.remove();
+        return out;
+      });
+      const pick = (color) => own.locator('[data-c-accent]').evaluate((input, value) => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })) }, color);
+      const rgb = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+      const standard = await seen();
+      assert.equal(standard.gradient, true);
+      for (const theme of ['light', 'dark']) {
+        await own.locator(`[data-c-theme=${theme}]`).evaluate((b) => b.click());
+        for (const color of ['#8b5a3c', '#2563eb', '#00ff00', '#ffff00', '#0000ff', '#ff0000', '#777777', '#000000', '#ffffff']) {
+          await pick(color);
+          await own.waitForTimeout(350); // the button's own transition
+          const now = await seen();
+          assert.deepEqual(now.button, rgb(color), `${theme} ${color}`);
+          assert.notEqual(now.rail, standard.rail);
+          for (const [part, ratio] of Object.entries(now.reads)) assert.ok(ratio >= 4.5, `${theme} ${color} ${part} ${ratio.toFixed(2)}`);
+        }
+      }
+      const kept = own.waitForResponse((r) => r.url().includes('/update') && (r.request().postData() || '').includes('#2563eb'));
+      await pick('#2563eb');
+      await kept;
+      for (const place of ['customers', 'today']) {
+        await own.locator(`.c-rail a[href$="/admin/${place}"]`).click();
+        await own.waitForURL(`**/admin/${place}`);
+        await own.waitForFunction(() => document.activeElement?.id === 'fi-main-content');
+        assert.deepEqual((await seen()).button, rgb('#2563eb'), place);
+      }
+      await own.reload({ waitUntil: 'networkidle' });
+      assert.deepEqual((await seen()).button, rgb('#2563eb'), 'after a reload');
+      await shot(own, 'accent');
+      await own.locator('.c-me > button').last().click();
+      await Promise.all([own.waitForNavigation(), own.locator('[data-c-accent-clear]').click()]);
+      await own.waitForLoadState('networkidle');
+      assert.equal((await seen()).gradient, true, 'Standard brings the console\'s own color back');
+      await own.evaluate(`window.Livewire.find(${calls}).$call('prefer', 'theme', 'system')`);
+    });
     await step('the Integration Center keeps its own settings, and one service saves only itself', async () => {
       await open('/admin/integrations');
       const cards = await page.locator('.c-hub-group a.c-button').evaluateAll((all) => all.map((a) => a.href));

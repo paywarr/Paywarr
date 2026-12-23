@@ -27,12 +27,12 @@
 @push('styles')
         <link rel="stylesheet" href="{{ Shell::asset('console.css') }}">
     <script @if ($nonce = \Illuminate\Support\Facades\Vite::cspNonce()) nonce="{{ $nonce }}" @endif>
-        (() => { const r = document.documentElement; r.dataset.theme = @js(Prefs::get('theme')); r.dataset.density = @js(Shell::density()); r.dataset.effects = @js(Prefs::get('effects')); try { localStorage.setItem('filament:theme:mode', r.dataset.theme); if ([null, 'null'].includes(localStorage.getItem('collapsedGroups'))) localStorage.setItem('collapsedGroups', '[]') /* set up by Filament's own sidebar otherwise */ } catch (e) {} })()
+        (() => { const r = document.documentElement; r.dataset.theme = @js(Prefs::get('theme')); r.dataset.density = @js(Shell::density()); r.dataset.effects = @js(Prefs::get('effects')); const accent = @js($accent); if (accent) { r.dataset.accent = ''; r.style.setProperty('--c-pick', accent) } try { localStorage.setItem('filament:theme:mode', r.dataset.theme); if ([null, 'null'].includes(localStorage.getItem('collapsedGroups'))) localStorage.setItem('collapsedGroups', '[]') /* set up by Filament's own sidebar otherwise */ } catch (e) {} })()
     </script>
     <script defer data-navigate-track src="{{ Shell::asset('console.js') }}"></script>
 @endpush
 <x-filament-panels::layout.base :livewire="$livewire" class="c-body">
-    <div class="c-shell {{ $goal && collect($goal['sections'])->flatten(1)->count() > 1 ? 'has-places' : '' }}" data-console @if ($accent) style="--c-accent: {{ $accent }}" @endif>
+    <div class="c-shell {{ $goal && collect($goal['sections'])->flatten(1)->count() > 1 ? 'has-places' : '' }}" data-console>
         <a class="c-skip" href="#fi-main-content">{{ __('filament-panels::layout.skip_to_content.label') }}</a>
 
         <nav class="c-rail" aria-label="{{ __('Areas') }}">
@@ -116,7 +116,7 @@
             <header><strong>{{ __('All pages') }}</strong><button type="button" data-c-close aria-label="{{ __('Close') }}"><x-filament::icon icon="ri-close-line" /></button></header>
             <div>@foreach ($goals as $entry)<section><h2><x-filament::icon :icon="$entry['icon']" />{{ $entry['label'] }}</h2><ul>@foreach (collect($entry['sections'])->flatten(1) as $item)<li><a href="{{ $item['url'] }}" wire:navigate>{{ $item['label'] }}@if ($item['badge'])<b data-tone="{{ $item['tone'] }}">{{ $item['badge'] }}</b>@endif</a></li>@endforeach</ul></section>@endforeach</div>
         </dialog>
-        <script type="application/json" data-c-prefs>{!! json_encode(['stars' => Prefs::get('stars'), 'theme' => Prefs::get('theme'), 'density' => Shell::density(), 'effects' => Prefs::get('effects')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
+        <script type="application/json" data-c-prefs>{!! json_encode(['stars' => Prefs::get('stars'), 'theme' => Prefs::get('theme'), 'density' => Shell::density(), 'effects' => Prefs::get('effects'), 'accent' => $accent], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
         <script type="application/json" data-c-index>{!! json_encode($index, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
         @livewire('paywarr-console-palette')
         {{ FilamentView::renderHook(PanelsRenderHook::LAYOUT_END, scopes: $scopes) }}

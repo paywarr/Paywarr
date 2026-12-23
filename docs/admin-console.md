@@ -34,7 +34,8 @@ your menu, and the admin is exactly as before.
   `?plain` to an address for Paymenter's own page.
 - **Search** (Ctrl or Cmd + K) finds pages by many words, and customers and records.
 - **Your menu** has light or dark, density, light and motion or calm, an accent color and
-  English or Danish. They, your shortcuts and your dashboards are kept on your account.
+  English or Danish. The accent colors main buttons, icons, links and charts; text gets a
+  lighter or darker shade of it where it would not read well. They, your shortcuts and your dashboards are kept on your account.
 - **Extensions → Paywarr Console** sets the start for everyone: accent, density, first
   dashboard, and whether staff start in the console.
 
