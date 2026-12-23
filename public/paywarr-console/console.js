@@ -126,10 +126,13 @@
     document.addEventListener('change', (e) => { if (e.target.matches('[data-c-accent]')) { $('.c-shell').style.setProperty('--c-accent', e.target.value); keep('accent', e.target.value) } });
     // A table cell without text is still a link in Filament; the rest of its row leads to the same page.
     const quietCells = () => document.querySelectorAll('a.fi-ta-col').forEach((a) => { const empty = !a.textContent.trim() && !a.querySelector('img, svg'); a.toggleAttribute('inert', empty) });
-    document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(quietCells)));
-    const start = () => { quietCells(); kept = null; paint(); drawStars() };
+    // A table wider than the screen scrolls with the arrow keys too.
+    const wideTables = () => document.querySelectorAll('.fi-ta-content-ctn').forEach((t) => { if (t.scrollWidth > t.clientWidth) t.tabIndex = 0; else t.removeAttribute('tabindex') });
+    document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(() => { quietCells(); wideTables() })));
+    const start = () => { quietCells(); wideTables(); kept = null; paint(); drawStars() };
     // A page change without a reload: a screen reader hears the new page, and Tab goes on from there.
     let first = true;
+    addEventListener('resize', wideTables);
     document.addEventListener('livewire:navigated', () => {
         start();
         if (!first && document.activeElement === document.body) $('#fi-main-content')?.focus({ preventScroll: true });

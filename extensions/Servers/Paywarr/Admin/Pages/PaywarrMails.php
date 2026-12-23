@@ -78,7 +78,7 @@ class PaywarrMails extends Page implements HasTable
 
     public static function frame(string $html): HtmlString
     {
-        return new HtmlString('<div style="width:100%"><iframe sandbox srcdoc="' . e($html) . '" style="display:block;width:100%;min-width:100%;height:65vh;border:0;border-radius:12px;background:#efedf5"></iframe></div>');
+        return new HtmlString('<div style="width:100%"><iframe sandbox title="' . e(__('Preview')) . '" srcdoc="' . e($html) . '" style="display:block;width:100%;min-width:100%;height:65vh;border:0;border-radius:12px;background:#efedf5"></iframe></div>');
     }
 
     public function content(Schema $schema): Schema

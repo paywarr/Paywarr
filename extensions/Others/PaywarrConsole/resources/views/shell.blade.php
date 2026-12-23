@@ -75,9 +75,9 @@
                     <button type="button" class="c-star" data-c-star data-title="{{ $place['label'] ?? $title }}" aria-pressed="false" aria-label="{{ __('Keep this page in your shortcuts') }}"><x-filament::icon icon="ri-star-line" /></button>
                 </p>
                 <div class="c-stars" data-c-stars role="group" aria-label="{{ __('Your shortcuts') }}"></div>
-                @if ($makes)<div class="c-me c-new" x-data="{ open: false }" x-on:keydown.escape="if (open) { open = false; $root.querySelector('button').focus() }" x-on:click.outside="open = false"><button type="button" class="c-button is-main" x-on:click="open = ! open" x-bind:aria-expanded="open"><x-filament::icon icon="ri-add-line" /><span>{{ __('New') }}</span></button>
+                @if ($makes)<div class="c-me c-new" x-data="{ open: false }" x-on:keydown.escape="if (open) { open = false; $root.querySelector('button').focus() }" x-on:click.outside="open = false"><button type="button" class="c-button is-main" aria-label="{{ __('New') }}" x-on:click="open = ! open" x-bind:aria-expanded="open"><x-filament::icon icon="ri-add-line" /><span>{{ __('New') }}</span></button>
                     <div class="c-pop" x-show="open" x-cloak x-transition.opacity.duration.120ms>@foreach ($makes as $make)<a href="{{ $make['url'] }}" wire:navigate><x-filament::icon :icon="$make['icon']" />{{ $make['label'] }}</a>@endforeach</div></div>@endif
-                <button type="button" class="c-find" data-c-palette><x-filament::icon icon="ri-search-line" /><span>{{ __('Search or jump to') }}</span><kbd>⌘K</kbd></button>
+                <button type="button" class="c-find" data-c-palette aria-label="{{ __('Search or jump to') }}"><x-filament::icon icon="ri-search-line" /><span>{{ __('Search or jump to') }}</span><kbd>⌘K</kbd></button>
                 {{ FilamentView::renderHook(PanelsRenderHook::USER_MENU_BEFORE) }}
                 <div class="c-me" x-data="{ open: false }" x-on:keydown.escape="if (open) { open = false; $root.querySelector('button').focus() }" x-on:click.outside="open = false">
                     <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open" aria-label="{{ __('Your menu') }}">@include('paywarr-console::parts.face', ['user' => auth()->user()])</button>
