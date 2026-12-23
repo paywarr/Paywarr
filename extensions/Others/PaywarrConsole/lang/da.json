@@ -2758,5 +2758,14 @@
     "{1} One order is still waiting|[2,*] :count orders are still waiting": "{1} En ordre venter stadig|[2,*] :count ordrer venter stadig",
     "{1} One person asks for access|[2,*] :count people ask for access": "{1} Én person beder om adgang|[2,*] :count personer beder om adgang",
     "{1} one person|[2,*] :count people": "{1} én person|[2,*] :count personer",
-    "{1} one waits|[2,*] :count wait": "{1} én venter|[2,*] :count venter"
+    "{1} one waits|[2,*] :count wait": "{1} én venter|[2,*] :count venter",
+    "The server answered, but some Discord fields are filled in and others not (filled: :fields). Without Discord, empty those fields in the Discord settings (the browser may have filled them in); with Discord, fill in all four.": "Serveren svarede, men kun nogle af Discord-felterne er udfyldt (udfyldt: :fields). Bruger du ikke Discord, så tøm felterne i Discord-indstillingerne (browseren kan have udfyldt dem). Bruger du Discord, så udfyld alle fire.",
+    "The connection answered but did not report a verified media server. Check the server address and credentials.": "Forbindelsen svarede, men meldte ingen bekræftet medieserver. Kontrollér serverens adresse og adgang.",
+    "The server answered. Invite the Discord bot to your Discord server.": "Serveren svarede. Invitér Discord-botten til din Discord-server.",
+    "The server answered. Seerr settings are incomplete. Enter the URL and API key in Paywarr Settings.": "Serveren svarede. Seerrs indstillinger er ikke færdige. Angiv adresse og API-nøgle i Medlemsindstillinger.",
+    "The server answered. Seerr # settings are incomplete. Enter the URL and API key in Paywarr Settings.": "Serveren svarede. Indstillingerne for Seerr # er ikke færdige. Angiv adresse og API-nøgle i Medlemsindstillinger.",
+    "Saved. Leave empty to keep it.": "Gemt. Lad stå tomt for at beholde den.",
+    "Open those settings": "Åbn de indstillinger",
+    "Remove saved value": "Fjern gemt værdi",
+    "What uses it stops working until a new value is saved.": "Det, der bruger den, holder op med at virke, indtil en ny værdi er gemt."
 }

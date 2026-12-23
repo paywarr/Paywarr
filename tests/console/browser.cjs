@@ -139,13 +139,125 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       await open('/admin/money');
       assert.ok(await page.locator('.c-owed button:not(:disabled)').count() >= 2, 'late invoices are sorted by age');
     });
+    await step('a chosen theme stays from page to page, and a page change draws no ring', async () => {
+      // The device is dark and the account says "Auto": the head script of the first page must not come back.
+      const dark = await signIn('smoke', { colorScheme: 'dark' });
+      await dark.goto(base + '/admin/today', { waitUntil: 'networkidle' });
+      assert.equal(await dark.evaluate(() => document.documentElement.classList.contains('dark')), true);
+      await dark.locator('.c-me > button').last().click();
+      await dark.locator('[data-c-theme=light]').click();
+      await dark.keyboard.press('Escape');
+      for (const place of ['tickets', 'today', 'customers', 'integrations', 'today']) {
+        await dark.locator(`.c-rail a[href$="/admin/${place}"]`).click();
+        await dark.waitForURL(`**/admin/${place}`);
+        await dark.waitForFunction(() => document.activeElement?.id === 'fi-main-content');
+        const seen = await dark.evaluate(() => ({ dark: document.documentElement.classList.contains('dark'), theme: document.documentElement.dataset.theme, ring: getComputedStyle(document.activeElement).outlineStyle }));
+        assert.deepEqual(seen, { dark: false, theme: 'light', ring: 'none' }, place);
+      }
+      await dark.evaluate(`window.Livewire.find(${calls}).$call('prefer', 'theme', 'system')`);
+    });
+    await step('a chosen accent colors the console, reads well and stays', async () => {
+      const own = await signIn('smoke', { colorScheme: 'light' });
+      await own.goto(base + '/admin/access', { waitUntil: 'networkidle' });
+      // Colors as drawn: the main button and its text, the open area's icon, a primary field color on the page.
+      const seen = () => own.evaluate(() => {
+        const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+        const rgb = (color) => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = color; pen.fillRect(0, 0, 1, 1); return [...pen.getImageData(0, 0, 1, 1).data].slice(0, 3) };
+        const light = (c) => { const [r, g, b] = c.map((v) => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b };
+        const ratio = (a, b) => { const [x, y] = [light(rgb(a)), light(rgb(b))].sort((m, n) => n - m); return (x + .05) / (y + .05) };
+        // A probe on the body, where dialogs are too.
+        const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'transition: none' }));
+        const token = (name) => { probe.style.color = `var(${name})`; return getComputedStyle(probe).color };
+        const button = getComputedStyle(document.querySelector('.c-new .c-button')), accent = token('--c-accent'), rail = token('--c-mint');
+        const out = {
+          button: rgb(button.backgroundColor), gradient: button.backgroundImage !== 'none', rail, accent,
+          reads: { button: button.backgroundImage === 'none' ? ratio(button.color, button.backgroundColor) : 21, text: Math.min(...['--c-canvas', '--c-paper'].map((on) => ratio(accent, token(on)))), on: ratio(token('--c-on'), accent), rail: ratio(rail, '#25233f') },
+        };
+        probe.remove();
+        return out;
+      });
+      const pick = (color) => own.locator('[data-c-accent]').evaluate((input, value) => { input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); input.dispatchEvent(new Event('change', { bubbles: true })) }, color);
+      const rgb = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+      const standard = await seen();
+      assert.equal(standard.gradient, true);
+      for (const theme of ['light', 'dark']) {
+        await own.locator(`[data-c-theme=${theme}]`).evaluate((b) => b.click());
+        for (const color of ['#8b5a3c', '#2563eb', '#00ff00', '#ffff00', '#0000ff', '#ff0000', '#777777', '#000000', '#ffffff']) {
+          await pick(color);
+          await own.waitForTimeout(350); // the button's own transition
+          const now = await seen();
+          assert.deepEqual(now.button, rgb(color), `${theme} ${color}`);
+          assert.notEqual(now.rail, standard.rail);
+          for (const [part, ratio] of Object.entries(now.reads)) assert.ok(ratio >= 4.5, `${theme} ${color} ${part} ${ratio.toFixed(2)}`);
+        }
+      }
+      const kept = own.waitForResponse((r) => r.url().includes('/update') && (r.request().postData() || '').includes('#2563eb'));
+      await pick('#2563eb');
+      await kept;
+      for (const place of ['customers', 'today']) {
+        await own.locator(`.c-rail a[href$="/admin/${place}"]`).click();
+        await own.waitForURL(`**/admin/${place}`);
+        await own.waitForFunction(() => document.activeElement?.id === 'fi-main-content');
+        assert.deepEqual((await seen()).button, rgb('#2563eb'), place);
+      }
+      await own.reload({ waitUntil: 'networkidle' });
+      assert.deepEqual((await seen()).button, rgb('#2563eb'), 'after a reload');
+      await shot(own, 'accent');
+      await own.locator('.c-me > button').last().click();
+      await Promise.all([own.waitForNavigation(), own.locator('[data-c-accent-clear]').click()]);
+      await own.waitForLoadState('networkidle');
+      assert.equal((await seen()).gradient, true, 'Standard brings the console\'s own color back');
+      await own.evaluate(`window.Livewire.find(${calls}).$call('prefer', 'theme', 'system')`);
+    });
+    await step('the Integration Center keeps its own settings, and one service saves only itself', async () => {
+      await open('/admin/integrations');
+      const cards = await page.locator('.c-hub-group a.c-button').evaluateAll((all) => all.map((a) => a.href));
+      assert.ok(cards.length > 8, cards.join());
+      for (const url of cards) {
+        assert.equal((await page.goto(url)).status(), 200, url);
+        assert.match(await page.locator('.c-rail a.is-on').getAttribute('href'), /\/admin\/integrations$/, `${url} leaves Integrations`);
+      }
+      const set = async (service, value) => {
+        await open(`/admin/integrations/${service}`);
+        await page.locator(`input[id$="${service}_url"]`).fill(value);
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await page.getByText('Saved', { exact: true }).waitFor();
+      };
+      await set('sonarr', 'http://sonarr:8989');
+      await set('radarr', 'http://radarr:7878');
+      assert.equal(await page.locator('input[id$="sonarr_url"]').count(), 0);
+      await open('/admin/integrations/sonarr');
+      assert.equal(await page.locator('input[id$="sonarr_url"]').inputValue(), 'http://sonarr:8989');
+      // A saved secret is said to be there, never shown, kept by an empty save, and can be removed.
+      await open('/admin/integrations/discord');
+      const secret = page.locator('input[id$="discord_client_secret"]');
+      const remove = page.getByRole('button', { name: 'Remove saved value' });
+      assert.equal(await secret.getAttribute('autocomplete'), 'new-password');
+      assert.equal(await remove.count(), 0);
+      await secret.fill('stray-password');
+      for (let i = 0; i < 2; i++) {
+        await page.getByRole('button', { name: 'Save', exact: true }).click();
+        await page.getByText('Saved', { exact: true }).last().waitFor();
+        await page.reload({ waitUntil: 'networkidle' });
+        assert.equal(await secret.inputValue(), '');
+        assert.ok(!(await page.content()).includes('stray-password'), 'the secret is in the page');
+        assert.equal(await remove.count(), 1);
+      }
+      assert.ok(await secret.evaluate((el) => el.placeholder), 'the field says that a value is saved');
+      await remove.click();
+      await page.locator('.fi-modal-window:visible').getByRole('button', { name: 'Confirm' }).click();
+      await page.getByText('Removed', { exact: true }).waitFor();
+      await page.reload({ waitUntil: 'networkidle' });
+      assert.equal(await remove.count(), 0);
+      assert.equal((await page.request.get(base + '/admin/integrations/nothing')).status(), 404);
+    });
     await step('a role sees and opens only its own', async () => {
       const desk = await signIn('desk');
       await desk.goto(base + '/admin/today');
       const mine = await places(desk);
       assert.ok(mine.includes('/admin/tickets') && !mine.some((url) => /products|gateways|settings|money/.test(url)), mine.join());
       assert.doesNotMatch(await desk.locator('.c-content').innerText(), /[$€£]\s?\d/, 'amounts');
-      for (const url of ['/admin/money', '/admin/integrations', '/admin/setup', '/admin/compose/products', '/admin/compose/products/1', '/admin/compose/users/1', '/admin/compose/nothing']) {
+      for (const url of ['/admin/money', '/admin/integrations', '/admin/integrations/discord', '/admin/setup', '/admin/compose/products', '/admin/compose/products/1', '/admin/compose/users/1', '/admin/compose/nothing']) {
         assert.ok([403, 404].includes((await desk.request.get(base + url)).status()), `${url} is open to the ticket desk`);
       }
       const shopper = await signIn('customer');

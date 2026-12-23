@@ -19,7 +19,9 @@ use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Others\PaywarrConsole\Figures;
+use Livewire\Attributes\Locked;
 use Paymenter\Extensions\Others\PaywarrConsole\Guide;
+use Paymenter\Extensions\Others\PaywarrConsole\Map;
 use Throwable;
 
 /**
@@ -28,6 +30,15 @@ use Throwable;
  */
 trait Guided
 {
+    /** Opened from the Integration Center: the way back leads there. */
+    #[Locked]
+    public bool $fromCenter = false;
+
+    public function mountGuided(): void
+    {
+        $this->fromCenter = Map::isFromCenter();
+    }
+
     public function getView(): string
     {
         return 'paywarr-console::guided';

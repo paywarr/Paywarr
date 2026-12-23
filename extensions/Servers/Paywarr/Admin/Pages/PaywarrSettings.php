@@ -4,6 +4,7 @@ namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Classes\FilamentInput;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedSchema;
@@ -57,7 +58,7 @@ class PaywarrSettings extends Page
         'plex_' => ['Plex share audit', 'Review shared access to a Plex server'],
     ];
 
-    private const GROUPS = [
+    protected const GROUPS = [
         'Shop' => [
             'Storefront' => ['showcase', 'coming_soon', 'app_icon'],
             'Requests and support' => ['requests_page_for', 'more_requests_url', 'request_refund_days', 'report_department'],
@@ -92,7 +93,7 @@ class PaywarrSettings extends Page
     }
 
     /** The fields in Paymenter's format, by name. */
-    private static function fields(): array
+    protected static function fields(): array
     {
         $byName = [];
         foreach ((new Paywarr([]))->allConfigFields() as $field) {
@@ -153,7 +154,7 @@ class PaywarrSettings extends Page
         return $schema->statePath('data')->components([Tabs::make('settings')->tabs($tabs)->persistTabInQueryString()]);
     }
 
-    private function settingsSections(array $fields, array $names, array $groups): array
+    protected function settingsSections(array $fields, array $names, array $groups): array
     {
         $sections = [];
         foreach ($groups as $title => $group) {
@@ -169,12 +170,16 @@ class PaywarrSettings extends Page
         return [...$sections, ...$this->inputs($fields, $names)];
     }
 
-    private function connectionSections(array $fields, array $names): array
+    /** @param list<string>|null $only the integrations to show, by the start of their settings' names; null = all */
+    protected function connectionSections(array $fields, array $names, ?array $only = null): array
     {
         $sections = [];
         $connectionFields = array_intersect_key($fields, array_flip($names));
         $secrets = Paywarr::secretKeys();
         foreach (self::INTEGRATIONS as $prefix => [$title, $help]) {
+            if ($only !== null && !in_array($prefix, $only, true)) {
+                continue;
+            }
             $integration = array_values(array_filter($names, fn ($name) => str_starts_with($name, $prefix)));
             foreach (array_intersect($integration, $secrets) as $name) {
                 $field = $connectionFields[$name];
@@ -202,7 +207,7 @@ class PaywarrSettings extends Page
             $connectionFields = array_diff_key($connectionFields, array_flip($integration));
         }
 
-        return [...$sections, ...$this->inputs($connectionFields, array_keys($connectionFields))];
+        return $only !== null ? $sections : [...$sections, ...$this->inputs($connectionFields, array_keys($connectionFields))];
     }
 
     private function inputs(array $fields, array $names): array
@@ -211,7 +216,8 @@ class PaywarrSettings extends Page
         foreach ($names as $name) {
             if (isset($fields[$name])) {
                 try {
-                    $inputs[] = FilamentInput::convert($fields[$name]);
+                    $input = FilamentInput::convert($fields[$name]);
+                    $inputs[] = $input instanceof TextInput && in_array($name, Paywarr::secretKeys(), true) ? $this->secret($input, $name) : $input;
                 } catch (Throwable $e) {
                     report($e);
                 }
@@ -219,6 +225,27 @@ class PaywarrSettings extends Page
         }
 
         return $inputs;
+    }
+
+    /** A saved secret is never sent to the browser. The field says that there is one, and it can be removed. */
+    private function secret(TextInput $input, string $name): TextInput
+    {
+        $saved = fn (): bool => trim((string) Paywarr::setting($name)) !== '';
+        $placeholder = $input->getPlaceholder();
+
+        return $input
+            ->autocomplete('new-password') // Browsers put the staff member's own password here otherwise.
+            ->placeholder(fn () => $saved() ? 'Saved. Leave empty to keep it.' : $placeholder)
+            ->hintAction(Action::make('forget_' . $name)->label('Remove saved value')->icon('ri-delete-bin-line')->color('danger')
+                ->visible($saved)
+                ->requiresConfirmation()
+                ->modalDescription('What uses it stops working until a new value is saved.')
+                ->action(function () use ($name) {
+                    Paywarr::forgetGlobalSetting($name);
+                    $this->data[$name] = null;
+                    Cache::forget('wizarr:coming-on');
+                    Notification::make()->title('Removed')->success()->send();
+                }));
     }
 
     protected function getHeaderActions(): array

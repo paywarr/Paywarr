@@ -18,6 +18,18 @@
         for (const [name, now] of [['theme', theme], ['density', root.dataset.density], ['effects', root.dataset.effects]]) document.querySelectorAll(`[data-c-${name}]`).forEach((b) => b.setAttribute('aria-pressed', b.getAttribute(`data-c-${name}`) === now));
     };
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
+    // A page change without a reload clears <html>, and Livewire runs the page's own head script only the first time it
+    // meets it. So every new page is dressed here: what was chosen since the last reload, else what the page says.
+    const chosen = {};
+    const tint = (color) => { root.toggleAttribute('data-accent', !!color); color ? root.style.setProperty('--c-pick', color) : root.style.removeProperty('--c-pick') };
+    const dress = () => {
+        let kept = {};
+        try { kept = JSON.parse($('[data-c-prefs]').textContent) } catch { /* what is there stays */ }
+        for (const name of ['theme', 'density', 'effects']) { const now = chosen[name] ?? kept[name]; if (now) root.dataset[name] = now }
+        try { if (root.dataset.theme) localStorage.setItem('filament:theme:mode', root.dataset.theme) } catch { /* private window */ }
+        tint('accent' in chosen ? chosen.accent : kept.accent);
+        paint();
+    };
 
     /* Shortcuts */
     let kept = null;
@@ -102,9 +114,9 @@
     document.addEventListener('click', (e) => {
         const t = e.target.closest('[data-c-theme],[data-c-density],[data-c-effects],[data-c-accent-clear],[data-c-language],[data-c-star],[data-c-palette],[data-c-sheet],[data-c-close],dialog.c-palette,dialog.c-sheet a,.c-palette-list a');
         if (!t) return;
-        if (t.dataset.cTheme) { root.dataset.theme = t.dataset.cTheme; try { localStorage.setItem('filament:theme:mode', t.dataset.cTheme) } catch { /* private window */ } paint(); keep('theme', t.dataset.cTheme) }
-        else if (t.dataset.cDensity) { root.dataset.density = t.dataset.cDensity; paint(); keep('density', t.dataset.cDensity) }
-        else if (t.dataset.cEffects) { root.dataset.effects = t.dataset.cEffects; paint(); keep('effects', t.dataset.cEffects) }
+        if (t.dataset.cTheme) { root.dataset.theme = chosen.theme = t.dataset.cTheme; dispatchEvent(new CustomEvent('theme-changed', { detail: t.dataset.cTheme })) /* Filament's own memory of it */; paint(); keep('theme', t.dataset.cTheme) }
+        else if (t.dataset.cDensity) { root.dataset.density = chosen.density = t.dataset.cDensity; paint(); keep('density', t.dataset.cDensity) }
+        else if (t.dataset.cEffects) { root.dataset.effects = chosen.effects = t.dataset.cEffects; paint(); keep('effects', t.dataset.cEffects) }
         else if (t.dataset.cLanguage) keep('language', t.dataset.cLanguage).then(() => location.reload());
         else if ('cAccentClear' in t.dataset) keep('accent', null).then(() => location.reload())
         else if ('cStar' in t.dataset) { const u = location.pathname, now = stars(); kept = now.some((s) => s.u === u) ? now.filter((s) => s.u !== u) : [...now, { u, t: t.dataset.title }].slice(-12); drawStars(); keep('stars', kept) }
@@ -122,16 +134,17 @@
         else if (e.key === 'Escape') { e.preventDefault(); e.target.closest('dialog').close() } // WebKit keeps it to the field.
         else if (e.key === 'Enter') { e.preventDefault(); list().querySelectorAll('a')[pick]?.click() }
     }, true);
-    document.addEventListener('input', (e) => { if (e.target.matches('.c-palette-field input')) search(); if (e.target.matches('[data-c-setting]')) { clearTimeout(timer); timer = setTimeout(() => setting(e.target), 160) } });
-    document.addEventListener('change', (e) => { if (e.target.matches('[data-c-accent]')) { $('.c-shell').style.setProperty('--c-accent', e.target.value); keep('accent', e.target.value) } });
+    document.addEventListener('input', (e) => { if (e.target.matches('.c-palette-field input')) search(); if (e.target.matches('[data-c-accent]')) tint(e.target.value) /* while the color is being picked */; if (e.target.matches('[data-c-setting]')) { clearTimeout(timer); timer = setTimeout(() => setting(e.target), 160) } });
+    document.addEventListener('change', (e) => { if (e.target.matches('[data-c-accent]')) { tint(chosen.accent = e.target.value); keep('accent', e.target.value) } });
     // A table cell without text is still a link in Filament; the rest of its row leads to the same page.
     const quietCells = () => document.querySelectorAll('a.fi-ta-col').forEach((a) => { const empty = !a.textContent.trim() && !a.querySelector('img, svg'); a.toggleAttribute('inert', empty) });
     // A table wider than the screen scrolls with the arrow keys too.
     const wideTables = () => document.querySelectorAll('.fi-ta-content-ctn').forEach((t) => { if (t.scrollWidth > t.clientWidth) t.tabIndex = 0; else t.removeAttribute('tabindex') });
     document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(() => { quietCells(); wideTables() })));
-    const start = () => { quietCells(); wideTables(); kept = null; paint(); drawStars() };
+    const start = () => { quietCells(); wideTables(); kept = null; dress(); drawStars() };
     // A page change without a reload: a screen reader hears the new page, and Tab goes on from there.
     let first = true;
+    document.addEventListener('livewire:navigating', (e) => e.detail?.onSwap?.(dress)); // Before the new page is drawn.
     addEventListener('resize', wideTables);
     document.addEventListener('livewire:navigated', () => {
         start();
