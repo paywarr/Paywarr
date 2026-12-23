@@ -1,0 +1,1 @@
+@if ($paginator->hasPages())<nav aria-label="{{ __('Pages') }}"><button type="button" wire:click="previousPage" @disabled($paginator->onFirstPage())>{{ __('Back') }}</button><span>{{ $paginator->currentPage() }} / {{ $paginator->lastPage() }}</span><button type="button" wire:click="nextPage" @disabled(!$paginator->hasMorePages())>{{ __('More') }}</button></nav>@endif
