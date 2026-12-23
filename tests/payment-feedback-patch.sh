@@ -59,6 +59,17 @@ for dir in "$TMP/themes/default" "$TMP/themes_default/default"; do
         </x-button.primary>
 </div>
 BLADE
+  mkdir -p "$dir/views/services/partials" "$dir/views/client/account"
+  cat > "$dir/views/services/partials/label.blade.php" <<'BLADE'
+        <button wire:click="$set('editLabel', true)" class="cursor-pointer">
+        </button>
+BLADE
+  cat > "$dir/views/client/account/notifications.blade.php" <<'BLADE'
+                                <x-form.toggle :disabled="!$notification->mail_controllable"
+                                    wire:model.defer="preferences.{{ $notification->key }}.mail_enabled" />
+                                <x-form.toggle :disabled="!$notification->in_app_controllable"
+                                    wire:model.defer="preferences.{{ $notification->key }}.in_app_enabled" />
+BLADE
 done
 # Repeat on a previously patched installation too.
 sh "$ROOT/tools/paymenter-customer-theme.sh" "$TMP"
@@ -81,5 +92,11 @@ for dir in "$TMP/themes/default" "$TMP/themes_default/default"; do
   test "$(grep -c 'wire:model.live="selectedMethod"' "$view")" = 3
   test "$(grep -c '</label>' "$view")" = 3
   ! grep -Fq 'wire:click="$set(' "$view"
+  # Icon-only controls are named, once, and keep their Livewire binding.
+  test "$(grep -c "aria-label=\"{{ __('services.label_modal_title') }}\"" "$dir/views/services/partials/label.blade.php")" = 1
+  notifications="$dir/views/client/account/notifications.blade.php"
+  test "$(grep -c "email_notifications') . ': ' . \$notification->name\"" "$notifications")" = 1
+  test "$(grep -c "in_app_notifications') . ': ' . \$notification->name\"" "$notifications")" = 1
+  test "$(grep -c 'wire:model.defer="preferences\.' "$notifications")" = 2
 done
-echo 'Native payment feedback patch: focus, reference, selection reset, idempotency OK'
+echo 'Native payment feedback patch: focus, reference, selection reset, control names, idempotency OK'

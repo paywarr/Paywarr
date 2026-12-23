@@ -45,6 +45,17 @@ for theme in "${1:?Paymenter directory required}"/themes/default "$1"/themes_def
         {{-- Paywarr customer theme: repeated destinations --}}
         @continue(empty($nav["children"]) && isset($nav["url"]) && in_array($nav["url"], $mainUrls, true))' \
         'Paywarr customer theme: repeated destinations'
+
+    # Icon-only controls get a name for screen readers; the texts are Paymenter's own.
+    patch_view "$views/services/partials/label.blade.php" '<button wire:click="$set('"'"'editLabel'"'"', true)" class="cursor-pointer">' \
+        '        <button type="button" wire:click="$set('"'"'editLabel'"'"', true)" class="cursor-pointer" aria-label="{{ __('"'"'services.label_modal_title'"'"') }}">' \
+        "aria-label=\"{{ __('services.label_modal_title') }}\""
+    for channel in mail:email in_app:in_app; do
+        patch_view "$views/client/account/notifications.blade.php" 'wire:model.defer="preferences.{{ $notification->key }}.'"${channel%%:*}"'_enabled" />' \
+            '                                    :aria-label="__('"'account.${channel#*:}_notifications'"') . '"': '"' . $notification->name"
+                                    wire:model.defer="preferences.{{ $notification->key }}.'"${channel%%:*}"'_enabled" />' \
+            ":aria-label=\"__('account.${channel#*:}_notifications')"
+    done
 done
 
 # Native invoice checkout: a gateway validation failure must be visible even for

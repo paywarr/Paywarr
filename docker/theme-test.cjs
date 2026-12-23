@@ -13,8 +13,8 @@ const memberPages = ['/dashboard', '/', '/products/streaming', '/products/stream
   '/services', `/services/${service}`, `/services/${service}/upgrade`, '/invoices', `/invoices/${invoice}`, '/tickets', '/tickets/create', `/tickets/${ticket}`,
   '/account', '/account/security', '/account/credits', '/account/payment-methods', '/account/notifications',
   '/christmas-calendar', '/stats', '/paywarr/whats-new', '/paywarr/help'];
-// Icon buttons in Paymenter's own views, which the designs do not copy.
-const upstream = /wire:click="(\$set\('editLabel'|exitPay)/;
+// An icon button in Paymenter's own views, which the designs do not copy.
+const upstream = /wire:click="exitPay/;
 const widths = [1440, 768, 320];
 
 // Runs in the page: what a visitor could not read, reach or recognise.

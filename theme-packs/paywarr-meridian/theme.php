@@ -1,0 +1,33 @@
+<?php
+
+$theme = require dirname(__DIR__) . '/paywarr/theme.php';
+$theme['name'] = 'Meridian';
+$theme['contract'] = 1;
+$theme['settings'] = array_merge($theme['settings'], require dirname(__DIR__) . '/paywarr/data/design-fields.php');
+// Meridian's own decoration: the eclipse rings, lighting and grain. Motion itself follows the shared motion setting.
+$theme['settings'][] = [
+    'name' => 'meridian_effects', 'label' => 'Light and eclipse effects', 'type' => 'select', 'group' => 'Layout',
+    'options' => ['full' => 'Full: eclipse, lighting and grain', 'calm' => 'Calm: lighting only', 'off' => 'Off: plain surfaces'],
+    'default' => 'full', 'validation' => 'in:full,calm,off', 'description' => 'Decoration only. Every page works the same with it off.',
+];
+
+// Graphite with a champagne accent. A color saved in the admin wins over these;
+// a light background turns the design light.
+$colors = [
+    'night-primary' => 'hsl(40, 62%, 70%)',
+    'night-secondary' => 'hsl(168, 38%, 62%)',
+    'night-tertiary' => 'hsl(220, 14%, 46%)',
+    'night-on-primary' => 'hsl(225, 24%, 8%)',
+    'night-neutral' => 'hsl(222, 14%, 20%)',
+    'night-base' => 'hsl(220, 20%, 94%)',
+    'night-muted' => 'hsl(220, 10%, 66%)',
+    'night-inverted' => 'hsl(225, 22%, 6%)',
+    'night-background' => 'hsl(225, 22%, 6%)',
+    'night-background-secondary' => 'hsl(224, 18%, 9%)',
+];
+foreach ($theme['settings'] as &$field) {
+    $field['default'] = $colors[$field['name']] ?? $field['default'];
+}
+unset($field);
+
+return $theme;

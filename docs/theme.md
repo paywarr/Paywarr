@@ -1,6 +1,6 @@
 # Paywarr Theme and Paywarr Admin Theme
 
-The Docker image includes **Paywarr Theme** and four optional customer designs
+The Docker image includes **Paywarr Theme** and five optional customer designs
 for the shop and client area, plus **Paywarr Admin Theme** for staff. Nothing is
 mounted or installed by hand, and both stay through restarts and image
 updates. `install.sh` installs them too, for an install without Docker.
@@ -19,6 +19,16 @@ the entire storefront and member area.
 | Cinema | `paywarr-cinema` | Wide media shelves, larger artwork and a separate account section |
 | Bento | `paywarr-bento` | Compact summary tiles and a responsive board of member tasks |
 | Modern Commerce | `paywarr-modern-commerce` | Billing and services first, followed by member activity |
+| Meridian | `paywarr-meridian` | A renewal dial and key figures, then member activity, renewals and billing |
+
+Meridian is for any kind of membership or subscription shop: its own texts and
+drawings name no trade (texts from extensions stay theirs). Its signature is a
+ring of light, used only on the dashboard's renewal dial, the front page, the
+closed shop's welcome and the crypto payment's status. **Light and eclipse
+effects** sets how much of it is shown: *Full*, *Calm* (no rings behind pages, no
+grain) or *Off* (plain surfaces). Colors, logo, pictures, layout and the shared
+motion switch work as in the other designs, and a light background color gives a
+light design. Movement stops for visitors who ask their device for less motion.
 
 Each design starts with the site's Paywarr color defaults and uses the same
 native screens for checkout, account access and support. Calendar content and
