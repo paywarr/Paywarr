@@ -628,3 +628,172 @@ body[data-paywarr-theme="paywarr-meridian"] .pw-entry :is(.pw-buy-plans strong, 
 @media (min-width: 64rem) { .mr-side { border-inline-end: 0; } }
 .mr-side .pw-more > summary::before { content: ""; width: 5px; height: 5px; border-radius: 50%; flex: none; background: hsl(var(--color-base) / .18); }
 @media (min-width: 64rem) { .mr-top-tools { padding: 2px 4px; margin-block: 10px; border-radius: 999px; border: 1px solid var(--mr-line); background: hsl(var(--color-base) / .025); } }
+
+/* =====================================================================
+   Act II — "Eclipse". One signature: a ring of champagne light with a slow
+   rim highlight. It is the renewal dial, the access stage, the payment
+   signal and the success flare. Everything else stays quiet around it.
+   ===================================================================== */
+@property --mr-a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+body.wh-v2[data-paywarr-theme="paywarr-meridian"] { --mr-gold-1: color-mix(in oklab, var(--mr-brass) 100%, white 22%); --mr-gold-2: var(--mr-brass); --mr-gold-3: color-mix(in oklab, var(--mr-brass) 70%, black);
+    --mr-lit: linear-gradient(180deg, hsl(var(--color-base) / .045), hsl(var(--color-base) / .012) 40%, transparent);
+    --mr-depth: 0 1px 0 hsl(0 0% 100% / .05) inset, 0 0 0 1px hsl(var(--color-base) / .06), 0 24px 48px -24px hsl(0 0% 0% / .7), 0 60px 120px -60px hsl(var(--color-primary) / .18); }
+
+/* Atmosphere: film grain, a deep vignette and a horizon of light along the top. */
+.mr-ambient::after { content: ""; position: fixed; inset: 0; opacity: .07; mix-blend-mode: overlay; pointer-events: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+.mr-ambient::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(120% 80% at 70% -10%, hsl(var(--color-primary) / .10), transparent 55%), radial-gradient(90% 70% at 50% 120%, hsl(0 0% 0% / .55), transparent 60%); }
+.mr-stage { position: relative; overflow-x: clip; }
+.mr-stage::before { content: ""; position: absolute; inset: 0 0 auto; height: 1px; pointer-events: none;
+    background: linear-gradient(90deg, transparent, hsl(var(--color-primary) / .0) 10%, hsl(var(--color-primary) / .55) 50%, hsl(var(--color-primary) / 0) 90%, transparent); background-size: 200% 100%; }
+
+/* ---------- Dashboard: a stage, not a grid of boxes ---------- */
+.mr-greeting { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; align-items: center; padding-block: clamp(8px, 3vw, 40px) clamp(24px, 4vw, 56px); }
+.wh-v2 .hub-dashboard > .mr-greeting { display: grid; }
+@media (min-width: 60rem) { .mr-greeting { grid-template-columns: minmax(0, 1fr) auto; } }
+.mr-greeting h1 { font-size: clamp(2.9rem, 6.6vw, 6.2rem); line-height: .92; letter-spacing: -.055em; font-weight: 600; margin: 10px 0 22px;
+    background: linear-gradient(180deg, hsl(var(--color-base)) 30%, hsl(var(--color-base) / .55)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mr-greeting h1 span { background: linear-gradient(100deg, var(--mr-gold-1), var(--mr-gold-2) 45%, var(--mr-gold-3)); -webkit-background-clip: text; background-clip: text; }
+.mr-greeting .mr-eyebrow { letter-spacing: .02em; }
+.mr-greeting .mr-status { font-size: 1.02rem; color: hsl(var(--color-base) / .72); max-width: 46ch; }
+
+.mr-eclipse { --s: clamp(220px, 24vw, 320px); position: relative; display: grid; place-items: center; width: var(--s); aspect-ratio: 1; justify-self: center; border-radius: 50%; color: inherit; text-decoration: none; isolation: isolate; }
+.mr-eclipse::before { content: ""; position: absolute; inset: -30%; z-index: -2; border-radius: 50%; background: radial-gradient(circle, hsl(var(--color-primary) / .22), transparent 62%); filter: blur(8px); }
+.mr-eclipse-ring { position: absolute; inset: 0; border-radius: 50%;
+    background: conic-gradient(from -90deg, var(--mr-gold-3), var(--mr-gold-1) calc(var(--p) * 360deg), hsl(var(--color-base) / .07) 0);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2px)); }
+.mr-eclipse-ring::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from var(--mr-a), transparent 0 80%, hsl(var(--color-base) / .9) 88%, transparent 92%); }
+.mr-eclipse-core { position: relative; display: grid; place-items: center; text-align: center; gap: 2px; width: 78%; aspect-ratio: 1; border-radius: 50%;
+    background: radial-gradient(circle at 50% 30%, hsl(var(--color-base) / .06), hsl(var(--color-background) / .9) 70%); box-shadow: 0 0 0 1px hsl(var(--color-base) / .06), inset 0 1px 0 hsl(0 0% 100% / .06), 0 30px 60px -20px hsl(0 0% 0% / .8); align-content: center; }
+.mr-eclipse-core strong { font-size: clamp(3.4rem, 6vw, 5.2rem); font-weight: 500; letter-spacing: -.06em; line-height: 1; font-variant-numeric: tabular-nums; }
+.mr-eclipse-core small { font-size: .78rem; color: var(--mr-muted); max-width: 16ch; }
+.mr-eclipse:hover .mr-eclipse-core { box-shadow: 0 0 0 1px hsl(var(--color-primary) / .35), inset 0 1px 0 hsl(0 0% 100% / .08), 0 30px 60px -20px hsl(var(--color-primary) / .35); }
+.mr-eclipse:focus-visible { outline: 2px solid var(--mr-brass); outline-offset: 8px; }
+
+/* Figures as a ribbon of numbers. */
+.mr-figures { border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; gap: 0 !important;
+    border-block: 1px solid var(--mr-line) !important; }
+.mr-figures > div { position: relative; padding: 26px clamp(16px, 2vw, 28px) !important; border: 0 !important; background: none !important; }
+.mr-figures > div + div::before { content: ""; position: absolute; inset: 22% auto 22% 0; width: 1px; background: linear-gradient(180deg, transparent, var(--mr-line-strong), transparent); }
+.mr-figures dd { font-size: clamp(2rem, 3.4vw, 2.9rem) !important; font-weight: 500 !important; letter-spacing: -.05em; }
+.mr-figures dt, .mr-figures dt a { font-size: .8rem; color: var(--mr-muted); text-decoration: none; }
+
+/* Layered surfaces: lit from above, deep below. */
+.mr-panel, .mr-hook > *:not(:empty), .mr-option, .mr-buy, .mr-sheet { background-color: var(--mr-sheet); background-image: var(--mr-lit); box-shadow: var(--mr-depth); border-color: transparent !important; }
+.mr-dashboard { grid-template-columns: minmax(0, 1fr); gap: clamp(20px, 2.4vw, 32px); }
+@media (min-width: 64rem) { .mr-dashboard { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; } }
+.mr-panel { border-radius: 20px; padding: clamp(20px, 2.4vw, 32px); }
+.mr-panel-head h2 { font-size: 1.35rem; letter-spacing: -.03em; font-weight: 600; }
+.mr-renewal { border-radius: 14px; padding: 18px; margin-inline: -18px; transition: background var(--mr-fast), transform var(--mr-mid) var(--mr-ease); }
+.mr-renewal:hover { background: hsl(var(--color-base) / .035); }
+.mr-renewal-name strong { font-size: 1.12rem; letter-spacing: -.02em; }
+.mr-meter { height: 2px; overflow: visible; background: hsl(var(--color-base) / .08); }
+.mr-meter span { position: relative; }
+.mr-meter span::after { content: ""; position: absolute; inset-inline-end: -3px; top: 50%; width: 7px; height: 7px; translate: 0 -50%; border-radius: 50%; background: var(--mr-gold-1); box-shadow: 0 0 0 3px hsl(var(--color-primary) / .2), 0 0 12px hsl(var(--color-primary) / .8); }
+/* Billing as a ledger on a rail. */
+.mr-timeline { position: relative; padding-inline-start: 22px; }
+.mr-timeline::before { content: ""; position: absolute; inset: 8px auto 8px 4px; width: 1px; background: linear-gradient(180deg, hsl(var(--color-primary) / .6), var(--mr-line) 40%, transparent); }
+
+/* ---------- Plans: monoliths that tilt toward the pointer ---------- */
+.mr-compare { perspective: 1400px; }
+.mr-option { --tx: 0; --ty: 0; border-radius: 22px; transform-style: preserve-3d; transition: transform 500ms var(--mr-ease), box-shadow var(--mr-mid);
+    transform: rotateX(calc(var(--ty) * -7deg)) rotateY(calc(var(--tx) * 9deg)); }
+.mr-option::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity var(--mr-mid);
+    background: linear-gradient(115deg, transparent 30%, hsl(0 0% 100% / .07) calc(45% + var(--tx) * 40%), transparent 60%); }
+.mr-option:hover { transition: transform 120ms linear, box-shadow var(--mr-mid); box-shadow: 0 1px 0 hsl(0 0% 100% / .06) inset, 0 0 0 1px hsl(var(--color-primary) / .25), 0 40px 80px -30px hsl(0 0% 0% / .8), 0 50px 120px -50px hsl(var(--color-primary) / .4); }
+.mr-option:hover::after { opacity: 1; }
+.mr-option.is-popular { box-shadow: var(--mr-depth), 0 0 0 1px transparent; }
+.mr-option.is-popular::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; padding: 1px; pointer-events: none;
+    background: conic-gradient(from var(--mr-a), hsl(var(--color-primary) / .15), var(--mr-gold-1) 12%, hsl(var(--color-primary) / .15) 30%, hsl(var(--color-secondary) / .35) 60%, hsl(var(--color-primary) / .15));
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
+.mr-option :is(h2, h3) { font-size: 1.5rem; letter-spacing: -.035em; }
+
+/* ---------- Access: a cinematic threshold ---------- */
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel { background: transparent; border: 0; box-shadow: none; overflow: visible; padding-inline: clamp(4px, 2vw, 24px); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel::after { display: none; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel::before { width: min(720px, 120vw); inset-inline-start: 50%; top: 50%; translate: -50% -50%;
+    border: 0; box-shadow: none; -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+    background: conic-gradient(from var(--mr-a), hsl(var(--color-base) / .05), var(--mr-gold-1) 10%, hsl(var(--color-base) / .05) 22%, hsl(var(--color-base) / .05) 60%, hsl(var(--color-secondary) / .5) 68%, hsl(var(--color-base) / .05) 78%); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-hero { position: relative; min-height: clamp(24rem, 62vh, 40rem); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-hero::before { content: ""; position: absolute; z-index: -1; inset: 50% auto auto 50%; width: min(560px, 90vw); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
+    width: min(640px, 92vw); background: radial-gradient(circle, hsl(var(--color-background)) 0 54%, hsl(var(--color-primary) / .55) 55.5%, hsl(var(--color-primary) / .14) 60%, transparent 71%); filter: blur(.5px); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry h1 { font-size: clamp(3rem, 7.4vw, 6.4rem); line-height: .9; letter-spacing: -.06em;
+    background: linear-gradient(180deg, hsl(var(--color-base)) 35%, hsl(var(--color-base) / .5)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-actions { padding: 10px; border-radius: 22px; background: hsl(var(--color-background-secondary) / .6); backdrop-filter: blur(18px); box-shadow: var(--mr-depth); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry :is(.pw-entry-primary, .pw-entry-secondary) { justify-content: space-between; padding-inline: 20px; min-height: 58px; border-radius: 14px; font-size: 1.02rem; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry :is(.pw-entry-primary, .pw-entry-secondary)::after { content: ""; width: 18px; height: 18px; flex: none; background: currentColor; transition: translate var(--mr-fast) var(--mr-ease);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry :is(.pw-entry-primary, .pw-entry-secondary):hover::after { translate: 4px 0; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-secondary { border-color: transparent; background: transparent; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-secondary:hover { background: hsl(var(--color-base) / .05); border-color: transparent; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-grid { perspective: 1400px; gap: 18px; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-service { border: 0; border-radius: 22px; background-color: var(--mr-sheet); background-image: var(--mr-lit); box-shadow: var(--mr-depth); transition: transform 500ms var(--mr-ease), box-shadow var(--mr-mid); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-service:hover { transform: translateY(-4px) rotateX(2deg); box-shadow: var(--mr-depth), 0 0 0 1px hsl(var(--color-primary) / .3), 0 50px 100px -50px hsl(var(--color-primary) / .45); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-service h2 { font-size: 1.6rem; letter-spacing: -.04em; }
+
+/* ---------- Payment: the eclipse is the signal ---------- */
+body[data-paywarr-theme="paywarr-meridian"] .pw-crypto__signal { flex-basis: 5.5rem; border: 0; background: radial-gradient(circle at 50% 30%, hsl(var(--color-base) / .07), hsl(var(--color-background)) 70%); box-shadow: inset 0 1px 0 hsl(0 0% 100% / .06), 0 0 40px -6px hsl(var(--color-primary) / .45); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-crypto__signal-ring { inset: -3px; border: 0 !important; animation: none;
+    background: conic-gradient(from var(--mr-a), transparent 0 55%, hsl(var(--color-primary) / .5) 75%, var(--mr-gold-1) 92%, transparent 93%);
+    -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1.5px)); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-crypto-checkout[data-phase="credited"] .pw-crypto__signal { box-shadow: inset 0 1px 0 hsl(0 0% 100% / .08), 0 0 50px -4px hsl(var(--color-success) / .6); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-crypto-checkout[data-phase="credited"] .pw-crypto__signal-ring { background: conic-gradient(hsl(var(--color-success)), hsl(var(--color-success))); }
+/* Confirmations: ten segments, one per block, with light running across. */
+body[data-paywarr-theme="paywarr-meridian"] .pw-crypto__progress-track { position: relative; padding: 0; background: none; overflow: hidden; border-radius: 4px;
+    -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 4px), transparent calc(10% - 4px) 10%); mask: repeating-linear-gradient(90deg, #000 0 calc(10% - 4px), transparent calc(10% - 4px) 10%); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-monero__progress { display: block; width: calc(100% + 4px); height: 10px; border-radius: 0; background: hsl(var(--color-base) / .08); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-monero__progress::-webkit-progress-bar { background: hsl(var(--color-base) / .08); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-monero__progress::-webkit-progress-value { border-radius: 0; background: linear-gradient(90deg, var(--mr-gold-3), var(--mr-gold-1)); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-monero__progress::-moz-progress-bar { border-radius: 0; background: linear-gradient(90deg, var(--mr-gold-3), var(--mr-gold-1)); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-crypto-checkout[data-phase="credited"] .pw-monero__progress::-webkit-progress-value { background: hsl(var(--color-success)); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-crypto__progress-track::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, transparent, hsl(0 0% 100% / .5), transparent); width: 20%; translate: -100% 0; opacity: 0; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-crypto__confirmation-main .pw-monero__timer { font-size: clamp(1.8rem, 3vw, 2.6rem); letter-spacing: -.04em; font-weight: 500; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-crypto__confirmation { border: 0; border-radius: 18px; background-color: hsl(var(--color-background) / .55); background-image: var(--mr-lit); box-shadow: 0 0 0 1px hsl(var(--color-base) / .06); }
+/* Success: the eclipse flares once, then rests. */
+body[data-paywarr-theme="paywarr-meridian"] .pw-monero__success { position: relative; isolation: isolate; overflow: hidden; padding-block: clamp(40px, 6vw, 72px); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-monero__success::before, body[data-paywarr-theme="paywarr-meridian"] .pw-monero__success::after { content: ""; position: absolute; z-index: -1; inset: 50% auto auto 50%; width: 240px; aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
+    box-shadow: 0 0 0 1px hsl(var(--color-success) / .45), 0 0 60px hsl(var(--color-success) / .25), inset 0 0 60px hsl(var(--color-success) / .12); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-monero__success::after { width: 380px; box-shadow: 0 0 0 1px hsl(var(--color-primary) / .25); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-monero__success h2 { font-size: clamp(2rem, 4vw, 3.2rem); letter-spacing: -.05em; font-weight: 600; }
+
+/* ---------- Motion (all optional, all off under reduced motion) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+    .ag-motion .mr-eclipse-ring::after, .ag-motion .mr-option.is-popular::before { animation: mr-orbit 9s linear infinite; }
+    .ag-motion .mr-eclipse-ring { animation: mr-dial 1600ms var(--mr-ease) both; }
+    .ag-motion .mr-stage::before { animation: mr-horizon 14s ease-in-out infinite; }
+    .ag-motion .mr-greeting h1 { animation: mr-title 1100ms var(--mr-ease) both; }
+    body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel::before { animation: mr-orbit 22s linear infinite; }
+    body[data-paywarr-theme="paywarr-meridian"] .pw-entry h1 { animation: mr-title 1300ms var(--mr-ease) both; }
+    body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-actions { animation: mr-lift 900ms 250ms var(--mr-ease) both; }
+    body[data-paywarr-theme="paywarr-meridian"] .pw-crypto-checkout:not([data-phase="credited"]):not([data-phase="expired"]) .pw-crypto__signal-ring { animation: mr-orbit 2.6s linear infinite; }
+    body[data-paywarr-theme="paywarr-meridian"] .pw-crypto-checkout[data-phase="confirming"] .pw-crypto__progress-track::after { animation: mr-sweep 2.4s var(--mr-ease) infinite; }
+    body[data-paywarr-theme="paywarr-meridian"] .pw-crypto-checkout[data-phase="credited"] .pw-monero__success::before { animation: mr-flare 1800ms var(--mr-ease) both; }
+    body[data-paywarr-theme="paywarr-meridian"] .pw-crypto-checkout[data-phase="credited"] .pw-monero__success::after { animation: mr-flare 2200ms 150ms var(--mr-ease) both; }
+    body[data-paywarr-theme="paywarr-meridian"] .pw-crypto-checkout[data-phase="credited"] .pw-monero__success > * { animation: mr-lift 900ms 500ms var(--mr-ease) both; }
+    body[data-paywarr-theme="paywarr-meridian"] .pw-crypto-checkout[data-phase="credited"] .pw-crypto__signal { animation: mr-pop 900ms var(--mr-ease) both; }
+}
+@keyframes mr-orbit { to { --mr-a: 360deg; } }
+@keyframes mr-dial { from { -webkit-mask-size: 0 0; opacity: 0; scale: .92; } to { opacity: 1; scale: 1; } }
+@keyframes mr-horizon { 0%, 100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+@keyframes mr-title { from { opacity: 0; translate: 0 .25em; filter: blur(10px); letter-spacing: -.02em; } }
+@keyframes mr-lift { from { opacity: 0; translate: 0 16px; } }
+@keyframes mr-sweep { 0% { translate: -100% 0; opacity: 0; } 20% { opacity: 1; } 100% { translate: 500% 0; opacity: 0; } }
+@keyframes mr-flare { 0% { scale: .2; opacity: 0; } 35% { opacity: 1; } 100% { scale: 1; opacity: 1; } }
+@keyframes mr-pop { 0% { scale: .6; } 60% { scale: 1.08; } 100% { scale: 1; } }
+/* Buy access: each plan is its own monolith, side by side. */
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-service { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); padding: clamp(16px, 2vw, 24px); background: transparent; background-image: none; box-shadow: none; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-service:hover { transform: none; box-shadow: none; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-service > .pw-buy-title { grid-column: 1 / -1; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-service > form { position: relative; display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 26px; border: 0; border-radius: 22px;
+    background-color: var(--mr-sheet); background-image: var(--mr-lit); box-shadow: var(--mr-depth); transition: transform 500ms var(--mr-ease), box-shadow var(--mr-mid); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-service > form:hover { transform: translateY(-6px); box-shadow: var(--mr-depth), 0 0 0 1px hsl(var(--color-primary) / .35), 0 50px 100px -50px hsl(var(--color-primary) / .5); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-service > form > strong { font-size: 1.7rem; font-weight: 600; letter-spacing: -.04em; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-service > form > button { margin-top: auto; }
+/* Home: the hero gets the same eclipse behind the plan ticket. */
+.mr-hero h1 { font-size: clamp(3rem, 6.4vw, 6rem); line-height: .94; letter-spacing: -.055em;
+    background: linear-gradient(180deg, hsl(var(--color-base)) 40%, hsl(var(--color-base) / .5)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mr-instrument { isolation: isolate; }
+.mr-instrument::after { content: ""; position: absolute; z-index: -1; inset: 50% auto auto 50%; width: min(620px, 110%); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle, transparent 0 54%, hsl(var(--color-primary) / .5) 55.3%, hsl(var(--color-primary) / .12) 60%, transparent 70%); }
+@media (prefers-reduced-motion: no-preference) { .ag-motion .mr-hero h1 { animation: mr-title 1300ms var(--mr-ease) both; } }

@@ -8,6 +8,7 @@ return [
     'nothing_due' => 'Nothing due',
     'next_renewal' => 'Next renewal',
     'no_renewal' => 'No renewals',
+    'days' => 'day|days',
     'in_days' => '{0} today|{1} tomorrow|[2,*] in :count days',
     'renewals' => 'Renewals',
     'billing' => 'Billing',

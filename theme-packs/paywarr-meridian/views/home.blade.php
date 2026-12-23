@@ -28,7 +28,7 @@
             </div>
             <p class="mr-assure"><x-ri-shield-check-line class="size-4" aria-hidden="true" />{{ __($o . 'secure') }}</p>
         </div>
-        <div class="mr-instrument mr-rise" style="--i: 2" x-data x-on:pointermove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px')">
+        <div class="mr-instrument mr-rise" style="--i: 2" x-data x-on:pointermove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px'); $el.style.setProperty('--tx', (($event.clientX - r.left) / r.width - .5).toFixed(3)); $el.style.setProperty('--ty', (($event.clientY - r.top) / r.height - .5).toFixed(3))" x-on:pointerleave="$el.style.setProperty('--tx', 0); $el.style.setProperty('--ty', 0)">
             <svg class="mr-meridian" viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="190" /><circle cx="200" cy="200" r="140" /><path d="M200 10v380M10 200h380" /><path class="mr-meridian-arc" d="M40 280A170 170 0 0 1 360 120" /></svg>
             @if($feature)
             @php($rest = $all->reject(fn ($p) => $p['id'] === $feature['id'])->take(3))
@@ -66,7 +66,7 @@
             @endif
             <div class="mr-compare">
                 @foreach($shelf['products'] as $product)
-                <article class="mr-option mr-rise {{ $product['popular'] ? 'is-popular' : '' }}" style="--i: {{ $loop->index + 1 }}" data-pw-product x-data x-on:pointermove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px')">
+                <article class="mr-option mr-rise {{ $product['popular'] ? 'is-popular' : '' }}" style="--i: {{ $loop->index + 1 }}" data-pw-product x-data x-on:pointermove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px'); $el.style.setProperty('--tx', (($event.clientX - r.left) / r.width - .5).toFixed(3)); $el.style.setProperty('--ty', (($event.clientY - r.top) / r.height - .5).toFixed(3))" x-on:pointerleave="$el.style.setProperty('--tx', 0); $el.style.setProperty('--ty', 0)">
                     <header>
                         <h4><a href="{{ $product['url'] }}" wire:navigate>{{ $product['name'] }}</a></h4>
                         @if($product['popular'])<span class="mr-tag">{{ __($h . 'popular') }}</span>@endif

@@ -21,7 +21,7 @@
     <div class="mr-compare">
         @foreach($products as $item)
         @php($product = $card($item, $category))
-        <article class="mr-option mr-rise {{ $product['popular'] ? 'is-popular' : '' }}" style="--i: {{ $loop->index + 1 }}" x-data x-on:pointermove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px')">
+        <article class="mr-option mr-rise {{ $product['popular'] ? 'is-popular' : '' }}" style="--i: {{ $loop->index + 1 }}" x-data x-on:pointermove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px'); $el.style.setProperty('--tx', (($event.clientX - r.left) / r.width - .5).toFixed(3)); $el.style.setProperty('--ty', (($event.clientY - r.top) / r.height - .5).toFixed(3))" x-on:pointerleave="$el.style.setProperty('--tx', 0); $el.style.setProperty('--ty', 0)">
             @if($product['image'])<img class="{{ theme('small_images', false) ? 'is-small' : '' }}" src="{{ $product['image'] }}" alt="" loading="lazy">@endif
             <header>
                 <h2><a href="{{ $product['url'] }}" wire:navigate>{{ $product['name'] }}</a></h2>
