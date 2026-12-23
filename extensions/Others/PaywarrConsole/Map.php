@@ -30,7 +30,7 @@ final class Map
             'Records' => [self::R . 'UserResource' => ['All accounts', 'users staff credits impersonate'], self::R . 'CustomPropertyResource' => ['Customer fields', 'custom properties']],
         ]],
         'catalog' => ['Catalog', 'ri-stack-line', [
-            '' => [self::R . 'ProductResource' => ['Products', 'plans pricing'], self::N . 'NewProduct' => ['New product', 'create add product'], self::R . 'CategoryResource' => ['Categories', 'groups'],
+            '' => [self::R . 'ProductResource' => ['Products', 'plans pricing'], self::R . 'CategoryResource' => ['Categories', 'groups'],
                 self::R . 'ConfigOptionResource' => ['Options', 'config options extras']],
             'Delivery' => [self::R . 'ServerResource' => ['Service servers', 'media jellyfin plex emby silo panel'], self::W . 'Libraries' => ['Libraries', 'products'], self::W . 'Capacity' => ['Capacity', 'seats limits']],
             'Offers' => [self::R . 'CouponResource' => ['Coupons', 'discount'], self::W . 'Codes' => ['Discount codes', 'coupon gift'], self::W . 'Campaigns' => ['Campaigns', 'promotion'], self::W . 'Referrals' => ['Referrals', 'invite a friend']],
@@ -79,6 +79,7 @@ final class Map
         self::C . 'Extension' => 'Not in the console: Paymenter\'s marketplace. The classic admin still has it',
         self::W . 'Overview' => 'The navigation itself',
         self::N . 'Customer' => 'Customers',
+        self::N . 'Compose' => 'Opens from each list and record',
         'App\\Admin\\Clusters\\Extensions' => 'Groups pages only',
         'App\\Admin\\Clusters\\InvoiceCluster' => 'Groups pages only',
         'App\\Admin\\Clusters\\Services' => 'Groups pages only',
@@ -130,7 +131,12 @@ final class Map
     /** The goal and page open now: [goal id, place] or [null, null]. */
     public static function current(): array
     {
-        $route = (string) \Filament\Support\original_request()->route()?->getName();
+        $request = \Filament\Support\original_request();
+        $route = (string) $request->route()?->getName();
+        // Creating and editing belong to the list they come from.
+        if (($thing = $request->route('thing')) && is_string($thing) && isset(Guide::THINGS[$thing])) {
+            $route = Guide::THINGS[$thing][0]::getResource()::getRouteBaseName(Filament::getPanel('admin')) . '.';
+        }
         $best = [null, null];
         $length = 0;
         foreach (self::goals() as $id => $goal) {
@@ -146,6 +152,21 @@ final class Map
         return $best;
     }
 
+    /** What this person may make, for the New menu. @return list<array{label: string, icon: string, url: string}> */
+    public static function creatable(): array
+    {
+        $makes = [];
+        foreach (['users', 'products', 'services', 'invoices', 'coupons', 'tickets', 'orders', 'categories', 'servers', 'gateways'] as $thing) {
+            [$page, , $label, $steps] = Guide::THINGS[$thing];
+            $resource = $page::getResource();
+            if ($resource::canAccess() && $resource::canCreate()) {
+                $makes[] = ['label' => __($label), 'icon' => $steps[array_key_first($steps)][0], 'url' => $resource::getUrl('create')];
+            }
+        }
+
+        return $makes;
+    }
+
     private static function place(string $class, ?string $name, string $words): ?array
     {
         if (!class_exists($class)) {
@@ -159,7 +180,7 @@ final class Map
             $badge = $class::getNavigationBadge();
             $icon = $class::getNavigationIcon();
 
-            return ['label' => $name !== null ? __($name) : (string) $class::getNavigationLabel(), 'url' => $class::getUrl(), 'words' => $words . ' ' . $class::getNavigationLabel(),
+            return ['label' => __($name ?? (string) $class::getNavigationLabel()), 'url' => $class::getUrl(), 'words' => $words . ' ' . $class::getNavigationLabel(),
                 'icon' => is_string($icon) ? $icon : 'ri-file-list-line', 'badge' => $badge !== null && $badge !== '' && $badge !== '0' ? $badge : null,
                 'tone' => is_string($color = $class::getNavigationBadgeColor()) ? $color : 'gray',
                 'route' => $resource ? $class::getRouteBaseName(Filament::getPanel('admin')) : $class::getRouteName(Filament::getPanel('admin'))];

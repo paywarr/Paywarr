@@ -4,6 +4,7 @@ namespace Paymenter\Extensions\Others\PaywarrConsole;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Extension;
+use App\Models\User;
 use Filament\Events\ServingFilament;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\View;
@@ -26,11 +27,12 @@ class PaywarrConsole extends Extension
     public function getConfig($values = [])
     {
         return [
-            ['name' => 'look', 'label' => 'Look', 'type' => 'select', 'options' => Shell::LOOKS, 'default' => 'nocturne', 'required' => true],
             ['name' => 'accent', 'label' => 'Accent color', 'type' => 'color', 'default' => '', 'required' => false,
                 'description' => 'Empty = the look\'s own.'],
             ['name' => 'density', 'label' => 'Density', 'type' => 'select', 'options' => ['comfortable' => 'Comfortable', 'compact' => 'Compact'], 'default' => 'comfortable', 'required' => true,
                 'description' => 'The start for everyone; each person can change it in the console.'],
+            ['name' => 'board', 'label' => 'First dashboard', 'type' => 'select', 'options' => array_combine(array_keys(Board::STARTS), array_keys(Board::STARTS)), 'default' => 'Overview', 'required' => true,
+                'description' => 'What people see until they choose or make their own.'],
             ['name' => 'first', 'label' => 'Staff start in', 'type' => 'select', 'options' => ['console' => 'The console', 'classic' => 'The classic admin'], 'default' => 'console', 'required' => true,
                 'description' => 'Each person can switch at any time.'],
         ];
@@ -39,11 +41,14 @@ class PaywarrConsole extends Extension
     public function boot()
     {
         View::addNamespace('paywarr-console', __DIR__ . '/resources/views');
-        // Only the outer layout is replaced; it hands over to Filament's own file for the classic admin.
-        View::prependNamespace('filament-panels', __DIR__ . '/resources/filament');
         app()->instance('paywarr.console', Shell::on(...));
+        User::deleted(fn (User $user) => Prefs::forget($user->id));
         Event::listen(ServingFilament::class, fn () => StartInConsole::serving());
-        Livewire::component('paywarr-console-composer', namespace\Livewire\Composer::class);
+        foreach (Guide::THINGS as $thing => [$create, $edit]) {
+            foreach (array_filter([$create, $edit]) as $page) {
+                Livewire::component('paywarr-console-' . str(class_basename($page))->kebab(), __NAMESPACE__ . '\\Guided\\' . class_basename($page));
+            }
+        }
         Livewire::component('paywarr-console-palette', namespace\Livewire\Palette::class);
     }
 }

@@ -5,6 +5,8 @@ namespace Paymenter\Extensions\Others\PaywarrConsole\Livewire;
 use Filament\Facades\Filament;
 use Livewire\Attributes\Renderless;
 use Livewire\Component;
+use InvalidArgumentException;
+use Paymenter\Extensions\Others\PaywarrConsole\Prefs;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Customer;
 
 /** The command palette. Pages are searched in the browser; records through Filament's own global search, with its access rules. */
@@ -34,6 +36,20 @@ class Palette extends Component
     private static function address(string $url): string
     {
         return preg_match('#/users(?:/(\d+)|\?(?:.*&)?tableActionRecord=(\d+))#', $url, $m) && Customer::canAccess() ? Customer::getUrl(['person' => ($m[1] ?? '') !== '' ? $m[1] : $m[2]]) : $url;
+    }
+
+    /** One appearance choice or the shortcuts, kept on the account. @return array{ok: bool, text: string} */
+    #[Renderless]
+    public function prefer(string $key, mixed $value): array
+    {
+        abort_unless(in_array($key, ['theme', 'density', 'effects', 'accent', 'language', 'stars'], true), 422);
+        try {
+            Prefs::put($key, $value);
+
+            return ['ok' => true, 'text' => ''];
+        } catch (InvalidArgumentException $e) {
+            return ['ok' => false, 'text' => $e->getMessage()];
+        }
     }
 
     public function render()

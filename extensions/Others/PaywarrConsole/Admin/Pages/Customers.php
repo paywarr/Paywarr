@@ -7,6 +7,7 @@ use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\User;
 use Filament\Pages\Page;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Attributes\Url;
 use Livewire\WithPagination;
 use Paymenter\Extensions\Others\PaywarrConsole\Figures;
@@ -54,17 +55,22 @@ class Customers extends Page
         $this->open = $this->open === $id ? null : $id;
     }
 
+    private static function everyone()
+    {
+        return UserResource::getEloquentQuery()->reorder();
+    }
+
     private function query(string $segment)
     {
         $late = fn ($q) => $q->where('status', Invoice::STATUS_PENDING)->where('due_at', '<', now());
 
         return match ($segment) {
-            'active' => User::whereHas('services', fn ($q) => $q->where('status', Service::STATUS_ACTIVE)),
-            'late' => User::whereHas('invoices', $late),
-            'suspended' => User::whereHas('services', fn ($q) => $q->where('status', Service::STATUS_SUSPENDED)),
-            'none' => User::whereDoesntHave('services')->whereNull('role_id'),
-            'new' => User::where('created_at', '>=', now()->startOfMonth()),
-            default => User::query(),
+            'active' => self::everyone()->whereHas('services', fn ($q) => $q->where('status', Service::STATUS_ACTIVE)),
+            'late' => self::everyone()->whereHas('invoices', $late),
+            'suspended' => self::everyone()->whereHas('services', fn ($q) => $q->where('status', Service::STATUS_SUSPENDED)),
+            'none' => self::everyone()->whereDoesntHave('services')->whereNull('role_id'),
+            'new' => self::everyone()->where('created_at', '>=', now()->startOfMonth()),
+            default => self::everyone(),
         };
     }
 
@@ -79,12 +85,9 @@ class Customers extends Page
                 }
             })
             ->with(['services' => fn ($q) => $q->where('status', Service::STATUS_ACTIVE)->with(['plan', 'product'])])
-            ->latest('id')->paginate(20);
-        $counts = [];
-        foreach (array_keys(self::SEGMENTS) as $segment) {
-            $counts[$segment] = $this->query($segment)->count();
-        }
-        $person = $this->open ? User::find($this->open) : null;
+            ->latest('id')->simplePaginate(20);
+        $counts = Cache::remember('paywarr-console:' . auth()->id() . ':segments', 30, fn () => array_map(fn (string $segment) => $this->query($segment)->count(), array_combine($keys = array_keys(self::SEGMENTS), $keys)));
+        $person = $this->open ? self::everyone()->find($this->open) : null;
 
         return ['people' => $people, 'counts' => $counts, 'mayServices' => \App\Admin\Resources\ServiceResource::canViewAny(),
             'pane' => $person ? Person::of(Person::counted(User::whereKey($person->id))->first()) : null];

@@ -70,7 +70,7 @@ final class Person
         }
         foreach ([[InvoiceResource::class, __('New invoice'), 'ri-bill-line'], [ServiceResource::class, __('New subscription'), 'ri-add-line'], [TicketResource::class, __('Write a ticket'), 'ri-chat-new-line']] as [$resource, $label, $icon]) {
             if ($resource::canCreate()) {
-                $data['links'][] = [$label, $icon, $resource::getUrl('create')];
+                $data['links'][] = [$label, $icon, $resource::getUrl('create', ['user_id' => $user->id])];
             }
         }
 

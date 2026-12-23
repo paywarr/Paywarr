@@ -2,18 +2,31 @@
 
 namespace Paymenter\Extensions\Others\PaywarrConsole;
 
+use App\Admin\Resources\InvoiceResource;
+use App\Admin\Resources\InvoiceTransactions\InvoiceTransactionResource;
+use App\Admin\Resources\ServiceResource;
 use App\Classes\Price;
+use App\Enums\AdjustmentNoteStatus;
 use App\Enums\InvoiceTransactionStatus;
 use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\InvoiceTransaction;
 use App\Models\Service;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
-/** Read-only sums for the console. Amounts are kept per currency and never added across them. */
+/**
+ * Read-only sums for the console, worked out by the database. Amounts are kept per currency and never added
+ * across them, and each sum starts from its resource's own query, so what limits a list limits its sum.
+ */
 final class Figures
 {
+    /** Seconds a sum over the whole shop is kept, per person. */
+    private const KEEP = 30;
 
     public static function currency(): string
     {
@@ -41,68 +54,133 @@ final class Figures
     /** Money received per day, refunds taken off, as Paymenter's own revenue chart counts it. @return array<string, array<string, float>> currency => day => sum */
     public static function received(CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $days = [];
-        InvoiceTransaction::query()->join('invoices', 'invoices.id', '=', 'invoice_transactions.invoice_id')
-            ->where('invoice_transactions.status', InvoiceTransactionStatus::Succeeded)->where('is_credit_transaction', false)
-            ->whereBetween('invoice_transactions.created_at', [$from, $to])
-            ->selectRaw('date(invoice_transactions.created_at) as day, invoices.currency_code as code, sum(amount - refunded_amount) as total')
-            ->groupBy('day', 'code')->toBase()->get()
-            ->each(function ($row) use (&$days) { $days[$row->code][(string) $row->day] = (float) $row->total; });
+        return self::kept('received:' . $from->toDateString() . ':' . $to->toDateString(), function () use ($from, $to) {
+            $days = [];
+            self::payments($from)->where('invoice_transactions.created_at', '<=', $to)
+                ->selectRaw('date(invoice_transactions.created_at) as day, invoices.currency_code as code, sum(' . self::net() . ') as total')
+                ->groupBy('day', 'code')->toBase()->get()
+                ->each(function ($row) use (&$days) { $days[$row->code][(string) $row->day] = (float) $row->total; });
 
-        return $days;
+            return $days;
+        });
     }
 
     /** What active recurring subscriptions renew for, by day. Expected, not promised. @return array<string, array<string, float>> */
     public static function renewals(CarbonImmutable $from, CarbonImmutable $to): array
     {
-        $days = [];
-        Service::query()->where('status', Service::STATUS_ACTIVE)->whereBetween('expires_at', [$from, $to])
-            ->whereHas('plan', fn ($plan) => $plan->where('type', 'recurring'))->whereDoesntHave('cancellation')
-            ->toBase()->get(['price', 'quantity', 'currency_code', 'expires_at'])
-            ->each(function ($service) use (&$days) {
-                $day = substr((string) $service->expires_at, 0, 10);
-                $days[$service->currency_code][$day] = ($days[$service->currency_code][$day] ?? 0) + $service->price * max(1, (int) $service->quantity);
-            });
+        return self::kept('renewals:' . $from->toDateString() . ':' . $to->toDateString(), function () use ($from, $to) {
+            $days = [];
+            self::recurring()->whereBetween('services.expires_at', [$from, $to])->whereDoesntHave('cancellation')
+                ->selectRaw('date(services.expires_at) as day, services.currency_code as code, sum(services.price * services.quantity) as total')->groupBy('day', 'code')->toBase()->get()
+                ->each(function ($row) use (&$days) { $days[$row->code][(string) $row->day] = (float) $row->total; });
 
-        return $days;
+            return $days;
+        });
     }
 
-    /** Active recurring subscriptions as an amount per month. @param Collection<int, Service>|null $services */
+    /** Active recurring subscriptions as an amount per month; of the whole shop, or of these. @param Collection<int, Service>|null $services */
     public static function monthly(?Collection $services = null): array
     {
+        $rows = $services === null
+            ? self::kept('monthly', fn () => self::recurring()->selectRaw('services.currency_code as code, plans.billing_unit as unit, plans.billing_period as period, sum(services.price * services.quantity) as total')
+                ->groupBy('services.currency_code', 'plans.billing_unit', 'plans.billing_period')->toBase()->get()->map(fn ($row) => (array) $row)->all())
+            : $services->filter(fn ($service) => $service->status === Service::STATUS_ACTIVE && $service->plan?->type === 'recurring')
+                ->map(fn ($service) => ['code' => $service->currency_code, 'unit' => $service->plan->billing_unit, 'period' => $service->plan->billing_period, 'total' => $service->price * $service->quantity])->all();
         $sums = [];
-        $services ??= Service::where('status', Service::STATUS_ACTIVE)->with('plan')->get();
-        foreach ($services as $service) {
-            $plan = $service->plan;
-            if ($service->status !== Service::STATUS_ACTIVE || !$plan || $plan->type !== 'recurring') {
-                continue;
-            }
-            $months = max(1, (int) $plan->billing_period) * ['day' => 12 / 365, 'week' => 12 * 7 / 365, 'month' => 1, 'year' => 12][$plan->billing_unit ?: 'month'];
-            $sums[$service->currency_code] = ($sums[$service->currency_code] ?? 0) + $service->price * max(1, (int) $service->quantity) / $months;
+        foreach ($rows as $row) {
+            $sums[$row['code']] = ($sums[$row['code']] ?? 0) + self::perMonth((float) $row['total'], $row['unit'], $row['period']);
         }
 
         return $sums;
     }
 
-    /** Unpaid invoices by how late they are. @return array{total: array, buckets: array<string, array{count: int, sums: array}>} */
+    public static function perMonth(float $amount, ?string $unit, mixed $period): float
+    {
+        return $amount / (max(1, (int) $period) * (['day' => 12 / 365, 'week' => 12 * 7 / 365, 'month' => 1, 'year' => 12][$unit ?: 'month'] ?? 1));
+    }
+
+    /** Products by what they bring in a month, in the shop's own currency. @return list<array{name: string, people: int, total: float}> */
+    public static function sellers(): array
+    {
+        return self::kept('sellers', function () {
+            $products = [];
+            foreach (self::recurring()->join('products', 'products.id', '=', 'services.product_id')->where('services.currency_code', self::currency())
+                ->selectRaw('products.id as id, products.name as name, plans.billing_unit as unit, plans.billing_period as period, count(*) as people, sum(services.price * services.quantity) as total')
+                ->groupBy('products.id', 'products.name', 'plans.billing_unit', 'plans.billing_period')->toBase()->get() as $row) {
+                $products[$row->id] ??= ['name' => (string) $row->name, 'people' => 0, 'total' => 0.0];
+                $products[$row->id]['people'] += (int) $row->people;
+                $products[$row->id]['total'] += self::perMonth((float) $row->total, $row->unit, $row->period);
+            }
+            usort($products, fn ($a, $b) => $b['total'] <=> $a['total']);
+
+            return array_slice($products, 0, 6);
+        });
+    }
+
+    /** Payment methods by what came in, in the shop's own currency. @return list<array{name: ?string, payments: int, total: float}> */
+    public static function methods(CarbonImmutable $from): array
+    {
+        return self::kept('methods:' . $from->toDateString(), fn () => self::payments($from)->leftJoin('extensions', 'extensions.id', '=', 'invoice_transactions.gateway_id')
+            ->where('invoices.currency_code', self::currency())->selectRaw('extensions.name as name, count(*) as payments, sum(' . self::net() . ') as total')
+            ->groupBy('extensions.name')->orderByDesc('total')->limit(6)->toBase()->get()->map(fn ($row) => ['name' => $row->name, 'payments' => (int) $row->payments, 'total' => (float) $row->total])->all());
+    }
+
+    /** Unpaid invoices by how late they are; the same amounts as Invoice::remaining. @return array{total: array, buckets: array<string, array{count: int, sums: array}>} */
     public static function outstanding(): array
     {
-        $buckets = array_fill_keys(['Not due', '1–7 days late', '8–30 days late', 'Over 30 days late'], ['count' => 0, 'sums' => []]);
-        $total = [];
-        foreach (Invoice::where('status', Invoice::STATUS_PENDING)->with(['items', 'transactions', 'currency', 'snapshot'])->lazy(200) as $invoice) {
-            $late = $invoice->due_at ? (int) floor($invoice->due_at->diffInDays(now(), false)) : 0;
-            $bucket = match (true) { $late < 1 => 'Not due', $late <= 7 => '1–7 days late', $late <= 30 => '8–30 days late', default => 'Over 30 days late' };
-            $code = $invoice->currency_code;
-            $buckets[$bucket]['count']++;
-            $buckets[$bucket]['sums'][$code] = ($buckets[$bucket]['sums'][$code] ?? 0) + (float) $invoice->remaining;
-            $total[$code] = ($total[$code] ?? 0) + (float) $invoice->remaining;
-        }
+        return self::kept('outstanding', function () {
+            $buckets = array_fill_keys(['Not due', '1–7 days late', '8–30 days late', 'Over 30 days late'], ['count' => 0, 'sums' => []]);
+            $total = [];
+            // In cents, rounded line by line as the model does.
+            $items = DB::table('invoice_items')->selectRaw('coalesce(sum(round(price * 100) * quantity), 0)')->whereColumn('invoice_id', 'invoices.id');
+            $notes = class_exists(AdjustmentNoteStatus::class)
+                ? DB::table('adjustment_notes')->selectRaw('coalesce(round(sum(amount) * 100), 0)')->whereColumn('invoice_id', 'invoices.id')->where('status', AdjustmentNoteStatus::Active->value)
+                : DB::query()->selectRaw('0');
+            $paid = DB::table('invoice_transactions')->selectRaw('coalesce(sum(round(invoice_transactions.amount * 100) - ' . (self::refunds() ? 'round(invoice_transactions.refunded_amount * 100)' : '0') . '), 0)')->whereColumn('invoice_id', 'invoices.id')->where('status', InvoiceTransactionStatus::Succeeded->value);
+            [$now, $week, $month] = [now(), now()->subDays(8), now()->subDays(31)];
+            $rows = InvoiceResource::getEloquentQuery()->reorder()->where('invoices.status', Invoice::STATUS_PENDING)->select('invoices.currency_code as code')
+                ->selectRaw('case when invoices.due_at is null or invoices.due_at > ? then 0 when invoices.due_at > ? then 1 when invoices.due_at > ? then 2 else 3 end as late', [$now->copy()->subDay(), $week, $month])
+                ->selectSub($items, 'items')->selectSub($notes, 'notes')->selectSub($paid, 'paid');
+            foreach (DB::query()->fromSub($rows, 'open')->selectRaw('code, late, count(*) as invoices, sum(items + notes - paid) as cents')->groupBy('code', 'late')->get() as $row) {
+                $bucket = array_keys($buckets)[(int) $row->late];
+                $buckets[$bucket]['count'] += (int) $row->invoices;
+                $buckets[$bucket]['sums'][$row->code] = $row->cents / 100;
+                $total[$row->code] = ($total[$row->code] ?? 0) + $row->cents / 100;
+            }
 
-        return ['total' => $total, 'buckets' => $buckets];
+            return ['total' => $total, 'buckets' => $buckets];
+        });
     }
 
     public static function sum(array $byCurrency): array
     {
         return array_map(fn (array $days) => array_sum($days), $byCurrency);
+    }
+
+    /** Paymenter 1.5.9 has no refunds or adjustment notes; 1.6 has both. */
+    private static function refunds(): bool
+    {
+        return method_exists(InvoiceTransaction::class, 'refundableAmount');
+    }
+
+    private static function net(): string
+    {
+        return 'invoice_transactions.amount' . (self::refunds() ? ' - invoice_transactions.refunded_amount' : '');
+    }
+
+    private static function payments(CarbonImmutable $from)
+    {
+        return InvoiceTransactionResource::getEloquentQuery()->reorder()->join('invoices', 'invoices.id', '=', 'invoice_transactions.invoice_id')
+            ->where('invoice_transactions.status', InvoiceTransactionStatus::Succeeded)->where('invoice_transactions.is_credit_transaction', false)->where('invoice_transactions.created_at', '>=', $from);
+    }
+
+    private static function recurring()
+    {
+        return ServiceResource::getEloquentQuery()->reorder()->join('plans', 'plans.id', '=', 'services.plan_id')->where('plans.type', 'recurring')->where('services.status', Service::STATUS_ACTIVE);
+    }
+
+    private static function kept(string $key, Closure $work): mixed
+    {
+        return Cache::remember('paywarr-console:' . Auth::id() . ':' . $key, self::KEEP, $work);
     }
 }

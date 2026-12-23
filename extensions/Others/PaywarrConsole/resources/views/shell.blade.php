@@ -2,13 +2,18 @@
     use Filament\Support\Facades\FilamentView;
     use Filament\View\PanelsRenderHook;
     use Paymenter\Extensions\Others\PaywarrConsole\Map;
+    use Paymenter\Extensions\Others\PaywarrConsole\Prefs;
     use Paymenter\Extensions\Others\PaywarrConsole\Shell;
+    $makes = Map::creatable();
     $livewire ??= null;
     $scopes = $livewire?->getRenderHookScopes();
     $goals = Map::goals();
     [$goalId, $place] = Map::current();
     $goal = $goals[$goalId] ?? null;
     $index = [];
+    foreach ($makes as $make) {
+        $index[] = ['g' => __('New'), 't' => $make['label'], 'w' => mb_strtolower('new create add ' . $make['label']), 'u' => $make['url']];
+    }
     foreach ($goals as $id => $entry) {
         foreach ($entry['sections'] as $section => $places) {
             foreach ($places as $item) {
@@ -21,14 +26,12 @@
 @endphp
 @push('styles')
         <link rel="stylesheet" href="{{ Shell::asset('console.css') }}">
-    <link rel="stylesheet" href="{{ Shell::asset(Shell::look() . '.css') }}">
     <script @if ($nonce = \Illuminate\Support\Facades\Vite::cspNonce()) nonce="{{ $nonce }}" @endif>
-        (() => { try { const t = localStorage.getItem('pwc-theme') || 'system'; localStorage.setItem('filament:theme:mode', t);
-            document.documentElement.dataset.density = localStorage.getItem('pwc-density') || @js(Shell::density()) } catch (e) {} })()
+        (() => { const r = document.documentElement; r.dataset.theme = @js(Prefs::get('theme')); r.dataset.density = @js(Shell::density()); r.dataset.effects = @js(Prefs::get('effects')); try { localStorage.setItem('filament:theme:mode', r.dataset.theme); if ([null, 'null'].includes(localStorage.getItem('collapsedGroups'))) localStorage.setItem('collapsedGroups', '[]') /* set up by Filament's own sidebar otherwise */ } catch (e) {} })()
     </script>
     <script defer data-navigate-track src="{{ Shell::asset('console.js') }}"></script>
 @endpush
-<x-filament-panels::layout.base :livewire="$livewire" class="c-body look-{{ Shell::look() }}">
+<x-filament-panels::layout.base :livewire="$livewire" class="c-body">
     <div class="c-shell {{ $goal && collect($goal['sections'])->flatten(1)->count() > 1 ? 'has-places' : '' }}" data-console @if ($accent) style="--c-accent: {{ $accent }}" @endif>
         <a class="c-skip" href="#fi-main-content">{{ __('filament-panels::layout.skip_to_content.label') }}</a>
 
@@ -72,6 +75,8 @@
                     <button type="button" class="c-star" data-c-star data-title="{{ $place['label'] ?? $title }}" aria-pressed="false" aria-label="{{ __('Keep this page in your shortcuts') }}"><x-filament::icon icon="ri-star-line" /></button>
                 </p>
                 <div class="c-stars" data-c-stars role="group" aria-label="{{ __('Your shortcuts') }}"></div>
+                @if ($makes)<div class="c-me c-new" x-data="{ open: false }" x-on:keydown.escape="open = false" x-on:click.outside="open = false"><button type="button" class="c-button is-main" x-on:click="open = ! open" x-bind:aria-expanded="open"><x-filament::icon icon="ri-add-line" /><span>{{ __('New') }}</span></button>
+                    <div class="c-pop" x-show="open" x-cloak x-transition.opacity.duration.120ms>@foreach ($makes as $make)<a href="{{ $make['url'] }}" wire:navigate><x-filament::icon :icon="$make['icon']" />{{ $make['label'] }}</a>@endforeach</div></div>@endif
                 <button type="button" class="c-find" data-c-palette><x-filament::icon icon="ri-search-line" /><span>{{ __('Search or jump to') }}</span><kbd>⌘K</kbd></button>
                 {{ FilamentView::renderHook(PanelsRenderHook::USER_MENU_BEFORE) }}
                 <div class="c-me" x-data="{ open: false }" x-on:keydown.escape="open = false" x-on:click.outside="open = false">
@@ -80,6 +85,9 @@
                         <p><strong>{{ auth()->user()->name }}</strong><small>{{ auth()->user()->email }}</small></p>
                         <div role="group" aria-label="{{ __('Appearance') }}" class="c-seg">@foreach (['light' => __('Light'), 'dark' => __('Dark'), 'system' => __('Auto')] as $mode => $label)<button type="button" data-c-theme="{{ $mode }}">{{ $label }}</button>@endforeach</div>
                         <div role="group" aria-label="{{ __('Density') }}" class="c-seg">@foreach (['comfortable' => __('Roomy'), 'compact' => __('Compact')] as $mode => $label)<button type="button" data-c-density="{{ $mode }}">{{ $label }}</button>@endforeach</div>
+                        <div role="group" aria-label="{{ __('Effects') }}" class="c-seg">@foreach (['full' => __('Light and motion'), 'calm' => __('Calm')] as $mode => $label)<button type="button" data-c-effects="{{ $mode }}">{{ $label }}</button>@endforeach</div>
+                        <div role="group" aria-label="{{ __('Language') }}" class="c-seg">@foreach (\Paymenter\Extensions\Others\PaywarrConsole\Words::LANGUAGES as $code => $label)<button type="button" lang="{{ $code }}" data-c-language="{{ $code }}" aria-pressed="{{ app()->getLocale() === $code ? 'true' : 'false' }}">{{ $label }}</button>@endforeach</div>
+                        <label class="c-tint"><span>{{ __('Accent color') }}</span><input type="color" data-c-accent value="{{ preg_match('/^#[0-9a-f]{6}$/i', (string) $accent) ? $accent : '#b9501f' }}"><button type="button" data-c-accent-clear>{{ __('Standard') }}</button></label>
                         <a href="{{ url('/') }}"><x-filament::icon icon="ri-store-2-line" />{{ __('Open the shop') }}</a>
                         <a href="?shell=classic"><x-filament::icon icon="ri-arrow-go-back-line" />{{ __('Classic admin') }}</a>
                         <form method="post" action="{{ filament()->getLogoutUrl() ?? url('/admin/logout') }}">@csrf<button type="submit"><x-filament::icon icon="ri-logout-box-r-line" />{{ __('Sign out') }}</button></form>
@@ -108,6 +116,7 @@
             <header><strong>{{ __('All pages') }}</strong><button type="button" data-c-close aria-label="{{ __('Close') }}"><x-filament::icon icon="ri-close-line" /></button></header>
             <div>@foreach ($goals as $entry)<section><h2><x-filament::icon :icon="$entry['icon']" />{{ $entry['label'] }}</h2><ul>@foreach (collect($entry['sections'])->flatten(1) as $item)<li><a href="{{ $item['url'] }}" wire:navigate>{{ $item['label'] }}@if ($item['badge'])<b data-tone="{{ $item['tone'] }}">{{ $item['badge'] }}</b>@endif</a></li>@endforeach</ul></section>@endforeach</div>
         </dialog>
+        <script type="application/json" data-c-prefs>{!! json_encode(['stars' => Prefs::get('stars')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
         <script type="application/json" data-c-index>{!! json_encode($index, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
         @livewire('paywarr-console-palette')
         {{ FilamentView::renderHook(PanelsRenderHook::LAYOUT_END, scopes: $scopes) }}

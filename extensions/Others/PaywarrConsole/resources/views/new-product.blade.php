@@ -1,1 +1,0 @@
-<div class="c-page"><header class="c-head"><div><h1>{{ __('New product') }}</h1><p>{{ __('Five short steps. The card shows what customers will see.') }}</p></div></header>@livewire('paywarr-console-composer')</div>

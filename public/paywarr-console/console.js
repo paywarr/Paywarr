@@ -3,25 +3,25 @@
     if (window.paywarrConsole) return;
     window.paywarrConsole = true;
     const $ = (q, el = document) => el.querySelector(q);
-    const store = { get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } }, set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* private window */ } } };
     const el = (tag, text, more = {}) => Object.assign(document.createElement(tag), text === null ? {} : { textContent: text }, more);
     const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     // Only this shop's own pages.
     const here = (url) => { try { return new URL(url, location.href).origin === location.origin } catch { return false } };
     const go = (url) => { if (here(url)) window.Livewire?.navigate ? window.Livewire.navigate(url) : location.assign(url) };
 
-    /* Appearance */
-    const theme = () => localStorage.getItem('pwc-theme') || 'system';
+    /* Preferences live on the account; the page shows them at once and the answer comes later. */
+    const root = document.documentElement;
+    const keep = (key, value) => { const box = $('.c-palette')?.closest('[wire\\:id]'); return box ? window.Livewire.find(box.getAttribute('wire:id')).$call('prefer', key, value) : Promise.resolve() };
     const paint = () => {
-        const dark = theme() === 'dark' || (theme() === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.classList.toggle('dark', dark);
-        document.querySelectorAll('[data-c-theme]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.cTheme === theme()));
-        document.querySelectorAll('[data-c-density]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.cDensity === (document.documentElement.dataset.density || 'comfortable')));
+        const theme = root.dataset.theme || 'system';
+        root.classList.toggle('dark', theme === 'dark' || (theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches));
+        for (const [name, now] of [['theme', theme], ['density', root.dataset.density], ['effects', root.dataset.effects]]) document.querySelectorAll(`[data-c-${name}]`).forEach((b) => b.setAttribute('aria-pressed', b.getAttribute(`data-c-${name}`) === now));
     };
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
 
     /* Shortcuts */
-    const stars = () => store.get('pwc-stars', []).filter((s) => s && here(s.u));
+    let kept = null;
+    const stars = () => { try { kept ??= JSON.parse($('[data-c-prefs]').textContent).stars } catch { kept = [] } return kept.filter((s) => here(s.u)) };
     const drawStars = () => {
         const box = $('[data-c-stars]'), star = $('[data-c-star]');
         if (!box) return;
@@ -82,26 +82,32 @@
         setTimeout(() => { hits[0].classList.add('is-found'); hits[0].scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, 60);
     };
 
-    /* Today: which parts to show, kept in this browser. */
-    const arrange = () => {
-        const box = $('[data-c-arrange]');
-        if (!box) return;
-        const hidden = store.get('pwc-hidden', []);
-        document.querySelectorAll('[data-c-block]').forEach((b) => { b.hidden = hidden.includes(b.dataset.cBlock) });
-        if (box.querySelector('label')) return;
-        document.querySelectorAll('[data-c-block]').forEach((b) => {
-            const id = b.dataset.cBlock, label = el('label', null), check = el('input', null, { type: 'checkbox', checked: !hidden.includes(id) });
-            check.addEventListener('change', () => { store.set('pwc-hidden', check.checked ? store.get('pwc-hidden', []).filter((h) => h !== id) : [...store.get('pwc-hidden', []), id]); arrange() });
-            label.append(check, box.dataset[id] || id); box.append(label);
-        });
-    };
+    /* Dashboard Studio: dragging. The buttons beside each part do the same from the keyboard. */
+    let held = null;
+    document.addEventListener('dragstart', (e) => { held = e.target.closest?.('[data-c-grip]')?.closest('[data-part]'); if (held) { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', held.dataset.part); held.classList.add('is-held') } });
+    document.addEventListener('dragover', (e) => {
+        const over = held && e.target.closest?.('[data-c-sort] > [data-part]');
+        if (!held || !e.target.closest?.('[data-c-sort]')) return;
+        e.preventDefault();
+        if (!over || over === held) return;
+        const box = over.getBoundingClientRect(), after = box.width > box.height * 3 ? e.clientY > box.top + box.height / 2 : e.clientX > box.left + box.width / 2;
+        over[after ? 'after' : 'before'](held);
+    });
+    document.addEventListener('dragend', () => {
+        if (!held) return;
+        const box = held.closest('[data-c-sort]'); held.classList.remove('is-held'); held = null;
+        if (box) window.Livewire.find(box.closest('[wire\\:id]').getAttribute('wire:id')).$call('order', [...box.children].map((p) => p.dataset.part).filter(Boolean));
+    });
 
     document.addEventListener('click', (e) => {
-        const t = e.target.closest('[data-c-theme],[data-c-density],[data-c-star],[data-c-palette],[data-c-sheet],[data-c-close],dialog.c-palette,dialog.c-sheet a,.c-palette-list a');
+        const t = e.target.closest('[data-c-theme],[data-c-density],[data-c-effects],[data-c-accent-clear],[data-c-language],[data-c-star],[data-c-palette],[data-c-sheet],[data-c-close],dialog.c-palette,dialog.c-sheet a,.c-palette-list a');
         if (!t) return;
-        if (t.dataset.cTheme) { localStorage.setItem('pwc-theme', t.dataset.cTheme); localStorage.setItem('filament:theme:mode', t.dataset.cTheme); paint() }
-        else if (t.dataset.cDensity) { document.documentElement.dataset.density = t.dataset.cDensity; localStorage.setItem('pwc-density', t.dataset.cDensity); paint() }
-        else if ('cStar' in t.dataset) { const u = location.pathname, now = stars(); store.set('pwc-stars', now.some((s) => s.u === u) ? now.filter((s) => s.u !== u) : [...now, { u, t: t.dataset.title }].slice(-12)); drawStars() }
+        if (t.dataset.cTheme) { root.dataset.theme = t.dataset.cTheme; try { localStorage.setItem('filament:theme:mode', t.dataset.cTheme) } catch { /* private window */ } paint(); keep('theme', t.dataset.cTheme) }
+        else if (t.dataset.cDensity) { root.dataset.density = t.dataset.cDensity; paint(); keep('density', t.dataset.cDensity) }
+        else if (t.dataset.cEffects) { root.dataset.effects = t.dataset.cEffects; paint(); keep('effects', t.dataset.cEffects) }
+        else if (t.dataset.cLanguage) keep('language', t.dataset.cLanguage).then(() => location.reload());
+        else if ('cAccentClear' in t.dataset) keep('accent', null).then(() => location.reload())
+        else if ('cStar' in t.dataset) { const u = location.pathname, now = stars(); kept = now.some((s) => s.u === u) ? now.filter((s) => s.u !== u) : [...now, { u, t: t.dataset.title }].slice(-12); drawStars(); keep('stars', kept) }
         else if ('cPalette' in t.dataset) palette();
         else if ('cSheet' in t.dataset) $('[data-c-sheet-dialog]').showModal();
         else if ('cClose' in t.dataset) t.closest('dialog').close();
@@ -116,9 +122,9 @@
         else if (e.key === 'Enter') { e.preventDefault(); list().querySelectorAll('a')[pick]?.click() }
     }, true);
     document.addEventListener('input', (e) => { if (e.target.matches('.c-palette-field input')) search(); if (e.target.matches('[data-c-setting]')) { clearTimeout(timer); timer = setTimeout(() => setting(e.target), 160) } });
-    const start = () => { paint(); drawStars(); arrange(); const d = localStorage.getItem('pwc-density'); if (d) document.documentElement.dataset.density = d };
+    document.addEventListener('change', (e) => { if (e.target.matches('[data-c-accent]')) { $('.c-shell').style.setProperty('--c-accent', e.target.value); keep('accent', e.target.value) } });
+    const start = () => { kept = null; paint(); drawStars() };
     document.addEventListener('livewire:navigated', start);
-    document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(arrange)));
     start();
 })();
 /* Charts: the day under the pointer. The figures themselves are also in the text around the chart. */

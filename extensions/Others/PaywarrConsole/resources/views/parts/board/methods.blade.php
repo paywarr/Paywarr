@@ -1,0 +1,2 @@
+@php use Paymenter\Extensions\Others\PaywarrConsole\Figures; @endphp
+<div class="c-panel"><h2>{{ __('How people paid') }}</h2><p class="c-note">{{ __('90 days, :code', ['code' => Figures::currency()]) }}</p><ul class="c-methods">@forelse ($methods as $row)<li style="--w: {{ round(max(0, $row['total']) / max(0.01, $methods[0]['total']), 3) }}"><span>{{ $row['name'] ?? __('By hand') }}</span><b>{{ Figures::money($row['total']) }}</b><i></i></li>@empty<li class="c-empty"><p>{{ __('No payments in this period.') }}</p></li>@endforelse</ul></div>

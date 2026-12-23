@@ -5,9 +5,7 @@ namespace Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages;
 use App\Admin\Resources\GatewayResource;
 use App\Admin\Resources\InvoiceResource;
 use App\Admin\Resources\InvoiceTransactions\InvoiceTransactionResource;
-use App\Enums\InvoiceTransactionStatus;
 use App\Models\Invoice;
-use App\Models\InvoiceTransaction;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -50,7 +48,7 @@ class Money extends Page implements HasTable
     public function table(Table $table): Table
     {
         return InvoiceResource::table($table->query(function () {
-            $query = Invoice::query();
+            $query = InvoiceResource::getEloquentQuery();
             if ($range = self::LATE[$this->bucket] ?? null) {
                 $query->where('status', Invoice::STATUS_PENDING)
                     ->when($range[0] !== null, fn ($q) => $q->where('due_at', '<=', now()->subDays($range[0])), fn ($q) => $q->where(fn ($q) => $q->whereNull('due_at')->orWhere('due_at', '>', now()->subDay())))
@@ -69,9 +67,7 @@ class Money extends Page implements HasTable
             $data['month'] = Figures::sum(Figures::received($now->startOfMonth(), $now));
             $data['last'] = Figures::sum(Figures::received($now->subMonthNoOverflow()->startOfMonth(), $now->subMonthNoOverflow()->endOfMonth()));
             $data['monthly'] = Figures::monthly();
-            $data['methods'] = InvoiceTransaction::query()->join('invoices', 'invoices.id', '=', 'invoice_transactions.invoice_id')->leftJoin('extensions', 'extensions.id', '=', 'invoice_transactions.gateway_id')
-                ->where('invoice_transactions.status', InvoiceTransactionStatus::Succeeded)->where('is_credit_transaction', false)->where('invoice_transactions.created_at', '>=', $now->subDays(90))
-                ->where('invoices.currency_code', Figures::currency())->selectRaw('extensions.name as name, count(*) as payments, sum(amount - refunded_amount) as total')->groupBy('extensions.name')->orderByDesc('total')->limit(6)->toBase()->get();
+            $data['methods'] = Figures::methods($now->subDays(90));
         }
         $data['mayMethods'] = GatewayResource::canViewAny();
 

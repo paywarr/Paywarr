@@ -2,11 +2,21 @@
 
 declare(strict_types=1);
 
+use Paymenter\Extensions\Others\PaywarrConsole\Board;
+use Paymenter\Extensions\Others\PaywarrConsole\Directory;
+use Paymenter\Extensions\Others\PaywarrConsole\Guide;
 use Paymenter\Extensions\Others\PaywarrConsole\Map;
 use Paymenter\Extensions\Others\PaywarrConsole\Shell;
+use Paymenter\Extensions\Others\PaywarrConsole\Words;
 
-require_once dirname(__DIR__, 2) . '/extensions/Others/PaywarrConsole/Map.php';
-require_once dirname(__DIR__, 2) . '/extensions/Others/PaywarrConsole/Shell.php';
+foreach (['Map', 'Shell', 'Guide', 'Board', 'Directory', 'Words'] as $class) {
+    require_once dirname(__DIR__, 2) . "/extensions/Others/PaywarrConsole/$class.php";
+}
+
+function consoleDir(): string
+{
+    return dirname(__DIR__, 2) . '/extensions/Others/PaywarrConsole/';
+}
 
 test('admin console: every admin page has one place, or a stated reason', function () {
     $root = dirname(__DIR__, 2) . '/extensions/';
@@ -41,17 +51,95 @@ test('admin console: every admin page has one place, or a stated reason', functi
 });
 
 test('admin console: access stays with the pages, and nothing is folded', function () {
-    $dir = dirname(__DIR__, 2) . '/extensions/Others/PaywarrConsole/';
-    foreach (glob($dir . 'Admin/Pages/*.php') as $file) {
+    foreach (glob(consoleDir() . 'Admin/Pages/*.php') as $file) {
         $code = (string) file_get_contents($file);
         ok(str_contains($code, 'function canAccess(): bool') || str_contains($code, 'extends Settings'), basename($file) . ' says who may open it');
     }
-    $directory = (string) file_get_contents($dir . 'Directory.php');
-    ok(substr_count($directory, 'abort_unless(') === 3, 'testing and switching an integration ask for permission each time');
-    foreach ([...glob($dir . 'resources/views/*.blade.php'), ...glob($dir . 'resources/views/parts/*.blade.php')] as $view) {
+    ok(substr_count((string) file_get_contents(consoleDir() . 'Directory.php'), 'abort_unless(') === 3, 'testing and switching an integration ask for permission each time');
+    foreach (consoleViews() as $view) {
         ok(!str_contains((string) file_get_contents($view), '<details'), basename($view) . ' shows everything open');
     }
+    foreach (Guide::THINGS as $thing => [$create, $edit, , $steps]) {
+        foreach (array_filter([$create, $edit]) as $page) {
+            $name = substr((string) strrchr($page, '\\'), 1);
+            $code = (string) @file_get_contents(consoleDir() . "Guided/$name.php");
+            ok(str_contains($code, "use $page as Page;") && str_contains($code, 'extends Page'), "$thing: $name is still Paymenter's page");
+        }
+        $fields = array_merge(...array_column(array_values($steps), 3));
+        same(count($fields), count(array_unique($fields)), "$thing: each field is asked for once");
+    }
+    ok(!preg_match('/function (create|save|handleRecord\w+|mutateFormData\w+|authorizeAccess)\(/', (string) file_get_contents(consoleDir() . 'Guided/Guided.php')), 'the flow never saves or authorizes by itself');
     $css = (string) file_get_contents(dirname(__DIR__, 2) . '/public/paywarr-console/console.css');
     $still = preg_replace('/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]|\{[^{}]*\})*\}/', '', $css);
     ok(!preg_match('/(?<![\w-])animation\s*+:\s*+(?!none)/', (string) $still), 'nothing moves for people who asked for less motion');
+});
+
+test('admin console: a dashboard can only name parts, in sizes that fit', function () {
+    same([['w' => 'money', 's' => 12], ['w' => 'queue', 's' => 4]], Board::items([['w' => 'money', 's' => 99], ['w' => 'queue', 's' => 1], ['w' => 'money', 's' => 6], ['w' => 'App\\Evil', 's' => 6], 'x', ['s' => 3]]), 'unknown, doubled and broken parts are left out');
+    same([], Board::items('text'), 'not a list');
+    same([['w' => 'widget:0123456789', 's' => 5]], Board::items([['w' => 'widget:0123456789', 's' => 5]]), 'a module\'s widget is kept by its number');
+    foreach (Board::STARTS as $name => $parts) {
+        foreach ($parts as [$part, $size]) {
+            ok(isset(Board::PARTS[$part]) && $size >= Board::PARTS[$part][3] && $size <= 12, "$name: $part fits");
+            ok(is_file(consoleDir() . "resources/views/parts/board/$part.blade.php"), "$part has a view");
+        }
+    }
+    same('My board', Board::name("  My <b>board</b> \n"), 'a name is plain text');
+    foreach (['', str_repeat('a', 41), null] as $bad) {
+        $refused = false;
+        try {
+            Board::name($bad);
+        } catch (InvalidArgumentException) {
+            $refused = true;
+        }
+        ok($refused, 'a name of ' . strlen((string) $bad) . ' characters is refused');
+    }
+    foreach (['#a1b2c3' => true, 'hsl(20 50% 50%)' => true, 'red;}body{display:none' => false, 'url(x)' => false] as $color => $safe) {
+        same($safe, Shell::color($color) !== null, "color $color");
+    }
+});
+
+/** @return list<string> */
+function consoleViews(): array
+{
+    $views = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(consoleDir() . 'resources', FilesystemIterator::SKIP_DOTS)) as $file) {
+        $views[] = $file->getPathname();
+    }
+
+    return $views;
+}
+
+test('admin console: every text is in Danish too', function () {
+    $texts = [];
+    $files = [...consoleViews(), ...glob(consoleDir() . '*.php'), ...glob(consoleDir() . '*/*.php'), ...glob(consoleDir() . 'Admin/Pages/*.php')];
+    foreach (array_unique($files) as $file) {
+        preg_match_all("/(?:__|trans_choice)\\(\\(?(?:string\\) )?'((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($file), $found);
+        array_push($texts, ...array_map('stripslashes', $found[1]));
+    }
+    // The tables whose words are translated where they are shown.
+    foreach (Map::GOALS as [$label, , $sections]) {
+        array_push($texts, $label, ...array_filter(array_keys($sections)), ...array_filter(array_merge(...array_map(fn ($pages) => array_column($pages, 0), array_values($sections)))));
+    }
+    foreach (Guide::THINGS as [, , $heading, $steps]) {
+        array_push($texts, $heading, ...array_keys($steps), ...array_column($steps, 1));
+    }
+    array_push($texts, ...array_column(Board::PARTS, 0), ...array_column(Board::PARTS, 1), ...array_keys(Board::STARTS), ...array_values(Directory::GROUPS));
+    $about = (new ReflectionClass(Directory::class));
+    array_push($texts, ...array_column($about->getConstant('KNOWN'), 2), ...array_column($about->getConstant('CONNECTIONS'), 1));
+    preg_match_all("/'[a-z]+' => '([^']+)'/", (string) preg_replace('/^.*const SEGMENTS = \[|\];.*$/s', '', (string) file_get_contents(consoleDir() . 'Admin/Pages/Customers.php')), $found);
+    array_push($texts, ...$found[1]);
+    foreach (array_keys(Words::LANGUAGES) as $language) {
+        if ($language === 'en') {
+            continue;
+        }
+        $lines = json_decode((string) file_get_contents(consoleDir() . "lang/$language.json"), true, 8, JSON_THROW_ON_ERROR);
+        $missing = array_values(array_filter(array_unique($texts), fn ($text) => !isset($lines[$text]) && !str_contains($text, '::') && preg_match('/[a-z]{2}/', $text) && !in_array($text, ['Paymenter'], true)));
+        same([], $missing, "$language has every text");
+        foreach ($lines as $from => $to) {
+            preg_match_all('/:[a-z]+/', $from, $a);
+            preg_match_all('/:[a-z]+/', $to, $b);
+            same([], array_diff(array_unique($b[0]), $a[0]), "\"$from\" fills in the same things");
+        }
+    }
 });

@@ -2,21 +2,23 @@
 
 namespace Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages;
 
-use App\Admin\Resources\InvoiceTransactions\InvoiceTransactionResource;
-use App\Admin\Resources\ServiceResource;
-use App\Admin\Resources\InvoiceResource;
-use App\Models\Audit;
-use App\Models\Service;
 use Carbon\CarbonImmutable;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Paymenter\Extensions\Others\PaywarrConsole\Figures;
+use InvalidArgumentException;
+use Livewire\Attributes\Renderless;
+use Livewire\Attributes\Url;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
+use Livewire\WithFileUploads;
+use Paymenter\Extensions\Others\PaywarrConsole\Board;
 use Paymenter\Extensions\Others\PaywarrConsole\InConsole;
-use Paymenter\Extensions\Others\PaywarrConsole\Queue;
+use Paymenter\Extensions\Others\PaywarrConsole\Prefs;
+use Throwable;
 
-/** The day: what waits, what came in and what is on its way. */
+/** The dashboard, and Dashboard Studio on top of it. Changes are the person's own and saved as they are made. */
 class Today extends Page
 {
-    use InConsole;
+    use InConsole, WithFileUploads;
 
     protected static ?string $slug = 'today';
 
@@ -26,7 +28,13 @@ class Today extends Page
 
     protected string $view = 'paywarr-console::today';
 
+    #[Url(except: 30)]
     public int $days = 30;
+
+    public bool $editing = false;
+
+    /** @var TemporaryUploadedFile|null */
+    public $file = null;
 
     public static function canAccess(): bool
     {
@@ -38,74 +46,170 @@ class Today extends Page
         $this->days = in_array($days, [14, 30, 90], true) ? $days : 30;
     }
 
+    public function edit(bool $on = true): void
+    {
+        $this->editing = $on;
+    }
+
+    public function choose(string $name): void
+    {
+        if (isset(Prefs::get('boards')[$name]) || isset(Board::STARTS[$name])) {
+            Prefs::put('board', $name);
+        }
+    }
+
+    public function add(string $part): void
+    {
+        $parts = Board::parts();
+        if (isset($parts[$part])) {
+            $this->change(fn (array $items) => [...$items, ['w' => $part, 's' => $parts[$part]['size']]]);
+        }
+    }
+
+    public function remove(string $part): void
+    {
+        $this->change(fn (array $items) => array_filter($items, fn ($item) => $item['w'] !== $part));
+    }
+
+    public function size(string $part, int $columns): void
+    {
+        $this->change(fn (array $items) => array_map(fn ($item) => $item['w'] === $part ? ['s' => $item['s'] + max(-1, min(1, $columns))] + $item : $item, $items));
+    }
+
+    public function move(string $part, int $steps): void
+    {
+        $this->change(function (array $items) use ($part, $steps) {
+            $from = array_search($part, array_column($items, 'w'), true);
+            if ($from !== false) {
+                array_splice($items, max(0, min(count($items) - 1, $from + $steps)), 0, array_splice($items, $from, 1));
+            }
+
+            return $items;
+        });
+    }
+
+    /** The order after dragging. @param list<string> $order */
+    public function order(array $order): void
+    {
+        $order = array_flip(array_filter($order, 'is_string'));
+        $this->change(function (array $items) use ($order) {
+            usort($items, fn ($a, $b) => ($order[$a['w']] ?? 99) <=> ($order[$b['w']] ?? 99));
+
+            return $items;
+        });
+    }
+
+    public function copy(string $name): void
+    {
+        $this->attempt(function () use ($name) {
+            $name = Board::name($name);
+            abort_if(isset(Prefs::get('boards')[$name]), 422, __('You already have a dashboard with that name.'));
+            Prefs::put('boards', Prefs::get('boards') + [$name => Board::current()[1]]);
+            Prefs::put('board', $name);
+        });
+    }
+
+    public function rename(string $name): void
+    {
+        $this->attempt(function () use ($name) {
+            [$old, $items, $own] = Board::current();
+            $name = Board::name($name);
+            if (!$own || $name === $old) {
+                return;
+            }
+            $boards = Prefs::get('boards');
+            abort_if(isset($boards[$name]), 422, __('You already have a dashboard with that name.'));
+            unset($boards[$old]);
+            Prefs::put('boards', $boards + [$name => $items]);
+            Prefs::put('board', $name);
+        });
+    }
+
+    public function drop(): void
+    {
+        [$name, , $own] = Board::current();
+        if ($own) {
+            $boards = Prefs::get('boards');
+            unset($boards[$name]);
+            Prefs::put('boards', $boards);
+            Prefs::put('board', null);
+        }
+    }
+
+    #[Renderless]
+    public function export()
+    {
+        [$name, $items] = Board::current();
+        $json = json_encode(['paywarr-dashboard' => 1, 'name' => $name, 'items' => $items], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
+
+        return response()->streamDownload(fn () => print $json, 'dashboard-' . (str($name)->slug() ?: 'paywarr') . '.json', ['Content-Type' => 'application/json']);
+    }
+
+    /** A file someone exported. It can only name parts; it holds no data and runs nothing. */
+    public function updatedFile(): void
+    {
+        $this->attempt(function () {
+            abort_unless($this->file instanceof TemporaryUploadedFile && $this->file->getSize() <= 20000, 422, __('That is not a dashboard file.'));
+            $data = json_decode((string) $this->file->get(), true, 8);
+            $items = is_array($data) && ($data['paywarr-dashboard'] ?? null) === 1 ? Board::items($data['items'] ?? null) : [];
+            abort_if($items === [], 422, __('That is not a dashboard file.'));
+            $name = $first = Board::name($data['name'] ?? __('Imported'));
+            for ($i = 2; isset(Prefs::get('boards')[$name]) || isset(Board::STARTS[$name]); $i++) {
+                $name = mb_substr($first, 0, 36) . " $i";
+            }
+            Prefs::put('boards', Prefs::get('boards') + [$name => $items]);
+            Prefs::put('board', $name);
+            Notification::make()->success()->title(__('Dashboard added: :name', ['name' => $name]))->send();
+        });
+        $this->file?->delete();
+        $this->file = null;
+    }
+
+    /** Changing one of the shared dashboards first makes it the person's own copy. */
+    private function change(callable $how): void
+    {
+        $this->attempt(function () use ($how) {
+            [$name, $items] = Board::current();
+            Prefs::put('boards', [$name => Board::items(array_values($how($items)))] + Prefs::get('boards'));
+            Prefs::put('board', $name);
+        });
+    }
+
+    private function attempt(callable $do): void
+    {
+        try {
+            $do();
+        } catch (InvalidArgumentException|\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
+            if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpExceptionInterface && $e->getStatusCode() !== 422) {
+                throw $e;
+            }
+            Notification::make()->danger()->title(__($e->getMessage()))->send();
+        }
+    }
+
     protected function getViewData(): array
     {
-        $now = CarbonImmutable::now();
-        // As the pages these sums come from.
-        $money = InvoiceTransactionResource::canViewAny();
-        $services = ServiceResource::canViewAny();
-        $data = ['queue' => Queue::items(), 'money' => $money, 'services' => $services, 'hello' => match (true) {
-            $now->hour < 5 => __('Still up'), $now->hour < 12 => __('Good morning'), $now->hour < 18 => __('Good afternoon'), default => __('Good evening') }];
-        if ($money) {
-            $received = Figures::received($now->subDays($this->days - 1)->startOfDay(), $now);
-            $before = Figures::sum($earlier = Figures::received($now->subDays(2 * $this->days - 1)->startOfDay(), $now->subDays($this->days)->endOfDay()));
-            $ahead = $services ? Figures::renewals($now, $now->addDays((int) ceil($this->days / 2))->endOfDay()) : [];
-            $code = Figures::currency();
-            $sum = array_sum($received[$code] ?? []);
-            $data += ['received' => Figures::sum($received), 'change' => ($before[$code] ?? 0) > 0 ? ($sum - $before[$code]) / $before[$code] : null,
-                'expected' => Figures::sum($ahead), 'line' => self::line($received[$code] ?? [], $ahead[$code] ?? [], $earlier[$code] ?? [], $now, $this->days)];
-        }
-        if ($services) {
-            $data += ['monthly' => Figures::monthly(), 'active' => Service::where('status', Service::STATUS_ACTIVE)->count(),
-                'joined' => Service::where('status', Service::STATUS_ACTIVE)->where('created_at', '>=', $now->subDays($this->days))->count(),
-                'coming' => self::coming($now)];
-        }
-        if (InvoiceResource::canViewAny()) {
-            $data += ['outstanding' => Figures::outstanding()];
-        }
-        $data += ['activity' => \App\Admin\Resources\Audits\AuditResource::canViewAny() ? Audit::with('user')->latest('id')->limit(7)->get() : collect()];
-
-        return $data;
-    }
-
-    /** The next two weeks: who renews each day and for how much. @return list<array{day: CarbonImmutable, names: list<string>, sums: array}> */
-    private static function coming(CarbonImmutable $now): array
-    {
-        $services = Service::where('status', Service::STATUS_ACTIVE)->whereBetween('expires_at', [$now->startOfDay(), $now->addDays(13)->endOfDay()])->with('user:id,first_name,last_name,email')
-            ->orderBy('expires_at')->get(['id', 'user_id', 'price', 'quantity', 'currency_code', 'expires_at'])->groupBy(fn ($service) => $service->expires_at->toDateString());
-        $days = [];
-        for ($i = 0; $i < 14; $i++) {
-            $day = $now->addDays($i);
-            $today = $services[$day->toDateString()] ?? collect();
-            $days[] = ['day' => $day, 'names' => $today->map(fn ($service) => $service->user?->name ?? '?')->all(),
-                'sums' => $today->groupBy('currency_code')->map(fn ($same) => $same->sum(fn ($service) => $service->price * max(1, (int) $service->quantity)))->all()];
+        $hour = CarbonImmutable::now()->hour;
+        [$name, $items, $own] = Board::current();
+        $parts = Board::parts();
+        $widgets = Board::widgets();
+        $shown = [];
+        foreach ($items as $item) {
+            if (!isset($parts[$item['w']])) {
+                continue; // Not this person's to see, or its module is off. It comes back by itself.
+            }
+            $part = $item + $parts[$item['w']] + ['class' => $widgets[$item['w']] ?? null, 'data' => [], 'failed' => false];
+            try {
+                $part['data'] = $part['class'] ? [] : Board::data($item['w'], $this->days);
+            } catch (Throwable $e) {
+                report($e);
+                $part['failed'] = true; // One broken part never takes the page down.
+            }
+            $shown[] = $part;
         }
 
-        return $days;
-    }
-
-    /** Received and expected money on one axis with today between them. @return array{bars: list<array>, top: float} */
-    private static function line(array $received, array $ahead, array $earlier, CarbonImmutable $now, int $days): array
-    {
-        $bars = [];
-        for ($i = $days - 1; $i >= 0; $i--) {
-            $day = $now->subDays($i);
-            $bars[] = ['day' => $day, 'sum' => max(0, $received[$day->toDateString()] ?? 0), 'kind' => $i === 0 ? 'today' : 'past'];
-        }
-        for ($i = 1; $i <= (int) ceil($days / 2); $i++) {
-            $day = $now->addDays($i);
-            $bars[] = ['day' => $day, 'sum' => $ahead[$day->toDateString()] ?? 0, 'kind' => 'ahead'];
-        }
-
-        // The same as running totals, with the period before beside it.
-        $run = 0;
-        $before = 0;
-        foreach ($bars as $i => &$bar) {
-            $bar['run'] = $run += $bar['sum'];
-            $bar['before'] = $i < $days ? $before += max(0, $earlier[$bar['day']->subDays($days)->toDateString()] ?? 0) : null;
-        }
-        unset($bar);
-
-        return ['bars' => $bars, 'top' => max(1, ...array_column($bars, 'sum')), 'peak' => max(1, $run, $before), 'now' => $days - 1];
+        return ['hello' => match (true) { $hour < 5 => __('Still up'), $hour < 12 => __('Good morning'), $hour < 18 => __('Good afternoon'), default => __('Good evening') },
+            'board' => $name, 'own' => $own, 'shown' => $shown, 'boards' => array_values(array_unique([...array_keys(Prefs::get('boards')), ...array_keys(Board::STARTS)])), 'ownBoards' => array_keys(Prefs::get('boards')),
+            'free' => array_diff_key($parts, array_flip(array_column($items, 'w')))];
     }
 }

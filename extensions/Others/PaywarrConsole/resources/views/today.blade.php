@@ -1,35 +1,48 @@
-@php use Paymenter\Extensions\Others\PaywarrConsole\{Figures, Shell}; $look = Shell::look(); @endphp
-<div class="c-page c-today">
+<div class="c-page c-today {{ $editing ? 'is-editing' : '' }}">
     {{-- What a new shop still has to do; the same as on the classic dashboard. --}}
     @if (class_exists(\Paymenter\Extensions\Servers\Paywarr\Admin\DashboardSetup::class))<div class="c-setup-next">{!! \Paymenter\Extensions\Servers\Paywarr\Admin\DashboardSetup::render() !!}</div>@endif
-    <header class="c-hello"><h1>{{ $hello }}, {{ auth()->user()->first_name }}</h1><p>{{ now()->translatedFormat('l j F') }}</p></header>
-    <div class="c-board">
-        @if ($money)
-            <section class="c-hero" wire:key="hero-{{ $days }}" aria-label="{{ __('Money in and on its way') }}">
-                <div class="c-hero-sum"><h2>{{ trans_choice('Received in :count days', $days) }}</h2>
-                    <p class="c-huge">{{ implode(' + ', Figures::lines($received)) }}</p>
-                    @if ($change !== null)<p class="c-delta" data-tone="{{ $change >= 0 ? 'good' : 'bad' }}"><x-filament::icon :icon="$change >= 0 ? 'ri-arrow-right-up-line' : 'ri-arrow-right-down-line'" />{{ __(':percent% against the :days days before', ['percent' => ($change >= 0 ? '+' : '−') . round(abs($change) * 100), 'days' => $days]) }}</p>@endif</div>
-                <div class="c-seg" role="group" aria-label="{{ __('Period') }}">@foreach ([14, 30, 90] as $span)<button type="button" wire:click="span({{ $span }})" aria-pressed="{{ $days === $span ? 'true' : 'false' }}">{{ trans_choice(':count days', $span) }}</button>@endforeach</div>
-                <div class="c-hero-chart" role="img" aria-label="{{ __(':in received, :out expected', ['in' => implode(', ', Figures::lines($received)), 'out' => implode(', ', Figures::lines($expected))]) }}">@include('paywarr-console::parts.chart')</div>
-                <p class="c-key"><span class="is-in">{{ __('Received') }}</span><span class="is-ahead">{{ __('Expected renewals') }}</span>@if ($look === 'nocturne')<span class="is-before">{{ __('The period before') }}</span>@endif</p>
-            </section>
-            <dl class="c-kpis"><div><dt>{{ __('Expected next') }}</dt><dd>{{ implode(' + ', Figures::lines($expected)) }}<small>{{ trans_choice('in :count days', (int) ceil($days / 2)) }}</small></dd></div>
-                @if ($services)<div><dt>{{ __('Each month') }}</dt><dd>{{ implode(' + ', Figures::lines($monthly)) }}<small>{{ trans_choice('{0} no subscriptions|{1} one subscription|[2,*] :count subscriptions', $active) }}</small></dd></div>@endif
-                @isset($outstanding)<div data-tone="{{ array_sum($outstanding['total']) > 0 ? 'warn' : 'calm' }}"><dt>{{ __('Not paid yet') }}</dt><dd>{{ implode(' + ', Figures::lines($outstanding['total'])) }}<small>{{ trans_choice('{0} no invoices|{1} one invoice|[2,*] :count invoices', array_sum(array_column($outstanding['buckets'], 'count'))) }}</small></dd></div>@endisset</dl>
-        @endif
-        <section class="c-tasks" data-c-block="queue">
-            <h2>{{ __('Waits for you') }} <b>{{ count($queue) }}</b></h2>
-            <ol>@forelse ($queue as $item)<li data-tone="{{ $item['tone'] }}" style="--i: {{ $loop->index }}"><x-filament::icon :icon="$item['icon']" /><div><strong>{{ $item['title'] }}</strong><p>{{ $item['text'] }}</p></div><a class="c-button" href="{{ $item['url'] }}" wire:navigate>{{ $item['action'] }}<span class="c-sr"> {{ $item['title'] }}</span></a></li>@empty<li class="c-empty"><x-filament::icon icon="ri-checkbox-circle-line" /><div><strong>{{ __('All clear') }}</strong><p>{{ __('No late payments, open questions or failed jobs.') }}</p></div></li>@endforelse</ol>
+    <header class="c-hello"><h1>{{ $hello }}, {{ auth()->user()->first_name }}</h1><p>{{ now()->translatedFormat(__('l j F')) }}</p>
+        <div class="c-hello-do">
+            <label class="c-pick"><span class="c-sr">{{ __('Dashboard') }}</span><select wire:change="choose($event.target.value)">@foreach ($boards as $name)<option value="{{ $name }}" @selected($name === $board)>{{ in_array($name, $ownBoards, true) ? $name : __($name) }}</option>@endforeach</select></label>
+            <div class="c-seg" role="group" aria-label="{{ __('Period') }}">@foreach ([14, 30, 90] as $span)<button type="button" wire:click="span({{ $span }})" aria-pressed="{{ $days === $span ? 'true' : 'false' }}">{{ trans_choice(':count days', $span) }}</button>@endforeach</div>
+            <button type="button" class="c-button {{ $editing ? 'is-main' : '' }}" wire:click="edit({{ $editing ? 'false' : 'true' }})"><x-filament::icon icon="{{ $editing ? 'ri-check-line' : 'ri-layout-masonry-line' }}" />{{ $editing ? __('Done') : __('Arrange') }}</button>
+        </div></header>
+    @if ($editing)
+        <section class="c-studio" aria-label="{{ __('Dashboard Studio') }}">
+            <div class="c-studio-board" x-data="{ name: @js($own ? $board : '') }" wire:key="studio-{{ $board }}">
+                <h2>{{ __('Dashboard Studio') }}</h2>
+                <p>{{ $own ? __('Yours alone. Every change is saved at once.') : __('A shared start. Your first change makes it your own copy.') }}</p>
+                <form x-on:submit.prevent="$wire.{{ $own ? 'rename' : 'copy' }}(name)"><label class="c-field"><span class="c-sr">{{ __('Name') }}</span><input type="text" maxlength="40" required x-model="name" placeholder="{{ __('Name of your dashboard') }}"></label><button class="c-button">{{ $own ? __('Rename') : __('Save as mine') }}</button></form>
+                <p class="c-links">
+                    @if ($own)<button type="button" class="c-button" x-on:click="$wire.copy(@js(\Illuminate\Support\Str::limit($board, 32, '')) + ' ' + @js(__('copy')))"><x-filament::icon icon="ri-file-copy-line" />{{ __('Copy') }}</button>@endif
+                    <button type="button" class="c-button" wire:click="export"><x-filament::icon icon="ri-download-2-line" />{{ __('Export') }}</button>
+                    <label class="c-button c-file"><x-filament::icon icon="ri-upload-2-line" />{{ __('Import') }}<input type="file" accept="application/json,.json" wire:model="file"></label>
+                    @if ($own)<button type="button" class="c-button is-danger" wire:click="drop" wire:confirm="{{ __('Delete the dashboard :name?', ['name' => $board]) }}"><x-filament::icon icon="ri-delete-bin-line" />{{ isset(\Paymenter\Extensions\Others\PaywarrConsole\Board::STARTS[$board]) ? __('Back to the shared one') : __('Delete') }}</button>@endif
+                </p>
+            </div>
+            <div class="c-studio-parts"><h3>{{ __('Add a part') }}</h3>
+                <ul>@forelse ($free as $id => $part)<li><button type="button" wire:click="add('{{ $id }}')"><x-filament::icon icon="ri-add-line" /><span><strong>{{ $part['name'] }}</strong><small>{{ $part['about'] }}</small></span></button></li>@empty<li class="c-note">{{ __('Everything is on the dashboard already.') }}</li>@endforelse</ul></div>
         </section>
-        @if ($services)
-            @php($most = max(1, ...array_map(fn ($d) => $d['sums'][Figures::currency()] ?? 0, $coming)))
-            <section class="c-coming" data-c-block="next"><h2>{{ __('Two weeks ahead') }}</h2><p class="c-note">{{ __('Subscriptions that renew, day by day') }}</p>
-                <ol>@foreach ($coming as $entry)<li @class(['is-none' => !$entry['names'], 'is-weekend' => $entry['day']->isWeekend(), 'is-today' => $loop->first]) style="--h: {{ round(($entry['sums'][Figures::currency()] ?? 0) / $most, 3) }}; --i: {{ $loop->index }}" title="{{ implode(', ', $entry['names']) }}"><time datetime="{{ $entry['day']->toDateString() }}"><span>{{ $entry['day']->translatedFormat('D') }}</span><b>{{ $entry['day']->translatedFormat('j') }}</b></time><i></i>@if ($entry['names'])<strong>{{ implode(' + ', Figures::lines($entry['sums'])) }}</strong><small>{{ count($entry['names']) === 1 ? $entry['names'][0] : trans_choice(':count people', count($entry['names'])) }}</small>@endif</li>@endforeach</ol></section>
-        @endif
-        @if ($activity->isNotEmpty())
-            <section class="c-happened" data-c-block="activity"><h2>{{ __('Just happened') }}</h2>
-                <ul class="c-feed">@foreach ($activity as $audit)<li><time>{{ $audit->created_at->diffForHumans(short: true) }}</time><span>{{ __(':who :did :what', ['who' => $audit->user?->name ?? __('The system'), 'did' => str_replace('_', ' ', $audit->event), 'what' => \Illuminate\Support\Str::of(class_basename($audit->auditable_type))->headline()->lower() . ' ' . $audit->auditable_id]) }}</span></li>@endforeach</ul></section>
-        @endif
+    @endif
+    <div class="c-board" @if ($editing) data-c-sort @endif>
+        @forelse ($shown as $part)
+            <section class="c-part is-{{ $part['class'] ? 'widget' : $part['w'] }}" style="--span: {{ $part['s'] }}" wire:key="{{ $board }}-{{ $part['w'] }}-{{ $part['w'] === 'money' ? $days : '' }}" data-part="{{ $part['w'] }}" aria-label="{{ $part['name'] }}">
+                @if ($editing)
+                    <div class="c-tools" role="group" aria-label="{{ $part['name'] }}"><span draggable="true" data-c-grip title="{{ __('Drag to move') }}"><x-filament::icon icon="ri-draggable" />{{ $part['name'] }}</span>
+                        <button type="button" wire:click="move('{{ $part['w'] }}', -1)" @disabled($loop->first) aria-label="{{ __('Move earlier') }}"><x-filament::icon icon="ri-arrow-left-line" /></button>
+                        <button type="button" wire:click="move('{{ $part['w'] }}', 1)" @disabled($loop->last) aria-label="{{ __('Move later') }}"><x-filament::icon icon="ri-arrow-right-line" /></button>
+                        <button type="button" wire:click="size('{{ $part['w'] }}', -1)" @disabled($part['s'] <= $part['least']) aria-label="{{ __('Narrower') }}"><x-filament::icon icon="ri-subtract-line" /></button>
+                        <output aria-label="{{ __('Width') }}">{{ $part['s'] }}/12</output>
+                        <button type="button" wire:click="size('{{ $part['w'] }}', 1)" @disabled($part['s'] >= 12) aria-label="{{ __('Wider') }}"><x-filament::icon icon="ri-add-line" /></button>
+                        <button type="button" wire:click="remove('{{ $part['w'] }}')" aria-label="{{ __('Take off the dashboard') }}"><x-filament::icon icon="ri-close-line" /></button></div>
+                @endif
+                @if ($part['failed'])<div class="c-empty is-bad"><strong>{{ $part['name'] }}</strong><p>{{ __('This part could not be read. The rest of the page is right.') }}</p></div>
+                @elseif ($part['class'])@livewire($part['class'], key($part['w']))
+                @else @include('paywarr-console::parts.board.' . $part['w'], $part['data'])
+                @endif
+            </section>
+        @empty
+            <div class="c-empty"><x-filament::icon icon="ri-layout-masonry-line" /><strong>{{ __('This dashboard is empty') }}</strong><p>{{ __('Choose Arrange and add the parts you want to see.') }}</p></div>
+        @endforelse
     </div>
-    <p class="c-arrange" data-c-arrange data-queue="{{ __('Waits for you') }}" data-next="{{ __('Two weeks ahead') }}" data-activity="{{ __('Just happened') }}"><span>{{ __('Show here:') }}</span></p>
 </div>

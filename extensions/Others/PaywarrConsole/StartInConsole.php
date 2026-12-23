@@ -4,6 +4,7 @@ namespace Paymenter\Extensions\Others\PaywarrConsole;
 
 use Filament\Facades\Filament;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\View;
 use Throwable;
 
 /** Before an admin page: remembers the chosen shell (?shell=classic|console), and opens Today instead of the old dashboard. */
@@ -12,6 +13,11 @@ final class StartInConsole
     public static function serving(): void
     {
         $request = request();
+        if (Filament::getCurrentPanel()?->getId() === 'admin' && Shell::on()) {
+            // Two of Filament's frames, the page layout and the page heading, for this request only.
+            View::prependNamespace('filament-panels', __DIR__ . '/resources/filament');
+            Words::install();
+        }
         if (!$request->isMethod('GET') || !$request->is('admin', 'admin/*') || !$request->hasSession() || Filament::getCurrentPanel()?->getId() !== 'admin') {
             return;
         }
@@ -20,13 +26,12 @@ final class StartInConsole
             $request->session()->put(Shell::KEY, $shell);
             throw new HttpResponseException(redirect('/admin'));
         }
-        if (isset(Shell::LOOKS[$look = (string) $request->query('look')])) {
-            $request->session()->put(Shell::LOOK, $look);
-            throw new HttpResponseException(redirect($request->url()));
-        }
         // The console's own pages have no look in the classic admin.
         if (!Shell::on() && str_starts_with(ltrim((string) $request->route()?->getActionName(), '\\'), __NAMESPACE__ . '\\Admin\\Pages\\')) {
             throw new HttpResponseException(redirect('/admin'));
+        }
+        if (Shell::on() && ($guided = self::guided($request))) {
+            throw new HttpResponseException(redirect($guided));
         }
         $today = null;
         try {
@@ -39,5 +44,16 @@ final class StartInConsole
         if ($today !== null) {
             throw new HttpResponseException(redirect($today));
         }
+    }
+
+    /** Paymenter's create and edit addresses lead to the console's flow, so every existing link does. ?plain opens the page itself. */
+    private static function guided(\Illuminate\Http\Request $request): ?string
+    {
+        if ($request->has('plain') || !preg_match('/^filament\.admin\.(?:[\w-]+\.)?resources\.([\w-]+)\.(create|edit)$/', (string) $request->route()?->getName(), $m) || Guide::component($m[1], $m[2] === 'create') === null) {
+            return null;
+        }
+        $query = $request->getQueryString();
+
+        return Admin\Pages\Compose::getUrl(['thing' => $m[1], 'record' => $m[2] === 'edit' ? (string) $request->route()->originalParameter('record') : null], panel: 'admin') . ($query ? "?$query" : '');
     }
 }
