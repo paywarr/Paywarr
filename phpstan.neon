@@ -8,10 +8,14 @@ includes:
 parameters:
     scanFiles:
         - /src/tools/server-identity-migrate.php
+    # Known, not analysed: Paywarr Console asks this gateway whether its server answers.
+    scanDirectories:
+        - /src/extensions/Gateways/PaywarrBTCPay
     level: 5
     paths:
         - /app/extensions/Servers/Paywarr
         - /app/extensions/Others/PaywarrThemeStudio
+        - /app/extensions/Others/PaywarrConsole
     tmpDir: /tmp/phpstan
     ignoreErrors:
         # Paymenter's models declare their relations without return types, so

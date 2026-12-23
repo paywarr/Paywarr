@@ -78,7 +78,7 @@ class PaywarrMails extends Page implements HasTable
 
     public static function frame(string $html): HtmlString
     {
-        return new HtmlString('<div style="width:100%"><iframe sandbox srcdoc="' . e($html) . '" style="display:block;width:100%;min-width:100%;height:65vh;border:0;border-radius:12px;background:#efedf5"></iframe></div>');
+        return new HtmlString('<div style="width:100%"><iframe sandbox title="' . e(__('Preview')) . '" srcdoc="' . e($html) . '" style="display:block;width:100%;min-width:100%;height:65vh;border:0;border-radius:12px;background:#efedf5"></iframe></div>');
     }
 
     public function content(Schema $schema): Schema
@@ -95,7 +95,7 @@ class PaywarrMails extends Page implements HasTable
                 $rows = [];
                 foreach (Paywarr::mailCatalog() as $id => $entry) {
                     $choice = $choices[$id] ?? [];
-                    $rows[$id] = ['id' => $id, 'name' => $entry['name'], 'about' => $entry['about'], 'kind' => $entry['kind'], 'html' => !empty($entry['html']),
+                    $rows[$id] = ['id' => $id, 'name' => __($entry['name']), 'about' => __($entry['about']), 'kind' => $entry['kind'], 'html' => !empty($entry['html']),
                         'status' => !empty($choice['off']) ? 'off' : (($choice['subject'] ?? '') !== '' || ($choice['text'] ?? '') !== '' ? 'own' : 'on'),
                         'sent' => $sent[$id] ?? 0];
                 }

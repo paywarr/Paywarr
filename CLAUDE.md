@@ -2,6 +2,9 @@
 
 - Texts are English. New texts get no Danish line in `lang/da.json` (the
   owner chose to stop adding them); the Danish already there stays.
+  Exception: Paywarr Console is complete in Danish (`extensions/Others/PaywarrConsole/lang/da.json`); a test checks it.
+- Every admin page needs a place in the console (`extensions/Others/PaywarrConsole/Map.php`); a test checks it.
+  The console is optional and off until installed; the classic admin must keep working without it. See [its guide](docs/admin-console.md).
 - Admin pages show everything open: no `->collapsed()` or `->collapsible()`
   sections or lists (the owner doesn't want folded menus). A test checks it.
 
@@ -22,7 +25,8 @@ Maximize useful implementation progress while minimizing token consumption.
 - Reuse existing architecture, services, components and tests. Do not reinvent Paymenter or Paywarr functionality.
 - Batch related changes and fix root causes rather than symptoms.
 - Use targeted tests during development and run the full relevant test suite before completion.
-- Follow [CI/CD verification and performance](docs/ci-cd.md): require standalone Tests and all applicable exact-revision PR checks to pass; a green Develop candidate alone is not merge approval. Avoid redundant suite runs, but never weaken an exact-image publication gate.
+- Follow [CI/CD](docs/ci-cd.md). `CI gate` must be green on the exact PR revision before a merge; it picks fast, integration or full checks from the changed files. Group small related changes in one PR. Add the label `full-ci` when a change is riskier than its files show, and `release-candidate` on the PR that completes a set. Never relax `tools/ci-classify.sh` to make a PR faster, and never weaken an exact-image publication gate.
+- A merge publishes no image. Push a `dev-<SHA>` tag only when the owner asks for a Dev image or approves a consolidated candidate.
 - Make routine technical decisions independently; ask when decisions materially affect security, compatibility or functionality.
 - Avoid lengthy explanations, progress reports and repeated summaries.
 - Never sacrifice payment security, correctness or required verification to save tokens.

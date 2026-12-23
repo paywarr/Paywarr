@@ -145,7 +145,7 @@ class Paywarr extends Server
     /** How long after activation the banner says "being prepared" before giving up. */
     private const PREPARING_FOR_SECONDS = 900;
 
-    private const PROP_USERS = 'wizarr_users';
+    public const PROP_USERS = 'wizarr_users';
 
     /** Media servers where Wizarr can actually change a password. */
     private const RESETTABLE_SERVERS = ['jellyfin', 'emby', 'silo'];

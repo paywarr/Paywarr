@@ -7,7 +7,7 @@ Target: stable 2.29.0, continuing the existing version series and superseding 1.
 Before a stable, beta or release candidate promotion, complete the
 [release readiness section of the PR template](../.github/PULL_REQUEST_TEMPLATE.md).
 Use the same checklist for API-created release PRs and work performed by
-development agents. Automatic Dev images keep their existing CI gates and
+development agents. Dev images keep their existing CI gates and
 do not need a separate release promotion review.
 
 1. Compare the exact candidate with the previous applicable published

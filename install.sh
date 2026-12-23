@@ -122,6 +122,11 @@ if [ -d "$EXTENSIONS/Others" ]; then
   echo "Installed Paywarr Seasons to $EXTENSIONS/Others/PaywarrSeasons."
   place "$SOURCE_ROOT/extensions/Others/PaywarrThemeStudio" "$EXTENSIONS/Others/PaywarrThemeStudio" "$EXTENSIONS/Gateways/Stripe"
   echo "Installed Paywarr Theme Studio to $EXTENSIONS/Others/PaywarrThemeStudio."
+  if [ -d "$PAYMENTER/public" ]; then
+    place "$SOURCE_ROOT/public/paywarr-console" "$PAYMENTER/public/paywarr-console" "$PAYMENTER/public"
+    place "$SOURCE_ROOT/extensions/Others/PaywarrConsole" "$EXTENSIONS/Others/PaywarrConsole" "$EXTENSIONS/Gateways/Stripe"
+    echo "Installed Paywarr Console to $EXTENSIONS/Others/PaywarrConsole. It is off until you install it under Extensions."
+  fi
 fi
 if [ -d "$PAYMENTER/themes" ] && [ -d "$PAYMENTER/public" ]; then
   place "$SOURCE_ROOT/themes/paywarr" "$PAYMENTER/themes/paywarr" "$PAYMENTER/themes"

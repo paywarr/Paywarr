@@ -99,8 +99,38 @@ class SeasonsCalendar extends Page implements HasTable
         $year = $this->year();
         $now = (int) ChristmasCalendar::now()->format('Y');
 
-        return (ChristmasCalendar::enabled() ? 'On. ' : 'Off: turn on "Christmas calendar" in Extensions → Paywarr Seasons. ')
-            . 'The plan for ' . $year . ($year === $now ? ' (this year)' : ($year > $now ? ': customers see it from December 1, ' . $year : ', as it was')) . '.';
+        return (ChristmasCalendar::enabled() ? __('On.') : __('Off: turn on "Christmas calendar" in Extensions → Paywarr Seasons.')) . ' ' . match (true) {
+            $year === $now => __('The plan for :year (this year).', ['year' => $year]),
+            $year > $now => __('The plan for :year: customers see it from December 1, :year.', ['year' => $year]),
+            default => __('The plan for :year, as it was.', ['year' => $year]),
+        };
+    }
+
+    /** The sentences below in the admin's language: they are put together here and in classes without a translator. */
+    private const SAID = [
+        'Who opens doors: ', 'paying customers', 'Door N opens on December N', ', and missed doors stay open until December 31', ' and closes when the day is over', "(the shop's time zone)",
+        'All 24 doors give one customer ', ' free days', ' free requests', ' discount(s)', ' friend code(s)', ' code(s)', ' surprise(s) and ', ' Random door(s)', ' Turned off: ',
+        'The odds customers see: ', 'Published, with a draft', 'Carried on (not its own yet)', 'Active rewards', 'Planned doors', ' can still change)', 'Participants', 'Doors opened', 'Value of the plan',
+        'Doors 1 to 23', 'Door 24 (Christmas Eve)', 'doors 1 to 23', 'door 24', 'Repeats: ', 'no reward twice in a calendar', 'a reward may come twice', 'Limits per kind: ', ' at most ', 'At least ',
+        ' Legendary door(s)', 'Budget: ', ' free days in all',
+        'The odds are the chance per door when a shuffle draws. A calendar of 24 doors is one draw, so it seldom matches them exactly: the Calendar Builder shows the odds next to the calendar as drawn. Minimums, limits and the budget can move it further. Nothing changes the odds without you.',
+        'Counts show eligible rewards, not every active reward. Greeting-only rewards are ', 'Gift types turned off or unavailable to the selected audience are excluded.', '>allowed', 'excluded.',
+        'The library and these rules can fill a whole calendar.', ' reward(s)', '<strong>Draft.</strong> Changes are kept in the draft as you make them; customers see them only after <strong>Publish</strong>. <strong>Discard draft</strong> undoes them all.',
+        '<strong>Published plan.</strong> Shuffle, Edit, Copy a plan or Use the ready plan start a draft; customers keep this plan until you publish.', '>fixed<', ' locked<', ' free day(s)', ' free request(s)',
+        '% off the next invoice', 'Friend code, ', '% off', 'Code for the customer, ', 'Greeting only', 'Random from the gift pool, for each customer', 'Surprise: ', 'Christmas Eve', ' day(s) of value',
+        '>Rarity<', 'Odds (doors 1-23)', 'This calendar', ' door(s)', 'Value of these doors: ', '(budget ', 'opened by a customer or its day has come; it never changes. Only rewards from the library carry a name and icon.', '"Fixed": ',
+        '>Year<', '>On<', '>Off<', '>Published<', ': none',
+    ];
+
+    private static function say(string $html): string
+    {
+        if (app()->getLocale() === 'en') {
+            return $html;
+        }
+        $html = strtr($html, array_combine(self::SAID, array_map(fn (string $words) => (string) __($words), self::SAID)));
+
+        // A rarity where one is shown, not inside a name someone wrote.
+        return preg_replace_callback('/\b(Uncommon|Common|Rare|Epic|Legendary)(?=<| · | [\d<]|\)|, )/', fn (array $m) => (string) __($m[1]), $html);
     }
 
     /** Overview: the year at a glance, as cards. */
@@ -119,7 +149,7 @@ class SeasonsCalendar extends Page implements HasTable
             'Status' => ChristmasCalendar::enabled() ? 'On' : 'Off',
             'Year' => (string) $year,
             'Plan' => $draft !== null ? 'Published, with a draft' : (in_array($year, ChristmasCalendar::planYears(), true) ? 'Published' : 'Carried on (not its own yet)'),
-            'Active rewards' => $active . ' of ' . count($library),
+            'Active rewards' => $active . ' ' . __('of') . ' ' . count($library),
             'Planned doors' => '24 (' . count(ChristmasCalendar::changeableDays($year)) . ' can still change)',
             'Participants' => (string) $counts['people'],
             'Doors opened' => (string) array_sum($counts['doors']),
@@ -136,7 +166,7 @@ class SeasonsCalendar extends Page implements HasTable
             . ($rules['off'] ? ' Turned off: ' . e(implode(', ', array_map(fn ($type) => Calendar::TYPES[$type], $rules['off']))) . '.' : '') . '</p>'
             . '<p class="xa-line">The odds customers see: ' . e(implode(', ', array_map(fn ($key, $name) => $name . ' ' . $odds[$key] . '%', array_keys(Calendar::RARITIES), Calendar::RARITIES))) . '.</p>';
 
-        return self::styles() . $html;
+        return self::styles() . self::say($html);
     }
 
     /** Odds & Rules: the odds as bars, the active rewards per rarity, and whether a shuffle can work. */
@@ -155,16 +185,16 @@ class SeasonsCalendar extends Page implements HasTable
             . '<p class="xa-line">The odds are the chance per door when a shuffle draws. A calendar of 24 doors is one draw, so it seldom matches them exactly: the Calendar Builder shows the odds next to the calendar as drawn. Minimums, limits and the budget can move it further. Nothing changes the odds without you.</p>';
         $html .= '<p class="xa-line">Counts show eligible rewards, not every active reward. Greeting-only rewards are ' . ($settings['allow_greetings'] ? 'allowed' : 'excluded') . '. Gift types turned off or unavailable to the selected audience are excluded.</p>';
         foreach ($check['errors'] as $error) {
-            $html .= '<p class="xa-bad">✖ ' . e($error) . '</p>';
+            $html .= '<p class="xa-bad">✖ ' . e(__($error)) . '</p>';
         }
         foreach ($check['warnings'] as $warning) {
-            $html .= '<p class="xa-warn">⚠ ' . e($warning) . '</p>';
+            $html .= '<p class="xa-warn">⚠ ' . e(__($warning)) . '</p>';
         }
         if (!$check['errors'] && !$check['warnings']) {
             $html .= '<p class="xa-good">✔ The library and these rules can fill a whole calendar.</p>';
         }
 
-        return self::styles() . $html;
+        return self::styles() . self::say($html);
     }
 
     /** One set of odds as coloured bars, with the active rewards of each rarity. */
@@ -212,7 +242,7 @@ class SeasonsCalendar extends Page implements HasTable
             $html .= '<p class="xa-warn">⚠ ' . e($note) . '</p>';
         }
 
-        return self::styles() . $html;
+        return self::styles() . self::say($html);
     }
 
     private const COLOURS = ['common' => '#9ca3af', 'uncommon' => '#22c55e', 'rare' => '#3b82f6', 'epic' => '#a855f7', 'legendary' => '#facc15'];

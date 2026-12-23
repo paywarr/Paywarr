@@ -8,7 +8,7 @@
         <form method="post" action="{{ route('extensions.paywarr-crypto.token') }}" class="space-y-2">
             @csrf
             <label for="crypto-token">{{ __('New Bitcart API token') }}</label>
-            <input id="crypto-token" name="api_token" type="password" required autocomplete="new-password" maxlength="4096" class="block border border-neutral rounded p-2 bg-background-secondary w-full">
+            <input id="crypto-token" name="api_token" type="password" {{ __('required') }} autocomplete="new-password" maxlength="4096" class="block border border-neutral rounded p-2 bg-background-secondary w-full">
             <button type="submit" class="border border-neutral rounded px-4 py-2">{{ __('Save token') }}</button>
         </form>
         <form method="post" action="{{ route('extensions.paywarr-crypto.test') }}">

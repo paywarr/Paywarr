@@ -1,11 +1,8 @@
 name: Real Silo contract
 
 on:
-  pull_request:
-    paths:
-      - 'extensions/Servers/Paywarr/**'
-      - 'tests/silo-real/**'
-      - '.github/workflows/silo-real.yml'
+  # ci.yml decides when a pull request needs this.
+  workflow_call:
   workflow_dispatch:
 
 permissions:

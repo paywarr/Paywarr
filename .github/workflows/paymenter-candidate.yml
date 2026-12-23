@@ -1,0 +1,187 @@
+name: Paymenter candidate
+# Tests one Paymenter version; writes nothing. Called by paymenter-check.yml (newest release, daily) and by
+# ci.yml (a pull request that changes the pinned version).
+on:
+  workflow_call:
+    inputs:
+      paymenter:
+        type: string
+        required: false
+    outputs:
+      version:
+        value: ${{ jobs.check.outputs.version }}
+      skip:
+        value: ${{ jobs.check.outputs.skip }}
+      revision:
+        value: ${{ jobs.check.outputs.revision }}
+      pinned:
+        value: ${{ jobs.check.outputs.pinned }}
+      digest:
+        value: ${{ jobs.check.outputs.digest }}
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    outputs:
+      version: ${{ steps.which.outputs.version }}
+      skip: ${{ steps.which.outputs.skip }}
+      revision: ${{ steps.which.outputs.revision }}
+      pinned: ${{ steps.which.outputs.pinned }}
+      digest: ${{ steps.base.outputs.digest }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'develop' || github.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Compatibility discovery contract
+        run: bash tests/paymenter-compatibility-policy-test.sh
+
+      - name: Which Paymenter
+        id: which
+        env:
+          REQUESTED: ${{ inputs.paymenter }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          pinned="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
+          tags=''
+          if [[ "$GITHUB_EVENT_NAME" = schedule || "$GITHUB_EVENT_NAME" = workflow_dispatch ]]; then
+            tags="$(git ls-remote --tags https://github.com/Paymenter/Paymenter 'v*')"
+          fi
+          printf '%s\n' "$tags" | bash tools/paymenter-compatibility-policy.sh "$GITHUB_EVENT_NAME" "$pinned" "$REQUESTED" >> "$GITHUB_OUTPUT"
+          baseline="$pinned"
+          same=false
+          if [[ "$GITHUB_EVENT_NAME" = pull_request ]]; then
+            [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+            baseline="$(git show "$BASE_SHA:docker/Dockerfile" | sed -n 's/^ARG PAYMENTER_VERSION=//p')"
+            [[ "$baseline" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            [[ "$(printf '%s\n' "$baseline" "$pinned" | sort -V | tail -n1)" = "$pinned" ]]
+            # Same Paymenter as the base branch: the pull request's own image job already tests it.
+            if [[ "$baseline" = "$pinned" ]]; then same=true; fi
+          fi
+          if [[ "$same" = true ]]; then echo 'skip=true' >> "$GITHUB_OUTPUT"; fi
+          printf 'revision=%s\npinned=%s\nbaseline=%s\n' "$(git rev-parse HEAD)" "$pinned" "$baseline" >> "$GITHUB_OUTPUT"
+
+      - name: Resolve immutable upstream image
+        if: steps.which.outputs.skip == 'false'
+        id: base
+        env:
+          VERSION: ${{ steps.which.outputs.version }}
+          PINNED: ${{ steps.which.outputs.pinned }}
+        run: |
+          set -euo pipefail
+          if [[ "$VERSION" = "$PINNED" ]]; then
+            ref="$(bash tools/paymenter-build-ref.sh "$VERSION" paymenter-compat.json paymenter-candidate.json dev)"
+          else
+            image="ghcr.io/paymenter/paymenter:$VERSION"
+            docker pull --platform linux/amd64 "$image"
+            digest="$(docker image inspect "$image" --format '{{range .RepoDigests}}{{println .}}{{end}}' | sed -n 's#^ghcr.io/paymenter/paymenter@##p' | sort -u)"
+            [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+            ref="$image@$digest"
+          fi
+          printf 'ref=%s\ndigest=%s\n' "$ref" "$(if [[ "$ref" = *@* ]]; then echo "${ref##*@}"; fi)" >> "$GITHUB_OUTPUT"
+
+      - name: Build isolated candidate
+        if: steps.which.outputs.skip == 'false'
+        env:
+          PAYMENTER_VERSION: ${{ steps.which.outputs.version }}
+          PAYMENTER_BASE: ${{ steps.base.outputs.ref }}
+        run: |
+          set -euo pipefail
+          docker buildx build --builder default --load --platform linux/amd64 \
+            --file docker/Dockerfile --tag paywarr:check \
+            --build-arg "PAYMENTER_VERSION=$PAYMENTER_VERSION" --build-arg "PAYMENTER_BASE=$PAYMENTER_BASE" .
+          docker run --rm --entrypoint cat paywarr:check /app/paywarr-versions.txt | grep -Fx "paymenter=$PAYMENTER_VERSION"
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.which.outputs.skip == 'false'
+        with:
+          node-version: '22'
+
+      - uses: ./.github/actions/chromium
+        if: steps.which.outputs.skip == 'false'
+
+      - name: Fresh install, UI and authentication
+        if: steps.which.outputs.skip == 'false'
+        run: |
+          set -euo pipefail
+          bash docker/smoke-test.sh paywarr:check
+          bash docker/auth-test.sh paywarr:check sqlite
+          bash docker/auth-test.sh paywarr:check mariadb
+
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: Paywarr regression suite and PHPStan on proposed upstream
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
+        env:
+          PAYMENTER_VERSION: ${{ steps.which.outputs.version }}
+          PAYMENTER_BASE: ${{ steps.base.outputs.ref }}
+        run: |
+          set -euo pipefail
+          bash tests/run.sh
+          php tests/seasons/run.php
+          bash tests/stats/run.sh
+          docker run --rm -v "$PWD:/src:ro" --entrypoint sh "$PAYMENTER_BASE" /src/tools/phpstan.sh --error-format=github
+
+      - name: Real database integration tests on the candidate
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
+        run: |
+          set -euo pipefail
+          DB=sqlite bash tests/seasons/integration/run.sh paywarr:check
+          DB=mariadb bash tests/seasons/integration/run.sh paywarr:check
+          bash tests/stats/integration/run.sh paywarr:check
+
+      - name: Upgrade and restore on SQLite and MariaDB
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
+        env:
+          PINNED: ${{ steps.which.outputs.baseline }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          if [[ "$GITHUB_EVENT_NAME" = pull_request ]]; then
+            git show "$BASE_SHA:paymenter-compat.json" > "$tmp/compat.json"
+            if git cat-file -e "$BASE_SHA:paymenter-candidate.json" 2>/dev/null; then
+              git show "$BASE_SHA:paymenter-candidate.json" > "$tmp/candidate.json"
+            fi
+            ref="$(bash tools/paymenter-build-ref.sh "$PINNED" "$tmp/compat.json" "$tmp/candidate.json" dev)"
+          else
+            ref="$(bash tools/paymenter-build-ref.sh "$PINNED" paymenter-compat.json paymenter-candidate.json dev)"
+          fi
+          docker buildx build --builder default --load --platform linux/amd64 \
+            --file docker/Dockerfile --tag paywarr:compat-baseline \
+            --build-arg "PAYMENTER_VERSION=$PINNED" --build-arg "PAYMENTER_BASE=$ref" .
+          source tools/ci-pull-image.sh
+          ci_pull_image mariadb:11.4
+          bash docker/upgrade-test.sh paywarr:compat-baseline paywarr:check sqlite
+          bash docker/upgrade-test.sh paywarr:compat-baseline paywarr:check mariadb
+
+      - name: Critical vulnerability gate
+        if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline
+        run: |
+          set -euo pipefail
+          source tools/ci-pull-image.sh
+          ci_pull_image aquasec/trivy:0.58.1
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 paywarr:check
+
+      - name: Record test evidence only
+        if: always()
+        env:
+          VERSION: ${{ steps.which.outputs.version }}
+          PINNED: ${{ steps.which.outputs.pinned }}
+          REVISION: ${{ steps.which.outputs.revision }}
+          RESULT: ${{ job.status }}
+          SKIP: ${{ steps.which.outputs.skip }}
+        run: |
+          printf '## Compatibility test\n\n- Candidate: %s\n- Pinned: %s\n- Source: %s\n- Result: %s\n- Skipped: %s\n\nNo approval, registry writes or production changes.\n' "$VERSION" "$PINNED" "$REVISION" "$RESULT" "$SKIP" >> "$GITHUB_STEP_SUMMARY"

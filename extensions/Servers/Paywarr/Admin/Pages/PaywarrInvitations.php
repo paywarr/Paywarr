@@ -196,7 +196,7 @@ class PaywarrInvitations extends Page implements HasTable
         }
         $invites = (new Paywarr([]))->publicInvites();
         if (!$invites) {
-            return [TextEntry::make('sharedLinkEmpty')->hiddenLabel()->state('No shared links yet.')];
+            return [TextEntry::make('sharedLinkEmpty')->hiddenLabel()->state(__('No shared links yet.'))];
         }
 
         $servers = $this->sharedLinkServers();

@@ -1,0 +1,222 @@
+<?php
+
+namespace Paymenter\Extensions\Others\PaywarrConsole;
+
+use Filament\Facades\Filament;
+use Filament\Resources\Resource;
+use Throwable;
+
+/**
+ * Where everything is: goals, their sections and every admin page in them. A page not named here (another
+ * extension's, or a new one) is still shown, under Integrations. Access is always the page's own.
+ */
+final class Map
+{
+    private const R = 'App\\Admin\\Resources\\';
+    private const C = 'App\\Admin\\Pages\\';
+    private const W = 'Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\Pages\\Paywarr';
+    private const T = 'Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\Stats';
+    private const E = 'Paymenter\\Extensions\\Others\\PaywarrSeasons\\Admin\\Pages\\Seasons';
+    private const N = __NAMESPACE__ . '\\Admin\\Pages\\';
+
+    /** goal => [label, icon, [section => [class => [label or null, words to find it by]]]] */
+    public const GOALS = [
+        'today' => ['Today', 'ri-sun-line', ['' => [self::N . 'Today' => [null, 'dashboard home overview start']]]],
+        'customers' => ['Customers', 'ri-user-3-line', [
+            '' => [self::N . 'Customers' => [null, 'people users clients'], self::R . 'ServiceResource' => ['Subscriptions', 'services renewals'],
+                self::R . 'ServiceCancellationResource' => ['Cancellations', 'churn leaving']],
+            'Care' => [self::W . 'Customers' => ['Provisioning', 'media wizarr invitation status plex'], self::W . 'AtRisk' => ['At risk', 'churn'],
+                self::W . 'Free' => ['Free access', 'complimentary gift'], self::W . 'Paid' => ['Moved to paid', 'trial conversion'], self::W . 'Prices' => ['Price changes', 'increase']],
+            'Records' => [self::R . 'UserResource' => ['All accounts', 'users staff credits impersonate'], self::R . 'CustomPropertyResource' => ['Customer fields', 'custom properties']],
+        ]],
+        'catalog' => ['Catalog', 'ri-stack-line', [
+            '' => [self::R . 'ProductResource' => ['Products', 'plans pricing'], self::R . 'CategoryResource' => ['Categories', 'groups'],
+                self::R . 'ConfigOptionResource' => ['Options', 'config options extras']],
+            'Delivery' => [self::R . 'ServerResource' => ['Service servers', 'media jellyfin plex emby silo panel'], self::W . 'Libraries' => ['Libraries', 'products'], self::W . 'Capacity' => ['Capacity', 'seats limits']],
+            'Offers' => [self::R . 'CouponResource' => ['Coupons', 'discount'], self::W . 'Codes' => ['Discount codes', 'coupon gift'], self::W . 'Campaigns' => ['Campaigns', 'promotion'], self::W . 'Referrals' => ['Referrals', 'invite a friend']],
+        ]],
+        'money' => ['Money', 'ri-wallet-3-line', [
+            '' => [self::N . 'Money' => ['Overview', 'finance revenue cash outstanding'], self::R . 'InvoiceResource' => ['Invoices', 'bills'], self::R . 'InvoiceTransactions\\InvoiceTransactionResource' => ['Payments', 'transactions refunds'],
+                self::R . 'AdjustmentNoteResource' => ['Credit notes', 'adjustment'], self::R . 'OrderResource' => ['Orders', 'purchases']],
+            'Rules' => [self::R . 'GatewayResource' => ['Payment methods', 'gateways stripe paypal bitcoin monero'], self::R . 'CurrencyResource' => ['Currencies', ''], self::R . 'TaxRateResource' => ['Taxes', 'vat']],
+        ]],
+        'access' => ['Access', 'ri-key-2-line', [
+            '' => [self::N . 'Access' => ['Ways in', 'overview applications seats'], self::W . 'ShopAccess' => ['Applications and seats', 'shop access premium portal texts'], self::W . 'Invitations' => ['Invitations', 'links codes'],
+                self::W . 'Waitlist' => ['Waiting list', 'queue']],
+            'Media accounts' => [self::W . 'Users' => ['Server users', 'media accounts'], self::W . 'Sharing' => ['Streams and sharing', 'limits'], self::W . 'Plex' => ['Plex shares', 'audit']],
+        ]],
+        'engage' => ['Engage', 'ri-megaphone-line', [
+            'Mail' => [self::W . 'Messages' => ['Write to customers', 'message broadcast'], self::W . 'Mails' => ['Automatic mail', 'reminders'], self::R . 'NotificationTemplateResource' => ['Templates', 'notification email'],
+                self::W . 'MailDesign' => ['Mail design', ''], self::W . 'MailRecipients' => ['Recipients', 'newsletter'], self::W . 'MailSent' => ['Sent', 'history']],
+            'Moments' => [self::W . 'Parties' => ['Movie nights', 'events'], self::W . 'Challenges' => ['Challenges', ''], self::E . 'EventCards' => ['Event cards', ''], self::E . 'Votes' => ['Votes', 'poll'], self::E . 'Effects' => ['Effects', 'snow seasonal'],
+                self::E . 'Calendar' => ['Christmas calendar', 'advent'], self::E . 'Rewards' => ['Christmas rewards', ''], self::E . 'Winners' => ['Christmas winners', '']],
+            'Storefront' => ['Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio' => ['Theme Studio', 'design colors eclipse meridian'], self::W . 'WhatsNew' => ["What's new", 'news']],
+        ]],
+        'insights' => ['Insights', 'ri-line-chart-line', [
+            '' => [self::W . 'Reports' => ['Monthly reports', 'revenue'], self::W . 'Satisfaction' => ['Satisfaction', 'nps feedback'], self::W . 'Wishes' => ['Most wanted', 'requests']],
+            'Viewing' => [self::T . 'Customers' => ['Per customer', 'playback stats'], self::T . 'Servers' => ['Per server', 'playback stats'], self::T . 'Trends' => ['Rankings and trends', 'popular']],
+        ]],
+        'support' => ['Support', 'ri-customer-service-2-line', [
+            '' => [self::R . 'TicketResource' => ['Tickets', 'helpdesk replies'], self::W . 'Help' => ['Help page', 'guides faq'], self::W . 'Notices' => ['Status page', 'incident maintenance']],
+        ]],
+        'integrations' => ['Integrations', 'ri-plug-2-line', [
+            '' => [self::N . 'Integrations' => ['Integration Center', 'connect btcpay monero discord silo plugins']],
+        ]],
+        'system' => ['System', 'ri-equalizer-line', [
+            '' => [self::N . 'Setup' => ['Shop settings', 'configuration'], self::W . 'Settings' => ['Membership settings', 'paywarr reminders loyalty discord'], self::R . 'RoleResource' => ['Team roles', 'permissions staff'],
+                self::R . 'ApiResource' => ['API keys', 'token'], self::R . 'OauthClientResource' => ['Sign-in clients', 'oauth']],
+            'Health' => [self::W . 'Checks' => ['Checks', 'problems setup'], self::W . 'Status' => ['Connections', 'servers online'], self::W . 'MediaOperations' => ['Media operations', 'downloads sonarr radarr'],
+                self::C . 'CronStats' => ['Scheduled jobs', 'cron'], self::R . 'FailedJobResource' => ['Failed jobs', 'queue']],
+            'Records' => [self::R . 'Audits\\AuditResource' => ['Audit log', 'history changes'], self::R . 'EmailLogResource' => ['Mail log', 'emails'], self::R . 'ErrorLogResource' => ['Error log', 'debug'], self::R . 'HttpLogResource' => ['HTTP log', 'debug']],
+            'Maintenance' => [self::R . 'ExtensionResource' => ['Extension records', 'modules install advanced'], self::W . 'Updates' => ['Paywarr updates', 'version'], self::C . 'Updates' => ['Platform updates', 'paymenter version'], self::W . 'Backup' => ['Backup', 'restore export'], self::N . 'About' => ['About', 'version licence credits']],
+        ]],
+    ];
+
+    /** Not in the navigation, and where its function is instead. */
+    public const ELSEWHERE = [
+        self::C . 'Dashboard' => 'Today; the old dashboard is in the classic admin',
+        self::C . 'Settings' => 'Shop settings (the same form)',
+        self::C . 'Extension' => 'Not in the console: Paymenter\'s marketplace. The classic admin still has it',
+        self::W . 'Overview' => 'The navigation itself',
+        self::N . 'Customer' => 'Customers',
+        self::N . 'Compose' => 'Opens from each list and record',
+        'App\\Admin\\Clusters\\Extensions' => 'Groups pages only',
+        'App\\Admin\\Clusters\\InvoiceCluster' => 'Groups pages only',
+        'App\\Admin\\Clusters\\Services' => 'Groups pages only',
+    ];
+
+    /** @return array<string, array{label: string, icon: string, sections: array<string, list<array>>}> goals this person may open */
+    public static function goals(): array
+    {
+        $attributes = request()->attributes;
+        if ($attributes->has('paywarr.console.map')) {
+            return $attributes->get('paywarr.console.map');
+        }
+        $goals = [];
+        foreach (self::GOALS as $id => [$label, $icon, $sections]) {
+            foreach ($sections as $section => $pages) {
+                foreach ($pages as $class => [$name, $words]) {
+                    if ($place = self::place($class, $name, $words)) {
+                        $goals[$id] ??= ['label' => __($label), 'icon' => $icon, 'sections' => []];
+                        $goals[$id]['sections'][$section === '' ? '' : __($section)][] = $place;
+                    }
+                }
+            }
+        }
+        foreach (self::unplaced() as $class) {
+            if ($place = self::place($class, null, 'extension module')) {
+                $goals['integrations'] ??= ['label' => __('Integrations'), 'icon' => 'ri-plug-2-line', 'sections' => []];
+                $goals['integrations']['sections'][__('Added by modules')][] = $place;
+            }
+        }
+        $attributes->set('paywarr.console.map', $goals);
+
+        return $goals;
+    }
+
+    /** Panel pages no goal names: nothing an extension adds may disappear. @return list<class-string> */
+    public static function unplaced(): array
+    {
+        $known = array_keys(self::ELSEWHERE);
+        foreach (self::GOALS as [, , $sections]) {
+            foreach ($sections as $pages) {
+                array_push($known, ...array_keys($pages));
+            }
+        }
+        $panel = Filament::getPanel('admin');
+
+        return array_values(array_diff([...$panel->getResources(), ...$panel->getPages()], $known));
+    }
+
+    /** The goal and page open now: [goal id, place] or [null, null]. */
+    public static function current(): array
+    {
+        $request = \Filament\Support\original_request();
+        $route = (string) $request->route()?->getName();
+        // Creating and editing belong to the list they come from.
+        if (($thing = $request->route('thing')) && is_string($thing) && isset(Guide::THINGS[$thing])) {
+            $route = Guide::THINGS[$thing][0]::getResource()::getRouteBaseName(Filament::getPanel('admin')) . '.';
+        }
+        $best = [null, null];
+        $length = 0;
+        foreach (self::goals() as $id => $goal) {
+            foreach ($goal['sections'] as $places) {
+                foreach ($places as $place) {
+                    if (($route === $place['route'] || str_starts_with($route, $place['route'] . '.')) && strlen($place['route']) > $length) {
+                        [$best, $length] = [[$id, $place], strlen($place['route'])];
+                    }
+                }
+            }
+        }
+
+        return $best;
+    }
+
+    /** A page is called what the menu calls it. One that names what it shows ("Report for December") keeps that. */
+    public static function heading(object $page, mixed $heading): mixed
+    {
+        if (!is_string($heading)) {
+            return $heading;
+        }
+        if (method_exists($page, 'getRecord') && is_string($subject = $page->getRecord()?->getAttribute('subject'))) {
+            return $subject; // A ticket.
+        }
+        $resource = method_exists($page, 'getResource') ? $page::getResource() : null;
+        $own = $resource ? $resource::getTitleCasePluralModelLabel() : $page::getNavigationLabel();
+        foreach (self::GOALS as [, , $sections]) {
+            foreach ($sections as $pages) {
+                $name = $pages[$resource ?? $page::class][0] ?? null;
+                if ($name !== null && strcasecmp($own, $heading) === 0) {
+                    return __($name);
+                }
+            }
+        }
+
+        return __($heading);
+    }
+
+    /** What this person may make, for the New menu. @return list<array{label: string, icon: string, url: string}> */
+    public static function creatable(): array
+    {
+        $makes = [];
+        foreach (['users', 'products', 'services', 'invoices', 'coupons', 'tickets', 'orders', 'categories', 'servers', 'gateways'] as $thing) {
+            [$page, , $label, $steps] = Guide::THINGS[$thing];
+            if (Guide::component($thing, true) === null) {
+                continue;
+            }
+            $resource = $page::getResource();
+            if ($resource::canAccess() && $resource::canCreate()) {
+                $makes[] = ['label' => __($label), 'icon' => $steps[array_key_first($steps)][0], 'url' => $resource::getUrl('create')];
+            }
+        }
+
+        return $makes;
+    }
+
+    private static function place(string $class, ?string $name, string $words): ?array
+    {
+        if (!class_exists($class)) {
+            return null;
+        }
+        try {
+            $resource = is_subclass_of($class, Resource::class);
+            if (!$class::shouldRegisterNavigation() || !$class::canAccess()) {
+                return null;
+            }
+            $badge = $class::getNavigationBadge();
+            $icon = $class::getNavigationIcon();
+
+            return ['label' => __($name ?? (string) $class::getNavigationLabel()), 'url' => $class::getUrl(), 'words' => $words . ' ' . $class::getNavigationLabel(),
+                'icon' => is_string($icon) ? $icon : 'ri-file-list-line', 'badge' => $badge !== null && $badge !== '' && $badge !== '0' ? $badge : null,
+                'tone' => is_string($color = $class::getNavigationBadgeColor()) ? $color : 'gray',
+                'route' => $resource ? $class::getRouteBaseName(Filament::getPanel('admin')) : $class::getRouteName(Filament::getPanel('admin'))];
+        } catch (Throwable $e) {
+            // Its extension is off, or its badge failed: never break the whole admin for one link.
+            if (!$e instanceof \Symfony\Component\Routing\Exception\RouteNotFoundException) {
+                report($e);
+            }
+
+            return null;
+        }
+    }
+}

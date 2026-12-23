@@ -120,6 +120,8 @@ verify() {
   grep -Fq 'paywarr-upgrade-theme-marker' "$WORK/home.html"
   test "$(curl --noproxy '*' -fsS "$BASE/storage/upgrade-fixture.txt")" = 'paywarr-upload'
   test "$(artisan tinker --execute='echo \Illuminate\Support\Facades\Crypt::decryptString(\App\Models\Setting::whereNull("settingable_type")->where("key", "upgrade_fixture")->value("value"));')" = 'paywarr-secret'
+  # An update never turns Paywarr Console on.
+  test "$(artisan tinker --execute='echo \App\Models\Extension::where("extension", "PaywarrConsole")->count();' | tail -n 1)" = 0
   # Accounts that share an address apart from case (possible on SQLite before 2.11.1) stay exactly as they were.
   local expected='pair@example.com,Pair@Example.com'
   if [[ "$DB" = mariadb ]]; then expected='pair@example.com,pair2@example.com'; fi

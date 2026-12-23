@@ -20,6 +20,7 @@ bash "$ROOT/install.sh" "$PM" >/dev/null 2>&1 || true
 [ -f "$PM/extensions/Gateways/PaywarrMoneroPay/PaywarrMoneroPay.php" ] && diff -rq "$ROOT/extensions/Gateways/PaywarrMoneroPay" "$PM/extensions/Gateways/PaywarrMoneroPay" >/dev/null || fail "MoneroPay gateway not installed"
 [ -f "$PM/extensions/Others/PaywarrSeasons/seasons.js" ] || fail "Seasons not installed"
 [ -f "$PM/extensions/Others/PaywarrThemeStudio/PaywarrThemeStudio.php" ] || fail "Theme Studio not installed"
+[ -f "$PM/extensions/Others/PaywarrConsole/PaywarrConsole.php" ] && [ -f "$PM/public/paywarr-console/console.css" ] || fail "Paywarr Console not installed"
 [ -f "$PM/extensions/Others/PaywarrStats/PaywarrStats.php" ] && diff -rq "$ROOT/extensions/Others/PaywarrStats" "$PM/extensions/Others/PaywarrStats" >/dev/null || fail "Stats not installed"
 [ "$(stat -c %a "$PM/extensions/Others/PaywarrSeasons/seasons.js")" = 644 ] || fail "files should be 644"
 for source in "$ROOT"/theme-packs/paywarr-*/; do

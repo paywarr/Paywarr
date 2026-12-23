@@ -1,0 +1,57 @@
+# Sourced, not run: opens the customer designs in a started container. Needs NAME, PORT, artisan() and an
+# installed Paywarr server with the accounts smoke@ and customer@example.com.
+suite_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+shop_access() {
+  test "$(artisan tinker --execute='
+    \Illuminate\Support\Facades\Auth::setUser(\App\Models\User::where("email", "smoke@example.com")->firstOrFail());
+    $settings = \Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings::class;
+    $settings::save("'"$1"'", true, "How did you hear about us?", $settings::read()["version"], "'"$1"'");
+    echo $settings::read()["mode"];
+  ')" = "$1"
+}
+dashboard_layout() {
+  artisan tinker --execute='foreach (["dashboard_layout" => ["string", "'"$2"'"], "dashboard_blocks" => ["array", array_values(array_filter(explode(",", "'"$3"'")))]] as $k => [$type, $v]) {
+    \App\Models\Setting::updateOrCreate(["key" => "theme_'"$1"'_$k", "settingable_type" => null], ["type" => $type, "value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
+}
+# Products, checkout, a service, an invoice, a ticket, Seasons and Stats.
+theme_content() {
+  docker exec "$NAME" mkdir -p /app/extensions/Gateways/PaymentFeedbackFixture
+  docker cp "$suite_dir/PaymentFeedbackFixture.php" "$NAME:/app/extensions/Gateways/PaymentFeedbackFixture/PaymentFeedbackFixture.php"
+  docker cp "$suite_dir/theme-fixtures.php" "$NAME:/tmp/theme-fixtures.php" >/dev/null
+  content="$(artisan tinker --execute='require "/tmp/theme-fixtures.php";' | tail -n 1)"
+  case "$content" in "theme-content-ready "*) ;; *) echo "The design test content failed: $content"; exit 1 ;; esac
+}
+# theme_suite <design>...: reports every problem, then fails once. Paymenter's own theme and the Paywarr
+# theme get the payment test; a pack also gets every page, the dashboard layouts and the closed shop.
+theme_suite() {
+  local pack selected layout themes_failed=0
+  for pack in "$@"; do
+    if [[ "$pack" = default || "$pack" = paywarr ]]; then
+      artisan app:settings:change theme "$pack"
+      artisan paywarr:theme-check
+      BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/payment-feedback-test.cjs" || themes_failed=1
+      continue
+    fi
+    artisan app:settings:change theme "$pack"
+    artisan paywarr:theme-check
+    selected="$(artisan tinker --execute='
+      $current = config("settings.theme");
+      $options = \App\Classes\Settings::settings()["theme"][0]["options"];
+      if (in_array($current, $options, true)) echo $current;
+    ')"
+    test "$selected" = "$pack"
+    BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/theme-test.cjs" || themes_failed=1
+    BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/payment-feedback-test.cjs" || themes_failed=1
+    # The dashboard in the layouts of the design's fields, with parts moved and left out.
+    for layout in single: rail:invoices,summary board:membership,tickets,subscriptions,invoices; do
+      dashboard_layout "$pack" "${layout%%:*}" "${layout#*:}"
+      BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_LAYOUT="$layout" node "$suite_dir/theme-test.cjs" || themes_failed=1
+    done
+    dashboard_layout "$pack" design ""
+    # Shop Access: the same design while the shop is closed to guests.
+    shop_access application
+    BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_LOCKED=1 node "$suite_dir/theme-test.cjs" || themes_failed=1
+    shop_access public
+  done
+  [ "$themes_failed" = 0 ] || { echo "A customer design has problems (above)."; return 1; }
+}

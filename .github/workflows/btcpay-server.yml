@@ -2,21 +2,12 @@ name: BTCPay Server
 # The Bitcoin gateway against a real BTCPay Server and Bitcoin Core on a private chain.
 
 on:
-  pull_request:
-    branches: [develop]
-    paths:
-      - '.github/workflows/btcpay-server.yml'
-      - 'extensions/Gateways/PaywarrBTCPay/**'
-      - 'extensions/Gateways/PaywarrCrypto/**'
-      - 'tests/crypto/btcpay-server/**'
+  # ci.yml decides when a pull request needs this.
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
-
-concurrency:
-  group: btcpay-server-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   regtest:

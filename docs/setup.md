@@ -79,6 +79,12 @@ su -s /bin/bash www-data -c "php artisan schedule:list"              # a line wi
 The extension works with Paymenter's default theme. A custom theme can add
 two things; see [For theme authors](development.md#for-theme-authors).
 
+### Paywarr Console (optional)
+
+`install.sh` and the Docker image bring [Paywarr Console](admin-console.md), one admin
+for Paymenter and Paywarr. It is off, also after an update, until you install it under
+**Extensions**. How to turn it on, off and back is in [its guide](admin-console.md#turning-it-on-and-off).
+
 ### 5. Reverse proxy
 
 Customers must be able to reach Paymenter over HTTPS. Add the proxy's IP under

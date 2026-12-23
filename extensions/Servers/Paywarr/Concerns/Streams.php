@@ -330,6 +330,9 @@ trait Streams
                 return [];
             }
         });
+        if ($violations === []) {
+            return [];
+        }
         $owners = [];
         foreach ($services as $service) {
             foreach ($this->streamAccounts(ExtensionHelper::getServiceProperties($service)) as $account) {

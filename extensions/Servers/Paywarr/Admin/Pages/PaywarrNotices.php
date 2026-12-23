@@ -174,7 +174,7 @@ class PaywarrNotices extends Page implements HasTable
 
         return $schema->components([
             \Filament\Schemas\Components\Section::make('Uptime')->description('Checked every minute; each bar is a day.')
-                ->schema([\Filament\Schemas\Components\Html::make(new \Illuminate\Support\HtmlString($rows ?: '<p style="opacity:.7">No checks yet. Configure Tracearr, Tautulli or a Silo connection.</p>'))]),
+                ->schema([\Filament\Schemas\Components\Html::make(new \Illuminate\Support\HtmlString($rows ?: '<p style="opacity:.7">' . e(__('No checks yet. Configure Tracearr, Tautulli or a Silo connection.')) . '</p>'))]),
             EmbeddedTable::make(),
         ]);
     }

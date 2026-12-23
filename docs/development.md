@@ -195,6 +195,7 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `extensions/Others/PaywarrStats/lang/da.json` | Danish |
 | `tools/stats-check.php` | Paywarr Stats' account check on the server's command line |
 | `extensions/Others/PaywarrSeasons/` | Paywarr Seasons: settings and footer hook (`PaywarrSeasons.php`), the effects (`seasons.js`), the Christmas calendar's rules (`Calendar.php`), its pages and gifts (`ChristmasCalendar.php`) and admin page (`Admin/Pages/`) |
+| `extensions/Others/PaywarrConsole/`, `public/paywarr-console/` | Paywarr Console, the unified admin; see [its guide](admin-console.md) |
 | `extensions/Others/PaywarrThemeStudio/` | Theme Studio: the designs' fields, draft and publishing (`Designs.php`) and the admin page (`Admin/Pages/`); see [Theme Studio](theme-studio.md) |
 | `themes/paywarr/`, `public/paywarr/` | Paywarr Theme (`css/app.css`, and `css/v2.css` for the V2 pages) and its prebuilt files; see [Paywarr Theme](theme.md) |
 | `public/paywarr-admin/`, `admin-theme/`, `tools/paywarr-admin-theme.sh` | Paywarr Admin Theme: its files and vendored libraries, the Paymenter files it replaces (with the v1.5.9 checksums they must match), and the script that installs them; see [Paywarr Admin Theme](theme.md#paywarr-admin-theme) |
@@ -205,7 +206,7 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `tests/seasons/` | Paywarr Seasons' tests, with their own stand-ins |
 | `tests/stats/` | Paywarr Stats' tests: the Tracearr, Tautulli and Silo stubs, stand-ins, scenarios, and the test in a real Paymenter (`integration/`) |
 | `tests/` | The test media server (`stub_server.py`, with Jellyfin and Silo), stand-ins and the cases per topic |
-| `.github/workflows/` | Tests on every push, releases from tags, the image (`docker.yml`) and the weekly Paymenter check |
+| `.github/workflows/` | `ci.yml` picks the checks of a pull request ([how](ci-cd.md)), releases from tags, the image (`docker.yml`) and the daily Paymenter check |
 | `assets/` | Logo, banner and the picture GitHub shows when the project is shared |
 
 [← Paywarr](../README.md)

@@ -236,7 +236,7 @@ class PaywarrLibraries extends Page implements HasTable
     {
         $backend = $this->backend($record);
         if ($backend === null || !$backend['ok']) {
-            return [$backend ? 'Not answering' : '?'];
+            return [$backend ? __('Not answering') : '?'];
         }
         if ($backend['kind'] === 'silo') {
             return array_column($backend['servers'], 'name');

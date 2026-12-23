@@ -61,6 +61,12 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 | BTC-5 Administration | Extend existing gateway settings, Pages, CheckoutPages and native admin permissions; consolidate status, review, refund controls, health and audit | Existing pages implemented; refund UI and any verified UX gaps planned. Responsive, accessible, translated, no folded admin sections |
 | BTC-6 Verification | Extend existing tests/crypto and exact-candidate CI; validate real BTCPay Server 2.x on-chain and Lightning, refunds, browser, concurrency, installation/rollback | On-chain regtest and owner-observed public sandbox completed; remaining exact-candidate checks, Lightning, XMR Stagenet and refund verification tracked in #191/#193. No mainnet authorization |
 
+### Unified admin (checkpoint 2026-12-23)
+
+- Done: [Paywarr Console](admin-console.md) with the Nocturne look, personal preferences, Dashboard Studio, one flow for creating and editing, English and Danish, and tests on Paymenter 1.5.9 and 1.6.1 with SQLite and MariaDB. In the image and installer, switched off.
+- Done after approval of design and architecture: amounts never cut, a fast badge for Streams and sharing, Danish for the existing pages, Firefox and WebKit, keyboard, documentation.
+- Remaining: merge approval, one Dev image, a test shop, a listen with a real screen reader. Then on by default for new shops, when the owner decides.
+
 ### Meridian customer design (checkpoint 2026-12-23)
 
 - Done: selectable pack `theme-packs/paywarr-meridian` on the existing contract, shared read-only dashboard data (`themes/paywarr/data/overview.php`), names for two unnamed Paymenter controls through the existing build-time patch, docs and tests. Gateways, admin and other designs are unchanged.

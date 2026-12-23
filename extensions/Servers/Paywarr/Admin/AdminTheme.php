@@ -36,6 +36,10 @@ class AdminTheme
     public static function tags(): string
     {
         $tags = '';
+        // Paywarr Console brings its own look; this one belongs to the classic admin.
+        if (app()->bound('paywarr.console') && app('paywarr.console')()) {
+            return $tags;
+        }
         if (!is_file(public_path('paywarr-admin/admin.css'))) {
             return $tags;
         }

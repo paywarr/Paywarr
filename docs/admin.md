@@ -1,5 +1,8 @@
 # Admin: the Paywarr pages
 
+This is the classic admin. With the optional [Paywarr Console](admin-console.md) the
+same pages are arranged by what you want to do.
+
 Paymenter's admin gets four Paywarr groups in the sidebar. Pages that belong
 together share one item there and show each other as **tabs at the top**, so
 the sidebar has 11 Paywarr items:
