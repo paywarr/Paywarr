@@ -10,7 +10,7 @@
 </dl>
 @if ($invoices !== null && array_sum($rhythm) > 0)
     @php($most = max($rhythm))
-    <section class="c-rhythm"><h2>{{ __('Paid, month by month') }}</h2><ol>@foreach ($rhythm as $month => $sum)<li @class(['is-none' => $sum <= 0]) style="--h: {{ round($sum / $most, 3) }}; --i: {{ $loop->index }}"><i></i><b>{{ $sum > 0 ? Figures::money($sum) : '' }}</b><span>{{ \Carbon\Carbon::createFromFormat('!Y-m', $month)->translatedFormat('M') }}</span></li>@endforeach</ol></section>
+    <section class="c-rhythm"><h2>{{ __('Paid, month by month') }} <small>{{ Figures::currency() }}</small></h2><ol>@foreach ($rhythm as $month => $sum)<li @class(['is-none' => $sum <= 0]) style="--h: {{ round($sum / $most, 3) }}; --i: {{ $loop->index }}" title="{{ Figures::money($sum) }}"><i></i><b>{{ $sum > 0 ? number_format($sum) : '' }}</b><span>{{ \Carbon\Carbon::createFromFormat('!Y-m', $month)->translatedFormat('M') }}</span></li>@endforeach</ol></section>
 @endif
 @if ($services !== null)
     <section class="c-block"><h2>{{ __('Subscriptions') }}</h2>

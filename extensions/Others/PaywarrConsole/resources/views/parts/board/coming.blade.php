@@ -1,4 +1,5 @@
 @php use Paymenter\Extensions\Others\PaywarrConsole\Figures; @endphp
 @php($most = max(1, ...array_map(fn ($d) => $d['sums'][Figures::currency()] ?? 0, $coming)))
-<div class="c-coming"><h2>{{ __('Two weeks ahead') }}</h2><p class="c-note">{{ __('Subscriptions that renew, day by day') }}</p>
+{{-- Amounts too long for a day's square make it a list. --}}
+<div @class(['c-coming', 'is-list' => max([0, ...array_map(fn ($d) => $d['sums'] ? mb_strlen(implode(' + ', Figures::lines($d['sums']))) : 0, $coming)]) > 7])><h2>{{ __('Two weeks ahead') }}</h2><p class="c-note">{{ __('Subscriptions that renew, day by day') }}</p>
     <ol>@foreach ($coming as $entry)<li @class(['is-none' => !$entry['people'], 'is-today' => $loop->first]) style="--h: {{ round(($entry['sums'][Figures::currency()] ?? 0) / $most, 3) }}; --i: {{ $loop->index }}"><time datetime="{{ $entry['day']->toDateString() }}"><span>{{ $entry['day']->translatedFormat('D') }}</span><b>{{ $entry['day']->translatedFormat('j') }}</b></time>@if ($entry['people'])<strong>{{ implode(' + ', Figures::lines($entry['sums'])) }}</strong><small>{{ $entry['name'] ?? trans_choice('{1} one person|[2,*] :count people', $entry['people']) }}</small>@endif</li>@endforeach</ol></div>
