@@ -35,7 +35,7 @@
                     <p class="pw-monero__hint">{{ __('These are historical checks, not proof of checkout readiness. Verify Lightning node reachability and incoming liquidity in BTCPay Server before enabling Lightning.') }}</p>
                     @if($network['server'])
                         <div><label class="pw-monero__eyebrow" for="webhook-{{ $environment }}">{{ __('Webhook address for BTCPay Server') }}</label>
-                            <input id="webhook-{{ $environment }}" readonly value="{{ route('extensions.paywarr-btcpay.webhook',['environment'=>$environment]) }}"></div>
+                            <input id="webhook-{{ $environment }}" {{ __('readonly') }} value="{{ route('extensions.paywarr-btcpay.webhook',['environment'=>$environment]) }}"></div>
                     @endif
                     <form method="post" action="{{ route('extensions.paywarr-btcpay.connection') }}">@csrf
                         <input type="hidden" name="environment" value="{{ $environment }}">
@@ -83,7 +83,7 @@
                                 <div class="pw-monero__hint">{{ __('Remaining refundable: :amount :currency',['amount'=>$nativeRefunds[$row['order_id']]['remaining'],'currency'=>$row['currency']]) }}</div>
                             @endif
                         </td>
-                        <td class="p-3">@if(($row['seen']['paid']??'0')!=='0'){{ $row['seen']['paid'] }} BTC @endif</td>
+                        <td class="p-3">@if(($row['seen']['paid']??'0')!=='0'){{ $row['seen']['paid'] }} {{ __('BTC') }} @endif</td>
                         <td class="p-3 break-all" style="min-width:12rem">{{ $row['order_id'] }}@foreach($row['seen']['payments']??[] as $id)<div class="pw-monero__hint">{{ $id }}</div>@endforeach</td>
                         <td class="p-3"><div class="grid gap-2">
                             @if($row['provider_id']&&in_array($row['state'],['pending','review_ready','expired','review'],true))

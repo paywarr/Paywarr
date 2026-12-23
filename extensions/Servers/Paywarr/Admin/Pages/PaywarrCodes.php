@@ -94,7 +94,7 @@ class PaywarrCodes extends Page implements HasTable
         }
 
         return $schema->components([
-            Section::make()->columns(['default' => 2, 'lg' => max(1, min(6, count($tiles)))])->schema($tiles ?: [TextEntry::make('none')->hiddenLabel()->state('No codes yet.')]),
+            Section::make()->columns(['default' => 2, 'lg' => max(1, min(6, count($tiles)))])->schema($tiles ?: [TextEntry::make('none')->hiddenLabel()->state(__('No codes yet.'))]),
             EmbeddedTable::make(),
         ]);
     }

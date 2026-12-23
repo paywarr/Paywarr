@@ -95,7 +95,7 @@ class PaywarrMails extends Page implements HasTable
                 $rows = [];
                 foreach (Paywarr::mailCatalog() as $id => $entry) {
                     $choice = $choices[$id] ?? [];
-                    $rows[$id] = ['id' => $id, 'name' => $entry['name'], 'about' => $entry['about'], 'kind' => $entry['kind'], 'html' => !empty($entry['html']),
+                    $rows[$id] = ['id' => $id, 'name' => __($entry['name']), 'about' => __($entry['about']), 'kind' => $entry['kind'], 'html' => !empty($entry['html']),
                         'status' => !empty($choice['off']) ? 'off' : (($choice['subject'] ?? '') !== '' || ($choice['text'] ?? '') !== '' ? 'own' : 'on'),
                         'sent' => $sent[$id] ?? 0];
                 }

@@ -50,7 +50,7 @@ class StatsTrends extends Page
         return $schema->components([
             Section::make()->columns(['default' => 2, 'lg' => 4])->schema([
                 TextEntry::make('paying')->label('Paying customers')->state((string) $t['paying']),
-                TextEntry::make('watching')->label('Watched in 30 days')->state($t['watching'] . ' of ' . $t['paying']),
+                TextEntry::make('watching')->label('Watched in 30 days')->state(__(':count of :all', ['count' => $t['watching'], 'all' => $t['paying']])),
                 TextEntry::make('idle')->label('Nothing in 14 days')->state((string) $t['idle_14'])->color($t['idle_14'] ? 'warning' : null),
                 TextEntry::make('less')->label('Watching half or less than before')->state($t['compared'] ? (string) count($t['less']) : '—')->color($t['less'] ? 'danger' : null),
             ]),

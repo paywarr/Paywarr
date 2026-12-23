@@ -45,7 +45,7 @@ class PaywarrReports extends Page
     {
         $month = $this->month !== '' ? $this->month : date('Y-m');
 
-        return 'Report for ' . date('F Y', strtotime($month . '-01')) . ($this->month === '' ? ' (so far)' : '');
+        return __($this->month === '' ? 'Report for :month (so far)' : 'Report for :month', ['month' => date('F Y', strtotime($month . '-01'))]);
     }
 
     protected function getHeaderActions(): array
@@ -149,6 +149,6 @@ class PaywarrReports extends Page
     {
         $r = $this->report;
 
-        return 'Made ' . date('M j, Y H:i', (int) ($r['made'] ?? time())) . '. A report for the month before is made on the 1st and kept for two years.';
+        return __('Made :time. A report for the month before is made on the 1st and kept for two years.', ['time' => date('M j, Y H:i', (int) ($r['made'] ?? time()))]);
     }
 }

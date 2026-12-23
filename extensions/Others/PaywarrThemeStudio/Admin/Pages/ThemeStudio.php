@@ -162,7 +162,7 @@ class ThemeStudio extends Page implements HasForms
                 . implode('', array_map(fn (string $pair) => '<li>' . e($pair) . '</li>', $unreadable)) . '</ul></div>' : '')
             . '<div style="position:sticky;top:5rem;overflow-x:auto"><div style="width:' . $width * $scale . 'px;height:720px;overflow:hidden;border:1px solid rgba(127,127,127,.35);border-radius:14px">'
             . '<iframe title="Preview" src="' . e(route($page, [Preview::QUERY => $this->previewed])) . '" style="width:' . $width . 'px;max-width:none;height:' . 720 / $scale . 'px;border:0;transform:scale(' . $scale . ');transform-origin:0 0"></iframe></div>'
-            . '<p style="margin-top:.5rem;opacity:.75">Only you see this. Links and buttons are off in the preview.</p></div>';
+            . '<p style="margin-top:.5rem;opacity:.75">' . e(__('Only you see this. Links and buttons are off in the preview.')) . '</p></div>';
     }
 
     protected function getHeaderActions(): array

@@ -149,14 +149,14 @@ trait StatsPage
         } catch (Throwable $e) {
             report($e);
 
-            return 'Could not be read: ' . $e->getMessage();
+            return __('Could not be read:') . ' ' . $e->getMessage();
         }
-        $line = 'The last 60 days of plays from Tracearr and Silo, as of ' . date('H:i', (int) $data['at']) . '. A play counts after 2 minutes.';
+        $line = __('The last 60 days of plays from Tracearr and Silo, as of :time. A play counts after 2 minutes.', ['time' => date('H:i', (int) $data['at'])]);
         foreach ($data['cut'] ?? [] as $source => $back) {
             $line .= ' ' . self::cutText($source, (int) $back);
         }
 
-        return $data['errors'] ? $line . ' Not all could be read: ' . implode(' ', $data['errors']) : $line;
+        return $data['errors'] ? $line . ' ' . __('Not all could be read:') . ' ' . implode(' ', $data['errors']) : $line;
     }
 
     /** "Incomplete: …" for a source with more plays than could be read. */
@@ -185,21 +185,21 @@ trait StatsPage
     public static function ago(?int $at): string
     {
         if ($at === null) {
-            return 'Never';
+            return __('Never');
         }
         $days = intdiv(max(0, time() - $at), 86400);
 
         return match (true) {
-            $days === 0 => 'Today',
-            $days === 1 => 'Yesterday',
-            $days < 60 => $days . ' days ago',
+            $days === 0 => __('Today'),
+            $days === 1 => __('Yesterday'),
+            $days < 60 => __(':count days ago', ['count' => $days]),
             default => date('M j, Y', $at),
         };
     }
 
     public static function trendText(?int $trend): string
     {
-        return $trend === null ? 'New' : ($trend > 0 ? '+' : '') . $trend . '%';
+        return $trend === null ? __('New') : ($trend > 0 ? '+' : '') . $trend . '%';
     }
 
     /**
@@ -213,8 +213,8 @@ trait StatsPage
         $names = '';
         foreach (array_values($values) as $i => $value) {
             $h = $value > 0 ? max(3, (int) round($value / $max * $height)) : 2;
-            $label = (string) ($labels[$i] ?? '');
-            $bars .= '<div title="' . e($label . ': ' . $value . ' ' . $unit) . '" style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:' . ($height + 14) . 'px">'
+            $label = ($labels[$i] ?? '') === '' ? '' : (string) __($labels[$i]);
+            $bars .= '<div title="' . e($label . ': ' . $value . ' ' . __($unit)) . '" style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:' . ($height + 14) . 'px">'
                 . ($value > 0 ? '<div style="font-size:10px;opacity:.7;line-height:12px;margin-bottom:2px">' . $value . '</div>' : '')
                 . '<div style="width:100%;height:' . $h . 'px;border-radius:3px 3px 0 0;background:' . ($value > 0 ? '#8b5cf6' : 'rgba(139,92,246,.18)') . '"></div></div>';
             $names .= '<div style="flex:1;text-align:center;font-size:10px;opacity:.6;overflow:hidden;white-space:nowrap">' . e($label) . '</div>';
@@ -233,11 +233,11 @@ trait StatsPage
     public static function list(array $rows, array $columns, string $empty = 'Nothing yet'): HtmlString
     {
         if (!$rows) {
-            return new HtmlString('<p style="opacity:.6;font-size:14px">' . e($empty) . '</p>');
+            return new HtmlString('<p style="opacity:.6;font-size:14px">' . e(__($empty)) . '</p>');
         }
         $head = '';
         foreach (array_keys($columns) as $i => $label) {
-            $head .= '<th style="text-align:' . ($i === 0 ? 'left' : 'right') . ';font-weight:500;opacity:.6;padding:4px 8px;font-size:12px">' . e($label) . '</th>';
+            $head .= '<th style="text-align:' . ($i === 0 ? 'left' : 'right') . ';font-weight:500;opacity:.6;padding:4px 8px;font-size:12px">' . e(__($label)) . '</th>';
         }
         $body = '';
         foreach ($rows as $row) {

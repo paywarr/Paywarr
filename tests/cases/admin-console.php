@@ -140,6 +140,7 @@ test('admin console: every text is in Danish too', function () {
             preg_match_all('/:[a-z]+/', $from, $a);
             preg_match_all('/:[a-z]+/', $to, $b);
             same([], array_diff(array_unique($b[0]), $a[0]), "\"$from\" fills in the same things");
+            same(substr_count($from, '#'), substr_count($to, '#'), "\"$from\" has a place for the same numbers and names");
         }
     }
 });

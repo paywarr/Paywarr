@@ -53,7 +53,7 @@ class PaywarrChecks extends Page implements HasTable
                         'attention' => 'Failed access operations require attention.',
                         'stale' => 'Last observation is stale; current status is unknown.',
                         'observed_clear' => 'No failures recorded in the last completed run.',
-                        default => 'No valid completed retry observation. Current status is unknown.',
+                        default => __('No valid completed retry observation. Current status is unknown.'),
                     };
                     if ($summary['finished_at'] === null) {
                         return $message;
@@ -121,7 +121,7 @@ class PaywarrChecks extends Page implements HasTable
         }
         $keyed = [];
         foreach ($rows as $i => $row) {
-            $keyed['check-' . $i] = $row;
+            $keyed['check-' . $i] = ['what' => __($row['what']), 'detail' => __($row['detail'])] + $row;
         }
 
         return $keyed;

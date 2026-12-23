@@ -88,7 +88,7 @@ class PaywarrSatisfaction extends Page implements HasTable
             ]),
             Grid::make(['default' => 1, 'lg' => 2])->schema([
                 Section::make('Why they cancelled')->description('One-click answers in the mail after cancelling')->schema([
-                    TextEntry::make('why')->hiddenLabel()->state($counts ? array_map(fn ($r, $n) => Paywarr::cancelReasonLabel($r) . ': ' . $n, array_keys($counts), $counts) : ['No answers yet'])->listWithLineBreaks(),
+                    TextEntry::make('why')->hiddenLabel()->state($counts ? array_map(fn ($r, $n) => Paywarr::cancelReasonLabel($r) . ': ' . $n, array_keys($counts), $counts) : [__('No answers yet')])->listWithLineBreaks(),
                 ]),
                 Section::make('In their own words')->description('The reason written when cancelling in Paymenter')->schema([
                     TextEntry::make('own')->hiddenLabel()->state($paymenter ?: ['None in the last 6 months'])->listWithLineBreaks(),
