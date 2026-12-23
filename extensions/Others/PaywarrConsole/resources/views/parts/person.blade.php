@@ -8,6 +8,10 @@
     @if ($invoices !== null)<div><dt>{{ __('Paid so far') }}</dt><dd>{{ implode(' + ', Figures::lines($paid)) }}</dd></div><div @if ($owes) data-tone="warn" @endif><dt>{{ __('Owes') }}</dt><dd>{{ implode(' + ', Figures::lines($owes)) }}</dd></div>@endif
     @if ($access !== null)<div><dt>{{ __('Shop access') }}</dt><dd class="is-word">{{ ['none' => __('No application'), 'pending' => __('Has applied'), 'invited' => __('Invited'), 'approved' => __('Approved'), 'declined' => __('Declined'), 'revoked' => __('Revoked')][$access] ?? $access }}</dd></div>@endif
 </dl>
+@if ($invoices !== null && array_sum($rhythm) > 0)
+    @php($most = max($rhythm))
+    <section class="c-rhythm"><h2>{{ __('Paid, month by month') }}</h2><ol>@foreach ($rhythm as $month => $sum)<li @class(['is-none' => $sum <= 0]) style="--h: {{ round($sum / $most, 3) }}; --i: {{ $loop->index }}"><i></i><b>{{ $sum > 0 ? Figures::money($sum) : '' }}</b><span>{{ \Carbon\Carbon::createFromFormat('!Y-m', $month)->translatedFormat('M') }}</span></li>@endforeach</ol></section>
+@endif
 @if ($services !== null)
     <section class="c-block"><h2>{{ __('Subscriptions') }}</h2>
         <ul class="c-rows">@forelse ($services as $service)<li><a href="{{ \App\Admin\Resources\ServiceResource::getUrl('edit', ['record' => $service]) }}" wire:navigate><strong>{{ $service->product?->name }}</strong><small>{{ $service->cancellation ? __('Ends') : ($service->status === 'active' ? __('Renews') : __('Until')) }} {{ $service->expires_at?->translatedFormat('j M Y') ?? '—' }}</small><b class="c-word" data-tone="{{ ['active' => 'good', 'pending' => 'warn', 'suspended' => 'bad'][$service->status] ?? 'calm' }}">{{ __(ucfirst($service->status)) }}</b></a></li>@empty<li class="c-empty"><p>{{ __('No subscriptions yet.') }}</p></li>@endforelse</ul></section>

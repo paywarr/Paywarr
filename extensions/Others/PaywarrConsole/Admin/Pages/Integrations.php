@@ -2,7 +2,6 @@
 
 namespace Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages;
 
-use App\Admin\Pages\Extension as ThirdParty;
 use App\Admin\Resources\ExtensionResource;
 use App\Admin\Resources\GatewayResource;
 use App\Admin\Resources\ServerResource;
@@ -53,6 +52,7 @@ class Integrations extends Page
         $items = collect(Directory::all());
 
         return ['items' => $items->when($this->group !== 'all', fn ($all) => $all->where('group', $this->group))->groupBy('group'), 'counts' => $items->countBy('group'),
-            'on' => $items->where('state', 'on')->count(), 'thirdParty' => ThirdParty::canAccess() ? ThirdParty::getUrl() : null];
+            'on' => $items->where('state', 'on')->count(),
+            'attention' => $items->filter(fn ($item) => $item['note'] !== null && $item['alarm'] || $item['state'] === 'part')->count(), 'free' => $items->where('state', 'new')->count()];
     }
 }

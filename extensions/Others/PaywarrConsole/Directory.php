@@ -28,13 +28,12 @@ final class Directory
         'Stripe' => ['Stripe', 'payments', 'Cards, wallets and saved payment methods.', 'ri-bank-card-line'],
         'PayPal' => ['PayPal', 'payments', 'PayPal checkout and subscriptions.', 'ri-paypal-line'],
         'Mollie' => ['Mollie', 'payments', 'European payment methods.', 'ri-bank-line'],
-        'PaywarrStats' => ['Viewing insights', 'modules', 'What customers watch, per server and over time.', 'ri-bar-chart-2-line'],
-        'PaywarrSeasons' => ['Seasons', 'modules', 'Calendar, votes, event cards and effects.', 'ri-snowy-line'],
-        'PaywarrThemeStudio' => ['Theme Studio', 'modules', 'Change the shop\'s design in a draft and publish it.', 'ri-palette-line'],
-        'PaywarrConsole' => ['Paywarr Console', 'modules', 'This administration.', 'ri-layout-masonry-line'],
-        'DiscordNotifications' => ['Discord notifications', 'modules', 'Shop events in a Discord channel.', 'ri-discord-line'],
-        'Announcements' => ['Announcements', 'modules', 'News on the customer\'s dashboard.', 'ri-megaphone-line'],
-        'Affiliates' => ['Affiliates', 'modules', 'Partners who earn on new customers.', 'ri-share-line'],
+        'PaywarrStats' => ['Viewing insights', 'native', 'What customers watch, per server and over time.', 'ri-bar-chart-2-line'],
+        'PaywarrSeasons' => ['Seasons', 'native', 'Calendar, votes, event cards and effects.', 'ri-snowy-line'],
+        'PaywarrThemeStudio' => ['Theme Studio', 'native', 'Change the shop\'s design in a draft and publish it.', 'ri-palette-line'],
+        'DiscordNotifications' => ['Discord notifications', 'native', 'Shop events in a Discord channel.', 'ri-discord-line'],
+        'Announcements' => ['Announcements', 'native', 'News on the customer\'s dashboard.', 'ri-megaphone-line'],
+        'Affiliates' => ['Affiliates', 'native', 'Partners who earn on new customers.', 'ri-share-line'],
     ];
 
     /** Shop-wide connections under Membership settings: name => [the settings that must be filled, what it does, icon]. */
@@ -47,7 +46,7 @@ final class Directory
         'Radarr' => [['radarr_url', 'radarr_api_key'], 'Films on their way.', 'ri-film-line'],
     ];
 
-    public const GROUPS = ['payments' => 'Payments', 'delivery' => 'Delivery', 'connections' => 'Connections', 'modules' => 'Modules'];
+    public const GROUPS = ['payments' => 'Taking payments', 'delivery' => 'Delivering what people buy', 'connections' => 'Connected services', 'native' => 'Built in', 'other' => 'Other extensions'];
 
     /** @return list<array> */
     public static function all(): array
@@ -66,7 +65,7 @@ final class Directory
                 $names = ['jellyfin' => 'Jellyfin', 'plex' => 'Plex', 'emby' => 'Emby', 'silo' => 'Silo', 'wizarr' => 'Wizarr'];
                 $items[] = self::item('server:' . $server->id, $server->extension, $server->name, 'delivery', 'on', ServerResource::getUrl('edit', ['record' => $server]), [
                     'test' => ExtensionHelper::hasFunction($server, 'testConfig'), 'about' => $server->extension === 'Paywarr' ? __(':type accounts for paying customers.', ['type' => $names[$type] ?? __('Media')]) : null,
-                    'icon' => 'ri-server-line', 'note' => $answers->contains(fn ($a) => empty($a['ok'])) && $server->extension === 'Paywarr' ? __('Did not answer last time') : null]);
+                    'icon' => 'ri-server-line', 'note' => $answers->contains(fn ($a) => empty($a['ok'])) && $server->extension === 'Paywarr' ? __('Did not answer last time') : null, 'alarm' => true]);
             }
         }
         if (class_exists(PaywarrSettings::class) && PaywarrSettings::canAccess()) {
@@ -74,13 +73,13 @@ final class Directory
             foreach (self::CONNECTIONS as $name => [$keys, $about, $icon]) {
                 $filled = count(array_filter($keys, fn ($key) => trim((string) ($values[$key] ?? '')) !== ''));
                 $items[] = ['id' => 'connection:' . $name, 'name' => $name, 'group' => 'connections', 'about' => __($about), 'icon' => $icon, 'test' => false, 'toggle' => false,
-                    'state' => $filled === count($keys) ? 'on' : ($filled ? 'part' : 'new'), 'url' => PaywarrSettings::getUrl(), 'note' => null, 'known' => true];
+                    'state' => $filled === count($keys) ? 'on' : ($filled ? 'part' : 'new'), 'url' => PaywarrSettings::getUrl(), 'note' => null, 'alarm' => false, 'known' => true];
             }
         }
         if (ExtensionResource::canViewAny()) {
-            foreach (Extension::where('type', 'other')->with('settings')->get() as $extension) {
-                $items[] = self::item('module:' . $extension->id, $extension->extension, $extension->name, 'modules', $extension->enabled ? 'on' : 'off', ExtensionResource::getUrl('edit', ['record' => $extension]), [
-                    'toggle' => $extension->extension !== 'PaywarrConsole' && ExtensionResource::canEdit($extension)]);
+            foreach (Extension::where('type', 'other')->where('extension', '!=', 'PaywarrConsole')->with('settings')->get() as $extension) {
+                $items[] = self::item('module:' . $extension->id, $extension->extension, $extension->name, 'other', $extension->enabled ? 'on' : 'off', ExtensionResource::getUrl('edit', ['record' => $extension]), [
+                    'toggle' => ExtensionResource::canEdit($extension)]);
             }
         }
         // Supported here, but not set up yet.
@@ -152,7 +151,7 @@ final class Directory
         [$title, , $about, $icon] = self::KNOWN[$extension] ?? [$name, $group, __('Third-party extension :name.', ['name' => $extension]), 'ri-puzzle-2-line'];
         $known = isset(self::KNOWN[$extension]) || $extension === 'Paywarr';
 
-        return array_filter($more, fn ($value) => $value !== null) + ['id' => $id, 'extension' => $extension, 'name' => $group === 'delivery' ? $name : __($title), 'group' => $group, 'about' => $known ? __($about) : $about, 'icon' => $icon,
-            'state' => $state, 'url' => $url, 'test' => false, 'toggle' => false, 'note' => null, 'known' => $known];
+        return array_filter($more, fn ($value) => $value !== null) + ['id' => $id, 'extension' => $extension, 'name' => $group === 'delivery' ? $name : __($title), 'group' => self::KNOWN[$extension][1] ?? $group, 'about' => $known ? __($about) : $about, 'icon' => $icon,
+            'state' => $state, 'url' => $url, 'test' => false, 'toggle' => false, 'note' => null, 'alarm' => false, 'known' => $known];
     }
 }

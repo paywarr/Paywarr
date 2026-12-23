@@ -10,6 +10,18 @@ final class Shell
 {
     public const KEY = 'paywarr.shell';
 
+    public const LOOK = 'paywarr.look';
+
+    /** Two directions under review; one of them stays. */
+    public const LOOKS = ['nocturne' => 'Nocturne', 'bureau' => 'Bureau'];
+
+    public static function look(): string
+    {
+        $look = (request()->hasSession() ? request()->session()->get(self::LOOK) : null) ?? self::setting('look');
+
+        return isset(self::LOOKS[$look]) ? $look : 'nocturne';
+    }
+
     public static function on(): bool
     {
         $first = self::setting('first') === 'classic' ? 'classic' : 'console';

@@ -60,7 +60,7 @@ final class Map
             '' => [self::R . 'TicketResource' => ['Tickets', 'helpdesk replies'], self::W . 'Help' => ['Help page', 'guides faq'], self::W . 'Notices' => ['Status page', 'incident maintenance']],
         ]],
         'integrations' => ['Integrations', 'ri-plug-2-line', [
-            '' => [self::N . 'Integrations' => ['Integration Center', 'connect btcpay monero discord silo plugins'], self::R . 'ExtensionResource' => ['Module settings', 'extensions install']],
+            '' => [self::N . 'Integrations' => ['Integration Center', 'connect btcpay monero discord silo plugins']],
         ]],
         'system' => ['System', 'ri-equalizer-line', [
             '' => [self::N . 'Setup' => ['Shop settings', 'configuration'], self::W . 'Settings' => ['Membership settings', 'paywarr reminders loyalty discord'], self::R . 'RoleResource' => ['Team roles', 'permissions staff'],
@@ -68,7 +68,7 @@ final class Map
             'Health' => [self::W . 'Checks' => ['Checks', 'problems setup'], self::W . 'Status' => ['Connections', 'servers online'], self::W . 'MediaOperations' => ['Media operations', 'downloads sonarr radarr'],
                 self::C . 'CronStats' => ['Scheduled jobs', 'cron'], self::R . 'FailedJobResource' => ['Failed jobs', 'queue']],
             'Records' => [self::R . 'Audits\\AuditResource' => ['Audit log', 'history changes'], self::R . 'EmailLogResource' => ['Mail log', 'emails'], self::R . 'ErrorLogResource' => ['Error log', 'debug'], self::R . 'HttpLogResource' => ['HTTP log', 'debug']],
-            'Maintenance' => [self::W . 'Updates' => ['Paywarr updates', 'version'], self::C . 'Updates' => ['Platform updates', 'paymenter version'], self::W . 'Backup' => ['Backup', 'restore export']],
+            'Maintenance' => [self::R . 'ExtensionResource' => ['Extension records', 'modules install advanced'], self::W . 'Updates' => ['Paywarr updates', 'version'], self::C . 'Updates' => ['Platform updates', 'paymenter version'], self::W . 'Backup' => ['Backup', 'restore export'], self::N . 'About' => ['About', 'version licence credits']],
         ]],
     ];
 
@@ -76,7 +76,7 @@ final class Map
     public const ELSEWHERE = [
         self::C . 'Dashboard' => 'Today; the old dashboard is in the classic admin',
         self::C . 'Settings' => 'Shop settings (the same form)',
-        self::C . 'Extension' => 'Integration Center → Third-party modules',
+        self::C . 'Extension' => 'Not in the console: Paymenter\'s marketplace. The classic admin still has it',
         self::W . 'Overview' => 'The navigation itself',
         self::N . 'Customer' => 'Customers',
         'App\\Admin\\Clusters\\Extensions' => 'Groups pages only',

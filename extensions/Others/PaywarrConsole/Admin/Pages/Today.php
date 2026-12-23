@@ -48,17 +48,17 @@ class Today extends Page
             $now->hour < 5 => __('Still up'), $now->hour < 12 => __('Good morning'), $now->hour < 18 => __('Good afternoon'), default => __('Good evening') }];
         if ($money) {
             $received = Figures::received($now->subDays($this->days - 1)->startOfDay(), $now);
-            $before = Figures::sum(Figures::received($now->subDays(2 * $this->days - 1)->startOfDay(), $now->subDays($this->days)->endOfDay()));
+            $before = Figures::sum($earlier = Figures::received($now->subDays(2 * $this->days - 1)->startOfDay(), $now->subDays($this->days)->endOfDay()));
             $ahead = $services ? Figures::renewals($now, $now->addDays((int) ceil($this->days / 2))->endOfDay()) : [];
             $code = Figures::currency();
             $sum = array_sum($received[$code] ?? []);
             $data += ['received' => Figures::sum($received), 'change' => ($before[$code] ?? 0) > 0 ? ($sum - $before[$code]) / $before[$code] : null,
-                'expected' => Figures::sum($ahead), 'line' => self::line($received[$code] ?? [], $ahead[$code] ?? [], $now, $this->days)];
+                'expected' => Figures::sum($ahead), 'line' => self::line($received[$code] ?? [], $ahead[$code] ?? [], $earlier[$code] ?? [], $now, $this->days)];
         }
         if ($services) {
             $data += ['monthly' => Figures::monthly(), 'active' => Service::where('status', Service::STATUS_ACTIVE)->count(),
                 'joined' => Service::where('status', Service::STATUS_ACTIVE)->where('created_at', '>=', $now->subDays($this->days))->count(),
-                'next' => Service::where('status', Service::STATUS_ACTIVE)->whereBetween('expires_at', [$now, $now->addDays(14)])->with(['user', 'product', 'plan'])->orderBy('expires_at')->limit(6)->get()];
+                'coming' => self::coming($now)];
         }
         if (InvoiceResource::canViewAny()) {
             $data += ['outstanding' => Figures::outstanding()];
@@ -68,8 +68,24 @@ class Today extends Page
         return $data;
     }
 
+    /** The next two weeks: who renews each day and for how much. @return list<array{day: CarbonImmutable, names: list<string>, sums: array}> */
+    private static function coming(CarbonImmutable $now): array
+    {
+        $services = Service::where('status', Service::STATUS_ACTIVE)->whereBetween('expires_at', [$now->startOfDay(), $now->addDays(13)->endOfDay()])->with('user:id,first_name,last_name,email')
+            ->orderBy('expires_at')->get(['id', 'user_id', 'price', 'quantity', 'currency_code', 'expires_at'])->groupBy(fn ($service) => $service->expires_at->toDateString());
+        $days = [];
+        for ($i = 0; $i < 14; $i++) {
+            $day = $now->addDays($i);
+            $today = $services[$day->toDateString()] ?? collect();
+            $days[] = ['day' => $day, 'names' => $today->map(fn ($service) => $service->user?->name ?? '?')->all(),
+                'sums' => $today->groupBy('currency_code')->map(fn ($same) => $same->sum(fn ($service) => $service->price * max(1, (int) $service->quantity)))->all()];
+        }
+
+        return $days;
+    }
+
     /** Received and expected money on one axis with today between them. @return array{bars: list<array>, top: float} */
-    private static function line(array $received, array $ahead, CarbonImmutable $now, int $days): array
+    private static function line(array $received, array $ahead, array $earlier, CarbonImmutable $now, int $days): array
     {
         $bars = [];
         for ($i = $days - 1; $i >= 0; $i--) {
@@ -81,6 +97,15 @@ class Today extends Page
             $bars[] = ['day' => $day, 'sum' => $ahead[$day->toDateString()] ?? 0, 'kind' => 'ahead'];
         }
 
-        return ['bars' => $bars, 'top' => max(1, ...array_column($bars, 'sum'))];
+        // The same as running totals, with the period before beside it.
+        $run = 0;
+        $before = 0;
+        foreach ($bars as $i => &$bar) {
+            $bar['run'] = $run += $bar['sum'];
+            $bar['before'] = $i < $days ? $before += max(0, $earlier[$bar['day']->subDays($days)->toDateString()] ?? 0) : null;
+        }
+        unset($bar);
+
+        return ['bars' => $bars, 'top' => max(1, ...array_column($bars, 'sum')), 'peak' => max(1, $run, $before), 'now' => $days - 1];
     }
 }

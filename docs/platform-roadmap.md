@@ -64,7 +64,7 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 ### Unified admin (checkpoint 2026-12-23)
 
 - Done: discovery, architecture decision and a working prototype, [Paywarr Console](admin-console.md), on `feature/unified-admin`. Not shipped.
-- Next: the owner decides on the direction. Do not start the full build, packaging or a release before that.
+- Approved: the hybrid architecture and the unified workflows. Open: the look (Nocturne or Bureau). Do not start the [remaining steps](admin-console.md#roadmap), packaging or a release before that choice.
 
 ### Meridian customer design (checkpoint 2026-12-23)
 

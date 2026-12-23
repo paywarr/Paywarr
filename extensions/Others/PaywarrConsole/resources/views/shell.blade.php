@@ -20,16 +20,16 @@
     $title = trim(strip_tags((string) ($livewire?->getTitle() ?? '')));
 @endphp
 @push('styles')
-    <link rel="preload" href="{{ asset('paywarr-console/schibsted-grotesk.woff2') }}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{{ Shell::asset('console.css') }}">
+        <link rel="stylesheet" href="{{ Shell::asset('console.css') }}">
+    <link rel="stylesheet" href="{{ Shell::asset(Shell::look() . '.css') }}">
     <script @if ($nonce = \Illuminate\Support\Facades\Vite::cspNonce()) nonce="{{ $nonce }}" @endif>
         (() => { try { const t = localStorage.getItem('pwc-theme') || 'system'; localStorage.setItem('filament:theme:mode', t);
             document.documentElement.dataset.density = localStorage.getItem('pwc-density') || @js(Shell::density()) } catch (e) {} })()
     </script>
     <script defer data-navigate-track src="{{ Shell::asset('console.js') }}"></script>
 @endpush
-<x-filament-panels::layout.base :livewire="$livewire" class="c-body">
-    <div class="c-shell" data-console @if ($accent) style="--c-accent: {{ $accent }}" @endif>
+<x-filament-panels::layout.base :livewire="$livewire" class="c-body look-{{ Shell::look() }}">
+    <div class="c-shell {{ $goal && collect($goal['sections'])->flatten(1)->count() > 1 ? 'has-places' : '' }}" data-console @if ($accent) style="--c-accent: {{ $accent }}" @endif>
         <a class="c-skip" href="#fi-main-content">{{ __('filament-panels::layout.skip_to_content.label') }}</a>
 
         <nav class="c-rail" aria-label="{{ __('Areas') }}">
@@ -75,7 +75,7 @@
                 <button type="button" class="c-find" data-c-palette><x-filament::icon icon="ri-search-line" /><span>{{ __('Search or jump to') }}</span><kbd>⌘K</kbd></button>
                 {{ FilamentView::renderHook(PanelsRenderHook::USER_MENU_BEFORE) }}
                 <div class="c-me" x-data="{ open: false }" x-on:keydown.escape="open = false" x-on:click.outside="open = false">
-                    <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open" aria-label="{{ __('Your menu') }}"><img src="{{ filament()->getUserAvatarUrl(auth()->user()) }}" alt=""></button>
+                    <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open" aria-label="{{ __('Your menu') }}">@include('paywarr-console::parts.face', ['user' => auth()->user()])</button>
                     <div class="c-pop" x-show="open" x-cloak x-transition.opacity.duration.120ms>
                         <p><strong>{{ auth()->user()->name }}</strong><small>{{ auth()->user()->email }}</small></p>
                         <div role="group" aria-label="{{ __('Appearance') }}" class="c-seg">@foreach (['light' => __('Light'), 'dark' => __('Dark'), 'system' => __('Auto')] as $mode => $label)<button type="button" data-c-theme="{{ $mode }}">{{ $label }}</button>@endforeach</div>
@@ -94,7 +94,7 @@
                 {{ FilamentView::renderHook(PanelsRenderHook::CONTENT_END, scopes: $scopes) }}
             </main>
             {{ FilamentView::renderHook(PanelsRenderHook::CONTENT_AFTER, scopes: $scopes) }}
-            <footer class="c-foot">{{ FilamentView::renderHook(PanelsRenderHook::FOOTER, scopes: $scopes) }}<x-admin-footer /></footer>
+            <footer class="c-foot">{{ FilamentView::renderHook(PanelsRenderHook::FOOTER, scopes: $scopes) }}</footer>
         </div>
 
         {{-- Phone: the four most used areas, and everything else one tap away. --}}

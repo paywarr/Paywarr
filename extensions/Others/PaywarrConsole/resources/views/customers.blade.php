@@ -5,13 +5,14 @@
         <div class="c-chips" role="group" aria-label="{{ __('Show') }}">@foreach (static::SEGMENTS as $key => $label)<button type="button" wire:click="$set('segment', '{{ $key }}')" aria-pressed="{{ $segment === $key ? 'true' : 'false' }}">{{ __($label) }} <small>{{ $counts[$key] }}</small></button>@endforeach</div></div>
     <div class="c-with-pane">
         <div class="c-list" wire:loading.class="is-busy" wire:target="search,segment">
+            @if ($people->isNotEmpty())<p class="c-list-head" aria-hidden="true"><span></span><span>{{ __('Customer') }}</span><span>{{ __('Has') }}</span><span>{{ __('Each month') }}</span><span>{{ __('Standing') }}</span></p>@endif
             @forelse ($people as $row)
                 @php([$word, $tone] = Person::standing($row))
                 <button type="button" wire:key="p{{ $row->id }}" wire:click="show({{ $row->id }})" aria-pressed="{{ $this->open === $row->id ? 'true' : 'false' }}" style="--i: {{ $loop->index }}">
-                    <img src="{{ $row->avatar }}" alt="" width="36" height="36" loading="lazy">
+                    @include('paywarr-console::parts.face', ['user' => $row])
                     <span class="c-who"><strong>{{ $row->name ?: $row->email }}</strong><small>{{ $row->email }}</small></span>
-                    <span class="c-what">@if ($mayServices){{ $row->services->pluck('product.name')->filter()->unique()->take(2)->implode(', ') ?: '—' }}@endif</span>
-                    <span class="c-sum">@if ($mayServices && $row->active_count){{ implode(' + ', Figures::lines(Figures::monthly($row->services))) }}<small>{{ __('a month') }}</small>@endif</span>
+                    <span class="c-what">@if ($mayServices){{ $row->services->pluck('product.name')->filter()->unique()->take(2)->implode(', ') ?: '—' }}@if ($soon = $row->services->min('expires_at'))<small>{{ __('renews :date', ['date' => \Carbon\Carbon::parse($soon)->translatedFormat('j M')]) }}</small>@endif @endif</span>
+                    <span class="c-sum">@if ($mayServices && $row->active_count){{ implode(' + ', Figures::lines(Figures::monthly($row->services))) }}@endif</span>
                     <b class="c-word" data-tone="{{ $tone }}">{{ $word }}</b>
                 </button>
             @empty

@@ -31,7 +31,16 @@ final class Person
             $data['invoices'] = $user->invoices()->with(['items', 'transactions', 'currency', 'snapshot'])->latest('created_at')->limit(50)->get();
             $data['owes'] = [];
             $data['paid'] = [];
+            // What was paid in each of the last twelve months, in the shop's own currency.
+            $data['rhythm'] = [];
+            for ($i = 11; $i >= 0; $i--) {
+                $data['rhythm'][now()->startOfMonth()->subMonths($i)->format('Y-m')] = 0.0;
+            }
             foreach ($data['invoices'] as $invoice) {
+                $month = $invoice->created_at?->format('Y-m');
+                if ($invoice->status === Invoice::STATUS_PAID && $invoice->currency_code === Figures::currency() && isset($data['rhythm'][$month])) {
+                    $data['rhythm'][$month] += (float) $invoice->total;
+                }
                 $kind = match ($invoice->status) { Invoice::STATUS_PENDING => 'owes', Invoice::STATUS_PAID => 'paid', default => null };
                 if ($kind) {
                     $data[$kind][$invoice->currency_code] = ($data[$kind][$invoice->currency_code] ?? 0) + (float) ($kind === 'owes' ? $invoice->remaining : $invoice->total);
@@ -66,6 +75,15 @@ final class Person
         }
 
         return $data;
+    }
+
+    /** Initials and a steady color number, instead of a drawn avatar. @return array{0: string, 1: int} */
+    public static function face(User $user): array
+    {
+        $name = trim($user->first_name . ' ' . $user->last_name) ?: (string) $user->email;
+        $words = preg_split('/\s+/u', $name) ?: [];
+
+        return [mb_strtoupper(mb_substr($words[0] ?? '?', 0, 1) . (count($words) > 1 ? mb_substr(end($words), 0, 1) : '')), $user->id % 5];
     }
 
     /** The word for a customer's standing, and its tone. @return array{0: string, 1: string} */

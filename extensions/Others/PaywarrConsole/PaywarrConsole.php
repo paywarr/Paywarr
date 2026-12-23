@@ -26,8 +26,9 @@ class PaywarrConsole extends Extension
     public function getConfig($values = [])
     {
         return [
+            ['name' => 'look', 'label' => 'Look', 'type' => 'select', 'options' => Shell::LOOKS, 'default' => 'nocturne', 'required' => true],
             ['name' => 'accent', 'label' => 'Accent color', 'type' => 'color', 'default' => '', 'required' => false,
-                'description' => 'Empty = Paywarr\'s own.'],
+                'description' => 'Empty = the look\'s own.'],
             ['name' => 'density', 'label' => 'Density', 'type' => 'select', 'options' => ['comfortable' => 'Comfortable', 'compact' => 'Compact'], 'default' => 'comfortable', 'required' => true,
                 'description' => 'The start for everyone; each person can change it in the console.'],
             ['name' => 'first', 'label' => 'Staff start in', 'type' => 'select', 'options' => ['console' => 'The console', 'classic' => 'The classic admin'], 'default' => 'console', 'required' => true,

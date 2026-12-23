@@ -1,3 +1,4 @@
 @php([$word, $tone] = \Paymenter\Extensions\Others\PaywarrConsole\Person::standing($person))
-<div class="c-person"><img src="{{ $person->avatar }}" alt="" width="52" height="52"><div><h2>{{ $person->name ?: __('No name') }}</h2><p>{{ $person->email }}</p></div><b class="c-word" data-tone="{{ $tone }}">{{ $word }}</b></div>
+<div class="c-person">@include('paywarr-console::parts.face', ['user' => $person])<div><h2>{{ $person->name ?: __('No name') }}</h2><p>{{ $person->email }}</p></div><b class="c-word" data-tone="{{ $tone }}">{{ $word }}</b></div>
+@if ($full)<p class="c-since">{{ __('Customer since :date', ['date' => $person->created_at?->translatedFormat('j F Y')]) }}</p>@endif
 <p class="c-links">@if (!$full)<a class="c-button is-main" href="{{ \Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Customer::getUrl(['person' => $person->id]) }}" wire:navigate>{{ __('Open') }}</a>@endif @foreach ($links as [$label, $icon, $url])<a class="c-button" href="{{ $url }}" wire:navigate><x-filament::icon :icon="$icon" />{{ $label }}</a>@endforeach</p>

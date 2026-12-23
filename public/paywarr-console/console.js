@@ -121,3 +121,13 @@
     document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(arrange)));
     start();
 })();
+/* Charts: the day under the pointer. The figures themselves are also in the text around the chart. */
+document.addEventListener('pointermove', (e) => {
+    const hit = e.target.closest?.('.c-hits > span'), chart = e.target.closest?.('[data-c-chart]');
+    document.querySelectorAll('[data-c-chart].is-read').forEach((c) => { if (c !== chart || !hit) { c.classList.remove('is-read'); c.querySelector('[data-c-read]').hidden = true } });
+    if (!hit) return;
+    const all = [...hit.parentElement.children], i = all.indexOf(hit), read = chart.querySelector('[data-c-read]'), b = document.createElement('b'), s = document.createElement('span'), t = document.createElement('span');
+    b.textContent = hit.dataset.sum; s.textContent = hit.dataset.day; t.textContent = hit.dataset.run + ' ' + read.dataset.total;
+    read.replaceChildren(s, b, t); read.hidden = false; chart.classList.add('is-read');
+    chart.style.setProperty('--x', (i + .5) / all.length); chart.style.setProperty('--y', hit.dataset.y); read.classList.toggle('is-left', i > all.length * .7);
+}, { passive: true });
