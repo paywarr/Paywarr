@@ -118,10 +118,10 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       assert.match(await page.locator('.c-review').innerText(), /WINTER/);
       await form.getByRole('button', { name: 'Create', exact: true }).click();
       await page.waitForURL(/\/compose\/coupons\/\d+/);
-      // The page changes without a reload, so "networkidle" is already past. Saving while the page still loads its
-      // last part makes two requests write the session at once, and Filament's "Saved" can be lost (the change is not).
       await page.getByText('Created', { exact: true }).waitFor();
-      await page.waitForLoadState('networkidle');
+      // Opened afresh, "networkidle" covers all of it. After a change without a reload it is already past: a save then
+      // meets the page's lazy part, both write the session, and Filament's "Saved" can be lost (the change is not).
+      await page.reload({ waitUntil: 'networkidle' });
       await page.locator('input[id$="value"]').fill('20');
       await page.getByRole('button', { name: 'Save changes' }).click();
       await page.getByText('Saved', { exact: true }).waitFor();
