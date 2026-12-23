@@ -1,31 +1,11 @@
 name: Develop candidate
 
-# Explicit diagnostics and targeted PR validation only. The channel workflow
-# performs the complete candidate gate on each develop push before publishing.
-# Tests.yml owns all nine general PR jobs; the image gate runs independently.
+# Never publishes. Called by ci.yml for pull requests that need the full checks,
+# where Tests runs beside it; the channel workflow repeats the gate on the exact
+# commit before publishing.
 # A manual dispatch still runs the entire suite before its candidate build.
 on:
-  pull_request:
-    branches: [develop]
-    paths:
-      - '.github/workflows/develop-candidate.yml'
-      - 'tools/verify-channel-image.sh'
-      - 'tests/parallel-image-gates-test.sh'
-      - 'docker/upgrade-test.sh'
-      - 'docker/upgrade-test.cjs'
-      - 'docker/auth-test.sh'
-      - 'docker/auth-test.cjs'
-      - 'docker/smoke-test.sh'
-      - 'docker/smoke-test.cjs'
-      - 'docker/theme-test.cjs'
-      - 'docker/theme-fixtures.php'
-      - 'docker/theme-studio-test.cjs'
-      - 'extensions/Gateways/**'
-      - 'extensions/Others/PaywarrThemeStudio/**'
-      - 'extensions/Servers/Paywarr/**'
-      - 'theme-packs/**'
-      - 'themes/paywarr/**'
-      - 'tools/build-theme-packs.sh'
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -40,10 +20,10 @@ jobs:
   guard:
     runs-on: ubuntu-24.04
     steps:
-      - name: Require develop or a pull request targeting develop
+      - name: Require develop or a pull request
         run: |
           if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            test "$GITHUB_BASE_REF" = develop
+            test -n "$GITHUB_BASE_REF"
           else
             test "$GITHUB_REF" = refs/heads/develop
           fi
@@ -55,7 +35,7 @@ jobs:
 
   candidate:
     needs: [guard, tests]
-    # The PR's standalone Tests workflow is mandatory for merge, not a
+    # A pull request's Tests are required by its CI gate, not a
     # prerequisite for starting this independent, read-only image build.
     # Manual diagnostics must still pass their own full suite.
     if: >-
@@ -104,11 +84,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
+      - uses: ./.github/actions/chromium
       - name: Exercise the publication verifier without registry writes
         run: |
           set -euo pipefail
-          npm install --no-save --no-package-lock playwright@1.49.1
-          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
           docker tag paywarr:develop-candidate paywarr:channel-candidate
           bash tools/verify-channel-image.sh
       - name: Verify and record candidate identity (not published)
@@ -123,7 +102,7 @@ jobs:
             echo "Fresh install, auth (SQLite/MariaDB), SQLite/MariaDB upgrade/rollback and critical vulnerability gate passed."
             echo "Not published. Registry evidence still required for public beta."
             if [[ "$GITHUB_EVENT_NAME" = pull_request ]]; then
-              echo "Merge additionally requires the standalone Tests workflow and all applicable checks for this PR revision."
+              echo "Merge additionally requires the CI gate of this PR revision."
             fi
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Customer theme screenshots

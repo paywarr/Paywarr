@@ -22,7 +22,8 @@ Maximize useful implementation progress while minimizing token consumption.
 - Reuse existing architecture, services, components and tests. Do not reinvent Paymenter or Paywarr functionality.
 - Batch related changes and fix root causes rather than symptoms.
 - Use targeted tests during development and run the full relevant test suite before completion.
-- Follow [CI/CD verification and performance](docs/ci-cd.md): require standalone Tests and all applicable exact-revision PR checks to pass; a green Develop candidate alone is not merge approval. Avoid redundant suite runs, but never weaken an exact-image publication gate.
+- Follow [CI/CD](docs/ci-cd.md). `CI gate` must be green on the exact PR revision before a merge; it picks fast, integration or full checks from the changed files. Group small related changes in one PR. Add the label `full-ci` when a change is riskier than its files show, and `release-candidate` on the PR that completes a set. Never relax `tools/ci-classify.sh` to make a PR faster, and never weaken an exact-image publication gate.
+- A merge publishes no image. Push a `dev-<SHA>` tag only when the owner asks for a Dev image or approves a consolidated candidate.
 - Make routine technical decisions independently; ask when decisions materially affect security, compatibility or functionality.
 - Avoid lengthy explanations, progress reports and repeated summaries.
 - Never sacrifice payment security, correctness or required verification to save tokens.

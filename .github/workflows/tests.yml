@@ -1,11 +1,15 @@
 name: Tests
 
+# Pull requests reach this through ci.yml, develop through channel-build.yml.
 on:
   push:
-    # Develop pushes invoke this suite once through channel-build.yml.
     branches: [main]
-  pull_request:
   workflow_call:
+    inputs:
+      scope:
+        description: "'fast' leaves out the jobs that need backend changes to fail; anything else runs all"
+        type: string
+        default: full
 
 permissions:
   contents: read
@@ -51,11 +55,13 @@ jobs:
         with:
           node-version: '22'
 
+      - uses: ./.github/actions/chromium
+        with:
+          prefix: tests/banner
+
       - name: Browser test of the access box
         working-directory: tests/banner
         run: |
-          npm install --no-save --no-package-lock playwright@1.49.1
-          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
           bash run.sh
           node monero-checkout.test.cjs
           node btcpay-checkout.test.cjs
@@ -84,7 +90,16 @@ jobs:
           bash tests/public-stable-policy-test.sh
 
       - name: Single develop publication pipeline
-        run: bash tests/dev-pipeline-test.sh
+        run: |
+          bash tests/dev-pipeline-test.sh
+          bash tests/channel-tag-test.sh
+          bash tests/parallel-image-gates-test.sh
+
+      - name: Which checks a change needs, and the gate over them
+        run: bash tests/ci-strategy-test.sh
+
+      - name: Unraid templates
+        run: php tests/beta-template.php
 
       - name: Sandbox local accounting evidence validation
         run: python3 tests/crypto/sandbox-evidence-test.py
@@ -97,6 +112,9 @@ jobs:
       - name: Scripts parse
         run: |
           bash -n install.sh
+          bash -n tests/overlay/run.sh
+          sh -n tests/overlay/entrypoint.sh
+          bash -n docker/theme-suite.sh
           bash -n tools/backup-paymenter.sh
           php -l tools/discord-check.php
           php -l tools/seerr-check.php
@@ -127,6 +145,7 @@ jobs:
   # Static analysis (PHPStan with Larastan), inside the Paymenter image the
   # Docker image is built on. New findings fail; old ones are in phpstan-baseline.neon.
   phpstan:
+    if: inputs.scope != 'fast'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -144,6 +163,7 @@ jobs:
   # the same moment, a failure while opening, the discount on renewals, plans
   # per year, and the customer's and admin's pages in Chromium.
   seasons-integration:
+    if: inputs.scope != 'fast'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -156,11 +176,9 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Playwright and Chromium
-        working-directory: tests/seasons/integration
-        run: |
-          npm install --no-save --no-package-lock playwright@1.49.1
-          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
+      - uses: ./.github/actions/chromium
+        with:
+          prefix: tests/seasons/integration
 
       - name: Christmas calendar in Paymenter (${{ matrix.db }})
         env:
@@ -179,15 +197,15 @@ jobs:
   # Paywarr Stats in a real Paymenter (the public image with this checkout's
   # Paywarr Stats mounted): routes, signing in, and who may open what.
   stats-integration:
+    if: inputs.scope != 'fast'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Playwright
-        run: |
-          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.49.1
-          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" "$RUNNER_TEMP/pw/node_modules/.bin/playwright"
+      - uses: ./.github/actions/chromium
+        with:
+          prefix: ${{ runner.temp }}/pw
 
       - name: Paywarr Stats in Paymenter
         env:
@@ -199,6 +217,7 @@ jobs:
         run: tail -100 "$RUNNER_TEMP/paymenter.log" || true
 
   admission-integration:
+    if: inputs.scope != 'fast'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -207,11 +226,10 @@ jobs:
         db: [sqlite, mariadb]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - name: Browser for the access portal
+      - uses: ./.github/actions/chromium
         if: matrix.db == 'sqlite'
-        run: |
-          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.49.1
-          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" "$RUNNER_TEMP/pw/node_modules/.bin/playwright"
+        with:
+          prefix: ${{ runner.temp }}/pw
       - name: Admission, onboarding, purchase enforcement and shop portal
         env:
           DB: ${{ matrix.db }}
@@ -227,6 +245,7 @@ jobs:
           if-no-files-found: ignore
 
   crypto-integration:
+    if: inputs.scope != 'fast'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:

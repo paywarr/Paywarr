@@ -1,31 +1,18 @@
 name: Dev and beta channel
-# Automatic dev after a develop push passes exact-commit Tests and Docker gates.
-# Explicit dev tags remain a fallback; beta requires an explicit matching tag.
+# A develop push runs the tests on the merged commit and publishes nothing.
+# Publishing takes an explicit dev-<SHA> or beta-v<version> tag on develop's tip,
+# which passes the same tests and every image gate first.
 # The legacy v* release is unaffected. No publishing from PRs or forks.
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/channel-build.yml'
-      - 'tools/channel-tag.sh'
-      - 'tools/channel-trigger.sh'
-      - 'tests/channel-tag-test.sh'
-      - 'tests/dev-pipeline-test.sh'
-      - 'tests/parallel-image-gates-test.sh'
-      - 'tools/verify-channel-image.sh'
-      - '.github/workflows/tests.yml'
-      - '.github/workflows/develop-candidate.yml'
-      - 'tools/paymenter-build-ref.sh'
-      - 'paymenter-compat.json'
-      - 'paymenter-candidate.json'
   push:
     branches: [develop]
     tags: ['dev-*', 'beta-v*']
 permissions:
   contents: read
 concurrency:
-  # A policy PR or pending beta must not displace a queued dev publisher.
-  group: channel-release-${{ github.event_name == 'pull_request' && github.ref || (startsWith(github.ref, 'refs/tags/beta-v') && 'beta' || 'dev') }}
-  cancel-in-progress: false
+  # Publishers wait for each other and are never cancelled; a newer merge replaces only the tests of an older one.
+  group: channel-${{ startsWith(github.ref, 'refs/tags/beta-v') && 'beta' || (startsWith(github.ref, 'refs/tags/') && 'dev' || 'develop-tests') }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 jobs:
   policy:
     runs-on: ubuntu-24.04
@@ -39,11 +26,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: bash tests/channel-tag-test.sh
-      - run: bash tests/dev-pipeline-test.sh
-      - run: bash tests/parallel-image-gates-test.sh
-      - run: bash tests/paymenter-compatibility-policy-test.sh
       - name: Require authorized publication and exact current develop commit
-        if: github.event_name == 'push'
+        if: startsWith(github.ref, 'refs/tags/')
         id: tag
         run: |
           set -euo pipefail
@@ -58,7 +42,7 @@ jobs:
     needs: policy
     uses: ./.github/workflows/tests.yml
   image:
-    if: github.event_name == 'push' && github.repository == 'paywarr/Paywarr'
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && github.repository == 'paywarr/Paywarr'
     needs: [policy, tests]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -103,11 +87,10 @@ jobs:
             SECURITY_REFRESH=${{ steps.build-inputs.outputs.security_refresh }}
           cache-from: type=gha,scope=paywarr-channel
           cache-to: type=gha,scope=paywarr-channel,mode=max,ignore-error=true,timeout=2m
+      - uses: ./.github/actions/chromium
       - name: Verify exact candidate before publication
         run: |
           set -euo pipefail
-          npm install --no-save --no-package-lock playwright@1.49.1
-          bash tools/ci-install-chromium.sh npx playwright
           bash tools/verify-channel-image.sh
           test "$(docker image inspect paywarr:channel-candidate --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
           test "$(docker image inspect paywarr:channel-candidate --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
