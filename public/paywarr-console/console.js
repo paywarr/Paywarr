@@ -119,6 +119,7 @@
         if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && $('[data-c-palette-dialog]')) { e.preventDefault(); e.stopPropagation(); palette(); return }
         if (!e.target.matches?.('.c-palette-field input')) return;
         if (e.key === 'ArrowDown') { e.preventDefault(); mark(pick + 1) } else if (e.key === 'ArrowUp') { e.preventDefault(); mark(pick - 1) }
+        else if (e.key === 'Escape') { e.preventDefault(); e.target.closest('dialog').close() } // WebKit keeps it to the field.
         else if (e.key === 'Enter') { e.preventDefault(); list().querySelectorAll('a')[pick]?.click() }
     }, true);
     document.addEventListener('input', (e) => { if (e.target.matches('.c-palette-field input')) search(); if (e.target.matches('[data-c-setting]')) { clearTimeout(timer); timer = setTimeout(() => setting(e.target), 160) } });
@@ -127,7 +128,13 @@
     const quietCells = () => document.querySelectorAll('a.fi-ta-col').forEach((a) => { const empty = !a.textContent.trim() && !a.querySelector('img, svg'); a.toggleAttribute('inert', empty) });
     document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(quietCells)));
     const start = () => { quietCells(); kept = null; paint(); drawStars() };
-    document.addEventListener('livewire:navigated', start);
+    // A page change without a reload: a screen reader hears the new page, and Tab goes on from there.
+    let first = true;
+    document.addEventListener('livewire:navigated', () => {
+        start();
+        if (!first && document.activeElement === document.body) $('#fi-main-content')?.focus({ preventScroll: true });
+        first = false;
+    });
     start();
 })();
 /* Charts: the day under the pointer. The figures themselves are also in the text around the chart. */

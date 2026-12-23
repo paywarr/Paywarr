@@ -44,7 +44,7 @@
                     @php($first = collect($entry['sections'])->flatten(1)->first())
                     @php($waiting = collect($entry['sections'])->flatten(1)->contains(fn ($item) => $item['badge'] !== null && in_array($item['tone'], ['danger', 'warning'], true)))
                     <li @class(['is-low' => $id === 'integrations'])><a href="{{ $first['url'] }}" wire:navigate @class(['is-on' => $id === $goalId]) @if ($id === $goalId) aria-current="true" @endif>
-                        <x-filament::icon :icon="$entry['icon']" /><span>{{ $entry['label'] }}</span>@if ($waiting)<i class="c-ping" title="{{ __('Something waits here') }}"></i>@endif
+                        <x-filament::icon :icon="$entry['icon']" /><span>{{ $entry['label'] }}</span>@if ($waiting)<i class="c-ping"><span class="c-sr">{{ __('Something waits here') }}</span></i>@endif
                     </a></li>
                 @endforeach
             </ul>
@@ -75,11 +75,11 @@
                     <button type="button" class="c-star" data-c-star data-title="{{ $place['label'] ?? $title }}" aria-pressed="false" aria-label="{{ __('Keep this page in your shortcuts') }}"><x-filament::icon icon="ri-star-line" /></button>
                 </p>
                 <div class="c-stars" data-c-stars role="group" aria-label="{{ __('Your shortcuts') }}"></div>
-                @if ($makes)<div class="c-me c-new" x-data="{ open: false }" x-on:keydown.escape="open = false" x-on:click.outside="open = false"><button type="button" class="c-button is-main" x-on:click="open = ! open" x-bind:aria-expanded="open"><x-filament::icon icon="ri-add-line" /><span>{{ __('New') }}</span></button>
+                @if ($makes)<div class="c-me c-new" x-data="{ open: false }" x-on:keydown.escape="if (open) { open = false; $root.querySelector('button').focus() }" x-on:click.outside="open = false"><button type="button" class="c-button is-main" x-on:click="open = ! open" x-bind:aria-expanded="open"><x-filament::icon icon="ri-add-line" /><span>{{ __('New') }}</span></button>
                     <div class="c-pop" x-show="open" x-cloak x-transition.opacity.duration.120ms>@foreach ($makes as $make)<a href="{{ $make['url'] }}" wire:navigate><x-filament::icon :icon="$make['icon']" />{{ $make['label'] }}</a>@endforeach</div></div>@endif
                 <button type="button" class="c-find" data-c-palette><x-filament::icon icon="ri-search-line" /><span>{{ __('Search or jump to') }}</span><kbd>⌘K</kbd></button>
                 {{ FilamentView::renderHook(PanelsRenderHook::USER_MENU_BEFORE) }}
-                <div class="c-me" x-data="{ open: false }" x-on:keydown.escape="open = false" x-on:click.outside="open = false">
+                <div class="c-me" x-data="{ open: false }" x-on:keydown.escape="if (open) { open = false; $root.querySelector('button').focus() }" x-on:click.outside="open = false">
                     <button type="button" x-on:click="open = ! open" x-bind:aria-expanded="open" aria-label="{{ __('Your menu') }}">@include('paywarr-console::parts.face', ['user' => auth()->user()])</button>
                     <div class="c-pop" x-show="open" x-cloak x-transition.opacity.duration.120ms>
                         <p><strong>{{ auth()->user()->name }}</strong><small>{{ auth()->user()->email }}</small></p>
@@ -96,7 +96,7 @@
                 {{ FilamentView::renderHook(PanelsRenderHook::USER_MENU_AFTER) }}
             </header>
             {{ FilamentView::renderHook(PanelsRenderHook::CONTENT_BEFORE, scopes: $scopes) }}
-            <main id="fi-main-content" tabindex="-1" class="c-content fi-main">
+            <main id="fi-main-content" tabindex="-1" aria-label="{{ $title }}" class="c-content fi-main">
                 {{ FilamentView::renderHook(PanelsRenderHook::CONTENT_START, scopes: $scopes) }}
                 {{ $slot }}
                 {{ FilamentView::renderHook(PanelsRenderHook::CONTENT_END, scopes: $scopes) }}
@@ -108,7 +108,7 @@
         {{-- Phone: the four most used areas, and everything else one tap away. --}}
         <nav class="c-bar" aria-label="{{ __('Areas') }}">
             @foreach (array_slice(array_intersect_key($goals, array_flip(['today', 'customers', 'money', 'support'])), 0, 4) as $id => $entry)
-                <a href="{{ collect($entry['sections'])->flatten(1)->first()['url'] }}" wire:navigate @class(['is-on' => $id === $goalId])><x-filament::icon :icon="$entry['icon']" /><span>{{ $entry['label'] }}</span></a>
+                <a href="{{ collect($entry['sections'])->flatten(1)->first()['url'] }}" wire:navigate @class(['is-on' => $id === $goalId]) @if ($id === $goalId) aria-current="true" @endif><x-filament::icon :icon="$entry['icon']" /><span>{{ $entry['label'] }}</span></a>
             @endforeach
             <button type="button" data-c-sheet><x-filament::icon icon="ri-apps-2-line" /><span>{{ __('All') }}</span></button>
         </nav>
