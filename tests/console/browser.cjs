@@ -28,11 +28,12 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
   const places = (page) => page.evaluate(() => [...new Set(JSON.parse(document.querySelector('[data-c-index]').textContent).map((p) => new URL(p.u).pathname))]);
   const shot = async (page, name) => { if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, `${name}.png`) }); } };
   let shown;
+  const posts = [];
   // A failure in CI says what was on the screen.
   const step = async (name, run) => {
     try { await run(); } catch (error) {
       const seen = shown && await shown.evaluate(() => [location.href, ...[...document.querySelectorAll('.fi-no, .fi-fo-field-wrp-error-message, input[id$="value"]')].map((e) => e.value ?? e.innerText)]).catch(() => 'the page is gone');
-      console.error(`FAIL ${name}`, seen, errors);
+      console.error(`FAIL ${name}`, seen, errors, posts.slice(-12));
       throw error;
     }
     console.log(`ok ${name}`);
@@ -40,6 +41,12 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
   try {
     const page = await signIn('smoke');
     shown = page;
+    const began = Date.now();
+    page.on('response', async (r) => {
+      if (r.request().method() !== 'POST') return;
+      const at = Date.now() - began, asked = (r.request().postData() || '').match(/"method":"[^"]*"|"updates":\{[^}]*\}/g), body = await r.text().catch(() => 'left the page');
+      posts.push([at, r.status(), asked?.join(' ').slice(0, 300), (body.match(/notificationsSent|"title[^,]*|"redirect[^,]*|left the page/g) || []).join(' ').slice(0, 300)].join(' | '));
+    });
     const open = async (url) => { await page.goto(base + url, { waitUntil: 'networkidle' }); };
     await step('the console opens on Today, and every place in it opens', async () => {
       await open('/admin');
