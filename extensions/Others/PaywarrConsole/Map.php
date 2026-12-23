@@ -49,7 +49,7 @@ final class Map
             'Mail' => [self::W . 'Messages' => ['Write to customers', 'message broadcast'], self::W . 'Mails' => ['Automatic mail', 'reminders'], self::R . 'NotificationTemplateResource' => ['Templates', 'notification email'],
                 self::W . 'MailDesign' => ['Mail design', ''], self::W . 'MailRecipients' => ['Recipients', 'newsletter'], self::W . 'MailSent' => ['Sent', 'history']],
             'Moments' => [self::W . 'Parties' => ['Movie nights', 'events'], self::W . 'Challenges' => ['Challenges', ''], self::E . 'EventCards' => ['Event cards', ''], self::E . 'Votes' => ['Votes', 'poll'], self::E . 'Effects' => ['Effects', 'snow seasonal'],
-                self::E . 'Calendar' => ['Christmas calendar', 'advent'], self::E . 'Rewards' => ['Christmas rewards', ''], self::E . 'Winners' => ['Christmas winners', '']],
+                self::E . 'Studio' => ['Calendar Studio', 'christmas advent calendar doors simulation'], self::E . 'Calendar' => ['Christmas calendar', 'advent'], self::E . 'Rewards' => ['Christmas rewards', ''], self::E . 'Winners' => ['Christmas winners', '']],
             'Storefront' => ['Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio' => ['Theme Studio', 'design colors eclipse meridian'], self::W . 'WhatsNew' => ["What's new", 'news']],
         ]],
         'insights' => ['Insights', 'ri-line-chart-line', [

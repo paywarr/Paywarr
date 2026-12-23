@@ -10,6 +10,8 @@ require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Calendar.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/ChristmasCalendar.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Rewards.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/CalendarReport.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Draw.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Simulation.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Events.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/EventStore.php';
 
@@ -46,6 +48,8 @@ function on(string $date): string
 {
     return seasons()->effectFor(new DateTimeImmutable($date, new DateTimeZone('Europe/Copenhagen')));
 }
+
+require __DIR__ . '/draw.php';
 
 // Automatic, through the year.
 foreach ([
@@ -546,7 +550,7 @@ same('7:1', $claims[3]['key'], 'claims: one key per customer and door (no door t
 
 // Danish: every line in lang/da.json is a text the code still uses, with the same :placeholders.
 $dir = __DIR__ . '/../../extensions/Others/PaywarrSeasons';
-$code = implode('', array_map('file_get_contents', [...glob($dir . '/*.php'), ...glob($dir . '/*.js')]));
+$code = implode('', array_map('file_get_contents', [...glob($dir . '/*.php'), ...glob($dir . '/*.js'), ...glob($dir . '/Admin/Pages/*.php'), ...glob($dir . '/resources/views/*.php')]));
 foreach (json_decode(file_get_contents($dir . '/lang/da.json'), true) as $english => $danish) {
     ok(str_contains($code, $english) || str_contains($code, str_replace("'", "\\'", $english)), 'Danish line still used: ' . $english);
     preg_match_all('/:[a-z]+/', $english, $a);

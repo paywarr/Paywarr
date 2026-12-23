@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
@@ -54,6 +55,9 @@ class ChristmasCalendar
 
     public const DRAFT_KEY = 'calendar-draft';
 
+    /** Limits being tried out in the Studio (testLimits). */
+    public const LIMITS_KEY = 'calendar-test-limits';
+
     private const ICONS = ['days' => '📅', 'requests' => '🎬', 'discount' => '🏷️', 'friend' => '🎁', 'code' => '🎟️', 'surprise' => '🎲', 'note' => '⭐'];
 
     private static ?PaywarrSeasons $extension = null;
@@ -69,7 +73,10 @@ class ChristmasCalendar
         }
         self::$registered = true;
 
+        View::addNamespace('paywarr-seasons', __DIR__ . '/resources/views');
+        Route::get('/paywarr-seasons/town/{version}/{file}', [PaperTown::class, 'file'])->where('version', '[a-f0-9]{16}')->name('seasons.town.file');
         Route::middleware(['web', 'auth'])->group(function () {
+            Route::get('/christmas-calendar/preview/{year}/{day}', [PaperTown::class, 'preview'])->whereNumber(['year', 'day'])->name('seasons.calendar.preview');
             Route::get('/christmas-calendar', [self::class, 'page'])->name('seasons.calendar');
             Route::post('/christmas-calendar/open/{day}', [self::class, 'openDoor'])
                 ->whereNumber('day')->middleware('throttle:20,1,paywarr-seasons-calendar')->name('seasons.calendar.open');
@@ -98,6 +105,14 @@ class ChristmasCalendar
     {
         return self::$extension !== null && filter_var(self::$extension->config('calendar') ?? false, FILTER_VALIDATE_BOOLEAN)
             && class_exists(Paywarr::class);
+    }
+
+    /** One of a setting's known values; the first when it is not set. @param list<string> $values */
+    public static function setting(string $name, array $values): string
+    {
+        $value = (string) (self::$extension?->config($name) ?? '');
+
+        return in_array($value, $values, true) ? $value : $values[0];
     }
 
     public static function now(): DateTimeImmutable
@@ -335,9 +350,10 @@ class ChristmasCalendar
      * and may still change gets a reward from the library, by the odds and
      * rules. Nothing reaches customers until the draft is published.
      *
+     * @param  ?array  $settings  odds and rules for this shuffle only; null: the saved ones
      * @return array{shuffled: int, notes: string[]}
      */
-    public static function shuffleDraft(int $year, ?int $day = null): array
+    public static function shuffleDraft(int $year, ?int $day = null, ?array $settings = null): array
     {
         $draft = self::draftOrPlan($year);
         $changeable = self::changeableDays($year);
@@ -357,7 +373,7 @@ class ChristmasCalendar
             self::installStarter();
             $library = self::rewards();
         }
-        $done = Rewards::shuffle($library, self::shuffleSettings(), $draft['doors'], $days, fn (int $min, int $max) => random_int($min, $max), self::rules());
+        $done = Rewards::shuffle($library, $settings !== null ? Rewards::settings($settings) : self::shuffleSettings(), $draft['doors'], $days, fn (int $min, int $max) => random_int($min, $max), self::rules());
         self::putDraft($year, ['doors' => $done['doors'], 'notes' => $done['notes']] + $draft);
 
         return ['shuffled' => count($days), 'notes' => $done['notes']];
@@ -380,6 +396,28 @@ class ChristmasCalendar
         $draft = self::draftOrPlan($year);
         $draft['doors'][$day] = Calendar::clean($door);
         self::putDraft($year, $draft);
+    }
+
+    /** Two doors of the draft change places, gift and text; only doors that may still change. */
+    public static function swapDraftDoors(int $year, int $a, int $b): void
+    {
+        if ($a === $b || array_diff([$a, $b], self::changeableDays($year))) {
+            throw new \InvalidArgumentException('These doors cannot change places.');
+        }
+        $draft = self::draftOrPlan($year);
+        [$draft['doors'][$a], $draft['doors'][$b]] = [$draft['doors'][$b], $draft['doors'][$a]];
+        self::putDraft($year, $draft);
+    }
+
+    /** PROTOTYPE: the limits the Studio's test uses (Draw::limits). No opening reads them. */
+    public static function testLimits(): array
+    {
+        return Draw::limits(self::storeGet(self::LIMITS_KEY));
+    }
+
+    public static function saveTestLimits(array $limits): void
+    {
+        self::storePut(self::LIMITS_KEY, Draw::limits($limits));
     }
 
     /** The draft becomes a copy of another year's plan (or the ready plan, with $from null). */
@@ -591,13 +629,23 @@ class ChristmasCalendar
         abort_unless(self::enabled(), 404);
         $user = Auth::user();
         try {
-            self::open($user, $day, self::now());
+            self::open($user, $day, $now = self::now());
+            if (request()->expectsJson()) {
+                return response()->json(PaperTown::card($day, self::opened($user, (int) $now->format('Y'))[$day]));
+            }
 
             return redirect()->route('seasons.calendar', ['opened' => $day]);
         } catch (CalendarRefused $e) {
+            if (request()->expectsJson()) {
+                return response()->json(['message' => self::refusal($e->reason, $day), 'reason' => $e->reason], 409);
+            }
+
             return redirect()->route('seasons.calendar', ['refused' => $e->reason, 'door' => $day]);
         } catch (Throwable $e) {
             Log::warning('Paywarr Seasons: door ' . $day . ' for user ' . $user->id . ' not opened: ' . $e->getMessage());
+            if (request()->expectsJson()) {
+                return response()->json(['message' => self::refusal('stuck', $day), 'reason' => 'stuck'], 503);
+            }
 
             return redirect()->route('seasons.calendar', ['refused' => 'stuck', 'door' => $day]);
         }
@@ -808,6 +856,9 @@ class ChristmasCalendar
         $notice = isset($opened[$just]) ? (string) (($opened[$just]['got'] ?? '') ?: ($opened[$just]['text'] ?? '')) : '';
         $refused = (string) request()->query('refused', '');
         $error = $refused !== '' ? self::refusal($refused, (int) request()->query('door', 0)) : '';
+        if (self::setting('calendar_look', ['classic', 'town']) === 'town') {
+            return PaperTown::page($user, $now, $notice, $error);
+        }
         $imageUrl = fn (string $path) => Storage::disk('public')->url($path);
         $plan = self::plan((int) $now->format('Y'));
         $e = fn ($v) => e((string) $v);
