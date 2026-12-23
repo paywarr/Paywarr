@@ -10,7 +10,6 @@ use App\Enums\AdjustmentNoteStatus;
 use App\Enums\InvoiceTransactionStatus;
 use App\Models\Currency;
 use App\Models\Invoice;
-use App\Models\InvoiceTransaction;
 use App\Models\Service;
 use Carbon\CarbonImmutable;
 use Closure;
@@ -48,7 +47,7 @@ final class Figures
         $sums = array_filter($sums, fn ($sum) => abs($sum) >= 0.005);
         uksort($sums, fn ($a, $b) => [$a !== self::currency(), $a] <=> [$b !== self::currency(), $b]);
 
-        return $sums ? array_values(array_map(fn ($code) => self::money($sums[$code], $code), array_keys($sums))) : [self::money(0)];
+        return $sums ? array_map(fn ($code) => self::money($sums[$code], $code), array_keys($sums)) : [self::money(0)];
     }
 
     /** Money received per day, refunds taken off, as Paymenter's own revenue chart counts it. @return array<string, array<string, float>> currency => day => sum */
@@ -162,7 +161,7 @@ final class Figures
     /** Paymenter 1.5.9 has no refunds or adjustment notes; 1.6 has both. */
     private static function refunds(): bool
     {
-        return method_exists(InvoiceTransaction::class, 'refundableAmount');
+        return class_exists(AdjustmentNoteStatus::class);
     }
 
     private static function net(): string

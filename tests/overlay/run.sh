@@ -4,6 +4,7 @@
 #
 #   PAYMENTER=v1.6.1 bash tests/overlay/run.sh pages            admin and customer pages open, a server is added
 #   PAYMENTER=v1.6.1 bash tests/overlay/run.sh paywarr-cinema   that design's full browser suite
+#   PAYMENTER=v1.5.9 DB=mariadb bash tests/overlay/run.sh console   Paywarr Console: every place, role and flow
 #
 # Not a replacement for the image gates (docker/smoke-test.sh and others), which every published image passes.
 set -euo pipefail
@@ -14,7 +15,7 @@ case "$PAYMENTER" in
   v1.5.9) IMAGE=ghcr.io/paywarr/paywarr:2.29.0 ;;
   *) IMAGE=ghcr.io/paywarr/paywarr:dev ;;
 esac
-[[ "$what" = pages || "$what" = paywarr || -d "$ROOT/theme-packs/$what" ]] || { echo "Unknown design: $what" >&2; exit 2; }
+[[ "$what" = pages || "$what" = console || "$what" = paywarr || -d "$ROOT/theme-packs/$what" ]] || { echo "Unknown design: $what" >&2; exit 2; }
 NAME="paywarr-overlay-$$"
 PORT="${PORT:-8895}"
 cleanup() {
@@ -23,14 +24,27 @@ cleanup() {
     docker logs --tail 60 "$NAME" >&2 2>&1 || true
     docker exec "$NAME" sh -c 'tail -n 60 /app/storage/logs/*.log' >&2 2>/dev/null || true
   fi
-  docker rm -f -v "$NAME" >/dev/null 2>&1 || true
+  docker rm -f -v "$NAME" "$NAME-db" >/dev/null 2>&1 || true
+  docker network rm "$NAME" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 source "$ROOT/tools/ci-pull-image.sh"
 ci_pull_image "$IMAGE"
 versions="$(docker run --rm --entrypoint cat "$IMAGE" /app/paywarr-versions.txt)"
 grep -Fxq "paymenter=$PAYMENTER" <<<"$versions" || { echo "$IMAGE does not contain Paymenter $PAYMENTER. Add the label full-ci to test in a built image, or publish a Dev image first." >&2; exit 1; }
-docker run -d --name "$NAME" -p "127.0.0.1:$PORT:80" -v "$ROOT:/pw-source:ro" --entrypoint /bin/ash -e PAYWARR_OVERLAY=1 \
+docker network create "$NAME" >/dev/null
+db=()
+case "${DB:-sqlite}" in
+  sqlite) ;;
+  mariadb)
+    ci_pull_image mariadb:11.4
+    docker run -d --name "$NAME-db" --network "$NAME" -e MARIADB_ROOT_PASSWORD=root-pass-it -e MARIADB_DATABASE=paymenter -e MARIADB_USER=paymenter -e MARIADB_PASSWORD=paymenter-pass-it mariadb:11.4 >/dev/null
+    for _ in $(seq 1 60); do docker exec "$NAME-db" healthcheck.sh --connect --innodb_initialized >/dev/null 2>&1 && break; sleep 2; done
+    docker exec "$NAME-db" healthcheck.sh --connect --innodb_initialized
+    db=(-e DB_HOST="$NAME-db" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=paymenter-pass-it) ;;
+  *) echo "Unknown database: $DB" >&2; exit 2 ;;
+esac
+docker run -d --name "$NAME" --network "$NAME" "${db[@]}" -p "127.0.0.1:$PORT:80" -v "$ROOT:/pw-source:ro" --entrypoint /bin/ash -e PAYWARR_OVERLAY=1 \
   -e APP_URL="http://127.0.0.1:$PORT" -e SITE_NAME=Smoke -e PAYWARR_MONEROPAY_LIVE_ENABLED=0 -e PAYWARR_MONEROPAY_SANDBOX_ENABLED=1 \
   "$IMAGE" /pw-source/tests/overlay/entrypoint.sh >/dev/null
 code=000
@@ -56,6 +70,13 @@ test "$(artisan tinker --execute='
   echo "test-accounts-ready";' | tail -n 1)" = test-accounts-ready
 if [ "$what" = pages ]; then
   node "$ROOT/docker/smoke-test.cjs"
+elif [ "$what" = console ]; then
+  source "$ROOT/docker/theme-suite.sh"
+  theme_content
+  docker cp "$ROOT/tests/console" "$NAME:/tmp/console" >/dev/null
+  test "$(artisan tinker --execute='require "/tmp/console/fixtures.php";' | tail -n 1)" = console-ready
+  test "$(artisan tinker --execute='require "/tmp/console/sums.php";' | tail -n 1)" = sums-agree
+  node "$ROOT/tests/console/browser.cjs"
 else
   source "$ROOT/docker/theme-suite.sh"
   if [ "$what" = paywarr ]; then

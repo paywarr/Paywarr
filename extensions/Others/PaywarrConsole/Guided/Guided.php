@@ -57,10 +57,13 @@ trait Guided
             return $schema->columns(1)->components(array_map(fn (string $label, array $step) => Section::make(__($label))->description(__($step[1]))->icon($step[0])->columns($step[2])->schema($step[3])->aside(), array_keys($steps), $steps));
         }
 
+        /** @var view-string $review Registered in PaywarrConsole::boot(), which static analysis does not run. */
+        $review = 'paywarr-console::parts.review';
+
         return $schema->columns(1)->components([
             Wizard::make([
                 ...array_map(fn (string $label, array $step) => Step::make(__($label))->icon($step[0])->description(__($step[1]))->columns($step[2])->schema($step[3]), array_keys($steps), $steps),
-                Step::make(__('Look it over'))->icon('ri-check-double-line')->description(__('Everything on one page'))->schema([View::make('paywarr-console::parts.review')->viewData(['review' => fn () => $this->answers()])]),
+                Step::make(__('Look it over'))->icon('ri-check-double-line')->description(__('Everything on one page'))->schema([View::make($review)->viewData(['review' => fn () => $this->answers()])]),
             ])->submitAction(new HtmlString('<button type="submit" class="c-button is-main" wire:loading.attr="disabled" wire:target="create">' . e(__('Create')) . '</button>')),
         ]);
     }
@@ -71,7 +74,9 @@ trait Guided
         $loose = [];
         foreach ($components as $i => $component) {
             if ($component instanceof Tabs) {
-                foreach ($component->getDefaultChildComponents() as $page) {
+                /** @var list<Tabs\Tab> $pages */
+                $pages = $component->getDefaultChildComponents();
+                foreach ($pages as $page) {
                     // Paymenter's own name for the tab, before any translation.
                     $label = (function () { return is_string($this->label) ? $this->label : ''; })->call($page);
                     $loose += $this->looseFields($page->getDefaultChildComponents(), $label === 'General' ? '' : "tab:$label/");
@@ -129,8 +134,8 @@ trait Guided
 
         return (string) match (true) {
             filled($record->name ?? null) => $record->name,
-            $record instanceof \App\Models\Service => ($record->user?->name ?? $what) . ': ' . ($record->product?->name ?? '#' . $record->id),
-            default => $what . ' ' . ($record->number ?? $record->code ?? $record->key ?? $record->id),
+            $record instanceof \App\Models\Service => ($record->user->name ?? $what) . ': ' . ($record->product->name ?? '#' . $record->id),
+            default => $what . ' ' . ($record->number ?? $record->code ?? $record->key ?? $record->getKey()),
         };
     }
 
@@ -147,6 +152,7 @@ trait Guided
     /** The answers so far, in words. Secrets are never repeated. @return list<array{0: string, 1: string, 2: bool}> question, answer, whether it is missing */
     public function answers(): array
     {
+        /** @var list<array{0: string, 1: string, 2: bool}> $answers */
         $answers = [];
         foreach ($this->form->getFlatFields(withHidden: false) as $path => $field) {
             // The rows of a list are told by the list itself.
@@ -172,7 +178,14 @@ trait Guided
             }
         }
 
-        return array_values(array_filter($answers, fn (array $answer) => $answer[1] !== '' || $answer[2]));
+        $told = [];
+        foreach ($answers as $answer) {
+            if ($answer[1] !== '' || $answer[2]) {
+                $told[] = $answer;
+            }
+        }
+
+        return $told;
     }
 
     /** The product as the shop will show it, from the answers so far. */

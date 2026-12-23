@@ -9,7 +9,7 @@ set -eu
 cd /app
 rm -rf extensions/Servers/Paywarr
 cp -r /src/extensions/Servers/Paywarr extensions/Servers/Paywarr
-cp -r /src/extensions/Others/PaywarrThemeStudio extensions/Others/
+cp -r /src/extensions/Others/PaywarrThemeStudio /src/extensions/Others/PaywarrConsole extensions/Others/
 export COMPOSER_ALLOW_SUPERUSER=1
 # With the image's own security updates: the newest symfony/http-kernel refuses Paymenter 1.6's locked symfony/serializer.
 packages="larastan/larastan $(grep -v '^#' /src/docker/php-security-updates.txt | xargs)"

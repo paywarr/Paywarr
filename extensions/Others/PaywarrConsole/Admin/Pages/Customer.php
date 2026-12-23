@@ -35,7 +35,7 @@ class Customer extends Page
 
     public function mount(int|string $person): void
     {
-        $this->id = UserResource::getEloquentQuery()->findOrFail($person)->id;
+        $this->id = UserResource::getEloquentQuery()->findOrFail($person)->getKey();
     }
 
     protected function getViewData(): array

@@ -18,7 +18,7 @@ expect classify true
 jq -e 'type == "array"' >/dev/null 2>&1 <<<"$themes" || { echo 'FAIL unknown theme list'; exit 1; }
 for f in pages btcpay silo; do [[ "$(flag "$f")" != unknown ]] || { echo "FAIL unknown flag: $f"; exit 1; }; done
 full=false; [[ "$tier" != full ]] || full=true
-[[ "$tier" != integration || "$(flag pages)" = true ]] || { echo 'FAIL integration without the page check'; bad=1; }
+[[ "$tier" = fast || "$(flag pages)" = true ]] || { echo "FAIL $tier without the page check"; bad=1; }
 expect tests true
 expect themes "$([[ "$themes" = '[]' ]] && echo false || echo true)"
 expect pages "$(flag pages)"

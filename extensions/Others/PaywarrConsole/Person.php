@@ -24,7 +24,7 @@ final class Person
             $data['services'] = $user->services()->with(['product', 'plan', 'currency', 'cancellation'])->latest('id')->get();
             $data['monthly'] = Figures::monthly($data['services']);
             foreach ($data['services'] as $service) {
-                $data['events'][] = [$service->created_at, 'ri-add-circle-line', __('Started :name', ['name' => $service->product?->name ?? __('a subscription')])];
+                $data['events'][] = [$service->created_at, 'ri-add-circle-line', __('Started :name', ['name' => $service->product->name ?? __('a subscription')])];
             }
         }
         if (InvoiceResource::canViewAny()) {

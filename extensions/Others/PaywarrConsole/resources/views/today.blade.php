@@ -9,7 +9,7 @@
         </div></header>
     @if ($editing)
         <section class="c-studio" aria-label="{{ __('Dashboard Studio') }}">
-            <div class="c-studio-board" x-data="{ name: @js($own ? $board : '') }" wire:key="studio-{{ $board }}">
+            <div class="c-studio-board" x-data="{ name: @js($own ? $board : '') }" wire:key="studio-{{ $board }}-{{ $own ? 'own' : 'shared' }}">
                 <h2>{{ __('Dashboard Studio') }}</h2>
                 <p>{{ $own ? __('Yours alone. Every change is saved at once.') : __('A shared start. Your first change makes it your own copy.') }}</p>
                 <form x-on:submit.prevent="$wire.{{ $own ? 'rename' : 'copy' }}(name)"><label class="c-field"><span class="c-sr">{{ __('Name') }}</span><input type="text" maxlength="40" required x-model="name" placeholder="{{ __('Name of your dashboard') }}"></label><button class="c-button">{{ $own ? __('Rename') : __('Save as mine') }}</button></form>

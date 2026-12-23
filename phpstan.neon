@@ -12,6 +12,7 @@ parameters:
     paths:
         - /app/extensions/Servers/Paywarr
         - /app/extensions/Others/PaywarrThemeStudio
+        - /app/extensions/Others/PaywarrConsole
     tmpDir: /tmp/phpstan
     ignoreErrors:
         # Paymenter's models declare their relations without return types, so

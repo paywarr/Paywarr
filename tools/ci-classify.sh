@@ -44,7 +44,7 @@ while IFS= read -r -d '' meta; do
     theme-packs/*.css|theme-packs/*.woff2|theme-packs/*/OFL.txt|theme-packs/*-OFL.txt|theme-packs/paywarr-*/views/*.blade.php)
       if (( ! plain )); then everything "file type of $file"; fi ;;
     # Code with its own unit and integration tests.
-    extensions/Servers/Paywarr/*|extensions/Others/PaywarrStats/*|extensions/Others/PaywarrSeasons/*|extensions/Others/PaywarrThemeStudio/*|\
+    extensions/Servers/Paywarr/*|extensions/Others/PaywarrStats/*|extensions/Others/PaywarrSeasons/*|extensions/Others/PaywarrThemeStudio/*|extensions/Others/PaywarrConsole/*|public/paywarr-console/*|\
     themes/paywarr/*|theme-packs/*|public/paywarr/*|tests/*)
       at_least 1 "code: $file"; if (( ! plain )); then everything "file type of $file"; fi ;;
     *) everything "no rule for $file" ;;
@@ -55,7 +55,9 @@ done
 pages=false
 if (( all )); then btcpay=true silo=true; fi
 # The full image gates open every design and page themselves.
-if (( tier == 2 )); then themes=(); elif (( tier == 1 )); then pages=true; fi
+if (( tier == 2 )); then themes=(); fi
+# The admin in a real Paymenter, with Paywarr Console on both supported versions and databases.
+if (( tier > 0 )); then pages=true; fi
 json=''; for p in $(printf '%s\n' "${!themes[@]}" | sort); do
   # A removed or misnamed pack has nothing to open.
   if [[ "$p" = paywarr || " $packs " = *" $p "* ]]; then json+="${json:+,}\"$p\""; fi

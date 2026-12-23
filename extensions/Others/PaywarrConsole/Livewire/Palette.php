@@ -35,7 +35,7 @@ class Palette extends Component
     /** A person opens on the console's own page; every other record where Filament says. */
     private static function address(string $url): string
     {
-        return preg_match('#/users(?:/(\d+)|\?(?:.*&)?tableActionRecord=(\d+))#', $url, $m) && Customer::canAccess() ? Customer::getUrl(['person' => ($m[1] ?? '') !== '' ? $m[1] : $m[2]]) : $url;
+        return preg_match('#/users(?:/(\d+)|\?(?:.*&)?tableActionRecord=(\d+))#', $url, $m) && Customer::canAccess() ? Customer::getUrl(['person' => $m[1] !== '' ? $m[1] : $m[2]]) : $url;
     }
 
     /** One appearance choice or the shortcuts, kept on the account. @return array{ok: bool, text: string} */

@@ -85,12 +85,25 @@ jobs:
     if: needs.classify.outputs.pages == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { what: pages, paymenter: v1.6.1, db: sqlite }
+          - { what: console, paymenter: v1.6.1, db: sqlite }
+          - { what: console, paymenter: v1.6.1, db: mariadb }
+          - { what: console, paymenter: v1.5.9, db: sqlite }
+          - { what: console, paymenter: v1.5.9, db: mariadb }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - uses: ./.github/actions/chromium
-      - run: PAYMENTER="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)" bash tests/overlay/run.sh pages
+      - run: bash tests/overlay/run.sh "$WHAT"
+        env:
+          WHAT: ${{ matrix.what }}
+          PAYMENTER: ${{ matrix.paymenter }}
+          DB: ${{ matrix.db }}
 
   btcpay:
     needs: classify

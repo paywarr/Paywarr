@@ -105,6 +105,7 @@ final class Directory
             if ($kind === 'server') {
                 $server = Server::findOrFail($key);
                 abort_unless(ServerResource::canEdit($server), 403);
+                /** @var bool|string $answer */
                 $answer = ExtensionHelper::testConfig($server, ExtensionHelper::settingsToArray($server->settings));
             } else {
                 $gateway = Gateway::findOrFail($key);
@@ -115,6 +116,7 @@ final class Directory
 
                     return ['ok' => $result === 'ok', 'text' => $result === 'ok' ? __('BTCPay Server answers and the store is right.') : match ($result) { 'transport' => __('BTCPay Server cannot be reached. Check its address and that it is running.'), 'not_found' => __('BTCPay Server answers, but not with this store. Check the store ID.'), 'unauthorized', 'forbidden' => __('BTCPay Server refuses the key. Check the API key and its permissions.'), default => __('BTCPay Server does not answer as expected (:reason).', ['reason' => str_replace('_', ' ', $result)]) }];
                 }
+                /** @var bool|string $answer Extensions answer true or say what is wrong. */
                 $answer = ExtensionHelper::testConfig($gateway, ExtensionHelper::settingsToArray($gateway->settings));
             }
 

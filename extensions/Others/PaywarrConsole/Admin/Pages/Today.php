@@ -142,7 +142,7 @@ class Today extends Page
         [$name, $items] = Board::current();
         $json = json_encode(['paywarr-dashboard' => 1, 'name' => $name, 'items' => $items], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);
 
-        return response()->streamDownload(fn () => print $json, 'dashboard-' . (str($name)->slug() ?: 'paywarr') . '.json', ['Content-Type' => 'application/json']);
+        return response()->streamDownload(fn () => print $json, 'dashboard-' . (\Illuminate\Support\Str::slug($name) ?: 'paywarr') . '.json', ['Content-Type' => 'application/json']);
     }
 
     /** A file someone exported. It can only name parts; it holds no data and runs nothing. */

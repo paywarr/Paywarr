@@ -30,6 +30,7 @@ is 'integration [] true false false' theme-packs/contract.php
 is 'integration [] true false false' extensions/Others/PaywarrStats/PeopleStats.php
 is 'integration [] true false true' extensions/Servers/Paywarr/Concerns/Trials.php
 is 'integration [] true false false' tests/cases/theme-contract.php
+is 'integration [] true false false' extensions/Others/PaywarrConsole/Board.php public/paywarr-console/console.css tests/console/browser.cjs
 is 'integration ["paywarr-bento"] true false true' theme-packs/paywarr-bento/appearance.css extensions/Servers/Paywarr/Paywarr.php
 # Full: money, access, sign-in, data changes, the image, the checks, and whatever no rule names.
 for f in extensions/Gateways/PaywarrMoneroPay/LivePages.php extensions/Others/PaywarrStats/migrations/1.php public/paywarr/monero-stage.js \
@@ -38,13 +39,13 @@ for f in extensions/Gateways/PaywarrMoneroPay/LivePages.php extensions/Others/Pa
   tests/crypto/run.php tests/dev-pipeline-test.sh composer.json new-folder/file.md docs/run.sh theme-packs-other/a.css extensions/Others/New/New.php; do
   got="$(raw "$f" | plan)"; grep -qx 'tier=full' <<<"$got" || fail "$f is not full: $got"
 done
-is 'full [] false true false' extensions/Gateways/PaywarrBTCPay/CheckoutPages.php
+is 'full [] true true false' extensions/Gateways/PaywarrBTCPay/CheckoutPages.php
 for f in migrations/2026.php Security/Security.php AccessControl/AdmissionGuard.php ServiceEngine/OperationPolicy.php ShopGate.php Concerns/RequestRefunds.php; do
-  is 'full [] false false true' "extensions/Servers/Paywarr/$f"
+  is 'full [] true false true' "extensions/Servers/Paywarr/$f"
 done
 # One critical file among harmless ones decides, wherever it stands.
-is 'full [] false false true' docs/theme.md extensions/Servers/Paywarr/Security/Logout.php theme-packs/paywarr-cinema/appearance.css
-everything='full [] false true true'
+is 'full [] true false true' docs/theme.md extensions/Servers/Paywarr/Security/Logout.php theme-packs/paywarr-cinema/appearance.css
+everything='full [] true true true'
 is "$everything" docs/theme.md unknown/file
 BASE=main is "$everything" docs/theme.md
 BASE='' is "$everything" docs/theme.md
@@ -97,11 +98,12 @@ refuses() { if NEEDS="$(needs "$@")" bash tools/ci-gate.sh >/dev/null 2>&1; then
 passes fast '[]' false false false
 passes fast '["paywarr-cinema"]' false false false themes=success
 passes integration '[]' true false true pages=success silo=success
-passes full '[]' false true true btcpay=success silo=success image=success previous-paymenter=success new-paymenter=success
+passes full '[]' true true true pages=success btcpay=success silo=success image=success previous-paymenter=success new-paymenter=success
 refuses fast '["paywarr-cinema"]' false false false
 refuses fast '[]' false false false image=failure
 refuses fast '[]' false false false themes=cancelled
 refuses integration '[]' false false false
+refuses full '[]' false true true btcpay=success silo=success image=success previous-paymenter=success new-paymenter=success
 refuses integration '[]' true false true pages=success
 refuses '' '' '' '' ''
 refuses fast '' false false false
@@ -110,7 +112,7 @@ refuses fast '[]' false false false classify=failure
 for result in failure cancelled skipped; do
   refuses fast '[]' false false false tests=$result
   for job in btcpay silo image previous-paymenter new-paymenter; do
-    refuses full '[]' false true true btcpay=success silo=success image=success previous-paymenter=success new-paymenter=success "$job=$result"
+    refuses full '[]' true true true pages=success btcpay=success silo=success image=success previous-paymenter=success new-paymenter=success "$job=$result"
   done
 done
 # ci.yml and the gate know the same jobs, and the gate always runs.

@@ -4,8 +4,8 @@ set -eu
 [ "${PAYWARR_OVERLAY:-}" = 1 ] && [ -d /pw-source/extensions/Servers/Paywarr ] || exit 2
 cd /app
 rm -rf extensions/Servers/Wizarr extensions_default/Servers/Wizarr themes/paywarr* themes_default/paywarr* public/paywarr public/paywarr-[!a]* public/paywarr-admin
-for path in extensions/Servers/Paywarr extensions/Others/PaywarrStats extensions/Others/PaywarrSeasons extensions/Others/PaywarrThemeStudio \
-  extensions/Gateways/PaywarrCrypto extensions/Gateways/PaywarrBTCPay extensions/Gateways/PaywarrMoneroPay themes/paywarr public/paywarr public/paywarr-admin; do
+for path in extensions/Servers/Paywarr extensions/Others/PaywarrStats extensions/Others/PaywarrSeasons extensions/Others/PaywarrThemeStudio extensions/Others/PaywarrConsole \
+  extensions/Gateways/PaywarrCrypto extensions/Gateways/PaywarrBTCPay extensions/Gateways/PaywarrMoneroPay themes/paywarr public/paywarr public/paywarr-admin public/paywarr-console; do
   rm -rf "$path"
   mkdir -p "$(dirname "$path")"
   cp -r "/pw-source/$path" "$path"

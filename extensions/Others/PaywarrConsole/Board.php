@@ -4,9 +4,7 @@ namespace Paymenter\Extensions\Others\PaywarrConsole;
 
 use App\Admin\Resources;
 use App\Models\Audit;
-use App\Models\InvoiceTransaction;
 use App\Models\Service;
-use App\Models\Ticket;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use InvalidArgumentException;
@@ -202,12 +200,13 @@ final class Board
         $services = Resources\ServiceResource::getEloquentQuery()->where('status', Service::STATUS_ACTIVE)->whereBetween('expires_at', [$now->startOfDay(), $now->addDays(13)->endOfDay()]);
         $sums = (clone $services)->reorder()->selectRaw('date(expires_at) as day, currency_code as code, count(*) as people, sum(price * quantity) as total')->groupBy('day', 'code')->toBase()->get()->groupBy('day');
         // A name where one renews; the day's page has the rest.
-        $names = (clone $services)->whereIn(\Illuminate\Support\Facades\DB::raw('date(expires_at)'), $sums->filter(fn ($rows) => $rows->sum('people') == 1)->keys())->with('user')->get()->keyBy(fn ($service) => $service->expires_at->toDateString());
+        /** @var \Illuminate\Support\Collection<string, Service> $names */
+        $names = (clone $services)->whereIn(\Illuminate\Support\Facades\DB::raw('date(expires_at)'), $sums->filter(fn ($rows) => $rows->sum('people') == 1)->keys())->with('user')->get()->keyBy(fn ($service) => substr((string) $service->getAttribute('expires_at'), 0, 10));
         $days = [];
         for ($i = 0; $i < 14; $i++) {
             $day = $now->addDays($i);
             $rows = $sums[$day->toDateString()] ?? collect();
-            $days[] = ['day' => $day, 'people' => (int) $rows->sum('people'), 'name' => ($names[$day->toDateString()] ?? null)?->user?->name, 'sums' => $rows->mapWithKeys(fn ($row) => [$row->code => (float) $row->total])->all()];
+            $days[] = ['day' => $day, 'people' => (int) $rows->sum('people'), 'name' => $names[$day->toDateString()]->user->name ?? null, 'sums' => $rows->mapWithKeys(fn ($row) => [$row->code => (float) $row->total])->all()];
         }
 
         return $days;
