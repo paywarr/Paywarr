@@ -225,3 +225,4 @@ body.c-body :is(.c-filter, .c-setup-find, .c-palette-field) input:focus-visible 
 .c-setup-next:not(:empty) { margin-bottom: 24px; }
 .c-foot *, .c-body .fi-ta-placeholder { color: var(--c-soft) !important; }
 .c-gates .c-word { align-self: start; }
+.c-composer .fi-sc-wizard-header { align-items: stretch; } .c-composer .fi-sc-wizard-header-step { align-self: stretch; } .c-composer .fi-sc-wizard-header-step-btn { height: auto !important; }

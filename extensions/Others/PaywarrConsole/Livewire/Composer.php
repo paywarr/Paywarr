@@ -66,7 +66,7 @@ class Composer extends CreateProduct
 
         return $schema->components([
             Wizard::make([
-                ...array_map(fn (string $label, array $step) => Step::make(__($label))->icon($step[0])->description(__($step[1]))->columns($step[2] !== [] && $step[2][0] instanceof Field && $step[2][0]->getName() !== 'plan' && $label !== 'What they get' ? 2 : 1)->schema($step[2]), array_keys($steps), $steps),
+                ...array_map(fn (string $label, array $step) => Step::make(__($label))->icon($step[0])->description(__($step[1]))->columns(in_array($label, ['What it is', 'Who can buy'], true) ? 2 : 1)->schema($step[2]), array_keys($steps), $steps),
                 Step::make(__('Look it over'))->icon('ri-check-double-line')->description(__('Everything on one page'))
                     ->schema([View::make('paywarr-console::parts.review')->viewData(['review' => fn () => $this->review()])]),
             ])->skippable(false)->persistStepInQueryString('step')
