@@ -18,6 +18,16 @@
         for (const [name, now] of [['theme', theme], ['density', root.dataset.density], ['effects', root.dataset.effects]]) document.querySelectorAll(`[data-c-${name}]`).forEach((b) => b.setAttribute('aria-pressed', b.getAttribute(`data-c-${name}`) === now));
     };
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', paint);
+    // A page change without a reload clears <html>, and Livewire runs the page's own head script only the first time it
+    // meets it. So every new page is dressed here: what was chosen since the last reload, else what the page says.
+    const chosen = {};
+    const dress = () => {
+        let kept = {};
+        try { kept = JSON.parse($('[data-c-prefs]').textContent) } catch { /* what is there stays */ }
+        for (const name of ['theme', 'density', 'effects']) { const now = chosen[name] ?? kept[name]; if (now) root.dataset[name] = now }
+        try { if (root.dataset.theme) localStorage.setItem('filament:theme:mode', root.dataset.theme) } catch { /* private window */ }
+        paint();
+    };
 
     /* Shortcuts */
     let kept = null;
@@ -102,9 +112,9 @@
     document.addEventListener('click', (e) => {
         const t = e.target.closest('[data-c-theme],[data-c-density],[data-c-effects],[data-c-accent-clear],[data-c-language],[data-c-star],[data-c-palette],[data-c-sheet],[data-c-close],dialog.c-palette,dialog.c-sheet a,.c-palette-list a');
         if (!t) return;
-        if (t.dataset.cTheme) { root.dataset.theme = t.dataset.cTheme; try { localStorage.setItem('filament:theme:mode', t.dataset.cTheme) } catch { /* private window */ } paint(); keep('theme', t.dataset.cTheme) }
-        else if (t.dataset.cDensity) { root.dataset.density = t.dataset.cDensity; paint(); keep('density', t.dataset.cDensity) }
-        else if (t.dataset.cEffects) { root.dataset.effects = t.dataset.cEffects; paint(); keep('effects', t.dataset.cEffects) }
+        if (t.dataset.cTheme) { root.dataset.theme = chosen.theme = t.dataset.cTheme; dispatchEvent(new CustomEvent('theme-changed', { detail: t.dataset.cTheme })) /* Filament's own memory of it */; paint(); keep('theme', t.dataset.cTheme) }
+        else if (t.dataset.cDensity) { root.dataset.density = chosen.density = t.dataset.cDensity; paint(); keep('density', t.dataset.cDensity) }
+        else if (t.dataset.cEffects) { root.dataset.effects = chosen.effects = t.dataset.cEffects; paint(); keep('effects', t.dataset.cEffects) }
         else if (t.dataset.cLanguage) keep('language', t.dataset.cLanguage).then(() => location.reload());
         else if ('cAccentClear' in t.dataset) keep('accent', null).then(() => location.reload())
         else if ('cStar' in t.dataset) { const u = location.pathname, now = stars(); kept = now.some((s) => s.u === u) ? now.filter((s) => s.u !== u) : [...now, { u, t: t.dataset.title }].slice(-12); drawStars(); keep('stars', kept) }
@@ -129,9 +139,10 @@
     // A table wider than the screen scrolls with the arrow keys too.
     const wideTables = () => document.querySelectorAll('.fi-ta-content-ctn').forEach((t) => { if (t.scrollWidth > t.clientWidth) t.tabIndex = 0; else t.removeAttribute('tabindex') });
     document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(() => { quietCells(); wideTables() })));
-    const start = () => { quietCells(); wideTables(); kept = null; paint(); drawStars() };
+    const start = () => { quietCells(); wideTables(); kept = null; dress(); drawStars() };
     // A page change without a reload: a screen reader hears the new page, and Tab goes on from there.
     let first = true;
+    document.addEventListener('livewire:navigating', (e) => e.detail?.onSwap?.(dress)); // Before the new page is drawn.
     addEventListener('resize', wideTables);
     document.addEventListener('livewire:navigated', () => {
         start();

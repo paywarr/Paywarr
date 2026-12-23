@@ -1,6 +1,6 @@
 @php($new = $this instanceof \Filament\Resources\Pages\CreateRecord) @php($resource = $this::getResource())
 <div class="c-guided">
-    <header class="c-head"><div><a class="c-back" href="{{ $resource::getUrl('index') }}" wire:navigate><x-filament::icon icon="ri-arrow-left-line" />{{ __($resource::getTitleCasePluralModelLabel()) }}</a><h1>{{ $this->getTitle() }}</h1></div>
+    <header class="c-head"><div><a class="c-back" href="{{ $this->fromCenter ? \Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Integrations::getUrl() : $resource::getUrl('index') }}" wire:navigate><x-filament::icon icon="ri-arrow-left-line" />{{ $this->fromCenter ? __('Integration Center') : __($resource::getTitleCasePluralModelLabel()) }}</a><h1>{{ $this->getTitle() }}</h1></div>
         @if (!$new)<div class="c-do"><x-filament::actions :actions="$this->getCachedHeaderActions()" /></div>@endif</header>
     <div @class(['c-composer' => $new, 'has-preview' => $new && $resource === \App\Admin\Resources\ProductResource::class])>
         <div class="c-composer-form">{{ $this->content }}</div>

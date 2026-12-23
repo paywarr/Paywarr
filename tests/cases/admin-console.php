@@ -56,6 +56,10 @@ test('admin console: access stays with the pages, and nothing is folded', functi
         ok(str_contains($code, 'function canAccess(): bool') || str_contains($code, 'extends Settings'), basename($file) . ' says who may open it');
     }
     ok(substr_count((string) file_get_contents(consoleDir() . 'Directory.php'), 'abort_unless(') === 3, 'testing and switching an integration ask for permission each time');
+    $connection = (string) file_get_contents(consoleDir() . 'Admin/Pages/Connection.php');
+    foreach (array_keys(Directory::CONNECTIONS) as $name) {
+        ok(str_contains($connection, "'" . Directory::slug($name) . "' => "), "$name has its own page under Integrations");
+    }
     foreach (consoleViews() as $view) {
         ok(!str_contains((string) file_get_contents($view), '<details'), basename($view) . ' shows everything open');
     }

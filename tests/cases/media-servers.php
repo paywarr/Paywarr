@@ -1305,6 +1305,9 @@ test('Plex: not set up says so; set up, it tests the server and never shows the 
     ok(str_contains($error, 'did not accept the Plex token') && !str_contains($error, 'wrong-secret-token'), 'a readable error without the token: ' . $error);
     $W::updateGlobalSettings(['plex_token' => '']);
     same('plex-token', ext()->config('plex_token'), 'an empty token keeps the stored one');
+    $W::forgetGlobalSetting('plex_token');
+    same('', (string) ext()->config('plex_token'), 'a saved token can be removed');
+    same($STUB, ext()->config('plex_url'), 'and only that one');
     \App\Models\Property::$rows = $keep;
     $W::forgetGlobalSettings();
 });

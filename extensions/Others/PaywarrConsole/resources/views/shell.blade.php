@@ -116,7 +116,7 @@
             <header><strong>{{ __('All pages') }}</strong><button type="button" data-c-close aria-label="{{ __('Close') }}"><x-filament::icon icon="ri-close-line" /></button></header>
             <div>@foreach ($goals as $entry)<section><h2><x-filament::icon :icon="$entry['icon']" />{{ $entry['label'] }}</h2><ul>@foreach (collect($entry['sections'])->flatten(1) as $item)<li><a href="{{ $item['url'] }}" wire:navigate>{{ $item['label'] }}@if ($item['badge'])<b data-tone="{{ $item['tone'] }}">{{ $item['badge'] }}</b>@endif</a></li>@endforeach</ul></section>@endforeach</div>
         </dialog>
-        <script type="application/json" data-c-prefs>{!! json_encode(['stars' => Prefs::get('stars')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
+        <script type="application/json" data-c-prefs>{!! json_encode(['stars' => Prefs::get('stars'), 'theme' => Prefs::get('theme'), 'density' => Shell::density(), 'effects' => Prefs::get('effects')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
         <script type="application/json" data-c-index>{!! json_encode($index, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) !!}</script>
         @livewire('paywarr-console-palette')
         {{ FilamentView::renderHook(PanelsRenderHook::LAYOUT_END, scopes: $scopes) }}

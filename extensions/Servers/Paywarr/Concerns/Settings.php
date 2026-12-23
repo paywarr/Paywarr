@@ -103,6 +103,12 @@ trait Settings
         self::saveGlobalSettings(array_merge($current, $changes), self::secretKeys());
     }
 
+    /** Empties one shop-wide setting. The only way to remove a saved secret: saving an empty one keeps it. */
+    public static function forgetGlobalSetting(string $key): void
+    {
+        self::saveGlobalSettings(array_diff_key(self::globalSettings() ?? [], [$key => true]), self::secretKeys());
+    }
+
     private static function encryptSetting(string $value): string
     {
         try {

@@ -22,6 +22,8 @@ html.dark .c-body {
 }
 html[data-density="compact"] .c-body { --c-gap: 20px; --c-row: 8px; font-size: 14px; }
 .c-body :focus-visible { outline: 2px solid var(--c-accent, #0d7354); outline-offset: 2px; }
+/* A page change puts the focus here for screen readers and Tab. It is no control, so it has no ring. */
+.c-body #fi-main-content:focus-visible { outline: 0; }
 .c-body h1, .c-body h2, .c-body h3 { letter-spacing: -.015em; text-wrap: balance; }
 body.c-body :is(.c-filter, .c-setup-find, .c-palette-field) input:focus-visible { outline: 0; }
 .c-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -146,7 +148,7 @@ body.c-body :is(.c-filter, .c-setup-find, .c-palette-field) input:focus-visible 
 .c-hub-group li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 4px 14px; padding: 16px; border-radius: var(--c-r); background: var(--c-paper); } .c-hub-group li[data-state="new"] { background: none; box-shadow: inset 0 0 0 1px var(--c-line); }
 .c-hub-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: var(--c-deep); color: var(--c-mint); } .c-hub-icon svg { width: 22px; } [data-state="new"] .c-hub-icon, [data-state="off"] .c-hub-icon { background: var(--c-side); color: var(--c-soft); }
 .c-hub-group h3 { font-weight: 660; } .c-hub-group p { font-size: 14px; color: var(--c-soft); } .c-hub-do { grid-column: 2 / -1; display: flex; justify-content: end; align-items: center; gap: 8px; margin-top: 8px; }
-.c-test { display: flex; gap: 6px; margin-top: 6px; color: var(--c-good) !important; } .c-test[data-tone="bad"] { color: var(--c-bad) !important; } .c-test svg { width: 17px; flex: none; }
+.c-test { display: flex; gap: 6px; margin-top: 6px; color: var(--c-good) !important; } .c-test[data-tone="bad"] { color: var(--c-bad) !important; } .c-test svg { width: 17px; flex: none; } .c-test a { font-weight: 620; text-decoration: underline; text-underline-offset: 3px; }
 .c-switch { width: 44px; height: 26px; margin-inline-end: auto; padding: 3px; border-radius: 99px; background: var(--c-soft); transition: background var(--c-mid); } .c-switch i { display: block; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform var(--c-mid) var(--c-ease); } .c-switch[aria-checked="true"] { background: var(--c-accent); } .c-switch[aria-checked="true"] i { transform: translateX(18px); }
 .c-aside { margin-top: 40px; color: var(--c-soft); }
 

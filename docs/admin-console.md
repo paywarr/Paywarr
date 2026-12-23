@@ -118,6 +118,11 @@ connected services, and what is built in. Insights, Seasons and Theme Studio are
 built-in abilities with a switch, not plugins. An unknown extension that is already
 installed is listed under "Other extensions".
 
+**Settings** and **Set up** stay under Integrations. A connected service (Discord, Seerr, Tracearr, Tautulli, Sonarr,
+Radarr) opens on a page of its own with that service's part of Membership settings: the same fields, access rule and
+saving, and only what is on the page is saved. Payment methods, servers and modules open their usual page, with the way
+back to the Integration Center.
+
 The marketplace is not linked anywhere in the console. Its code, the extension loader
 and the installer are untouched, and the classic admin still has it.
 

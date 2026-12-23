@@ -37,7 +37,7 @@ final class Directory
     ];
 
     /** Shop-wide connections under Membership settings: name => [the settings that must be filled, what it does, icon]. */
-    private const CONNECTIONS = [
+    public const CONNECTIONS = [
         'Discord community' => [['discord_guild_id', 'discord_client_id', 'discord_client_secret', 'discord_bot_token'], 'Sign-in, roles and announcements for members.', 'ri-discord-line'],
         'Seerr' => [['seerr_url', 'seerr_api_key'], 'Title requests, with a limit per subscription.', 'ri-movie-2-line'],
         'Tracearr' => [['tracearr_url', 'tracearr_api_key'], 'Playback and stream sharing.', 'ri-radar-line'],
@@ -54,7 +54,7 @@ final class Directory
         $items = [];
         if (GatewayResource::canViewAny()) {
             foreach (Gateway::with('settings')->get() as $gateway) {
-                $items[] = self::item('gateway:' . $gateway->id, $gateway->extension, $gateway->name, 'payments', $gateway->enabled ? 'on' : 'off', GatewayResource::getUrl('edit', ['record' => $gateway]), [
+                $items[] = self::item('gateway:' . $gateway->id, $gateway->extension, $gateway->name, 'payments', $gateway->enabled ? 'on' : 'off', Map::fromCenter(GatewayResource::getUrl('edit', ['record' => $gateway])), [
                     'test' => $gateway->extension === 'PaywarrBTCPay' || ExtensionHelper::hasFunction($gateway, 'testConfig'), 'note' => self::network($gateway)]);
             }
         }
@@ -63,7 +63,7 @@ final class Directory
             foreach (Server::with('settings')->get() as $server) {
                 $type = (string) $server->settings->firstWhere('key', 'connection_type')?->value;
                 $names = ['jellyfin' => 'Jellyfin', 'plex' => 'Plex', 'emby' => 'Emby', 'silo' => 'Silo', 'wizarr' => 'Wizarr'];
-                $items[] = self::item('server:' . $server->id, $server->extension, $server->name, 'delivery', 'on', ServerResource::getUrl('edit', ['record' => $server]), [
+                $items[] = self::item('server:' . $server->id, $server->extension, $server->name, 'delivery', 'on', Map::fromCenter(ServerResource::getUrl('edit', ['record' => $server])), [
                     'test' => ExtensionHelper::hasFunction($server, 'testConfig'), 'about' => $server->extension === 'Paywarr' ? __(':type accounts for paying customers.', ['type' => $names[$type] ?? __('Media')]) : null,
                     'icon' => 'ri-server-line', 'note' => $answers->contains(fn ($a) => empty($a['ok'])) && $server->extension === 'Paywarr' ? __('Did not answer last time') : null, 'alarm' => true]);
             }
@@ -73,12 +73,12 @@ final class Directory
             foreach (self::CONNECTIONS as $name => [$keys, $about, $icon]) {
                 $filled = count(array_filter($keys, fn ($key) => trim((string) ($values[$key] ?? '')) !== ''));
                 $items[] = ['id' => 'connection:' . $name, 'name' => $name, 'group' => 'connections', 'about' => __($about), 'icon' => $icon, 'test' => false, 'toggle' => false,
-                    'state' => $filled === count($keys) ? 'on' : ($filled ? 'part' : 'new'), 'url' => PaywarrSettings::getUrl(), 'note' => null, 'alarm' => false, 'known' => true];
+                    'state' => $filled === count($keys) ? 'on' : ($filled ? 'part' : 'new'), 'url' => Admin\Pages\Connection::getUrl(['connection' => self::slug($name)]), 'note' => null, 'alarm' => false, 'known' => true];
             }
         }
         if (ExtensionResource::canViewAny()) {
             foreach (Extension::where('type', 'other')->where('extension', '!=', 'PaywarrConsole')->with('settings')->get() as $extension) {
-                $items[] = self::item('module:' . $extension->id, $extension->extension, $extension->name, 'other', $extension->enabled ? 'on' : 'off', ExtensionResource::getUrl('edit', ['record' => $extension]), [
+                $items[] = self::item('module:' . $extension->id, $extension->extension, $extension->name, 'other', $extension->enabled ? 'on' : 'off', Map::fromCenter(ExtensionResource::getUrl('edit', ['record' => $extension])), [
                     'toggle' => ExtensionResource::canEdit($extension)]);
             }
         }
@@ -90,11 +90,29 @@ final class Directory
             }
             $resource = $group === 'payments' ? GatewayResource::class : ExtensionResource::class;
             if ($resource::canViewAny()) {
-                $items[] = self::item("new:$key", $key, $key, $group, 'new', $resource::getUrl($group === 'payments' && $resource::canCreate() ? 'create' : 'index'));
+                $items[] = self::item("new:$key", $key, $key, $group, 'new', Map::fromCenter($group === 'payments' && $resource::canCreate() ? $resource::getUrl('create', ['extension' => $key]) : $resource::getUrl('index')));
             }
         }
 
         return $items;
+    }
+
+    /** "Discord community" => "discord", its address in the console. */
+    public static function slug(string $connection): string
+    {
+        return strtolower((string) strtok($connection, ' '));
+    }
+
+    /** The page of the connected service a test answer is about: a media server's test also looks at Discord and Seerr. */
+    public static function place(string $answer): ?string
+    {
+        foreach (['Discord', 'Seerr'] as $service) {
+            if (str_contains($answer, $service) && class_exists(PaywarrSettings::class) && PaywarrSettings::canAccess()) {
+                return Admin\Pages\Connection::getUrl(['connection' => strtolower($service)]);
+            }
+        }
+
+        return null;
     }
 
     /** Runs the integration's own connection test. @return array{ok: bool, text: string} */
@@ -120,7 +138,7 @@ final class Directory
                 $answer = ExtensionHelper::testConfig($gateway, ExtensionHelper::settingsToArray($gateway->settings));
             }
 
-            return ['ok' => $answer === true, 'text' => $answer === true ? __('It answers.') : (string) $answer];
+            return ['ok' => $answer === true, 'text' => $answer === true ? __('It answers.') : __((string) $answer)];
         } catch (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e) {
             throw $e;
         } catch (Throwable $e) {
