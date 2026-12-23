@@ -4,10 +4,9 @@ Status: prototype on `feature/advent-next`. Nothing here is on unless a shop cho
 is still the classic page by default, and opening a door still uses the same code (`ChristmasCalendar::open()`) as before.
 Phase 4 and later wait for the owner's approval.
 
-**Update, 2026-12-23.** The owner turned down the Paper Town look (flat, childish). Its page stays in the branch, off, only until
-the new direction replaces it; the opening protocol, skip, motion levels and refusals carry over. The Studio's one-place idea and
-the engine plan in section 3 are approved in principle, subject to the proof in "Before the engine is switched". Three new
-directions are being shown before one is chosen.
+**Update, 2026-12-23.** Two directions were turned down: the Paper Town (flat, childish), and three photorealistic concepts. The
+owner asked for a game-like digital calendar instead; section 2 describes it. The Studio's one-place idea and the engine plan in
+section 3 are approved in principle, subject to the proof in "Before the engine is switched".
 
 ## 1. What there is today
 
@@ -23,21 +22,27 @@ directions are being shown before one is chosen.
 | Limits | Improve | The budget covers one customer's plan. There is no stock, no limit per customer and no total |
 | Gift pool, old pool shuffle and reward library | Consolidate | Two ways to fill doors. The Studio uses the library; the pool stays for Random doors |
 | Calendar, Rewards and Winners pages with their dialogs | Consolidate | One Studio in six steps. The old pages stay until it covers everything |
-| Customer page (24 equal cards) | Replace | The Paper Town |
+| Customer page (24 equal cards) | Replace | Northern Lights |
 | Simulation, total cost | New | Did not exist |
 
-## 2. Direction
+## 2. Direction: Northern Lights
 
-Three were considered: **the Paper Town** (a papercut town lit from behind, one more house each night, from the harbour up to
-the star), one tall townhouse with 24 windows, and a brass music box. The Paper Town was chosen: progress is the picture itself,
-state is light (dark, glowing, lit), it is rooted in papercut and star craft, and it is drawn in SVG and CSS, so it needs no
-images, no 3D library and no theme changes. It is a page of its own, so nothing Christmassy reaches other pages.
+A hall of 24 doors under a living sky. Everything a customer wants to know is on one page: how many doors are open and missed,
+the 24 lights coloured by what each door gave, time to the next door, every gift with its rarity, and the odds.
 
-Opening: the town zooms to the house, light swells behind the paper cuts while the server answers, the doors swing, the scene
-folds up sheet by sheet and the gift arrives in its own way (sun rises, tag swings, key turns, birds meet, candle is lit).
-Rarity sets the light, the amount of paper and the length; door 24 has its own scene and a walk through the lit town. Skip and
-Escape end it at any time. Full, Calm and Off are the customer's choice; reduced motion on the device always wins. Sound is off
-until the customer turns it on. If the server refuses or the line drops, the doors stay shut and the page says why.
+- **Doors.** 24 pictures of their own (five arches, eight colours, 24 emblems), made in Blender as a frame and a leaf, so the
+  browser can swing the leaf. Two sizes: a small one for the hall, a large one fetched only when a door is opened (door 24 is
+  large from the start). A state is never colour alone: ready glows, stands ajar and says so; opened stands open with its gift;
+  missed is chained and says Missed; locked is dark and shows its date.
+- **Sky.** One WebGL shader (northern lights, stars, mountains, firs) in three palettes. It answers what happens: it flares with
+  a gift's rarity and turns gold on Christmas Eve. Without WebGL there is a plain gradient.
+- **Opening.** The door comes forward and glows while the server answers. Only then does the page know the gift, and it gathers
+  light for longer the rarer it is, gives way, and the gift comes out on a badge whose shape and stars also tell the rarity.
+  Door 24 opens as a double gate, and afterwards every door in the hall answers in turn. Skip and Escape end it at any time.
+- **Choice.** Full, Calm or Off; the shop sets the start, the customer can change it, and reduced motion on the device wins. Sound
+  is off until the customer turns it on. If the server refuses or the line drops, the door stays shut and the page says why.
+
+It is a page of its own, so nothing Christmassy reaches other pages.
 
 ## 3. Engine
 
@@ -95,10 +100,11 @@ a ceiling (only the biggest discount per customer counts) and a cost only if the
 ## 5. Security and performance
 
 - Preview and Studio need `admin.services.view`, changes need `admin.services.update`. Page texts are escaped; links and pictures
-  go through the existing checks. The town's files are a fixed list, not a path from the address.
+  go through the existing checks. The page's own files are found by a
+  plain name in one folder, never a path from the address.
 - "Everyone with an account" lets one person collect codes with many accounts. The test warns. A minimum account age is proposed.
-- The town is about 120 kB before compression, fonts included. One canvas for snow, asleep when the tab is hidden, at most
-  150 flakes at the normal setting.
+- The sky is drawn at a reduced size, about 30 times a second (12 in Calm), and sleeps with the tab. At most 150 flakes at the
+  normal setting. The hall's pictures are about 1.2 MB, kept a year by the browser; each opening fetches about 0.2 MB more.
 
 ## 6. Left for later phases
 

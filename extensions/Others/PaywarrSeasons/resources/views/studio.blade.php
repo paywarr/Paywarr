@@ -5,7 +5,7 @@
     use Paymenter\Extensions\Others\PaywarrSeasons\Admin\Pages\SeasonsWinners;
     use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
     use Paymenter\Extensions\Others\PaywarrSeasons\Draw;
-    use Paymenter\Extensions\Others\PaywarrSeasons\PaperTown;
+    use Paymenter\Extensions\Others\PaywarrSeasons\NorthernLights;
     use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
     $t = fn (string $text, array $with = []) => PaywarrSeasons::t($text, $with);
     $n = fn ($number, int $digits = 0) => number_format((float) $number, fmod(round((float) $number, $digits), 1) == 0 ? 0 : $digits, $t('.'), $t(','));
@@ -25,11 +25,12 @@
     ksort($possible, SORT_NATURAL);
     $limited = array_values(array_unique([...array_keys($this->stock), ...array_keys($this->each)]));
     $steps = Studio::STEPS;
+    $art = fn (string $name) => route('seasons.lights.file', ['version' => NorthernLights::version(), 'file' => $name . '.webp'], false);
     $live = $on && $own && $now->format('Y-n') === $year . '-12';
 @endphp
 <div class="st" wire:key="studio">
-    <link rel="stylesheet" href="{{ route('seasons.town.file', ['version' => PaperTown::version(), 'file' => 'studio.css'], false) }}">
-    <svg width="0" height="0" class="st-defs" aria-hidden="true"><defs>@foreach (PaperTown::CUTS as $name => $path)<symbol id="cut-{{ $name }}" viewBox="0 0 40 40"><path fill-rule="evenodd" d="{{ $path }}"/></symbol>@endforeach</defs></svg>
+    <link rel="stylesheet" href="{{ route('seasons.lights.file', ['version' => NorthernLights::version(), 'file' => 'studio.css'], false) }}">
+    <svg width="0" height="0" class="st-defs" aria-hidden="true"><defs>@foreach (NorthernLights::CUTS as $name => $path)<symbol id="cut-{{ $name }}" viewBox="0 0 40 40"><path fill-rule="evenodd" d="{{ $path }}"/></symbol>@endforeach</defs></svg>
 
     <header class="st-head">
         <div><h1>{{ $t('Calendar Studio') }}</h1>
@@ -59,7 +60,7 @@
             <label class="st-check"><input type="checkbox" wire:model="catchUp"><span>{{ $t('Missed doors can be opened until December 31') }}</span></label>
             <label class="st-check"><input type="checkbox" wire:model="eveRare"><span>{{ $t('Door 24 draws only Rare or better') }}</span></label>
             <h3>{{ $t('Kinds of gifts to use') }}</h3>
-            <div class="st-chips">@foreach (Studio::giftTypes() as $type)<label><input type="checkbox" wire:model="kinds" value="{{ $type }}"><span><svg aria-hidden="true"><use href="#cut-{{ PaperTown::ART[$type] }}"/></svg>{{ $t($kind[$type]) }}</span></label>@endforeach</div>
+            <div class="st-chips">@foreach (Studio::giftTypes() as $type)<label><input type="checkbox" wire:model="kinds" value="{{ $type }}"><span><svg aria-hidden="true"><use href="#cut-{{ NorthernLights::ART[$type] }}"/></svg>{{ $t($kind[$type]) }}</span></label>@endforeach</div>
             <div class="st-do"><button type="button" class="st-button" wire:click="saveWho" @if ($live) wire:confirm="{{ $t('The calendar is running. This counts for customers at once. Save?') }}" @endif @disabled(!$mayEdit)>{{ $t('Save who and which gifts') }}</button>
                 <span class="st-note">{{ $t('This counts for every calendar at once, also without publishing.') }}</span></div>
         </section>
@@ -70,7 +71,7 @@
             @if ($library === [])<p class="st-tip">{{ $t('There are no gifts yet. The first draft adds the starter set for you.') }}</p>@endif
             <div class="st-shelves">@foreach (array_reverse(Calendar::RARITIES) as $key => $name)
                 @php $shelf = array_filter($library, fn ($r) => ($r['rarity'] ?? '') === $key); @endphp
-                @if ($shelf)<div data-rarity="{{ $key }}"><h3>{{ $t($name) }} <span>{{ count($shelf) }}</span></h3><ul>@foreach ($shelf as $gift)<li><svg aria-hidden="true"><use href="#cut-{{ PaperTown::ART[$gift['type']] ?? 'gift' }}"/></svg><span>{{ $gift['name'] }}</span></li>@endforeach</ul></div>@endif
+                @if ($shelf)<div data-rarity="{{ $key }}"><h3>{{ $t($name) }} <span>{{ count($shelf) }}</span></h3><ul>@foreach ($shelf as $gift)<li><svg aria-hidden="true"><use href="#cut-{{ NorthernLights::ART[$gift['type']] ?? 'gift' }}"/></svg><span>{{ $gift['name'] }}</span></li>@endforeach</ul></div>@endif
             @endforeach</div>
         </section>
 
@@ -78,14 +79,14 @@
         <section class="st-doors" x-data="{ from: null }"><div class="st-top"><h2>{{ $t('The 24 doors') }}</h2>
                 <p class="st-note">{{ $t('Worth about :n free days to a customer who opens them all.', ['n' => $n($worth, 1)]) }}</p>
                 <button type="button" class="st-button" wire:click="drawAgain" wire:confirm="{{ $t('Draw new gifts for every door that is not locked?') }}" @disabled(!$mayEdit || !$changeable)>{{ $t('Draw all again') }}</button></div>
-            <ol class="st-town">@foreach ($doors as $d => $door)
-                @php $h = PaperTown::house($d); $r = $rarity($door); $shut = $frozen($d); $locked = in_array($d, $draft['locked'] ?? [], true); @endphp
+            <ol class="st-hall">@foreach ($doors as $d => $door)
+                @php $r = $rarity($door); $shut = $frozen($d); $locked = in_array($d, $draft['locked'] ?? [], true); @endphp
                 <li wire:key="door-{{ $d }}" data-rarity="{{ $r }}" @class(['is-shut' => $shut, 'is-on' => $day === $d, 'is-changed' => in_array($d, $changed, true)])
                     @if (!$shut && $mayEdit) draggable="true" x-on:dragstart="from = {{ $d }}" x-on:dragend="from = null" x-on:dragover.prevent="$el.classList.add('is-over')" x-on:dragleave="$el.classList.remove('is-over')" x-on:drop.prevent="$el.classList.remove('is-over'); if (from && from !== {{ $d }}) $wire.swap(from, {{ $d }})" @endif>
                     <button type="button" wire:click="pick({{ $d }})" aria-pressed="{{ $day === $d ? 'true' : 'false' }}">
-                        <svg viewBox="0 {{ $h['tower'] ? -20 : 14 }} 200 {{ $h['tower'] ? 286 : 252 }}" aria-hidden="true"><path class="w" d="{{ $h['wall'] }}"/><path class="p" d="{{ $h['windows'] }}"/><path class="s" d="{{ $h['roof'] }}"/><path class="d" d="M64 262V184a36 36 0 0 1 72 0v78Z"/><use href="#cut-{{ PaperTown::ART[$door['type']] ?? 'gift' }}" x="78" y="190" width="44" height="44"/></svg>
+                        <span class="st-art" aria-hidden="true"><img src="{{ $art('s-frame-' . $d) }}" alt="" width="360" height="450" loading="lazy"><img src="{{ $art('s-leaf-' . $d) }}" alt="" width="360" height="450" loading="lazy"><svg><use href="#cut-{{ NorthernLights::ART[$door['type']] ?? 'gift' }}"/></svg></span>
                         <b>{{ $d }}</b><span>{{ ($door['name'] ?? '') ?: $say(Draw::key($door)) }}</span>
-                        <small>{{ $r === 'draw' ? $t('Drawn at the door') : $t(Calendar::RARITIES[$r]) }}@if ($locked), {{ $t('locked') }}@endif @if ($shut), {{ $t('fixed') }}@endif</small></button></li>
+                        <small>{{ $r === 'draw' ? $t('Drawn at the door') : $t(Calendar::RARITIES[$r]) }}{{ $locked ? ', ' . $t('locked') : '' }}{{ $shut ? ', ' . $t('fixed') : '' }}</small></button></li>
             @endforeach</ol>
             <p class="st-note">{{ $t('Drag a door onto another to swap them, or choose a door and use Swap.') }}</p>
         </section>

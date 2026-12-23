@@ -75,9 +75,11 @@ ok(str_contains($words(['promise' => ['rarity' => 'rare', 'day' => 5]]), 'cannot
 ok(str_contains($words(['stock' => ['days:5' => 4]]), 'runs out'), 'a gift that runs out is told');
 ok(str_contains($words([], null, Calendar::rules(['off' => ['days']])), 'turned off'), 'doors with a gift that is off are told');
 
-// The Paper Town: 24 houses, each door with a cut that exists, and a picture for every kind of gift.
-require_once __DIR__ . '/../../extensions/Others/PaywarrSeasons/PaperTown.php';
-$houses = array_map(\Paymenter\Extensions\Others\PaywarrSeasons\PaperTown::house(...), range(1, 24));
-same([], array_values(array_diff(array_column($houses, 'cut'), array_keys(\Paymenter\Extensions\Others\PaywarrSeasons\PaperTown::CUTS))), 'town: every cut exists');
-same(24, count(array_unique(array_column($houses, 'cut'))), 'town: no two doors have the same cut');
-same([], array_values(array_diff(array_keys(Calendar::TYPES), array_keys(\Paymenter\Extensions\Others\PaywarrSeasons\PaperTown::ART))), 'town: every kind of gift has a picture');
+// The Northern Lights: every door, gift and rarity has its picture, and staff see a cut for every kind of gift.
+require_once __DIR__ . '/../../extensions/Others/PaywarrSeasons/NorthernLights.php';
+$lights = \Paymenter\Extensions\Others\PaywarrSeasons\NorthernLights::class;
+$art = ['chain', ...array_map(fn ($rarity) => 'rank-' . $rarity, array_keys(Calendar::RARITIES)), ...array_map(fn ($cut) => 'gift-' . $cut, array_values($lights::ART))];
+foreach (range(1, 24) as $d) { array_push($art, "frame-$d", "leaf-$d", "s-frame-$d", "s-leaf-$d"); }
+same([], array_values(array_filter($art, fn ($name) => !is_file(__DIR__ . '/../../extensions/Others/PaywarrSeasons/lights/' . $name . '.webp'))), 'lights: every picture exists');
+same([], array_values(array_diff(array_keys(Calendar::TYPES), array_keys($lights::ART))), 'lights: every kind of gift has a picture');
+same([], array_values(array_diff($lights::ART, array_keys($lights::CUTS))), 'lights: every kind of gift has a cut');

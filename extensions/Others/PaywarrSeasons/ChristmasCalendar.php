@@ -74,9 +74,9 @@ class ChristmasCalendar
         self::$registered = true;
 
         View::addNamespace('paywarr-seasons', __DIR__ . '/resources/views');
-        Route::get('/paywarr-seasons/town/{version}/{file}', [PaperTown::class, 'file'])->where('version', '[a-f0-9]{16}')->name('seasons.town.file');
+        Route::get('/paywarr-seasons/lights/{version}/{file}', [NorthernLights::class, 'file'])->where('version', '[a-f0-9]{16}')->name('seasons.lights.file');
         Route::middleware(['web', 'auth'])->group(function () {
-            Route::get('/christmas-calendar/preview/{year}/{day}', [PaperTown::class, 'preview'])->whereNumber(['year', 'day'])->name('seasons.calendar.preview');
+            Route::get('/christmas-calendar/preview/{year}/{day}', [NorthernLights::class, 'preview'])->whereNumber(['year', 'day'])->name('seasons.calendar.preview');
             Route::get('/christmas-calendar', [self::class, 'page'])->name('seasons.calendar');
             Route::post('/christmas-calendar/open/{day}', [self::class, 'openDoor'])
                 ->whereNumber('day')->middleware('throttle:20,1,paywarr-seasons-calendar')->name('seasons.calendar.open');
@@ -631,7 +631,7 @@ class ChristmasCalendar
         try {
             self::open($user, $day, $now = self::now());
             if (request()->expectsJson()) {
-                return response()->json(PaperTown::card($day, self::opened($user, (int) $now->format('Y'))[$day]));
+                return response()->json(NorthernLights::card($day, self::opened($user, (int) $now->format('Y'))[$day]));
             }
 
             return redirect()->route('seasons.calendar', ['opened' => $day]);
@@ -856,8 +856,8 @@ class ChristmasCalendar
         $notice = isset($opened[$just]) ? (string) (($opened[$just]['got'] ?? '') ?: ($opened[$just]['text'] ?? '')) : '';
         $refused = (string) request()->query('refused', '');
         $error = $refused !== '' ? self::refusal($refused, (int) request()->query('door', 0)) : '';
-        if (self::setting('calendar_look', ['classic', 'town']) === 'town') {
-            return PaperTown::page($user, $now, $notice, $error);
+        if (self::setting('calendar_look', ['classic', 'lights']) === 'lights') {
+            return NorthernLights::page($user, $now, $notice, $error);
         }
         $imageUrl = fn (string $path) => Storage::disk('public')->url($path);
         $plan = self::plan((int) $now->format('Y'));
