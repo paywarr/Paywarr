@@ -4,6 +4,12 @@ $theme = require dirname(__DIR__) . '/paywarr/theme.php';
 $theme['name'] = 'Meridian';
 $theme['contract'] = 1;
 $theme['settings'] = array_merge($theme['settings'], require dirname(__DIR__) . '/paywarr/data/design-fields.php');
+// Meridian's own decoration: the eclipse rings, lighting and grain. Motion itself follows the shared motion setting.
+$theme['settings'][] = [
+    'name' => 'meridian_effects', 'label' => 'Light and eclipse effects', 'type' => 'select', 'group' => 'Layout',
+    'options' => ['full' => 'Full: eclipse, lighting and grain', 'calm' => 'Calm: lighting only', 'off' => 'Off: plain surfaces'],
+    'default' => 'full', 'validation' => 'in:full,calm,off', 'description' => 'Decoration only. Every page works the same with it off.',
+];
 
 // Graphite with a champagne accent. A color saved in the admin wins over these;
 // a light background turns the design light.

@@ -4,8 +4,7 @@
 <dl class="mr-figures mr-rise" style="--i: 1" data-pw-summary>
     <div class="is-wide">
         <dt><a href="{{ route('invoices') }}" wire:navigate>{{ __($o . 'outstanding') }}</a></dt>
-        <dd>@if($outstanding){{ implode(' · ', $outstanding) }}@else<span class="mr-muted">{{ __($o . 'nothing_due') }}</span>@endif</dd>
-        <span class="sr-only">{{ __('dashboard.unpaid_invoices') }}: {{ $pending }}</span>
+        <dd>@if($outstanding){{ implode(' · ', $outstanding) }}@else<span class="mr-muted">{{ __($o . 'nothing_due') }}</span>@endif<span class="sr-only">. {{ __('dashboard.unpaid_invoices') }}: {{ $pending }}</span></dd>
     </div>
     <div class="is-wide">
         <dt>{{ __($o . 'next_renewal') }}</dt>

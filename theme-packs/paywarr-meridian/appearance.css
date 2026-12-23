@@ -797,3 +797,102 @@ body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-buy-service > form > b
 .mr-instrument::after { content: ""; position: absolute; z-index: -1; inset: 50% auto auto 50%; width: min(620px, 110%); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
     background: radial-gradient(circle, transparent 0 54%, hsl(var(--color-primary) / .5) 55.3%, hsl(var(--color-primary) / .12) 60%, transparent 70%); }
 @media (prefers-reduced-motion: no-preference) { .ag-motion .mr-hero h1 { animation: mr-title 1300ms var(--mr-ease) both; } }
+
+/* =====================================================================
+   Act III — the whole house. Inner pages share the type and lighting but
+   not the eclipse: that stays on the dashboard dial, the access threshold,
+   the home hero and the payment signal.
+   ===================================================================== */
+body.wh-v2[data-paywarr-theme="paywarr-meridian"] { --mr-muted: color-mix(in oklab, hsl(var(--color-base)) 68%, hsl(var(--color-background))); }
+.mr-shell :focus-visible { outline: 2px solid var(--mr-gold-1); outline-offset: 3px; border-radius: 6px; }
+.mr-shell ::selection { background: hsl(var(--color-primary) / .35); color: hsl(var(--color-base)); }
+
+/* Page mastheads: large, quiet, with a horizon under them. */
+.mr-head { position: relative; padding-bottom: 26px; margin-bottom: 36px; }
+.mr-head::after { content: ""; position: absolute; inset: auto 0 0; height: 1px; background: linear-gradient(90deg, hsl(var(--color-primary) / .55), var(--mr-line) 30%, transparent); }
+.mr-head h1, .mr-product h1 { font-size: clamp(2.4rem, 4.8vw, 4rem); line-height: 1; letter-spacing: -.05em; font-weight: 600;
+    background: linear-gradient(180deg, hsl(var(--color-base)) 45%, hsl(var(--color-base) / .62)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mr-head p, .mr-head .mr-muted { font-size: 1.05rem; max-width: 60ch; }
+
+/* Sidebar: a lit rail for the active page, keyboard-visible. */
+.mr-side .mr-link { font-size: .95rem; letter-spacing: -.005em; }
+.mr-side .mr-link[aria-current] { font-weight: 600; }
+.mr-side .mr-link[aria-current]::after { content: ""; position: absolute; inset-block: 8px; inset-inline-start: -16px; width: 3px; border-radius: 0 3px 3px 0; background: linear-gradient(180deg, var(--mr-gold-1), var(--mr-gold-3)); box-shadow: 0 0 14px hsl(var(--color-primary) / .7); }
+.mr-side .mr-link:focus-visible { outline-offset: -2px; }
+.mr-side-label { color: color-mix(in oklab, var(--mr-muted) 85%, transparent); }
+
+/* Lists as ledgers: a gold edge slides in on the row you point at. */
+.mr-list a { position: relative; padding-inline: 16px; margin-inline: -16px; border-radius: 12px; transition: background var(--mr-fast); }
+.mr-list a::before { content: ""; position: absolute; inset-block: 14px; inset-inline-start: 0; width: 2px; border-radius: 2px; background: var(--mr-gold-1); transform: scaleY(0); transition: transform var(--mr-mid) var(--mr-ease); }
+.mr-list a:hover, .mr-list a:focus-visible { background: hsl(var(--color-base) / .035); }
+.mr-list a:hover::before, .mr-list a:focus-visible::before { transform: scaleY(1); }
+.mr-list-title strong { font-size: 1.2rem; letter-spacing: -.02em; font-weight: 550; }
+.mr-list-amount { font-weight: 550; letter-spacing: -.02em; }
+
+/* Services: passes with a status light along their top edge. */
+.mr-passes { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.mr-pass { position: relative; display: grid; gap: 14px; align-content: start; min-height: 11rem; padding: 26px; border-radius: 20px; border: 0 !important; overflow: hidden;
+    background-color: var(--mr-sheet); background-image: var(--mr-lit); box-shadow: var(--mr-depth); transition: transform 500ms var(--mr-ease), box-shadow var(--mr-mid); }
+.mr-pass::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, transparent, hsl(var(--tone, var(--color-success)) / .9), transparent); }
+.mr-pass[data-tone="warning"] { --tone: var(--color-warning); } .mr-pass[data-tone="danger"], .mr-pass[data-tone="error"] { --tone: var(--color-error, 0 70% 60%); } .mr-pass[data-tone="muted"], .mr-pass[data-tone="neutral"] { --tone: var(--color-neutral); }
+.mr-pass strong { font-size: 1.5rem; letter-spacing: -.035em; font-weight: 600; }
+.mr-pass-foot { display: grid; gap: 4px; margin-top: auto; color: var(--mr-muted); font-size: .9rem; }
+.mr-pass:hover { transform: translateY(-4px); box-shadow: var(--mr-depth), 0 0 0 1px hsl(var(--color-primary) / .28); }
+
+/* Pricing: the figure leads; the chosen plan carries a gold aura. */
+.mr-option { padding: clamp(24px, 2.4vw, 34px) !important; gap: 18px; }
+.mr-amount strong { font-size: clamp(2.4rem, 3.6vw, 3.2rem) !important; font-weight: 600; letter-spacing: -.055em; line-height: 1; font-variant-numeric: tabular-nums; }
+.mr-amount span { color: var(--mr-muted); font-size: .95rem; }
+.mr-option .mr-prose { color: var(--mr-muted); font-size: .98rem; }
+.mr-option .mr-checks { padding-top: 18px; border-top: 1px solid var(--mr-line); }
+.mr-option-foot { display: grid; gap: 10px; justify-items: center; }
+.mr-option-foot .mr-button { width: 100%; justify-content: center; min-height: 48px; }
+.mr-option.is-popular { background-image: radial-gradient(120% 60% at 50% 0%, hsl(var(--color-primary) / .13), transparent 60%), var(--mr-lit); }
+.mr-option.is-popular .mr-amount strong { background: linear-gradient(100deg, var(--mr-gold-1), var(--mr-gold-2) 50%, var(--mr-gold-3)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.mr-tag { border-color: hsl(var(--color-primary) / .45) !important; background: hsl(var(--color-primary) / .1) !important; color: var(--mr-gold-1) !important; }
+
+/* Product page: the buy panel is the one lit object. */
+.mr-buy { border-radius: 22px; padding: clamp(24px, 2.4vw, 34px); background-image: radial-gradient(120% 60% at 50% 0%, hsl(var(--color-primary) / .12), transparent 60%), var(--mr-lit); }
+
+/* Invoice: a statement lit like paper under a lamp. */
+.mr-statement { border-radius: 22px !important; border: 0 !important; background-color: var(--mr-sheet) !important; background-image: radial-gradient(80% 50% at 80% 0%, hsl(var(--color-primary) / .08), transparent 60%), var(--mr-lit) !important; box-shadow: var(--mr-depth) !important; }
+.mr-statement h1 { font-size: clamp(2rem, 3.6vw, 3rem); letter-spacing: -.045em; }
+.mr-terms-price strong { font-size: clamp(2.2rem, 3.6vw, 3rem); letter-spacing: -.05em; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Tickets: the conversation reads like letters. */
+.mr-thread > *:not(.mr-reply) { border-radius: 18px; }
+.mr-reply { border-radius: 18px; background-color: var(--mr-sheet); background-image: var(--mr-lit); box-shadow: var(--mr-depth); padding: 20px; }
+
+/* Forms everywhere: calm fields, a gold focus. */
+.mr-shell :is(input:not([type=checkbox]):not([type=radio]), select, textarea) { border-radius: 10px; }
+.mr-shell :is(input:not([type=checkbox]):not([type=radio]), select, textarea):focus-visible { outline: 2px solid hsl(var(--color-primary) / .8); outline-offset: 1px; }
+
+/* Access: the eclipse belongs to the threshold only; forms and detail screens stay calm. */
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry:not([data-entry-screen="home"]) .pw-entry-panel::before,
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry:not([data-entry-screen="home"]) .pw-entry-hero::before { display: none; }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-detail { padding: clamp(24px, 4vw, 48px); border-radius: 24px; background-color: var(--mr-sheet); background-image: var(--mr-lit); box-shadow: var(--mr-depth); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-detail h1 { font-size: clamp(2.2rem, 4.4vw, 3.4rem); }
+
+/* Decoration setting: calm drops grain and eclipse rings; off drops lighting too. */
+[data-mr-effects="calm"] .mr-ambient::after, [data-mr-effects="off"] .mr-ambient::after,
+[data-mr-effects="calm"] .pw-entry .pw-entry-panel::before, [data-mr-effects="off"] .pw-entry .pw-entry-panel::before,
+[data-mr-effects="calm"] .pw-entry .pw-entry-hero::before, [data-mr-effects="off"] .pw-entry .pw-entry-hero::before,
+[data-mr-effects="calm"] .mr-instrument::after, [data-mr-effects="off"] .mr-instrument::after,
+[data-mr-effects="calm"] .mr-eclipse-ring::after, [data-mr-effects="off"] .mr-eclipse-ring::after,
+[data-mr-effects="off"] .mr-ambient, [data-mr-effects="off"] .mr-stage::before, [data-mr-effects="off"] .mr-eclipse::before,
+[data-mr-effects="off"] .mr-side::after, [data-mr-effects="off"] .mr-option::after,
+[data-mr-effects="off"] .pw-monero__success::before, [data-mr-effects="off"] .pw-monero__success::after { display: none !important; }
+[data-mr-effects="off"] :is(.mr-panel, .mr-option, .mr-buy, .mr-sheet, .mr-pass, .mr-statement) { background-image: none !important; box-shadow: 0 0 0 1px var(--mr-line) !important; }
+[data-mr-effects="off"] .mr-option { transform: none !important; }
+.mr-skip { position: fixed; inset: 12px auto auto 12px; z-index: 60; padding: 10px 16px; border-radius: 10px; background: var(--mr-gold-1); color: hsl(var(--color-on-primary, var(--color-background))); font-weight: 600; text-decoration: none; transform: translateY(-160%); transition: transform var(--mr-fast); }
+.mr-skip:focus-visible { transform: none; }
+@media (max-width: 45rem) { body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel::before { display: none; } }
+/* Light palettes: softer depth, no grain. */
+body.wh-v2[data-paywarr-theme="paywarr-meridian"]:not(.dark) { --mr-depth: 0 1px 0 hsl(0 0% 100% / .8) inset, 0 0 0 1px hsl(var(--color-neutral) / .7), 0 18px 40px -24px hsl(225 30% 20% / .22), 0 40px 90px -60px hsl(var(--color-primary) / .25); }
+body.wh-v2[data-paywarr-theme="paywarr-meridian"]:not(.dark) .mr-ambient::after { display: none; }
+.mr-order-steps li > span { margin-inline-end: .45em; color: var(--mr-muted); font-variant-numeric: tabular-nums; }
+.mr-order-steps li[aria-current] > span { color: inherit; }
+.mr-hero h1 { font-size: clamp(2.8rem, 4.9vw, 4.8rem); }
+.mr-side .mr-group > summary { display: flex; align-items: center; gap: 10px; color: hsl(var(--color-base) / .72); }
+.mr-side .mr-group > summary::before { content: ""; width: 5px; height: 5px; border-radius: 50%; flex: none; background: hsl(var(--color-base) / .18); }
+.mr-side .mr-group[open] > summary::before { background: hsl(var(--color-primary) / .7); }
