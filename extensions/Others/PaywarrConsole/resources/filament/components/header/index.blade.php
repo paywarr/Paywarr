@@ -5,7 +5,7 @@
     use Filament\View\PanelsRenderHook;
     $scopes = $this->getRenderHookScopes();
     $say = fn ($words) => is_string($words) ? __($words) : $words;
-    $title = $say($heading); $under = $say($subheading);
+    $title = \Paymenter\Extensions\Others\PaywarrConsole\Map::heading($this, $heading); $under = $say($subheading);
 @endphp
 <header {{ $attributes->class(['fi-header', 'fi-header-has-subheading' => filled($subheading)]) }}>
     <div>

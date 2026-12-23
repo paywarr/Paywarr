@@ -85,8 +85,7 @@ final class Guide
     public static function component(string $thing, bool $new): ?string
     {
         $page = self::THINGS[$thing][$new ? 0 : 1] ?? null;
-        $class = $page ? __NAMESPACE__ . '\\Guided\\' . class_basename($page) : null;
-
-        return $class !== null && class_exists($class) ? $class : null;
+        // A page another Paymenter version does not have: that kind of record keeps Paymenter's own way.
+        return $page !== null && class_exists($page) ? __NAMESPACE__ . '\\Guided\\' . class_basename($page) : null;
     }
 }

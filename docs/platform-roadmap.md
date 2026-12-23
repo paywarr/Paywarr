@@ -63,8 +63,8 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 
 ### Unified admin (checkpoint 2026-12-23)
 
-- Done: discovery, architecture decision and a working prototype, [Paywarr Console](admin-console.md), on `feature/unified-admin`. Not shipped.
-- Approved: the hybrid architecture and the unified workflows. Open: the look (Nocturne or Bureau). Do not start the [remaining steps](admin-console.md#roadmap), packaging or a release before that choice.
+- Done: [Paywarr Console](admin-console.md) with the Nocturne look, personal preferences, Dashboard Studio, one flow for creating and editing, English and Danish, and tests on Paymenter 1.5.9 and 1.6.1 with SQLite and MariaDB. In the image and installer, switched off.
+- Remaining: the owner's final approval, exact-revision CI, a test shop, and Danish for the help texts of existing pages.
 
 ### Meridian customer design (checkpoint 2026-12-23)
 

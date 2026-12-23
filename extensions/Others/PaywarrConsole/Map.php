@@ -152,12 +152,38 @@ final class Map
         return $best;
     }
 
+    /** A page is called what the menu calls it. One that names what it shows ("Report for December") keeps that. */
+    public static function heading(object $page, mixed $heading): mixed
+    {
+        if (!is_string($heading)) {
+            return $heading;
+        }
+        if (method_exists($page, 'getRecord') && is_string($subject = $page->getRecord()?->getAttribute('subject'))) {
+            return $subject; // A ticket.
+        }
+        $resource = method_exists($page, 'getResource') ? $page::getResource() : null;
+        $own = $resource ? $resource::getTitleCasePluralModelLabel() : $page::getNavigationLabel();
+        foreach (self::GOALS as [, , $sections]) {
+            foreach ($sections as $pages) {
+                $name = $pages[$resource ?? $page::class][0] ?? null;
+                if ($name !== null && strcasecmp($own, $heading) === 0) {
+                    return __($name);
+                }
+            }
+        }
+
+        return __($heading);
+    }
+
     /** What this person may make, for the New menu. @return list<array{label: string, icon: string, url: string}> */
     public static function creatable(): array
     {
         $makes = [];
         foreach (['users', 'products', 'services', 'invoices', 'coupons', 'tickets', 'orders', 'categories', 'servers', 'gateways'] as $thing) {
             [$page, , $label, $steps] = Guide::THINGS[$thing];
+            if (Guide::component($thing, true) === null) {
+                continue;
+            }
             $resource = $page::getResource();
             if ($resource::canAccess() && $resource::canCreate()) {
                 $makes[] = ['label' => __($label), 'icon' => $steps[array_key_first($steps)][0], 'url' => $resource::getUrl('create')];

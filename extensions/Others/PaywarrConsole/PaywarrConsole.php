@@ -44,9 +44,9 @@ class PaywarrConsole extends Extension
         app()->instance('paywarr.console', Shell::on(...));
         User::deleted(fn (User $user) => Prefs::forget($user->id));
         Event::listen(ServingFilament::class, fn () => StartInConsole::serving());
-        foreach (Guide::THINGS as $thing => [$create, $edit]) {
-            foreach (array_filter([$create, $edit]) as $page) {
-                Livewire::component('paywarr-console-' . str(class_basename($page))->kebab(), __NAMESPACE__ . '\\Guided\\' . class_basename($page));
+        foreach (array_keys(Guide::THINGS) as $thing) {
+            foreach (array_filter([Guide::component($thing, true), Guide::component($thing, false)]) as $page) {
+                Livewire::component('paywarr-console-' . str(class_basename($page))->kebab(), $page);
             }
         }
         Livewire::component('paywarr-console-palette', namespace\Livewire\Palette::class);

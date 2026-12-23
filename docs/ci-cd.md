@@ -10,7 +10,7 @@ succeeded.
 | Tier | For | Runs | Target |
 | --- | --- | --- | --- |
 | Fast | Texts, screenshots, styles, fonts, a pack's own views | The `tests` job (unit suites, contracts, install, access box in a browser), and each changed design's full browser suite in both supported Paymenter versions | 2–5 min |
-| Integration | PHP in extensions and themes, shared views, tests | All of Tests (PHPStan, Seasons, Stats, admission and crypto on their databases), changed designs, and every admin page in a real Paymenter | 5–10 min |
+| Integration | PHP in extensions and themes, shared views, tests | All of Tests (PHPStan, Seasons, Stats, admission and crypto on their databases), changed designs, every admin page in a real Paymenter, and Paywarr Console on both supported versions and databases | 5–10 min |
 | Full | See below | All of Tests, the built image's gates (fresh install, sign-in, upgrade and restore on SQLite and MariaDB, every design, vulnerability scan), and the older supported Paymenter | About 25 min |
 
 The real BTCPay Server and real Silo tests join any tier when their code changes.

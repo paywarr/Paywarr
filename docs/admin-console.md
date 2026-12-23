@@ -1,15 +1,29 @@
-# Paywarr Console: the unified admin (prototype)
+# Paywarr Console: the unified admin
 
-Status 2026-12-23: working prototype on `feature/unified-admin`. The owner approved
-the hybrid architecture, the navigation, Customer 360, the side pane and the guided
-product flow. The first look (Daybook) was not approved; the choice is now between
-Nocturne and Bureau. No full build before that. It is not in the image or `install.sh`, so no installation
-gets it.
+Status 2026-12-23: complete on `feature/unified-admin`, waiting for the owner's final
+approval. It is in the image and `install.sh`, and does nothing until it is installed
+under **Extensions**.
 
 Paywarr Console is one administration for everything Paymenter and Paywarr do,
 arranged by what staff want to do. It is an optional module
 (`extensions/Others/PaywarrConsole`). Turn it off, or choose **Classic admin** in
 your menu, and the admin is exactly as before.
+
+## Using it
+
+- **Today** is your dashboard. **Arrange** opens Dashboard Studio: add, move (drag or
+  buttons), widen and remove parts, name dashboards, copy, export and import them.
+  Parts are Paywarr's thirteen and any widget another module gives the admin. A
+  dashboard file only names parts; it holds no data, and what you may not see is left out.
+- **Creating and editing** works the same way for products, customers, subscriptions,
+  invoices, orders, coupons, categories, options, payment methods, servers, templates
+  and new tickets: steps when you create, the same sections when you edit. Add
+  `?plain` to an address for Paymenter's own page.
+- **Search** (Ctrl or Cmd + K) finds pages by many words, and customers and records.
+- **Your menu** has light or dark, density, light and motion or calm, an accent color and
+  English or Danish. They, your shortcuts and your dashboards are kept on your account.
+- **Extensions → Paywarr Console** sets the start for everyone: accent, density, first
+  dashboard, and whether staff start in the console.
 
 ## The decision: one panel, a replaceable shell
 
@@ -37,29 +51,27 @@ What the code showed:
 C leaves the road to B open: sums, the queue and the integration list are separate
 read-only classes (`Figures`, `Queue`, `Directory`) that an API could serve later.
 
-How it works: `resources/filament/components/layout/index.blade.php` replaces
-Filament's outer layout, and hands over to Filament's own file for the classic
-admin. `Map.php` places every page. New pages reuse Paymenter's resources, forms,
-tables, policies and saving; `Composer` *is* Paymenter's `CreateProduct`, in another
-order. Nothing is stored twice and there are no migrations.
+How it works:
 
-## Two visual directions, one prototype
+| File | Does |
+| --- | --- |
+| `resources/filament/` | The page layout and heading, put before Filament's own only while the console is open |
+| `Map.php` | One place for every page, with the page's own access rule |
+| `Guide.php`, `Guided/` | The steps. Each class *is* Paymenter's page (`extends CreateProduct`): its fields, checks, permissions and saving. Fields are placed by name; a new one lands in the last step |
+| `Board.php`, `Figures.php`, `Queue.php`, `Directory.php` | Dashboards, sums, what waits, integrations. Read-only, from each resource's own query |
+| `Prefs.php` | One row per person in Paymenter's `properties`, checked when written and when read |
+| `Words.php`, `lang/da.json` | Languages |
 
-Both run on the same pages, data and rules; `?look=nocturne` or `?look=bureau`
-switches while the choice is open. The other one is deleted afterwards.
+There are no migrations, and nothing of the shop is stored twice.
 
-- **Nocturne.** An instrument at night: one floating navigation, panels lit from
-  above, copper for money received and iris for money on its way. Today is a running
-  total against the period before, with the expected renewals after it. A customer is
-  a lit card beside their history. Related to the Eclipse customer theme by its light.
-  Red Hat Display and Text.
-- **Bureau.** Color does the work of borders: areas along the top with the open one
-  cut into the page, and flat blocks that each mean one thing: cobalt is money, yellow
-  is your turn, coral is trouble. Each day is a column, a customer a full-width band,
-  integrations a directory. Archivo, wide and bold.
+## The look: Nocturne
 
-Both have light and dark, two densities, an own accent color, and still pages for
-people who ask for less motion.
+An instrument at night: one floating navigation, panels lit from above, copper for money
+received and iris for money on its way. It is related to the Eclipse customer theme by its
+light. Red Hat Display and Text. All of it is in `public/paywarr-console/console.css`, from
+tokens at the top; Filament's fields, tables, dialogs and greys use the same tokens, so
+existing pages and those of other modules belong. *Calm* takes away light, shadow and
+motion; people who ask their device for less motion get still pages in either.
 
 ## Where everything is
 
@@ -70,7 +82,7 @@ place; pages from other extensions appear under Integrations by themselves.
 | --- | --- |
 | Today | Today (new) |
 | Customers | Customers (new), Subscriptions (ServiceResource), Cancellations (ServiceCancellationResource), Provisioning (PaywarrCustomers), At risk (PaywarrAtRisk), Free access (PaywarrFree), Moved to paid (PaywarrPaid), Price changes (PaywarrPrices), All accounts (UserResource), Customer fields (CustomPropertyResource) |
-| Catalog | Products (ProductResource), New product (new), Categories (CategoryResource), Options (ConfigOptionResource), Service servers (ServerResource), Libraries (PaywarrLibraries), Capacity (PaywarrCapacity), Coupons (CouponResource), Discount codes (PaywarrCodes), Campaigns (PaywarrCampaigns), Referrals (PaywarrReferrals) |
+| Catalog | Products (ProductResource), Categories (CategoryResource), Options (ConfigOptionResource), Service servers (ServerResource), Libraries (PaywarrLibraries), Capacity (PaywarrCapacity), Coupons (CouponResource), Discount codes (PaywarrCodes), Campaigns (PaywarrCampaigns), Referrals (PaywarrReferrals) |
 | Money | Overview (new), Invoices (InvoiceResource), Payments (InvoiceTransactionResource), Credit notes (AdjustmentNoteResource), Orders (OrderResource), Payment methods (GatewayResource), Currencies (CurrencyResource), Taxes (TaxRateResource) |
 | Access | Ways in (new), Applications and seats (PaywarrShopAccess), Invitations (PaywarrInvitations), Waiting list (PaywarrWaitlist), Server users (PaywarrUsers), Streams and sharing (PaywarrSharing), Plex shares (PaywarrPlex) |
 | Engage | Write to customers (PaywarrMessages), Automatic mail (PaywarrMails), Templates (NotificationTemplateResource), Mail design (PaywarrMailDesign), Recipients (PaywarrMailRecipients), Sent (PaywarrMailSent), Movie nights (PaywarrParties), Challenges (PaywarrChallenges), Event cards (SeasonsEventCards), Votes (SeasonsVotes), Effects (SeasonsEffects), Christmas calendar (SeasonsCalendar), Christmas rewards (SeasonsRewards), Christmas winners (SeasonsWinners), Theme Studio (ThemeStudio), What's new (PaywarrWhatsNew) |
@@ -107,72 +119,60 @@ The console therefore leaves out "Powered by", Sponsor, Star and Documentation, 
 notices, and the classic admin and the shop are unchanged. Paywarr must not suggest
 that Paymenter made or endorses the console.
 
+## Languages
+
+The console's own words are complete in English and Danish; a test fails when one is missing
+in Danish. The labels, buttons, columns, tabs and headings of Paymenter's and Paywarr's
+existing pages go through the same list. The shop never loads it.
+
+**Still English when Danish is chosen:** help texts and long descriptions on the existing
+pages, choices in drop-downs, status words in tables, and headings written directly in a few
+Paywarr pages (Christmas calendar, reports). Those texts are fixed in the pages' own code.
+
 ## Checked
 
-On a local copy with Paymenter 1.6.1, invented data and no live connection:
+On local copies with invented data, without Docker and without any live connection:
 
-- All 76 places open for an administrator, without overflow or script errors; a
-  support role sees 7 and no amounts, and gets 403 on the others.
-- 25 interactions in each look, including a product created from start to finish, a
-  real (failed) connection test, saving settings, and going to the classic admin and
-  back.
-- Revenue and monthly income equal the classic dashboard's.
-- axe (WCAG 2.2 AA) on the console's own pages, both looks, light and dark: two
-  findings left, both in Filament's parts (an empty table link, small remove buttons).
-- Pages were ready in 164–289 ms against 236–439 ms in the classic admin; own files
-  94 KB against 1.6 MB.
+| Check | Result |
+| --- | --- |
+| Paymenter 1.5.9 and 1.6.1, each on SQLite and MariaDB 11.4 | All places open, 40 interactions in each, no errors in the log |
+| Amounts | Open, monthly and received sums equal Paymenter's own models in all four, also in the large shop |
+| Permissions | Six accounts on every page and form, on 1.5.9/SQLite and 1.6.1/MariaDB: the console answers as the classic admin does. Switching and testing integrations is refused without permission |
+| Extensions | Five combinations on both versions, with Affiliates, Announcements, Discord notifications and an unknown module with its own page |
+| Upgrade | A 1.5.9 database with a personal dashboard, opened on 1.6.1: dashboard kept, sums right |
+| Way back | Module off, files removed while on, classic admin chosen: the classic admin works each time |
+| Large shop | 20,000 customers, 18,000 subscriptions, 100,000 invoices, see below |
+| Accessibility | axe (WCAG 2.2 AA), light and dark, on the console's pages, forms and a sample of existing ones; widths 1440, 1100, 768 and 375 |
+| Static analysis | PHPStan level 5, no findings in the console |
 
-Not checked: see the table at the end, and other browsers and a screen reader.
+**Large shop**, time until the page is ready: Today 0.24–0.26 s, Customers 0.32–0.50 s, a
+customer 0.16–0.21 s, Money 0.23–0.34 s. Two limits remain. Once every five minutes the badge
+for *Streams and sharing* reads all subscriptions (about 2 s with 18,000; it was 5 s, and the
+classic admin has it too). Sums over the whole shop may be up to 30 seconds old.
+
+`tests/console/` repeats the core of this in CI on both versions and databases, and
+`tests/cases/admin-console.php` guards places, steps, dashboards and Danish. **CI has not run
+on this branch yet**, and the built image has not been tested.
+
+Not checked: a screen reader, browsers other than Chromium, and real staff in a real shop.
 
 ## Risks
 
-- Filament's layout file and class names can change; every Paymenter upgrade needs
-  the console's tests. The classic admin is the fallback.
-- `Figures::outstanding()` and `monthly()` read every unpaid invoice and active
-  subscription. Fine for hundreds; needs a cache or SQL sums for tens of thousands.
-- Expected renewals are an estimate: they leave out cancellations, not failed
-  payments or coupons that end.
+- Filament's layout, heading and class names can change. Every new Paymenter version needs
+  the console tests before it is approved; the classic admin is the fallback.
+- A guided page inherits Paymenter's page. Should a version not have it, that kind of record
+  is created and edited on Paymenter's own page again.
+- Expected renewals are an estimate: they leave out cancellations, not failed payments or
+  coupons that end.
 
 ## Roadmap
 
-Each step is one or more pull requests with the classic admin beside it. The order
-is by what blocks the next step.
+1. Done: look, preferences on the account, Dashboard Studio, creating and editing, Danish for
+   the console and the labels of existing pages, accessibility, large shops, packaging
+   (switched off).
+2. The owner's final approval, then CI on the exact revision, then a test shop on the Dev image.
+3. The remaining Danish texts listed above, page by page.
+4. On by default for new shops. The classic look is retired only when the owner agrees.
 
-1. **Look.** The owner chooses; the other look and its files go.
-2. **Preferences on the account.** Shortcuts, density, appearance and hidden parts move
-   from the browser to the person, through Paymenter's existing properties, without a
-   new table. The browser keeps a copy so pages do not flash.
-3. **Dashboard Studio.** Today becomes parts that can be added, moved and sized, saved
-   per person, with a start chosen by the shop. Carries over the classic dashboard's
-   profiles, export and import, growth, status and recent orders.
-4. **One flow for creating and editing.** Editing a product in the same steps as
-   creating it; then subscriptions, customers, discounts, invitations, access rules
-   and payment methods. Always the existing resource underneath.
-5. **Languages.** All console texts in one file per language, English and Danish
-   complete, and a test that finds a missing one. This is the exception to the
-   repository rule against new Danish texts, and only for the console.
-6. **Accessibility.** The remaining findings in Filament's tables (empty links, small
-   remove buttons), a full keyboard pass and a screen reader pass.
-7. **Large shops.** Sums in SQL with a short cache instead of reading every invoice and
-   subscription; checked against the amounts of today's code. Budget: a page ready
-   within half a second with 20,000 customers.
-8. **Packaging.** In the image and `install.sh`, off by default. Then on by default for
-   new shops, and the classic look retired only when nothing here is open and the
-   owner agrees.
-
-### Before final approval
-
-The prototype has been opened on Paymenter 1.6.1 with SQLite only. All of these must
-pass first, in CI where possible:
-
-| Check | How | Now |
-| --- | --- | --- |
-| Paymenter 1.6.1 | Every page, every interaction | Passed locally on SQLite |
-| Paymenter 1.5.9 | The same, on the older supported image | Open |
-| MariaDB | The same, and the sums compared with SQLite | Open |
-| Extensions | Each bundled one on and off, and an unknown one with its own page | Partly: Theme Studio off and on |
-| Permissions | A role per area, by page, by direct address and by Livewire call | Partly: one support role |
-| Large data | 20,000 customers, 100,000 invoices | Open |
-| Upgrade and way back | Console on, off, Paymenter upgraded, console removed | Open |
-
-Going back is turning the module off. There is no data to convert.
+Going back is turning the module off. There is no data to convert; the preferences stay in
+`properties` under `paywarr-console` until the person is deleted.
