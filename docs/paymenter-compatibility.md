@@ -47,7 +47,7 @@ A successful checksum is not proof of database consistency. Test restore before 
 
 The develop image `ghcr.io/paywarr/paywarr:2.29.0-dev.f649a65dac92` used the pinned Paymenter v1.6.1 and was published and pulled back by [Dev image job 156733164320](https://github.com/paywarr/Paywarr/actions/runs/50785314740/job/156733164320), manifest `sha256:57fcae989d3fb961aa129d30f29b1cb2d1005a639b4fb4228b664b9070edae26`. The mutable `dev` alias resolved to that manifest at the time. The job reports smoke, upgrade, restart and restore checks; the complete run includes SQLite/MariaDB crypto and admission integration. The candidate upstream reference is recorded in [`paymenter-candidate.json`](../paymenter-candidate.json). This verifies that specific **Dev** checkpoint, not a later commit or the stable channel.
 
-`paymenter-compat.json` is the separate stable approval list, not the Dev evidence record. Do not add v1.6.1 to that list simply because Dev passed; any stable approval needs separate owner authorization and the exact stable candidate gates. Keep main, stable and latest unchanged during develop verification. Remaining live crypto verification is tracked in #191 and #193.
+`paymenter-compat.json` is the separate stable approval list, not the Dev evidence record. A version is added only with separate owner authorization and the exact stable candidate gates. The owner approved v1.6.1 for stable on 2026-12-22, on the candidate in `paymenter-candidate.json`. Keep main, stable and latest unchanged during develop verification. Remaining live crypto verification is tracked in #191 and #193.
 
 ## Verification limits
 
