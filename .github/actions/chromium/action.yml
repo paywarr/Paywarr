@@ -1,0 +1,20 @@
+name: Playwright and Chromium
+description: Installs Playwright 1.49.1 in a folder; the browser download comes from the cache when it is there.
+inputs:
+  prefix:
+    description: Folder to install into
+    default: '.'
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      with:
+        path: ~/.cache/ms-playwright
+        key: chromium-${{ runner.os }}-${{ runner.arch }}-playwright-1.49.1
+    - shell: bash
+      env:
+        PREFIX_DIR: ${{ inputs.prefix }}
+      run: |
+        set -euo pipefail
+        npm install --prefix "$PREFIX_DIR" --no-save --no-package-lock --no-audit --no-fund playwright@1.49.1
+        bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" "$PREFIX_DIR/node_modules/.bin/playwright"

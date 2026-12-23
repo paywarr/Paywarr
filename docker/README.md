@@ -136,12 +136,13 @@ across container updates. Keep the same name in Paymenter's theme setting.
 ## Development and beta channels
 
 The official development image is `ghcr.io/paywarr/paywarr:dev` (AMD64).
-A push or merge to `develop` automatically runs the exact-commit test suite,
-Docker smoke/auth checks, SQLite and MariaDB upgrade/rollback, and the critical
-vulnerability gate before publishing an immutable version and verifying an
-anonymous pull. Only the current develop tip may promote the dev alias; a stale
-build must not update it. An explicit matching `dev-<12-character SHA>` tag is
-still available as a manual fallback; immutable versions are never overwritten.
+It is published on request: a `dev-<12-character SHA>` tag on the tip of `develop`
+runs the exact-commit test suite, Docker smoke/auth checks, SQLite and MariaDB
+upgrade/rollback, and the critical vulnerability gate before publishing an
+immutable version and verifying an anonymous pull. A merge to `develop` runs the
+tests only. Only the current develop tip may promote the dev alias; a stale build
+must not update it, and immutable versions are never overwritten. See
+[CI/CD](../docs/ci-cd.md#images-are-built-on-request).
 
 The beta channel still requires an explicitly approved matching `beta-vX.Y.Z-beta.N` tag. Stable uses an explicit matching `vX.Y.Z` tag on main and the new registry. The legacy registry is retained for migration and rollback and is not written by the new stable publisher. Use separate appdata and databases for test channels. No automatic
 beta/stable promotion occurs after a develop merge. The separate Develop candidate

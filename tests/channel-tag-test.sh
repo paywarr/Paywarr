@@ -17,13 +17,15 @@ echo 'Channel policy checks passed'
 # push event; PRs, forks, main and stale runs may never publish a channel.
 trigger() { bash "$ROOT/tools/channel-trigger.sh" "$@"; }
 expected="$(run dev-0123456789ab "$sha" 3.0.0-beta.1)"
-test "$(trigger push paywarr/Paywarr refs/heads/develop "$sha" "$sha" 3.0.0-beta.1)" = "$expected"
 test "$(trigger push paywarr/Paywarr refs/tags/dev-0123456789ab "$sha" "$sha" 3.0.0-beta.1)" = "$expected"
 test "$(trigger push paywarr/Paywarr refs/tags/beta-v3.0.0-beta.1 "$sha" "$sha" 3.0.0-beta.1)" = "$(run beta-v3.0.0-beta.1 "$sha" 3.0.0-beta.1)"
 reject() {
   if trigger "$@" >/dev/null 2>&1; then echo "Unsafe publication accepted: $*" >&2; exit 1; fi
 }
-reject pull_request paywarr/Paywarr refs/heads/develop "$sha" "$sha" 3.0.0-beta.1
+reject push paywarr/Paywarr refs/heads/develop "$sha" "$sha" 3.0.0-beta.1
+reject push paywarr/Paywarr refs/tags/dev-0123456789ab "$sha" ffffffffffffffffffffffffffffffffffffffff 3.0.0-beta.1
+reject push fork/Paywarr refs/tags/dev-0123456789ab "$sha" "$sha" 3.0.0-beta.1
+reject pull_request paywarr/Paywarr refs/tags/dev-0123456789ab "$sha" "$sha" 3.0.0-beta.1
 reject workflow_dispatch paywarr/Paywarr refs/heads/develop "$sha" "$sha" 3.0.0-beta.1
 reject push fork/Paywarr refs/heads/develop "$sha" "$sha" 3.0.0-beta.1
 reject push paywarr/Paywarr refs/heads/main "$sha" "$sha" 3.0.0-beta.1
@@ -32,4 +34,4 @@ reject push paywarr/Paywarr refs/tags/beta-v3.0.0-beta.1 "$sha" ffffffffffffffff
 reject push paywarr/Paywarr refs/tags/v3.0.0 "$sha" "$sha" 3.0.0
 reject push paywarr/Paywarr refs/tags/beta-v3.0.0-beta.2 "$sha" "$sha" 3.0.0-beta.1
 reject push paywarr/Paywarr refs/heads/develop "$sha" "$sha" invalid
-echo 'Automatic dev trigger and manual beta isolation checks passed'
+echo 'Explicit dev and beta publication checks passed'

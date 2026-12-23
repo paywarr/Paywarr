@@ -13,9 +13,14 @@ for file in "$wf/tests.yml" "$wf/develop-candidate.yml"; do
   fi
 done
 channel="$wf/channel-build.yml"
-push_section "$channel" | grep -qw develop || fail 'automatic develop publication missing'
+push_section "$channel" | grep -qw develop || fail 'merged develop commits are no longer tested'
 push_section "$channel" | grep -Fq "tags: ['dev-*', 'beta-v*']" || fail 'explicit channel tags missing'
-grep -q '^  pull_request:' "$wf/tests.yml" || fail 'PR tests removed'
+ci="$wf/ci.yml"
+grep -q '^  pull_request:' "$ci" && grep -Fq 'uses: ./.github/workflows/tests.yml' "$ci" || fail 'PR tests removed'
+# One entry for pull requests: a second workflow with its own trigger would escape the gate or repeat work.
+for file in "$wf"/*.yml; do
+  if [[ "$file" != "$ci" ]] && grep -qE '^  pull_request(_target)?:' "$file"; then fail "$file runs on pull requests beside ci.yml"; fi
+done
 grep -q '^  workflow_call:' "$wf/tests.yml" || fail 'reusable tests removed'
 push_section "$wf/tests.yml" | grep -qw main || fail 'main push tests removed'
 grep -q '^  workflow_dispatch:' "$wf/develop-candidate.yml" || fail 'manual candidate checks removed'
@@ -30,12 +35,16 @@ grep -Fq "!cancelled() && needs.guard.result == 'success'" "$candidate" || fail 
 grep -Fq "github.event_name == 'pull_request' && needs.tests.result == 'skipped'" "$candidate" || fail 'PR candidate no longer runs independently'
 grep -Fq "github.event_name == 'workflow_dispatch' && needs.tests.result == 'success'" "$candidate" || fail 'manual candidate bypasses tests'
 grep -Fq "cancel-in-progress: \${{ github.event_name == 'pull_request' }}" "$candidate" || fail 'obsolete PR candidate cancellation missing'
+grep -Fxq '  cancel-in-progress: true' "$ci" || fail 'superseded PR runs are not cancelled'
 grep -Fq 'bash tools/verify-channel-image.sh' "$candidate" || fail 'candidate image gates removed'
 grep -Fq 'push: false' "$candidate" || fail 'candidate must remain non-publishing'
 grep -Fq 'type=gha,scope=paywarr-channel' "$candidate" || fail 'candidate base layer reuse missing'
 grep -Fq 'cache-to: type=gha,scope=paywarr-develop-candidate,' "$candidate" || fail 'candidate cache must have separate scope'
 grep -Fq 'SECURITY_REFRESH=' "$candidate" || fail 'candidate security refresh missing'
 
+# Images are published on request only: a tag, never a merge. A running publisher is never cancelled.
+grep -Fq "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && github.repository == 'paywarr/Paywarr'" "$channel" || fail 'a merge can publish an image'
+grep -Fq "cancel-in-progress: \${{ !startsWith(github.ref, 'refs/tags/') }}" "$channel" || fail 'a publisher can be cancelled'
 grep -Fq 'needs: [policy, tests]' "$channel" || fail 'publication no longer depends on tests'
 grep -Fq 'uses: ./.github/workflows/tests.yml' "$channel" || fail 'publication missing reusable suite'
 grep -Fq 'bash tools/verify-channel-image.sh' "$channel" || fail 'parallel verification is not required by publisher'
@@ -48,4 +57,12 @@ for gate in 'org.opencontainers.image.revision' 'org.opencontainers.image.versio
 done
 grep -Fq 'cache-from: type=gha,scope=paywarr-channel' "$channel" || fail 'Docker layer cache missing'
 grep -Fq 'SECURITY_REFRESH=' "$channel" || fail 'security refresh missing'
+# Every Paymenter version listed as tested stays covered: the pinned one by the candidate, the others here.
+pinned="$(sed -n 's/^ARG PAYMENTER_VERSION=v//p' docker/Dockerfile)"
+matrix="$(sed -n 's/^ *paymenter: \[\(.*\)\]$/\1/p' "$wf/previous-paymenter.yml")"
+themes="$(sed -n 's/^ *paymenter: \[\(.*\)\]$/\1/p' "$ci")"
+for version in $(tr -d '[:space:]' < paymenter-compat.json | sed -n 's/.*"tested":\[\([^]]*\)\].*/\1/p' | tr -d '"' | tr ',' ' '); do
+  [[ "$version" = "$pinned" || " ${matrix//,/ } " = *" v$version "* ]] || fail "Paymenter $version is listed as tested but no job covers it"
+  [[ " ${themes//,/ } " = *" v$version "* ]] || fail "changed designs are not opened in Paymenter $version"
+done
 echo 'Single develop pipeline and retained publication gates passed.'

@@ -109,54 +109,12 @@ BASE="http://127.0.0.1:$PORT" PAYWARR_THEMED=1 node "$(dirname "$0")/smoke-test.
 seasons="$(artisan tinker --execute='foreach (\App\Helpers\ExtensionHelper::getInstallableExtensions() as $e) { if ($e["name"] === "PaywarrSeasons") { echo "seasons ", $e["meta"]?->version; } }')"
 case "$seasons" in *"seasons "[0-9]*) ;; *) echo "Paywarr Seasons is not ready to install: $seasons"; exit 1 ;; esac
 
-# Every design with content: products, checkout, a service, an invoice, a ticket, Seasons and Stats.
-docker exec "$NAME" mkdir -p /app/extensions/Gateways/PaymentFeedbackFixture
-docker cp "$(dirname "$0")/PaymentFeedbackFixture.php" "$NAME:/app/extensions/Gateways/PaymentFeedbackFixture/PaymentFeedbackFixture.php"
-docker cp "$(dirname "$0")/theme-fixtures.php" "$NAME:/tmp/theme-fixtures.php" >/dev/null
-content="$(artisan tinker --execute='require "/tmp/theme-fixtures.php";' | tail -n 1)"
-case "$content" in "theme-content-ready "*) ;; *) echo "The design test content failed: $content"; exit 1 ;; esac
-shop_access() {
-  test "$(artisan tinker --execute='
-    \Illuminate\Support\Facades\Auth::setUser(\App\Models\User::where("email", "smoke@example.com")->firstOrFail());
-    $settings = \Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings::class;
-    $settings::save("'"$1"'", true, "How did you hear about us?", $settings::read()["version"], "'"$1"'");
-    echo $settings::read()["mode"];
-  ')" = "$1"
-}
-dashboard_layout() {
-  artisan tinker --execute='foreach (["dashboard_layout" => ["string", "'"$2"'"], "dashboard_blocks" => ["array", array_values(array_filter(explode(",", "'"$3"'")))]] as $k => [$type, $v]) {
-    \App\Models\Setting::updateOrCreate(["key" => "theme_'"$1"'_$k", "settingable_type" => null], ["type" => $type, "value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
-}
-themes_failed=0
-for design in default paywarr; do
-  artisan app:settings:change theme "$design"
-  artisan paywarr:theme-check
-  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$design" PAYWARR_THEME_IDS="${content#* }" node "$(dirname "$0")/payment-feedback-test.cjs" || themes_failed=1
-done
-for source in "$(dirname "$0")"/../theme-packs/paywarr-*/; do
-  pack="$(basename "$source")"
-  artisan app:settings:change theme "$pack"
-  artisan paywarr:theme-check
-  selected="$(artisan tinker --execute='
-    $current = config("settings.theme");
-    $options = \App\Classes\Settings::settings()["theme"][0]["options"];
-    if (in_array($current, $options, true)) echo $current;
-  ')"
-  test "$selected" = "$pack"
-  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
-  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$(dirname "$0")/payment-feedback-test.cjs" || themes_failed=1
-  # The dashboard in the layouts of the design's fields, with parts moved and left out.
-  for layout in single: rail:invoices,summary board:membership,tickets,subscriptions,invoices; do
-    dashboard_layout "$pack" "${layout%%:*}" "${layout#*:}"
-    BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_LAYOUT="$layout" node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
-  done
-  dashboard_layout "$pack" design ""
-  # Shop Access: the same design while the shop is closed to guests.
-  shop_access application
-  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_LOCKED=1 node "$(dirname "$0")/theme-test.cjs" || themes_failed=1
-  shop_access public
-done
-[ "$themes_failed" = 0 ] || { echo "A customer design has problems (above)."; exit 1; }
+# Every design with content; the same suite as tests/overlay/run.sh.
+source "$(dirname "$0")/theme-suite.sh"
+theme_content
+packs=(); for source in "$(dirname "$0")"/../theme-packs/paywarr-*/; do packs+=("$(basename "$source")"); done
+theme_suite default paywarr "${packs[@]}"
+pack="${packs[-1]}"
 
 # Theme Studio, on the last design: who may use it, drafts, publishing.
 artisan tinker --execute='\App\Models\Extension::create(["extension" => "PaywarrThemeStudio", "type" => "other", "name" => "PaywarrThemeStudio", "enabled" => true]);' >/dev/null

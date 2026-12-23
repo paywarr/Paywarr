@@ -205,7 +205,7 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `tests/seasons/` | Paywarr Seasons' tests, with their own stand-ins |
 | `tests/stats/` | Paywarr Stats' tests: the Tracearr, Tautulli and Silo stubs, stand-ins, scenarios, and the test in a real Paymenter (`integration/`) |
 | `tests/` | The test media server (`stub_server.py`, with Jellyfin and Silo), stand-ins and the cases per topic |
-| `.github/workflows/` | Tests on every push, releases from tags, the image (`docker.yml`) and the weekly Paymenter check |
+| `.github/workflows/` | `ci.yml` picks the checks of a pull request ([how](ci-cd.md)), releases from tags, the image (`docker.yml`) and the daily Paymenter check |
 | `assets/` | Logo, banner and the picture GitHub shows when the project is shared |
 
 [← Paywarr](../README.md)
