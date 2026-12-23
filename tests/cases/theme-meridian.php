@@ -11,6 +11,7 @@ test('meridian: effects setting, reduced motion and accessible shell', function 
     @symlink(dirname(__DIR__, 2) . '/themes/paywarr', "$tmp/paywarr");
     copy($pack . '/theme.php', "$tmp/paywarr-meridian/theme.php");
     $theme = require "$tmp/paywarr-meridian/theme.php";
+    unlink("$tmp/paywarr-meridian/theme.php") && rmdir("$tmp/paywarr-meridian") && unlink("$tmp/paywarr") && rmdir($tmp);
     $field = array_values(array_filter($theme['settings'], fn ($f) => ($f['name'] ?? '') === 'meridian_effects'))[0] ?? null;
     ok($field !== null && $field['default'] === 'full' && array_keys($field['options']) === ['full', 'calm', 'off'], 'effects field offers full, calm and off');
     ok($field['validation'] === 'in:full,calm,off', 'effects field only accepts its options');

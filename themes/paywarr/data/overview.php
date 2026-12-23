@@ -6,8 +6,13 @@ require __DIR__ . '/texts.php';
 
 // The member's overview: what renews next, what is still to pay and the latest billing, read-only.
 // In a view: @php(extract((require base_path('themes/paywarr/data/overview.php'))()))
-return function (int $limit = 4): array {
+return function (int $limit = 5): array {
+    // The dashboard's parts each ask for this; one request reads it once.
     $user = auth()->user();
+    $memo = "paywarr.overview.{$user->id}.$limit";
+    if (request()->attributes->has($memo)) {
+        return request()->attributes->get($memo);
+    }
     $records = require __DIR__ . '/records.php';
     $services = $user->services()->with(['product', 'plan'])->where('status', 'active')->orderBy('expires_at')->get();
     $open = $user->invoices()->with('items')->where('status', 'pending')->orderBy('due_at')->get();
@@ -31,11 +36,14 @@ return function (int $limit = 4): array {
         'currency' => $invoices->first()->currency,
     ]))->values()->all();
 
-    return [
+    $overview = [
         'renewals' => $renewals,
         'activeCount' => $services->count(),
         'outstanding' => $outstanding,
         'nextDue' => $open->first() ? $records['invoice']($open->first()) : null,
         'billing' => $recent->map(fn ($invoice) => $records['invoice']($invoice))->all(),
     ];
+    request()->attributes->set($memo, $overview);
+
+    return $overview;
 };

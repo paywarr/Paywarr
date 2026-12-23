@@ -1,5 +1,5 @@
 @php($o = 'paywarr-theme::overview.')
-@php(extract((require base_path('themes/paywarr/data/overview.php'))(5)))
+@php(extract((require base_path('themes/paywarr/data/overview.php'))()))
 @include('dashboard.account-summary')
 <div class="mr-hook">{!! hook('pages.dashboard.paywarr') !!}</div>
 <div class="mr-dashboard">

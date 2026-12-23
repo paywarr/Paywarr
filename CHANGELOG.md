@@ -4,6 +4,8 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- A fifth optional shop design under Settings → Theme: Meridian, dark graphite with champagne gold. It suits any membership or subscription shop, not only streaming. The dashboard opens with a dial that counts down to the next renewal, followed by what is outstanding, renewals and billing. Bitcoin and Monero payments share one status ring, a step per block confirmation and a short animation when the payment is recorded. Colors, logo, pictures and layout are set as in the other designs, and "Light and eclipse effects" can be turned down or off. Nothing moves for visitors who have asked their device for less motion. The current theme stays selected.
+- Accessibility, in every theme: the notification switches under Account and the button that renames a service now have names for screen readers.
 - Admin → Checks: with a media server but no product yet, Checks now says "No product yet" with a link to create one, instead of "Everything looks right" while the dashboard asks to finish setup.
 - Address fields (Tracearr, Tautulli, Silo, Seerr, Sonarr, Radarr, Plex, customer URL and others) only accept an http(s) address. Before, a browser could fill in an email address and Stats showed "URI must include a scheme and host".
 - Paymenter 1.6.1 is approved for stable (`paymenter-compat.json`), on the exact candidate digest in `paymenter-candidate.json`.

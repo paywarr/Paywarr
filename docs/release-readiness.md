@@ -107,6 +107,34 @@ record the actual candidate digest, exact source revision, real independent
 provider/wallet receipt, native service provisioning and redacted screenshots
 separately. Never send new funds to recover a missing checkpoint.
 
+### Seeing a real test payment in a customer design
+
+A design only draws what the gateway reports, so browser tests with invented
+states show the drawing and prove nothing about a payment. To accept a design
+(e.g. Meridian) with real test coins, on the same disposable installation and
+candidate as above, with the existing BTCPay testnet store and Stagenet wallet
+service, mainnet flags off:
+
+1. Set `PAYWARR_BTCPAY_SANDBOX_ENABLED=1` and `PAYWARR_MONEROPAY_SANDBOX_ENABLED=1`,
+   both gateways to **Sandbox**, and choose the design under Settings → Theme.
+   Both **Test connection** checks must pass first.
+2. As staff who manage gateways, make one new order per coin and start the
+   checkout. Compare network, amount and address with the wallet before sending.
+3. Send the exact amount once. Capture the page while waiting, while confirming
+   and when recorded, at a desktop and a phone width, and let the page update by
+   itself. The count shown must match the provider's at that moment.
+4. Take the four local reports and run `check-crypto-sandbox-evidence.py` as
+   above, for `BTC` and for `XMR`.
+
+| Record per coin | Source |
+|---|---|
+| Transaction, amount and confirmations | BTCPay Server or the Stagenet wallet, not the page |
+| One native transaction, invoice paid, service active | The four local reports |
+| Waiting, confirming and recorded states | Redacted screenshots of the design |
+
+Mark a coin **verified (real test network)** only with all three. Anything drawn
+from fixtures is **simulated**, and an interrupted run is **incomplete**.
+
 ## Scope and known limitations
 
 | Area | Scope |
