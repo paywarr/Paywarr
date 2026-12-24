@@ -693,6 +693,9 @@ class ChristmasCalendar
         $open = fn (bool $ledger) => $user->getConnection()->transaction(function () use ($user, $day, $now, $year, $ledger) {
             if ($ledger) {
                 Ledger::hold($year, false);
+            } elseif (!Ledger::rowLocks()) {
+                // SQLite refuses a transaction that reads first and writes later while another writes; one that writes first waits.
+                $user->newQuery()->whereKey($user->getKey())->toBase()->update(['id' => $user->getKey()]);
             }
             $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->first();
             $opened = self::opened($user, $year);
