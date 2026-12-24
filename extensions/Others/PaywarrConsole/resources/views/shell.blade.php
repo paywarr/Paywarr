@@ -96,7 +96,7 @@
                 {{ FilamentView::renderHook(PanelsRenderHook::USER_MENU_AFTER) }}
             </header>
             {{ FilamentView::renderHook(PanelsRenderHook::CONTENT_BEFORE, scopes: $scopes) }}
-            <main id="fi-main-content" tabindex="-1" aria-label="{{ $title }}" class="c-content fi-main">
+            <main id="fi-main-content" tabindex="-1" aria-label="{{ $place['label'] ?? $title }}" class="c-content fi-main">
                 {{ FilamentView::renderHook(PanelsRenderHook::CONTENT_START, scopes: $scopes) }}
                 {{ $slot }}
                 {{ FilamentView::renderHook(PanelsRenderHook::CONTENT_END, scopes: $scopes) }}

@@ -95,12 +95,14 @@ place; pages from other extensions appear under Integrations by themselves.
 
 | Area | Places (existing page) |
 | --- | --- |
-| Today | Today (new) |
-| Customers | Customers (new), Subscriptions (ServiceResource), Cancellations (ServiceCancellationResource), Provisioning (PaywarrCustomers), At risk (PaywarrAtRisk), Free access (PaywarrFree), Moved to paid (PaywarrPaid), Price changes (PaywarrPrices), All accounts (UserResource), Customer fields (CustomPropertyResource) |
-| Catalog | Products (ProductResource), Categories (CategoryResource), Options (ConfigOptionResource), Service servers (ServerResource), Libraries (PaywarrLibraries), Capacity (PaywarrCapacity), Coupons (CouponResource), Discount codes (PaywarrCodes), Campaigns (PaywarrCampaigns), Referrals (PaywarrReferrals) |
+| Dashboard | Today (new) |
+| Customers | Customers (new), Subscriptions (ServiceResource), Cancellations (ServiceCancellationResource), At risk (PaywarrAtRisk), Free access (PaywarrFree), Moved to paid (PaywarrPaid), Price changes (PaywarrPrices), All accounts (UserResource), Customer fields (CustomPropertyResource) |
+| Catalog | Products (ProductResource), Categories (CategoryResource), Options (ConfigOptionResource), Servers (ServerResource), Libraries (PaywarrLibraries), Capacity (PaywarrCapacity), Coupons (CouponResource), Discount codes (PaywarrCodes), Campaigns (PaywarrCampaigns), Referrals (PaywarrReferrals) |
 | Money | Overview (new), Invoices (InvoiceResource), Payments (InvoiceTransactionResource), Credit notes (AdjustmentNoteResource), Orders (OrderResource), Payment methods (GatewayResource), Currencies (CurrencyResource), Taxes (TaxRateResource) |
-| Access | Ways in (new), Applications and seats (PaywarrShopAccess), Invitations (PaywarrInvitations), Waiting list (PaywarrWaitlist), Server users (PaywarrUsers), Streams and sharing (PaywarrSharing), Plex shares (PaywarrPlex) |
-| Engage | Write to customers (PaywarrMessages), Automatic mail (PaywarrMails), Templates (NotificationTemplateResource), Mail design (PaywarrMailDesign), Recipients (PaywarrMailRecipients), Sent (PaywarrMailSent), Movie nights (PaywarrParties), Challenges (PaywarrChallenges), Event cards (SeasonsEventCards), Votes (SeasonsVotes), Effects (SeasonsEffects), Christmas calendar (SeasonsCalendar), Christmas rewards (SeasonsRewards), Christmas winners (SeasonsWinners), Theme Studio (ThemeStudio), What's new (PaywarrWhatsNew) |
+| Access | Access methods (new), Applications and seats (PaywarrShopAccess), Invitations (PaywarrInvitations), Waiting list (PaywarrWaitlist), Account setup (PaywarrCustomers), Server users (PaywarrUsers), Streams and sharing (PaywarrSharing), Plex shares (PaywarrPlex) |
+| Communication | Write to customers (PaywarrMessages), Automatic mail (PaywarrMails), Sent (PaywarrMailSent), Recipients (PaywarrMailRecipients), What's new (PaywarrWhatsNew), Notification texts (NotificationTemplateResource), Mail design (PaywarrMailDesign) |
+| Experiences | Movie nights (PaywarrParties), Challenges (PaywarrChallenges), Votes (SeasonsVotes), Event cards (SeasonsEventCards), Christmas calendar (SeasonsCalendar), Christmas rewards (SeasonsRewards), Christmas winners (SeasonsWinners) |
+| Design | Theme Studio (ThemeStudio), Effects (SeasonsEffects) |
 | Insights | Monthly reports (PaywarrReports), Satisfaction (PaywarrSatisfaction), Most wanted (PaywarrWishes), Per customer (StatsCustomers), Per server (StatsServers), Rankings and trends (StatsTrends) |
 | Support | Tickets (TicketResource), Help page (PaywarrHelp), Status page (PaywarrNotices) |
 | Integrations | Integration Center (new) |
