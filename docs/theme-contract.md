@@ -140,7 +140,8 @@ so a design mostly follows them in its stylesheet. An empty field is the design'
 
 Nova brings no pictures: its strands of light and northern light are drawn on a canvas by its own `script.js`, on the time
 line, the chosen subscription, the front page and a payment under way. Meridian and Ember draw no films and name no trade: Meridian's ring of light is CSS in its own stylesheet, and Ember's
-metal is too (`x-mark`, `x-plate`), with a script for what follows the pointer, the page and a payment. The others are places
+metal is too (`x-mark`, `x-plate`), with a script for what follows the pointer, the page and a payment. Jade's metal is CSS as well, with one small
+grain in `art/`, and its script draws the lock of a payment on one canvas that is painted only when the count changes. The others are places
 where films are watched or found: Premium Portal a picture palace with velvet and a stage
 (`x-stage`, `x-engraving`), Cinema the auditorium (`x-scene`), Bento the start screen of a television (`x-blocks`,
 `x-player`, `x-art`), Modern Commerce a video shop (`x-rack`, `x-case`).

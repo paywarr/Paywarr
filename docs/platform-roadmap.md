@@ -85,6 +85,12 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 - Verified locally, with invented payment data; that is not payment evidence.
 - Remaining: the [six open test payments](release-readiness.md#test-payments-still-open-for-ember-2026-12-24) on Bitcoin testnet and Monero Stagenet.
 
+### Jade customer design (checkpoint 2026-12-24)
+
+- On `feature/jade-theme`, visual direction approved by the owner: selectable pack `theme-packs/paywarr-jade` with tests and docs. `themes/paywarr/data/product.php` also gives streams and extra users as numbers (`amounts`). Gateways, admin and the other designs are unchanged.
+- Verified locally, with invented payment data; that is not payment evidence.
+- Remaining: owner review, exact-revision CI, a real iPhone, and the [open test payments](release-readiness.md#test-payments-still-open-for-jade-2026-12-24).
+
 ### Evidence: real server and sandbox (updated 2026-12-21)
 
 | Evidence | Covers | Does not cover |

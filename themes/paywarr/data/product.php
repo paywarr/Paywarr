@@ -34,6 +34,8 @@ return function ($product, $category): array {
     if (($info['extra_users'] ?? 0) > 0) {
         $features[] = trans_choice($h . 'extra_users', $info['extra_users']);
     }
+    // The same as numbers, for a design that measures the subscriptions against each other.
+    $amounts = array_filter(['streams' => (int) ($info['streams'] ?? 0), 'extra_users' => (int) ($info['extra_users'] ?? 0)]);
     $image = $product->image ?: ($category->image ?? null);
     $image = $image ? Storage::url($image) : (require __DIR__ . '/picture.php')('art_product');
 
@@ -45,6 +47,7 @@ return function ($product, $category): array {
         'price' => $plan ? (string) $plan->price()->formatted->price : null,
         'period' => $period,
         'features' => $features,
+        'amounts' => collect($amounts)->map(fn (int $count, string $key): array => ['count' => $count, 'text' => trans_choice($h . $key, $count)])->all(),
         'popular' => !empty($info['popular']),
         'trial' => (int) ($info['trial_days'] ?? 0),
         'available' => $product->stock !== 0 && $plan !== null,

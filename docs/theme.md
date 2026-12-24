@@ -22,6 +22,7 @@ the entire storefront and member area.
 | Meridian | `paywarr-meridian` | A renewal dial and key figures, then member activity, renewals and billing |
 | Nova | `paywarr-nova` | The member's subscriptions as lanes in time, then payments month by month, the next renewal, billing and support |
 | Ember | `paywarr-ember` | The next renewal day by day, then member activity, renewals, subscriptions and billing |
+| Jade | `paywarr-jade` | One key for each subscription, invoice and conversation beside an instrument that shows the chosen one, then payments month by month and billing |
 
 Meridian is for any kind of membership or subscription shop: its own texts and
 drawings name no trade (texts from extensions stay theirs). Its signature is a
@@ -86,6 +87,29 @@ page reports, and a metal pass when the page says that the payment is recorded.
 It only draws what the gateway's own page shows; without JavaScript the
 gateway's own status and progress bar stand there. Visitors can stop the
 movement with **Stop movement**, as in Nova.
+
+Jade is graphite, coal grey and silver metal with a thin green light, and always
+dark: its background colors must stay at or below 30 % lightness. Green marks only what is
+chosen, pressed or running. It names no trade and has no pictures of its own;
+pictures the shop uploads are still shown. On the dashboard a key is pressed for
+each subscription, and the plate beside it shows the days that are left; sliding
+over them reads each day. Subscriptions stand as blades in one rack, and the
+chosen one slides out. Streams and extra users are measured only where the shop
+sells them. The group **Metal and movement** has:
+
+| Field | Values |
+| --- | --- |
+| Movement | *Full*, *Calm* (short fades) or *Off* |
+| Surface of the metal | *Brushed*, *Smooth* or *Flat* |
+| Green light in the seams, light on the edges, moving plates between pages, the payment's finish | Each on or off by itself |
+
+On a Bitcoin or Monero payment Jade draws a lock with one bolt for each
+confirmation the gateway asks for: one, two, six, ten or another number. Both
+numbers are read from the gateway's own page, which gets them from the server. If
+the page gives no count, the lock has no number. When the page says that the
+payment is recorded, the lock opens once across the window; a click, Escape or
+six seconds close it. Without JavaScript the gateway's own status and progress
+bar stand there. Visitors can stop the movement with **Stop movement**.
 
 Each design starts with the site's Paywarr color defaults and uses the same
 native screens for checkout, account access and support. Calendar content and
