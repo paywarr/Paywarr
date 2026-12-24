@@ -6,7 +6,7 @@
         <a class="ts-icon" href="{{ filament()->getUrl() }}" aria-label="{{ __('Close Theme Studio') }}" title="{{ __('Close Theme Studio') }}">@svg('ri-arrow-left-line')</a>
         <h1>{{ __('Theme Studio') }}</h1>
         <label class="ts-pick"><span class="sr-only">{{ __('Design') }}</span>
-            <select x-on:change="leave($event)">@foreach($designs as $directory => $name)<option value="{{ $directory }}" @selected($directory === $this->design)>{{ $name }}</option>@endforeach</select>
+            <select x-on:change="leave($event)" aria-label="{{ __('Design') }}">@foreach($designs as $directory => $name)<option value="{{ $directory }}" @selected($directory === $this->design)>{{ $name }}</option>@endforeach</select>
         </label>
         <p class="ts-state" data-state="{{ $changes ? ($draft ? 'draft' : 'new') : 'published' }}" role="status">
             <b x-show="dirty" x-cloak>{{ __('Not saved') }}</b>
@@ -95,7 +95,7 @@
     <section class="ts-stage" aria-label="{{ __('Preview') }}">
         <div class="ts-view">
             <label class="ts-pick"><span>{{ __('Page') }}</span>
-                <select x-model="page">@foreach($pages as $key => $one)<option value="{{ $key }}">{{ $one['name'] }}</option>@endforeach</select>
+                <select x-model="page" aria-label="{{ __('Page') }}">@foreach($pages as $key => $one)<option value="{{ $key }}">{{ $one['name'] }}</option>@endforeach</select>
             </label>
             <div class="ts-set is-words" role="group" aria-label="{{ __('What the preview shows') }}">
                 <button type="button" x-on:click="compare = false" x-bind:aria-pressed="!compare">{{ __('Draft') }}</button>

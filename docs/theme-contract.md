@@ -116,6 +116,23 @@ gives them, the modals and Paymenter's framed pages one structure; a design sets
 - **Menu**: short (the rest is under "More") or every link, the member links to keep in front, and links to leave out.
 - **Pictures**: front page, sign-in and closed shop, behind every page, and for subscriptions without their own.
 
+`themes/paywarr/data/look-fields.php` adds the look, the same for every design: **Text** (headline, body, sizes),
+**Buttons** (corners, filling, size), **Cards** (corners, space, shadow, line, hover), **Background** (gradient),
+**Movement** (transitions), **Logo**, and per page its width, background and heading. `themes/paywarr/data/look.php` turns
+the values into CSS. Everything starts as the design's own, and prints nothing until it is changed.
+
+A design says where its things are, in `theme.php`:
+
+- `parts`: CSS selectors for `headline`, `lead`, `heading`, `button`, `card`, `product` and `logo`. The look fields act on
+  them, and Theme Studio opens the right fields when one is clicked. Add yours: `$theme['parts']['button'] .= ', .xx-button';`
+- `space`: the design's own px variables that "Space in and between cards" scales.
+- On a field: `group`, `page` (`home`, `dashboard`, `shop`, `services`, `invoices` or `checkout`), `part` (one of the
+  above, or several), `selector` (a place of its own), `sections` (an ordered list that can be moved and hidden), `keep`
+  (sections that cannot be hidden) and `needs` (values other fields get when this one is used).
+- `contrast`: pairs of colors to check; a fourth value limits a pair to when some fields have certain values.
+
+A view marks each section with `data-pw-block="<name>"`, the name it has in the list.
+
 `layouts/app.blade.php` prints the choices as `data-pw-*` on `<body>` and `layouts/shape.blade.php` the values as `--pw-*`,
 so a design mostly follows them in its stylesheet. An empty field is the design's own look.
 

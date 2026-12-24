@@ -89,7 +89,8 @@ return function (?string $page = null): array {
             $pick('button_fill', [
                 'solid' => 'background: hsl(var(--color-primary)); color: hsl(var(--color-on-primary));',
                 'gradient' => 'background: linear-gradient(100deg, hsl(var(--color-primary)), hsl(var(--color-secondary))); color: hsl(var(--color-on-primary));',
-                'outline' => 'background: none; color: hsl(var(--color-primary)); box-shadow: inset 0 0 0 1.5px hsl(var(--color-primary));',
+                // The color of the text around it: readable wherever the button stands, also on a colored card.
+                'outline' => 'background: none; color: inherit; box-shadow: inset 0 0 0 1.5px currentColor;',
             ]),
             $pick('button_size', ['large' => 'min-height: 54px; padding-inline: 28px; font-size: 1.0625rem;', 'wide' => 'min-width: min(100%, 15rem);']),
         ]);

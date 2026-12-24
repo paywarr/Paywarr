@@ -5,33 +5,52 @@ Studio is an extension of its own: install it under **Extensions → Install
 Extension**, then open **System → Theme Studio**. Paywarr and the designs work
 without it.
 
+The editor fills the window: the design's settings on the left, the page as your
+customers will see it on the right.
+
 - It edits any design in `themes/`, from the fields in that design's
   `theme.php`, pictures too. Fields for passwords stay in Settings → Theme.
 - **One place.** While it is installed, Settings → Theme shows a button to Theme
   Studio instead of the design's fields. Uninstall it, and the fields are back
   there with the published values.
+- **The preview** shows the page with the values in the form, at a phone's, a
+  tablet's or a computer's width. You see your own account there. Only you see
+  it, and its links and buttons do nothing. **Draft / Published** shows the same
+  page with and without your changes.
+- **Click to edit.** Point at a headline, a button, a card, the logo or a section
+  and click: the panel shows only what can be changed there. Sections can be
+  moved and hidden right on the page. Switch it off to look without the frames.
+- **Settings** are sorted by page (front page, dashboard, shop, services,
+  invoices, checkout) and by what they change on every page: colors, text,
+  buttons, cards, background, movement, layout, menu, logo and pictures. "Find a
+  setting" searches the names. Everything starts as "The design's own".
+- **Sections.** The front page's and the dashboard's parts are a list: drag them,
+  or use the arrows, and hide the ones you do not want. "Membership and
+  extensions" always stays: it has the notices, the access and other extensions'
+  cards. The other pages have a fixed order, because payment and access depend on
+  it; their width, background and heading can be changed.
+- **Undo and redo** go one step at a time (Ctrl + Z), up to 60 steps while the page
+  is open. **Changes** lists what is not as published, with a way back for each.
+  "Reset" beside a field, "Reset these" above a group and **More → Reset the whole
+  design** give the design's own values back.
 - **Pictures** are stored when you choose them, so the preview can show them.
   Customers get the new picture when you publish.
-- **The preview** shows the page with the values in the form, at a phone's, a
-  tablet's or a computer's width. You see your own account there, and nothing
-  in it can be clicked. Only you see it.
-- **Shape** has the corners, the space in the membership cards and the headline's
-  type. Each starts as the design's own.
-- **Dashboard** has three layouts besides the design's own: one column, the
-  membership with a side column, and two columns of cards. Choose the parts and
-  drag them in order. A part you leave out is hidden, except "Membership and
-  extensions": it has the notices, the access and other extensions' cards.
 - **Colors** that are hard to read are named, and are not published. The design
   lists the pairs to check in its `theme.php`, under `contrast`.
-- **Use the defaults** fills in the design's defaults; publish to use them.
 - **Save draft** keeps the values for staff; customers see no change. If
   someone else saved the same draft meanwhile, yours is refused, not mixed.
 - **Publish** writes the values to Paymenter's own settings, the ones Settings →
-  Theme shows. For a design the shop does not use, you choose whether it also
-  becomes the shop's design.
+  Theme shows, and nothing before that reaches the shop. For a design the shop
+  does not use, you choose whether it also becomes the shop's design.
+- **History** has the last 20 published versions of each design, with your note.
+  "Use" puts one in the form as a draft; publish it to go back. The first time you
+  publish, what the shop had before is kept too.
+- **Export and import** (under More) move the values between shops as a small
+  JSON file. Only fields the design has, and only values they accept, are read.
+  Pictures are not in the file.
 - **Discard draft** goes back to the published values.
 - It needs the permission to change settings (`admin.settings.update`).
-- Uninstalling it removes the drafts. What is published stays.
+- Uninstalling it removes the drafts and the versions. What is published stays.
 
 # Audit of Paymenter 1.5.9's theme system
 
@@ -60,8 +79,7 @@ Read from Paymenter v1.5.9's source and the bundled designs
 ## What is missing
 
 - A preview before saving: a saved value is live at once (Theme Studio has one).
-- Drafts (Theme Studio has them), going back to an earlier version, and export
-  or import.
+- Drafts, earlier versions, export and import (Theme Studio has them).
 - A contrast check on chosen colors (Theme Studio has one, with the ratio from
   Paymenter's own color library).
 - A design per customer. The choice applies to the whole site.
@@ -85,6 +103,29 @@ It stores no Blade, PHP or free CSS, and writes no files under `themes/`: that
 would let a settings permission run code, and an image update would remove the
 files.
 
+## Fields of your own
+
+The studio names no design, field or part. Everything it shows comes from:
+
+- the design's `theme.php`: `settings`, `parts`, `contrast`
+  ([what each key means](theme-contract.md#what-the-shop-owner-can-change));
+- the fields every Paywarr design shares, `themes/paywarr/data/design-fields.php`
+  and `look-fields.php`;
+- extensions, through the event `paywarr.theme-fields`:
+
+```php
+Event::listen('paywarr.theme-fields', fn (string $design) => [[
+    'name' => 'my_banner_tone', 'label' => 'Banner', 'type' => 'select', 'default' => 'quiet',
+    'options' => ['quiet' => 'Quiet', 'bright' => 'Bright'],
+    'group' => 'Banner',            // or 'page' => 'home'
+    'selector' => '.my-banner',     // a click there opens this field
+]]);
+```
+
+The value is drafted, previewed, checked, published, kept in the history and exported
+like the design's own. The extension reads it with `theme('my_banner_tone', 'quiet')`
+and prints its own CSS, for example from the `head` hook.
+
 ## Things to know when building on it
 
 - `config('settings')` is a collection. `config(['settings.x' => …])` replaces
@@ -107,7 +148,5 @@ files.
 
 ## Later
 
-- Earlier versions, export and import. Until then Paymenter's audit log has the
-  old values.
 - A design per customer. It needs a choice stored on the customer and a list of
   designs the shop allows.
