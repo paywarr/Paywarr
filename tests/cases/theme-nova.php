@@ -31,4 +31,9 @@ test('nova: effects setting, reduced motion and accessible shell', function () {
     $outside = preg_replace('/@keyframes [\w-]+ \{(?:[^{}]|\{[^{}]*\})*\}/', '', (string) $outside);
     ok(preg_match('/(?<![\w-])animation\s*+:\s*+(?!none)/', (string) $outside) === 0, 'no animation runs outside prefers-reduced-motion: no-preference');
     ok(!preg_match('/content:\s*"[A-Za-z]/', $css), 'the stylesheet adds no visible text');
+
+    ok(!is_dir($pack . '/art'), 'Nova brings no pictures');
+    // The payment drawing follows the gateway's status: only "credited" is paid, and only these two are under way.
+    $script = (string) file_get_contents($pack . '/script.js');
+    ok(str_contains($script, "phase === 'credited' ? 'paid' : ['confirming', 'verifying'].includes(phase) ? 'under way' : ''"), 'the drawing never calls another status paid');
 });

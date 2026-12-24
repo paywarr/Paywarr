@@ -114,8 +114,8 @@ so a design mostly follows them in its stylesheet. An empty field is the design'
 
 ## Drawings and motion
 
-Nova uses five computed landscapes (`tools/nova-landscapes`), light on a canvas and a picture that follows from a card to
-the next page. Meridian draws no films and names no trade; its ring of light is CSS in its own stylesheet. The others are places
+Nova brings no pictures: its strands of light and northern light are drawn on a canvas by its own `script.js`, on the time
+line, the chosen subscription, the front page and a payment under way. Meridian draws no films and names no trade; its ring of light is CSS in its own stylesheet. The others are places
 where films are watched or found: Premium Portal a picture palace with velvet and a stage
 (`x-stage`, `x-engraving`), Cinema the auditorium (`x-scene`), Bento the start screen of a television (`x-blocks`,
 `x-player`, `x-art`), Modern Commerce a video shop (`x-rack`, `x-case`).

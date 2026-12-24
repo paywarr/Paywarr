@@ -1,218 +1,311 @@
 /*
- * Nova's light and movement. Nothing here decides anything: every page works the same without it.
+ * Nova's light and movement. Nothing here decides anything: every page works the same without it, and a payment's
+ * strands, beam and northern light only draw the status and the count that the gateway's own page already shows.
  * It is loaded once and lives through wire:navigate; what belongs to a page is set up again on "livewire:navigated".
  */
-const $ = (query, from = document) => from.querySelector(query);
+const $ = (query, from = document) => from?.querySelector(query);
+const $$ = (query, from = document) => [...from.querySelectorAll(query)];
 const shell = () => $('.nv-shell');
 const less = matchMedia('(prefers-reduced-motion: reduce)');
-const still = () => less.matches || (shell()?.dataset.nvEffects ?? 'off') === 'off';
-const allowed = (part) => !still() && shell().dataset[part] !== 'off';
+const level = () => (less.matches ? 'off' : shell()?.dataset.nvEffects ?? 'off');
+const allowed = (part) => level() !== 'off' && shell().dataset[part] !== 'off';
+const ease = 'cubic-bezier(.2,.8,.2,1)';
+const make = (tag, name, text = '') => Object.assign(document.createElement(tag), { className: name, textContent: text });
+const words = (element) => element?.textContent.trim().replace(/\s+/g, ' ') ?? '';
 
-/* The color of the picture on the page: one pixel says enough. */
-const tones = new Map();
-function toneOf(img) {
-    if (!img) return null;
-    if (!img.complete || !img.naturalWidth) {
-        img.addEventListener('load', wake, { once: true });
-        return null;
+/*
+ * Strands of light, from left to right. n: how many, lit 0..1: how many of them burn, p 0..1: how far they reach,
+ * join 0..1: gathers them to one beam, veil 0..1: northern light rises from them, line: the strands themselves are drawn.
+ */
+const all = new Map();
+let colors = [], curtain = null, frame = 0, last = 0, clock = 3;
+function readColors() {
+    const style = getComputedStyle(document.body), own = (name) => (style.getPropertyValue(name).match(/[\d.]+/g) ?? [195, 80, 80]).slice(0, 3);
+    colors = ['primary', 'base', 'secondary', 'tertiary'].map((name) => { const [h, s, l] = own(`--color-${name}`); return `${h} ${s}% ${l}%`; });
+    // One unit high, and stretched where it is drawn. Not a picture: WebKit crashes on that many drawImage calls.
+    curtain = document.createElement('canvas').getContext('2d').createLinearGradient(0, 0, 0, 1);
+    [[0, 3, 0], [0.45, 0, 0.3], [0.8, 2, 0.6], [1, 1, 0.9]].forEach(([at, color, alpha]) => curtain.addColorStop(at, `hsl(${colors[color]} / ${alpha})`));
+}
+const moving = () => level() === 'full' && allowed('nvDrift') && !document.hidden;
+const seen = new IntersectionObserver((entries) => { entries.forEach((entry) => { const it = all.get(entry.target); if (it) it.seen = entry.isIntersecting; }); wake(); });
+const sized = new ResizeObserver((entries) => entries.forEach((entry) => { fit(entry.target); draw(entry.target); }));
+function fit(canvas) {
+    const sharp = Math.min(2, devicePixelRatio || 1);
+    canvas.width = Math.max(1, canvas.clientWidth * sharp);
+    canvas.height = Math.max(1, canvas.clientHeight * sharp);
+}
+function draw(canvas) {
+    const o = all.get(canvas), pen = canvas.getContext('2d'), sharp = Math.min(2, devicePixelRatio || 1), w = canvas.width / sharp, h = canvas.height / sharp;
+    if (!o || w < 2 || h < 2) return;
+    pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+    pen.clearRect(0, 0, w, h);
+    pen.globalCompositeOperation = 'lighter';
+    const t = clock + o.seed * 7, middle = h * o.at, room = Math.min(middle, h - middle) * 0.86, step = Math.max(4, w / 160), loose = 1 - o.join;
+    for (let i = 0; i < o.n; i++) {
+        const spread = o.n > 1 ? i / (o.n - 1) - 0.5 : 0, on = Math.max(0, Math.min(1, o.lit * o.n - i)), color = colors[(i + o.seed) % 4];
+        const y = (x) => {
+            const u = x / w, pinch = o.open ? 0.3 + 0.7 * Math.sin(Math.PI * (0.08 + u * 0.86)) : 0.1 + 0.9 * Math.max(0, Math.sin(Math.PI * u)) ** 0.8;
+            return middle + loose * room * pinch * (spread * 0.9 + 0.34 * Math.sin(u * (3.2 + (o.seed % 3) * 0.7) + t * 0.42 + i * 0.62 + o.seed) + 0.16 * Math.sin(u * 8.5 - t * 0.6 + i * 1.1)) * (0.42 + 0.58 * on);
+        };
+        const end = w * (on > 0 ? Math.min(1, o.p) : 1);
+        if (o.veil > 0 && i % 2 === 0) {
+            pen.fillStyle = curtain;
+            for (let x = 0; x < end; x += 3) {
+                const u = x / w, s = (0.5 + 0.5 * Math.sin(x * 0.045 + t * 0.9 + i * 2) * Math.sin(x * 0.017 - t * 0.5 + i)) * Math.sin(Math.PI * u), tall = h * 0.62 * (0.4 + 0.6 * s) * o.veil;
+                pen.globalAlpha = Math.max(0, 0.17 * s * o.veil);
+                pen.setTransform(sharp, 0, 0, sharp * tall, sharp * x, sharp * (y(x) - tall));
+                pen.fillRect(0, 0, 3, 1);
+            }
+            pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+            pen.globalAlpha = 1;
+        }
+        if (!o.line) continue;
+        pen.beginPath();
+        pen.moveTo(0, y(0));
+        for (let x = step; x < end; x += step) pen.lineTo(x, y(x));
+        pen.lineTo(end, y(end));
+        if (on) {
+            pen.strokeStyle = `hsl(${color} / ${0.05 + 0.13 * on})`;
+            pen.lineWidth = 5 + o.join * 9;
+            pen.stroke();
+        }
+        pen.strokeStyle = `hsl(${color} / ${0.3 + 0.58 * on})`;
+        pen.lineWidth = 1.15 + o.join * 0.8;
+        pen.stroke();
     }
-    if (!tones.has(img.src)) {
-        let tone = null;
-        try {
-            const spot = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
-            spot.drawImage(img, 0, 0, 1, 1);
-            const [r, g, b] = spot.getImageData(0, 0, 1, 1).data;
-            const top = Math.max(r, g, b, 1);
-            tone = [r / top, g / top, b / top].map((part) => part * 0.9);
-        } catch { /* a picture from another host may not be read: the accent is used */ }
-        tones.set(img.src, tone);
-    }
-    return tones.get(img.src);
 }
-
-/* The light behind the pages */
-const light = (() => {
-    const canvas = document.createElement('canvas');
-    const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' });
-    if (!gl) return null;
-    const program = gl.createProgram();
-    const add = (type, source) => {
-        const shader = gl.createShader(type);
-        gl.shaderSource(shader, source);
-        gl.compileShader(shader);
-        gl.attachShader(program, shader);
-    };
-    add(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0,1);}');
-    add(gl.FRAGMENT_SHADER, `precision highp float;
-uniform vec2 size; uniform float time, warmth; uniform vec3 tone, page, dawn;
-float grain(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-float field(vec2 w, vec2 at, vec2 k) { vec2 d = (w - at) * k; return exp(-dot(d, d) * 2.); }
-void main() {
-    vec2 u = gl_FragCoord.xy / size; float s = time * .05;
-    vec2 w = u + .1 * vec2(sin(u.y * 3.1 + s * 2.1), cos(u.x * 2.7 - s * 1.7));
-    vec3 c = page * mix(.93, 1.1, u.y);
-    c += tone * field(w, vec2(.8 + .1 * sin(s), .98), vec2(1.5, 1.7)) * .13;
-    c += mix(tone, vec3(.36, .52, .86), .6) * field(w, vec2(.1 + .08 * cos(s * 1.3), .4), vec2(1.3, 1.9)) * .085;
-    c += dawn * vec3(.86, .62, .98) * warmth * (field(w, vec2(.72 + .12 * sin(s * .8), -.06), vec2(1., 1.9)) * .17 + field(w, vec2(.95, .62 + .1 * cos(s)), vec2(2.4, 2.6)) * .09);
-    gl_FragColor = vec4(c + (grain(gl_FragCoord.xy) - .5) / 190., 1);
-}`);
-    gl.bindAttribLocation(program, 0, 'a');
-    gl.linkProgram(program);
-    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-    gl.useProgram(program);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0);
-    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    canvas.addEventListener('webglcontextlost', () => canvas.remove());
-    const at = Object.fromEntries(['size', 'time', 'warmth', 'tone', 'page', 'dawn'].map((name) => [name, gl.getUniformLocation(program, name)]));
-    return { canvas, gl, at, tone: [0.64, 0.77, 1], goal: [0.64, 0.77, 1], page: [0.18, 0.24, 0.37], dawn: [1, 0.8, 0.64], warmth: 0.6, time: 4 };
-})();
-
-/* A color of the theme, as the shader wants it */
-function color(name, style) {
-    const [h, s, l] = (style.getPropertyValue(name).match(/[\d.]+/g) ?? [0, 0, 50]).map(Number);
-    const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
-    return [0, 8, 4].map((n) => { const k = (n + h / 30) % 12; return l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); });
-}
-function readTheme() {
-    const style = getComputedStyle(document.body);
-    light.page = color('--color-background', style);
-    light.dawn = color('--color-secondary', style);
-    light.warmth = { none: 0, soft: 0.3, strong: 1 }[shell()?.dataset.nvWarmth] ?? 0.6;
-    light.goal = toneOf($('.nv-scene > .nv-art:not([hidden]) img')) ?? color('--color-primary', style);
-}
-function draw(jump) {
-    const { gl, at, canvas } = light;
-    // Half the size, stretched: it is a blur anyway.
-    const width = Math.max(1, Math.round(innerWidth / 2)), height = Math.max(1, Math.round(innerHeight / 2));
-    if (canvas.width !== width || canvas.height !== height) {
-        Object.assign(canvas, { width, height });
-        gl.viewport(0, 0, width, height);
-    }
-    light.tone = light.tone.map((part, i) => part + (light.goal[i] - part) * (jump ? 1 : 0.05));
-    gl.uniform2f(at.size, width, height);
-    gl.uniform1f(at.time, light.time);
-    gl.uniform1f(at.warmth, light.warmth);
-    gl.uniform3fv(at.tone, light.tone);
-    gl.uniform3fv(at.page, light.page);
-    gl.uniform3fv(at.dawn, light.dawn);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-}
-let frame = 0, last = 0;
-const moving = () => light?.canvas.isConnected && allowed('nvLight') && !document.hidden;
 function run(now) {
     frame = 0;
     if (!moving()) return;
-    if (now - last > 30) {
-        light.time += (Math.min(now - last, 100) / 1000) * (shell().dataset.nvEffects === 'calm' ? 0.4 : 1);
-        last = now;
-        draw();
+    clock += Math.min(0.05, Math.max(0, (now - last) / 1000));
+    last = now;
+    let any = false;
+    for (const [canvas, o] of all) {
+        // Only what can be seen: a subscription that is not chosen shows no strands.
+        if (!o.seen || (o.choice && !o.choice.checked)) continue;
+        any = true;
+        draw(canvas);
     }
-    frame = requestAnimationFrame(run);
+    if (any) frame = requestAnimationFrame(run);
 }
 function wake() {
-    const place = $('.nv-ambient');
-    if (!light || !place || light.gl.isContextLost()) return;
-    if (light.canvas.parentNode !== place) place.replaceChildren(light.canvas); // the page kept for "back" holds an empty copy
-    readTheme();
-    if (moving()) frame ||= requestAnimationFrame(run); else draw(true);
+    if (frame || !moving()) return;
+    last = performance.now();
+    frame = requestAnimationFrame(run);
+}
+function strands(place, options) {
+    const canvas = document.createElement('canvas');
+    place.setAttribute('aria-hidden', 'true');
+    all.set(canvas, { n: 7, seed: 1, lit: 1, p: 1, join: 0, veil: 0, at: 0.5, open: false, line: true, seen: false, choice: null, ...options });
+    place.append(canvas);
+    fit(canvas);
+    draw(canvas);
+    seen.observe(canvas);
+    sized.observe(canvas);
+    return canvas;
+}
+/* Takes a drawing to new values; without movement it is there at once */
+function bring(canvas, goal, time = 700) {
+    const o = all.get(canvas);
+    if (!o) return;
+    if (level() !== 'full') { Object.assign(o, goal); draw(canvas); return; }
+    const from = { ...o }, start = performance.now(), turn = (o.turn = {});
+    requestAnimationFrame(function step(now) {
+        if (o.turn !== turn || !canvas.isConnected) return;
+        const k = Math.min(1, Math.max(0, (now - start) / time)), by = 1 - (1 - k) ** 3;
+        for (const name in goal) o[name] = from[name] + (goal[name] - from[name]) * by;
+        draw(canvas);
+        if (k < 1) requestAnimationFrame(step);
+    });
+    wake();
+}
+function light() {
+    readColors();
+    $$('[data-nv-strands]').forEach((place) => {
+        place.replaceChildren(); // the page kept for "back" holds an empty copy
+        const open = 'nvOpen' in place.dataset;
+        strands(place, { n: open ? 14 : 7, seed: (Number(place.dataset.nvStrands) || 0) + 1, open, choice: $('input', place.closest('.nv-plan')) });
+    });
+    $$('[data-nv-aurora]').forEach((place) => {
+        place.replaceChildren();
+        if (shell().dataset.nvWarmth !== 'none') strands(place, { n: 9, seed: 2, at: 0.66, veil: { soft: 0.6, strong: 1.25 }[shell().dataset.nvWarmth] ?? 1, open: true, line: false });
+    });
+    wake();
 }
 document.addEventListener('visibilitychange', wake);
-addEventListener('resize', () => light?.canvas.isConnected && !moving() && draw(true));
-less.addEventListener('change', wake);
+document.addEventListener('change', (event) => {
+    const canvas = event.target.matches?.('.nv-plan input') && $('[data-nv-strands] canvas', event.target.closest('.nv-plan'));
+    if (!canvas || level() !== 'full') return;
+    all.get(canvas).p = 0;
+    bring(canvas, { p: 1 }, 1300);
+});
 
-/* The dashboard: the picture and the words follow the service in focus */
-let wanted = 0;
-function show(index) {
-    const words = document.querySelectorAll('[data-nv-now]');
-    if (!words[index] || !words[index].hidden) return;
-    words.forEach((box, i) => { box.hidden = i !== index; });
-    const scene = $('.nv-scene'), before = $('[data-nv-lay]:not([hidden])', scene), next = $(`[data-nv-lay="${index}"]`, scene);
-    if (next) {
-        before?.classList.remove('is-in');
-        next.hidden = false;
-        $('.nv-beam', scene).before(next);
-        next.classList.add('is-in');
-        // The old picture stays under the new one until that has faded in.
-        setTimeout(() => scene.querySelectorAll('[data-nv-lay]:not([hidden])').forEach((lay) => { lay.hidden = lay !== scene.querySelector('.nv-beam').previousElementSibling; }), still() ? 0 : 1050);
-        const img = $('img', next);
-        img.loading = 'eager';
+/* The time line: the day can be moved, and the page says what holds on that day. It only reads the dates the page came with. */
+function readDay(guide) {
+    const field = $('.nv-day', guide), title = $('[data-nv-title]'), say = $('[data-nv-say]'), data = guide.dataset;
+    const day = Number(field.value), names = JSON.parse(data.days), put = (element, text) => {
+        if (!element) return;
+        element.dataset.nvWas ??= element.textContent;
+        element.textContent = text ?? element.dataset.nvWas;
+    };
+    const today = day === 0, due = [];
+    for (const lane of $$('[data-nv-lane]', guide)) {
+        const left = Number(lane.dataset.to) - day, early = lane.dataset.from !== undefined && day < Number(lane.dataset.from);
+        if (left < 0) due.push(words($('.nv-who b', lane)));
+        lane.classList.toggle('is-over', left < 0);
+        put($('[data-nv-left]', lane), today ? null : early ? data.before : left < 0 ? data.due.replace(':date', lane.dataset.until) : left === 0 ? data.last : left === 1 ? data.leftOne : data.left.replace(':count', left));
     }
-    mark(index);
-    wake();
+    guide.style.setProperty('--nv-at', `${((day - field.min) / (field.max - field.min)) * 100}%`);
+    field.setAttribute('aria-valuetext', names[day - Number(data.first)]);
+    $('.nv-today', guide).hidden = today;
+    put(title, today ? null : names[day - Number(data.first)]);
+    put(say, today ? null : due.length ? data.dueOne.replace(':names', due.join(', ')) : day < 0 ? data.then : data.on);
 }
-const mark = (index) => document.querySelectorAll('[data-nv-mine]').forEach((card) => card.classList.toggle('is-on', Number(card.dataset.nvMine) === index));
-function hint(event) {
-    const card = event.target.closest?.('[data-nv-mine]');
-    clearTimeout(wanted);
-    if (card) wanted = setTimeout(() => show(Number(card.dataset.nvMine)), event.type === 'focusin' ? 0 : 220);
-}
-document.addEventListener('pointerover', (event) => event.pointerType === 'mouse' && hint(event));
-document.addEventListener('focusin', hint);
+document.addEventListener('input', (event) => event.target.matches?.('.nv-day') && readDay(event.target.form));
+document.addEventListener('reset', (event) => event.target.matches?.('[data-nv-guide]') && setTimeout(() => { readDay(event.target); $('.nv-day', event.target).focus({ preventScroll: true }); }));
 
-/* Cards lean a little towards the pointer, and light follows it */
-let leaning = null;
-function rest() {
-    leaning?.classList.remove('is-lean');
-    leaning = null;
-}
+/* Light in a panel follows the pointer from side to side */
+const surfaces = '.nv-pane, .nv-plan, .nv-dial, .nv-bubble, .nv-sub, .nv-door, .nv-order, .nv-item, .nv-reach, .nv-talks a';
+let under = null, waiting = 0;
 document.addEventListener('pointermove', (event) => {
-    const able = event.pointerType === 'mouse' && allowed('nvCards') && shell().dataset.nvEffects === 'full';
-    const card = able ? event.target.closest?.('a.nv-card, .nv-feat') : null;
-    if (card !== leaning) {
-        rest();
-        leaning = card;
-        card?.classList.add('is-lean');
-    }
-    const art = card && $('.nv-art', card);
-    if (!art) return;
-    const box = art.getBoundingClientRect(), x = Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)), y = Math.min(1, Math.max(0, (event.clientY - box.top) / box.height));
-    for (const [name, value] of [['mx', `${x * 100}%`], ['my', `${y * 100}%`], ['ry', `${(x - 0.5) * 7}deg`], ['rx', `${(0.5 - y) * 6}deg`]]) art.style.setProperty(`--nv-${name}`, value);
+    if (waiting || event.pointerType !== 'mouse') return;
+    waiting = requestAnimationFrame(() => {
+        waiting = 0;
+        const panel = level() === 'full' && allowed('nvCards') ? event.target.closest?.(surfaces) : null;
+        if (panel !== under) under?.style.removeProperty('--nv-gx');
+        under = panel;
+        if (!panel) return;
+        const box = panel.getBoundingClientRect();
+        panel.style.setProperty('--nv-gx', `${((event.clientX - box.left) / box.width) * 100}%`);
+    });
 }, { passive: true });
-document.addEventListener('pointerleave', rest);
 
-/* From page to page. Livewire swaps the page at once, so the picture is carried over by a copy that flies to its new place. */
-let from = null, carried = null, left = false;
-document.addEventListener('click', (event) => { from = event.target.closest?.('a[wire\\:navigate]') ?? null; }, true);
+/* On a phone the deck gives the next step's row back to the page while the visitor reads down */
+let before = 0;
+addEventListener('scroll', () => {
+    const deck = $('.nv-deck'), by = scrollY - before;
+    if (!deck || Math.abs(by) < 8) return;
+    before = scrollY;
+    deck.classList.toggle('is-low', by > 0 && scrollY > 90 && !$('.nv-next', deck)?.contains(document.activeElement));
+}, { passive: true });
+
+/* From page to page: a line of light crosses, forwards or back, and the northern light moves to the new place */
+let left = null, back = false;
+const at = () => { const places = $$('.nv-places a'), index = places.findIndex((link) => link.hasAttribute('aria-current')); return index < 0 ? null : 0.2 + (index / Math.max(1, places.length - 1)) * 0.65; };
+addEventListener('popstate', () => { back = true; }, true);
 document.addEventListener('livewire:navigating', () => {
-    rest();
-    left = true;
-    const img = from && $('.nv-art img', from), box = img?.getBoundingClientRect();
-    carried = img && allowed('nvPages') && box.width ? { src: img.src, box, radius: getComputedStyle(img.parentNode).borderRadius } : null;
-    from = null;
+    unwatch();
+    left = { sun: shell()?.style.getPropertyValue('--nv-sun') };
 });
 function arrive() {
-    const page = $('.nv-main');
-    if (!page || !allowed('nvPages')) { carried = null; return; }
-    const target = $('.nv-scene > .nv-art:not([hidden]) img, .nv-sum > .nv-art img', page), ease = 'cubic-bezier(.22,.8,.24,1)';
-    for (const child of page.children) child.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease' });
-    if (carried && target?.src === carried.src) {
-        const scene = target.closest('.nv-scene, .nv-sum'), to = scene.getBoundingClientRect(), copy = Object.assign(new Image(), { src: carried.src, alt: '' });
-        const at = (box, radius, opacity) => ({ left: `${box.left}px`, top: `${box.top}px`, width: `${box.width}px`, height: `${box.height}px`, borderRadius: radius, opacity });
-        Object.assign(copy.style, { position: 'fixed', objectFit: 'cover', maxWidth: 'none', zIndex: 15, pointerEvents: 'none' });
-        shell().append(copy);
-        const fly = copy.animate([at(carried.box, carried.radius, 1), { ...at(to, '0px', 1), offset: 0.7 }, at(to, '0px', 0)], { duration: 760, easing: ease });
-        fly.finished.catch(() => {}).then(() => copy.remove());
+    const main = $('.nv-main'), was = left, way = back, sun = at() ?? 0.62;
+    [left, back] = [null, false];
+    if (was?.sun && level() !== 'off') {
+        shell().style.setProperty('--nv-sun', was.sun);
+        shell().getBoundingClientRect(); // the old place first, so that it moves from there
     }
-    carried = null;
+    shell().style.setProperty('--nv-sun', sun);
+    if (!main || !was || !allowed('nvPages')) return;
+    if (level() === 'calm') { main.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease' }); return; }
+    const time = { duration: 620, easing: 'cubic-bezier(.45,.05,.2,1)' }, line = make('i', 'nv-line');
+    line.setAttribute('aria-hidden', 'true');
+    shell().append(line);
+    const path = [{ transform: 'translateX(0)', opacity: 1 }, { opacity: 1, offset: 0.8 }, { transform: 'translateX(100vw)', opacity: 0 }];
+    line.animate(path, { ...time, direction: way ? 'reverse' : 'normal' }).finished.catch(() => {}).then(() => line.remove());
+    main.animate([{ clipPath: way ? 'inset(0 0 0 100%)' : 'inset(0 100% 0 0)' }, { clipPath: 'inset(0)' }], time);
 }
 
-/* The bar gets a ground of its own once the page is scrolled */
-const bar = () => $('.nv-header')?.classList.toggle('is-on', scrollY > 30);
-addEventListener('scroll', bar, { passive: true });
+/* A payment. The gateway's page asks the server and writes the answer in data-phase and <progress>; this only reads them. */
+const watch = new MutationObserver(() => pay());
+let shown = '';
+function unwatch() { watch.disconnect(); shown = ''; }
+function read(root) {
+    const bar = $('progress', root), known = Boolean(bar?.hasAttribute('value')) && bar.max > 0, phase = root.dataset.phase;
+    return { phase: phase === 'credited' ? 'paid' : ['confirming', 'verifying'].includes(phase) ? 'under way' : '', known, need: known ? bar.max : 0, count: known ? Math.min(bar.value, bar.max) : 0 };
+}
+function pay(first = false) {
+    const root = $('.pw-crypto-checkout'), body = $('.pw-monero__body', root);
+    if (!body) return;
+    const now = read(root), key = `${root.dataset.phase} ${now.count}/${now.need}`;
+    if (key === shown) return;
+    shown = key;
+    deck(root, now);
+    const show = now.phase === 'paid' || (now.phase !== '' && now.known);
+    root.classList.toggle('nv-drawn', show);
+    let beam = $('.nv-beam', body);
+    if (!show) { beam?.remove(); return; }
+    const need = now.need || Number(beam?.dataset.need) || 0; // a payment without a count (Lightning) gets no numbers
+    if (!beam || Number(beam.dataset.need) !== need) {
+        beam?.remove();
+        beam = build(root, need);
+        body.prepend(beam);
+        $('.nv-tally', beam).after(strands(beam, { n: Math.min(24, Math.max(5, need || 9)), seed: 3, lit: 0 }));
+    }
+    const canvas = $('canvas', beam);
+    if (now.phase === 'paid') { settle(root, beam, canvas, !first && allowed('nvDrift')); return; }
+    if (first) { all.get(canvas).lit = now.count / need; draw(canvas); } else bring(canvas, { lit: now.count / need }, 1100);
+    const figure = $('.nv-tally b', beam);
+    if (figure.textContent !== String(now.count)) {
+        figure.textContent = now.count;
+        if (!first && level() !== 'off') figure.animate([{ transform: 'translateX(-30px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 340, easing: ease });
+    }
+    $$('.nv-count i', beam).forEach((part, index) => { part.className = index < now.count ? 'is-in' : index === now.count ? 'is-now' : ''; });
+}
+/* Every word in the drawing is one the page already shows, and those are the ones read aloud */
+function build(root, need) {
+    const beam = make('div', 'nv-beam'), tally = make('div', 'nv-tally'), goal = make('div', 'nv-goal'), count = make('div', 'nv-count');
+    beam.dataset.need = need;
+    if (need) tally.append(make('b', '', '0'), make('span', '', `/ ${need}`));
+    if (need <= 24) count.append(...Array.from({ length: need }, () => make('i', '')));
+    goal.append(make('strong', '', words($('.pw-monero__total', root))), make('small', '', document.title.split(' - ')[0].trim()));
+    beam.append(tally, make('i', 'nv-ray'), count, goal);
+    return beam;
+}
+/* Recorded. While the visitor looks: the strands gather to one beam, it reaches the shop, and northern light rises. */
+function settle(root, beam, canvas, live) {
+    const done = () => {
+        if (!root.isConnected || root.dataset.phase !== 'credited') return;
+        $('.nv-tally', beam)?.replaceWith(make('i', 'nv-tick'));
+        $('.nv-count', beam)?.remove();
+        beam.classList.add('is-lit');
+        $('.nv-goal small', beam).textContent = words($('[data-label], [data-stage-label]', root));
+        bring(canvas, { join: 0, veil: 1, at: 0.72 }, 1600);
+    };
+    if (!live || level() !== 'full') { Object.assign(all.get(canvas), { lit: 1, join: 0, veil: 1, at: 0.72 }); done(); return; }
+    $$('.nv-count i', beam).forEach((part) => { part.className = 'is-in'; });
+    bring(canvas, { lit: 1, join: 1 }, 1000);
+    setTimeout(() => { beam.classList.add('is-burst'); setTimeout(done, 380); }, 1000);
+}
+/* The deck says the same as the page about the invoice that is being paid */
+function deck(root, now) {
+    const next = $('.nv-next[data-nv-next]'), small = $('small', next);
+    if (!small || !next.dataset.nvNext || !$$('a', root).some((link) => link.href === next.dataset.nvNext) || root.dataset.phase === 'awaiting') return;
+    small.textContent = words($('[data-label], [data-stage-label]', root));
+    next.classList.toggle('is-due', now.phase === '');
+    next.style.setProperty('--nv-v', now.phase === 'paid' ? 1 : now.known && now.need ? now.count / now.need : 0);
+}
 
 /* The visitor's "Stop movement" and Theme Studio's preview change the shell itself */
-const watch = new MutationObserver(wake);
+const look = new MutationObserver(() => { all.forEach((o, canvas) => draw(canvas)); wake(); });
+less.addEventListener('change', wake);
 function start() {
     if (!shell()) return;
-    watch.disconnect();
-    watch.observe(shell(), { attributes: true, attributeFilter: ['data-nv-effects'] });
-    bar();
-    mark(0);
-    wake();
-    if (left) arrive();
-    left = false;
+    unwatch();
+    look.disconnect();
+    all.forEach((o, canvas) => { seen.unobserve(canvas); sized.unobserve(canvas); });
+    all.clear();
+    before = scrollY;
+    light();
+    look.observe(shell(), { attributes: true, attributeFilter: ['data-nv-effects', 'data-nv-drift'] });
+    $$('[data-nv-guide]').forEach(readDay);
+    $$('.nv-beam').forEach((old) => old.remove());
+    const page = $('.pw-crypto-checkout'), bar = $('progress', page);
+    if (page) {
+        watch.observe(page, { attributes: true, attributeFilter: ['data-phase'] });
+        if (bar) watch.observe(bar, { attributes: true, attributeFilter: ['value', 'max'] });
+        pay(true);
+    }
+    arrive();
 }
 document.addEventListener('livewire:navigated', start);
 start(); // a module runs when the page is read, also when Livewire has already said so
