@@ -1,0 +1,16 @@
+@php($card = require base_path('themes/paywarr/data/product.php'))
+@php($cards = collect($products->all())->map(fn ($item) => $card($item, $category))->all())
+<div class="jd-page">
+    <header class="jd-head">
+        <div><h1>{{ $category->name }}</h1>@if($category->description)<div class="jd-prose">{!! $category->description !!}</div>@endif</div>
+        @if(count($categories) > 1)
+        <nav class="pw-subtabs" aria-label="{{ __('paywarr-theme::overview.plans_title') }}">
+            @foreach($categories as $other)<a href="{{ route('category.show', ['category' => $other->slug]) }}" wire:navigate @if($other->id === $category->id) aria-current="page" @endif>{{ $other->name }}</a>@endforeach
+        </nav>
+        @endif
+    </header>
+    @if(count($childCategories))
+    <div class="jd-doors">@foreach($childCategories as $child)<x-door :name="$child->name" :text="theme('show_category_description', true) ? strip_tags($child->description) : ''" :url="route('category.show', ['category' => $child->slug])" />@endforeach</div>
+    @endif
+    @if($cards)<x-plans :count="count($cards)">@foreach($cards as $product)<x-plan data-pw-product :$product :among="$cards" group="shop" :level="2" />@endforeach</x-plans>@endif
+</div>
