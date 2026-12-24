@@ -65,6 +65,9 @@ Fast and integration CI open pages in a published image with the checkout's file
 over it (`tests/overlay/run.sh`). For the pinned Paymenter that is `:dev`, for
 v1.5.9 the 2.29.0 image. After a new Paymenter version is pinned, publish a Dev image;
 until then these jobs stop with that message instead of testing the wrong version.
+The design jobs also open each changed design in WebKit at 320, 375, 390 and 430 px
+(`docker/mobile-test.cjs`). That is Safari's engine, not an iPhone: its toolbars and safe area
+are checked by hand.
 The overlay is not proof of an image: publish a Dev image before relying on a set of
 merged changes, and before any beta or stable step.
 

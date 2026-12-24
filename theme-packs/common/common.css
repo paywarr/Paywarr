@@ -25,9 +25,8 @@ html:not(.dark) .wh-v2 .hub-service-badge { background: hsl(var(--color-warning)
 html:not(.dark) .text-base\/50 { color: hsl(var(--color-muted)); }
 /* The Christmas calendar is a night scene in every design. */
 html:not(.dark) .wh-v2 .xc.xc-festive { background-color: #07130f; }
-/* Room under a short page, so the notice about the access never covers its last button. */
-body:has(#wizarr-banner:not([hidden])) { padding-bottom: 9rem; }
-@media (max-width: 767px) { body:has(#wizarr-banner:not([hidden])) { padding-bottom: 13rem; } }
+/* Room under a short page, so the notice about the access never covers its last button. On a phone it is part of the page. */
+body:has(#wizarr-banner:not([hidden], .is-in-page)) { padding-bottom: 9rem; }
 /* Paymenter's own sign-in forms take the frame's surface, not a box inside it. */
 .wh-v2 .pw-frame form.bg-primary-800 { width: 100%; max-width: none; margin: 0; padding: 0; background: none; border: 0; box-shadow: none; }
 /* Their logo is already in the bar above, and their heading is the design's. */

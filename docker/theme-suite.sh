@@ -21,6 +21,17 @@ theme_content() {
   content="$(artisan tinker --execute='require "/tmp/theme-fixtures.php";' | tail -n 1)"
   case "$content" in "theme-content-ready "*) ;; *) echo "The design test content failed: $content"; exit 1 ;; esac
 }
+# Notices, the Seasons button and the navigation in WebKit, where that browser is installed (PAYWARR_WEBKIT=1: the
+# design jobs of ci.yml). A service paid just now has the access notice, and the effect is one that needs no season.
+phone_test() {
+  [ "${PAYWARR_WEBKIT:-}" = 1 ] || return 0
+  artisan tinker --execute='
+    \App\Models\Service::where("status", "active")->get()->each->touch();
+    $seasons = \App\Models\Extension::where("extension", "PaywarrSeasons")->firstOrFail();
+    $seasons->settings()->updateOrCreate(["key" => "effect"], ["value" => "winter"]);
+    \Illuminate\Support\Facades\Cache::flush();' >/dev/null
+  BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$1" node "$suite_dir/mobile-test.cjs"
+}
 # theme_suite <design>...: reports every problem, then fails once. Paymenter's own theme and the Paywarr
 # theme get the payment test; a pack also gets every page, the dashboard layouts and the closed shop.
 theme_suite() {
@@ -29,6 +40,7 @@ theme_suite() {
     if [[ "$pack" = default || "$pack" = paywarr ]]; then
       artisan app:settings:change theme "$pack"
       artisan paywarr:theme-check
+      [ "$pack" = default ] || phone_test "$pack" || themes_failed=1
       BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/payment-feedback-test.cjs" || themes_failed=1
       continue
     fi
@@ -41,6 +53,7 @@ theme_suite() {
     ')"
     test "$selected" = "$pack"
     BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/theme-test.cjs" || themes_failed=1
+    phone_test "$pack" || themes_failed=1
     BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/payment-feedback-test.cjs" || themes_failed=1
     # The dashboard in the layouts of the design's fields, with parts moved and left out.
     for layout in single: rail:invoices,summary board:membership,tickets,subscriptions,invoices; do

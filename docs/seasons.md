@@ -38,7 +38,7 @@ Dates follow the shop's time zone (Paymenter's own setting).
   with a broom, dressed for the season (and sets off a rocket at New Year).
 - **Out of the way:** clicks go straight through, there are fewer particles on
   a phone, and visitors who ask their device for less motion never see it.
-  A small button in the bottom left corner turns it off for that browser.
+  A small button in the bottom left corner (on a phone or tablet: in the footer) turns it off for that browser.
   The script is a file of its own that the browser keeps (its address
   changes with each new version), and it stops when Paymenter moves to a page
   where the effect doesn't show.
@@ -53,7 +53,7 @@ Dates follow the shop's time zone (Paymenter's own setting).
 | **Let it settle at the bottom** | Snow drifts and things that land and stay (on by default) |
 | **A waffle sweeps it up** | The waffle with the broom (on by default) |
 | **Christmas calendar** | A door a day in December for subscribers (off by default) → [Christmas calendar](christmas-calendar.md) |
-| **Let visitors turn it off** | The button in the bottom left corner (on by default) |
+| **Let visitors turn it off** | The button in the bottom left corner, or in the footer on a phone or tablet (on by default) |
 
 ## Event cards
 

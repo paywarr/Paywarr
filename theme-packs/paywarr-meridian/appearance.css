@@ -20,7 +20,7 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] {
 .wh-v2 :is(h1, h2, h3), .wh-v2 .pw-dash-card-title { font-family: var(--mr-display); font-weight: 500 !important; letter-spacing: -.01em; }
 
 /* Column, top strip and page */
-.mr-shell { display: flex; flex-direction: column; min-height: 100vh; width: 100%; }
+.mr-shell { display: flex; flex-direction: column; min-height: 100vh; min-height: 100svh; width: 100%; }
 .mr-stage { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .mr-main { flex: 1; min-width: 0; }
 .mr-side { display: none; }

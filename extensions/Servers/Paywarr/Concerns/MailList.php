@@ -256,6 +256,16 @@ trait MailList
             . <<<'HTML'
 const box = document.getElementById('paywarr-ask');
 if (!box) return;
+// On a phone it stands last in the page, so it covers nothing. "static" also outlives a design's own "bottom".
+const phone = matchMedia('(max-width: 767px)');
+const place = () => {
+    const page = phone.matches && document.querySelector('main');
+    (page || document.body).append(box);
+    Object.assign(box.style, page ? {position: 'static', maxWidth: 'none', width: 'auto', margin: '1rem max(0px,calc((100% - 100vw + 2rem) / 2))', boxShadow: 'none'}
+        : {position: 'fixed', maxWidth: '22rem', width: 'calc(100% - 2rem)', margin: '', boxShadow: '0 12px 40px rgba(0,0,0,.45)'});
+};
+place();
+phone.addEventListener('change', () => box.isConnected && place());
 const buttons = box.querySelectorAll('button[data-on]');
 const error = box.querySelector('[role=alert]');
 buttons.forEach(button => button.addEventListener('click', async () => {

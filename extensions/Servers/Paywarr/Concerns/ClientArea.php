@@ -164,11 +164,13 @@ trait ClientArea
             } catch (Throwable $e) {
                 return $this->activeActions([], $watch, $properties); // can't tell: as before
             }
+            if (!$users && $this->isUntouchedAccount($invitation)) {
+                return $this->activeActions([], $watch, $properties);
+            }
             if (!$users) {
-                // The link was used but no user was made (e.g. a Plex share that failed).
                 $this->markLinkFailed($service, $properties);
 
-                return [$this->statusField(self::t('Your user was not created')), ...$this->freshLinkButton($properties, 0)];
+                return $this->spentLinkActions($properties, 0);
             }
 
             return array_merge($this->activeActions($users, $watch, $properties), $this->grantedLinkButton($properties, 0));
@@ -226,10 +228,13 @@ trait ClientArea
                     } catch (Throwable $e) {
                         return [[], []]; // can't tell: show nothing for this server
                     }
+                    if (!$found && $this->isUntouchedAccount($invitation)) {
+                        return [[], []];
+                    }
                     if (!$found) {
                         $this->markLinkFailed($service, $view);
 
-                        return [[], [$this->statusField(self::t('Your user was not created'), $server), ...$this->freshLinkButton($view, $number, $server)]];
+                        return [[], $this->spentLinkActions($view, $number, $server)];
                     }
 
                     return [$found, $this->grantedLinkButton($view, $number, $server)];
@@ -399,6 +404,32 @@ trait ClientArea
     }
 
     /**
+     * The link was used, and there is no user. Elsewhere than in Silo it was never made (e.g. a Plex
+     * share that failed). Silo makes the account and spends the link in one step, and forgets the
+     * account's number when the account is deleted: there it was made, and is gone.
+     */
+    private function spentLinkActions(array $properties, int $number, string $server = ''): array
+    {
+        $button = $this->freshLinkButton($properties, $number, $server);
+
+        return [
+            $this->statusField($this->spentLinkState() === 'gone' ? self::t('Your user no longer exists') : self::t('Your user was not created'), $server),
+            ...($button ?: [$this->statusField(self::t('You can get a new link once an hour. Try again later, or write to us.'), $server)]),
+        ];
+    }
+
+    private function spentLinkState(): string
+    {
+        return $this->grantConnection()->isSilo() ? 'gone' : 'failed';
+    }
+
+    /** Silo names the account a link made, and users() leaves it out: an administrator, whom Paywarr never touches. */
+    private function isUntouchedAccount(array $invitation): bool
+    {
+        return !empty($invitation['used_by']) && $this->grantConnection()->isSilo();
+    }
+
+    /**
      * "Problems? Get a new link" by an unused invitation: a customer whose
      * account creation failed (a Plex share, a typo) can start over without
      * writing to you. At most once an hour.
@@ -471,8 +502,8 @@ trait ClientArea
             $view = $this->grantView($properties);
             $invitation = $this->findInvitation($view);
             $status = $invitation['status'] ?? 'missing';
-            // Used, but no user was made (a failed Plex share): starting over takes no second seat.
-            $failed = $status === 'used' && empty($view[self::PROP_USERS]) && !$this->resolveUsers($view, $invitation);
+            // Used, but there is no user (a failed Plex share, a deleted Silo account): starting over takes no second seat.
+            $failed = $status === 'used' && empty($view[self::PROP_USERS]) && !$this->isUntouchedAccount($invitation) && !$this->resolveUsers($view, $invitation);
             if (!$allowed && (($status !== 'pending' && !$failed) || !empty($view[self::PROP_USERS]))) {
                 return $this->renewGrant($service, $settings, $properties); // used: the login page; gone: a new one, as always
             }
@@ -607,9 +638,6 @@ trait ClientArea
                 if (!empty($view[self::PROP_USERS])) {
                     return null;
                 }
-                if (!empty($properties[self::PROP_NEW_LINK])) {
-                    return ['state' => 'failed', 'key' => $key . ($this->grant === '' ? '' : '-' . $this->grant), 'inviteUrl' => ''];
-                }
                 $url = (string) ($view[self::PROP_INVITE_URL] ?? '');
                 if ($url === '') {
                     return null;
@@ -646,7 +674,7 @@ trait ClientArea
     public function liveBannerState(Service $service, array $properties): array
     {
         $stored = $this->bannerState($service, $properties);
-        if ($stored === null || in_array($stored['state'], ['preparing', 'trial', 'failed'], true)) {
+        if ($stored === null || in_array($stored['state'], ['preparing', 'trial'], true)) {
             return $stored ?? ['state' => 'none', 'key' => 'service-' . $service->id, 'inviteUrl' => ''];
         }
 
@@ -658,10 +686,13 @@ trait ClientArea
 
                 if ($status === 'used') {
                     $users = $this->resolveUsers($properties, $invitation);
+                    if (!$users && $this->isUntouchedAccount($invitation)) {
+                        return ['state' => 'done', 'inviteUrl' => ''] + $stored;
+                    }
                     if (!$users) {
                         $this->markLinkFailed($service, $properties);
 
-                        return ['state' => 'failed', 'inviteUrl' => ''] + $stored; // used, but no user was made
+                        return ['state' => $this->spentLinkState(), 'inviteUrl' => ''] + $stored;
                     }
                     $this->rememberUsers($service, $users);
                     $this->syncSeerrQuietly($service, 'active');
@@ -780,9 +811,11 @@ trait ClientArea
 <style>
 #wizarr-banner{position:fixed;box-sizing:border-box;max-height:calc(100vh - 2rem);max-height:calc(100dvh - 2rem);overflow:auto;overflow-wrap:anywhere;z-index:40;left:1rem;right:1rem;bottom:1rem;max-width:26rem;margin-left:auto;background:hsl(var(--color-background-secondary));color:hsl(var(--color-base));border:1px solid hsl(var(--color-neutral));border-radius:.875rem;box-shadow:0 14px 36px rgb(0 0 0 / .28);padding:1rem 1.125rem;line-height:1.4}
 @media (min-width:768px){#wizarr-banner{left:auto;right:1.5rem;bottom:1.5rem;width:min(26rem,calc(100% - 3rem))}}
+/* On a phone it stands first in the page, so it covers nothing, 1rem from the window's sides in every design. "contain" keeps the close button in its corner. */
+#wizarr-banner.is-in-page{position:static;contain:layout;max-width:none;max-height:none;margin:.75rem max(0px,calc((100% - 100vw + 2rem) / 2)) 1rem;box-shadow:none}
 #wizarr-banner[hidden]{display:none}
 #wizarr-banner [data-when]{display:none}
-#wizarr-banner[data-state="preparing"] [data-when~="preparing"],#wizarr-banner[data-state="ready"] [data-when~="ready"],#wizarr-banner[data-state="expired"] [data-when~="expired"],#wizarr-banner[data-state="failed"] [data-when~="failed"],#wizarr-banner[data-state="trial_over"] [data-when~="trial_over"],#wizarr-banner[data-state="trial"] [data-when~="trial"]{display:block}
+#wizarr-banner[data-state="preparing"] [data-when~="preparing"],#wizarr-banner[data-state="ready"] [data-when~="ready"],#wizarr-banner[data-state="expired"] [data-when~="expired"],#wizarr-banner[data-state="failed"] [data-when~="failed"],#wizarr-banner[data-state="gone"] [data-when~="gone"],#wizarr-banner[data-state="trial_over"] [data-when~="trial_over"],#wizarr-banner[data-state="trial"] [data-when~="trial"]{display:block}
 #wizarr-banner .wb-title{font-weight:700;font-size:1rem;margin:0 1.75rem .25rem 0;display:flex;align-items:center;gap:.5rem}
 #wizarr-banner .wb-text{font-size:.875rem;color:hsl(var(--color-muted));margin:0}
 #wizarr-banner .wb-actions{display:flex;gap:.25rem .75rem;flex-wrap:wrap;align-items:center;margin-top:.75rem}
@@ -806,6 +839,8 @@ HTML
             . '<p class="wb-text">' . $e(self::t('Get a new link on your subscription.')) . '</p></div>'
             . '<div data-when="failed"><p class="wb-title">' . $e(self::t('Your user was not created')) . '</p>'
             . '<p class="wb-text">' . $e(self::t('Get a new link on your subscription and try again.')) . '</p></div>'
+            . '<div data-when="gone"><p class="wb-title">' . $e(self::t('Your user no longer exists')) . '</p>'
+            . '<p class="wb-text">' . $e(self::t('Get a new link on your subscription.')) . '</p></div>'
             . '<div data-when="trial"><p class="wb-title"><span>' . $e(self::t('Trial')) . ': <span data-remaining>' . $e($state['remaining'] ?? '') . '</span></span></p>'
             . '<p class="wb-text">' . $e(self::t('Continue with a subscription and keep your user and everything you have watched.')) . '</p></div>'
             . '<div data-when="trial_over"><p class="wb-title">' . $e(self::t('Your trial has ended')) . '</p>'
@@ -815,7 +850,7 @@ HTML
   <span data-when="ready"><a class="wb-btn" data-invite target="_blank" rel="noopener" href="
 HTML
             . $e($state['inviteUrl'] ?? '') . '">' . $e(($state['server'] ?? '') !== '' ? self::t('Create your user on :server', ['server' => $state['server']]) : self::t('Create your user')) . '</a></span>'
-            . '<span data-when="expired failed"><a class="wb-btn" href="' . $e($state['serviceUrl'] ?? '') . '">' . $e(self::t('Get a new link')) . '</a></span>'
+            . '<span data-when="expired failed gone"><a class="wb-btn" href="' . $e($state['serviceUrl'] ?? '') . '">' . $e(self::t('Get a new link')) . '</a></span>'
             . '<span data-when="preparing ready"><a class="wb-link" href="' . $e($state['serviceUrl'] ?? '') . '">' . $e(self::t('View subscription')) . '</a></span>'
             . '<span data-when="trial trial_over"><a class="wb-btn" href="' . $e($state['shopUrl'] ?? '') . '">' . $e(self::t('See subscriptions')) . '</a></span>'
             . <<<'HTML'
@@ -831,6 +866,15 @@ HTML
   const hiddenKey = () => el.dataset.key + ':' + el.dataset.state;
   const isHidden = () => { try { return sessionStorage.getItem('wizarr-banner-hidden') === hiddenKey(); } catch (e) { return false; } };
   el.hidden = isHidden();
+
+  const phone = matchMedia('(max-width: 767px)');
+  const place = () => {
+    const page = phone.matches && document.querySelector('main');
+    page ? page.prepend(el) : document.body.append(el);
+    el.classList.toggle('is-in-page', !!page);
+  };
+  place();
+  phone.addEventListener('change', () => el.isConnected && place());
 
   el.querySelector('[data-close]').addEventListener('click', () => {
     try { sessionStorage.setItem('wizarr-banner-hidden', hiddenKey()); } catch (e) {}

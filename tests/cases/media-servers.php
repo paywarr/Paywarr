@@ -396,6 +396,36 @@ test('Silo: first payment makes one link invitation for an ordinary account, wit
     same(['text:Status=Waiting for you to create your user', 'button:Create your user', 'button:Problems? Get a new link'], labels($actions), 'waiting');
     same($data['invite_url'], acts($actions)[1]['url'], 'the button opens the stored link');
 });
+test('Silo: a link whose account was deleted says so, and the customer gets a new one', function () {
+    [$service, $account] = siloSubscribed();
+    stub('/_test/silo-delete-account', ['id' => $account]);
+    same('gone', silo()->liveBannerState($service, props($service))['state'], 'not "was not created": Silo makes the account with the link');
+    same(['text:Status=Your user no longer exists', 'button:Problems? Get a new link'], labels(silo()->getActions($service, siloSettings(), props($service))), 'and a way on');
+    $fresh = silo()->freshInvitation($service, siloSettings(), props($service));
+    ok(str_starts_with($fresh, 'https://silo.example.com/invite#'), 'a new link');
+    same('ready', silo()->liveBannerState($service, props($service))['state'], 'the notice follows');
+
+    // Used and deleted again within the hour: told when, not left without a button or a word.
+    stub('/_test/silo-delete-account', ['id' => siloAccept($fresh, 'mette2')]);
+    $labels = labels(silo()->getActions($service, siloSettings(), props($service)));
+    same(2, count($labels), 'the state and the reason: ' . json_encode($labels));
+    ok(str_contains($labels[1], 'once an hour'), 'why there is no button');
+});
+test('Silo: an account that became administrator is no failed link, and gets no second account', function () {
+    [$service, $account] = siloSubscribed();
+    stub('/_test/silo-promote', ['id' => $account]);
+    same('done', silo()->liveBannerState($service, props($service))['state'], 'no notice');
+    ok(!array_filter(labels(silo()->getActions($service, siloSettings(), props($service))), fn ($l) => str_contains($l, 'Status=Your user') || str_contains($l, 'new link')), 'nothing to repair');
+    silo()->freshInvitation($service, siloSettings(), props($service));
+    same(1, count(siloState()['invitations']), 'no second invitation');
+    ok(empty(props($service)['wizarr_link_failed']), 'not marked for the staff');
+});
+test('Silo: a new link allowed in admin does not call an unused invitation a failure', function () {
+    $service = service();
+    silo()->createServer($service, siloSettings(), $service->propertyArray());
+    silo()->adminAllowNewLink($service);
+    same('ready', silo()->liveBannerState($service, props($service))['state'], 'the link still works');
+});
 test('Silo: native stream cap follows the subscription without a monitoring server', function () {
     [$service, $account] = siloSubscribed();
     $ext = silo();

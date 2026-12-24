@@ -116,7 +116,7 @@ class PaywarrSeasons extends Extension
                 'label' => 'Let visitors turn it off',
                 'type' => 'checkbox',
                 'default' => true,
-                'description' => 'A small round button in the bottom left corner turns the effect off or on again; each browser remembers it.',
+                'description' => 'A small round button in the bottom left corner (on a phone or tablet: in the footer) turns the effect off or on again; each browser remembers it.',
             ],
         ];
     }

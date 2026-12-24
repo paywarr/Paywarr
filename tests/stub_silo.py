@@ -384,6 +384,15 @@ def handle_test(state: dict, path: str, body: dict) -> object:
             if inv["id"] == str(body["id"]):
                 inv["status"] = "expired"
         return {"ok": True}
+    if path == "/_test/silo-delete-account":  # ON DELETE SET NULL: the invitation stays accepted, by nobody
+        silo["accounts"] = [a for a in silo["accounts"] if a["id"] != str(body["id"])]
+        for inv in silo["invitations"]:
+            if inv.get("accepted_user_id") == str(body["id"]):
+                inv["accepted_user_id"] = None
+        return {"ok": True}
+    if path == "/_test/silo-promote":
+        next(a for a in silo["accounts"] if a["id"] == str(body["id"]))["role"] = "admin"
+        return {"ok": True}
     if path == "/_test/silo-rate-limit":
         silo["rate_limit_next"] = {"method": body["method"], "path": body["path"],
                                    "times": int(body.get("times", 1)), "after": str(body.get("after", 0))}
