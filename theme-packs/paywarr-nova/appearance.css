@@ -286,7 +286,7 @@ body[data-paywarr-theme="paywarr-nova"] .pw-monero__progress::-webkit-progress-b
 @keyframes nv-grow { from { transform: scaleX(0); } }
 @keyframes nv-pulse { 50% { opacity: .3; } }
 @keyframes nv-sweep { 0% { opacity: 1; transform: translateX(-100%); } 100% { opacity: 1; transform: translateX(100%); } }
-@keyframes nv-bloom { from { opacity: 0; transform: scale(.5); } 38% { opacity: .95; } }
+@keyframes nv-bloom { from { opacity: 0; clip-path: circle(0 at 50% 30%); } 45% { opacity: .8; } to { clip-path: circle(120% at 50% 30%); } }
 @media (prefers-reduced-motion: no-preference) {
     .nv-scene img { animation: nv-drift 42s ease-in-out infinite alternate; }
     .nv-beam { animation: nv-beam 19s ease-in-out infinite alternate; }
