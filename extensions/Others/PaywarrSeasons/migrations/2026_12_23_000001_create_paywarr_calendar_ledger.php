@@ -5,7 +5,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
-/** The Christmas calendar's ledger (Ledger.php). Not run by the image yet: docker/entrypoint.sh does not name this folder. */
+/** The Christmas calendar's ledger (Ledger.php). Ledger::switchOn() runs it, not the image: only shops that use limits get the tables. */
 return new class extends Migration
 {
     public function up(): void

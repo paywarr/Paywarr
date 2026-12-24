@@ -1,7 +1,7 @@
 # Christmas calendar, next generation (phases 1 to 3)
 
 Status: prototype on `feature/advent-next`. Nothing here is on unless a shop chooses it: "Calendar page" in Paywarr Seasons
-is still the classic page by default, and a door opens the way it did before: the ledger in section 3 is written and proven, but off.
+is still the classic page by default, and a door opens the way it did before: the ledger in section 3 is proven, but off until staff turn it on.
 Phase 4 and later wait for the owner's approval.
 
 **Update, 2026-12-23.** Two directions were turned down: the Paper Town (flat, childish), and three photorealistic concepts. The
@@ -71,8 +71,9 @@ Not recommended: a predetermined pool of winning tickets. Stock gives the same c
 - The shop-wide lock becomes the lock on the customer's row (already there) plus that shared row. SQLite keeps the
   shop-wide lock.
 - `ChristmasCalendar::open()` draws through `Draw` when `Ledger::on()`. Shops without limits see no difference.
-- Turning it on (`Ledger::switchOn()`) has no page or command yet, `docker/entrypoint.sh` does not run the migration, and the
-  Studio's limits are still only for its test.
+- Staff turn it on in Calendar Studio, under Publish ("Stock and budget"). That makes the tables, copies the opened doors, and
+  limits nothing yet: "Use the limits from Test" does, for one year. The image makes no tables, so a shop that never turns it on
+  has none. While a year has limits, the odds box tells customers that the odds can change.
 
 ### Data
 
@@ -82,7 +83,7 @@ drafts, rules and rewards keep their format. The switch happens outside December
 
 ### Before the engine is switched
 
-Run on 2026-12-23 with `tests/seasons/integration/ledger.sh` in two throwaway shops (Paymenter 1.6.1; MariaDB 11.4 and SQLite):
+Run on 2026-12-23 and 24 with `tests/seasons/integration/ledger.sh` in two throwaway shops (Paymenter 1.6.1; MariaDB 11.4 and SQLite):
 100 made-up customers, 20 PHP processes at the same moment. All lines passed on both.
 
 | Question | Result |
@@ -94,7 +95,7 @@ Run on 2026-12-23 with `tests/seasons/integration/ledger.sh` in two throwaway sh
 | Budget | Spent to the last free day, never past it |
 | Earlier years | The copy has every door once, also when it runs again, and leaves the customers' records alone. A record it cannot read is named, and the ledger stays off |
 | Going back | With the ledger off, and with develop's older code on the same data (SQLite only): opened doors stay opened and give nothing again. Doors opened meanwhile are copied, and their gifts counted, when the ledger is turned on again |
-| Speed | 300 openings: 4.9 s before, 1.4 s with the ledger on MariaDB; 8.5 s and 5 s on SQLite |
+| Speed | 300 openings: 4.9 s before, 1.4 s with the ledger on MariaDB; no clear difference on SQLite (between twice as fast and half as fast) |
 
 The tests notice a missing lock: without the shared year row, the publishing lock or the locked stock rows they fail.
 
@@ -102,8 +103,10 @@ The tests notice a missing lock: without the shared year row, the publishing loc
   error and nothing else, and worked when tried again. Today's code does the same (20 of 1000).
 - After running an older version, turn the ledger off and on again: that copies the doors opened meanwhile and counts their gifts.
 
-Not tested: real customers and their data, several web servers, the promise and the per-customer limit with real doors (only in
-the unit tests), MySQL, Paymenter 1.5.9. `ledger.sh` is not part of CI yet.
+`run.sh` runs `ledger.sh` last, with 40 customers and 8 processes, so CI does it on both databases.
+
+Not tested: real customers and their data, several web servers, the promise with real doors (only in the unit tests), MySQL,
+Paymenter 1.5.9.
 
 ## 4. Studio
 
@@ -125,7 +128,7 @@ a ceiling (only the biggest discount per customer counts) and a cost only if the
 
 ## 6. Left for later phases
 
-4. Engine: a place to turn the ledger on and set its limits, the migration in the image, `ledger.sh` in CI, the odds box with limits.
+4. Engine: done, off; the first CI run is left.
 5. Studio: pictures, links and gifts edited in place, year templates, the old pages retired when nothing is missing.
 6. Following it: per-day figures from the ledger, reasons, export, a warning before something runs out.
 7. Finish: other Christmas styles, screen reader check with real users, browser tests in CI, documentation, release.

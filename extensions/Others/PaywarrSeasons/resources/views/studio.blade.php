@@ -40,7 +40,7 @@
 
     <nav class="st-steps" aria-label="{{ $t('Steps') }}"><ol>@foreach ($steps as $key => $name)<li><button type="button" wire:click="go('{{ $key }}')" @if ($step === $key) aria-current="step" @endif>{{ $t($name) }}@if ($key === 'publish' && $changed)<b>{{ count($changed) }}</b>@endif</button></li>@endforeach</ol></nav>
 
-    <div class="st-body" wire:loading.class="is-busy" wire:target="begin,drawAgain,runTest,publish,saveDoor,swap,saveWho">
+    <div class="st-body" wire:loading.class="is-busy" wire:target="begin,drawAgain,runTest,publish,followLimits,useLimits,saveDoor,swap,saveWho">
     @if ($step === 'start')
         <section><h2>{{ $t('How generous should it be?') }}</h2>
             <p class="st-note">{{ $t('The Studio fills the 24 doors for you from your gifts. You can change every door afterwards.') }}</p>
@@ -124,7 +124,7 @@
             <form wire:submit="runTest">
                 <div class="st-row"><label><span>{{ $t('Customers') }}</span><input type="number" min="1" max="5000" wire:model="crowd.customers"></label><label><span>{{ $t('Open a door each day, %') }}</span><input type="number" min="1" max="100" wire:model="crowd.turnout"></label>
                     <label><span>{{ $t('With a subscription, %') }}</span><input type="number" min="0" max="100" wire:model="crowd.subscribers"></label><label><span>{{ $t('Draw number') }}</span><input type="number" min="1" max="999999" wire:model="seed"></label></div>
-                <h3>{{ $t('Limits to try') }}</h3><p class="st-tip">{{ $t('Prototype: the test follows these limits, the real calendar does not yet.') }}</p>
+                <h3>{{ $t('Limits to try') }}</h3><p class="st-tip">{{ $t('Only the test follows these. To use them for real, go to Publish.') }}</p>
                 @if ($limited)<table class="st-limits"><thead><tr><th scope="col">{{ $t('Gift') }}</th><th scope="col">{{ $t('In all') }}</th><th scope="col">{{ $t('Each') }}</th></tr></thead><tbody>@foreach ($limited as $key)<tr wire:key="limit-{{ $key }}"><th scope="row">{{ $say($key) }} <button type="button" class="st-link" wire:click="unlimit('{{ $key }}')" aria-label="{{ $t('Remove') }}: {{ $say($key) }}">{{ $t('Remove') }}</button></th><td><input type="number" min="0" placeholder="∞" wire:model="stock.{{ $key }}" aria-label="{{ $say($key) }}: {{ $t('In all') }}"></td><td><input type="number" min="0" placeholder="∞" wire:model="each.{{ $key }}" aria-label="{{ $say($key) }}: {{ $t('Each') }}"></td></tr>@endforeach</tbody></table>@endif
                 @if (array_diff($possible, $limited))<label class="st-add"><span class="st-sr">{{ $t('Limit a gift') }}</span><select x-data x-on:change="if ($el.value) { $wire.limit($el.value); $el.value = '' }"><option value="">{{ $t('Limit a gift') }}</option>@foreach (array_diff($possible, $limited) as $key)<option value="{{ $key }}">{{ $say($key) }}</option>@endforeach</select></label>@endif
                 <div class="st-row"><label><span>{{ $t('Budget in free days, for everyone together') }}</span><input type="number" min="0" step="1" placeholder="{{ $t('None') }}" wire:model="budget"></label>
@@ -158,6 +158,26 @@
                 <button type="button" class="st-button" wire:click="discard" wire:confirm="{{ $t('Throw the draft away?') }}" @disabled(!$mayEdit)>{{ $t('Discard draft') }}</button></div>
             @else<p class="st-note">{{ $t('Start a draft, or change a door, and it shows here.') }}</p>@endif
             @if (!$on)<p class="st-tip">{{ $t('The calendar is turned off. Turn on "Christmas calendar" in the Paywarr Seasons extension when customers should see it.') }}</p>@endif
+        </section>
+        <section><h2>{{ $t('Stock and budget') }}</h2>
+            @if (!$follows)<p class="st-note">{{ $t('Off. Every gift can be given any number of times.') }}</p>
+                <p class="st-tip">{{ $t('Turned on, doors can follow the limits you tried under Test. Doors already opened are counted, and customers keep what they got.') }}@if ($live) {{ $t('The calendar is running. It is safest to wait until January.') }}@endif</p>
+                <div class="st-do"><button type="button" class="st-button" wire:click="followLimits(true)" wire:confirm="{{ $t('Turn limits on for the calendar? Nothing is limited until you choose the limits.') }}" @disabled(!$mayEdit)>{{ $t('Turn limits on') }}</button></div>
+            @else
+                @php $rows = array_unique([...array_keys($real['stock']), ...array_keys($real['each'])]); $none = $real == Draw::limits(null); @endphp
+                @if ($none)<p class="st-note">{{ $t('On, with no limits for :year.', ['year' => $year]) }}</p>
+                @else<p class="st-note">{{ $t('The doors of :year follow these limits.', ['year' => $year]) }}</p>
+                    @if ($rows || $real['budget'] > 0)<table class="st-limits"><thead><tr><th scope="col">{{ $t('Gift') }}</th><th scope="col">{{ $t('In all') }}</th><th scope="col">{{ $t('Left') }}</th><th scope="col">{{ $t('Each') }}</th></tr></thead><tbody>
+                        @foreach ($rows as $key)<tr><th scope="row">{{ $say($key) }}</th><td>{{ isset($real['stock'][$key]) ? $n($real['stock'][$key]) : '∞' }}</td><td>{{ isset($left[$key]) ? $n($left[$key]) : '∞' }}</td><td>{{ isset($real['each'][$key]) ? $n($real['each'][$key]) : '∞' }}</td></tr>@endforeach
+                        @if ($real['budget'] > 0)<tr><th scope="row">{{ $t('Budget, free days') }}</th><td>{{ $n($real['budget'], 1) }}</td><td>{{ $n($left['budget'] ?? 0, 1) }}</td><td>∞</td></tr>@endif</tbody></table>@endif
+                    @if ($real['promise'] && !in_array($plan[$real['promise']['day']]['type'], ['surprise', 'random'], true))<p class="st-advice" data-tone="warn">{{ $t('The promise does nothing: door :day has one fixed gift.', ['day' => $real['promise']['day']]) }}</p>
+                    @elseif ($real['promise'])<p class="st-note">{{ $t('Everyone gets at least :rarity by door :day.', ['rarity' => $t(Calendar::RARITIES[$real['promise']['rarity']]), 'day' => $real['promise']['day']]) }}</p>@endif
+                @endif
+                @if ($tried != $real)<p class="st-tip">{{ $t('The limits under Test are different.') }}</p>@endif
+                <div class="st-do">@if ($tried != $real)<button type="button" class="st-button is-main" wire:click="useLimits" wire:confirm="{{ $t('Use the limits from Test for :year? They count from the next door that is opened.', ['year' => $year]) }}" @disabled(!$mayEdit)>{{ $t('Use the limits from Test') }}</button>@endif
+                    <button type="button" class="st-button" wire:click="go('test')">{{ $t('Change the limits') }}</button>
+                    <button type="button" class="st-button" wire:click="followLimits(false)" wire:confirm="{{ $t('Turn limits off? Every gift can be given any number of times again.') }}" @disabled(!$mayEdit)>{{ $t('Turn limits off') }}</button></div>
+            @endif
         </section>
         <section><h2>{{ $t('How it goes') }}</h2>@if (!$counts['people'])<p class="st-note">{{ $t('Nobody has opened a door in :year yet.', ['year' => $year]) }}</p>
             @else @php $high = max(1, ...array_values($counts['doors'])); $sum = array_sum($counts['doors']); @endphp

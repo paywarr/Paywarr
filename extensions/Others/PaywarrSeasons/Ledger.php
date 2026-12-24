@@ -2,6 +2,7 @@
 
 namespace Paymenter\Extensions\Others\PaywarrSeasons;
 
+use App\Helpers\ExtensionHelper;
 use App\Models\Property;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -14,7 +15,8 @@ use RuntimeException;
  * door, and how many are left of the gifts that are limited. ChristmasCalendar::open() writes it in the gift's own
  * transaction, beside the record on the customer, so an older version still finds every opened door.
  *
- * OFF until switchOn() is called, and nothing calls it yet: no page, command or migration step.
+ * OFF until staff turn it on under Publish in Calendar Studio (switchOn), which also makes its tables: a shop that
+ * never does so has none.
  */
 final class Ledger
 {
@@ -26,6 +28,20 @@ final class Ledger
     public static function on(): bool
     {
         return self::setting(self::ON_KEY) !== null;
+    }
+
+    /** The limits real doors follow in a year. */
+    public static function limits(int $year): array
+    {
+        return Draw::limits(self::on() ? self::setting(ChristmasCalendar::REAL_LIMITS_KEY . '-' . $year) : null);
+    }
+
+    /** What is left of a year's limited gifts (the budget in free days), by gift. */
+    public static function left(int $year): array
+    {
+        $left = DB::table('paywarr_calendar_stock')->where('year', $year)->pluck('left', 'gift')->map(fn ($n) => (int) $n)->all();
+
+        return isset($left[self::BUDGET]) ? [self::BUDGET => $left[self::BUDGET] / 100] + $left : $left;
     }
 
     /** SQLite has one writer and no row locks: there the shop's cache lock stays. */
@@ -75,7 +91,7 @@ final class Ledger
             [$limits['budget'], $state['spent']] = [$budget->total / 100, ($budget->total - $budget->left) / 100];
         }
 
-        return ['opened' => $mine->pluck('door')->map(intval(...))->all(), 'limits' => $limits, 'state' => $state];
+        return ['opened' => $mine->pluck('door')->map(fn ($n) => (int) $n)->all(), 'limits' => $limits, 'state' => $state];
     }
 
     /** Writes the opened door and takes its gift from what is left. In the opening's transaction: it throws, and nothing is kept, if there is none left. */
@@ -177,11 +193,15 @@ final class Ledger
         return $report;
     }
 
-    /** From now on doors open through the ledger. Refused while a door cannot be copied. Nothing calls this yet. */
+    /** From now on doors open through the ledger. Refused while a door cannot be copied. */
     public static function switchOn(): array
     {
-        if (!Schema::hasTable('paywarr_calendar_openings')) {
-            throw new RuntimeException('The ledger has no tables.');
+        if (!Schema::hasTable('paywarr_calendar_stock')) {
+            ExtensionHelper::runMigrations('extensions/Others/PaywarrSeasons/migrations');
+        }
+        // Paymenter reports a migration that failed and carries on.
+        if (!Schema::hasTable('paywarr_calendar_stock')) {
+            throw new RuntimeException(PaywarrSeasons::t('The tables could not be made. The error is in Paymenter\'s log.'));
         }
         $report = self::copy();
         if (self::on()) {

@@ -87,6 +87,7 @@
     </section>
     <section class="panel odds" aria-labelledby="odds"><h2 id="odds">{{ $t('The odds') }}</h2>
         <dl>@foreach (Calendar::RARITIES as $key => $name)<div data-rarity="{{ $key }}" style="--v:{{ $odds[$key] }}"><dt><i class="pip" aria-hidden="true"></i>{{ $t($name) }}</dt><dd>{{ str_replace('.', $t('.'), (string) (float) $odds[$key]) }}%</dd></div>@endforeach</dl>
+        @if ($limited ?? false)<p>{{ $t('Some gifts have a limit, so the odds can change during December.') }}</p>@endif
         <p>{{ $t('How the 24 doors are shared out by rarity. The gifts are set before December, the same for everyone; a surprise door draws when you open it.') }}@if ($rules['eve_rare']) {{ $t('Door 24 draws only Rare or better.') }}@endif</p></section>
 </aside>
 </main>

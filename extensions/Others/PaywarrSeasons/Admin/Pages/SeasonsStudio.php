@@ -10,6 +10,8 @@ use Livewire\Attributes\Url;
 use Paymenter\Extensions\Others\PaywarrSeasons\Admin\InPaywarrMenu;
 use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
+use Paymenter\Extensions\Others\PaywarrSeasons\Draw;
+use Paymenter\Extensions\Others\PaywarrSeasons\Ledger;
 use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
 use Paymenter\Extensions\Others\PaywarrSeasons\Rewards;
 use Paymenter\Extensions\Others\PaywarrSeasons\Simulation;
@@ -67,7 +69,7 @@ class SeasonsStudio extends Page
 
     public array $kinds = [];
 
-    /** Limits being tried out: rows by gift, and the promise. */
+    /** Limits being tried out: rows by gift, and the promise. Real doors follow them after useLimits(). */
     public array $stock = [];
 
     public array $each = [];
@@ -273,13 +275,41 @@ class SeasonsStudio extends Page
         $this->allow();
         $this->crowd = ['customers' => max(1, min(5000, (int) ($this->crowd['customers'] ?? 200))), 'turnout' => max(1, min(100, (int) ($this->crowd['turnout'] ?? 70))), 'subscribers' => max(0, min(100, (int) ($this->crowd['subscribers'] ?? 100)))];
         $this->seed = $again ? random_int(1, 999999) : max(1, min(999999, $this->seed));
-        $numbers = fn (array $rows) => array_filter($rows, fn ($n) => $n !== null && $n !== '');
-        ChristmasCalendar::saveTestLimits(['stock' => $numbers($this->stock), 'each' => $numbers($this->each), 'budget' => is_numeric($this->budget) ? $this->budget : 0,
-            'promise' => ['rarity' => $this->promise, 'day' => $this->promiseDay], 'instead' => $this->instead]);
-        $limits = ChristmasCalendar::testLimits();
+        ChristmasCalendar::saveTestLimits($limits = $this->limits());
         $rules = ChristmasCalendar::rules();
         $run = Simulation::run($this->doors(), $rules, $limits, $this->crowd, $this->seed);
         $this->result = $run + ['advice' => Simulation::advice($this->doors(), $rules, $limits, $run)];
+    }
+
+    /** The limits as the fields have them. */
+    private function limits(): array
+    {
+        return Draw::limits(['stock' => $this->stock, 'each' => $this->each, 'budget' => is_numeric($this->budget) ? $this->budget : 0,
+            'promise' => ['rarity' => $this->promise, 'day' => $this->promiseDay], 'instead' => $this->instead]);
+    }
+
+    /** Real doors follow limits from now on (Ledger), or open the way they did before. */
+    public function followLimits(bool $on): void
+    {
+        $this->attempt(function () use ($on) {
+            if (!$on) {
+                Ledger::switchOff();
+            } elseif ($problems = Ledger::switchOn()['problems']) {
+                throw new \RuntimeException(PaywarrSeasons::t('Some opened doors could not be read, so nothing changed: :list', ['list' => implode('; ', array_slice($problems, 0, 5))]));
+            }
+        }, $on ? 'Limits are on' : 'Limits are off');
+    }
+
+    /** The tested limits become the year's real ones. */
+    public function useLimits(): void
+    {
+        $this->attempt(function () {
+            if (!Ledger::on()) {
+                throw new \RuntimeException(PaywarrSeasons::t('Turn limits on first.'));
+            }
+            ChristmasCalendar::saveTestLimits($limits = $this->limits());
+            Ledger::saveLimits((int) $this->year, $limits);
+        }, 'The calendar follows these limits');
     }
 
     public function publish(): void
@@ -332,7 +362,9 @@ class SeasonsStudio extends Page
         $rules = ChristmasCalendar::rules();
         $counts = $this->step === 'publish' || $this->step === 'start' ? ChristmasCalendar::openedCounts($year) : null;
 
-        return ['draft' => $draft, 'plan' => $plan, 'doors' => $doors, 'rules' => $rules, 'counts' => $counts, 'mayEdit' => self::canEdit(), 'on' => ChristmasCalendar::enabled(),
+        $follows = $this->step === 'publish' && Ledger::on();
+
+        return ['follows' => $follows, 'real' => $follows ? Ledger::limits($year) : null, 'left' => $follows ? Ledger::left($year) : [], 'tried' => $this->limits(), 'draft' => $draft, 'plan' => $plan, 'doors' => $doors, 'rules' => $rules, 'counts' => $counts, 'mayEdit' => self::canEdit(), 'on' => ChristmasCalendar::enabled(),
             'changeable' => ChristmasCalendar::changeableDays($year), 'own' => in_array($year, ChristmasCalendar::planYears(), true), 'now' => ChristmasCalendar::now(),
             'changed' => $draft === null ? [] : array_keys(array_filter($doors, fn ($door, $day) => Calendar::clean($door) != Calendar::clean($plan[$day]), ARRAY_FILTER_USE_BOTH)),
             'worth' => Rewards::value($doors), 'library' => $this->step === 'gifts' ? array_filter(ChristmasCalendar::rewards(), fn ($r) => $r['active'] ?? true) : [], 'dayPrice' => $this->step === 'test' ? self::dayPrice() : null];

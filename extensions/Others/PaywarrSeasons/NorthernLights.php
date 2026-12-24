@@ -40,7 +40,7 @@ final class NorthernLights
         $discount = ChristmasCalendar::pendingDiscount($user);
         $may = ChristmasCalendar::mayOpen($user, $rules);
 
-        return self::view($now, $rules, $opened, $may, ['notice' => $notice, 'error' => $error, 'odds' => Calendar::odds($plan, $rules),
+        return self::view($now, $rules, $opened, $may, ['notice' => $notice, 'error' => $error, 'limited' => ChristmasCalendar::limited((int) $now->format('Y')), 'odds' => Calendar::odds($plan, $rules),
             'discount' => $discount ? PaywarrSeasons::t(':percent% off your next invoice is waiting for you (until :date).', ['percent' => $discount['percent'], 'date' => date(PaywarrSeasons::t('M j, Y'), $discount['until'])]) : null]);
     }
 

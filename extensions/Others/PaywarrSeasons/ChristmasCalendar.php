@@ -902,7 +902,7 @@ class ChristmasCalendar
                 . $e(PaywarrSeasons::t(':percent% off your next invoice is waiting for you (until :date).', ['percent' => $discount['percent'], 'date' => date(PaywarrSeasons::t('M j, Y'), $discount['until'])])) . '</strong><p>'
                 . $e(PaywarrSeasons::t('No code needed: it is taken off by itself when your next invoice is made, and you see it on the invoice.')) . '</p></div>' : '')
             . self::winnings($opened, $imageUrl)
-            . self::oddsBox(Calendar::odds($plan, $rules), $rules, in_array($plan[24]['type'] ?? '', ['surprise', 'random'], true) ? Calendar::odds([24 => $plan[24]], $rules) : null);
+            . self::oddsBox(Calendar::odds($plan, $rules), $rules, in_array($plan[24]['type'] ?? '', ['surprise', 'random'], true) ? Calendar::odds([24 => $plan[24]], $rules) : null, self::limited((int) $now->format('Y')));
         $html = '<div class="container xc xc-festive">' . self::styles() . self::festiveStyles() . self::festiveScene()
             . self::hero($opened, $now, $rules, $subscriber)
             . ($notice !== '' ? '<p class="xc-msg xc-msg-ok">' . $e($notice) . '</p>' : '')
@@ -1099,7 +1099,7 @@ HTML;
     }
 
     /** "The odds": how likely each rarity is behind a door. */
-    public static function oddsBox(array $odds, array $rules, ?array $eve = null): string
+    public static function oddsBox(array $odds, array $rules, ?array $eve = null, bool $limited = false): string
     {
         $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
         $bars = function (array $odds) use ($e): string {
@@ -1115,13 +1115,20 @@ HTML;
         // The doors' gifts are drawn when the plan is made, so these are this calendar's shares, not a new chance at each door.
         $html = '<div class="xc-card"><div class="xc-card-head"><h3>🎲 ' . $e(PaywarrSeasons::t('The odds')) . '</h3></div>' . $bars($odds)
             . '<p class="xc-note">' . $e(PaywarrSeasons::t('How the 24 doors are shared out by rarity. The gifts are set before December, the same for everyone; a surprise door draws when you open it.'))
-            . ($eve === null && $rules['eve_rare'] ? ' ' . $e(PaywarrSeasons::t('Door 24 draws only Rare or better.')) : '') . '</p>';
+            . ($eve === null && $rules['eve_rare'] ? ' ' . $e(PaywarrSeasons::t('Door 24 draws only Rare or better.')) : '')
+            . ($limited ? ' ' . $e(PaywarrSeasons::t('Some gifts have a limit, so the odds can change during December.')) : '') . '</p>';
         if ($eve !== null) {
             $html .= '<div class="xc-card-head xc-eve-odds"><h3>★ ' . $e(PaywarrSeasons::t('Door 24')) . '</h3></div>' . $bars($eve)
                 . '<p class="xc-note">' . $e(PaywarrSeasons::t('Door 24 draws when you open it.')) . ($rules['eve_rare'] ? ' ' . $e(PaywarrSeasons::t('Door 24 draws only Rare or better.')) : '') . '</p>';
         }
 
         return $html . '</div>';
+    }
+
+    /** Whether a year's real doors follow limits, which the odds must say. */
+    public static function limited(int $year): bool
+    {
+        return Ledger::limits($year) != Draw::limits(null);
     }
 
     /** "Next door in": counts down to midnight (the shop's time) until the 24th. */

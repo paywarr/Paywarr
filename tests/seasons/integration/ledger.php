@@ -7,8 +7,8 @@ use App\Models\Product;
 use App\Models\Property;
 use App\Models\Service;
 use App\Models\User;
-use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Paymenter\Extensions\Others\PaywarrSeasons\CalendarRefused;
 use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\Ledger;
@@ -58,7 +58,7 @@ $out = (function () use ($year, $people, $mine, $open, $rows, $stock, $opened, $
         case 'limits':
             Ledger::saveLimits($year, json_decode((string) getenv('IT_LIMITS'), true, 9, JSON_THROW_ON_ERROR));
 
-            return $stock();
+            return Ledger::left($year);
         case 'open': // IT_DOOR for each of this worker's customers, or IT_TIMES times for the first
             if ((float) getenv('IT_AT') > 0) {
                 time_sleep_until((float) getenv('IT_AT'));
@@ -101,6 +101,8 @@ $out = (function () use ($year, $people, $mine, $open, $rows, $stock, $opened, $
             return $report + ['customers_untouched' => $before === $opened(), 'rows' => $rows()->count()];
         case 'switch':
             return Ledger::switchOn() + ['on' => Ledger::on()];
+        case 'tables':
+            return Schema::hasTable('paywarr_calendar_openings');
         case 'off':
             Ledger::switchOff();
 
@@ -158,7 +160,10 @@ $out = (function () use ($year, $people, $mine, $open, $rows, $stock, $opened, $
             }
             $door && $by = $rows()->where('door', $door)->get()->countBy(fn ($row) => $row->type . ':' . $row->amount . ($row->why ? ' ' . $row->why : ''))->sortKeys()->all();
 
-            return ['doors' => $count, 'rows' => $rows()->count(), 'wrong' => array_slice($wrong, 0, 5), 'stock' => $stock(), 'spent' => (int) $rows()->sum('value'), 'door' => $by ?? null,
+            // The storm's limit of one per customer.
+            $many = getenv('IT_TEXTS') ? $rows()->whereBetween('door', [11, 20])->where('type', 'days')->where('amount', 3)->groupBy('user_id')->havingRaw('count(*) > 1')->pluck('user_id')->map(fn ($id) => "customer $id has too many")->all() : [];
+
+            return ['too_many' => $many, 'doors' => $count, 'rows' => $rows()->count(), 'wrong' => array_slice($wrong, 0, 5), 'stock' => $stock(), 'spent' => (int) $rows()->sum('value'), 'door' => $by ?? null,
                 'days_given' => (int) round(Service::whereIn('user_id', $people())->get()->sum(fn ($s) => now()->startOfDay()->diffInDays($s->expires_at->copy()->startOfDay()) - 20))];
     }
     throw new RuntimeException('Which step?');

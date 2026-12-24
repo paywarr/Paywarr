@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Proof of the calendar's ledger (Ledger.php), sourced by a script that has it() (a PHP file here, run in Paymenter with
-# IT_* variables), artisan(), pass(), fail(), $WORK and $DB. LEDGER_PEOPLE and LEDGER_WORKERS set its size.
+# IT_* variables), pass(), fail(), $WORK and $DB. LEDGER_PEOPLE and LEDGER_WORKERS set its size.
 echo "The calendar's ledger ($DB)"
 PEOPLE="${LEDGER_PEOPLE:-100}"
 WORKERS="${LEDGER_WORKERS:-20}"
@@ -15,23 +15,22 @@ many() {
 }
 want() { [ "$(jq -c "$2" <<<"$1")" = "$3" ] || fail "$4: $1"; }
 
-artisan migrate --path=extensions/Others/PaywarrSeasons/migrations --force >/dev/null
 r="$(led IT_DO=setup IT_PEOPLE="$PEOPLE")"
 want "$r" '[.people == .may, .on]' '[true,false]' "customers"
 
 r="$(many 1,2,3)"; old="$(jq .seconds <<<"$r")"
 want "$r" .did "{\"opened\":$((PEOPLE * 3))}" "opening the old way"
-want "$(led IT_DO=check)" '[.doors, .rows]' "[$((PEOPLE * 3)),0]" "the ledger is off"
-pass "off: $((PEOPLE * 3)) doors open as before and the ledger stays empty ($old s)"
+want "$(led IT_DO=tables)" . false "a shop without limits has no tables"
+pass "off: $((PEOPLE * 3)) doors open as before, and the shop has no new tables ($old s)"
 
 whole="$(led IT_DO=first | jq -r .value)"
 led IT_DO=break >/dev/null
 want "$(led IT_DO=switch)" '[(.problems | length), .on]' '[1,false]' "a record that cannot be read"
 led IT_DO=break IT_MEND="$whole" >/dev/null
-want "$(led IT_DO=copy)" '[.doors, .copied, .problems, .customers_untouched, .rows]' "[$((PEOPLE * 3)),3,[],true,$((PEOPLE * 3))]" "copying the rest"
+want "$(led IT_DO=copy)" '[.copied, .problems, .customers_untouched, .rows]' "[3,[],true,$((PEOPLE * 3))]" "copying the rest"
 want "$(led IT_DO=copy)" '[.copied, .problems, .rows]' "[0,[],$((PEOPLE * 3))]" "copying again"
 want "$(led IT_DO=check)" .wrong '[]' "the copy"
-pass "copy: a record it cannot read is told and keeps the switch off; mended, every door is there once, also when it runs again"
+pass "switching on makes the tables and copies: a record it cannot read is told and keeps the switch off; mended, every door is there once, also when it runs again"
 want "$(led IT_DO=switch)" '[.problems, .on]' '[[],true]' "switching on"
 
 at=$(( $(date +%s) + 14 )); pids=()
@@ -49,7 +48,7 @@ for door in 5 6 7; do
 done
 pass "free days, a code and a discount, each failing after every single write in turn: nothing is left behind, then the door opens"
 
-led IT_DO=limits IT_LIMITS='{"stock":{"days:5":10}}' >/dev/null
+want "$(led IT_DO=limits IT_LIMITS='{"stock":{"days:5":10}}')" . '{"days:5":10}' "what is left"
 r="$(many 9)"; want "$r" .did "{\"opened\":$PEOPLE}" "a gift there are 10 of"
 r="$(led IT_DO=check IT_DOOR=9)"
 want "$r" '[.wrong, .stock, .door]' "[[],{\"days:5\":0},{\"days:5\":10,\"note:0 stock\":$((PEOPLE - 10))}]" "exactly 10"
@@ -64,7 +63,7 @@ pass "a budget of 60 free days: spent to the last day and never past it"
 
 # Many doors with the same few limited gifts, in any order, while drafts are published.
 led IT_DO=plan IT_PLAN="$(jq -nc '[range(11; 21)] | map({key: tostring, value: {type: "surprise", amount: 0, choices: [{type: "days", amount: 3, weight: 30}, {type: "days", amount: 4, weight: 30}, {type: "discount", amount: 20, weight: 20}, {type: "requests", amount: 3, weight: 20}]}}) | from_entries')" >/dev/null
-led IT_DO=limits IT_LIMITS='{"stock":{"days:3":40,"days:4":25,"discount:20":30,"requests:3":35},"each":{"days:3":1},"instead":"pool"}' >/dev/null
+led IT_DO=limits IT_LIMITS='{"stock":{"days:3":'$((PEOPLE * 2 / 5))',"days:4":'$((PEOPLE / 4))',"discount:20":'$((PEOPLE * 3 / 10))',"requests:3":'$((PEOPLE * 7 / 20))'},"each":{"days:3":1},"instead":"pool"}' >/dev/null
 at=$(( $(date +%s) + ${LEDGER_WAIT:-12} ))
 led IT_DO=publish IT_AT="$at" IT_UNTIL="$(( at + 20 ))" > "$WORK/publish" & publisher=$!
 r="$(many 11,12,13,14,15,16,17,18,19,20)"; wait "$publisher" || fail "the publisher failed"
@@ -80,7 +79,7 @@ else
 fi
 p="$(cat "$WORK/publish")"; want "$p" "[.published > 0, .errors - [\"$([ "$DB" = sqlite ] && echo 'LockTimeoutException ')\"]]" '[true,[]]' "publishing"
 r="$(led IT_DO=check IT_TEXTS=1)"
-want "$r" '[.wrong, .doors == .rows, (.stock | map(select(. != 0)) | length)]' '[[],true,0]' "opened doors against the published plan"
+want "$r" '[.wrong + .too_many, .doors == .rows, (.stock | map(select(. != 0)) | length)]' '[[],true,0]' "opened doors against the published plan"
 pass "$((PEOPLE * 10)) openings in any order during $(jq .published <<<"$p") publishes: no opened door changed, no limit passed, $slow had to press again"
 
 r="$(many 21,22,23)"; want "$r" .did "{\"opened\":$((PEOPLE * 3))}" "the new way without limits"
