@@ -13,42 +13,42 @@ array_push(
     $theme['settings'],
     [
         'name' => 'nova_effects', 'label' => 'Movement', 'type' => 'select', 'group' => 'Light and movement',
-        'options' => ['full' => 'Full', 'calm' => 'Calm: slower, and cards stay still', 'off' => 'Off'],
+        'options' => ['full' => 'Full', 'calm' => 'Calm: short, and the light stands still', 'off' => 'Off'],
         'default' => 'full', 'validation' => 'in:full,calm,off', 'description' => 'Every page works the same with it off.',
     ],
     [
-        'name' => 'nova_warmth', 'label' => 'Amount of dawn light', 'type' => 'select', 'group' => 'Light and movement',
-        'options' => ['none' => 'None', 'soft' => 'A little', 'warm' => 'Warm', 'strong' => 'A lot'],
-        'default' => 'warm', 'validation' => 'in:none,soft,warm,strong', 'description' => 'Its color is the dawn light under Colors.',
+        'name' => 'nova_warmth', 'label' => 'Amount of northern light', 'type' => 'select', 'group' => 'Light and movement',
+        'options' => ['none' => 'None', 'soft' => 'A little', 'warm' => 'Normal', 'strong' => 'A lot'],
+        'default' => 'warm', 'validation' => 'in:none,soft,warm,strong', 'description' => 'Its colors are the first two under Colors.',
     ],
-    $switch('nova_light', 'Living light behind the pages', 'Takes the color of the picture on the page.'),
-    $switch('nova_pages', 'Pictures move from page to page', 'The picture on a card becomes the picture on its page.'),
-    $switch('nova_cards', 'Cards follow the pointer', 'Only with a mouse, and only with full movement.'),
-    $switch('nova_drift', 'Large pictures drift slowly', ''),
+    $switch('nova_light', 'The northern light moves behind the pages', 'Slowly, and only with full movement.'),
+    $switch('nova_pages', 'Pages open from the side', 'A line of light crosses the page, forwards or back.'),
+    $switch('nova_cards', 'Panels catch the light under the pointer', 'Only with a mouse, and only with full movement.'),
+    $switch('nova_drift', 'The strands of light move', 'On the time line, the chosen subscription and a payment under way.'),
 );
 
-// A warm evening blue. White is the main action, the primary color is what is chosen, linked or in focus.
+// Slate and ice. White is the next step, ice blue is what is chosen or in focus, turquoise is what runs.
 $colors = [
-    'night-primary' => 'hsl(218, 100%, 82%)',
-    'night-secondary' => 'hsl(27, 100%, 82%)',
-    'night-tertiary' => 'hsl(265, 45%, 78%)',
-    'night-on-primary' => 'hsl(223, 42%, 18%)',
-    'night-neutral' => 'hsl(220, 20%, 45%)',
-    'night-base' => 'hsl(45, 22%, 96%)',
-    'night-muted' => 'hsl(219, 38%, 91%)',
-    'night-inverted' => 'hsl(223, 42%, 18%)',
-    'night-background' => 'hsl(221, 34%, 27%)',
-    'night-background-secondary' => 'hsl(221, 30%, 33%)',
+    'night-primary' => 'hsl(195, 88%, 80%)',
+    'night-secondary' => 'hsl(168, 62%, 70%)',
+    'night-tertiary' => 'hsl(222, 78%, 80%)',
+    'night-on-primary' => 'hsl(209, 45%, 14%)',
+    'night-neutral' => 'hsl(208, 20%, 46%)',
+    'night-base' => 'hsl(204, 42%, 97%)',
+    'night-muted' => 'hsl(206, 34%, 86%)',
+    'night-inverted' => 'hsl(209, 45%, 14%)',
+    'night-background' => 'hsl(211, 44%, 15%)',
+    'night-background-secondary' => 'hsl(207, 38%, 28%)',
 ];
 $labels = [
-    'night-primary' => 'Accent (links, focus, what is chosen)',
-    'night-secondary' => 'Dawn light (light behind the pages, progress)',
+    'night-primary' => 'Ice blue (links, focus, what is chosen, northern light)',
+    'night-secondary' => 'Turquoise (time that is paid for, progress, northern light)',
     'night-on-primary' => 'Text on the light buttons',
 ];
 foreach ($theme['settings'] as &$field) {
     $field['default'] = $colors[$field['name']] ?? $field['default'];
     $field['label'] = $labels[$field['name']] ?? $field['label'];
-    // Words stand on pictures, so Nova stays an evening design: a light page color is refused instead of turning it light.
+    // Light needs a dark ground: a light page color is refused instead of turning Nova light.
     if (in_array($field['name'], ['night-background', 'night-background-secondary'], true)) {
         $field['validation'] = ['regex:/,\s*([0-3]?\d|40)(\.\d+)?%\s*\)$/'];
         $field['description'] = 'At most 40 % lightness: Nova is a dark design.';

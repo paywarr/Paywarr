@@ -26,6 +26,7 @@ return [
             ]) : '',
             'renews' => $service->expires_at && $service->expires_at > now() ? $service->expires_at->format('M d, Y') : null,
             'days' => $days,
+            'length' => $length,
             'progress' => $length && $days !== null ? round(1 - min($days, $length) / $length, 3) : null,
         ];
     },

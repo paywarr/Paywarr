@@ -1,19 +1,22 @@
 @php($record = (require base_path('themes/paywarr/data/records.php'))['service'])
 @php(require base_path('themes/paywarr/data/texts.php'))
-<div class="nv-wrap">
-    <header class="nv-head"><div><h1>{{ __('services.services') }}</h1></div><a class="nv-btn" href="{{ route('home') }}#subscriptions" wire:navigate>{{ __('paywarr-theme::overview.explore') }}</a></header>
+<div class="nv-page">
+    <header class="nv-head"><h1 id="nv-services">{{ __('services.services') }}</h1><a class="nv-btn is-quiet" href="{{ route('home') }}#subscriptions" wire:navigate>{{ __('paywarr-theme::overview.explore') }}</a></header>
     @if($services->isEmpty())
-    <div class="nv-blank"><x-picture key="snow" /><div><h2>{{ __('services.no_services') }}</h2></div></div>
+    <x-blank :title="__('services.no_services')" />
     @else
-    <div class="nv-sec nv-wide">
+    <ul class="nv-subs" aria-labelledby="nv-services">
         @foreach($services as $service)
         @php($row = $record($service))
-        <a class="nv-card is-row" href="{{ $row['url'] }}" wire:navigate style="--nv-k: {{ min($loop->index, 8) }}">
-            <x-picture :src="$row['image']" :key="$row['product']" />
-            <span class="nv-tx"><span class="nv-st" data-tone="{{ $row['tone'] }}">{{ $row['status'] }}</span><h2>{{ $row['title'] }}</h2><span class="nv-say">{{ $row['price'] }} {{ $row['period'] }}</span>@if($row['renews'])<span class="nv-say">{{ __('services.renews_on') }}: {{ $row['renews'] }}</span>@endif</span>
-        </a>
+        <li style="--nv-k: {{ min($loop->index, 8) }}"><a class="nv-sub" data-tone="{{ $row['tone'] }}" href="{{ $row['url'] }}" wire:navigate>
+            <x-thumb :src="$row['image']" />
+            <span><h2>{{ $row['title'] }}</h2><span class="nv-st" data-tone="{{ $row['tone'] }}">{{ $row['status'] }}</span></span>
+            <span class="nv-sub-to">@if($row['renews'])<b>{{ $row['renews'] }}</b><small>{{ __('services.renews_on') }}</small>@endif</span>
+            <span class="nv-sum">{{ $row['price'] }}<small>{{ $row['period'] }}</small></span>
+            <x-period :row="$row" />
+        </a></li>
         @endforeach
-    </div>
+    </ul>
     @endif
     {{ $services->links() }}
 </div>

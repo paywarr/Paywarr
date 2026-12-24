@@ -75,7 +75,7 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 
 ### Nova customer design (checkpoint 2026-12-24)
 
-- Done on `feature/nova-theme`: selectable pack `theme-packs/paywarr-nova` on the existing contract, with optional `art/` and `script.js` added to the contract, docs and tests. Gateways, admin and the other designs are unchanged.
+- Done on `feature/nova-theme`: selectable pack `theme-packs/paywarr-nova` on the existing contract, with optional `art/` and `script.js` added to the contract, docs and tests. Redesigned the same day without pictures: a time line, a deck with the next step and its own payment drawing. Gateways, admin and the other designs are unchanged.
 - Verified locally, with invented payment data; that is not payment evidence.
 - Remaining: owner review, exact-revision CI, and a real BTCPay testnet and Monero Stagenet payment seen in this design ([procedure](release-readiness.md#seeing-a-real-test-payment-in-a-customer-design)).
 
