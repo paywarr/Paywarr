@@ -22,9 +22,9 @@ class Today extends Page
 
     protected static ?string $slug = 'today';
 
-    protected static ?string $title = 'Today';
+    protected static ?string $title = 'Dashboard';
 
-    protected static string|\BackedEnum|null $navigationIcon = 'ri-sun-line';
+    protected static string|\BackedEnum|null $navigationIcon = 'ri-dashboard-3-line';
 
     protected string $view = 'paywarr-console::today';
 

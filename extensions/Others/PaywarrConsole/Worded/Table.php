@@ -15,11 +15,30 @@ class Table extends \Filament\Tables\Table
 
     public function getEmptyStateDescription(): string|Htmlable|null
     {
-        return self::say(parent::getEmptyStateDescription());
+        return self::say(parent::getEmptyStateDescription()) ?? \Paymenter\Extensions\Others\PaywarrConsole\Columns::why($this);
     }
 
     public function getEmptyStateHeading(): string|Htmlable
     {
         return self::say(parent::getEmptyStateHeading());
+    }
+
+    public function columns(array $components): static
+    {
+        return parent::columns(\Paymenter\Extensions\Others\PaywarrConsole\Columns::columns($this, $components));
+    }
+
+    public function filters(array $filters, ...$more): static
+    {
+        return parent::filters(\Paymenter\Extensions\Others\PaywarrConsole\Columns::filters($this, $filters), ...$more);
+    }
+
+    /** The list's own sign instead of a cross. */
+    public function getEmptyStateIcon(): string|\BackedEnum|Htmlable
+    {
+        $page = $this->getLivewire();
+        $of = $page instanceof \Filament\Resources\Pages\ListRecords ? $page::getResource() : $page::class;
+
+        return $this->evaluate($this->emptyStateIcon) ?? (method_exists($of, 'getNavigationIcon') ? $of::getNavigationIcon() : null) ?? parent::getEmptyStateIcon();
     }
 }

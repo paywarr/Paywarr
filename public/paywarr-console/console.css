@@ -376,3 +376,24 @@ html[data-effects="calm"] .c-body.c-body { background: var(--c-canvas) !importan
 html.dark .c-body.c-body { --gray-400: #a6a3c0; --gray-500: #918eac; --gray-800: #2c2a43; --gray-900: #1d1c2f; --gray-950: #12111f; }
 .c-body.c-body .fi-resource-tickets .overflow-y-auto .text-gray-500 { color: var(--c-soft); }
 @media (max-width: 639px) { .c-crumb { flex: 1; } .c-crumb :is(span, a) { overflow: hidden; text-overflow: ellipsis; } .c-body.c-body .c-crumb span:has(+ a) { display: none; } .c-crumb span + a::before { content: none !important; } }
+
+/* ---------- Tighter: the figures, the curve and what waits in one view ---------- */
+.c-body.c-body .c-rail li span { font-size: 11px; letter-spacing: -.01em; }
+.c-body.c-body .c-head h1, .c-body.c-body .fi-header-heading { font-size: clamp(26px, 2.4vw, 32px); letter-spacing: -.03em; }
+.c-body.c-body .c-hero { display: grid; grid-template-rows: auto minmax(190px, 1fr); min-height: 0; padding: 22px 26px 40px; border-radius: var(--c-r); background: var(--n-slab); box-shadow: var(--n-edge); }
+.c-body.c-body .c-hero-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; width: auto; padding-inline-end: 0; } .c-body.c-body .c-hero-sum h2 { flex-basis: 100%; } .c-body.c-body .c-huge { font-size: clamp(38px, 9cqi, 64px); line-height: 1.05; letter-spacing: -.045em; } .c-hero-sum .c-delta { margin: 0; }
+.c-body.c-body .c-hero-chart { position: relative; inset: auto; min-height: 170px; margin-top: 18px; } .c-body.c-body .c-key { inset: 26px 26px auto auto; padding: 0; }
+.c-chart-scale { position: absolute; inset: 6% 0 0; display: grid; grid-template-rows: 1fr 1fr; pointer-events: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--c-soft); } .c-chart-scale span { border-top: 1px dashed var(--c-line); padding-top: 2px; }
+.c-body.c-body .c-chart-axis span:last-child { display: inline; }
+.c-hero .c-empty { align-self: center; } .c-body.c-body .c-hero.is-quiet { padding-bottom: 22px; }
+.is-money, .is-figures { align-items: stretch; } .c-body.c-body .is-figures .c-kpis dd { font-size: 30px; }
+@container (max-width: 640px) { .c-body.c-body .c-kpis { grid-auto-rows: 1fr; } .c-body.c-body .c-kpis div { display: grid; align-content: center; } .c-body.c-body .c-key { position: static; grid-row: 2; margin: 10px 0 0; } .c-body.c-body .c-hero:not(.is-quiet) { grid-template-rows: auto auto minmax(190px, 1fr); } }
+@media (max-width: 639px) { .c-body.c-body .c-hero { padding: 18px 18px 38px; } .c-body.c-body .c-key { inset: auto; } }
+/* One main action per page head; the others stand back. Orange and green mean a state, not a button. */
+.c-body.c-body .fi-header .fi-btn.fi-color-primary:not(.fi-outlined):not(:nth-last-child(1 of .fi-color-primary)), .c-body.c-body .fi-header .fi-btn:is(.fi-color-warning, .fi-color-success, .fi-color-info):not(.fi-outlined) { color: var(--c-ink); background: var(--n-slab); box-shadow: var(--n-edge); } .c-body.c-body .fi-header .fi-btn:not(:nth-last-child(1 of .fi-color-primary)) .fi-icon { color: inherit; }
+/* Tabs over a table begin where the table does, and an empty filter count says nothing. */
+.c-body.c-body .fi-page-content > .fi-tabs, .c-body.c-body .fi-resource-list-records-page .fi-tabs { justify-content: flex-start; margin-inline: 0; }
+.c-body .fi-ta-filters-trigger-action-ctn .fi-badge, .c-body .fi-ta-filters-dropdown .fi-badge { color: var(--n-key-ink); background: var(--n-copper); box-shadow: none; }
+.c-body .fi-ta-group-header { background: none; padding-block: 8px; } .c-body .fi-ta-group-header-row > td, .c-body .fi-ta-group-header-cell { background: var(--n-well); } .c-body .fi-ta-group-heading { color: var(--c-soft); font-size: 13px; font-weight: 600; }
+.c-body .fi-ta-cell { font-variant-numeric: tabular-nums; }
+.c-body .fi-ta-empty-state { padding-block: 34px; } .c-body .fi-ta-empty-state-icon-bg, .c-body .fi-empty-state-icon-bg { background: color-mix(in srgb, var(--n-iris) 16%, transparent); color: var(--n-iris); }

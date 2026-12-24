@@ -78,6 +78,7 @@ final class Words
         foreach (self::WORDED as $class) {
             app()->bind($class, __NAMESPACE__ . '\\Worded\\' . class_basename($class));
         }
+        \Filament\Tables\Table::configureUsing(fn (\Filament\Tables\Table $table) => $table->emptyStateActions([Columns::first($table)]));
         Action::configureUsing(fn (Action $action) => $action->translateLabel());
         ActionGroup::configureUsing(fn (ActionGroup $group) => $group->translateLabel());
         Column::configureUsing(fn (Column $column) => $column->translateLabel());

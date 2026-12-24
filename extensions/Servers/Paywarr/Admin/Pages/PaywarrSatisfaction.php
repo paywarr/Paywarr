@@ -91,7 +91,7 @@ class PaywarrSatisfaction extends Page implements HasTable
                     TextEntry::make('why')->hiddenLabel()->state($counts ? array_map(fn ($r, $n) => Paywarr::cancelReasonLabel($r) . ': ' . $n, array_keys($counts), $counts) : [__('No answers yet')])->listWithLineBreaks(),
                 ]),
                 Section::make('In their own words')->description('The reason written when cancelling in Paymenter')->schema([
-                    TextEntry::make('own')->hiddenLabel()->state($paymenter ?: ['None in the last 6 months'])->listWithLineBreaks(),
+                    TextEntry::make('own')->hiddenLabel()->state($paymenter ?: [__('None in the last 6 months')])->listWithLineBreaks(),
                 ]),
             ]),
             EmbeddedTable::make(),

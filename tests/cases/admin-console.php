@@ -3,13 +3,14 @@
 declare(strict_types=1);
 
 use Paymenter\Extensions\Others\PaywarrConsole\Board;
+use Paymenter\Extensions\Others\PaywarrConsole\Columns;
 use Paymenter\Extensions\Others\PaywarrConsole\Directory;
 use Paymenter\Extensions\Others\PaywarrConsole\Guide;
 use Paymenter\Extensions\Others\PaywarrConsole\Map;
 use Paymenter\Extensions\Others\PaywarrConsole\Shell;
 use Paymenter\Extensions\Others\PaywarrConsole\Words;
 
-foreach (['Map', 'Shell', 'Guide', 'Board', 'Directory', 'Words'] as $class) {
+foreach (['Columns', 'Map', 'Shell', 'Guide', 'Board', 'Directory', 'Words'] as $class) {
     require_once dirname(__DIR__, 2) . "/extensions/Others/PaywarrConsole/$class.php";
 }
 
@@ -125,6 +126,7 @@ test('admin console: every text is in Danish too', function () {
     foreach (Map::GOALS as [$label, , $sections]) {
         array_push($texts, $label, ...array_filter(array_keys($sections)), ...array_filter(array_merge(...array_map(fn ($pages) => array_column($pages, 0), array_values($sections)))));
     }
+    array_push($texts, ...array_values(Columns::WHY));
     foreach (Guide::THINGS as [, , $heading, $steps]) {
         array_push($texts, $heading, ...array_keys($steps), ...array_column($steps, 1));
     }

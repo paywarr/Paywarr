@@ -119,7 +119,7 @@ class StatsCustomers extends Page implements HasTable
                     ->color(fn (array $record) => $record['trend'] === null ? 'gray' : ($record['trend'] <= -50 ? 'danger' : ($record['trend'] < 0 ? 'warning' : 'success')))
                     ->tooltip('Watch time over the last 30 days against the 30 days before'),
                 TextColumn::make('last')->label('Last watched')->sortable()
-                    ->formatStateUsing(fn ($state) => self::ago($state ? (int) $state : null))->placeholder('Never'),
+                    ->formatStateUsing(fn ($state) => self::ago($state ? (int) $state : null))->placeholder(__('Never')),
                 TextColumn::make('app')->label('Mostly in')->placeholder('—')
                     ->description(fn (array $record) => $record['devices'] > 1 ? $record['devices'] . ' devices' : null),
                 TextColumn::make('paid_total')->label('Paid')->sortable()->alignEnd()
