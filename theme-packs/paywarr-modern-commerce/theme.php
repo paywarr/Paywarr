@@ -23,4 +23,8 @@ foreach ($theme['settings'] as &$field) {
 }
 unset($field);
 
+// What its buttons and cards are called.
+$theme['parts']['button'] .= ', .mc-button';
+$theme['parts']['card'] .= ', .mc-sheet, .mc-case';
+
 return $theme;

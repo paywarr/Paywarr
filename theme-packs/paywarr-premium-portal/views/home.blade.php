@@ -41,7 +41,7 @@
     @foreach($blocks as $block)
     @if($block === 'plans')
     @if($shelves)
-    <section id="subscriptions" class="pp-section">
+    <section data-pw-block="plans" id="subscriptions" class="pp-section">
         <h2>{{ __($h . 'subscriptions') }}</h2>
         @foreach($shelves as $shelf)
         <div class="pp-tiers">
@@ -82,7 +82,7 @@
     @endif
 
     @elseif($block === 'guide')
-    <div class="pp-letter">
+    <div data-pw-block="guide" class="pp-letter">
         @if($steps)
         <section>
             <h2>{{ __($h . 'steps_title') }}</h2>
@@ -97,7 +97,7 @@
     </div>
 
     @else
-    <section class="pp-section pp-faq">
+    <section data-pw-block="faq" class="pp-section pp-faq">
         <h2>{{ __($h . 'faq_title') }}</h2>
         <div>@foreach($faq as $item)<details><summary>{{ $item['question'] }}</summary><p>{{ $item['answer'] }}</p></details>@endforeach</div>
     </section>

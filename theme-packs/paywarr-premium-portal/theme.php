@@ -23,4 +23,8 @@ foreach ($theme['settings'] as &$field) {
 }
 unset($field);
 
+// What its buttons and cards are called.
+$theme['parts']['button'] .= ', .pp-button:not(.is-quiet)';
+$theme['parts']['card'] .= ', .pp-sheet';
+
 return $theme;

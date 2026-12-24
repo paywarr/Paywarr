@@ -31,6 +31,14 @@ final class Preview
         return $mark;
     }
 
+    /** The values kept under a mark, for the same design and staff member. @return array<string, mixed>|null */
+    public static function values(string $design, string $mark): ?array
+    {
+        $preview = Cache::get(self::key($mark));
+
+        return is_array($preview) && $preview['design'] === $design ? $preview['values'] : null;
+    }
+
     private static function key(string $mark): string
     {
         return 'paywarr-theme-studio:' . Auth::id() . ':' . $mark;
@@ -60,17 +68,13 @@ final class Preview
         return $response;
     }
 
-    /** Hook "footer": a preview is for looking at, so nothing in it can be clicked; it keeps its place when it reloads. */
+    /** Hook "footer": a preview is for looking at, so nothing in it can be clicked. A question to this staff member is not part of the design. */
     public static function footer(): ?array
     {
         return request()->attributes->get(self::QUERY) ? ['view' => <<<'HTML'
+            <style>body > [role="dialog"] { display: none !important; }</style>
             <script>
                 document.body.inert = true;
-                (() => {
-                    const key = 'theme-studio' + location.pathname;
-                    addEventListener('pagehide', () => sessionStorage.setItem(key, scrollY));
-                    addEventListener('load', () => scrollTo(0, Number(sessionStorage.getItem(key))));
-                })();
             </script>
             HTML] : null;
     }

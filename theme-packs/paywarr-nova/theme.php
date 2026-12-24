@@ -58,4 +58,9 @@ unset($field);
 // The light buttons: their text on the text color.
 $theme['contrast'][] = ['night-on-primary', 'night-base', 4.5];
 
+// What its buttons and cards are called.
+$theme['parts']['button'] .= ', .nv-btn:not(.is-quiet)';
+$theme['parts']['card'] .= ', .nv-pane';
+$theme['space'] = ['--nv-gap' => 18, '--nv-pad' => 26];
+
 return $theme;

@@ -57,7 +57,7 @@
     @foreach($blocks as $block)
     @if($block === 'plans')
     @if($shelves)
-    <section id="subscriptions" class="mr-section">
+    <section data-pw-block="plans" id="subscriptions" class="mr-section">
         <header class="mr-section-head"><h2>{{ __($o . 'plans_title') }}</h2></header>
         @foreach($shelves as $shelf)
         <div class="mr-shelf">
@@ -98,13 +98,13 @@
     @endif
 
     @elseif($block === 'guide')
-    <section class="mr-section mr-guide">
+    <section data-pw-block="guide" class="mr-section mr-guide">
         <h2>{{ __($o . 'steps_title') }}</h2>
         <ol class="mr-steps">@foreach(__($o . 'steps') as $step)<li class="mr-rise" style="--i: {{ $loop->index }}">{{ $step }}</li>@endforeach</ol>
     </section>
 
     @else
-    <section class="mr-section mr-faq">
+    <section data-pw-block="faq" class="mr-section mr-faq">
         <h2>{{ __($h . 'faq_title') }}</h2>
         <div>@foreach($faq as $item)<details><summary>{{ $item['question'] }}</summary><p>{{ $item['answer'] }}</p></details>@endforeach</div>
     </section>

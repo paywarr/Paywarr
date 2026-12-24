@@ -35,7 +35,7 @@
         {{-- Side by side when they follow each other. --}}
         @if($pair && $block !== 'plans' && ($loop->first || $blocks[$loop->index - 1] === 'plans'))<div class="em-pair">@endif
         @if($block === 'plans' && $shelves)
-        <div class="em-shelves" id="subscriptions">
+        <div data-pw-block="plans" class="em-shelves" id="subscriptions">
             @foreach($shelves as $shelf)
             <section class="em-shelf" style="--em-n: {{ max(1, min(4, count($shelf['products']))) }}">
                 <header><h2>{{ count($shelves) > 1 || $shelf['description'] ? $shelf['name'] : __($o . 'plans_title') }}</h2>
@@ -48,9 +48,9 @@
             @endforeach
         </div>
         @elseif($block === 'guide')
-        <section class="em-sec"><h2>{{ __($o . 'steps_title') }}</h2><ol class="em-card em-way">@foreach(__($o . 'steps') as $step)<li>{{ $step }}</li>@endforeach</ol></section>
+        <section data-pw-block="guide" class="em-sec"><h2>{{ __($o . 'steps_title') }}</h2><ol class="em-card em-way">@foreach(__($o . 'steps') as $step)<li>{{ $step }}</li>@endforeach</ol></section>
         @elseif($block === 'faq')
-        <section class="em-sec em-ask"><h2>{{ __($h . 'faq_title') }}</h2><div class="em-card">@foreach($faq as $item)<details @if($loop->first) open @endif><summary>{{ $item['question'] }}<x-ri-add-line aria-hidden="true" /></summary><p>{{ $item['answer'] }}</p></details>@endforeach</div></section>
+        <section data-pw-block="faq" class="em-sec em-ask"><h2>{{ __($h . 'faq_title') }}</h2><div class="em-card">@foreach($faq as $item)<details @if($loop->first) open @endif><summary>{{ $item['question'] }}<x-ri-add-line aria-hidden="true" /></summary><p>{{ $item['answer'] }}</p></details>@endforeach</div></section>
         @endif
         @if($pair && $block !== 'plans' && ($loop->last || $blocks[$loop->index + 1] === 'plans'))</div>@endif
         @endforeach

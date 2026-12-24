@@ -23,4 +23,8 @@ foreach ($theme['settings'] as &$field) {
 }
 unset($field);
 
+// What its buttons and cards are called.
+$theme['parts']['button'] .= ', .cn-button:not(.is-ghost)';
+$theme['parts']['card'] .= ', .cn-poster';
+
 return $theme;

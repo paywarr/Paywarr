@@ -30,4 +30,8 @@ foreach ($theme['settings'] as &$field) {
 }
 unset($field);
 
+// What its buttons and cards are called.
+$theme['parts']['button'] .= ', .mr-button:not(.is-quiet, .is-ghost)';
+$theme['parts']['card'] .= ', .mr-panel, .mr-sheet';
+
 return $theme;

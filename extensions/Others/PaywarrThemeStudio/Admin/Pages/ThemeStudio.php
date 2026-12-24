@@ -3,35 +3,38 @@
 namespace Paymenter\Extensions\Others\PaywarrThemeStudio\Admin\Pages;
 
 use App\Classes\FilamentInput;
+use App\Models\Product;
 use App\Models\User;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\ColorPicker;
-use Filament\Forms\Components\Select;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\EmbeddedSchema;
-use Filament\Schemas\Components\Grid;
-use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\HtmlString;
+use Illuminate\Support\Js;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 use Paymenter\Extensions\Others\PaywarrThemeStudio\Designs;
 use Paymenter\Extensions\Others\PaywarrThemeStudio\Preview;
+use Paymenter\Extensions\Others\PaywarrThemeStudio\Sections;
 
 /**
- * System → Theme Studio: a design's own fields as a draft, beside the page it
- * changes, and publishing it.
+ * System → Theme Studio: a design's own fields as a draft, on and beside the
+ * page they change, and publishing it. The page is the whole window: the bar,
+ * the fields and the preview are in studio.blade.php.
  * The same permission as changing Paymenter's Settings.
  *
  * @property-read Schema $form
- * @property-read Schema $toolbar
  */
 class ThemeStudio extends Page implements HasForms
 {
@@ -45,6 +48,20 @@ class ThemeStudio extends Page implements HasForms
 
     protected static ?string $slug = 'theme-studio';
 
+    protected string $view = 'paywarr-theme-studio::studio';
+
+    /** Page a field names with "page" => its name. */
+    private const PAGES = ['home' => 'Front page', 'dashboard' => 'Dashboard', 'shop' => 'Shop', 'services' => 'Services', 'invoices' => 'Invoices', 'checkout' => 'Checkout'];
+
+    /** The groups most designs have, in the order a design is made; a design's other groups follow. */
+    private const GROUPS = [
+        'Colors' => 'ri-contrast-drop-2-line', 'Text' => 'ri-font-size-2', 'Buttons' => 'ri-cursor-line', 'Cards' => 'ri-layout-grid-line', 'Background' => 'ri-image-2-line',
+        'Movement' => 'ri-speed-up-line', 'Layout' => 'ri-layout-masonry-line', 'Menu' => 'ri-menu-2-line', 'Logo' => 'ri-shield-star-line', 'Pictures' => 'ri-gallery-line',
+    ];
+
+    /** Steps that can be undone. */
+    private const STEPS = 60;
+
     #[Locked]
     public string $design = '';
 
@@ -52,18 +69,26 @@ class ThemeStudio extends Page implements HasForms
     #[Locked]
     public ?string $rev = null;
 
-    /** Page in the preview => its name; the staff member sees their own account there. */
-    private const PAGES = ['home' => 'Front page', 'dashboard' => 'Dashboard', 'services' => 'Services', 'invoices' => 'Invoices', 'cart' => 'Cart'];
-
-    /** Width => [name, scale]. */
-    private const WIDTHS = [390 => ['Phone', 1], 820 => ['Tablet', .8], 1280 => ['Computer', .6]];
-
-    /** A mark of the values in the preview: the frame loads again when they change. */
+    /** Marks of the values in the preview, as they were when the page opened or was last saved, and as published. */
     #[Locked]
     public string $previewed = '';
 
-    /** The toolbar: which design to edit, and what the preview shows. */
-    public array $show = [];
+    #[Locked]
+    public string $saved = '';
+
+    #[Locked]
+    public string $published = '';
+
+    /** Every step's mark, and the one shown now: undo and redo walk along them. */
+    #[Locked]
+    public array $steps = [];
+
+    #[Locked]
+    public int $at = 0;
+
+    /** Fields that are not as published. */
+    #[Locked]
+    public array $changed = [];
 
     public ?array $data = [];
 
@@ -78,118 +103,230 @@ class ThemeStudio extends Page implements HasForms
         $asked = (string) request()->query('design', '');
         $active = (string) config('settings.theme', 'default');
         $this->design = isset($designs[$asked]) ? $asked : (isset($designs[$active]) ? $active : (string) array_key_first($designs));
-        $this->toolbar->fill(['design' => $this->design, 'page' => 'home', 'width' => 390]);
         $this->load();
-    }
-
-    public function getSubheading(): ?string
-    {
-        $draft = Designs::draft($this->design);
-
-        return ($this->design === config('settings.theme', 'default') ? 'This is the shop\'s design. ' : 'The shop uses another design. ')
-            . ($draft ? 'Draft saved ' . date('M j, H:i', $draft['at']) . (($by = User::find($draft['by'])) ? ' by ' . $by->name : '') . '; customers don\'t see it until you publish.'
-                : 'These are the published values; customers see a change when you publish.');
-    }
-
-    public function toolbar(Schema $schema): Schema
-    {
-        return $schema->statePath('show')->columns(['md' => 3])->components([
-            Select::make('design')->label('Design')->options(Designs::all())->selectablePlaceholder(false)->live()
-                ->helperText('Save your draft before you open another design.')
-                ->afterStateUpdated(fn (?string $state) => $this->redirect(static::getUrl(['design' => $state]))),
-            Select::make('page')->label('Preview')->options(self::PAGES)->selectablePlaceholder(false)->live(),
-            Select::make('width')->label('Width')->options(array_map(fn (array $width) => $width[0], self::WIDTHS))->selectablePlaceholder(false)->live(),
-        ]);
     }
 
     public function form(Schema $schema): Schema
     {
         $sections = [];
-        foreach (Designs::fields($this->design) as $field) {
+        $defaults = Designs::defaults($this->design);
+        foreach (Designs::fields($this->design) as $name => $field) {
             // A field's own button expects Paymenter's Settings page.
-            unset($field['action']);
-            $sections[$field['group'] ?? ($field['type'] === 'color' ? 'Colors' : 'Content and options')][] = $input = FilamentInput::convert($field)
+            unset($field['action'], $field['hint']);
+            $input = ($field['sections'] ?? false) && is_array($field['options'] ?? null) ? Sections::from($field) : FilamentInput::convert($field)
                 ->live(onBlur: in_array($field['type'], ['text', 'textarea', 'markdown', 'email', 'number'], true));
-            if ($input instanceof Select && ($field['multiple'] ?? false)) {
-                $input->reorderable();
-            }
             if ($input instanceof ColorPicker) {
                 // Filament sends a color when its panel is used; this sends a typed one too.
                 $input->extraInputAttributes(['x-on:change' => 'setTimeout(() => $wire.$commit())']);
             }
+            $sections[self::group($field)][] = $input
+                ->extraFieldWrapperAttributes(['data-field' => $name, 'x-show' => 'shown(' . Js::from($name) . ')'])
+                ->hint(fn () => ($this->data[$name] ?? null) != $defaults[$name] && !(blank($this->data[$name] ?? null) && blank($defaults[$name]))
+                    ? new HtmlString('<button type="button" class="ts-back" wire:click="back(' . e(Js::from([$name])) . ')">' . e(__('Reset')) . '</button>') : null);
         }
 
         return $schema->statePath('data')->components(array_map(
-            fn (string $heading, array $fields) => Section::make($heading)->schema($fields),
+            fn (string $group, array $fields) => Section::make($group)->schema($fields)->extraAttributes(['x-show' => 'open(' . Js::from($group) . ')', 'class' => 'ts-group']),
             array_keys($sections), $sections,
         ));
     }
 
-    public function content(Schema $schema): Schema
+    /** The heading a field stands under: its page's, or its own group. */
+    private static function group(array $field): string
     {
-        return $schema->components([
-            EmbeddedSchema::make('toolbar'),
-            Grid::make(['lg' => 5])->schema([
-                EmbeddedSchema::make('form')->columnSpan(['lg' => 2]),
-                Html::make(fn () => new HtmlString($this->previewHtml()))->columnSpan(['lg' => 3]),
-            ]),
-        ]);
+        return self::PAGES[$field['page'] ?? ''] ?? $field['group'] ?? ($field['type'] === 'color' ? 'Colors' : 'Content and options');
+    }
+
+    protected function getViewData(): array
+    {
+        $fields = $groups = [];
+        foreach (Designs::fields($this->design) as $name => $field) {
+            $group = self::group($field);
+            $fields[$name] = ['label' => __($field['label'] ?? $name), 'group' => $group, 'page' => isset(self::PAGES[$field['page'] ?? '']) ? $field['page'] : null,
+                'parts' => isset($field['part']) ? array_values((array) $field['part']) : (isset($field['selector']) ? [$name] : []), 'sections' => (bool) ($field['sections'] ?? false)];
+            $groups[$group] ??= ['label' => __($group), 'icon' => self::GROUPS[$group] ?? 'ri-equalizer-line', 'page' => $fields[$name]['page']];
+        }
+        $order = array_flip([...array_values(self::PAGES), ...array_keys(self::GROUPS)]);
+        uksort($groups, fn (string $a, string $b) => ($order[$a] ?? 99) <=> ($order[$b] ?? 99));
+        $draft = Designs::draft($this->design);
+        $staff = fn (?int $id) => $id ? User::find($id)?->name : null;
+
+        return [
+            'designs' => Designs::all(),
+            'active' => $this->design === config('settings.theme', 'default'),
+            'groups' => $groups,
+            'pages' => $pages = $this->pages(),
+            'unreadable' => Designs::unreadable($this->design, $this->data ?? []),
+            'draft' => $draft ? ['at' => $draft['at'], 'by' => $staff($draft['by'])] : null,
+            'versions' => array_map(fn (array $version) => ['at' => $version['at'], 'by' => $staff($version['by'] ?? null), 'note' => $version['note']], Designs::versions($this->design)),
+            'changes' => array_map(fn (string $name) => $fields[$name]['label'], array_combine($this->changed, $this->changed)),
+            'setup' => [
+                'design' => $this->design, 'query' => Preview::QUERY, 'fields' => $fields,
+                'pages' => array_map(fn (array $page) => $page['url'], $pages), 'groups' => array_map(fn (array $group) => $group['label'], $groups),
+                'parts' => array_map(fn (string $selector, string $part) => ['part' => $part, 'selector' => $selector, 'label' => $fields[$part]['label'] ?? __(Str::ucfirst($part))], $parts = Designs::parts($this->design), array_keys($parts)),
+            ],
+        ];
+    }
+
+    /** What the preview can show: the staff member's own account, and the shop's first product. @return array<string, array{name: string, url: string}> */
+    private function pages(): array
+    {
+        $product = Product::where('hidden', false)->whereHas('category')->with('category')->orderBy('sort')->first();
+        $urls = ['home' => route('home'), 'dashboard' => route('dashboard'), 'services' => route('services'), 'invoices' => route('invoices'), 'checkout' => route('cart')];
+        if ($product) {
+            $urls['shop'] = route('category.show', ['category' => $product->category->slug]);
+            $urls['checkout'] = route('products.checkout', ['category' => $product->category->slug, 'product' => $product->slug]);
+        }
+        $pages = [];
+        foreach (self::PAGES as $page => $name) {
+            if (isset($urls[$page])) {
+                $pages[$page] = ['name' => __($name), 'url' => $urls[$page]];
+            }
+        }
+
+        return $pages;
     }
 
     /** Livewire: a field changed. What is not valid yet stays out of the preview. */
     public function updatedData(): void
     {
         try {
-            $this->preview($this->values());
+            $this->step($this->values());
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
         }
     }
 
-    private function preview(array $values): void
+    /** The preview shows these values, and undo comes back to the ones before. */
+    private function step(array $values): void
     {
-        $this->previewed = Preview::show($this->design, $values);
+        $this->show($values);
+        if (($this->steps[$this->at] ?? null) !== $this->previewed) {
+            $this->steps = array_slice([...array_slice($this->steps, 0, $this->at + 1), $this->previewed], -self::STEPS);
+            $this->at = count($this->steps) - 1;
+        }
     }
 
-    private function previewHtml(): string
+    private function show(array $values): void
     {
-        $page = isset(self::PAGES[$this->show['page'] ?? '']) ? $this->show['page'] : 'home';
-        $width = isset(self::WIDTHS[(int) ($this->show['width'] ?? 0)]) ? (int) $this->show['width'] : 390;
-        $scale = self::WIDTHS[$width][1];
-        $unreadable = Designs::unreadable($this->design, $this->data ?? []);
+        $this->previewed = Preview::show($this->design, $values);
+        $published = Designs::published($this->design);
+        $this->changed = array_keys(array_filter(Designs::clean($this->design, $values), fn ($value, $name) => $value !== $published[$name], ARRAY_FILTER_USE_BOTH));
+    }
 
-        return ($unreadable ? '<div role="alert" style="margin-bottom:.8rem;padding:.8rem 1rem;border:1px solid #f59e0b;border-radius:10px"><strong>Hard to read. Change these before you publish:</strong><ul style="margin:.4rem 0 0;padding-left:1.2rem;list-style:disc">'
-                . implode('', array_map(fn (string $pair) => '<li>' . e($pair) . '</li>', $unreadable)) . '</ul></div>' : '')
-            . '<div tabindex="0" style="position:sticky;top:5rem;overflow-x:auto"><div style="width:' . $width * $scale . 'px;height:720px;overflow:hidden;border:1px solid rgba(127,127,127,.35);border-radius:14px">'
-            . '<iframe title="Preview" src="' . e(route($page, [Preview::QUERY => $this->previewed])) . '" style="width:' . $width . 'px;max-width:none;height:' . 720 / $scale . 'px;border:0;transform:scale(' . $scale . ');transform-origin:0 0"></iframe></div>'
-            . '<p style="margin-top:.5rem;opacity:.75">' . e(__('Only you see this. Links and buttons are off in the preview.')) . '</p></div>';
+    public function undo(int $by = -1): void
+    {
+        $this->authorizeChange();
+        $to = $this->at + ($by < 0 ? -1 : 1);
+        if (isset($this->steps[$to]) && ($values = Preview::values($this->design, $this->steps[$to])) !== null) {
+            $this->at = $to;
+            $this->form->fill($values);
+            $this->show($values);
+        }
+    }
+
+    /** These fields as the design has them. */
+    public function back(array $names): void
+    {
+        $this->change(array_intersect_key(Designs::defaults($this->design), array_flip(array_filter($names, 'is_string'))));
+    }
+
+    /** The parts of a page that are shown, in their order. */
+    public function arrange(string $name, array $shown): void
+    {
+        $field = Designs::fields($this->design)[$name] ?? [];
+        abort_unless((bool) ($field['sections'] ?? false), 404);
+        $all = array_map('strval', array_keys($field['options']));
+        $shown = array_values(array_unique(array_intersect($shown, $all)));
+        if (!$shown) {
+            Notification::make()->title(__('At least one part stays'))->warning()->send();
+
+            return;
+        }
+        $values = [$name => $shown === $all ? [] : $shown];
+        foreach ($field['needs'] ?? [] as $other => $value) {
+            // Such as a layout: with the design's own, the order would change nothing.
+            if (($this->data[$other] ?? 'design') === 'design') {
+                $values[$other] = $value;
+            }
+        }
+        $this->change($values);
+    }
+
+    /** @param array<int, string> $parts @return array<int, string> */
+    public static function moved(array $parts, int $at, int $by): array
+    {
+        if (isset($parts[$at + $by])) {
+            [$parts[$at], $parts[$at + $by]] = [$parts[$at + $by], $parts[$at]];
+        }
+
+        return $parts;
+    }
+
+    public function useVersion(string $number): void
+    {
+        $this->authorizeChange();
+        if ($values = Designs::version($this->design, $number)) {
+            $this->fillForm($values);
+            Notification::make()->title(__('This is the earlier version'))->body(__('Publish to use it, or save it as a draft.'))->info()->send();
+        }
+    }
+
+    /** Some values beside the ones in the form; pictures stay as they are. */
+    private function change(array $values): void
+    {
+        $this->authorizeChange();
+        $this->fillForm($values + (Preview::values($this->design, $this->previewed) ?? Designs::published($this->design)));
     }
 
     protected function getHeaderActions(): array
     {
         return [
+            ActionGroup::make([
+                Action::make('export')->label('Export')->icon('ri-download-2-line')->action(function () {
+                    if (($values = $this->checked('Not exported')) !== null) {
+                        return response()->streamDownload(fn () => print (Designs::export($this->design, $values)), "theme-{$this->design}-" . date('Y-m-d') . '.json', ['Content-Type' => 'application/json']);
+                    }
+                }),
+                Action::make('import')->label('Import')->icon('ri-upload-2-line')
+                    ->modalDescription('The values are put in the form. Nothing changes in the shop until you publish. Pictures are not in the file.')
+                    ->schema([FileUpload::make('file')->label('File from "Export"')->acceptedFileTypes(['application/json', 'text/plain'])->maxSize(256)->storeFiles(false)->required()])
+                    ->action(function (array $data) {
+                        $this->authorizeChange();
+                        $file = is_array($data['file']) ? reset($data['file']) : $data['file'];
+                        $values = Designs::import($this->design, (string) $file?->get());
+                        if (!$values) {
+                            Notification::make()->title('Not imported')->body('This is not a file from Theme Studio\'s Export, or nothing in it fits this design.')->danger()->send();
+
+                            return;
+                        }
+                        $this->change($values);
+                        Notification::make()->title('Imported')->body('Publish to use the values, or save them as a draft.')->success()->send();
+                    }),
+                Action::make('defaults')->label('Reset the whole design')->icon('ri-restart-line')->action(function () {
+                    $this->authorizeChange();
+                    $this->fillForm(Designs::defaults($this->design));
+                    Notification::make()->title('These are the design\'s defaults')->body('Publish to use them, or save them as a draft.')->info()->send();
+                }),
+                Action::make('discardDraft')->label('Discard draft')->icon('ri-delete-bin-line')->color('danger')->requiresConfirmation()
+                    ->modalDescription('The draft is removed, and the form shows the published values. Customers see no change.')
+                    ->visible(fn () => $this->rev !== null)
+                    ->action(function () {
+                        $this->authorizeChange();
+                        $this->done(Designs::discardDraft($this->design, $this->rev), 'Draft discarded. These are the published values.');
+                    }),
+            ])->label('More')->icon('ri-more-2-line')->color('gray')->iconButton(),
             Action::make('saveDraft')->label('Save draft')->color('gray')->action(function () {
                 if (($values = $this->checked('Not saved')) === null) {
                     return;
                 }
-                $rev = Designs::saveDraft($this->design, $values, $this->rev);
-                $this->done($rev !== null, 'Draft saved. Customers don\'t see it yet.');
-            }),
-            Action::make('discardDraft')->label('Discard draft')->color('danger')->link()->requiresConfirmation()
-                ->visible(fn () => $this->rev !== null)
-                ->action(function () {
-                    $this->authorizeChange();
-                    $this->done(Designs::discardDraft($this->design, $this->rev), 'Draft discarded. These are the published values.');
-                }),
-            Action::make('defaults')->label('Use the defaults')->color('gray')->link()->action(function () {
-                $this->authorizeChange();
-                $this->fillForm(Designs::defaults($this->design));
-                Notification::make()->title('These are the design\'s defaults')->body('Publish to use them, or save them as a draft.')->info()->send();
+                $this->done(Designs::saveDraft($this->design, $values, $this->rev) !== null, 'Draft saved. Customers don\'t see it yet.');
             }),
             Action::make('publish')->label('Publish')->requiresConfirmation()
                 ->modalDescription('Customers see these values from their next page.')
-                ->schema(fn () => $this->design === config('settings.theme', 'default') ? [] : [
-                    Checkbox::make('activate')->label('Also make this the shop\'s design'),
+                ->schema(fn () => [
+                    TextInput::make('note')->label('What is new (for the history)')->maxLength(120),
+                    ...($this->design === config('settings.theme', 'default') ? [] : [Checkbox::make('activate')->label('Also make this the shop\'s design')]),
                 ])
                 ->action(function (array $data) {
                     if (($values = $this->checked('Not published')) === null) {
@@ -200,7 +337,7 @@ class ThemeStudio extends Page implements HasForms
 
                         return;
                     }
-                    $this->done(Designs::publish($this->design, $values, $this->rev, (bool) ($data['activate'] ?? false)), 'Published');
+                    $this->done(Designs::publish($this->design, $values, $this->rev, (bool) ($data['activate'] ?? false), (string) ($data['note'] ?? '')), 'Published');
                 }),
         ];
     }
@@ -237,13 +374,16 @@ class ThemeStudio extends Page implements HasForms
     {
         $draft = Designs::draft($this->design);
         $this->rev = $draft['rev'] ?? null;
+        $this->published = Preview::show($this->design, Designs::published($this->design));
         $this->fillForm($draft['values'] ?? Designs::published($this->design));
+        $this->saved = $this->previewed;
     }
 
     private function fillForm(array $values): void
     {
+        $values = Designs::clean($this->design, $values);
         $this->form->fill($values);
-        $this->preview($values);
+        $this->step($values);
     }
 
     private function done(bool $ok, string $message): void

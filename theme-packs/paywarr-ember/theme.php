@@ -59,4 +59,9 @@ foreach ($theme['settings'] as &$field) {
 }
 unset($field);
 
+// What its buttons and cards are called.
+$theme['parts']['button'] .= ', .em-btn:not(.is-quiet)';
+$theme['parts']['card'] .= ', .em-card';
+$theme['space'] = ['--em-gap' => 16, '--em-pad' => 22];
+
 return $theme;

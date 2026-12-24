@@ -6,6 +6,7 @@ use App\Models\Extension;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Spatie\Color\Contrast;
 use Spatie\Color\Factory;
@@ -14,12 +15,19 @@ use Throwable;
 /**
  * The designs in themes/, the fields of their theme.php, and their values:
  * published in Paymenter's settings ("theme_<design>_<field>", what theme()
- * reads), the draft in this extension's own settings ("draft_<design>").
+ * reads), the draft and the earlier versions in this extension's own settings
+ * ("draft_<design>", "version:<design>:<number>").
  */
 final class Designs
 {
     /** Field types the studio edits; secrets stay in Settings → Theme. */
     private const TYPES = ['select', 'tags', 'text', 'textarea', 'markdown', 'email', 'time', 'number', 'color', 'checkbox', 'file'];
+
+    /** Listeners get the design's directory and return a list of fields, written as in theme.php; they read them with theme(). */
+    public const EVENT = 'paywarr.theme-fields';
+
+    /** Earlier versions kept per design. */
+    private const VERSIONS = 20;
 
     /** @return array<string, string> directory => name */
     public static function all(): array
@@ -35,10 +43,11 @@ final class Designs
     /** @return array<string, array<string, mixed>> field name => the field as theme.php has it */
     public static function fields(string $design): array
     {
-        abort_unless(isset(self::all()[$design]), 404);
         $fields = [];
-        foreach ((require base_path("themes/$design/theme.php"))['settings'] ?? [] as $field) {
-            if (is_array($field) && in_array($field['type'] ?? '', self::TYPES, true)) {
+        $lists = [self::theme($design)['settings'] ?? [], ...array_filter(Event::dispatch(self::EVENT, [$design]) ?? [], 'is_array')];
+        foreach (array_merge(...array_map('array_values', $lists)) as $field) {
+            // The design's own field wins over an extension's with the same name.
+            if (is_array($field) && in_array($field['type'] ?? '', self::TYPES, true) && preg_match('/^[a-z][a-z0-9_-]{0,60}$/iD', (string) ($field['name'] ?? '')) && !isset($fields[$field['name']])) {
                 // A file with a fixed name would replace the published one while it is only in a draft.
                 unset($field['file_name']);
                 $fields[$field['name']] = $field;
@@ -46,6 +55,42 @@ final class Designs
         }
 
         return $fields;
+    }
+
+    /** @return array<string, string> part of a page ("button", "card") => its CSS selector in this design */
+    public static function parts(string $design): array
+    {
+        $parts = self::theme($design)['parts'] ?? [];
+        foreach (self::fields($design) as $name => $field) {
+            // A field can bring its own place instead of naming one of the design's.
+            if (isset($field['selector']) && !isset($field['part'])) {
+                $parts[$name] = (string) $field['selector'];
+            }
+        }
+
+        return $parts;
+    }
+
+    /** What theme.php returns. @return array<string, mixed> */
+    private static function theme(string $design): array
+    {
+        abort_unless(isset(self::all()[$design]), 404);
+
+        return (static fn (string $file) => require $file)(base_path("themes/$design/theme.php"));
+    }
+
+    /** The values a list accepts; null when the field is not a list, or a list made while it runs. @return array<int, string>|null */
+    private static function choices(array $field): ?array
+    {
+        if ($field['type'] !== 'select' || !is_array($options = $field['options'] ?? null)) {
+            return null;
+        }
+        $keys = [];
+        foreach ($options as $key => $option) {
+            $keys[] = (string) (is_array($option) ? $option['value'] ?? '' : (array_is_list($options) ? $option : $key));
+        }
+
+        return $keys;
     }
 
     /** @return array<string, mixed> */
@@ -68,13 +113,17 @@ final class Designs
         $clean = [];
         foreach (self::fields($design) as $name => $field) {
             $value = $values[$name] ?? $field['default'] ?? null;
+            $choices = self::choices($field);
+            if ($choices !== null && empty($field['multiple']) && is_scalar($value) && !in_array((string) $value, $choices, true)) {
+                $value = $field['default'] ?? null;
+            }
             $clean[$name] = match (true) {
                 $field['type'] === 'checkbox' => (bool) $value,
                 $field['type'] === 'color' => self::color($value, $field['color_mode'] ?? 'hsl') ?? (string) ($field['default'] ?? ''),
-                $field['type'] === 'tags' || ($field['multiple'] ?? false) => array_values(is_string($value) ? (array) json_decode($value, true) : (array) $value),
+                $field['type'] === 'tags' || ($field['multiple'] ?? false) => array_values(array_filter(is_string($value) ? (array) json_decode($value, true) : (array) $value, fn ($one) => is_scalar($one) && ($choices === null || in_array((string) $one, $choices, true)))),
                 // A picture still being uploaded is not a path yet.
                 $field['type'] === 'file' => is_string($value) ? $value : '',
-                default => (string) $value,
+                default => is_scalar($value) ? (string) $value : '',
             };
         }
 
@@ -83,7 +132,7 @@ final class Designs
 
     /**
      * The color pairs the design lists under "contrast" in its theme.php
-     * ([text field, background field, lowest ratio]) that are too close to read.
+     * ([text field, background field, lowest ratio, the values it is about]) that are too close to read.
      *
      * @return array<int, string>
      */
@@ -92,7 +141,11 @@ final class Designs
         $fields = self::fields($design);
         $values = self::clean($design, $values);
         $found = [];
-        foreach ((require base_path("themes/$design/theme.php"))['contrast'] ?? [] as [$text, $background, $lowest]) {
+        foreach (self::theme($design)['contrast'] ?? [] as $pair) {
+            [$text, $background, $lowest] = $pair;
+            if (array_diff_assoc($pair[3] ?? [], array_filter($values, 'is_string'))) {
+                continue;
+            }
             $ratio = Contrast::ratio(Factory::fromString($values[$text]), Factory::fromString($values[$background]));
             if ($ratio < $lowest) {
                 $found[] = sprintf('"%s" on "%s" is %.1f:1, and needs %.1f:1', $fields[$text]['label'], $fields[$background]['label'], $ratio, $lowest);
@@ -128,12 +181,12 @@ final class Designs
         return (bool) self::unchanged($design, $rev, fn (Extension $extension) => $extension->settings()->where('key', "draft_$design")->delete() + 1);
     }
 
-    /** Puts the values in Paymenter's settings, as its own Settings page does, and removes the draft. */
-    public static function publish(string $design, array $values, ?string $rev, bool $activate = false): bool
+    /** Puts the values in Paymenter's settings, as its own Settings page does, keeps them as a version and removes the draft. */
+    public static function publish(string $design, array $values, ?string $rev, bool $activate = false, string $note = ''): bool
     {
         $values = self::clean($design, $values);
 
-        return (bool) self::unchanged($design, $rev, function (Extension $extension) use ($design, $values, $activate): bool {
+        return (bool) self::unchanged($design, $rev, function (Extension $extension) use ($design, $values, $activate, $note): bool {
             $rows = self::rows($design);
             $now = self::published($design);
             $keys = self::keys($design);
@@ -145,10 +198,69 @@ final class Designs
             if ($activate) {
                 self::put(Setting::whereNull('settingable_type')->where('key', 'theme')->first(), 'theme', $design, 'string');
             }
+            if ($values !== $now) {
+                if (!self::versions($design)) {
+                    // The first time there is nothing to go back to yet: keep what the shop had.
+                    self::keep($extension, $design, 0, $now, '');
+                }
+                self::keep($extension, $design, time(), $values, $note);
+            }
             $extension->settings()->where('key', "draft_$design")->delete();
 
             return true;
         });
+    }
+
+    /** The published versions, newest first; "at" is 0 for what the shop had before the first one. @return array<string, array{values: array<string, mixed>, at: int, by: ?int, note: string}> */
+    public static function versions(string $design): array
+    {
+        $versions = [];
+        foreach (self::extension()->settings()->where('key', 'like', "version:$design:%")->orderByDesc('key')->get() as $row) {
+            if (is_array($row->value)) {
+                $versions[substr($row->key, strlen("version:$design:"))] = $row->value;
+            }
+        }
+
+        return $versions;
+    }
+
+    /** An earlier version's values, for the fields the design has now. @return array<string, mixed>|null */
+    public static function version(string $design, string $number): ?array
+    {
+        $version = self::versions($design)[$number] ?? null;
+
+        return $version ? self::clean($design, $version['values'] ?? []) : null;
+    }
+
+    private static function keep(Extension $extension, string $design, int $at, array $values, string $note): void
+    {
+        $last = (int) array_key_first(self::versions($design));
+        $extension->settings()->create(['key' => sprintf('version:%s:%06d', $design, $last + 1), 'type' => 'array', 'value' => [
+            'values' => $values, 'at' => $at, 'by' => $at ? Auth::id() : null, 'note' => Str::limit(trim($note), 120, ''),
+        ]]);
+        foreach (array_slice(array_keys(self::versions($design)), self::VERSIONS) as $old) {
+            $extension->settings()->where('key', "version:$design:$old")->delete();
+        }
+    }
+
+    /** The design's values as a file for another shop. Pictures are files of this shop, so they stay here. */
+    public static function export(string $design, array $values): string
+    {
+        $pictures = array_filter(self::fields($design), fn (array $field) => $field['type'] === 'file');
+
+        return (string) json_encode(['paywarr-theme' => 1, 'design' => $design, 'values' => array_diff_key(self::clean($design, $values), $pictures)], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    }
+
+    /** The values in such a file that this design has a field for; null when it is not one. @return array<string, mixed>|null */
+    public static function import(string $design, string $file): ?array
+    {
+        $read = json_decode($file, true, 8);
+        if (!is_array($read) || ($read['paywarr-theme'] ?? null) !== 1 || !is_array($read['values'] ?? null)) {
+            return null;
+        }
+        $fields = array_filter(self::fields($design), fn (array $field) => $field['type'] !== 'file');
+
+        return array_intersect_key($read['values'], $fields);
     }
 
     private static function put(?Setting $row, string $key, mixed $value, string $type): void
