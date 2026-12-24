@@ -34,7 +34,8 @@ your menu, and the admin is exactly as before.
   `?plain` to an address for Paymenter's own page.
 - **Search** (Ctrl or Cmd + K) finds pages by many words, and customers and records.
 - **Your menu** has light or dark, density, light and motion or calm, an accent color and
-  English or Danish. They, your shortcuts and your dashboards are kept on your account.
+  English or Danish. The accent colors main buttons, icons, links and charts; text gets a
+  lighter or darker shade of it where it would not read well. They, your shortcuts and your dashboards are kept on your account.
 - **Extensions → Paywarr Console** sets the start for everyone: accent, density, first
   dashboard, and whether staff start in the console.
 
@@ -117,6 +118,11 @@ maintain. It is arranged by use: taking payments, delivering what people buy,
 connected services, and what is built in. Insights, Seasons and Theme Studio are
 built-in abilities with a switch, not plugins. An unknown extension that is already
 installed is listed under "Other extensions".
+
+**Settings** and **Set up** stay under Integrations. A connected service (Discord, Seerr, Tracearr, Tautulli, Sonarr,
+Radarr) opens on a page of its own with that service's part of Membership settings: the same fields, access rule and
+saving, and only what is on the page is saved. Payment methods, servers and modules open their usual page, with the way
+back to the Integration Center.
 
 The marketplace is not linked anywhere in the console. Its code, the extension loader
 and the installer are untouched, and the classic admin still has it.

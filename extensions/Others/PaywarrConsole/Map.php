@@ -79,6 +79,7 @@ final class Map
         self::C . 'Extension' => 'Not in the console: Paymenter\'s marketplace. The classic admin still has it',
         self::W . 'Overview' => 'The navigation itself',
         self::N . 'Customer' => 'Customers',
+        self::N . 'Connection' => 'Integration Center',
         self::N . 'Compose' => 'Opens from each list and record',
         'App\\Admin\\Clusters\\Extensions' => 'Groups pages only',
         'App\\Admin\\Clusters\\InvoiceCluster' => 'Groups pages only',
@@ -128,9 +129,23 @@ final class Map
         return array_values(array_diff([...$panel->getResources(), ...$panel->getPages()], $known));
     }
 
+    /** An address opened from the Integration Center: the console stays under Integrations. */
+    public static function fromCenter(string $url): string
+    {
+        return $url . (str_contains($url, '?') ? '&' : '?') . 'from=integrations';
+    }
+
+    public static function isFromCenter(): bool
+    {
+        return request()->query('from') === 'integrations' && Admin\Pages\Integrations::canAccess();
+    }
+
     /** The goal and page open now: [goal id, place] or [null, null]. */
     public static function current(): array
     {
+        if (self::isFromCenter() && ($center = self::goals()['integrations']['sections'][''][0] ?? null)) {
+            return ['integrations', $center];
+        }
         $request = \Filament\Support\original_request();
         $route = (string) $request->route()?->getName();
         // Creating and editing belong to the list they come from.

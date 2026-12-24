@@ -939,8 +939,8 @@ class Paywarr extends Server
                 }
             } elseif ($filled = $this->filledDiscordSettings()) {
                 // Often a browser's password filling put something in a Discord field.
-                return 'The server answered, but some Discord fields are filled in and others not (filled: ' . implode(', ', $filled) . '). '
-                    . 'Without Discord, empty those fields (the browser may have filled them in); with Discord, fill in all four.';
+                return __('The server answered, but some Discord fields are filled in and others not (filled: :fields). Without Discord, empty those fields in the Discord settings (the browser may have filled them in); with Discord, fill in all four.',
+                    ['fields' => implode(', ', array_map(fn ($label) => __($label), $filled))]);
             }
 
             return true;

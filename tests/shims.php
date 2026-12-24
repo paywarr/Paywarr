@@ -1147,6 +1147,14 @@ namespace Illuminate\Support\Facades {
 }
 
 namespace {
+    if (!function_exists('__')) {
+        /** English: the sentence itself, with its values filled in. */
+        function __(string $key, array $replace = []): string
+        {
+            return strtr($key, array_combine(array_map(fn ($name) => ":$name", array_keys($replace)), array_values($replace)));
+        }
+    }
+
     class_alias(\Illuminate\Support\Facades\Response::class, \Illuminate\Http\Client\Response::class);
     if (!function_exists('e')) {
         /** Laravel's e(): escapes for HTML. */
