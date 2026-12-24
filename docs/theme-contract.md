@@ -35,6 +35,8 @@ theme-packs/paywarr-<name>/
   theme.php         name, its own default colors, and "contract" => 1
   appearance.css    its whole look
   fonts/            optional; next to the stylesheet, so url(name.woff2)
+  art/              optional; pictures, in the same place as the fonts
+  script.js         optional; light and movement only, see below
   views/            its pages, with the same paths as in a Paymenter theme
 ```
 
@@ -49,6 +51,18 @@ A view **arranges**. It may not act, ask the database or decide: no
 - **Data** (`themes/paywarr/data/`): a product's price and features, the front
   page's texts, the menu's sections, the rows of a list.
 - **Hooks**: the places other extensions fill. A design keeps all of them.
+
+A design may bring one `script.js`. It is served from the shop itself with a
+hash in its name, and only when the design is selected. It may move and light
+what is on the page, nothing else: no requests, no Livewire calls, no form
+fields, no HTML from strings, no decision about payment or access. Every page
+must work and read the same without it. It is loaded once and must survive
+`wire:navigate`: set a page up on `livewire:navigated`, let go of it on
+`livewire:navigating`. It must obey `prefers-reduced-motion`.
+`tests/cases/theme-contract.php` checks what a test can.
+
+Pictures and fonts need a license that allows them in a public image. Keep the
+license text beside them, or the program that made them in `tools/`.
 
 A page starts with an ordinary element, not a condition: Livewire attaches the
 page to its first element.
@@ -100,7 +114,8 @@ so a design mostly follows them in its stylesheet. An empty field is the design'
 
 ## Drawings and motion
 
-Meridian draws no films and names no trade; its ring of light is CSS in its own stylesheet. The other four are places
+Nova uses five computed landscapes (`tools/nova-landscapes`), light on a canvas and a picture that follows from a card to
+the next page. Meridian draws no films and names no trade; its ring of light is CSS in its own stylesheet. The others are places
 where films are watched or found: Premium Portal a picture palace with velvet and a stage
 (`x-stage`, `x-engraving`), Cinema the auditorium (`x-scene`), Bento the start screen of a television (`x-blocks`,
 `x-player`, `x-art`), Modern Commerce a video shop (`x-rack`, `x-case`).
