@@ -80,9 +80,9 @@ const inspect = () => {
   await page.reload({ waitUntil: 'networkidle' });
   const place = () => page.evaluate(() => getComputedStyle(document.querySelector('#wizarr-banner')).position);
   await page.setViewportSize({ width: 932, height: 430 });
-  if (await place() !== 'fixed') problems.push('the notice does not float in a wide window');
+  if (await place() !== 'static') problems.push('the notice lies over the page in a wide window');
   await page.setViewportSize({ width: 430, height: 664 });
-  if (await place() !== 'static') problems.push('the notice does not return to the page');
+  if (await place() !== 'static') problems.push('the notice left the page');
   await browser.close();
   if (problems.length) {
     console.error(`${pack} on a phone (WebKit):\n  ` + [...new Set(problems)].join('\n  '));

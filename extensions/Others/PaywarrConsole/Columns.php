@@ -27,7 +27,7 @@ final class Columns
         self::R . 'ServiceCancellationResource' => 'When a customer cancels, the date and the reason are shown here.',
         self::R . 'ProductResource' => 'Customers can buy once there is a product with a price.',
         self::R . 'CategoryResource' => 'Categories sort the shop. A product needs one before it can be sold.',
-        self::R . 'ConfigOptionResource' => 'Options let customers choose extras, such as more requests or streams, when they buy.',
+        self::R . 'ConfigOptionResource' => 'Options let customers choose extras, such as more requests or users, when they buy.',
         self::R . 'ServerResource' => 'A server delivers what customers buy. Connect Plex, Jellyfin, Emby or Silo here.',
         self::R . 'CouponResource' => 'A coupon gives a discount at checkout.',
         self::R . 'InvoiceResource' => 'Invoices are made when customers buy and when subscriptions renew.',

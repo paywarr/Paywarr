@@ -75,11 +75,13 @@ deleted when the add-on ends. Clean them up once in Seerr before you start.
 5. Admin → Paywarr → Settings → Connections: fill in **Seerr URL (internal)**,
    **Seerr URL (public)** and **Seerr API key**. Run **Test Connection** on the
    media server under **Servers**.
-6. In **Admin → Config Options → New**, choose **Set up request packages** to
-   fill in the Paywarr key, the option type and the upgrade setting. Select
-   the subscription products, then open **Options**. Open each choice and
-   use **Set quota** to select the access level or enter a count and a period
-   in days. Set the price for that choice under **Pricing**.
+6. In **Admin → Config Options → New**, choose **Requests and request limits**
+   under **What it controls**. It fills in the technical name, the option type
+   and the upgrade setting. Select the subscription products, then open
+   **Options**. Open each choice and use **Set quota** to select the access
+   level or enter a count and a period in days; the field also suggests values
+   while you type and refuses one that would not work. Set the price for that
+   choice under **Pricing**. [All the names](config-options.md).
 
    If your installation uses Paymenter's standard form without the Paywarr
    controls, enter the configuration manually:

@@ -208,6 +208,9 @@ trait StatsPage
      */
     public static function bars(array $values, array $labels, string $unit = 'plays', int $height = 90): HtmlString
     {
+        if (!array_filter($values)) {
+            return new HtmlString('<p style="opacity:.7;font-size:14px">' . e(__('Nothing in this period')) . '</p>');
+        }
         $max = max(1, ...array_values($values));
         $bars = '';
         $names = '';
@@ -216,7 +219,7 @@ trait StatsPage
             $label = ($labels[$i] ?? '') === '' ? '' : (string) __($labels[$i]);
             $bars .= '<div title="' . e($label . ': ' . $value . ' ' . __($unit)) . '" style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:' . ($height + 14) . 'px">'
                 . ($value > 0 ? '<div style="font-size:10px;opacity:.7;line-height:12px;margin-bottom:2px">' . $value . '</div>' : '')
-                . '<div style="width:100%;height:' . $h . 'px;border-radius:3px 3px 0 0;background:' . ($value > 0 ? '#8b5cf6' : 'rgba(139,92,246,.18)') . '"></div></div>';
+                . '<div style="width:100%;height:' . $h . 'px;border-radius:3px 3px 0 0;background:' . ($value > 0 ? 'var(--n-iris, #8b5cf6)' : 'rgba(139,92,246,.18)') . '"></div></div>';
             $names .= '<div style="flex:1;text-align:center;font-size:10px;opacity:.6;overflow:hidden;white-space:nowrap">' . e($label) . '</div>';
         }
 

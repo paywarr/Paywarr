@@ -56,7 +56,7 @@ final class Guide
             'What customers read' => ['ri-text', 'Shown above its products', 1, ['description']],
         ]],
         'config-options' => [ConfigOption\CreateConfigOption::class, ConfigOption\EditConfigOption::class, 'New option', [
-            'The option' => ['ri-equalizer-line', 'What customers choose, and for which products', 2, ['name', 'description', 'type', 'env_variable', 'products', 'hidden', 'upgradable']],
+            'The option' => ['ri-equalizer-line', 'What customers choose, and for which products', 2, ['products', 'paywarr_variable', 'env_variable', 'type', 'name', 'description', 'hidden', 'upgradable']],
             'The choices' => ['ri-list-radio', 'Each choice and its price', 1, ['tab:Options']],
         ]],
         'gateways' => [Gateway\CreateGateway::class, Gateway\EditGateway::class, 'New payment method', [

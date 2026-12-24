@@ -34,8 +34,9 @@ final class Words
         \Filament\Forms\Components\DatePicker::class, \Filament\Forms\Components\DateTimePicker::class,
         \Filament\Forms\Components\Select::class, \Filament\Forms\Components\Radio::class,
         \Filament\Forms\Components\CheckboxList::class, \Filament\Forms\Components\ToggleButtons::class,
+        \Filament\Forms\Components\Repeater::class,
         Section::class, \Filament\Tables\Columns\TextColumn::class, \Filament\Infolists\Components\TextEntry::class,
-        \Filament\Tables\Table::class, \Filament\Tables\Filters\SelectFilter::class, \Filament\Tables\Grouping\Group::class, \Filament\Notifications\Notification::class, Action::class,
+        \Filament\Tables\Table::class, \Filament\Tables\Filters\SelectFilter::class, \Filament\Tables\Filters\TernaryFilter::class, \Filament\Tables\Grouping\Group::class, \Filament\Notifications\Notification::class, Action::class,
     ];
 
     private static bool $ready = false;
