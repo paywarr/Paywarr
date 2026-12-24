@@ -6,6 +6,11 @@ return [
     'service' => function ($service): array {
         $status = $service->cancellation && $service->status === 'active' ? 'cancellation_pending' : $service->status;
         $plan = $service->plan;
+        $days = $service->expires_at ? max(0, (int) now()->startOfDay()->diffInDays($service->expires_at->copy()->startOfDay(), false)) : null;
+        // How far the current period has run, for a quiet progress line; null when the plan does not repeat.
+        $length = $plan && $plan->type === 'recurring' && $service->expires_at
+            ? max(1, (int) $service->expires_at->copy()->sub($plan->billing_unit, $plan->billing_period)->diffInDays($service->expires_at))
+            : null;
 
         return [
             'title' => $service->label,
@@ -20,6 +25,8 @@ return [
                 'unit' => trans_choice(__('services.billing_cycles.' . $plan->billing_unit), $plan->billing_period),
             ]) : '',
             'renews' => $service->expires_at && $service->expires_at > now() ? $service->expires_at->format('M d, Y') : null,
+            'days' => $days,
+            'progress' => $length && $days !== null ? round(1 - min($days, $length) / $length, 3) : null,
         ];
     },
     'invoice' => fn ($invoice): array => [

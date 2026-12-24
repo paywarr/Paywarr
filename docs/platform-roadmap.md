@@ -79,6 +79,13 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 - Verified locally, with invented payment data; that is not payment evidence.
 - Remaining: owner review, exact-revision CI, and a real BTCPay testnet and Monero Stagenet payment seen in this design ([procedure](release-readiness.md#seeing-a-real-test-payment-in-a-customer-design)).
 
+### Ember customer design (checkpoint 2026-12-24)
+
+- Done on `feature/ember-theme`: selectable pack `theme-packs/paywarr-ember` with tests and docs. Gateways, admin and the other designs are unchanged. `days` and `progress` of a service moved from `overview.php` to `records.php`, so every page can show them.
+- Depends on the Nova branch (PR #246) for `script.js` in packs; it can only be merged after it.
+- Verified locally, with invented payment data; that is not payment evidence.
+- Remaining: owner review, exact-revision CI, and a real BTCPay testnet and Monero Stagenet payment seen in this design ([procedure](release-readiness.md#seeing-a-real-test-payment-in-a-customer-design)).
+
 ### Evidence: real server and sandbox (updated 2026-12-21)
 
 | Evidence | Covers | Does not cover |

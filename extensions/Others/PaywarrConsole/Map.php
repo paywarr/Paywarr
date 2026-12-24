@@ -50,7 +50,7 @@ final class Map
                 self::W . 'MailDesign' => ['Mail design', ''], self::W . 'MailRecipients' => ['Recipients', 'newsletter'], self::W . 'MailSent' => ['Sent', 'history']],
             'Moments' => [self::W . 'Parties' => ['Movie nights', 'events'], self::W . 'Challenges' => ['Challenges', ''], self::E . 'EventCards' => ['Event cards', ''], self::E . 'Votes' => ['Votes', 'poll'], self::E . 'Effects' => ['Effects', 'snow seasonal'],
                 self::E . 'Calendar' => ['Christmas calendar', 'advent'], self::E . 'Rewards' => ['Christmas rewards', ''], self::E . 'Winners' => ['Christmas winners', '']],
-            'Storefront' => ['Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio' => ['Theme Studio', 'design colors eclipse meridian nova'], self::W . 'WhatsNew' => ["What's new", 'news']],
+            'Storefront' => ['Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio' => ['Theme Studio', 'design colors eclipse meridian nova ember'], self::W . 'WhatsNew' => ["What's new", 'news']],
         ]],
         'insights' => ['Insights', 'ri-line-chart-line', [
             '' => [self::W . 'Reports' => ['Monthly reports', 'revenue'], self::W . 'Satisfaction' => ['Satisfaction', 'nps feedback'], self::W . 'Wishes' => ['Most wanted', 'requests']],
