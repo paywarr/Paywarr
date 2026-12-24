@@ -19,9 +19,13 @@ been used yet, every page in the client area shows a small box at the bottom:
 - **User not created:** the link was used, but no user was made (e.g. a Plex
   share that failed): "Your user was not created" with a button to the
   subscription, where the customer gets a new link.
+- **User gone (Silo):** the link was used, and the account has since been
+  deleted in Silo: "Your user no longer exists", with the same button. Silo makes
+  the account and spends the link in one step, so there it is never "not created".
 - **User created:** the box disappears by itself.
 
-The customer can close it with ✕; it comes back if the message changes (e.g.
+On a phone the box is the first thing in the page; in a wider window it floats in the
+corner. The customer can close it with ✕; it comes back if the message changes (e.g.
 from "ready" to "expired").
 
 Pages don't get slower: the box is drawn from what is stored on the

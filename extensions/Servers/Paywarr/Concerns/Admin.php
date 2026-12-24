@@ -464,7 +464,7 @@ trait Admin
                 } elseif ($recorded) {
                     // Known, but Wizarr no longer has that user (with that id and name): kept, and said so.
                     $missing[] = implode(', ', array_column($recorded, 'username')) . ' on ' . $server;
-                } elseif (($invitation['status'] ?? '') === 'used') {
+                } elseif (($invitation['status'] ?? '') === 'used' && !$this->isUntouchedAccount($invitation)) {
                     $spent[] = $server;
                     $this->markLinkFailed($service, $properties);
                 }

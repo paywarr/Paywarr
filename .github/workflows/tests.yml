@@ -137,6 +137,7 @@ jobs:
           node --check tests/banner/monero-wallet.test.cjs
           node --check tests/banner/monero-checkout.test.cjs
           node --check extensions/Others/PaywarrSeasons/seasons.js
+          node --check docker/mobile-test.cjs
           node --check tests/seasons/integration/browser.cjs
           node --check tests/seasons/integration/events.cjs
           node --check tests/stats/integration/access.cjs
