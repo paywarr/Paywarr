@@ -11,6 +11,7 @@
 #   - in a browser (browser.cjs): the customer's page, copying a code, a door
 #     opened with the keyboard (in December), the effect script and its
 #     settings, and the admin page's year, preview and customer's gifts;
+#   - limited gifts and a budget hold under many openings at once (ledger.sh);
 #   - event cards, a planned effect and votes (one vote per customer, also
 #     when sent at the same moment), and their admin pages (events.cjs).
 #
@@ -238,6 +239,10 @@ store_at="$(grep -bo 'id="subscriptions"' <<<"$home" | sed -n '1s/:.*//p')"
 [ -n "$card_at" ] && [ -n "$store_at" ] && [ "$card_at" -lt "$store_at" ] && [ "$(grep -o 'pws-event-shop' <<<"$home" | wc -l)" = 1 ] \
   || fail "Paywarr's theme: one event card, above the subscriptions ($card_at, $store_at)"
 pass "Paywarr's theme: the event card once, right under the top of the front page"
+
+# Last: it leaves customers, limits and next year's calendar behind.
+LEDGER_PEOPLE="${LEDGER_PEOPLE:-40}" LEDGER_WORKERS="${LEDGER_WORKERS:-8}"
+source "$HERE/ledger.sh"
 
 if docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "\.ERROR\|discount not given" | grep -v "api.paymenter.org\|cURL error\|Could not resolve" | sed -n '1,5p' | grep .; then
   fail "errors in Paymenter's log (above)"

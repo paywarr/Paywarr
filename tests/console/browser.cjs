@@ -122,6 +122,9 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       // Opened afresh, "networkidle" covers all of it. After a change without a reload it is already past: a save then
       // meets the page's lazy part, both write the session, and Filament's "Saved" can be lost (the change is not).
       await page.reload({ waitUntil: 'networkidle' });
+      // A lazy part below the fold is first asked for when the click scrolls down to the button, so it is brought in before.
+      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForFunction(() => !document.querySelector('[x-intersect*="__lazyLoad"], [x-init*="__lazyLoad"]'));
       await page.locator('input[id$="value"]').fill('20');
       await page.getByRole('button', { name: 'Save changes' }).click();
       await page.getByText('Saved', { exact: true }).waitFor();

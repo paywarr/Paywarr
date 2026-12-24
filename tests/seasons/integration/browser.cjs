@@ -186,6 +186,11 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await admin.getByText('Cocoa day', { exact: true }).waitFor();
     pass('"Christmas rewards": the starter library installs');
 
+    // Calendar Studio: limits are off until staff turn them on (ledger.sh does, later).
+    await admin.goto(base + '/admin/paywarr-seasons-studio?step=publish', { waitUntil: 'networkidle' });
+    await admin.getByRole('button', { name: 'Turn limits on' }).waitFor();
+    pass('Calendar Studio: limits are off to begin with');
+
     // Next year's plan (nothing opened there): the tabs, then Shuffle into a draft and Publish.
     await admin.goto(base + '/admin/paywarr-seasons-calendar', { waitUntil: 'networkidle' });
     await admin.getByRole('button', { name: `Year: ${year}` }).click();
