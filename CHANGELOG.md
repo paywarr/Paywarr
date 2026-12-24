@@ -4,6 +4,7 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- Ember's front page is half as tall: a smaller opening, every plan shown once, small categories side by side, the steps and the questions in one row, and as many plans in a row as there is room for.
 - "Your access is ready" stands first in the page in every design and at every width, instead of floating over the lower right corner. It is shown once: the dashboard's Watch card leaves the invitation to it, and a subscription's own page keeps only its own button.
 - Paywarr Console: after choosing the classic admin there was no way back in the menu. Both now have a menu item for the other, and the choice is kept on the account through a new sign-in, a restart and a direct address.
 - Paywarr Console: the navigation is sorted anew. Communication, Experiences and Design are places of their own instead of parts of Contact; old addresses, favourites and search still work. The dashboard shows the curve, the figures and what waits in one view. Lists show what they left out (a product's price, billing, integration, state and active subscriptions, a coupon's use, a subscription's price), an empty list says why and what to do next, monthly reports compare with the month before and lead to the records behind each figure, and the Danish is gone through.

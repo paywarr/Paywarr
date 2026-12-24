@@ -40,10 +40,10 @@ function glide(to, was, pseudo = '::before') {
     to.animate([{ transformOrigin: '0 0', transform: `translate(${was.left - now.left}px, ${was.top - now.top}px) scale(${was.width / now.width}, ${was.height / now.height})` }, { transformOrigin: '0 0', transform: 'none' }], { duration: level() === 'calm' ? 260 : 520, easing: ease, pseudoElement: pseudo });
 }
 const chosen = new Map();
-const spot = (radio) => (radio.name === 'em-plan' ? radio.closest('.em-plan') : radio.nextElementSibling);
-const remember = () => $$('.em-shell input:checked:is([name="em-plan"], [name="em-desk"])').forEach((radio) => chosen.set(radio.name, spot(radio)));
+const spot = (radio) => radio.closest('.em-plan');
+const remember = () => $$('.em-shell input[name="em-plan"]:checked').forEach((radio) => chosen.set(radio.name, spot(radio)));
 document.addEventListener('change', (event) => {
-    if (!event.target.matches?.('[name="em-plan"], [name="em-desk"]')) return;
+    if (!event.target.matches?.('[name="em-plan"]')) return;
     const was = chosen.get(event.target.name), now = spot(event.target);
     if (was?.isConnected) glide(now, was.getBoundingClientRect());
     chosen.set(event.target.name, now);
