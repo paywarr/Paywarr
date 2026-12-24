@@ -20,6 +20,7 @@ the entire storefront and member area.
 | Bento | `paywarr-bento` | Compact summary tiles and a responsive board of member tasks |
 | Modern Commerce | `paywarr-modern-commerce` | Billing and services first, followed by member activity |
 | Meridian | `paywarr-meridian` | A renewal dial and key figures, then member activity, renewals and billing |
+| Nova | `paywarr-nova` | A picture with what matters now, then the member's own services as a shelf, renewals and billing |
 
 Meridian is for any kind of membership or subscription shop: its own texts and
 drawings name no trade (texts from extensions stay theirs). Its signature is a
@@ -30,6 +31,23 @@ grain) or *Off* (plain surfaces). Colors, logo, pictures, layout and the shared
 motion switch work as in the other designs, and a light background color gives a
 light design. Movement stops for visitors who ask their device for less motion.
 
+Nova is a dark evening blue with warm light: brighter than Meridian, and always
+dark. Its background colors must stay below 41 % lightness. Five landscapes
+stand in for a product, category or page without a picture of its own; they are
+computed by `tools/nova-landscapes` and contain no photograph or outside work.
+The group **Light and movement** has:
+
+| Field | Values |
+| --- | --- |
+| Effects | *Full*, *Calm* (short fades, still light) or *Off* |
+| Warm light | *None*, *Soft*, *Warm* or *Strong* |
+| Moving light, page pictures, card movement, slow pictures | Each on or off by itself |
+
+Visitors can stop the movement themselves with **Stop movement** at the bottom of
+every page, and nothing moves for those who ask their device for less motion. The
+moving light needs WebGL; without it, or without JavaScript, the same page stands
+still. The Christmas calendar keeps its own look in Nova.
+
 Each design starts with the site's Paywarr color defaults and uses the same
 native screens for checkout, account access and support. Calendar content and
 media cards continue to come from enabled extensions. Select the previous
@@ -39,7 +57,7 @@ Docker and `install.sh` assemble bundled packs from `theme-packs/`. Each pack
 owns its pages, stylesheet and Paymenter metadata, as described in
 [the contract for customer designs](theme-contract.md). The packaging step lays
 them over the common Paywarr views and writes a real manifest for the
-content-hashed stylesheet. All packs use the installed `paywarr`
+content-hashed stylesheet and, where a design has one, its script. All packs use the installed `paywarr`
 base assets and settings schema. Keep that base alongside a pack when moving
 it to another installation.
 
