@@ -75,16 +75,15 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 
 ### Nova customer design (checkpoint 2026-12-24)
 
-- Done on `feature/nova-theme`: selectable pack `theme-packs/paywarr-nova` on the existing contract, with optional `art/` and `script.js` added to the contract, docs and tests. Redesigned the same day without pictures: a time line, a deck with the next step and its own payment drawing. Gateways, admin and the other designs are unchanged.
+- Done in PR #246, approved by the owner: selectable pack `theme-packs/paywarr-nova` on the existing contract, with optional `art/` and `script.js` added to the contract, docs and tests. Redesigned the same day without pictures: a time line, a deck with the next step and its own payment drawing. Gateways, admin and the other designs are unchanged.
 - Verified locally, with invented payment data; that is not payment evidence.
-- Remaining: owner review, exact-revision CI, and a real BTCPay testnet and Monero Stagenet payment seen in this design ([procedure](release-readiness.md#seeing-a-real-test-payment-in-a-customer-design)).
+- Remaining: a real BTCPay testnet and Monero Stagenet payment seen in this design ([procedure](release-readiness.md#seeing-a-real-test-payment-in-a-customer-design)).
 
 ### Ember customer design (checkpoint 2026-12-24)
 
-- Done on `feature/ember-theme`: selectable pack `theme-packs/paywarr-ember` with tests and docs. Gateways, admin and the other designs are unchanged. `days` and `progress` of a service moved from `overview.php` to `records.php`, so every page can show them.
-- Depends on the Nova branch (PR #246) for `script.js` in packs; it can only be merged after it.
+- Done in PR #247 (after #246), approved by the owner: selectable pack `theme-packs/paywarr-ember` with tests and docs. Gateways, admin and the other designs are unchanged. `days` and `progress` of a service moved from `overview.php` to `records.php`, so every page can show them.
 - Verified locally, with invented payment data; that is not payment evidence.
-- Remaining: owner review, exact-revision CI, and the [six open test payments](release-readiness.md#test-payments-still-open-for-ember-2026-12-24) on Bitcoin testnet and Monero Stagenet.
+- Remaining: the [six open test payments](release-readiness.md#test-payments-still-open-for-ember-2026-12-24) on Bitcoin testnet and Monero Stagenet.
 
 ### Evidence: real server and sandbox (updated 2026-12-21)
 
