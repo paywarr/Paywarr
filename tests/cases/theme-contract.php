@@ -116,3 +116,20 @@ test('designs: the layout, menu and picture fields are in every design, and each
     }
     $GLOBALS['__theme'] = $was;
 });
+
+test('designs: a script only moves and lights what is there, and pictures and fonts are in the pack', function () {
+    $root = dirname(__DIR__, 2);
+    foreach (glob("$root/theme-packs/paywarr-*", GLOB_ONLYDIR) as $path) {
+        $pack = basename($path);
+        if (is_file("$path/script.js")) {
+            $code = preg_replace('#/\*.*?\*/#s', '', (string) file_get_contents("$path/script.js"));
+            ok(!preg_match('#fetch\(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|importScripts|\bimport\b|\beval\(|new Function|innerHTML|outerHTML|insertAdjacentHTML|document\.(write|cookie)|\$wire|Livewire\.|\.submit\(|\.click\(|\.value\s*=|https?:#', $code, $found), "$pack: script.js only shows: " . ($found[0] ?? ''));
+            ok(str_contains($code, 'livewire:navigating') && str_contains($code, 'livewire:navigated'), "$pack: script.js follows wire:navigate");
+            ok(str_contains($code, 'prefers-reduced-motion'), "$pack: script.js obeys less motion");
+        }
+        preg_match_all('#url\(["\']?(?!data:|%)([^)"\']+)#', (string) file_get_contents("$path/appearance.css"), $files);
+        foreach ($files[1] as $file) {
+            ok(is_file("$path/fonts/$file") || is_file("$path/art/$file"), "$pack: $file is in the pack");
+        }
+    }
+});

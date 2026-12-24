@@ -18,17 +18,7 @@ return function (int $limit = 5): array {
     $open = $user->invoices()->with('items')->where('status', 'pending')->orderBy('due_at')->get();
     $recent = $user->invoices()->with('items')->latest('created_at')->limit($limit)->get();
 
-    $renewals = $services->take($limit)->map(function ($service) use ($records) {
-        $row = $records['service']($service);
-        $days = $service->expires_at ? max(0, (int) now()->startOfDay()->diffInDays($service->expires_at->copy()->startOfDay(), false)) : null;
-        $plan = $service->plan;
-        // How far the current period has run, for a quiet progress line; null when the plan does not repeat.
-        $length = $plan && $plan->type === 'recurring' && $service->expires_at
-            ? max(1, (int) $service->expires_at->copy()->sub($plan->billing_unit, $plan->billing_period)->diffInDays($service->expires_at))
-            : null;
-
-        return $row + ['days' => $days, 'progress' => $length && $days !== null ? round(1 - min($days, $length) / $length, 3) : null];
-    })->all();
+    $renewals = $services->take($limit)->map($records['service'])->all();
 
     // Amounts in different currencies are never added together.
     $outstanding = $open->groupBy('currency_code')->map(fn ($invoices) => (string) new Price([

@@ -20,6 +20,7 @@ the entire storefront and member area.
 | Bento | `paywarr-bento` | Compact summary tiles and a responsive board of member tasks |
 | Modern Commerce | `paywarr-modern-commerce` | Billing and services first, followed by member activity |
 | Meridian | `paywarr-meridian` | A renewal dial and key figures, then member activity, renewals and billing |
+| Nova | `paywarr-nova` | The member's subscriptions as lanes in time, then payments month by month, the next renewal, billing and support |
 
 Meridian is for any kind of membership or subscription shop: its own texts and
 drawings name no trade (texts from extensions stay theirs). Its signature is a
@@ -30,6 +31,36 @@ grain) or *Off* (plain surfaces). Colors, logo, pictures, layout and the shared
 motion switch work as in the other designs, and a light background color gives a
 light design. Movement stops for visitors who ask their device for less motion.
 
+Nova is slate blue with ice blue, turquoise and northern light, and always dark:
+its background colors must stay below 41 % lightness. It names no trade and
+brings no pictures; pictures the shop uploads are still shown. Time runs from
+left to right everywhere: on the dashboard each subscription is a lane from the
+start of its period to its renewal, and a day can be dragged along the lanes (or
+moved with the arrow keys) to read what holds on that day. It only reads the
+dates the page came with and changes nothing. On the shop pages the chosen
+subscription opens beside the others.
+
+Members have the *deck* at the bottom of the screen: their pages, everything
+else under **More**, and the next step, such as an unpaid invoice or the next
+renewal. On a phone the page ends above it, it gives a row back while the
+visitor scrolls down, and it is gone while something is being typed.
+
+On the Bitcoin and Monero pages a strand of light is lit as the confirmations
+come in, and northern light rises when the payment is recorded. It draws the
+status and count on the page and has none of its own. The group **Light and
+movement** has:
+
+| Field | Values |
+| --- | --- |
+| Movement | *Full*, *Calm* (short, and the light stands still) or *Off* |
+| Amount of northern light | *None*, *A little*, *Normal* or *A lot* |
+| Light behind the pages, line between pages, light under the pointer, moving strands | Each on or off by itself |
+
+Visitors can stop the movement themselves with **Stop movement** at the bottom of
+every page, and nothing moves for those who ask their device for less motion.
+Without JavaScript the same pages stand still. The Christmas calendar keeps its
+own look in Nova.
+
 Each design starts with the site's Paywarr color defaults and uses the same
 native screens for checkout, account access and support. Calendar content and
 media cards continue to come from enabled extensions. Select the previous
@@ -39,7 +70,7 @@ Docker and `install.sh` assemble bundled packs from `theme-packs/`. Each pack
 owns its pages, stylesheet and Paymenter metadata, as described in
 [the contract for customer designs](theme-contract.md). The packaging step lays
 them over the common Paywarr views and writes a real manifest for the
-content-hashed stylesheet. All packs use the installed `paywarr`
+content-hashed stylesheet and, where a design has one, its script. All packs use the installed `paywarr`
 base assets and settings schema. Keep that base alongside a pack when moving
 it to another installation.
 

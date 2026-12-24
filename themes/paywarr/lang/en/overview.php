@@ -26,5 +26,31 @@ return [
     'steps' => ['Choose the plan that fits you.', 'Pay with a method you prefer. Access follows a confirmed payment.', 'Manage renewals, invoices and support from your account.'],
     'steps_title' => 'Three steps from here',
     'plans_title' => 'Plans',
+    // For a shop without media plans; the questions in home.php are about watching.
+    'faq' => [
+        ['question' => 'When does my plan start?', 'answer' => 'Access follows a confirmed payment. You can see how far it is under Services.'],
+        ['question' => 'Where are my invoices?', 'answer' => 'Under Invoices in your account, paid and unpaid.'],
+        ['question' => 'Can I cancel?', 'answer' => 'Open the plan under Services. If it can be cancelled, you do it there.'],
+    ],
     'secure_title' => 'Clear prices',
+    // Subscriptions as lanes in time, with a day that can be dragged.
+    'time' => [
+        'title' => 'Your subscriptions in time',
+        'day' => 'Day',
+        'back' => 'Back to today',
+        'left' => ':count days left',
+        'left_one' => '1 day left',
+        'last' => 'Last day of this period',
+        'due' => 'Renews :date',
+        'due_one' => 'To renew by this day: :names.',
+        'before' => 'Before the period shown',
+        'on' => 'Every period still runs on this day.',
+        'then' => 'A day in an earlier period.',
+        'open' => 'No end date',
+    ],
+    'paid' => 'Paid',
+    'paid_year' => 'in the last 12 months',
+    'none_paid' => 'No payments in the last 12 months.',
+    'answers' => 'Ask us about a plan, a payment or your account.',
+    'waiting' => '{1} :count conversation is open.|[2,*] :count conversations are open.',
 ];

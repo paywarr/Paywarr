@@ -23,10 +23,22 @@ for source do
     cat "$packs/common/common.css" "$source/appearance.css" > "$theme/css/appearance.css"
     # Fonts of its own, next to the stylesheet: url(name.woff2).
     if [ -d "$source/fonts" ]; then cp "$source"/fonts/* "$assets/assets/"; fi
+    # Pictures of its own, the same way.
+    if [ -d "$source/art" ]; then cp "$source"/art/* "$assets/assets/"; fi
 
     # Plain, dependency-free pack CSS. Paymenter loads the real asset via Vite's manifest.
     digest=$(sha256sum "$theme/css/appearance.css")
     file="assets/appearance-${digest%% *}.css"
     cp "$theme/css/appearance.css" "$assets/$file"
-    printf '{"themes/%s/css/appearance.css":{"file":"%s","src":"themes/%s/css/appearance.css","isEntry":true}}\n' "$name" "$file" "$name" > "$assets/manifest.json"
+    # A small script of its own, only for how the design looks and moves (docs/theme-contract.md).
+    script=
+    if [ -f "$source/script.js" ]; then
+        mkdir "$theme/js"
+        cp "$source/script.js" "$theme/js/script.js"
+        digest=$(sha256sum "$theme/js/script.js")
+        script="assets/script-${digest%% *}.js"
+        cp "$theme/js/script.js" "$assets/$script"
+        script=$(printf ',"themes/%s/js/script.js":{"file":"%s","src":"themes/%s/js/script.js","isEntry":true}' "$name" "$script" "$name")
+    fi
+    printf '{"themes/%s/css/appearance.css":{"file":"%s","src":"themes/%s/css/appearance.css","isEntry":true}%s}\n' "$name" "$file" "$name" "$script" > "$assets/manifest.json"
 done
