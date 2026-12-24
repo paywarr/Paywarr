@@ -30,9 +30,16 @@ test('ember: effects setting, reduced motion and accessible shell', function () 
     $outside = preg_replace('/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]|\{[^{}]*\})*\}/', '', $css);
     $outside = preg_replace('/@keyframes [\w-]+ \{(?:[^{}]|\{[^{}]*\})*\}/', '', (string) $outside);
     ok(preg_match('/(?<![\w-])animation\s*+:\s*+(?!none)/', (string) $outside) === 0, 'no animation runs outside prefers-reduced-motion: no-preference');
+    ok(str_contains($css, '@media (scripting: none) { body.wh-v2[x-cloak] { display: block !important; }'), 'the pages can be read without JavaScript');
     ok(!preg_match('/content:\s*"[A-Za-z]/', $css), 'the stylesheet adds no visible text');
 
     $script = (string) file_get_contents($pack . '/script.js');
     ok(str_contains($script, "phase === 'credited' ? 'paid'") && substr_count($script, 'data-phase') === 2, 'only the recorded payment on the page finishes the drawing');
     ok(!preg_match('/setTimeout\([^;]*(draw|count)\(/', $script), 'no confirmation is counted by a clock');
+
+    // A shop without media plans gets neutral questions, and Ember's own views never speak of watching.
+    ok(str_contains((string) file_get_contents($pack . '/views/home.blade.php'), '$types ? $faq :'), 'the questions follow what the shop sells');
+    $neutral = json_encode(require dirname(__DIR__, 2) . '/themes/paywarr/lang/en/overview.php');
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pack . '/views', FilesystemIterator::SKIP_DOTS)) as $file) $neutral .= preg_replace('/\{\{--.*?--\}\}/s', '', (string) file_get_contents($file->getPathname()));
+    ok(!preg_match('/\b(watch(ing)?|movies?|films?|shows?|stream(s|ing)?|TV|screens?)\b(?!["\'\]=-])/', $neutral, $word), 'no word of one trade: ' . ($word[0] ?? ''));
 });

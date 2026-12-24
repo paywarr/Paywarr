@@ -5,6 +5,7 @@
 @php($titleHtml = theme('hero_title', '') ? $titleHtml : e(__($o . 'hero_title')))
 @php($text = theme('home_page_text', '') ? $text : e(__($o . 'hero_text')))
 @php($button = theme('hero_button', '') ?: __($o . 'hero_button'))
+@php($faq = $types ? $faq : __($o . 'faq'))
 @php($desk = collect($shelves)->flatMap(fn ($shelf) => $shelf['products'])->filter(fn ($product) => $product['available'])->take(4)->values())
 @php($chosen = $desk->firstWhere('popular', true)['id'] ?? $desk[min(1, max(0, $desk->count() - 1))]['id'] ?? null)
 @php($front = (require base_path('themes/paywarr/data/picture.php'))('art_front'))

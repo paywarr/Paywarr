@@ -135,6 +135,25 @@ service, mainnet flags off:
 Mark a coin **verified (real test network)** only with all three. Anything drawn
 from fixtures is **simulated**, and an interrupted run is **incomplete**.
 
+#### Test payments still open for Ember (2026-12-24)
+
+None of these has been made. Until they are, Ember's payment pages are
+**simulated** only. Each needs the owner's test store or wallet and the steps
+above; never mainnet.
+
+| # | Network | Payment | The page must show, without a reload | Result |
+|---|---|---|---|---|
+| 1 | Bitcoin testnet | The exact amount, once, on-chain | Waiting, then as many blocks as BTCPay counts, then the pass once BTCPay has settled and the invoice is paid | Open |
+| 2 | Bitcoin testnet | About half, then the rest before the time runs out | "Part of the amount has arrived" with the rest as the new amount and code, no blocks and no pass; then as 1 | Open |
+| 3 | Bitcoin testnet | About half, and nothing more | "We need to look at this payment" after the time ran out, no pass, the service not active, the attempt under review in admin | Open |
+| 4 | Bitcoin testnet, Lightning | The Lightning invoice, once | The pass without blocks. Follow the [Lightning procedure](btcpay-lightning-evidence.md) | Open |
+| 5 | Monero Stagenet | The exact amount, once | Waiting, then 0 to 10 confirmations as the wallet counts them, the pass only after the independent check has credited the invoice | Open |
+| 6 | Monero Stagenet | As 5, with the container restarted at about 5 confirmations | The count goes on from the wallet's number, and one credit only | Open |
+
+A part payment (2 and 3) is outside `check-crypto-sandbox-evidence.py`: record
+BTCPay's own payment list, the native transactions and the service status by
+hand. Do 1 and 5 first; they decide whether the design may be called verified.
+
 ## Scope and known limitations
 
 | Area | Scope |

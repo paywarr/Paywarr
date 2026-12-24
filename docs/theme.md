@@ -63,6 +63,11 @@ with Ctrl + K or Cmd + K. The group **Light and movement** has:
 | Amount of light behind the pages | *None*, *A little* or *Warm* |
 | Light of the pointer, sliding pages, the payment's finish | Each on or off by itself |
 
+In a shop without media plans the questions on the front page are neutral ones.
+Without JavaScript every page, plan, invoice and payment address can still be
+read, and links work; signing in, ordering, paying and writing need it, as in
+any Paymenter theme.
+
 On a Bitcoin or Monero payment Ember draws a block for each confirmation the
 page reports, and a metal pass when the page says that the payment is recorded.
 It only draws what the gateway's own page shows; without JavaScript the

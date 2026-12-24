@@ -239,3 +239,6 @@ body[data-paywarr-theme="paywarr-ember"] .pw-crypto__signal { background: var(--
     /* Dark ink on paper. */
     body.wh-v2 { --color-base: 0 0% 8% !important; --color-muted: 0 0% 30% !important; --color-background: 0 0% 100% !important; --color-background-secondary: 0 0% 100% !important; --color-neutral: 0 0% 75% !important; --color-primary: 0 0% 8% !important; --color-on-primary: 0 0% 100% !important; --color-warning: 21 70% 32% !important; --color-success: 130 45% 26% !important; --color-error: 6 70% 38% !important; --em-lit: none !important; background: #fff !important; }
 }
+
+/* Without JavaScript Paymenter keeps the whole page hidden ("x-cloak" on the body). Everything that can be read or followed is shown; what only a script can do is not. */
+@media (scripting: none) { body.wh-v2[x-cloak] { display: block !important; } .em-foot button, .em-find { display: none; } }

@@ -61,6 +61,13 @@ must work and read the same without it. It is loaded once and must survive
 `livewire:navigating`. It must obey `prefers-reduced-motion`.
 `tests/cases/theme-contract.php` checks what a test can.
 
+Only the way a script and its pictures reach the page is shared:
+`theme-packs/common/views/layouts/pack-styles.blade.php`,
+`tools/build-theme-packs.sh` and the rules above. The light, the movement and
+the payment drawing belong to each design, under its own class prefix (`nv-`,
+`em-`). A design with a script can therefore be redrawn or left out without
+touching another; a test checks that none of them leans on another.
+
 Pictures and fonts need a license that allows them in a public image. Keep the
 license text beside them, or the program that made them in `tools/`.
 

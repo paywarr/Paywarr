@@ -26,5 +26,11 @@ return [
     'steps' => ['Choose the plan that fits you.', 'Pay with a method you prefer. Access follows a confirmed payment.', 'Manage renewals, invoices and support from your account.'],
     'steps_title' => 'Three steps from here',
     'plans_title' => 'Plans',
+    // For a shop without media plans; the questions in home.php are about watching.
+    'faq' => [
+        ['question' => 'When does my plan start?', 'answer' => 'Access follows a confirmed payment. You can see how far it is under Services.'],
+        ['question' => 'Where are my invoices?', 'answer' => 'Under Invoices in your account, paid and unpaid.'],
+        ['question' => 'Can I cancel?', 'answer' => 'Open the plan under Services. If it can be cancelled, you do it there.'],
+    ],
     'secure_title' => 'Clear prices',
 ];
