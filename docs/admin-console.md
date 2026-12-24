@@ -15,9 +15,10 @@ your menu, and the admin is exactly as before.
   the module is off until someone installs it. An update never turns it on.
 - **On:** Extensions → Install Extension → **Paywarr Console** → **Install**, turn on **Enabled** and
   save. The next page you open in the admin is the console. There is nothing to migrate.
-- **For yourself, back and forth:** your menu → **Classic admin**; from the classic admin,
-  open `/admin?shell=console`. It lasts until you sign out.
-- **For everyone, classic first:** Extensions → Paywarr Console → *Staff start in* → The classic admin.
+- **For yourself, back and forth:** your menu → **Classic admin**, and in the classic admin your
+  menu → **Paywarr Console**. You stay on the same page where both have it, and the choice is kept on your account.
+- **For everyone, classic first:** Extensions → Paywarr Console → *Staff start in* → The classic admin. It counts for
+  those who have not chosen themselves.
 - **Off:** disable or uninstall it under Extensions. The classic admin is back at once.
   Dashboards and preferences stay with each account, for if you turn it on again.
 - **If the console itself does not open:** `/admin?shell=classic`.

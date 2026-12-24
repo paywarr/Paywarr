@@ -2,6 +2,7 @@
 
 namespace Paymenter\Extensions\Others\PaywarrConsole;
 
+use Filament\Actions\Action;
 use Filament\Facades\Filament;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\View;
@@ -13,6 +14,10 @@ final class StartInConsole
     public static function serving(): void
     {
         $request = request();
+        if (Filament::getCurrentPanel()?->getId() === 'admin' && !Shell::on()) {
+            // The way back: the classic admin has its own menu for the person signed in.
+            Filament::getCurrentPanel()->userMenuItems(['paywarr-console' => Action::make('paywarr-console')->label('Paywarr Console')->icon('ri-layout-left-line')->url(url('/admin?shell=console'))]);
+        }
         if (Filament::getCurrentPanel()?->getId() === 'admin' && Shell::on()) {
             // Two of Filament's frames, the page layout and the page heading, for this request only.
             View::prependNamespace('filament-panels', __DIR__ . '/resources/filament');
@@ -23,8 +28,13 @@ final class StartInConsole
         }
         $shell = $request->query('shell');
         if (in_array($shell, ['classic', 'console'], true)) {
-            $request->session()->put(Shell::KEY, $shell);
-            throw new HttpResponseException(redirect('/admin'));
+            // Someone without a role may not open the admin at all; the panel answers that itself.
+            if ($request->user()?->role === null) {
+                return;
+            }
+            Shell::choose($shell);
+            // The same page in the other look. One only the console has leads on to the start, below.
+            throw new HttpResponseException(redirect($request->fullUrlWithoutQuery('shell')));
         }
         // The console's own pages have no look in the classic admin.
         if (!Shell::on() && str_starts_with(ltrim((string) $request->route()?->getActionName(), '\\'), __NAMESPACE__ . '\\Admin\\Pages\\')) {
