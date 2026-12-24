@@ -8,7 +8,7 @@ namespace Paymenter\Extensions\Others\PaywarrSeasons;
  * Rare gift by door 20"). Pure: the caller tells what was given and keeps the result, so a simulation and a real
  * opening ask the same question. Without limits the answer is Calendar::pick's, draw for draw.
  *
- * PROTOTYPE: only the simulation uses it. ChristmasCalendar::open() still draws without limits.
+ * Used by the simulation, and by ChristmasCalendar::open() when the ledger is on (Ledger); off, doors draw without limits.
  */
 final class Draw
 {

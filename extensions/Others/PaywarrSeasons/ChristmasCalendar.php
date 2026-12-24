@@ -58,6 +58,9 @@ class ChristmasCalendar
     /** Limits being tried out in the Studio (testLimits). */
     public const LIMITS_KEY = 'calendar-test-limits';
 
+    /** The limits real doors follow once the ledger is on (Ledger), per year. */
+    public const REAL_LIMITS_KEY = 'calendar-limits';
+
     private const ICONS = ['days' => '📅', 'requests' => '🎬', 'discount' => '🏷️', 'friend' => '🎁', 'code' => '🎟️', 'surprise' => '🎲', 'note' => '⭐'];
 
     private static ?PaywarrSeasons $extension = null;
@@ -442,7 +445,7 @@ class ChristmasCalendar
     public static function publishDraft(int $year): array
     {
         // Share the year lock with opens through commit, including the first plan for a year.
-        return Cache::lock('seasons:calendar:publish-' . $year, 30)->block(10, fn () => (new Property)->getConnection()->transaction(function () use ($year) {
+        $publish = function () use ($year) {
             $date = self::now()->format('Y-m-d');
             $draft = self::draft($year) ?? throw new \RuntimeException('There is no draft to publish.');
             $plan = self::plan($year);
@@ -458,7 +461,10 @@ class ChristmasCalendar
             }
 
             return ['published' => count($days), 'kept' => 24 - count($days)];
-        }));
+        };
+
+        return Ledger::on() ? Ledger::alone($year, $publish)
+            : Cache::lock('seasons:calendar:publish-' . $year, 30)->block(10, fn () => (new Property)->getConnection()->transaction($publish));
     }
 
     /** The doors a customer opened in a year: day => what they got. */
@@ -684,8 +690,10 @@ class ChristmasCalendar
         }
         $year = (int) $now->format('Y');
 
-        // The cache lock lines up opens on one shop (SQLite cannot wait for a row); the row lock holds across several.
-        return Cache::lock('seasons:calendar:publish-' . $year, 30)->block(10, fn () => $user->getConnection()->transaction(function () use ($user, $day, $now, $year) {
+        $open = fn (bool $ledger) => $user->getConnection()->transaction(function () use ($user, $day, $now, $year, $ledger) {
+            if ($ledger) {
+                Ledger::hold($year, false);
+            }
             $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->first();
             $opened = self::opened($user, $year);
             if (isset($opened[$day])) {
@@ -698,13 +706,22 @@ class ChristmasCalendar
                 throw new CalendarRefused('subscribers');
             }
             $door = Calendar::withPool(self::plan($year)[$day], $rules['pool']);
-            $gift = Calendar::pick($door, $rules['off'], $service !== null, fn (int $min, int $max) => random_int($min, $max), $day === 24 && $rules['eve_rare']);
+            $why = null;
+            if ($ledger) {
+                ['opened' => $before, 'limits' => $limits, 'state' => $state] = Ledger::before((int) $user->id, $year, $door, $rules);
+                if (in_array($day, $before, true)) {
+                    throw new CalendarRefused('opened');
+                }
+                ['gift' => $gift, 'why' => $why] = Draw::gift($door, $day, $rules, $limits, $state, $service !== null, random_int(...));
+            } else {
+                $gift = Calendar::pick($door, $rules['off'], $service !== null, fn (int $min, int $max) => random_int($min, $max), $day === 24 && $rules['eve_rare']);
+            }
             $got = self::give($user, $service, $gift, $now->getTimestamp(), $eligible);
             if ($gift['type'] === 'note' && $door['type'] !== 'note') {
                 // Not the door's gift: say why, so its text promises nothing.
-                $got['text'] = in_array($door['type'], $rules['off'], true) || $door['type'] === 'surprise'
+                $got['text'] = $why !== null ? PaywarrSeasons::t('There are no more of this gift. The greeting is yours!') : (in_array($door['type'], $rules['off'], true) || $door['type'] === 'surprise'
                     ? PaywarrSeasons::t('This gift is not part of the calendar right now. The greeting is yours!')
-                    : PaywarrSeasons::t('This gift goes onto a subscription, so it is for subscribers. The greeting is yours!');
+                    : PaywarrSeasons::t('This gift goes onto a subscription, so it is for subscribers. The greeting is yours!'));
             }
             $opened[$day] = ['type' => $gift['type'], 'amount' => $gift['amount'], 'rarity' => Calendar::rarity($gift), 'text' => $door['text'], 'got' => $got['text'], 'code' => $got['code'] ?? null,
                 'image' => $door['image'] ?? null, 'link' => $door['link'] ?? null, 'link_text' => $door['link_text'] ?? null,
@@ -714,10 +731,27 @@ class ChristmasCalendar
             $opened[$day] = array_filter($opened[$day], fn ($v) => $v !== null && $v !== false);
             ksort($opened);
             $user->properties()->updateOrCreate(['key' => self::OPENED_KEY . $year], ['name' => 'Christmas calendar ' . $year, 'value' => json_encode($opened, JSON_THROW_ON_ERROR)]);
+            if ($ledger) {
+                Ledger::write((int) $user->id, $year, $day, $opened[$day], $why);
+            }
             Log::info('Paywarr Seasons: user ' . $user->id . ' opened door ' . $day . ' (' . $gift['type'] . ' ' . $gift['amount'] . ').');
 
             return $got['text'];
-        }));
+        });
+        if (Ledger::on() && Ledger::rowLocks()) {
+            Ledger::year($year);
+
+            return $open(true);
+        }
+
+        // The cache lock lines up opens on one shop (SQLite cannot wait for a row); the row lock holds across several.
+        return Cache::lock('seasons:calendar:publish-' . $year, 30)->block(10, function () use ($open, $year) {
+            if ($ledger = Ledger::on()) {
+                Ledger::year($year);
+            }
+
+            return $open($ledger);
+        });
     }
 
     /**
