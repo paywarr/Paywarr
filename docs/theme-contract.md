@@ -61,6 +61,13 @@ must work and read the same without it. It is loaded once and must survive
 `livewire:navigating`. It must obey `prefers-reduced-motion`.
 `tests/cases/theme-contract.php` checks what a test can.
 
+Only the way a script and its pictures reach the page is shared:
+`theme-packs/common/views/layouts/pack-styles.blade.php`,
+`tools/build-theme-packs.sh` and the rules above. The light, the movement and
+the payment drawing belong to each design, under its own class prefix (`nv-`,
+`em-`). A design with a script can therefore be redrawn or left out without
+touching another; a test checks that none of them leans on another.
+
 Pictures and fonts need a license that allows them in a public image. Keep the
 license text beside them, or the program that made them in `tools/`.
 
@@ -115,7 +122,8 @@ so a design mostly follows them in its stylesheet. An empty field is the design'
 ## Drawings and motion
 
 Nova brings no pictures: its strands of light and northern light are drawn on a canvas by its own `script.js`, on the time
-line, the chosen subscription, the front page and a payment under way. Meridian draws no films and names no trade; its ring of light is CSS in its own stylesheet. The others are places
+line, the chosen subscription, the front page and a payment under way. Meridian and Ember draw no films and name no trade: Meridian's ring of light is CSS in its own stylesheet, and Ember's
+metal is too (`x-mark`, `x-plate`), with a script for what follows the pointer, the page and a payment. The others are places
 where films are watched or found: Premium Portal a picture palace with velvet and a stage
 (`x-stage`, `x-engraving`), Cinema the auditorium (`x-scene`), Bento the start screen of a television (`x-blocks`,
 `x-player`, `x-art`), Modern Commerce a video shop (`x-rack`, `x-case`).

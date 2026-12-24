@@ -133,3 +133,27 @@ test('designs: a script only moves and lights what is there, and pictures and fo
         }
     }
 });
+
+test('designs: what they share knows none of them, and a design with a script leans on no other design', function () {
+    $root = dirname(__DIR__, 2);
+    $read = function (string $path): string {
+        $text = '';
+        foreach (is_dir($path) ? new RecursiveIteratorIterator(new RecursiveDirectoryIterator($path, FilesystemIterator::SKIP_DOTS)) : [new SplFileInfo($path)] as $file) {
+            if (in_array($file->getExtension(), ['php', 'js', 'css', 'sh'], true)) $text .= file_get_contents($file->getPathname());
+        }
+        return $text;
+    };
+    $shared = $read("$root/themes/paywarr") . $read("$root/theme-packs/common") . $read("$root/tools/build-theme-packs.sh");
+    $packs = glob("$root/theme-packs/paywarr-*", GLOB_ONLYDIR);
+    foreach ($packs as $path) {
+        if (!is_file("$path/script.js")) continue;
+        $name = basename($path);
+        // The design's own prefix, from the shell its script looks for.
+        ok(preg_match("#'\.([a-z]+)-shell'#", (string) file_get_contents("$path/script.js"), $own) === 1, "$name: script.js finds its own shell");
+        $mine = "#$name|(?<![\w-])(data-)?{$own[1]}-[a-z]#";
+        ok(!preg_match($mine, $shared, $found), "$name: the shared theme does not know it: " . ($found[0] ?? ''));
+        foreach ($packs as $other) {
+            if ($other !== $path) ok(!preg_match($mine, $read($other), $found), basename($other) . " uses nothing of $name: " . ($found[0] ?? ''));
+        }
+    }
+});

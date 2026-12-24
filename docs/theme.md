@@ -1,6 +1,6 @@
 # Paywarr Theme and Paywarr Admin Theme
 
-The Docker image includes **Paywarr Theme** and five optional customer designs
+The Docker image includes **Paywarr Theme** and seven optional customer designs
 for the shop and client area, plus **Paywarr Admin Theme** for staff. Nothing is
 mounted or installed by hand, and both stay through restarts and image
 updates. `install.sh` installs them too, for an install without Docker.
@@ -21,6 +21,7 @@ the entire storefront and member area.
 | Modern Commerce | `paywarr-modern-commerce` | Billing and services first, followed by member activity |
 | Meridian | `paywarr-meridian` | A renewal dial and key figures, then member activity, renewals and billing |
 | Nova | `paywarr-nova` | The member's subscriptions as lanes in time, then payments month by month, the next renewal, billing and support |
+| Ember | `paywarr-ember` | The next renewal day by day, then member activity, renewals, subscriptions and billing |
 
 Meridian is for any kind of membership or subscription shop: its own texts and
 drawings name no trade (texts from extensions stay theirs). Its signature is a
@@ -60,6 +61,31 @@ Visitors can stop the movement themselves with **Stop movement** at the bottom o
 every page, and nothing moves for those who ask their device for less motion.
 Without JavaScript the same pages stand still. The Christmas calendar keeps its
 own look in Nova.
+
+Ember is warm charcoal lit from above, and always dark like Nova. It names no
+trade, needs no pictures and has none of its own: a product without a picture
+gets its first letter on one of four metals, the same one everywhere. Champagne
+marks what a customer can do or has chosen, copper what is under way; both are
+the shop's own colors under **Colors**. Members have the main pages in a rail
+(a dock on phones), the rest under **More** and in the menu, and **Find a page**
+with Ctrl + K or Cmd + K. The group **Light and movement** has:
+
+| Field | Values |
+| --- | --- |
+| Movement | *Full*, *Calm* (short fades, still light) or *Off* |
+| Amount of light behind the pages | *None*, *A little* or *Warm* |
+| Light of the pointer, sliding pages, the payment's finish | Each on or off by itself |
+
+In a shop without media plans the questions on the front page are neutral ones.
+Without JavaScript every page, plan, invoice and payment address can still be
+read, and links work; signing in, ordering, paying and writing need it, as in
+any Paymenter theme.
+
+On a Bitcoin or Monero payment Ember draws a block for each confirmation the
+page reports, and a metal pass when the page says that the payment is recorded.
+It only draws what the gateway's own page shows; without JavaScript the
+gateway's own status and progress bar stand there. Visitors can stop the
+movement with **Stop movement**, as in Nova.
 
 Each design starts with the site's Paywarr color defaults and uses the same
 native screens for checkout, account access and support. Calendar content and
