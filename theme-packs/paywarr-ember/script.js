@@ -92,7 +92,6 @@ function draw(first = false) {
     if (!card || !body) return;
     const now = read(root), key = `${now.phase} ${now.count}/${now.need}`;
     if (key === shown) return;
-    const before = shown.startsWith('under way');
     shown = key;
     root.classList.toggle('em-lit', now.phase !== '' && (now.known || now.phase === 'paid'));
     root.classList.toggle('is-struck', now.phase === 'paid');
@@ -109,8 +108,8 @@ function draw(first = false) {
     if (now.phase === '') $$('.em-lights, .em-thread', card).forEach((part) => part.remove());
     const chain = $('.em-chain', body);
     if (now.phase === 'paid') {
-        if (!first && before && chain && level() === 'full' && allowed('emPayment')) gather(root, body, chain);
-        else { chain?.remove(); strike(root, body, !first && before && allowed('emPayment')); }
+        if (!first && chain && level() === 'full' && allowed('emPayment')) gather(root, body, chain);
+        else { chain?.remove(); strike(root, body, !first && allowed('emPayment')); }
     } else {
         $('.em-strike', body)?.remove();
         if (now.phase === '' || !now.known) chain?.remove(); else count(body, chain, now, first);
