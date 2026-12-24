@@ -30,7 +30,7 @@
     <section class="nv-pane" aria-labelledby="nv-billing">
         <header><h2 id="nv-billing">{{ __($o . 'billing') }}</h2><a class="nv-go" href="{{ route('invoices') }}" wire:navigate>{{ __('dashboard.view_all') }}<x-ri-arrow-right-line aria-hidden="true" /></a></header>
         @forelse($billing as $row)
-        <a class="nv-li" href="{{ $row['url'] }}" wire:navigate><span><b>{{ $row['items'][0] ?? $row['title'] }}</b><small>{{ $row['title'] }}, {{ $row['date'] }}</small></span><span class="nv-amt">{{ $row['total'] }}<span class="nv-st" data-tone="{{ $row['tone'] }}">{{ $row['status'] }}</span></span></a>
+        <a class="nv-li is-bill" href="{{ $row['url'] }}" wire:navigate><span><b>{{ $row['items'][0] ?? $row['title'] }}</b><small>{{ $row['title'] }}, {{ $row['date'] }}</small></span><span class="nv-amt">{{ $row['total'] }}<span class="nv-st" data-tone="{{ $row['tone'] }}">{{ $row['status'] }}</span></span></a>
         @empty
         <p class="nv-mut">{{ __($o . 'no_billing') }}</p>
         @endforelse

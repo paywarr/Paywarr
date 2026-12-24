@@ -114,7 +114,7 @@ function run(now) {
 function wake() {
     const place = $('.nv-ambient');
     if (!light || !place || light.gl.isContextLost()) return;
-    if (light.canvas.parentNode !== place) place.append(light.canvas);
+    if (light.canvas.parentNode !== place) place.replaceChildren(light.canvas); // the page kept for "back" holds an empty copy
     readTheme();
     if (moving()) frame ||= requestAnimationFrame(run); else draw(true);
 }
