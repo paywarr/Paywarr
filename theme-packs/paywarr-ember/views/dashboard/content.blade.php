@@ -16,7 +16,7 @@
         </section>
         @endif
         @if($media['later'])</div>@endif
-        @include('media.board')
+        @include('media.board', ['around' => true])
         <div class="em-hook">{!! hook('pages.dashboard.paywarr') !!}</div>
     </div>
     <aside class="em-col">

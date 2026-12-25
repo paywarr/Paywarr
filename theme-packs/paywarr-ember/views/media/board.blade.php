@@ -2,6 +2,8 @@
 @php($media = (require base_path('themes/paywarr/data/media.php'))())
 @php($t = '\Paymenter\Extensions\Servers\Paywarr\Paywarr::t')
 @php($running = array_values(array_filter($media['services'], fn ($row) => !$row['extra'] && $row['servers'])))
+{{-- In the shop's own arrangement there is no page around this with places for what comes later. --}}
+@if($media['later'] && empty($around))<div class="em-slot" id="em-hot"></div>@endif
 @foreach(array_slice($media['notices'], 0, 2) as $notice)
 <p class="em-card em-word" data-tone="warning"><b>{{ $notice['title'] }}</b> {{ Str::limit($notice['text'], 160) }}</p>
 @endforeach
@@ -35,6 +37,7 @@
     <ol class="em-do">@foreach($media['checklist'] as [$text, $ready, $url])<li @class(['is-done' => $ready])><a href="{{ $url }}">{{ $text }}@if($ready)<span class="sr-only"> ({{ __('done') }})</span>@endif</a></li>@endforeach</ol>
 </section>
 @endif
+@if($media['later'] && empty($around))<div class="em-slot" id="em-live"></div><div class="em-slot" id="em-week"></div><div class="em-slot" id="em-asked"></div>@endif
 @include('parts.media.later', ['url' => $media['later']])
 @if($media['links'])
 <nav class="em-ways" aria-label="{{ __('Shortcuts') }}">@foreach(array_filter($media['links']) as $link)<a class="em-go" href="{{ $link[1] }}">{{ $link[0] }}</a>@endforeach</nav>
