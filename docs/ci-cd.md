@@ -137,4 +137,17 @@ Changed on 2026-12-25 (no check was removed):
 - A Dev image is built and checked beside Tests instead of after them.
 - Drafts build no image, and full CI opens only the designs a change can reach.
 
+| Full CI, both Paymenter versions, all designs | Before | After |
+| --- | --- | --- |
+| From the push to the last job | 34 min and more | 9 min 41 s |
+| The Dev candidate alone | 34 min | 6 min |
+| The older Paymenter alone | stopped at 30 min | 6 min |
+
+The rest is GitHub's queue: about 20 jobs run at a time, and full CI has 49. An ordinary change starts far fewer
+and is done in the 3–5 minutes of the fast tier.
+
+The new order showed one fault in the smoke test itself. While Theme Studio saves its drafts a test process writes to
+SQLite without a pause; the real queue was in the middle of a job at that moment and could not delete it ("database is
+locked"). The queue and the scheduler now pause for those 15 seconds. The check of the error log is as strict as before.
+
 Times depend on GitHub's runners. Record new ones here when the tiers change.

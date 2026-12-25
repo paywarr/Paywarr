@@ -139,12 +139,19 @@ pack="${packs[-1]}"
 artisan app:settings:change theme "$pack"
 artisan paywarr:theme-check
 # Theme Studio, on the last design: who may use it, drafts, publishing.
-# Saving while another process keeps writing to the database, as the queue and the scheduler do.
+# Saving while another process keeps writing to the database, as the queue and the scheduler do. Those two pause meanwhile:
+# this writer never rests, and Laravel's queue cannot delete a finished job then ("database is locked"). They stop when idle.
+for _ in $(seq 1 30); do
+  [ "$(artisan tinker --execute='echo "jobs:", \Illuminate\Support\Facades\DB::table("jobs")->whereNotNull("reserved_at")->count();' | tail -n 1)" = jobs:0 ] && break
+  sleep 1
+done
+docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker >/dev/null
 artisan tinker --execute='$end = microtime(true) + 15; while (microtime(true) < $end) { \Illuminate\Support\Facades\DB::table("settings")->where("key", "theme")->update(["updated_at" => now()]); usleep(2000); }' >/dev/null &
 writer=$!
 saved="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeStudio\Designs::class; sleep(2);
   for ($i = 0; $i < 40; $i++) { $rev = $d::saveDraft("paywarr", ["hero_title" => "Draft $i"], null); if (!$rev || !$d::discardDraft("paywarr", $rev)) { throw new \RuntimeException("draft $i"); } } echo "drafts-saved";' | tail -n 1)"
 wait "$writer"
+docker exec "$NAME" supervisorctl -c /etc/supervisord.conf start queue-worker scheduler >/dev/null
 case "$saved" in *drafts-saved) ;; *) echo "Theme Studio could not save while the database was in use: $saved"; exit 1 ;; esac
 # A field and a part of an extension: listed, cleaned and published like the design's own.
 own="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeStudio\Designs::class;
