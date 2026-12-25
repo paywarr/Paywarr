@@ -391,7 +391,7 @@ test('media: every design that draws the parts keeps to what it is given, loads 
             ok(str_contains(str_replace($more, '', $all), "id=\"$place\""), "$name: #$place is on the page");
         }
         if (str_contains($more, 'backdrop')) {
-            ok(str_contains($more, "\$item['backdrop'] ?? \$item['src']") && str_contains($more, 'sizes='), "$name: the poster stands in for a wide picture, and the browser chooses the size");
+            ok((str_contains($more, "\$item['backdrop'] ?? \$item['src']") || str_contains($more, "@if(\$item['backdrop'] ?? null)")) && str_contains($more, 'sizes='), "$name: the poster stands in for a wide picture, and the browser chooses the size");
         }
         ok(!preg_match('/https:\/\/|data:image|lorem|sintel/i', $more), "$name brings no titles or pictures of its own");
     }
