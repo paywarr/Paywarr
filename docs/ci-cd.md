@@ -150,6 +150,10 @@ The new order showed one fault in the smoke test itself. While Theme Studio save
 SQLite without a pause; the real queue was in the middle of a job at that moment and could not delete it ("database is
 locked"). The queue and the scheduler now pause for those 15 seconds. The check of the error log is as strict as before.
 
+**No busy SQLite in the log (2026-12-25).** The same message stopped a full CI once more, between two ordinary jobs. A
+transaction on SQLite now [takes its turn to write when it begins](sqlite.md), so the log check no longer lets the
+message through for the queue.
+
 **One Paymenter version (2026-12-25).** The owner dropped Paymenter 1.5.9: nothing is built for it or opened in it
 any more, and `paymenter-compat.json` lists only versions a job covers. Shops that still run it are updated by the
 image, so the upgrade gate stays: it installs the released 2.28.0 image, which has the older Paymenter, fills it, and

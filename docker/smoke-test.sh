@@ -188,8 +188,7 @@ artisan tinker --execute='\App\Models\Extension::create(["extension" => "Paywarr
 if [ "$part" != core ]; then studio_previews "${designs[@]}"; took 'Theme Studio previews'; fi
 if [ "$part" != designs ]; then core_admin; took 'Theme Studio and Paywarr Console'; fi
 
-# The queue may find SQLite busy when it picks its next job; it tries again by itself.
-if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached\|database is locked.*update \"jobs\" set \"reserved_at\"" | sed -n '1,5p' | grep .; then
+if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached" | sed -n '1,5p' | grep .; then
   echo "Errors in Paymenter's log (above)."; exit 1
 fi
 echo "Smoke test passed: $(docker exec "$NAME" cat /app/paywarr-versions.txt | tr '\n' ' ')"
