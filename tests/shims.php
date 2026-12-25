@@ -632,6 +632,11 @@ namespace Illuminate\Support\Facades {
             return true;
         }
 
+        public static function add($key, $value, $ttl = null): bool
+        {
+            return !self::has($key) && self::put($key, $value, $ttl);
+        }
+
         public static function forever($key, $value): bool
         {
             self::$store[$key] = $value;
@@ -1178,12 +1183,10 @@ namespace {
 
     if (!function_exists('response')) {
         /** Laravel's response($body, $status): what a test reads back. */
-        function response($content = '', $status = 200)
+        function response($content = '', $status = 200, array $headers = [])
         {
-            return new class((string) $content, (int) $status) {
-                public array $headers = [];
-
-                public function __construct(public string $content, public int $status) {}
+            return new class((string) $content, (int) $status, $headers) {
+                public function __construct(public string $content, public int $status, public array $headers) {}
 
                 public function header(string $name, string $value): static
                 {

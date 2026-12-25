@@ -111,7 +111,7 @@ trait MediaServer
             'Connection' => ['ri-plug-2-line', 'The address and the key', ['md' => 2], array_values(array_filter([
                 TextInput::make('name')->label('Name')->required()->maxLength(255)->columnSpanFull()->helperText('Shown to staff, and to customers who have more than one server.'),
                 $new ? null : ($this->advanced() ? $type : Hidden::make('settings.connection_type')),
-                $input('host'), $input('public_url'), $input('api_key'), $new ? View::make($answer)->columnSpanFull() : null,
+                $input('host'), $input('public_url'), $input('api_key'), $new ? null : $input('play_server'), $new ? View::make($answer)->columnSpanFull() : null,
             ])), $new ? fn () => $this->mustAnswer() : null],
             'Libraries' => ['ri-film-line', 'What new products give access to', 1, $this->offers === [] ? $this->waiting() : $this->suggest(['library_ids', 'silo_access_group_id'])],
             'Accounts' => ['ri-user-add-line', 'Invitations and people who share', ['md' => 2], $this->suggest(['link_lifetime', 'extra_users_max', 'extra_users_share_streams', ...($this->advanced() ? ['login_url'] : [])])],

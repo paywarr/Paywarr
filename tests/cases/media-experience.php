@@ -6,6 +6,14 @@ use Paymenter\Extensions\Servers\Paywarr\PlaySource;
 
 /** The shared media layer (Concerns/MediaExperience.php, docs/media-experience.md). */
 
+if (!function_exists('theme')) {
+    /** Paymenter's theme(): the design's settings of this test. */
+    function theme($key, $default = null)
+    {
+        return $GLOBALS['__theme'][$key] ?? $default;
+    }
+}
+
 /** A play source with these rows, that counts how often it is asked. */
 function plays(array $servers, array $history = [], array $streams = []): PlaySource
 {
@@ -39,7 +47,7 @@ function plays(array $servers, array $history = [], array $streams = []): PlaySo
 /** The extension with that play source, and nothing kept from another test. */
 function mediaExt(PlaySource $source): Paywarr
 {
-    foreach (['paywarr:plays:30', 'paywarr:streams:now', 'paywarr:tracearr:silo', 'paywarr:catalog-tracearr-servers', 'paywarr:continue:v2:1', 'paywarr:recs:v3:1'] as $key) {
+    foreach (['paywarr:plays:30', 'paywarr:streams:now', 'paywarr:tracearr:silo', 'paywarr:catalog-tracearr-servers', 'paywarr:continue:v3:1', 'paywarr:recs:v4:1'] as $key) {
         Cache::forget($key);
     }
     $ext = ext(['tracearr_url' => 'http://tracearr.test', 'tracearr_api_key' => 'k']);
@@ -149,13 +157,118 @@ test('media: a server\'s name proves whose play it is only when no other server 
     same(['south'], $names([$north, $south], 'South', ':1000000010', ['paywarr_server_connection:1000000010' => $identity]), 'an additional server: its own name, never the main one\'s');
 
     \TestWizarr::$additionalServers = [$north, $south];
-    $told = mediaCall(mediaExt(plays([['server_name' => 'north', 'server_type' => 'jellyfin'], ['server_name' => 'Basement', 'server_type' => 'jellyfin']])), 'unmatchedServerNames');
+    $told = mediaCall(mediaExt(plays([['server_name' => 'north', 'server_type' => 'jellyfin', 'server_id' => 'n'], ['server_name' => 'Basement', 'server_type' => 'jellyfin', 'server_id' => 's']])), 'unlinkedServers');
     ok(count($told) === 1 && str_contains($told[0], '"south"') && str_contains($told[0], 'basement'), 'the admin is told which server has another name in Tracearr');
     \TestWizarr::$additionalServers = [$record(1, 'Silo A', 'http://a.test', 'silo')];
     same(null, mediaExt(plays([]))->siloNames('http://a.test/'), 'one Silo: every Silo account is on it');
     \TestWizarr::$additionalServers[] = $record(2, 'Silo B', 'http://b.test', 'silo');
     same([['silo a'], []], [mediaExt(plays([]))->siloNames('http://a.test/'), mediaExt(plays([]))->siloNames('http://c.test')], 'two: only the one asked, and none when it is not known');
     \TestWizarr::$additionalServers = [];
+});
+
+test('media: a server is known by its ID in Tracearr, so a new name on either side changes nothing', function () {
+    $shop = fn (string $north, string $south, array $chosen = []) => ['jellyfin|n' => ['type' => 'jellyfin', 'names' => [$north], 'chosen' => $chosen], 'jellyfin|s' => ['type' => 'jellyfin', 'names' => [$south], 'chosen' => []]];
+    $seen = fn (string $one, string $two) => [['id' => '1', 'type' => 'jellyfin', 'name' => $one], ['id' => '2', 'type' => 'jellyfin', 'name' => $two]];
+    $ids = fn (array $links) => array_map(fn ($link) => $link['id'], $links);
+    $both = ['jellyfin|n' => '1', 'jellyfin|s' => '2'];
+
+    $kept = Paywarr::linkServers($shop('north', 'south'), $seen('north', 'south'), []);
+    same($both, $ids($kept), 'found by the name once');
+    same($both, $ids(Paywarr::linkServers($shop('attic', 'south'), $seen('north', 'south'), $kept)), 'a new name in Paywarr');
+    $links = Paywarr::linkServers($shop('north', 'south'), $seen('cellar', 'south'), $kept);
+    same([$both, 'cellar'], [$ids($links), $links['jellyfin|n']['name']], 'a new name in Tracearr, and plays are read under that one');
+    same($both, $ids(Paywarr::linkServers($shop('attic', 'south'), null, $kept)), 'Tracearr is down: what was found holds');
+    same([], $ids(Paywarr::linkServers($shop('north', 'south'), $seen('south', 'north'), $kept)), 'the two changed names: not certain, so neither, and not the other one\'s either');
+    same(['jellyfin|n' => '2'], $ids(Paywarr::linkServers($shop('north', 'south', ['2']), $seen('north', 'south'), $kept)), 'what the admin chose comes first, and nobody else gets that server');
+    same(['jellyfin|s' => '2'], $ids(Paywarr::linkServers($shop('north', 'south', ['9']), $seen('north', 'south'), [])), 'one that is chosen and gone is not replaced by its name');
+    same([], $ids(Paywarr::linkServers($shop('north', 'north'), $seen('north', 'north'), [])), 'one name for two: no proof');
+    same(['jellyfin|s' => '2'], $ids(Paywarr::linkServers($shop('basement', 'south'), $seen('north', 'south'), [])), 'a name that is not there is not guessed');
+    same([['id' => '1', 'name' => '']], array_values(Paywarr::linkServers(['jellyfin|n' => ['type' => 'jellyfin', 'names' => ['a'], 'chosen' => ['1']]], $seen('home', 'home'), [])), 'chosen among two with one name: its ID counts, the name does not');
+
+    $record = fn (int $id, string $name, string $host) => (object) ['id' => $id, 'name' => $name, 'extension' => 'Paywarr', 'settings' => settings(['backend' => 'own', 'media_type' => 'jellyfin', 'host' => $host, 'api_key' => 'k'])];
+    $watched = fn (string $north) => [['server_name' => $north, 'server_type' => 'jellyfin', 'server_id' => 'n'], ['server_name' => 'South', 'server_type' => 'jellyfin', 'server_id' => 's']];
+    $play = fn (string $server, string $id) => ['server_type' => 'jellyfin', 'server_name' => $server] + ($id !== '' ? ['server_id' => $id] : []);
+    try {
+        \TestWizarr::$additionalServers = [$north = $record(9, 'North', 'http://north.test'), $record(10, 'South', 'http://south.test')];
+        $service = viewer(1, 'Jellyfin');
+        $service->product->server = $north;
+        mediaCall(mediaExt(plays($watched('North'))), 'playServers');
+        $north->name = 'Attic';
+        $ext = mediaExt(plays($watched('Cellar')));
+        $accounts = mediaCall($ext, 'deviceAccounts', [$service]);
+        $mine = fn (array $row) => mediaCall($ext, 'ownsDeviceRow', $accounts, $row, 'anna');
+        same([true, true, true, false, false, false], [$mine($play('North', 'n')), $mine($play('Cellar', 'n')), $mine($play('Cellar', '')), $mine($play('South', 's')), $mine($play('Cellar', 's')), $mine($play('Attic', ''))],
+            'after two new names: by ID whatever the play calls it; another ID never, also under the same name');
+        same([1, null], array_map(fn ($row) => mediaCall($ext, 'playOwner', ['jellyfin|anna' => array_fill_keys(array_keys($accounts['jellyfin|anna']), 1)], $row + ['username' => 'anna']), [$play('Cellar', 'n'), $play('Cellar', 's')]), 'and so for mails');
+        same(['cellar'], $ext->serverNames($service, ':1', ['wizarr_server:1' => 'Jellyfin']), 'My stats is told the name it has in Tracearr now');
+    } finally {
+        \TestWizarr::$additionalServers = [];
+        Paywarr::storePut('play_servers', []);
+    }
+});
+
+test('media: a wide picture comes from the media server the play was on, and only when that is certain', function () {
+    $record = fn (int $id, string $name, string $host, string $type) => (object) ['id' => $id, 'name' => $name, 'extension' => 'Paywarr', 'settings' => settings(['backend' => 'own', 'media_type' => $type, 'host' => $host, 'api_key' => 'secret-key'])];
+    try {
+        \TestWizarr::$additionalServers = [$record(9, 'North', 'http://north.test', 'jellyfin'), $record(10, 'Den', 'http://den.test:32400', 'plex')];
+        Paywarr::storePut('play_servers', []);
+        $ext = mediaExt(plays([['server_name' => 'North', 'server_type' => 'jellyfin', 'server_id' => 'n'], ['server_name' => 'Den', 'server_type' => 'plex', 'server_id' => 'd']]));
+        $path = fn (array $play) => mediaCall($ext, 'backdropPath', $play + ['media_type' => 'movie', 'rating_key' => 'abc-1', 'server_type' => 'jellyfin', 'server_id' => 'n']);
+        same('art:9:abc-1', $path([]), 'a film');
+        same('art:9:show7', $path(['media_type' => 'episode', 'grandparent_rating_key' => 'show7']), 'an episode has its series\' picture');
+        same('art:10:42', $path(['server_type' => 'plex', 'server_id' => 'd', 'rating_key' => '42']), 'Plex');
+        same([null, null, null, null], [$path(['server_id' => 'x']), $path(['server_id' => '']), $path(['server_type' => 'silo']), $path(['rating_key' => '../../System'])], 'another server, none, Silo, or an ID that is none: no picture');
+        same('2~tautulli-art:42', $path(['server_type' => 'plex', 'rating_key' => '42', 'poster_url' => '2~tautulli:42']), 'through the Tautulli that told of it');
+    } finally {
+        \TestWizarr::$additionalServers = [];
+        Paywarr::storePut('play_servers', []);
+    }
+    $T = \Paymenter\Extensions\Servers\Paywarr\TautulliClient::class;
+    same([true, true, false, false, false], array_map([$T, 'isPosterPath'], ['tautulli:42', 'tautulli-art:42:720', 'tautulli-art:42', 'tautulli:42:720', 'tautulli-art:42:720/../x']), 'only a number and a width');
+    $item = mediaCall($ext, 'withBackdrop', ['art' => 'art:9:abc', 'title' => 'A'], []);
+    ok(str_ends_with($item['backdropSet'], ' 1440w') && str_contains($item['backdropSet'], ' 720w') && count($item['arts']) === 2, 'one for a phone, one for a computer');
+    ok(!str_contains($item['backdrop'] . $item['backdropSet'], 'abc'), 'the address does not say which title');
+    same(null, mediaCall($ext, 'withBackdrop', ['art' => 'art:9:abc'], [array_key_last($item['arts']) => true])['backdrop'], 'one the server did not have is not asked for again');
+    same(null, mediaCall($ext, 'withBackdrop', ['art' => null], [])['backdrop'], 'none: the design draws without');
+});
+
+test('media: a picture is served only to who was shown it, also when it is kept already', function () {
+    $ext = mediaExt(plays([]));
+    $key = Paywarr::posterKey('/api/v1/images/proxy?x');
+    $get = function (?int $who, bool $showcase = false) use ($key) {
+        \Illuminate\Support\Facades\Auth::$user = $who === null ? null : (object) ['id' => $who];
+        $ext = ext($showcase ? ['showcase' => '1'] : []);
+        try {
+            return $ext->posterImage($key)->headers['Cache-Control'] ?? 'served';
+        } catch (Throwable $e) {
+            return 'refused';
+        }
+    };
+    $was = \Illuminate\Support\Facades\Auth::$user ?? null;
+    Cache::put('paywarr:poster:' . $key, ['type' => 'image/png', 'body' => base64_encode('x')], 60);
+    mediaCall($ext, 'givePictures', '11', [$key => '/api/v1/images/proxy?x']);
+    same(['private, max-age=86400', 'refused', 'refused'], [$get(11), $get(22), $get(null)], 'the customer; another one; a visitor');
+    mediaCall($ext, 'givePictures', 'public', [$key => '/api/v1/images/proxy?x']);
+    same(['public, max-age=86400', 'refused'], [$get(null, true), $get(null)], 'the selection for visitors, and no longer once it is switched off');
+    foreach (['paywarr:pictures:11', 'paywarr:pictures:public', 'paywarr:poster:' . $key] as $kept) {
+        Cache::forget($kept);
+    }
+    \Illuminate\Support\Facades\Auth::$user = $was;
+});
+
+test('media: each part has its own switch, and one that is off is not asked for', function () {
+    $fields = require dirname(__DIR__, 2) . '/themes/paywarr/data/media-fields.php';
+    $code = file_get_contents(dirname(__DIR__, 2) . '/extensions/Servers/Paywarr/Concerns/MediaExperience.php') . file_get_contents(dirname(__DIR__, 2) . '/extensions/Servers/Paywarr/Concerns/Posters.php');
+    foreach ($fields as $field) {
+        $part = substr($field['name'], 6);
+        ok($field['default'] === true && (str_contains($code, "showsMedia('$part')") || str_contains($code, "\$on('$part',")), "$part: on from the start, and the switch is read");
+    }
+    $was = $GLOBALS['__theme'] ?? [];
+    $source = plays([], [], [['id' => 's']]);
+    $ext = mediaExt($source);
+    $GLOBALS['__theme'] = ['media_playing' => false, 'media_continue' => false];
+    same([false, false, true], array_map(fn ($part) => mediaCall($ext, 'showsMedia', $part), ['playing', 'continue', 'requests']), 'each for itself');
+    $GLOBALS['__theme'] = $was;
 });
 
 test('media: what is playing, only the customer\'s own, with how far it is', function () {

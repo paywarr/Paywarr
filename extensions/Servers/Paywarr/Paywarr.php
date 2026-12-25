@@ -312,6 +312,7 @@ class Paywarr extends Server
             default => ['http://192.168.1.10:8096', 'https://media.example.com', 'Choose the connection type for credential instructions.', 'Address Paymenter uses to reach the server.'],
         };
         $fields = [];
+        $servers = $connection === '' ? [] : $this->playServerOptions($connection);
         foreach ($this->allConfigFields() as $field) {
             $name = $field['name'];
             if (!in_array($name, self::CONNECTION_KEYS, true)) {
@@ -320,12 +321,17 @@ class Paywarr extends Server
             if ($name === 'requests_seerr_instance' && !isset(OwnClient::TYPES[$connection])) {
                 continue;
             }
+            // Nothing to choose from: without Tracearr, or when it does not answer. What was chosen stays.
+            if ($name === 'play_server' && $servers === []) {
+                continue;
+            }
             $fields[] = match ($name) {
                 'connection_type' => array_replace($field, ['default' => $connection]),
                 'host' => array_replace($field, ['placeholder' => $example, 'description' => $addressHelp],
                     $connection === 'plex' ? ['action' => \Paymenter\Extensions\Servers\Paywarr\Admin\ConnectPlexServer::class] : []),
                 'public_url' => array_replace($field, ['placeholder' => $access]),
                 'api_key' => array_replace($field, ['label' => $connection === 'plex' ? 'Plex token' : 'API key', 'description' => $credential]),
+                'play_server' => array_replace($field, ['options' => $servers]),
                 default => $field,
             };
         }
@@ -381,6 +387,14 @@ class Paywarr extends Server
                 'required' => false,
                 'options' => self::connectionOptions('seerr'),
                 'description' => 'Select the Seerr connected to this media server to enable requests when it is an additional server on a product.',
+            ],
+            [
+                'name' => 'play_server',
+                'label' => 'This server in Tracearr',
+                'type' => 'select',
+                'required' => false,
+                'options' => [],
+                'description' => 'Empty: found by its name once and then remembered, so either name can change. Choose it when the names differ. Customers see what they watched only on a server that is certain.',
             ],
             [
                 'name' => 'refund_action',

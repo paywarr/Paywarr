@@ -31,6 +31,12 @@ trait MediaExperience
         }
     }
 
+    /** Whether the shop shows this part: the fields under Media servers in the design (themes/paywarr/data/media-fields.php). A part that is off is not asked for either. */
+    private function showsMedia(string $part): bool
+    {
+        return !function_exists('theme') || (bool) theme('media_' . $part, true);
+    }
+
     /** app('wizarr.media'): subscriptions with their servers, notices, what needs doing and where to go. */
     public function mediaExperience($user, ?int $now = null): array
     {
@@ -64,7 +70,7 @@ trait MediaExperience
             'checklistClose' => $this->routeOr('extensions.wizarr.checklist.close', '/paywarr/checklist/close'),
             'notices' => $quietly(fn () => $this->noticesFor($user, $now)),
             'planned' => $quietly(fn () => $this->upcomingFor($user, $now)),
-            'community' => $quietly(fn () => $this->dashboardCommunity($user)),
+            'community' => !$this->showsMedia('community') ? [] : $quietly(fn () => $this->dashboardCommunity($user)),
             'links' => $quietly(fn () => $this->mediaLinks($user)),
             'later' => $running !== [] ? $this->routeOr('extensions.wizarr.dashboard.more', '/paywarr/dashboard/more') : null,
         ];
@@ -90,7 +96,7 @@ trait MediaExperience
             'extra' => $this->isGift($settings) || $this->isTopUp($settings),
             'streams' => max(0, (int) ($settings['max_streams'] ?? 0)),
             'seats' => 1 + $this->extraUsers($settings, $properties),
-            'servers' => $service->status === 'pending' ? [] : $this->mediaServers($service, $properties, $service->status === 'active' ? $mine($watch) : [], $service->status === 'active' ? $mine($create) : [], $uptime, $now),
+            'servers' => $service->status === 'pending' || !$this->showsMedia('servers') ? [] : $this->mediaServers($service, $properties, $service->status === 'active' ? $mine($watch) : [], $service->status === 'active' ? $mine($create) : [], $uptime, $now),
         ];
     }
 
@@ -189,6 +195,7 @@ trait MediaExperience
                 return $else;
             }
         };
+        $on = fn (string $part, callable $read, $else = []) => $this->showsMedia($part) ? $quietly($read, $else) : $else;
         $targets = [];
         foreach ($services as $service) {
             if ($service->status === 'active' && $service->product) {
@@ -200,16 +207,16 @@ trait MediaExperience
 
         return [
             'open' => $links,
-            'playing' => $quietly(fn () => $this->mediaPlaying($user)),
+            'playing' => $on('playing', fn () => $this->mediaPlaying($user)),
             'shelves' => $quietly(fn () => $this->posterShelves($user, $links, $catalog, array_column($targets, 'type', 'connection'))),
-            'episodes' => $quietly(fn () => $this->myNewEpisodes($user, $services)),
-            'requests' => $quietly(fn () => $this->dashboardRequests($user), null),
-            'library' => self::libraryTotals($catalog),
-            'libraries' => self::libraryRows($catalog),
-            'coming' => $quietly(fn () => $this->dashboardComing()),
-            'comingUrl' => $quietly(fn () => $this->comingSoonConfigured() ? $this->comingUrl() : null, null),
+            'episodes' => $on('episodes', fn () => $this->myNewEpisodes($user, $services)),
+            'requests' => $on('requests', fn () => $this->dashboardRequests($user), null),
+            'library' => $on('library', fn () => self::libraryTotals($catalog)),
+            'libraries' => $on('library', fn () => self::libraryRows($catalog)),
+            'coming' => $on('coming', fn () => $this->dashboardComing()),
+            'comingUrl' => $on('coming', fn () => $this->comingSoonConfigured() ? $this->comingUrl() : null, null),
             // Paywarr Stats answers with the customer's own numbers; without it, null.
-            'stats' => $quietly(fn () => function_exists('event') ? (array_values(array_filter((array) event('paywarr.media.stats', [$user])))[0] ?? null) : null, null),
+            'stats' => $on('stats', fn () => function_exists('event') ? (array_values(array_filter((array) event('paywarr.media.stats', [$user])))[0] ?? null) : null, null),
         ];
     }
 

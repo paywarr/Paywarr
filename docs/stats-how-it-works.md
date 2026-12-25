@@ -152,6 +152,6 @@ grep -h "Paywarr Stats" /opt/paymenter/storage/logs/laravel-$(date +%F).log | ta
 | `Silo refused … (403)` | The key must belong to an admin account, with full access or `admin:monitor:read` |
 | No posters or genres for Silo customers | The key has only `admin:monitor:read`, or your admin account's main profile has a PIN; posters need full access and a profile without PIN |
 | "Nothing watched yet" for someone who has watched | Their username in Tracearr differs from the one Paywarr recorded, or the account is removed in Tracearr |
-| `media account(s) left out: Tracearr knows the name, but not on a server Paywarr put the customer on` in the log | Give the servers the same names in Tracearr as in Paywarr (the customer's subscription shows Paywarr's name under Media server) |
+| `media account(s) left out: Tracearr knows the name, but not on a server Paywarr put the customer on` in the log | Choose the server under *This server in Tracearr*, on the server in Paywarr under Connection. It is found by itself when both have the same name |
 
 [← Paywarr Stats](stats.md)

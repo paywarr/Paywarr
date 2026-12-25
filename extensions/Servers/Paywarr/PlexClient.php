@@ -40,6 +40,17 @@ class PlexClient
         ], fn ($v) => $v !== null && $v !== '');
     }
 
+    /** A title's wide picture, resized by Plex; null when it has none. @return array{body: string, type: string}|null */
+    public function backdrop(string $id, int $width): ?array
+    {
+        try {
+            return OwnClient::picture(self::request('GET', rtrim($this->url, '/') . '/photo/:/transcode', ['Accept' => 'image/*'] + self::headers($this->clientId, $this->token),
+                ['query' => ['url' => '/library/metadata/' . $id . '/art', 'width' => $width, 'height' => intdiv($width * 9, 16), 'minSize' => 1, 'upscale' => 0]], 'the Plex server', $this->timeout));
+        } catch (RuntimeException) {
+            return null;
+        }
+    }
+
     /** The server: name, version and machine ID; and the owner's plex.tv name. */
     public function test(): array
     {

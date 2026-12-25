@@ -24,6 +24,11 @@ class PlexAccessClient extends OwnClient
         return $this->server ??= $this->plex->test();
     }
 
+    public function backdrop(string $id, int $width): ?array
+    {
+        return ctype_digit($id) ? $this->plex->backdrop($id, $width) : null;
+    }
+
     private function machine(): string
     {
         return $this->status()['machine'];

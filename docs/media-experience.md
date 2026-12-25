@@ -52,6 +52,9 @@ come, and bring `views/media/more.blade.php`, which gets `$media`:
 | `coming`, `comingUrl` | What comes out soon | Sonarr or Radarr |
 | `stats` | The last 30 days, day by day, series and streak | Paywarr Stats |
 
+A part that belongs higher up on the page carries `data-place="ID"`: it takes over what the element with that ID holds.
+Put something there with the page that is true without it, such as the next renewal, so nothing jumps and nothing is empty.
+
 Stopping a stream is `@include('parts.media.stop', ['stream' => $row])`. It posts to *My devices*, which checks again
 whose stream it is.
 
@@ -62,19 +65,42 @@ print the hook. A design without it keeps the classic cards, and nothing changes
 
 - A play belongs to a customer when both the user name **and** the server match a subscription of theirs. Two customers
   called "anna" on two servers never see each other's plays.
-- Nothing is guessed. The play's server must have the name the media server has in Paywarr: the name of the Paywarr
-  server that connects to it, or the one recorded on the subscription. A name two media servers share proves nothing, nor
-  does a bare "Jellyfin" when the shop has two of them (`serverNames()`). If Tracearr calls a server something else, these
-  parts stay empty for its customers. Give the servers the same names in both; the health check names the ones that differ.
-- My stats also finds a customer by the media server's own user ID, which Paywarr keeps; then the names may differ. Not for
-  Silo: every Silo numbers its accounts from 1, so its ID counts together with the server only.
+- A server is known by its **ID in Tracearr** (`playServers()`), so a new name in Paywarr or in Tracearr changes nothing.
+  Paywarr finds the ID once, when exactly one server of the same type has the same name on both sides, and keeps it. An
+  admin can choose it instead: *This server in Tracearr*, on the server under Connection. That choice comes first.
+- Nothing is guessed. Two servers on one ID, one name for two servers, two servers that changed names with each other, or a
+  chosen server that is gone: not certain, so its customers see nothing here, and the health check says which server to
+  choose. "The only Jellyfin in Tracearr" is no proof either. A server with another address is a new server.
+- A play that has a server ID is matched by that alone. The name counts only for a play without an ID, and for a server
+  that is not linked (`serverMarks()`, `rowMarks()`).
+- Tracearr's public API does not give the media server's own machine ID. That is why the link is Tracearr's ID.
+- My stats also finds a customer by the media server's own user ID, which Paywarr keeps. Not for Silo: every Silo numbers
+  its accounts from 1, so its ID counts together with the server only.
 - Tautulli watches one Plex server, and Plex user names are unique: there the name is enough.
 - Mails about new episodes and new devices, challenges and "Watch something" follow the same rule
   (`deviceAccounts()` and `playOwners()` in `Concerns/Devices.php`). Use them; never compare user names yourself.
-- A stream limit counts the customer's own server. Only when the play source calls that server something else does the
-  name decide, because the limit would otherwise stop working. The customer is not told what was playing.
+- A stream limit counts the customer's own server. Only when that server is not linked to one in Tracearr does the
+  user name decide, because the limit would otherwise stop working. The customer is not told what was playing.
 - Shelves show titles only from libraries the subscription gives access to.
 - Paused and ended subscriptions give no way in.
+
+## Pictures
+
+Every picture comes through Paywarr (`/paywarr/poster/{key}`), so no address, key or title of a server reaches the page.
+
+- **Who may fetch it.** Only the signed-in customer it was shown to (`givePictures()`), checked before what is kept, and
+  answered with `Cache-Control: private`. The selection for visitors is public while that setting is on.
+- **Kept a day** by Paywarr and by the browser. A picture a server did not have is not asked for again that day.
+- **Wide pictures** are on `shelves.continue` only: `backdrop` and `backdropSet` (720 and 1440 wide, for `srcset`), or
+  null. The media server makes them that size. Tracearr passes on posters only, so they come from the media server itself
+  (Plex, Jellyfin, Emby) or through Tautulli. Silo has none: it does not say where they are.
+- A design draws without: `backdrop` null means the poster, and a picture that fails leaves the design's own surface.
+  Give each `<img>` its size, `loading="lazy"` and `sizes`, and the words outside the picture.
+
+## Switches
+
+Each part has a switch in Theme Studio, under **Dashboard → Media servers** (`themes/paywarr/data/media-fields.php`), the
+same in every design. A part that is off is not asked for. A design does nothing for it: the part is empty.
 
 ## How often a server is asked
 

@@ -5,6 +5,7 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
@@ -26,9 +27,9 @@ trait Devices
 
     /**
      * The customer's accounts, for everything that shows or uses what someone
-     * played: "type|username" => the servers Paywarr put that user on. The same
-     * name on another server is someone else; without a server's name nothing
-     * matches. Tautulli watches one Plex server and leaves its name out of the
+     * played: "type|username" => the servers Paywarr put that user on, as
+     * serverMarks() writes them. The same name on another server is someone
+     * else; without a server nothing matches. Tautulli watches one Plex server and leaves its name out of the
      * history, and Plex user names are unique: true.
      */
     private function deviceAccounts(iterable $services): array
@@ -42,13 +43,13 @@ trait Devices
                     continue;
                 }
                 $suffix = substr((string) $key, strlen(self::PROP_USERS));
-                $names = $tautulli ? [] : $this->serverNames($service, $suffix, $properties);
+                $marks = $tautulli ? [] : $this->serverMarks($service, $suffix, $properties);
                 foreach ($this->streamAccounts([$key => $value]) as $account) {
                     if ($tautulli && str_starts_with($account, 'plex|')) {
                         $accounts[$account] = true;
                     }
-                    foreach ($names as $name) {
-                        $accounts[$account][$name] = true;
+                    foreach ($marks as $mark) {
+                        $accounts[$account][$mark] = true;
                     }
                 }
             }
@@ -58,43 +59,185 @@ trait Devices
     }
 
     /**
-     * What the media server of one grant (":4", or "" for one from before 1.11)
-     * is called: the names of the Paywarr servers that connect to it, and the
-     * one recorded on the subscription. Lower case. A name two media servers
-     * share proves nothing, nor does a bare "Jellyfin" (recorded for a direct
-     * connection) when the shop has more of them.
+     * What the play source calls the media server of one grant (":4", or ""
+     * for one from before 1.11), lower case. A server linked by its ID
+     * (playServers()): the name it has there now, whatever Paywarr calls it.
+     * Else the names of the Paywarr servers that connect to it, and the one
+     * recorded on the subscription. A name two media servers share proves
+     * nothing, nor does a bare "Jellyfin" (recorded for a direct connection)
+     * when the shop has more of them.
      *
      * @return string[]
      */
     public function serverNames(Service $service, string $suffix, array $properties): array
     {
-        $grant = ltrim($suffix, ':');
+        [$identity, $label] = $this->grantServer($service, $suffix, $properties);
+        $links = $this->playServers();
+        if (isset($links[$identity])) {
+            return $links[$identity]['name'] !== '' ? [$links[$identity]['name']] : [];
+        }
+        $shop = $this->shopServers();
+        $names = $shop[$identity]['names'] ?? [];
+        $alone = count(array_filter($shop, fn ($server) => $server['type'] === $label)) < 2;
+        if ($label !== '' && ((int) ltrim($suffix, ':') > self::ADDITIONAL_SERVER_OFFSET || $alone || !in_array($label, ['plex', 'jellyfin', 'emby', 'silo'], true))) {
+            $names[] = $label;
+        }
+        $others = array_merge(array_column(array_diff_key($links, [$identity => 1]), 'name'), ...array_column(array_diff_key($shop, [$identity => 1]), 'names'));
+
+        return array_values(array_unique($identity === '' ? $names : array_diff($names, $others)));
+    }
+
+    /**
+     * The same, as rowMarks() writes a play's server: "#ID" for a linked
+     * server, with "~name" for a play that comes without an ID, else the names.
+     *
+     * @return string[]
+     */
+    private function serverMarks(Service $service, string $suffix, array $properties): array
+    {
+        $link = $this->playServers()[$this->grantServer($service, $suffix, $properties)[0]] ?? null;
+        $names = $this->serverNames($service, $suffix, $properties);
+
+        return $link === null ? $names : ['#' . $link['id'], ...array_map(fn ($name) => '~' . $name, $names)];
+    }
+
+    /** How a play or a stream may name its server: by ID when it has one; a linked server's name counts only without. */
+    private static function rowMarks(array $row): array
+    {
+        $id = (string) ($row['server_id'] ?? '');
+        $name = strtolower(trim((string) ($row['server_name'] ?? '')));
+
+        return [...($id !== '' ? ['#' . $id] : []), ...($name !== '' ? [$name, ...($id === '' ? ['~' . $name] : [])] : [])];
+    }
+
+    /** The connection of one grant ("" when it is not known any more), and the name recorded for it. */
+    private function grantServer(Service $service, string $suffix, array $properties): array
+    {
+        $grant = (int) ltrim($suffix, ':');
         $ext = $this->forServiceServer($service);
-        $label = strtolower(trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')));
-        $additional = (int) $grant > self::ADDITIONAL_SERVER_OFFSET;
         $identity = $ext->connectionIdentity();
-        if ($additional) {
-            $connection = $ext->additionalConnections()[(int) $grant - self::ADDITIONAL_SERVER_OFFSET] ?? null;
+        if ($grant > self::ADDITIONAL_SERVER_OFFSET) {
+            $connection = $ext->additionalConnections()[$grant - self::ADDITIONAL_SERVER_OFFSET] ?? null;
             $identity = $connection !== null ? $connection['ext']->connectionIdentity() : '';
             // The Paywarr server points at another media server by now: only the recorded name is left.
             if (($properties[self::PROP_SERVER_CONNECTION . $suffix] ?? '') !== hash('sha256', $identity)) {
                 $identity = '';
             }
         }
-        $shop = $this->shopServers();
-        $names = $shop[$identity]['names'] ?? [];
-        $alone = count(array_filter($shop, fn ($server) => $server['type'] === $label)) < 2;
-        if ($label !== '' && ($additional || $alone || !in_array($label, ['plex', 'jellyfin', 'emby', 'silo'], true))) {
-            $names[] = $label;
-        }
-        $others = array_merge(...array_column(array_diff_key($shop, [$identity => 1]), 'names'));
 
-        return array_values(array_unique($identity === '' ? $names : array_diff($names, $others)));
+        return [$identity, strtolower(trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')))];
+    }
+
+    private ?array $playServers = null;
+
+    /**
+     * The shop's media servers in Tracearr, by the ID Tracearr gave them:
+     * connection => [id, name there now]. Chosen on the server in Paywarr, or
+     * found once by the name and kept, so a later new name on either side
+     * changes nothing.
+     */
+    private function playServers(): array
+    {
+        if ($this->playServers !== null) {
+            return $this->playServers;
+        }
+        if ($this->playSourceKind() !== 'tracearr') {
+            return $this->playServers = [];
+        }
+        $kept = (array) self::storeGet('play_servers', []);
+        $watched = $this->watchedServers();
+        $this->playServers = self::linkServers($this->shopServers(), $watched, $kept);
+        // One that is missing or contradicts itself stays kept, so no other server is given its ID by name.
+        $keep = $this->playServers + array_filter(array_intersect_key($kept, $this->shopServers()), fn ($link) => !in_array($link['id'], array_column($this->playServers, 'id'), true));
+        if ($watched !== null && $keep != $kept) {
+            self::storePut('play_servers', $keep);
+        }
+
+        return $this->playServers;
+    }
+
+    /** Tracearr's servers as [id, type, name], kept 5 minutes; null when it does not answer, asked again after one. */
+    private function watchedServers(): ?array
+    {
+        $rows = $this->playSourceServers();
+
+        return $rows === null ? null : array_values(array_filter(array_map(fn ($row) => empty($row['historical']) && (string) ($row['server_id'] ?? '') !== ''
+            ? ['id' => (string) $row['server_id'], 'type' => strtolower((string) ($row['server_type'] ?? '')), 'name' => strtolower(trim((string) ($row['server_name'] ?? '')))] : null, $rows)));
+    }
+
+    private function playSourceServers(): ?array
+    {
+        $rows = Cache::get('paywarr:catalog-tracearr-servers');
+        if ($rows === null) {
+            try {
+                $rows = $this->playSource()?->servers() ?? [];
+            } catch (Throwable $e) {
+                $rows = false;
+            }
+            Cache::put('paywarr:catalog-tracearr-servers', $rows, $rows === false ? 60 : 300);
+        }
+
+        return $rows === false ? null : $rows;
+    }
+
+    /**
+     * Which server in Tracearr is which in Paywarr. What the admin chose
+     * comes first, then what was found before, then a name only one server
+     * has on both sides. Whatever contradicts itself links nothing: two on
+     * one ID, or a kept one that by now has the name of another server.
+     *
+     * @param  array  $shop  shopServers()
+     * @param  ?array  $watched  watchedServers(); null = Tracearr did not answer, and what was found before holds
+     * @param  array  $kept  connection => [id, name]
+     */
+    public static function linkServers(array $shop, ?array $watched, array $kept): array
+    {
+        $links = [];
+        foreach ($shop as $identity => $server) {
+            $chosen = array_values(array_unique($server['chosen'] ?? []));
+            $mine = fn (string $id) => $watched === null ? ['id' => $id, 'name' => ($kept[$identity]['id'] ?? null) === $id ? (string) $kept[$identity]['name'] : '']
+                : (array_values(array_filter($watched, fn ($one) => $one['id'] === $id && $one['type'] === $server['type']))[0] ?? null);
+            if ($chosen !== []) {
+                $links[$identity] = count($chosen) === 1 ? $mine($chosen[0]) : null;
+
+                continue;
+            }
+            $others = array_merge([], ...array_column(array_diff_key($shop, [$identity => 1]), 'names'));
+            if (isset($kept[$identity]['id'])) {
+                $link = $mine((string) $kept[$identity]['id']);
+                if ($link !== null) {
+                    $links[$identity] = in_array($link['name'], array_diff($others, $server['names']), true) ? null : $link;
+
+                    continue;
+                }
+            }
+            $names = array_diff($server['names'], $others);
+            $taken = array_column(array_intersect_key(array_diff_key($kept, [$identity => 1]), $shop), 'id');
+            $same = array_values(array_filter($watched ?? [], fn ($one) => $one['type'] === $server['type'] && in_array($one['name'], $names, true) && !in_array($one['id'], $taken, true)));
+            $links[$identity] = count($same) === 1 ? $same[0] : null;
+        }
+        $links = array_filter($links);
+        $chosen = array_filter($links, fn ($identity) => !empty($shop[$identity]['chosen']), ARRAY_FILTER_USE_KEY);
+        $times = fn (string $id, array $of) => count(array_keys(array_column($of, 'id'), $id, true));
+        $links = array_filter($links, fn ($link, $identity) => $times($link['id'], isset($chosen[$identity]) ? $chosen : $links) === 1, ARRAY_FILTER_USE_BOTH);
+
+        // A name two servers have in Tracearr says nothing about a play without an ID.
+        $named = array_count_values(array_map(fn ($one) => $one['type'] . '|' . $one['name'], $watched ?? []));
+
+        return array_map(fn ($link) => ['id' => $link['id'], 'name' => ($named[($link['type'] ?? '') . '|' . $link['name']] ?? 1) === 1 ? $link['name'] : ''], $links);
+    }
+
+    /** For the choice on a server: Tracearr's servers of its type. */
+    private function playServerOptions(string $type): array
+    {
+        return array_values(array_map(fn ($one) => ['value' => $one['id'], 'label' => $one['name']], array_filter($this->playSourceKind() === 'tracearr'
+            ? array_map(fn ($row) => ['id' => (string) ($row['server_id'] ?? ''), 'type' => strtolower((string) ($row['server_type'] ?? '')), 'name' => (string) ($row['server_name'] ?? '')],
+                array_filter($this->playSourceServers() ?? [], fn ($row) => empty($row['historical']))) : [], fn ($one) => $one['id'] !== '' && $one['type'] === $type)));
     }
 
     private ?array $shopServers = null;
 
-    /** The shop's media servers, each once however many Paywarr servers connect to it: connection => [type, names]. */
+    /** The shop's media servers, each once however many Paywarr servers connect to it: connection => [type, names, chosen: its ID in Tracearr, record: a Paywarr server]. */
     private function shopServers(): array
     {
         if ($this->shopServers === null) {
@@ -104,7 +247,10 @@ trait Devices
                 if (($type = self::serverType($settings)) !== '') {
                     $identity = (new static($settings))->connectionIdentity();
                     $this->shopServers[$identity]['type'] = $type;
+                    $this->shopServers[$identity]['record'] ??= (int) $server->id;
                     $this->shopServers[$identity]['names'][] = strtolower(trim((string) $server->name));
+                    $chosen = trim((string) ($settings['play_server'] ?? ''));
+                    $this->shopServers[$identity]['chosen'] = array_merge($this->shopServers[$identity]['chosen'] ?? [], $chosen !== '' ? [$chosen] : []);
                 }
             }
         }
@@ -113,29 +259,21 @@ trait Devices
     }
 
     /**
-     * For the admin: servers Tracearr watches under a name Paywarr doesn't have. Their
-     * customers see nothing of what they watched, as the name is what proves whose it is.
+     * For the admin: media servers that are not linked to one in Tracearr. Their customers see
+     * nothing of what they watched, as the server is what proves whose it is.
      *
      * @return string[]
      */
-    private function unmatchedServerNames(): array
+    private function unlinkedServers(): array
     {
-        $watched = [];
-        try {
-            if ($this->playSourceKind() === 'tracearr') {
-                foreach ($this->playSource()?->servers() ?? [] as $server) {
-                    $watched[strtolower((string) ($server['server_type'] ?? ''))][] = strtolower(trim((string) ($server['server_name'] ?? '')));
-                }
-            }
-        } catch (Throwable $e) {
-            return []; // Tracearr being down is reported elsewhere.
-        }
+        $watched = $this->playSourceKind() === 'tracearr' ? $this->watchedServers() ?? [] : []; // Tracearr being down is reported elsewhere.
+        $links = $this->playServers();
         $problems = [];
-        foreach ($this->shopServers() as $server) {
-            $theirs = $watched[$server['type']] ?? [];
-            if ($theirs && !array_intersect($server['names'], $theirs)) {
-                $problems[] = 'Tracearr has no ' . ucfirst($server['type']) . ' server called "' . $server['names'][0] . '" (it has: ' . implode(', ', $theirs)
-                    . '). Give it the same name in Tracearr and Paywarr, or its customers don\'t see what they watched.';
+        foreach ($this->shopServers() as $identity => $server) {
+            $theirs = array_filter($watched, fn ($one) => $one['type'] === $server['type']);
+            if ($theirs && !isset($links[$identity])) {
+                $problems[] = 'It is not certain which ' . ucfirst($server['type']) . ' server in Tracearr is "' . $server['names'][0] . '" (Tracearr has: ' . implode(', ', array_column($theirs, 'name'))
+                    . '). Choose it on the server in Paywarr, under Connection, or its customers don\'t see what they watched.';
             }
         }
 
@@ -146,17 +284,21 @@ trait Devices
     public function siloNames(string $url): ?array
     {
         $silos = array_filter($this->shopServers(), fn ($server) => $server['type'] === 'silo');
+        $identity = 'silo|' . strtolower(rtrim(trim($url), '/'));
+        if (count($silos) < 2) {
+            return null;
+        }
+        $name = $this->playServers()[$identity]['name'] ?? null;
 
-        return count($silos) < 2 ? null : ($silos['silo|' . strtolower(rtrim(trim($url), '/'))]['names'] ?? []);
+        return $name === null ? ($silos[$identity]['names'] ?? []) : ($name === '' ? [] : [$name]);
     }
 
     private static function ownsDeviceRow(array $accounts, array $row, string $username): bool
     {
         $type = strtolower((string) ($row['server_type'] ?? ''));
         $servers = $accounts[$type . '|' . strtolower($username)] ?? [];
-        $name = strtolower(trim((string) ($row['server_name'] ?? '')));
 
-        return $type !== '' && $username !== '' && ($servers === true || ($name !== '' && isset($servers[$name])));
+        return $type !== '' && $username !== '' && ($servers === true || array_intersect_key($servers, array_flip(self::rowMarks($row))) !== []);
     }
 
     /** deviceAccounts() of many customers: "type|username" => [server => user ID], or the user ID where the name is enough. */
@@ -184,7 +326,7 @@ trait Devices
     {
         $owner = $owners[strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? $play['username'] ?? ''))] ?? null;
 
-        return is_array($owner) ? ($owner[strtolower(trim((string) ($play['server_name'] ?? '')))] ?? null) : $owner;
+        return is_array($owner) ? (array_values(array_intersect_key($owner, array_flip(self::rowMarks($play))))[0] ?? null) : $owner;
     }
 
     /** Streams now on these accounts. */
