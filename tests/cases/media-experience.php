@@ -349,6 +349,8 @@ test('media servers: the first server of a new shop can be added before there ar
     foreach (['plex', 'jellyfin', 'emby', 'silo'] as $type) {
         $names = array_column($new->getConfig(['connection_type' => $type]), 'name');
         ok(in_array('host', $names, true) && !in_array('play_server', $names, true), "$type: its fields, without a choice there is nothing for");
+    }
+});
 
 test('media: every design that draws the parts keeps to what it is given, loads pictures late and stands without them', function () {
     $root = dirname(__DIR__, 2);
