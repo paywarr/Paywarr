@@ -157,8 +157,8 @@ const pass = (what) => console.log(`  ok    ${what}`);
 
     // Everyone else gets the shop as it is, whatever the address asks for.
     const guest = await (await browser.newContext()).newPage();
-    const page = await (await guest.request.get(base + '/?seasons-preview=halloween')).text();
-    assert.ok(!page.includes('"preview":true') && !page.includes('"effect":"halloween"'), 'no preview without the permission');
+    const plain = await (await guest.request.get(base + '/?seasons-preview=halloween')).text();
+    assert.ok(!plain.includes('"preview":true') && !plain.includes('"effect":"halloween"'), 'no preview without the permission');
     pass('the preview is for admins only');
 
     assert.deepEqual(errors, [], 'no server errors or script errors');
