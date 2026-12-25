@@ -45,20 +45,23 @@
         star?.setAttribute('aria-pressed', stars().some((s) => s.u === location.pathname));
     };
 
-    /* Leaving a field can ask the server, and Filament's Next takes no press while anything is asked: the press that left
-       the field would do nothing. It is kept until the answer is there. A second press while Next is on its way is not. */
+    /* Next, while the page asks the server. Leaving a field can be what asks: Filament 5.12 then ignores the very press that
+       left it, so that press is kept until the answer is there. A second press while Next is on its way does nothing;
+       Filament 5.7 went two steps. */
     let busy = null;
     document.addEventListener('click', (e) => {
-        const next = e.target.closest?.('div[wire\\:loading\\.attr="aria-disabled"]');
-        if (!next || next === busy) return;
-        const early = next.hasAttribute('aria-disabled');
+        const next = e.target.closest?.('.fi-sc-wizard-footer > div[wire\\:loading\\.attr], .fi-sc-wizard-footer > div[wire\\:loading\\.class]');
+        if (!next) return;
+        const asking = () => next.matches('[aria-disabled], .fi-disabled'), early = asking();
+        if (early) e.stopImmediatePropagation();
+        if (early && next === busy) return;
         busy = next;
         new MutationObserver((_, seen) => {
-            if (next.hasAttribute('aria-disabled')) return;
+            if (asking()) return;
             seen.disconnect();
             busy = null;
             if (early) setTimeout(() => next.click());
-        }).observe(next, { attributes: true, attributeFilter: ['aria-disabled'] });
+        }).observe(next, { attributes: true, attributeFilter: ['aria-disabled', 'class'] });
     }, true);
 
     /* Search */
