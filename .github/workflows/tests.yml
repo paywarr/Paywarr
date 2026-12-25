@@ -93,7 +93,7 @@ jobs:
         run: |
           bash tests/dev-pipeline-test.sh
           bash tests/channel-tag-test.sh
-          bash tests/parallel-image-gates-test.sh
+          bash tests/image-gates-test.sh
 
       - name: Which checks a change needs, and the gate over them
         run: bash tests/ci-strategy-test.sh

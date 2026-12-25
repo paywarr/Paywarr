@@ -36,27 +36,33 @@ grep -Fq "github.event_name == 'pull_request' && needs.tests.result == 'skipped'
 grep -Fq "github.event_name == 'workflow_dispatch' && needs.tests.result == 'success'" "$candidate" || fail 'manual candidate bypasses tests'
 grep -Fq "cancel-in-progress: \${{ github.event_name == 'pull_request' }}" "$candidate" || fail 'obsolete PR candidate cancellation missing'
 grep -Fxq '  cancel-in-progress: true' "$ci" || fail 'superseded PR runs are not cancelled'
-grep -Fq 'bash tools/verify-channel-image.sh' "$candidate" || fail 'candidate image gates removed'
-grep -Fq 'push: false' "$candidate" || fail 'candidate must remain non-publishing'
-grep -Fq 'type=gha,scope=paywarr-channel' "$candidate" || fail 'candidate base layer reuse missing'
-grep -Fq 'cache-to: type=gha,scope=paywarr-develop-candidate,' "$candidate" || fail 'candidate cache must have separate scope'
-grep -Fq 'SECURITY_REFRESH=' "$candidate" || fail 'candidate security refresh missing'
+grep -Fq 'uses: ./.github/workflows/image.yml' "$candidate" || fail 'candidate image gates removed'
+grep -Fq 'cache: paywarr-develop-candidate' "$candidate" || fail 'candidate cache must have separate scope'
+image="$wf/image.yml"
+if grep -Eq 'docker push|push: true|packages: write|login-action' "$image" "$candidate" "$wf/previous-paymenter.yml"; then fail 'the checks can publish'; fi
+grep -Fq 'push: false' "$image" || fail 'candidate must remain non-publishing'
+grep -Fq 'type=gha,scope=paywarr-channel' "$image" || fail 'candidate base layer reuse missing'
+grep -Fq 'SECURITY_REFRESH=' "$image" || fail 'candidate security refresh missing'
+[[ "$(grep -c 'docker/build-push-action' "$image")" = 1 ]] || fail 'the image is not built once'
+grep -Fq 'gate: ${{ fromJSON(needs.build.outputs.gates) }}' "$image" || fail 'the gates do not come from tools/image-gates.sh'
+grep -Fq 'bash tools/image-load.sh "$RUNNER_TEMP/image/image.tar.zst" "$ID"' "$image" || fail 'a gate may check another image'
 
 # Images are published on request only: a tag, never a merge. A running publisher is never cancelled.
 grep -Fq "if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && github.repository == 'paywarr/Paywarr'" "$channel" || fail 'a merge can publish an image'
 grep -Fq "cancel-in-progress: \${{ !startsWith(github.ref, 'refs/tags/') }}" "$channel" || fail 'a publisher can be cancelled'
-grep -Fq 'needs: [policy, tests]' "$channel" || fail 'publication no longer depends on tests'
+grep -Fq 'needs: [policy, tests, image]' "$channel" || fail 'publication no longer depends on tests'
 grep -Fq 'uses: ./.github/workflows/tests.yml' "$channel" || fail 'publication missing reusable suite'
-grep -Fq 'bash tools/verify-channel-image.sh' "$channel" || fail 'parallel verification is not required by publisher'
-verify=tools/verify-channel-image.sh
-for gate in 'docker/smoke-test.sh' 'docker/auth-test.sh paywarr:channel-candidate sqlite' 'docker/auth-test.sh paywarr:channel-candidate mariadb' 'paywarr:channel-candidate sqlite' 'paywarr:channel-candidate mariadb' 'docker/upgrade-test.sh' 'trivy:0.58.1'; do
-  grep -Fq "$gate" "$verify" || fail "missing candidate gate: $gate"
-done
+# What is published is the image every gate loaded, with every design.
+grep -Fq 'uses: ./.github/workflows/image.yml' "$channel" || fail 'publication without the image gates'
+if grep -Eq '^ +(gates|designs):' "$channel"; then fail 'publication with fewer gates or designs'; fi
+grep -A3 '      gates:' "$image" | grep -Fxq '        default: all' || fail 'not every gate by default'
+grep -A3 '      designs:' "$image" | grep -Fxq "        default: ''" || fail 'not every design by default'
+grep -Fq 'ID: ${{ needs.image.outputs.id }}' "$channel" && grep -Fq 'bash tools/image-load.sh "$RUNNER_TEMP/image/image.tar.zst" "$ID"' "$channel" || fail 'the published image may be another'
+[[ "$(grep -c 'packages: write' "$channel")" = 1 ]] || fail 'more than the publisher may write packages'
 for gate in 'org.opencontainers.image.revision' 'org.opencontainers.image.version' 'DOCKER_CONFIG="$anon" docker pull' 'refs/heads/develop'; do
   grep -Fq "$gate" "$channel" || fail "missing publication gate: $gate"
 done
-grep -Fq 'cache-from: type=gha,scope=paywarr-channel' "$channel" || fail 'Docker layer cache missing'
-grep -Fq 'SECURITY_REFRESH=' "$channel" || fail 'security refresh missing'
+grep -Fq 'cache: paywarr-channel' "$channel" || fail 'Docker layer cache missing'
 # Every Paymenter version listed as tested stays covered: the pinned one by the candidate, the others here.
 pinned="$(sed -n 's/^ARG PAYMENTER_VERSION=v//p' docker/Dockerfile)"
 matrix="$(sed -n 's/^ *paymenter: \[\(.*\)\]$/\1/p' "$wf/previous-paymenter.yml")"

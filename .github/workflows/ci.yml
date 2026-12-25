@@ -22,6 +22,7 @@ jobs:
       pages: ${{ steps.plan.outputs.pages }}
       btcpay: ${{ steps.plan.outputs.btcpay }}
       silo: ${{ steps.plan.outputs.silo }}
+      designs: ${{ steps.plan.outputs.designs }}
     steps:
       # The merge commit GitHub tests; its first parent is the base branch.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -33,6 +34,7 @@ jobs:
         env:
           BASE_REF: ${{ github.base_ref }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          STAGE: ${{ github.event.pull_request.draft && 'draft' || 'ready' }}
         run: |
           set -euo pipefail
           # The base branch's rules: a pull request cannot loosen its own.
@@ -43,7 +45,7 @@ jobs:
           fi
           git diff --raw -z --no-renames --no-abbrev 'HEAD^1' HEAD > "$RUNNER_TEMP/changes"
           packs="$(git ls-tree --name-only HEAD theme-packs/ | sed -n 's#^theme-packs/\(paywarr-.*\)$#\1#p' | xargs)"
-          bash "$rules" "$BASE_REF" "$LABELS" "$packs" < "$RUNNER_TEMP/changes" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+          bash "$rules" "$BASE_REF" "$LABELS" "$packs" "$STAGE" < "$RUNNER_TEMP/changes" | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
   tests:
     needs: classify
@@ -121,19 +123,24 @@ jobs:
     needs: classify
     if: needs.classify.outputs.tier == 'full'
     uses: ./.github/workflows/develop-candidate.yml
+    with:
+      designs: ${{ needs.classify.outputs.designs }}
 
   previous-paymenter:
     needs: classify
     if: needs.classify.outputs.tier == 'full'
     uses: ./.github/workflows/previous-paymenter.yml
+    with:
+      designs: ${{ needs.classify.outputs.designs }}
 
   new-paymenter:
     needs: classify
     if: needs.classify.outputs.tier == 'full'
     uses: ./.github/workflows/paymenter-candidate.yml
 
+  # GitHub does not merge a draft. Its gate has another name, so nothing on it can be read as the final result.
   gate:
-    name: CI gate
+    name: ${{ github.event.pull_request.draft && 'CI gate (draft)' || 'CI gate' }}
     if: always()
     needs: [classify, tests, themes, pages, btcpay, silo, image, previous-paymenter, new-paymenter]
     runs-on: ubuntu-24.04

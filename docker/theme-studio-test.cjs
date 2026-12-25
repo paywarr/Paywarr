@@ -8,7 +8,8 @@ const { inspect, upstream } = require('./theme-test.cjs');
 // Paymenter's own bell has no name while nothing is unread, as for this staff member.
 const bell = /^no name: <button class="flex flex-row items-center px-2 py-1 [^>]*open = !open/;
 
-const { BASE: base, PAYWARR_PACK: pack } = process.env;
+// PAYWARR_STUDIO_DESIGNS="a,b": the designs whose preview is opened, instead of all. PAYWARR_STUDIO_PREVIEWS=1: only those previews.
+const { BASE: base, PAYWARR_PACK: pack, PAYWARR_STUDIO_DESIGNS: chosen, PAYWARR_STUDIO_PREVIEWS: previewsOnly } = process.env;
 const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
 
 (async () => {
@@ -72,19 +73,8 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
   });
   const corners = (w, value) => w.getComputedStyle(w.document.body).getPropertyValue('--wh-radius').trim() === value;
   const confirm = (page, name) => page.locator('.fi-modal-window').getByRole('button', { name, exact: true }).click();
-  try {
-    const [guest, customer, admin] = [await open(), await open('customer@example.com'), await open('smoke@example.com')];
-    for (const page of [guest, customer]) {
-      const response = await page.goto(studio(pack));
-      assert.ok(response.status() >= 400 || new URL(page.url()).pathname.endsWith('/login'), 'only staff open the studio');
-    }
-
-    const before = await shop(guest);
-    assert.equal(before.design, pack);
-    await admin.goto(studio(pack), { waitUntil: 'networkidle' });
-    const designs = await admin.locator('select').first().evaluate((el) => [...el.options].map((o) => o.value).filter(Boolean));
-    assert.ok(designs.length >= 6, `Paymenter's, Paywarr's and the four designs: ${designs}`);
-    for (const design of process.env.PAYWARR_STUDIO_DESIGNS?.split(',') ?? designs) {
+  const previews = async (admin, designs) => {
+    for (const design of designs) {
       const response = await admin.goto(studio(design), { waitUntil: 'networkidle' });
       assert.equal(response.status(), 200, design);
       await button(admin, 'Publish').waitFor();
@@ -118,6 +108,25 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
         }
       }
     }
+  };
+  try {
+    if (previewsOnly) {
+      await previews(await open('smoke@example.com'), chosen.split(','));
+      assert.deepEqual(errors, []);
+      return console.log(`Theme Studio: the preview of ${chosen} passed`);
+    }
+    const [guest, customer, admin] = [await open(), await open('customer@example.com'), await open('smoke@example.com')];
+    for (const page of [guest, customer]) {
+      const response = await page.goto(studio(pack));
+      assert.ok(response.status() >= 400 || new URL(page.url()).pathname.endsWith('/login'), 'only staff open the studio');
+    }
+
+    const before = await shop(guest);
+    assert.equal(before.design, pack);
+    await admin.goto(studio(pack), { waitUntil: 'networkidle' });
+    const designs = await admin.locator('select').first().evaluate((el) => [...el.options].map((o) => o.value).filter(Boolean));
+    assert.ok(designs.length >= 6, `Paymenter's, Paywarr's and the four designs: ${designs}`);
+    await previews(admin, chosen?.split(',') ?? designs);
     // A part that is not on the design's list is refused.
     await (await setting(admin, 'Front page: headline')).evaluate((el) => window.Livewire.find(el.closest('[wire\\:id]').getAttribute('wire:id')).set('data.dashboard_blocks', ['summary', 'layouts.app']));
     await button(admin, 'Save draft').click();
@@ -132,7 +141,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     assert.equal(new URL((await admin.goto(base + simple, { waitUntil: 'networkidle' })).url()).search, mark);
     assert.equal(await admin.evaluate(() => document.body.inert), true, 'nothing can be clicked after a redirect either');
     await admin.goto(address, { waitUntil: 'networkidle' });
-    assert.equal(await admin.locator('body').getAttribute('data-paywarr-theme'), (process.env.PAYWARR_STUDIO_DESIGNS?.split(',') ?? designs).filter((d) => d.startsWith('paywarr')).pop());
+    assert.equal(await admin.locator('body').getAttribute('data-paywarr-theme'), (chosen?.split(',') ?? designs).filter((d) => d.startsWith('paywarr')).pop());
     for (const page of [guest, customer]) {
       await page.goto(address, { waitUntil: 'networkidle' });
       assert.equal(await page.locator('body').getAttribute('data-paywarr-theme'), pack, 'no preview without the permission');

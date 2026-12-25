@@ -1,13 +1,28 @@
 #!/usr/bin/env bash
 # Starts a Paywarr image with SQLite, checks onboarding, adds a Paywarr
 # server, then opens Paymenter's and Paywarr's pages. Exit 0 when all
-# answer without errors. Used by the weekly Paymenter check.
+# answer without errors.
 #
-#   bash docker/smoke-test.sh paywarr:test
+#   bash docker/smoke-test.sh paywarr:test                          everything below
+#   bash docker/smoke-test.sh paywarr:test core                     the shop, the admin, Theme Studio and Paywarr Console
+#   bash docker/smoke-test.sh paywarr:test designs paywarr-cinema   those designs, with Theme Studio's preview of them
+#
+# CI runs the parts beside each other, each on its own runner (tools/image-gates.sh). Together they are everything.
 set -euo pipefail
 # With pipefail, never end a pipe early (grep -q, head) on a big input: the writer gets
 # "Broken pipe" and the check fails by chance. Search a variable with <<< instead.
 IMAGE="$1"
+part="${2:-all}"
+case "$part" in all|core|designs) ;; *) echo "Unknown part: $part" >&2; exit 2 ;; esac
+packs=(); for source in "$(dirname "$0")"/../theme-packs/paywarr-*/; do packs+=("$(basename "$source")"); done
+designs=(default paywarr "${packs[@]}")
+if [ "$part" = designs ]; then
+  designs=("${@:3}")
+  [ "${#designs[@]}" -gt 0 ] || { echo "Which designs?" >&2; exit 2; }
+  for design in "${designs[@]}"; do
+    case " default paywarr ${packs[*]} " in *" $design "*) ;; *) echo "Unknown design: $design" >&2; exit 2 ;; esac
+  done
+fi
 NAME="paywarr-smoke-$$"
 PORT="${PORT:-8899}"
 DATA="$(mktemp -d)"
@@ -56,11 +71,17 @@ foreach (["reader" => $readerRole->id, "overview" => $overviewRole->id, "custome
 echo "test-accounts-ready";
 ')" = test-accounts-ready
 
+artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' sh "$@"; }
+source "$(dirname "$0")/theme-suite.sh"
+since=0
+took() { echo "-- $1: $((SECONDS - since))s"; since=$SECONDS; }
+took 'start and first setup'
+
+core_shop() {
 BASE="http://127.0.0.1:$PORT" node "$(dirname "$0")/smoke-test.cjs"
 
 # A theme that is chosen but not installed (e.g. WaffleHub after moving to this image): the container's start
 # switches to the default theme and remembers the chosen one; never a 500.
-artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' sh "$@"; }
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "not-installed"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 artisan paywarr:theme-check
 code="$(curl -s --noproxy '*' -m 10 -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PORT/")"
@@ -111,16 +132,13 @@ BASE="http://127.0.0.1:$PORT" PAYWARR_THEMED=1 node "$(dirname "$0")/smoke-test.
 # Paywarr Seasons is ready to install under Extensions.
 seasons="$(artisan tinker --execute='foreach (\App\Helpers\ExtensionHelper::getInstallableExtensions() as $e) { if ($e["name"] === "PaywarrSeasons") { echo "seasons ", $e["meta"]?->version; } }')"
 case "$seasons" in *"seasons "[0-9]*) ;; *) echo "Paywarr Seasons is not ready to install: $seasons"; exit 1 ;; esac
+}
 
-# Every design with content; the same suite as tests/overlay/run.sh.
-source "$(dirname "$0")/theme-suite.sh"
-theme_content
-packs=(); for source in "$(dirname "$0")"/../theme-packs/paywarr-*/; do packs+=("$(basename "$source")"); done
-theme_suite default paywarr "${packs[@]}"
+core_admin() {
 pack="${packs[-1]}"
-
+artisan app:settings:change theme "$pack"
+artisan paywarr:theme-check
 # Theme Studio, on the last design: who may use it, drafts, publishing.
-artisan tinker --execute='\App\Models\Extension::create(["extension" => "PaywarrThemeStudio", "type" => "other", "name" => "PaywarrThemeStudio", "enabled" => true]);' >/dev/null
 # Saving while another process keeps writing to the database, as the queue and the scheduler do.
 artisan tinker --execute='$end = microtime(true) + 15; while (microtime(true) < $end) { \Illuminate\Support\Facades\DB::table("settings")->where("key", "theme")->update(["updated_at" => now()]); usleep(2000); }' >/dev/null &
 writer=$!
@@ -137,7 +155,7 @@ own="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeS
   \App\Models\Setting::where("key", "like", "theme_paywarr_%")->delete(); \App\Models\Extension::where("extension", "PaywarrThemeStudio")->first()->settings()->delete();
   \Illuminate\Support\Facades\Cache::forget("settings"); echo $ok ? "own-field" : "refused";' | tail -n 1)"
 case "$own" in *own-field) ;; *) echo "Theme Studio does not take an extension's own field: $own"; exit 1 ;; esac
-BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" node "$(dirname "$0")/theme-studio-test.cjs"
+BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_STUDIO_DESIGNS="$pack" node "$(dirname "$0")/theme-studio-test.cjs"
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 
 # Paywarr Console: in the image but off, on when it is installed, and the classic admin again when it is turned off.
@@ -148,6 +166,15 @@ artisan tinker --execute='\App\Models\Extension::create(["extension" => "Paywarr
 BASE="http://127.0.0.1:$PORT" PAYWARR_SHELL=console node "$(dirname "$0")/console-test.cjs"
 artisan tinker --execute='\App\Models\Extension::where("extension", "PaywarrConsole")->update(["enabled" => false]); \Illuminate\Support\Facades\Cache::flush();' >/dev/null
 BASE="http://127.0.0.1:$PORT" PAYWARR_SHELL=classic node "$(dirname "$0")/console-test.cjs"
+}
+
+if [ "$part" != designs ]; then core_shop; took 'shop and admin'; fi
+theme_content
+# Every design with content; the same suite as tests/overlay/run.sh.
+if [ "$part" != core ]; then theme_suite "${designs[@]}"; took "designs ${designs[*]}"; fi
+artisan tinker --execute='\App\Models\Extension::create(["extension" => "PaywarrThemeStudio", "type" => "other", "name" => "PaywarrThemeStudio", "enabled" => true]);' >/dev/null
+if [ "$part" != core ]; then studio_previews "${designs[@]}"; took 'Theme Studio previews'; fi
+if [ "$part" != designs ]; then core_admin; took 'Theme Studio and Paywarr Console'; fi
 
 # The queue may find SQLite busy when it picks its next job; it tries again by itself.
 if grep -h "production.ERROR" "$DATA"/logs/*.log 2>/dev/null | grep -v "Connection refused.*Wizarr\|could not be reached\|database is locked.*update \"jobs\" set \"reserved_at\"" | sed -n '1,5p' | grep .; then

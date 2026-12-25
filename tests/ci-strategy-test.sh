@@ -6,7 +6,7 @@ packs='paywarr-bento paywarr-cinema'
 fail() { echo "FAIL: $*" >&2; exit 1; }
 A=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 raw() { local f; for f in "$@"; do printf ':100644 100644 %s %s M\0%s\0' $A $A "$f"; done; }
-plan() { bash tools/ci-classify.sh "${BASE-develop}" "${LABELS-}" "${PACKS-$packs}"; }
+plan() { bash tools/ci-classify.sh "${BASE-develop}" "${LABELS-}" "${PACKS-$packs}" ${STAGE+"$STAGE"}; }
 is() { # expected "tier themes pages btcpay silo", then files
   local want="$1" got; shift
   got="$(raw "$@" | plan | sed -n 's/^\(tier\|themes\|pages\|btcpay\|silo\)=//p' | xargs)"
@@ -40,6 +40,27 @@ for f in extensions/Gateways/PaywarrMoneroPay/LivePages.php extensions/Others/Pa
   got="$(raw "$f" | plan)"; grep -qx 'tier=full' <<<"$got" || fail "$f is not full: $got"
 done
 is 'full [] true true false' extensions/Gateways/PaywarrBTCPay/CheckoutPages.php
+# The built image opens every design for whatever can change them all or is unknown, else the changed ones and a sample.
+opens() { # expected designs, then files
+  local want="$1" got; shift
+  got="$(raw "$@" | plan | sed -n 's/^designs=//p')"
+  [[ "$got" = "$want" ]] || fail "designs for $*: got '$got', wanted '$want'"
+}
+opens "$all" docker/Dockerfile
+opens "$all" themes/paywarr/css/v2.css extensions/Servers/Paywarr/Security/Logout.php
+opens "$all" docker/theme-test.cjs
+opens "$all" unknown/file docker/console-test.cjs
+LABELS=release-candidate opens "$all" docs/theme.md
+opens '["paywarr","paywarr-bento"]' extensions/Gateways/PaywarrMoneroPay/LivePages.php
+opens '["paywarr","paywarr-bento"]' docker/console-test.cjs admin-theme/originals.sha256
+opens "$all" theme-packs/paywarr-cinema/appearance.css extensions/Gateways/PaywarrMoneroPay/LivePages.php
+opens '[]' docs/theme.md theme-packs/paywarr-cinema/appearance.css
+# A draft waits with the built image until it is ready for review; a label still asks for it, and a draft never says "CI gate".
+STAGE=draft is 'integration ["paywarr-cinema"] true true false' extensions/Gateways/PaywarrBTCPay/CheckoutPages.php theme-packs/paywarr-cinema/appearance.css
+STAGE=draft is 'integration [] true true true' unknown/file
+STAGE=draft is 'fast [] false false false' docs/theme.md
+STAGE=ready is 'full [] true true true' unknown/file
+LABELS=full-ci STAGE=draft is 'full [] true true true' docs/theme.md
 for f in migrations/2026.php Security/Security.php AccessControl/AdmissionGuard.php ServiceEngine/OperationPolicy.php ShopGate.php Concerns/RequestRefunds.php; do
   is 'full [] true false true' "extensions/Servers/Paywarr/$f"
 done
@@ -69,7 +90,7 @@ g init -q; mkdir -p "$tmp/extensions/Servers/Paywarr/Security" "$tmp/docs"; seq 
 g mv extensions/Servers/Paywarr/Security/A.php docs/a.md; g commit -qm b
 got="$(g diff --raw -z --no-renames --no-abbrev HEAD^1 HEAD | plan)"
 grep -qx tier=full <<<"$got" || fail "a move out of Security is not full: $got"
-[[ "$(wc -l <<<"$got")" = 6 ]] || fail "unexpected output: $got"
+[[ "$(wc -l <<<"$got")" = 7 ]] || fail "unexpected output: $got"
 # A rule that names a path which does not exist any more protects nothing.
 for path in $(grep -oE 'extensions/Servers/Paywarr/(Concerns/)?[A-Za-z]+\.php' tools/ci-classify.sh | sort -u) extensions/Servers/Paywarr/{migrations,Security,AccessControl,ServiceEngine,Jobs}; do
   [[ -e "$path" ]] || fail "the critical path $path moved; update tools/ci-classify.sh"
@@ -123,6 +144,9 @@ present="$(sed -n '/^jobs:/,$p' "$ci" | sed -n 's/^  \([a-z-]*\):$/\1/p' | grep 
 [[ "$present" = "$jobs" ]] || fail "ci.yml has the jobs '$present'"
 for job in $jobs; do grep -qE "^expect $job " tools/ci-gate.sh || fail "the gate does not check $job"; done
 grep -A3 '^  gate:' "$ci" | grep -Fxq '    if: always()' || fail 'the gate can be skipped'
+grep -Fxq "    name: \${{ github.event.pull_request.draft && 'CI gate (draft)' || 'CI gate' }}" "$ci" || fail 'a draft can show a green CI gate'
+grep -Fq "STAGE: \${{ github.event.pull_request.draft && 'draft' || 'ready' }}" "$ci" || fail 'the rules do not know a draft'
+grep -Fq 'types: [opened, synchronize, reopened, ready_for_review,' "$ci" || fail 'a draft that becomes ready gets no full CI'
 if grep -q 'continue-on-error' .github/workflows/*.yml; then fail 'a job may fail unseen'; fi
 grep -Fq "git show 'HEAD^1:tools/ci-classify.sh'" "$ci" || fail 'the rules are not read from the base branch'
 echo 'Change classification and CI gate checks passed.'
