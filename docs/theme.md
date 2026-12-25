@@ -34,6 +34,11 @@ grain) or *Off* (plain surfaces). Colors, logo, pictures, layout and the shared
 motion switch work as in the other designs, and a light background color gives a
 light design. Movement stops for visitors who ask their device for less motion.
 
+In a shop with media servers the ring is a disc: the title to go on with, eclipsed as far as it is seen. Under it come a
+ring for each server, the streams and the renewal, what is started with a moon for what is left, the last 30 evenings as
+moons, and requests as three stations on a line. Until the servers have answered, and with nothing to go on with, the
+renewal dial stands there as in any other shop.
+
 Nova is slate blue with ice blue, turquoise and northern light, and always dark:
 its background colors must stay below 41 % lightness. It names no trade and
 brings no pictures; pictures the shop uploads are still shown. Time runs from
