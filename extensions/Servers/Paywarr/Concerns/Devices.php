@@ -5,7 +5,6 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
@@ -145,8 +144,7 @@ trait Devices
         $devices = [];
         if ($source && $accounts) {
             try {
-                $history = Cache::remember('paywarr:devices:' . $user->id, 300, fn () => $source->history(time() - 30 * 86400, 1500));
-                $devices = self::devicesFrom($history, $accounts);
+                $devices = self::devicesFrom($this->recentPlays(), $accounts);
             } catch (Throwable $e) {
                 Log::info('Paywarr: devices for user ' . $user->id . ' not read: ' . $e->getMessage());
             }

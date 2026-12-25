@@ -105,6 +105,7 @@ class Paywarr extends Server
     use Concerns\FriendPass;
     use Concerns\Hub;
     use Concerns\Dashboard;
+    use Concerns\MediaExperience;
     use Concerns\Storefront;
     use Concerns\Posters;
     use Concerns\MailList;
@@ -1324,6 +1325,8 @@ class Paywarr extends Server
         app()->bind('wizarr.storefront', fn () => $this->storefront());
         // A few posters for a design's decoration, under the same setting as the showcase.
         app()->bind('wizarr.showcase', fn () => $this->showcaseImages(8));
+        // Everything of the signed-in customer's media servers, for a design that draws it (docs/media-experience.md).
+        app()->bind('wizarr.media', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->mediaExperience(\Illuminate\Support\Facades\Auth::user()) : []);
         app()->bind('wizarr.watchLinks', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->navWatchLinks(\Illuminate\Support\Facades\Auth::user()) : []);
 
         // The dashboard shortcuts are separate from the site links, which the mobile drawer also shows.

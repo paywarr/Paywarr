@@ -77,7 +77,7 @@ trait Checklist
         try {
             $source = $this->playSource();
             if ($source !== null && $accounts) {
-                foreach ($source->history(time() - 31 * 86400, 2000) as $play) {
+                foreach ($this->recentPlays() as $play) {
                     if (in_array(strtolower(($play['server_type'] ?? '') . '|' . ($play['user']['username'] ?? '')), $accounts, true)) {
                         return true;
                     }

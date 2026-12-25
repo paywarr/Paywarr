@@ -264,6 +264,8 @@ class PaywarrStats extends Extension
         Event::listen('permissions', fn () => [self::PERMISSION => 'View viewing data (Paywarr Stats)']);
         // A card on Paywarr's dashboard: the customer's month in numbers (Wrapped in December and January).
         Event::listen('paywarr.dashboard.cards', fn () => $this->dashboardCard());
+        // The same as data, for a design that draws it (docs/media-experience.md).
+        Event::listen('paywarr.media.stats', fn ($user) => $this->mediaStats($user));
         Event::listen('navigation.dashboard', fn () => [
             'name' => self::t('Stats overview'),
             'route' => 'extensions.paywarr-stats.admin',
@@ -288,6 +290,24 @@ class PaywarrStats extends Extension
 
         return ($html = $this->dashboardCardHtml($stats, route('extensions.paywarr-stats'), self::wrappedYear() !== null && !in_array((string) ($this->config('wrapped') ?? '1'), ['0', 'off', 'false'], true))) !== ''
             ? ['view' => new HtmlString($html)] : [];
+    }
+
+    /** The customer's month: windows, days (date => ms), streak, devices, shows and latest plays with "src", the page's address. Null without plays. */
+    public function mediaStats($user): ?array
+    {
+        if (!$user || !$this->hasSubscription($user)) {
+            return null;
+        }
+        $stats = $this->statsForUser($user);
+        if (($stats['state'] ?? '') !== 'ok') {
+            return null;
+        }
+        $url = route('extensions.paywarr-stats');
+        $pictured = fn (array $rows) => array_map(fn ($row) => array_diff_key($row, ['poster' => 1]) + ['src' => $row['poster'] ? $this->posterSrc($url . '/poster/', $stats, $row['poster']) : null], $rows);
+
+        return ['url' => $url, 'windows' => $stats['windows'], 'movies' => $stats['movies_watched'], 'episodes' => $stats['episodes_watched'], 'genres' => $stats['genres'],
+            'days' => $stats['insights']['activity'], 'weekdays' => $stats['insights']['weekdays'], 'streak' => $stats['insights']['current_streak'], 'devices' => $stats['insights']['devices'],
+            'shows' => $pictured($stats['shows']), 'recent' => $pictured($stats['recent']), 'missing' => array_column($stats['missing'], 'source')];
     }
 
     public function dashboardCardHtml(array $stats, string $url, bool $wrapped): string

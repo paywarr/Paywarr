@@ -1,0 +1,284 @@
+<?php
+
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
+
+use App\Helpers\ExtensionHelper;
+use App\Models\Service;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * What a customer has on the media servers, as data: one place for every
+ * design (docs/media-experience.md). A design draws it, or leaves it to the
+ * classic dashboard, which draws the same data.
+ *
+ * mediaExperience() is for the page itself and asks no media server beyond
+ * the "Open ..." links that are kept already. mediaMore() is what needs
+ * them, for after the page has shown (/paywarr/dashboard/more). A part a
+ * connection can't give is empty, never guessed. Only the customer's own:
+ * plays are matched by account and server (playAccounts()).
+ */
+trait MediaExperience
+{
+    /** Whether the active design draws the media parts itself: then the classic ones are left out. */
+    private function designDrawsMedia(): bool
+    {
+        try {
+            return view()->exists('media.more');
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /** app('wizarr.media'): subscriptions with their servers, notices, what needs doing and where to go. */
+    public function mediaExperience($user, ?int $now = null): array
+    {
+        $now ??= time();
+        $quietly = function (callable $read, $else = []) use ($user) {
+            try {
+                return $read();
+            } catch (Throwable $e) {
+                Log::info('Paywarr: a part of the media overview of user ' . $user->id . ' was not read: ' . $e->getMessage());
+
+                return $else;
+            }
+        };
+        $services = $this->dashboardServices($user, true);
+        $watch = $quietly(fn () => $this->watchLinksOf($user));
+        $create = $quietly(fn () => $this->navInviteLinks($user));
+        $uptime = $quietly(fn () => self::uptime(30, $now));
+        $rows = [];
+        foreach ($services as $service) {
+            $rows[] = $quietly(fn () => $this->mediaService($service, $watch, $create, $uptime, $now), null);
+        }
+        $rows = array_values(array_filter($rows));
+        $running = array_filter($rows, fn ($row) => $row['status'] !== 'pending');
+
+        return [
+            // The shop sells access to media servers at all: else a design keeps to the general parts.
+            'sells' => $rows !== [] || $quietly(fn () => $this->storefront()) !== [],
+            'services' => $rows,
+            'actions' => $quietly(fn () => $this->dashboardToDo($user, $services, $now)),
+            'checklist' => $quietly(fn () => $this->checklistFor($user, $now), null),
+            'checklistClose' => $this->routeOr('extensions.wizarr.checklist.close', '/paywarr/checklist/close'),
+            'notices' => $quietly(fn () => $this->noticesFor($user, $now)),
+            'planned' => $quietly(fn () => $this->upcomingFor($user, $now)),
+            'community' => $quietly(fn () => $this->dashboardCommunity($user)),
+            'links' => $quietly(fn () => $this->mediaLinks($user)),
+            'later' => $running !== [] ? $this->routeOr('extensions.wizarr.dashboard.more', '/paywarr/dashboard/more') : null,
+        ];
+    }
+
+    /** One subscription: its state, how many may watch, and each media server with the way in. */
+    private function mediaService(Service $service, array $watch, array $create, array $uptime, int $now): array
+    {
+        $settings = ExtensionHelper::settingsToArray($service->product->settings ?? []);
+        $properties = ExtensionHelper::getServiceProperties($service);
+        $ends = $this->timestampOf($service->expires_at ?? null);
+        $mine = fn (array $links) => array_values(array_filter($links, fn ($link) => in_array((int) $service->id, $link['services'] ?? [], true)));
+
+        return [
+            'service' => $service,
+            'id' => (int) $service->id,
+            'name' => (string) ($service->product->name ?? ''),
+            'url' => self::serviceUrl($service),
+            'status' => (string) $service->status,
+            'state' => self::subscriptionState((string) $service->status, $ends, $now),
+            'ends' => $ends,
+            // A gift card or a top-up is no way to watch.
+            'extra' => $this->isGift($settings) || $this->isTopUp($settings),
+            'streams' => max(0, (int) ($settings['max_streams'] ?? 0)),
+            'seats' => 1 + $this->extraUsers($settings, $properties),
+            'servers' => $service->status === 'pending' ? [] : $this->mediaServers($service, $properties, $service->status === 'active' ? $mine($watch) : [], $service->status === 'active' ? $mine($create) : [], $uptime, $now),
+        ];
+    }
+
+    /** The media servers of a subscription, each once: name, type, the customer's users there, up, uptime, and "open" or "create" (label, url). */
+    private function mediaServers(Service $service, array $properties, array $watch, array $create, array $uptime, int $now): array
+    {
+        $ext = $this->forServiceServer($service);
+        $servers = [];
+        foreach ($ext->grantKeys($properties) as $grant) {
+            [$name, $users, $invite] = $ext->withGrant((string) $grant, function () use ($ext, $properties) {
+                $view = $ext->grantView($properties);
+
+                return [(string) ($view[self::PROP_SERVER_LABEL] ?? ''), $ext->parseUsers((string) ($view[self::PROP_USERS] ?? '')), (string) ($view[self::PROP_INVITE_URL] ?? '')];
+            });
+            $type = strtolower((string) ($users[0]['type'] ?? '')) ?: self::serverType(self::serverSettings($service->product->server));
+            $name = $name !== '' && !preg_match('/^server \d+$/', $name) ? $name : ucfirst($type);
+            // Extra seats are on the same server: one row, with every user.
+            $key = strtolower($type . '|' . $name);
+            $servers[$key] ??= ['name' => $name, 'type' => $type, 'users' => [], 'invite' => ''];
+            array_push($servers[$key]['users'], ...array_column($users, 'username'));
+            if (!$users) {
+                $servers[$key]['invite'] = $invite;
+            }
+        }
+        $rows = [];
+        foreach ($servers as $server) {
+            $named = fn (array $links) => array_values(array_filter($links, fn ($l) => ($server['name'] !== '' && stripos($l['label'], $server['name']) !== false)
+                || ($server['type'] !== '' && stripos($l['label'], $server['type']) !== false)))[0] ?? (count($links) === 1 && count($servers) === 1 ? $links[0] : null);
+            $invited = array_values(array_filter($create, fn ($l) => $l['url'] === $server['invite']))[0] ?? null;
+            $row = ['name' => $server['name'] !== '' ? $server['name'] : (string) ($service->product->name ?? ''), 'type' => $server['type'],
+                'users' => array_values(array_unique($server['users'])),
+                'open' => $server['users'] ? $named($watch) : null, 'create' => $invited ?? ($server['users'] ? null : $named($create))];
+            $rows[] = $row + self::mediaServerState($row['type'], $row['name'], (int) ($service->product->server_id ?? 0), $uptime, $now);
+        }
+
+        return $rows;
+    }
+
+    /** What the monitor knows of a server: up (null: not watched, or not looked at lately), since, and uptime over 30 days. */
+    private static function mediaServerState(string $type, string $name, int $server, array $uptime, int $now): array
+    {
+        $state = self::storeGet('status_servers', []);
+        $same = array_filter($state, fn ($s) => $type !== '' && ($s['type'] ?? '') === $type && ($s['checked'] ?? 0) > $now - 900);
+        $found = array_filter($same, fn ($s) => strcasecmp((string) ($s['name'] ?? ''), $name) === 0)
+            ?: array_filter($same, fn ($s) => in_array($server, $s['servers'] ?? [], true))
+            ?: (count($same) === 1 ? $same : []);
+        $key = count($found) === 1 ? (string) array_key_first($found) : null;
+
+        return ['up' => $key === null ? null : (bool) $state[$key]['up'], 'since' => $key === null ? null : (int) ($state[$key]['since'] ?? 0), 'uptime' => $key === null ? null : ($uptime[$key]['percent'] ?? null)];
+    }
+
+    /** Where to go, only what this customer has: key => [label, url]. */
+    private function mediaLinks($user): array
+    {
+        $links = [];
+        $watches = Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended', 'pending'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->exists();
+        if ($watches && $this->requestKinds($user) !== []) {
+            $links['requests'] = [self::t('Requests'), $this->routeOr('extensions.wizarr.requests', '/paywarr/requests')];
+        }
+        if ($watches || $this->storefront() !== []) {
+            try {
+                $links['stats'] = [self::t('My stats'), route('extensions.paywarr-stats')];
+            } catch (Throwable) {
+                // Paywarr Stats isn't installed.
+            }
+            $links['help'] = [self::t('Help'), $this->routeOr('extensions.wizarr.help', '/paywarr/help')];
+            $links['devices'] = [self::t('My devices'), $this->routeOr('extensions.wizarr.devices', '/paywarr/devices')];
+        }
+        if (Cache::remember('wizarr:can-report:' . $user->id, 300, fn () => $this->reportSources($user) !== [])) {
+            $links['report'] = [self::t('Report a problem'), $this->routeOr('extensions.wizarr.report', '/paywarr/report')];
+        }
+        if ($this->discordConfigured()) {
+            $links['discord'] = ['Discord', $this->routeOr('extensions.wizarr.discord', '/paywarr/discord')];
+        }
+
+        return $links;
+    }
+
+    /**
+     * What the media servers and the play source know, for after the page:
+     * playing, shelves (continue, because, new, popular), episodes, requests,
+     * library, coming and stats. Each part is empty when nothing gives it.
+     */
+    public function mediaMore($user): array
+    {
+        $services = $this->dashboardServices($user);
+        if (!count($services)) {
+            return [];
+        }
+        $quietly = function (callable $read, $else = []) use ($user) {
+            try {
+                return $read();
+            } catch (Throwable $e) {
+                Log::info('Paywarr: a part of the dashboard of user ' . $user->id . ' was not read: ' . $e->getMessage());
+
+                return $else;
+            }
+        };
+        $targets = [];
+        foreach ($services as $service) {
+            if ($service->status === 'active' && $service->product) {
+                array_push($targets, ...$quietly(fn () => $this->catalogTargets($service->product, ExtensionHelper::getServiceProperties($service))));
+            }
+        }
+        $catalog = $quietly(fn () => $this->catalogLibrariesForTargets($targets));
+        $links = $quietly(fn () => $this->navWatchLinks($user));
+
+        return [
+            'open' => $links,
+            'playing' => $quietly(fn () => $this->mediaPlaying($user)),
+            'shelves' => $quietly(fn () => $this->posterShelves($user, $links, $catalog, array_column($targets, 'type', 'connection'))),
+            'episodes' => $quietly(fn () => $this->myNewEpisodes($user, $services)),
+            'requests' => $quietly(fn () => $this->dashboardRequests($user), null),
+            'library' => self::libraryTotals($catalog),
+            'coming' => $quietly(fn () => $this->dashboardComing()),
+            'comingUrl' => $quietly(fn () => $this->comingSoonConfigured() ? $this->comingUrl() : null, null),
+            // Paywarr Stats answers with the customer's own numbers; without it, null.
+            'stats' => $quietly(fn () => function_exists('event') ? (array_values(array_filter((array) event('paywarr.media.stats', [$user])))[0] ?? null) : null, null),
+        ];
+    }
+
+    /** What plays on the customer's own users now. "id" is what POST /paywarr/devices takes to stop it. */
+    private function mediaPlaying($user): array
+    {
+        $source = $this->playSource();
+        $accounts = $source ? $this->deviceAccounts($this->deviceServices($user)) : [];
+        if (!$accounts) {
+            return [];
+        }
+
+        // One question to the play source for everyone who opens their dashboard in the same quarter minute.
+        return array_map(fn (array $s) => self::playingRow($s), self::streamsFor(Cache::remember('paywarr:streams:now', 15, fn () => $source->streams()), $accounts));
+    }
+
+    public static function playingRow(array $s): array
+    {
+        $length = (int) ($s['duration_ms'] ?? 0);
+        $at = max(0, (int) ($s['progress_ms'] ?? 0));
+        $show = trim((string) ($s['show_title'] ?? ''));
+
+        return ['id' => (string) ($s['id'] ?? ''), 'title' => $show !== '' ? $show : (string) ($s['media_title'] ?? ''), 'episode' => $show !== '' ? self::episodeName($s) : '',
+            'type' => (string) ($s['server_type'] ?? ''), 'server' => (string) ($s['server_name'] ?? ''), 'user' => (string) ($s['username'] ?? ''),
+            'device' => trim((string) ($s['device'] ?? '')) ?: trim((string) ($s['player'] ?? '')), 'player' => trim((string) ($s['player'] ?? '')),
+            'since' => strtotime((string) ($s['started_at'] ?? '')) ?: null, 'paused' => ($s['state'] ?? '') === 'paused',
+            'percent' => $length > 0 && isset($s['progress_ms']) ? (int) round(100 * min(1, $at / $length)) : null, 'left' => $length > 0 && isset($s['progress_ms']) ? max(0, $length - $at) : null];
+    }
+
+    /** "S02E04 · The Title", as far as the source gives it. */
+    private static function episodeName(array $play): string
+    {
+        $number = isset($play['season_number'], $play['episode_number']) ? sprintf('S%02dE%02d', $play['season_number'], $play['episode_number']) : '';
+
+        return implode(' · ', array_filter([$number, trim((string) ($play['media_title'] ?? ''))]));
+    }
+
+    /**
+     * The customer's accounts as ownsDeviceRow() takes them, for what they
+     * played: the server Paywarr named, else the only server of that type
+     * the play source watches. A name that may be someone else's on another
+     * server is left out.
+     */
+    private function playAccounts(iterable $services): array
+    {
+        $services = is_array($services) ? $services : iterator_to_array($services);
+        $accounts = $this->deviceAccounts($services);
+        $watched = [];
+        foreach (Cache::remember('paywarr:catalog-tracearr-servers', 300, fn () => $this->playSource()?->servers() ?? []) as $server) {
+            if (empty($server['historical'])) {
+                $watched[strtolower((string) ($server['server_type'] ?? ''))][strtolower(trim((string) ($server['server_name'] ?? '')))] = true;
+            }
+        }
+        foreach ($services as $service) {
+            foreach ($this->streamAccounts(ExtensionHelper::getServiceProperties($service)) as $account) {
+                $there = $watched[strstr($account, '|', true)] ?? [];
+                if (($accounts[$account] ?? []) !== true && count($there) === 1 && !array_intersect_key($accounts[$account] ?? [], $there)) {
+                    $accounts[$account] = $there;
+                }
+            }
+        }
+
+        return $accounts;
+    }
+
+    /** Everyone's plays of the last 30 days, asked once for all customers; every reader filters with ownsDeviceRow(). */
+    private function recentPlays(): array
+    {
+        $source = $this->playSource();
+
+        return $source === null ? [] : Cache::remember('paywarr:plays:30', 300, fn () => $source->history(time() - 30 * 86400, 3000));
+    }
+}
