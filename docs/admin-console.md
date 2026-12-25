@@ -88,6 +88,22 @@ tokens at the top; Filament's fields, tables, dialogs and greys use the same tok
 existing pages and those of other modules belong. *Calm* takes away light, shadow and
 motion; people who ask their device for less motion get still pages in either.
 
+## On a phone and a tablet
+
+One set of rules at the end of `public/paywarr-console/console.css` ("Small screens") serves every page, also
+Paymenter's own and those of other extensions. A page needs none of its own.
+
+| | |
+| --- | --- |
+| The phone's edges | The page may reach them (`viewport-fit=cover`); `--c-safe-t`, `-r`, `-b` and `-l` keep what matters off the notch and the home bar. The header stays, and nothing shows under the status bar |
+| The bar at the bottom | Ends the page instead of floating over it, and goes away while someone types. Its height is `--c-dock`, 0 where there is none: something of your own at the bottom goes at `bottom: var(--c-dock)` |
+| Lists | A card for each record, up to 639 px (`Worded\Table::isStackedOnMobile()`). On a tablet a table scrolls and fades where it goes on |
+| Filters, columns, dialogs | Sheets from the bottom; a dialog's title and buttons stay in view |
+| Forms | What saves stays in reach. Fields are 16 px, or an iPhone zooms in, and buttons 44 px |
+| Long texts | An explanation shows three lines and *Read more*. A chosen value too long for its field is written out under it |
+
+`tests/console/browser.cjs` opens every place at 390 and 320 px and measures this.
+
 ## Where everything is
 
 Every place keeps its own access rule. A test fails when a Paywarr page has no
@@ -182,6 +198,9 @@ result. Sums over the whole shop may be up to 30 seconds old.
 
 `tests/console/` repeats the core of this in CI on both versions and databases, and
 `tests/cases/admin-console.php` guards places, steps, dashboards and Danish.
+
+Phones, 2026-12-25: every place at 320, 375, 390, 430, 768 and 1440 px in Chromium without overflow, and
+the phone rules, Theme Studio, Seasons and the switch between the two admins also in WebKit.
 
 Not checked: a real screen reader, Safari on a real Mac or iPhone, and real staff in a real shop.
 

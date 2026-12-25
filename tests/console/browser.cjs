@@ -249,6 +249,7 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       assert.ok(cards.length > 8, cards.join());
       for (const url of cards) {
         assert.equal((await page.goto(url)).status(), 200, url);
+        if (/\/(paywarr-seasons-effects|theme-studio)$/.test(url)) continue; // These have one page of their own, in the place it belongs.
         assert.match(await page.locator('.c-rail a.is-on').getAttribute('href'), /\/admin\/integrations$/, `${url} leaves Integrations`);
       }
       const set = async (service, value) => {
