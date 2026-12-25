@@ -32,7 +32,7 @@ Service::withoutEvents(fn () => Invoice::withoutEvents(function () use ($plan, $
 }));
 $role = Role::create(['name' => 'Ticket desk', 'permissions' => ['admin.tickets.viewAny', 'admin.tickets.view', 'admin.users.viewAny', 'admin.users.view']]);
 User::create(['first_name' => 'Dag', 'last_name' => 'Desk', 'email' => 'desk@example.com', 'password' => Hash::make('Smoke-pass-12345'), 'email_verified_at' => now()])->forceFill(['role_id' => $role->id])->save();
-foreach (['PaywarrConsole', 'PaywarrThemeStudio'] as $name) {
+foreach (['PaywarrConsole', 'PaywarrThemeStudio', 'PaywarrSeasons'] as $name) {
     Extension::updateOrCreate(['extension' => $name, 'type' => 'other'], ['name' => $name, 'enabled' => true]);
 }
 Cache::flush();

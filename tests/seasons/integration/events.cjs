@@ -146,19 +146,19 @@ const pass = (what) => console.log(`  ok    ${what}`);
     pass('"Votes": the votes so far');
 
     await admin.goto(base + '/admin/paywarr-seasons-effects', { waitUntil: 'networkidle' });
-    await admin.getByText('Our birthday').first().waitFor();
-    await admin.getByRole('button', { name: 'Preview' }).click();
-    await admin.getByRole('button', { name: 'Show' }).click();
-    const frame = admin.frameLocator('iframe[title="Effect preview"]');
+    await admin.locator('.se-order .is-on').getByText('Our birthday').waitFor();
+    const frame = admin.frameLocator('.se-desk iframe');
     await frame.locator('canvas[aria-hidden=true]').waitFor({ state: 'attached' });
-    assert.match(await admin.locator('iframe[title="Effect preview"]').getAttribute('style'), /width:390px/, 'a phone\'s width');
-    assert.equal(await frame.locator('header').innerText().then((t) => t.includes('planned, "Our birthday"')), true, 'it says why that effect');
+    assert.equal(await frame.locator('body').evaluate((body) => body.inert), true, 'the preview is for looking at');
+    await admin.locator('.se > .fi-tabs').getByText('Schedule', { exact: true }).click();
+    await admin.locator('.fi-ta').getByText('Our birthday').first().waitFor();
     if (process.env.SHOT) await admin.screenshot({ path: process.env.SHOT.replace(/\.png$/, '-effects.png'), fullPage: true });
-    pass('"Effects": the planned effect, and "Preview" at a phone\'s width with the effect that date has');
+    pass('"Seasons": the planned effect decides, is in the schedule, and plays on the shop\'s front page in the preview');
 
-    const preview = await (await browser.newContext()).newPage();
-    const denied = await preview.request.get(base + '/paywarr-seasons/preview', { maxRedirects: 0 });
-    assert.ok([302, 401, 403].includes(denied.status()), `the preview without signing in: ${denied.status()}`);
+    // Everyone else gets the shop as it is, whatever the address asks for.
+    const guest = await (await browser.newContext()).newPage();
+    const page = await (await guest.request.get(base + '/?seasons-preview=halloween')).text();
+    assert.ok(!page.includes('"preview":true') && !page.includes('"effect":"halloween"'), 'no preview without the permission');
     pass('the preview is for admins only');
 
     assert.deepEqual(errors, [], 'no server errors or script errors');

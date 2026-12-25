@@ -101,8 +101,8 @@ place; pages from other extensions appear under Integrations by themselves.
 | Money | Overview (new), Invoices (InvoiceResource), Payments (InvoiceTransactionResource), Credit notes (AdjustmentNoteResource), Orders (OrderResource), Payment methods (GatewayResource), Currencies (CurrencyResource), Taxes (TaxRateResource) |
 | Access | Access methods (new), Applications and seats (PaywarrShopAccess), Invitations (PaywarrInvitations), Waiting list (PaywarrWaitlist), Account setup (PaywarrCustomers), Server users (PaywarrUsers), Streams and sharing (PaywarrSharing), Plex shares (PaywarrPlex) |
 | Communication | Write to customers (PaywarrMessages), Automatic mail (PaywarrMails), Sent (PaywarrMailSent), Recipients (PaywarrMailRecipients), What's new (PaywarrWhatsNew), Notification texts (NotificationTemplateResource), Mail design (PaywarrMailDesign) |
-| Experiences | Movie nights (PaywarrParties), Challenges (PaywarrChallenges), Votes (SeasonsVotes), Event cards (SeasonsEventCards), Christmas calendar (SeasonsCalendar), Christmas rewards (SeasonsRewards), Christmas winners (SeasonsWinners) |
-| Design | Theme Studio (ThemeStudio), Effects (SeasonsEffects) |
+| Experiences | Movie nights (PaywarrParties), Challenges (PaywarrChallenges), Seasons with effects, schedule and settings (SeasonsEffects), Event cards (SeasonsEventCards), Votes (SeasonsVotes), Christmas calendar (SeasonsCalendar), Christmas rewards (SeasonsRewards), Christmas winners (SeasonsWinners) |
+| Design | Theme Studio (ThemeStudio) |
 | Insights | Monthly reports (PaywarrReports), Satisfaction (PaywarrSatisfaction), Most wanted (PaywarrWishes), Per customer (StatsCustomers), Per server (StatsServers), Rankings and trends (StatsTrends) |
 | Support | Tickets (TicketResource), Help page (PaywarrHelp), Status page (PaywarrNotices) |
 | Integrations | Integration Center (new) |

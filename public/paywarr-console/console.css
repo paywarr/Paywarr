@@ -401,3 +401,5 @@ html.dark .c-body.c-body { --gray-400: #a6a3c0; --gray-500: #918eac; --gray-800:
 @container (min-width: 440px) and (max-width: 640px) { .c-body.c-body .is-figures .c-kpis, .c-body.c-body .c-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } .c-body.c-body .c-kpis div + div { border: 0; border-inline-start: 1px solid var(--c-line); } .c-body.c-body .c-kpis dd { font-size: 24px; } }
 @media (min-width: 640px) and (max-width: 1023px) { .c-body.c-body .c-rail li span { font-size: 10px; letter-spacing: -.03em; } .c-crumb, .c-crumb > :is(a, span):last-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; } }
 .c-body .fi-select-input .fi-dropdown-header { padding-block: 10px 2px; border: 0; font-size: 12px; font-weight: 700; color: var(--c-soft); } .c-body .fi-select-input-option-group + .fi-select-input-option-group { border-top: 1px solid var(--c-line); }
+/* A row of buttons to choose from: only the chosen one has the accent. */
+.c-body.c-body .fi-fo-field input:not(:checked) + .fi-btn { color: var(--c-ink); background: var(--n-slab); box-shadow: var(--n-edge); }

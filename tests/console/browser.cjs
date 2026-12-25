@@ -333,6 +333,68 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       page.context().off('page', popped);
       assert.deepEqual(lost, [], 'no name of a page or a group is opened as an address');
     });
+    await step('Seasons: from the Integration Center to one page where effects are chosen, planned, seen and saved', async () => {
+      for (const [width, height] of [[1440, 900], [390, 844]]) {
+        await page.setViewportSize({ width, height });
+        const shop = async () => (await (await page.request.get(base + '/')).text()).match(/window\.PaywarrSeasons = (\{.*?\});/)?.[1];
+        const tab = (name) => page.locator('.se > .fi-tabs').getByText(name, { exact: true }).click();
+        const seen = (key, value) => page.waitForFunction(([key, value]) => String(document.querySelector('.se-desk iframe').contentWindow.PaywarrSeasons?.[key]) === value, [key, value]);
+        await open('/admin/integrations');
+        const card = page.locator('li', { has: page.getByRole('heading', { name: 'Seasons', exact: true }) });
+        assert.equal(await card.getByRole('switch', { name: 'Seasons' }).getAttribute('aria-checked'), 'true');
+        await card.getByRole('link', { name: 'Settings' }).click();
+        await page.waitForURL('**/admin/paywarr-seasons-effects');
+        await tab('Effects');
+        await page.locator('.se-modes label', { hasText: 'One effect' }).click();
+        await page.locator('.se-gallery button', { hasText: 'Halloween' }).click();
+        await seen('effect', 'halloween');
+        assert.ok(!(await shop())?.includes('halloween'), 'looking at an effect changes nothing in the shop');
+        await page.locator('.se-save').getByRole('button', { name: 'Save' }).click();
+        await page.locator('.se-save').waitFor({ state: 'hidden' });
+        assert.ok((await shop()).includes('"effect":"halloween"'), 'saved: customers get it');
+        await tab('Settings');
+        await page.locator('.se').getByText('Lots', { exact: true }).click();
+        await seen('amount', 'lots');
+        await page.locator('.se-save').getByRole('button', { name: 'Undo' }).click();
+        await seen('amount', 'normal');
+        await tab('Effects');
+        await page.locator('.se-modes label', { hasText: 'Off' }).click();
+        await page.locator('.se-gallery button', { hasText: 'Winter' }).click();
+        await page.getByRole('button', { name: 'Plan this effect' }).click();
+        const form = page.locator('.fi-modal-window:visible');
+        await form.getByLabel('Name (for you)').fill('Snow weekend');
+        assert.equal(await form.getByLabel('Effect').inputValue().catch(() => 'winter'), 'winter');
+        await form.getByRole('button', { name: 'Save' }).click();
+        await page.locator('.fi-ta').getByText('Shows now').waitFor();
+        await tab('Overview');
+        await page.locator('.se-order li.is-on', { hasText: 'Snow weekend' }).getByText('Decides now').waitFor();
+        assert.ok((await shop()).includes('"effect":"winter"'), 'a planned effect comes before the usual one');
+        await shot(page, `seasons-${width}`);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'too wide');
+        await tab('Schedule');
+        assert.ok(await page.locator('.se-year [data-planned][data-effect=winter]').count() >= 7, 'the year shows it');
+        await page.locator('.fi-ta-row, .fi-ta tr', { hasText: 'Snow weekend' }).getByRole('button', { name: 'Delete' }).click();
+        await page.locator('.fi-modal-window:visible').getByRole('button', { name: /Confirm|Delete/ }).click();
+        await page.locator('.fi-ta', { hasText: 'Snow weekend' }).waitFor({ state: 'detached' });
+        await tab('Effects');
+        await page.locator('.se-modes label', { hasText: 'Automatic' }).click();
+        await page.locator('.se-save').getByRole('button', { name: 'Save' }).click();
+        await page.locator('.se-save').waitFor({ state: 'hidden' });
+      }
+      // Paymenter's own page for the module has the switch and the way here, and saving it keeps what was set.
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await open('/admin/paywarr-seasons-effects?tab=settings');
+      await page.locator('.se').getByText('Calm', { exact: true }).click();
+      await page.locator('.se-save').getByRole('button', { name: 'Save' }).click();
+      await page.locator('.se-save').waitFor({ state: 'hidden' });
+      await page.getByRole('link', { name: 'Open the module' }).click();
+      await page.getByRole('link', { name: 'Open Seasons' }).waitFor();
+      assert.equal(await page.locator('main select').count(), 0, 'no second set of the same settings');
+      await page.getByRole('button', { name: 'Save changes' }).click();
+      await page.getByText('Saved', { exact: true }).first().waitFor();
+      await page.getByRole('link', { name: 'Open Seasons' }).click();
+      await page.waitForFunction(() => document.querySelector('.se-desk iframe')?.contentWindow.PaywarrSeasons?.amount === 'calm');
+    });
     await step('the classic admin is one choice away, and back', async () => {
       await open('/admin?shell=classic');
       assert.equal(await page.locator('.c-shell').count(), 0);

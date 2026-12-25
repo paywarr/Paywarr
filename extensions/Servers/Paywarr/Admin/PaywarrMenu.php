@@ -35,11 +35,11 @@ final class PaywarrMenu
             [self::STATS . 'StatsCustomers', self::STATS . 'StatsServers', self::STATS . 'StatsTrends'],
         ],
         'Mail and offers' => [
-            'Automatic emails, messages, the help page and what\'s new; promotions, referrals, movie nights, the Christmas calendar, event cards, effects, votes and feedback.',
+            'Automatic emails, messages, the help page and what\'s new; promotions, referrals, movie nights and feedback; seasonal effects, the Christmas calendar, event cards and votes.',
             [P\PaywarrMails::class, P\PaywarrMailRecipients::class, P\PaywarrMessages::class, P\PaywarrMailSent::class,
                 P\PaywarrMailDesign::class, P\PaywarrHelp::class, P\PaywarrWhatsNew::class, P\PaywarrCampaigns::class, P\PaywarrCodes::class,
-                P\PaywarrReferrals::class, P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar', self::SEASONS . 'SeasonsRewards', self::SEASONS . 'SeasonsWinners',
-                self::SEASONS . 'SeasonsEventCards', self::SEASONS . 'SeasonsEffects', self::SEASONS . 'SeasonsVotes', P\PaywarrSatisfaction::class],
+                P\PaywarrReferrals::class, P\PaywarrParties::class, P\PaywarrChallenges::class, P\PaywarrSatisfaction::class, self::SEASONS . 'SeasonsEffects', self::SEASONS . 'SeasonsCalendar', self::SEASONS . 'SeasonsRewards',
+                self::SEASONS . 'SeasonsWinners', self::SEASONS . 'SeasonsEventCards', self::SEASONS . 'SeasonsVotes'],
         ],
         'Setup and status' => [
             'Connect media servers, choose product libraries and requests; check connections, capacity and downloads; updates, backups and reports.',
@@ -61,8 +61,8 @@ final class PaywarrMenu
         'Viewing' => ['ri-bar-chart-2-line', [self::STATS . 'StatsCustomers', self::STATS . 'StatsServers', self::STATS . 'StatsTrends']],
         'Mail' => ['ri-mail-line', [P\PaywarrMails::class, P\PaywarrMailRecipients::class, P\PaywarrMessages::class, P\PaywarrMailSent::class, P\PaywarrMailDesign::class, P\PaywarrHelp::class, P\PaywarrWhatsNew::class]],
         'Offers' => ['ri-coupon-3-line', [P\PaywarrCampaigns::class, P\PaywarrCodes::class, P\PaywarrReferrals::class]],
-        'Events' => ['ri-calendar-event-line', [P\PaywarrParties::class, P\PaywarrChallenges::class, self::SEASONS . 'SeasonsCalendar', self::SEASONS . 'SeasonsRewards', self::SEASONS . 'SeasonsWinners',
-            self::SEASONS . 'SeasonsEventCards', self::SEASONS . 'SeasonsEffects', self::SEASONS . 'SeasonsVotes', P\PaywarrSatisfaction::class]],
+        'Events' => ['ri-calendar-event-line', [P\PaywarrParties::class, P\PaywarrChallenges::class, P\PaywarrSatisfaction::class]],
+        'Seasons' => ['ri-snowy-line', [self::SEASONS . 'SeasonsEffects', self::SEASONS . 'SeasonsCalendar', self::SEASONS . 'SeasonsRewards', self::SEASONS . 'SeasonsWinners', self::SEASONS . 'SeasonsEventCards', self::SEASONS . 'SeasonsVotes']],
         'Setup' => ['ri-settings-3-line', [P\PaywarrSettings::class, P\PaywarrLibraries::class, P\PaywarrChecks::class, P\PaywarrPlex::class, P\PaywarrWishes::class]],
         'Status' => ['ri-pulse-line', [P\PaywarrStatus::class, P\PaywarrNotices::class, P\PaywarrCapacity::class, P\PaywarrMediaOperations::class]],
         'Maintenance' => ['ri-tools-line', [P\PaywarrUpdates::class, P\PaywarrBackup::class, P\PaywarrReports::class]],
@@ -86,7 +86,7 @@ final class PaywarrMenu
         return [
             'Customers' => 'Kunder', 'Viewing' => 'Afspilning', 'Access' => 'Adgang',
             'Mail and offers' => 'Beskeder og tilbud', 'Mail' => 'Beskeder', 'Offers' => 'Tilbud',
-            'Events' => 'Begivenheder', 'Setup and status' => 'Opsætning og status',
+            'Events' => 'Begivenheder', 'Seasons' => 'Sæsoner', 'Setup and status' => 'Opsætning og status',
             'Setup' => 'Opsætning', 'Maintenance' => 'Vedligeholdelse',
         ][$label] ?? $label;
     }

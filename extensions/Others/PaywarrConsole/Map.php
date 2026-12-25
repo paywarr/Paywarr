@@ -51,11 +51,12 @@ final class Map
             'Templates' => [self::R . 'NotificationTemplateResource' => ['Notification texts', 'templates notification email'], self::W . 'MailDesign' => ['Mail design', '']],
         ]],
         'experiences' => ['Experiences', 'ri-sparkling-2-line', [
-            '' => [self::W . 'Parties' => ['Movie nights', 'events'], self::W . 'Challenges' => ['Challenges', ''], self::E . 'Votes' => ['Votes', 'poll'], self::E . 'EventCards' => ['Event cards', '']],
+            '' => [self::W . 'Parties' => ['Movie nights', 'events'], self::W . 'Challenges' => ['Challenges', '']],
+            'Through the year' => [self::E . 'Effects' => ['Seasons', 'effects snow seasonal halloween easter schedule'], self::E . 'EventCards' => ['Event cards', ''], self::E . 'Votes' => ['Votes', 'poll']],
             'Christmas' => [self::E . 'Calendar' => ['Christmas calendar', 'advent'], self::E . 'Rewards' => ['Christmas rewards', ''], self::E . 'Winners' => ['Christmas winners', '']],
         ]],
         'design' => ['Design', 'ri-palette-line', [
-            '' => ['Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio' => ['Theme Studio', 'design appearance theme colors eclipse meridian nova ember jade'], self::E . 'Effects' => ['Effects', 'snow seasonal']],
+            '' => ['Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio' => ['Theme Studio', 'design appearance theme colors eclipse meridian nova ember jade']],
         ]],
         'insights' => ['Insights', 'ri-line-chart-line', [
             '' => [self::W . 'Reports' => ['Monthly reports', 'revenue'], self::W . 'Satisfaction' => ['Satisfaction', 'nps feedback'], self::W . 'Wishes' => ['Most wanted', 'requests']],
