@@ -9,9 +9,9 @@ succeeded.
 
 | Tier | For | Runs | Target |
 | --- | --- | --- | --- |
-| Fast | Texts, screenshots, styles, fonts, a pack's own views | The `tests` job (unit suites, contracts, install, access box in a browser), and each changed design's full browser suite in both supported Paymenter versions | 2–5 min |
-| Integration | PHP in extensions and themes, shared views, tests, **and every draft** | All of Tests (PHPStan, Seasons, Stats, admission and crypto on their databases), changed designs, every admin page in a real Paymenter, and Paywarr Console on both supported versions and databases | 3–5 min |
-| Full | See below | All of Tests, the built image's gates (fresh install, sign-in, upgrade and restore on SQLite and MariaDB, designs, vulnerability scan), and the older supported Paymenter | About 10 min |
+| Fast | Texts, screenshots, styles, fonts, a pack's own views | The `tests` job (unit suites, contracts, install, access box in a browser), and each changed design's full browser suite | 2–5 min |
+| Integration | PHP in extensions and themes, shared views, tests, **and every draft** | All of Tests (PHPStan, Seasons, Stats, admission and crypto on their databases), changed designs, every admin page in a real Paymenter, and Paywarr Console on both databases | 3–5 min |
+| Full | See below | All of Tests, the built image's gates (fresh install, sign-in, upgrade and restore on SQLite and MariaDB, designs, vulnerability scan) | About 10 min |
 
 The real BTCPay Server and real Silo tests join any tier when their code changes.
 
@@ -93,9 +93,9 @@ Do not require single jobs: a job that is rightly skipped counts as passed.
   ([channels](development-channels.md)).
 
 Fast and integration CI open pages in a published image with the checkout's files
-over it (`tests/overlay/run.sh`). For the pinned Paymenter that is `:dev`, for
-v1.5.9 the 2.29.0 image. After a new Paymenter version is pinned, publish a Dev image;
-until then these jobs stop with that message instead of testing the wrong version.
+over it (`tests/overlay/run.sh`). That image is `:dev`. After a new Paymenter version is
+pinned, publish a Dev image; until then these jobs stop with that message instead of testing
+the wrong version.
 The design jobs also open each changed design in WebKit at 320, 375, 390 and 430 px
 (`docker/mobile-test.cjs`). That is Safari's engine, not an iPhone: its toolbars and safe area
 are checked by hand.
@@ -149,5 +149,10 @@ and is done in the 3–5 minutes of the fast tier.
 The new order showed one fault in the smoke test itself. While Theme Studio saves its drafts a test process writes to
 SQLite without a pause; the real queue was in the middle of a job at that moment and could not delete it ("database is
 locked"). The queue and the scheduler now pause for those 15 seconds. The check of the error log is as strict as before.
+
+**One Paymenter version (2026-12-25).** The owner dropped Paymenter 1.5.9: nothing is built for it or opened in it
+any more, and `paymenter-compat.json` lists only versions a job covers. Shops that still run it are updated by the
+image, so the upgrade gate stays: it installs the released 2.28.0 image, which has the older Paymenter, fills it, and
+upgrades and restores it on SQLite and MariaDB.
 
 Times depend on GitHub's runners. Record new ones here when the tiers change.

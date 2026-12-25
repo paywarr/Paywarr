@@ -244,7 +244,8 @@ update page.
 
 ## Checked
 
-On local copies with invented data, without Docker and without any live connection:
+On local copies with invented data, without Docker and without any live connection. Paymenter 1.5.9 was
+dropped on 2026-12-25, after these checks; CI opens the console in the pinned version only.
 
 | Check | Result |
 | --- | --- |

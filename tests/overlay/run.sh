@@ -1,21 +1,17 @@
 #!/usr/bin/env bash
-# This checkout's pages in a real Paymenter, without building an image: a published Paywarr image of the
-# wanted Paymenter version with the checkout's extensions and themes over its own.
+# This checkout's pages in a real Paymenter, without building an image: the Dev image with the checkout's extensions and themes over its own.
 #
-#   PAYMENTER=v1.6.1 bash tests/overlay/run.sh pages            admin and customer pages open, a server is added
-#   PAYMENTER=v1.6.1 bash tests/overlay/run.sh paywarr-cinema   that design's full browser suite
-#   PAYMENTER=v1.5.9 DB=mariadb bash tests/overlay/run.sh console   Paywarr Console: every place, role and flow
-#   PAYMENTER=v1.5.9 bash tests/overlay/run.sh setup            a shop set up in the console, from nothing to an ordered catalog
+#   bash tests/overlay/run.sh pages                admin and customer pages open, a server is added
+#   bash tests/overlay/run.sh paywarr-cinema       that design's full browser suite
+#   DB=mariadb bash tests/overlay/run.sh console   Paywarr Console: every place, role and flow
+#   bash tests/overlay/run.sh setup                a shop set up in the console, from nothing to an ordered catalog
 #
 # Not a replacement for the image gates (docker/smoke-test.sh and others), which every published image passes.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 what="${1:?pages or a design}"
-PAYMENTER="${PAYMENTER:?Paymenter version}"
-case "$PAYMENTER" in
-  v1.5.9) IMAGE=ghcr.io/paywarr/paywarr:2.29.0 ;;
-  *) IMAGE=ghcr.io/paywarr/paywarr:dev ;;
-esac
+PAYMENTER="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' "$ROOT/docker/Dockerfile")"
+IMAGE=ghcr.io/paywarr/paywarr:dev
 [[ "$what" = pages || "$what" = console || "$what" = setup || "$what" = paywarr || -d "$ROOT/theme-packs/$what" ]] || { echo "Unknown design: $what" >&2; exit 2; }
 NAME="paywarr-overlay-$$"
 PORT="${PORT:-8895}"

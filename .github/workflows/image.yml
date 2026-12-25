@@ -5,10 +5,6 @@ name: Image and its gates
 on:
   workflow_call:
     inputs:
-      paymenter:
-        description: An older tested Paymenter version; empty is the pinned one, with its approved base
-        type: string
-        default: ''
       version:
         description: The version written in the image
         type: string
@@ -21,10 +17,6 @@ on:
         description: Where this build keeps its layers. Only a publisher may write paywarr-channel
         type: string
         required: true
-      gates:
-        description: all or older (tools/image-gates.sh)
-        type: string
-        default: all
       designs:
         description: JSON list of the designs to open; empty is every design
         type: string
@@ -55,20 +47,13 @@ jobs:
       - name: Resolve the base, the gates and the daily security refresh
         id: inputs
         env:
-          PAYMENTER: ${{ inputs.paymenter }}
           CHANNEL: ${{ inputs.channel }}
-          GATES: ${{ inputs.gates }}
           DESIGNS: ${{ inputs.designs }}
         run: |
           set -euo pipefail
-          paymenter="${PAYMENTER:-$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)}"
-          if [[ -n "$PAYMENTER" ]]; then
-            jq -e --arg v "${PAYMENTER#v}" '.tested | index($v) != null' paymenter-compat.json >/dev/null
-            base="ghcr.io/paymenter/paymenter:$PAYMENTER"
-          else
-            base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json paymenter-candidate.json "$CHANNEL")"
-          fi
-          gates="$(bash tools/image-gates.sh "$GATES" "$DESIGNS")"
+          paymenter="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
+          base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json paymenter-candidate.json "$CHANNEL")"
+          gates="$(bash tools/image-gates.sh "$DESIGNS")"
           printf 'paymenter=%s\nbase=%s\nsecurity_refresh=%s\ngates=%s\n' "$paymenter" "$base" "$(date -u +%F)" "$gates" | tee -a "$GITHUB_OUTPUT"
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build
@@ -126,7 +111,7 @@ jobs:
         gate: ${{ fromJSON(needs.build.outputs.gates) }}
     env:
       GATE: ${{ matrix.gate }}
-      PAYWARR_THEME_SHOTS: ${{ inputs.gates == 'all' && format('{0}/design-previews', github.workspace) || '' }}
+      PAYWARR_THEME_SHOTS: ${{ github.workspace }}/design-previews
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -147,7 +132,7 @@ jobs:
           read -ra gate <<<"$GATE"
           bash tools/image-gate.sh paywarr:candidate "${gate[@]}"
       - name: Screenshots
-        if: always() && inputs.gates == 'all' && startsWith(matrix.gate, 'designs ')
+        if: always() && startsWith(matrix.gate, 'designs ')
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: design-previews-${{ strategy.job-index }}

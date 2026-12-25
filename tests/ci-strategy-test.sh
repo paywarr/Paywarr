@@ -107,7 +107,7 @@ done
 
 # The gate.
 if ! command -v jq >/dev/null; then echo 'jq is needed for the gate test' >&2; exit 1; fi
-jobs='classify tests themes pages btcpay silo image previous-paymenter new-paymenter'
+jobs='classify tests themes pages btcpay silo image new-paymenter'
 needs() { # tier themes pages btcpay silo, then job=result...
   local json; json="$(jq -n --arg t "$1" --arg th "$2" --arg p "$3" --arg b "$4" --arg s "$5" --arg jobs "$jobs" \
     '($jobs|split(" ")|map({key:.,value:{result:"skipped",outputs:{}}})|from_entries) | .classify={result:"success",outputs:{tier:$t,themes:$th,pages:$p,btcpay:$b,silo:$s}} | .tests.result="success"')"
@@ -119,12 +119,12 @@ refuses() { if NEEDS="$(needs "$@")" bash tools/ci-gate.sh >/dev/null 2>&1; then
 passes fast '[]' false false false
 passes fast '["paywarr-cinema"]' false false false themes=success
 passes integration '[]' true false true pages=success silo=success
-passes full '[]' true true true pages=success btcpay=success silo=success image=success previous-paymenter=success new-paymenter=success
+passes full '[]' true true true pages=success btcpay=success silo=success image=success new-paymenter=success
 refuses fast '["paywarr-cinema"]' false false false
 refuses fast '[]' false false false image=failure
 refuses fast '[]' false false false themes=cancelled
 refuses integration '[]' false false false
-refuses full '[]' false true true btcpay=success silo=success image=success previous-paymenter=success new-paymenter=success
+refuses full '[]' false true true btcpay=success silo=success image=success new-paymenter=success
 refuses integration '[]' true false true pages=success
 refuses '' '' '' '' ''
 refuses fast '' false false false
@@ -132,8 +132,8 @@ refuses fast '[]' false '' false
 refuses fast '[]' false false false classify=failure
 for result in failure cancelled skipped; do
   refuses fast '[]' false false false tests=$result
-  for job in btcpay silo image previous-paymenter new-paymenter; do
-    refuses full '[]' true true true pages=success btcpay=success silo=success image=success previous-paymenter=success new-paymenter=success "$job=$result"
+  for job in btcpay silo image new-paymenter; do
+    refuses full '[]' true true true pages=success btcpay=success silo=success image=success new-paymenter=success "$job=$result"
   done
 done
 # ci.yml and the gate know the same jobs, and the gate always runs.

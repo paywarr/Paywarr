@@ -39,7 +39,7 @@ grep -Fxq '  cancel-in-progress: true' "$ci" || fail 'superseded PR runs are not
 grep -Fq 'uses: ./.github/workflows/image.yml' "$candidate" || fail 'candidate image gates removed'
 grep -Fq 'cache: paywarr-develop-candidate' "$candidate" || fail 'candidate cache must have separate scope'
 image="$wf/image.yml"
-if grep -Eq 'docker push|push: true|packages: write|login-action' "$image" "$candidate" "$wf/previous-paymenter.yml"; then fail 'the checks can publish'; fi
+if grep -Eq 'docker push|push: true|packages: write|login-action' "$image" "$candidate"; then fail 'the checks can publish'; fi
 grep -Fq 'push: false' "$image" || fail 'candidate must remain non-publishing'
 grep -Fq 'type=gha,scope=paywarr-channel' "$image" || fail 'candidate base layer reuse missing'
 grep -Fq 'SECURITY_REFRESH=' "$image" || fail 'candidate security refresh missing'
@@ -54,8 +54,7 @@ grep -Fq 'needs: [policy, tests, image]' "$channel" || fail 'publication no long
 grep -Fq 'uses: ./.github/workflows/tests.yml' "$channel" || fail 'publication missing reusable suite'
 # What is published is the image every gate loaded, with every design.
 grep -Fq 'uses: ./.github/workflows/image.yml' "$channel" || fail 'publication without the image gates'
-if grep -Eq '^ +(gates|designs):' "$channel"; then fail 'publication with fewer gates or designs'; fi
-grep -A3 '      gates:' "$image" | grep -Fxq '        default: all' || fail 'not every gate by default'
+if grep -Eq '^ +designs:' "$channel"; then fail 'publication with fewer designs'; fi
 grep -A3 '      designs:' "$image" | grep -Fxq "        default: ''" || fail 'not every design by default'
 grep -Fq 'ID: ${{ needs.image.outputs.id }}' "$channel" && grep -Fq 'bash tools/image-load.sh "$RUNNER_TEMP/image/image.tar.zst" "$ID"' "$channel" || fail 'the published image may be another'
 [[ "$(grep -c 'packages: write' "$channel")" = 1 ]] || fail 'more than the publisher may write packages'
@@ -63,12 +62,9 @@ for gate in 'org.opencontainers.image.revision' 'org.opencontainers.image.versio
   grep -Fq "$gate" "$channel" || fail "missing publication gate: $gate"
 done
 grep -Fq 'cache: paywarr-channel' "$channel" || fail 'Docker layer cache missing'
-# Every Paymenter version listed as tested stays covered: the pinned one by the candidate, the others here.
+# Only the pinned Paymenter is tested, so no other is listed as tested.
 pinned="$(sed -n 's/^ARG PAYMENTER_VERSION=v//p' docker/Dockerfile)"
-matrix="$(sed -n 's/^ *paymenter: \[\(.*\)\]$/\1/p' "$wf/previous-paymenter.yml")"
-themes="$(sed -n 's/^ *paymenter: \[\(.*\)\]$/\1/p' "$ci")"
 for version in $(tr -d '[:space:]' < paymenter-compat.json | sed -n 's/.*"tested":\[\([^]]*\)\].*/\1/p' | tr -d '"' | tr ',' ' '); do
-  [[ "$version" = "$pinned" || " ${matrix//,/ } " = *" v$version "* ]] || fail "Paymenter $version is listed as tested but no job covers it"
-  [[ " ${themes//,/ } " = *" v$version "* ]] || fail "changed designs are not opened in Paymenter $version"
+  [[ "$version" = "$pinned" ]] || fail "Paymenter $version is listed as tested but no job covers it"
 done
 echo 'Single develop pipeline and retained publication gates passed.'
