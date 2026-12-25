@@ -247,10 +247,11 @@ trait Streams
             $max = (int) ($settings['max_streams'] ?? 0);
             if ($max > 0) {
                 $accounts = $this->streamAccounts(ExtensionHelper::getServiceProperties($service));
+                $on = $this->deviceAccounts([$service]);
                 // Extra users each have the limit, unless they share it.
                 $share = count($accounts) < 2 || $this->truthy($settings['extra_users_share_streams'] ?? false);
                 foreach ($accounts as $account) {
-                    $limited[$account] = [$service, $max, $share ? (string) $service->id : $service->id . '|' . $account];
+                    $limited[$account][] = [$service, $max, $share ? (string) $service->id : $service->id . '|' . $account, $on[$account] ?? []];
                 }
             }
         }
@@ -264,11 +265,27 @@ trait Streams
 
             return [];
         }
+        $known = [];
+        try {
+            foreach ($source->servers() as $server) {
+                $known[strtolower(trim((string) ($server['server_name'] ?? '')))] = true;
+            }
+        } catch (Throwable $e) {
+            // The streams' own servers then, below.
+        }
+        foreach ($streams as $stream) {
+            $known[strtolower(trim((string) ($stream['server_name'] ?? '')))] = true;
+        }
         $byService = [];
         foreach ($streams as $stream) {
             $account = strtolower((string) ($stream['server_type'] ?? '')) . '|' . strtolower((string) ($stream['username'] ?? ''));
-            if (isset($limited[$account])) {
-                [$service, $max, $group] = $limited[$account];
+            $server = strtolower(trim((string) ($stream['server_name'] ?? '')));
+            foreach ($limited[$account] ?? [] as [$service, $max, $group, $on]) {
+                // Someone else's when it plays on another server than theirs. A server the play source
+                // calls something else than Paywarr can't be told apart: the name counts, or no limit would hold.
+                if (is_array($on) && $server !== '' && !isset($on[$server]) && array_intersect_key($on, $known)) {
+                    continue;
+                }
                 $byService[$group] ??= ['service' => $service, 'max' => $max, 'streams' => []];
                 $byService[$group]['streams'][] = $stream;
             }

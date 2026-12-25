@@ -62,9 +62,18 @@ print the hook. A design without it keeps the classic cards, and nothing changes
 
 - A play belongs to a customer when both the user name **and** the server match a subscription of theirs. Two customers
   called "anna" on two servers never see each other's plays.
-- When Paywarr does not know which server a user is on, and there is more than one it could be, nothing is shown.
-  Give the servers the same names in Tracearr as in Paywarr to avoid that.
-- Stopping a stream needs the exact server; one that is only probable is not enough.
+- Nothing is guessed. The play's server must have the name the media server has in Paywarr: the name of the Paywarr
+  server that connects to it, or the one recorded on the subscription. A name two media servers share proves nothing, nor
+  does a bare "Jellyfin" when the shop has two of them (`serverNames()`). If Tracearr calls a server something else, these
+  parts stay empty for its customers. Give the servers the same names in both; the health check names the ones that differ.
+- My stats also finds a customer by the media server's own user ID, which Paywarr keeps; then the names may differ. Not for
+  Silo: every Silo numbers its accounts from 1, so its ID counts together with the server only.
+- Tautulli watches one Plex server, and Plex user names are unique: there the name is enough.
+- Mails about new episodes and new devices, challenges and "Watch something" follow the same rule
+  (`deviceAccounts()` and `playOwners()` in `Concerns/Devices.php`). Use them; never compare user names yourself.
+- A stream limit counts the customer's own server. Only when the play source calls that server something else does the
+  name decide, because the limit would otherwise stop working. The customer is not told what was playing.
+- Shelves show titles only from libraries the subscription gives access to.
 - Paused and ended subscriptions give no way in.
 
 ## How often a server is asked

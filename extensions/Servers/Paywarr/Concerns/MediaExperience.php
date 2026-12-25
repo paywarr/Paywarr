@@ -17,7 +17,7 @@ use Throwable;
  * the "Open ..." links that are kept already. mediaMore() is what needs
  * them, for after the page has shown (/paywarr/dashboard/more). A part a
  * connection can't give is empty, never guessed. Only the customer's own:
- * plays are matched by account and server (playAccounts()).
+ * plays are matched by account and server (deviceAccounts()).
  */
 trait MediaExperience
 {
@@ -252,34 +252,6 @@ trait MediaExperience
         $number = isset($play['season_number'], $play['episode_number']) ? sprintf('S%02dE%02d', $play['season_number'], $play['episode_number']) : '';
 
         return implode(' · ', array_filter([$number, trim((string) ($play['media_title'] ?? ''))]));
-    }
-
-    /**
-     * The customer's accounts as ownsDeviceRow() takes them, for what they
-     * played: the server Paywarr named, else the only server of that type
-     * the play source watches. A name that may be someone else's on another
-     * server is left out.
-     */
-    private function playAccounts(iterable $services): array
-    {
-        $services = is_array($services) ? $services : iterator_to_array($services);
-        $accounts = $this->deviceAccounts($services);
-        $watched = [];
-        foreach (Cache::remember('paywarr:catalog-tracearr-servers', 300, fn () => $this->playSource()?->servers() ?? []) as $server) {
-            if (empty($server['historical'])) {
-                $watched[strtolower((string) ($server['server_type'] ?? ''))][strtolower(trim((string) ($server['server_name'] ?? '')))] = true;
-            }
-        }
-        foreach ($services as $service) {
-            foreach ($this->streamAccounts(ExtensionHelper::getServiceProperties($service)) as $account) {
-                $there = $watched[strstr($account, '|', true)] ?? [];
-                if (($accounts[$account] ?? []) !== true && count($there) === 1 && !array_intersect_key($accounts[$account] ?? [], $there)) {
-                    $accounts[$account] = $there;
-                }
-            }
-        }
-
-        return $accounts;
     }
 
     /** Everyone's plays of the last 30 days, asked once for all customers; every reader filters with ownsDeviceRow(). */

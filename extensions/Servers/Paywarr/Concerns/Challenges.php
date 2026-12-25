@@ -96,18 +96,17 @@ trait Challenges
         return $progress;
     }
 
-    /** Every account of every active customer: account => user ID, and user ID => [service, ...]. */
+    /** Every active customer: account => user ID as challengeProgress() takes it, their Silo accounts, and playOwners(). */
     private function challengeAccounts(): array
     {
         $byAccount = [];
         $silo = [];
         $viaTracearr = $this->tracearrHasSilo();
-        foreach (Service::whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
-            ->with(['product.server', 'properties'])->get() as $service) {
+        $services = Service::whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
+            ->with(['product.server', 'properties'])->get();
+        foreach ($services as $service) {
             $properties = ExtensionHelper::getServiceProperties($service);
-            foreach ($this->streamAccounts($properties) as $account) {
-                $byAccount[$account] = (int) $service->user_id;
-            }
+            $byAccount['user|' . $service->user_id] = (int) $service->user_id;
             foreach ($viaTracearr ? [] : $properties as $key => $value) {
                 if ($key === self::PROP_USERS || str_starts_with((string) $key, self::PROP_USERS . ':')) {
                     foreach ($this->parseUsers((string) $value) as $user) {
@@ -120,17 +119,17 @@ trait Challenges
             }
         }
 
-        return [$byAccount, $silo];
+        return [$byAccount, $silo, $this->playOwners($services)];
     }
 
     /** The plays since $since, from Tracearr and Silo, as challengeProgress() takes them. */
-    private function challengePlays(int $since, array $silo): array
+    private function challengePlays(int $since, array $silo, array $owners): array
     {
         $plays = [];
         if (($source = $this->playSource()) !== null) {
             foreach ($source->history($since, 20000) as $p) {
                 $type = (string) ($p['media_type'] ?? '');
-                $plays[] = [strtolower((string) ($p['server_type'] ?? '')) . '|' . strtolower((string) ($p['user']['username'] ?? '')), $type,
+                $plays[] = ['user|' . self::playOwner($owners, $p), $type,
                     $type === 'episode' ? ($p['show_title'] ?? '') . '|' . ($p['media_title'] ?? '') : (string) ($p['media_title'] ?? ''),
                     !empty($p['watched']) ? max(120000, (int) ($p['duration_ms'] ?? 0)) : (int) ($p['duration_ms'] ?? 0), strtotime((string) ($p['started_at'] ?? '')) ?: 0];
             }
@@ -169,8 +168,8 @@ trait Challenges
         }
         $done = [];
         try {
-            [$byAccount, $silo] = $this->challengeAccounts();
-            $plays = $this->challengePlays(min(array_column($busy, 'starts')), $silo);
+            [$byAccount, $silo, $owners] = $this->challengeAccounts();
+            $plays = $this->challengePlays(min(array_column($busy, 'starts')), $silo, $owners);
         } catch (Throwable $e) {
             Log::warning('Paywarr: challenges not updated: ' . $e->getMessage());
 

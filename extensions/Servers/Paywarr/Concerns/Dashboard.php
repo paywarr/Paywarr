@@ -596,11 +596,11 @@ HTML;
     {
         return Cache::remember('paywarr:dash:episodes:v2:' . $user->id, 1800, function () use ($user, $services) {
             $source = $this->playSource();
-            $accounts = $source ? $this->playAccounts($services) : [];
+            $accounts = $source ? $this->deviceAccounts($services) : [];
             if (!$accounts) {
                 return [];
             }
-            $owners = array_fill_keys(array_keys($accounts), (int) $user->id);
+            $owners = array_fill_keys(array_keys($accounts), (int) $user->id); // $plays has only the customer's own, below
             $episodes = Cache::remember('paywarr:dash:new-episodes', 1800, fn () => $source->recentlyAddedEpisodes(time() - 7 * 86400, 1000));
             $plays = Cache::remember('paywarr:recs:v2:plays', 6 * 3600, fn () => $source->history(time() - 90 * 86400, 20000));
 

@@ -68,7 +68,7 @@ trait History
     public function historyFor(array $accounts): array
     {
         $viaTracearr = $this->tracearrHasSilo();
-        $silo = $viaTracearr ? [] : array_values(array_filter($accounts, fn ($account) => $account['type'] === 'silo'));
+        $silo = $viaTracearr ? [] : $this->siloAccounts($accounts);
         $others = $viaTracearr ? $accounts : array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
         $plays = [];
         $missing = [];

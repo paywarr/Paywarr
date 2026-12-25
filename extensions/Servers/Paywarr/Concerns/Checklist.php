@@ -41,7 +41,6 @@ trait Checklist
             return null;
         }
         $hasUser = false;
-        $accounts = [];
         foreach ($services as $service) {
             $properties = ExtensionHelper::getServiceProperties($service);
             foreach ($properties as $key => $value) {
@@ -49,9 +48,8 @@ trait Checklist
                     $hasUser = true;
                 }
             }
-            $accounts = array_merge($accounts, $this->streamAccounts($properties));
         }
-        $watched = $hasUser && Cache::remember('paywarr:checklist:watched:' . $user->id, 900, fn () => $this->hasWatched($user, $accounts, $services));
+        $watched = $hasUser && Cache::remember('paywarr:checklist:watched:' . $user->id, 900, fn () => $this->hasWatched($services));
         $steps = [
             'user' => [self::t('Create your user'), $hasUser, $this->routeOr('services', '/services')],
             'watch' => [self::t('Watch something'), $watched, $this->navWatchLink($user)['url'] ?? $this->routeOr('services', '/services')],
@@ -72,13 +70,14 @@ trait Checklist
     }
 
     /** Whether any of the accounts played something (Tracearr, or Silo's own history). */
-    private function hasWatched($user, array $accounts, array $services): bool
+    private function hasWatched(iterable $services): bool
     {
         try {
             $source = $this->playSource();
-            if ($source !== null && $accounts) {
+            $accounts = $source !== null ? $this->deviceAccounts($services) : [];
+            if ($accounts) {
                 foreach ($this->recentPlays() as $play) {
-                    if (in_array(strtolower(($play['server_type'] ?? '') . '|' . ($play['user']['username'] ?? '')), $accounts, true)) {
+                    if (self::ownsDeviceRow($accounts, $play, (string) ($play['user']['username'] ?? ''))) {
                         return true;
                     }
                 }

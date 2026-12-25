@@ -24,11 +24,16 @@ final class PlaybackCheck
             && ($mapping === '' || $server === '' || strcasecmp($server, $mapping) === 0);
     }
 
+    /** The names of an account's media server, lower case: those Paywarr knows, else the one on the subscription. */
+    public static function servers(array $account): array
+    {
+        return $account['names'] ?? array_values(array_filter([strtolower(trim((string) ($account['server'] ?? '')))]));
+    }
+
     /**
      * Whether a stream is one of these accounts' (mediaAccounts()). Silo by
-     * its account ID; others by server type and username, and by the server's
-     * name when both sides know it, so a namesake on another server is never
-     * shown.
+     * its account ID; others by server type, username and the server's name,
+     * so a namesake on another server is never shown.
      *
      * @param  array{type: string, username: string, server: string, user_id?: string}  $stream
      */
@@ -38,7 +43,7 @@ final class PlaybackCheck
         foreach ($accounts as $account) {
             if ($type === 'silo' && $requireSiloServer
                 && (($account['type'] ?? '') !== 'silo' || trim($stream['server']) === ''
-                    || strcasecmp(trim((string) ($account['server'] ?? '')), trim($stream['server'])) !== 0)) {
+                    || !in_array(strtolower(trim($stream['server'])), self::servers($account), true))) {
                 continue;
             }
             if ($type === 'silo' && isset($stream['user_id'])) {
@@ -50,9 +55,8 @@ final class PlaybackCheck
             }
             $sameType = $type !== '' && (($account['type'] ?? '') === '' || ($account['type'] ?? '') === $type);
             $sameName = (string) ($account['username'] ?? '') !== '' && strcasecmp((string) $account['username'], (string) ($stream['username'] ?? '')) === 0;
-            $server = strtolower(trim((string) ($account['server'] ?? '')));
             $streamServer = strtolower(trim((string) ($stream['server'] ?? '')));
-            if ($sameType && $sameName && ($server === '' || $server === $streamServer)) {
+            if ($sameType && $sameName && $streamServer !== '' && in_array($streamServer, self::servers($account), true)) {
                 return true;
             }
         }

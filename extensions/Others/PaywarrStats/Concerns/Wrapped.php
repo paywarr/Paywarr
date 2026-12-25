@@ -48,7 +48,7 @@ trait Wrapped
             $plays = [];
             // Silo through Tracearr when it watches Silo (3.3+), else Silo itself.
             $viaTracearr = $this->tracearrHasSilo();
-            $silo = $viaTracearr ? [] : array_values(array_filter($accounts, fn ($account) => $account['type'] === 'silo'));
+            $silo = $viaTracearr ? [] : $this->siloAccounts($accounts);
             $others = $viaTracearr ? $accounts : array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
             if ($others && $this->watchConfigured()) {
                 foreach ($this->matchIdentities($others, $this->client()->users(), $this->tracearrServerNames(...)) as $id) {
@@ -318,7 +318,7 @@ JS;
                 continue;
             }
             try {
-                $summary = $this->yearFor($this->mediaAccounts(array_map(fn ($service) => $this->propertiesOf($service), $list)), $year);
+                $summary = $this->yearFor($this->accountsOf($list), $year);
             } catch (Throwable $e) {
                 Log::info('Paywarr Stats: the year of user ' . $userId . ' could not be read, will retry tomorrow: ' . $e->getMessage());
 

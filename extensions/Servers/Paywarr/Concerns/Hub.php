@@ -77,7 +77,7 @@ trait Hub
         $watched = false;
         if ($hasUser && $user) {
             try {
-                $watched = Cache::remember('paywarr:checklist:watched:' . $user->id, 900, fn () => $this->hasWatched($user, $this->streamAccounts($properties), [$service]));
+                $watched = Cache::remember('paywarr:checklist:watched:' . $user->id, 900, fn () => $this->hasWatched([$service]));
             } catch (Throwable $ex) {
                 $watched = false;
             }

@@ -79,14 +79,14 @@ trait AccountCheck
                 $users ? implode(', ', $users) : 'no media server user noted yet'
                     . ($counts ? '. Paywarr notes it once the invitation is used; the customer opening the subscription in the client area also does.' : '')));
             if ($counts) {
-                $lists[] = $properties;
+                $lists[] = $service;
             }
         }
         if ($lists === []) {
             $add('fail', 'No active or suspended Paywarr subscription, so My stats has nothing to show.');
         }
         $close('Subscriptions');
-        $accounts = $this->mediaAccounts($lists);
+        $accounts = $this->accountsOf($lists);
         if ($accounts === []) {
             return $steps;
         }
@@ -99,6 +99,11 @@ trait AccountCheck
             if ($account['type'] === 'silo' && !$viaTracearr) {
                 if (!$this->configured('silo')) {
                     $add('fail', $name . ': fill in Silo\'s address and key above');
+
+                    continue;
+                }
+                if ($this->siloAccounts([$account]) === []) {
+                    $add('fail', $name . ': on another Silo than the one asked here. Let Tracearr watch both');
 
                     continue;
                 }
@@ -123,11 +128,12 @@ trait AccountCheck
             $try($this->watchName(), function () use ($watched) {
                 $ids = $this->matchIdentities($watched, $this->client()->users(), $this->tracearrServerNames(...));
                 if ($ids === []) {
-                    return ['fail', 'none of these users found. Is the username the same there, and is the server added?'];
+                    return ['fail', $this->ambiguousAccounts > 0 ? 'the name is there, but not on a server Paywarr put the customer on. Name the servers in ' . $this->watchName() . ' as in Paywarr.'
+                        : 'none of these users found. Is the username the same there, and is the server added?'];
                 }
                 $notes = [];
                 if ($this->ambiguousAccounts > 0) {
-                    $notes[] = $this->ambiguousAccounts . ' left out: the name is on more servers than the customer has accounts. Name the servers in ' . $this->watchName() . ' as in Paywarr.';
+                    $notes[] = $this->ambiguousAccounts . ' left out: the name is there, but not on a server Paywarr put the customer on. Name the servers in ' . $this->watchName() . ' as in Paywarr.';
                 }
                 if ($this->sharedIdentities !== []) {
                     $notes[] = 'linked there with someone else\'s account; only the customer\'s own accounts are counted.';
@@ -139,7 +145,7 @@ trait AccountCheck
         $close('Media servers');
 
         // 4. The page, read afresh.
-        Cache::forget('paywarr-stats:v4:' . $user->id);
+        Cache::forget('paywarr-stats:v5:' . $user->id);
         $try('My stats', function () use ($accounts) {
             $page = $this->statsFor($accounts);
             $missing = array_column($page['missing'] ?? [], 'source');

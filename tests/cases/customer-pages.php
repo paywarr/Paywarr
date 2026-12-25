@@ -704,6 +704,8 @@ test('catalog counts use the subscribed server and count each selected library o
     $movieOnly = array_replace($target, ['libraries' => ['12']]);
     same([$movieLibrary], Paywarr::catalogLibraries($libraries, $servers, [$movieOnly]), 'only permitted library IDs on the matching server');
 
+    same([], Paywarr::catalogLibraries($libraries, $servers, [array_replace($target, ['name' => 'Unmatched'])]), 'the shop has more servers: another name in Tracearr is another server');
+    same($scoped, Paywarr::catalogLibraries($libraries, $servers, [array_replace($target, ['name' => 'Unmatched'])], ['silo']), 'the shop has this one only: it is that one');
     $servers[] = ['server_id' => 'silo-other', 'server_type' => 'silo', 'server_name' => 'Another Silo'];
     same([], Paywarr::catalogLibraries($libraries, $servers, [array_replace($target, ['name' => 'Unmatched'])]), 'never guess between two live servers of the same type');
     same($scoped, Paywarr::catalogLibraries($libraries, $servers, [$target]), 'a matching name isolates one of the two live Silo servers');

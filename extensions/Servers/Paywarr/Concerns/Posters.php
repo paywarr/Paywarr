@@ -191,7 +191,7 @@ trait Posters
             if ($source === null) {
                 return ['seed' => null, 'items' => []];
             }
-            $accounts = $this->playAccounts($this->dashboardServices($user));
+            $accounts = $this->deviceAccounts($this->dashboardServices($user));
             if (!$accounts) {
                 return ['seed' => null, 'items' => []];
             }
@@ -274,7 +274,7 @@ trait Posters
             }
             if ($this->playSource() !== null) {
                 try {
-                    $accounts = $this->playAccounts($services);
+                    $accounts = $this->deviceAccounts($services);
                     foreach ($accounts ? $this->recentPlays() : [] as $p) {
                         if (!self::ownsDeviceRow($accounts, $p, (string) ($p['user']['username'] ?? ''))) {
                             continue;

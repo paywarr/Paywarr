@@ -76,21 +76,86 @@ test('media: two customers called the same on two servers never see each other\'
     $source = plays($servers, [$play('North', 'Hers'), $play('South', 'Someone else\'s')]);
     $ext = mediaExt($source);
     $owned = function (\App\Models\Service $service) use ($ext, $source) {
-        $accounts = mediaCall($ext, 'playAccounts', [$service]);
+        $accounts = mediaCall($ext, 'deviceAccounts', [$service]);
 
         return array_values(array_map(fn ($p) => $p['media_title'], array_filter(mediaCall($ext, 'recentPlays'),
             fn ($p) => mediaCall($ext, 'ownsDeviceRow', $accounts, $p, $p['user']['username']))));
     };
     same(['Hers'], $owned(viewer(1, 'North')), 'the plays on the server Paywarr named');
     same(["Someone else's"], $owned(viewer(2, 'south')), 'and the other customer theirs');
-    same([], $owned(viewer(3, '')), 'a subscription that never kept its server, and two to choose from: nothing rather than a guess');
-    same([], $owned(viewer(4, 'West')), 'a server the play source does not know, and two to choose from: nothing');
+    same([], $owned(viewer(3, '')), 'a subscription that never kept its server: nothing rather than a guess');
+    same([], $owned(viewer(4, 'West')), 'a server the play source does not know: nothing');
     same(1, $source->asked['history'], 'four customers, one question to the play source');
 
-    $ext = mediaExt(plays([$servers[0]], [$play('North', 'Hers')]));
-    $source = null;
-    same([['north' => true]], array_values(mediaCall($ext, 'playAccounts', [viewer(3, '')])), 'one server of that type: it is that one');
-    same([], mediaCall($ext, 'deviceAccounts', [viewer(3, '')]), 'but only the named server lets a customer stop a stream');
+    $ext = mediaExt(plays([$servers[0]], [$play('North', 'Hers')], [['id' => 's', 'server_type' => 'jellyfin', 'server_name' => 'North', 'username' => 'anna']]));
+    foreach (['', 'West'] as $server) {
+        $accounts = mediaCall($ext, 'deviceAccounts', [viewer(3, $server)]);
+        ok(!mediaCall($ext, 'ownsDeviceRow', $accounts, $play('North', 'Hers'), 'anna'), 'the only server Tracearr watches is not taken for the customer\'s');
+        same([], Paywarr::streamsFor($ext->playClient()->streams(), $accounts), 'nor what plays there now');
+        ok(!mediaCall($ext, 'hasWatched', [viewer(3, $server)]), 'nor "Watch something" ticked for them');
+    }
+});
+
+test('media: mails, challenges and stream limits keep two customers with one name on two servers apart', function () {
+    $north = viewer(1, 'North');
+    $north->user_id = 11;
+    $south = viewer(2, 'South');
+    $south->user_id = 22;
+    $row = fn (string $server, array $more = []) => $more + ['server_type' => 'jellyfin', 'server_name' => $server, 'server_id' => strtolower($server), 'user' => ['username' => 'Anna'], 'username' => 'Anna', 'started_at' => '2026-12-25T20:00:00Z'];
+    $source = plays([['server_name' => 'North', 'server_type' => 'jellyfin'], ['server_name' => 'South', 'server_type' => 'jellyfin']]);
+    $ext = mediaExt($source);
+    $owners = mediaCall($ext, 'playOwners', [$north, $south]);
+    same([11, 22, null, null], array_map(fn ($server) => mediaCall($ext, 'playOwner', $owners, $row($server)), ['north', 'South', 'West', '']), 'each by the server; another or none: nobody');
+
+    $show = fn (string $server, string $title) => $row($server, ['media_type' => 'episode', 'show_title' => $title, 'grandparent_rating_key' => '7']);
+    $episodes = [['server_type' => 'jellyfin', 'server_id' => 'south', 'grandparent_rating_key' => '7', 'title' => 'New one']];
+    same([22 => ['Tides' => ['New one']]], Paywarr::newEpisodesFor($episodes, [$show('North', 'Harbour'), $show('South', 'Tides')], $owners), 'the same number is another show on another server');
+
+    $known = [];
+    $new = Paywarr::newDevices([$row('North', ['device' => 'Her TV']), $row('South', ['device' => 'His phone']), $row('West', ['device' => 'A stranger\'s'])], $owners, $known, 1);
+    same([11 => ['Her TV'], 22 => ['His phone']], array_map(fn ($plays) => array_column($plays, 'device'), $new), 'a new device goes to its own customer');
+
+    foreach ([$north, $south] as $service) {
+        $service->product->settings = settings(['max_streams' => '1']);
+    }
+    same([], $ext->enforceStreamLimits([$row('North', ['id' => 'a']), $row('South', ['id' => 'b'])], [$north], 1000, $source), 'the other Anna\'s stream does not count, and is not stopped');
+    same([], $ext->enforceStreamLimits([$row('North', ['id' => 'a']), $row('South', ['id' => 'b'])], [$north, $south], 1000, $source), 'one each');
+    same([2 => 1], $ext->enforceStreamLimits([$row('North', ['id' => 'a']), $row('South', ['id' => 'b']), $row('South', ['id' => 'c'])], [$north, $south], 1000, $source), 'two on one: that customer only');
+});
+
+test('media: a server\'s name proves whose play it is only when no other server of the shop has it', function () {
+    $record = fn (int $id, string $name, string $host, string $type = 'jellyfin') => (object) ['id' => $id, 'name' => $name, 'extension' => 'Paywarr',
+        'settings' => settings(['backend' => $type === 'silo' ? 'silo' : 'own', 'media_type' => $type, 'host' => $host, 'api_key' => 'k'])];
+    $north = $record(9, 'North', 'http://north.test');
+    $names = function (array $records, string $label, string $suffix = ':1', array $more = []) use ($north): array {
+        \TestWizarr::$additionalServers = $records;
+        try {
+            $service = viewer(1, $label);
+            $service->product->server = $north;
+
+            return mediaCall(mediaExt(plays([])), 'serverNames', $service, $suffix, ['wizarr_server' . $suffix => $label] + $more);
+        } finally {
+            \TestWizarr::$additionalServers = [];
+        }
+    };
+    $south = $record(10, 'South', 'http://south.test');
+    same(['north', 'jellyfin'], $names([$north], 'Jellyfin'), 'the only Jellyfin: its name in Paywarr, and the bare type recorded for it');
+    same(['north'], $names([$north], '', ''), 'a subscription without a recorded name: the server its product is on');
+    same(['north'], $names([$north, $south], 'Jellyfin'), 'two Jellyfins: the bare type is neither');
+    same(['north', 'north trials'], $names([$north, $record(11, 'North trials', 'http://NORTH.test/')], '', ''), 'two Paywarr servers on one Jellyfin');
+    same([], $names([$north, $record(10, 'North', 'http://south.test')], '', ''), 'two servers with one name: no proof');
+
+    $identity = hash('sha256', 'jellyfin|http://south.test');
+    same(['south'], $names([$north, $south], 'South', ':1000000010', ['paywarr_server_connection:1000000010' => $identity]), 'an additional server: its own name, never the main one\'s');
+
+    \TestWizarr::$additionalServers = [$north, $south];
+    $told = mediaCall(mediaExt(plays([['server_name' => 'north', 'server_type' => 'jellyfin'], ['server_name' => 'Basement', 'server_type' => 'jellyfin']])), 'unmatchedServerNames');
+    ok(count($told) === 1 && str_contains($told[0], '"south"') && str_contains($told[0], 'basement'), 'the admin is told which server has another name in Tracearr');
+    \TestWizarr::$additionalServers = [$record(1, 'Silo A', 'http://a.test', 'silo')];
+    same(null, mediaExt(plays([]))->siloNames('http://a.test/'), 'one Silo: every Silo account is on it');
+    \TestWizarr::$additionalServers[] = $record(2, 'Silo B', 'http://b.test', 'silo');
+    same([['silo a'], []], [mediaExt(plays([]))->siloNames('http://a.test/'), mediaExt(plays([]))->siloNames('http://c.test')], 'two: only the one asked, and none when it is not known');
+    \TestWizarr::$additionalServers = [];
 });
 
 test('media: what is playing, only the customer\'s own, with how far it is', function () {

@@ -36,17 +36,21 @@ trait ShowAlerts
         $watching = [];
         foreach ($plays as $p) {
             $show = (string) ($p['grandparent_rating_key'] ?? '');
-            $account = strtolower((string) ($p['server_type'] ?? '')) . '|' . strtolower((string) ($p['user']['username'] ?? ''));
-            if (($p['media_type'] ?? '') !== 'episode' || $show === '' || !isset($accountOwners[$account])) {
+            $owner = self::playOwner($accountOwners, $p);
+            if (($p['media_type'] ?? '') !== 'episode' || $show === '' || $owner === null) {
                 continue;
             }
-            $watching[strtolower((string) $p['server_type']) . '|' . $show][$accountOwners[$account]] = (string) ($p['show_title'] ?? '');
+            $watching[strtolower((string) $p['server_type']) . '|' . $show][$owner][(string) ($p['server_id'] ?? '')] = (string) ($p['show_title'] ?? '');
         }
         $out = [];
         foreach ($episodes as $ep) {
             $key = strtolower((string) ($ep['server_type'] ?? '')) . '|' . (string) ($ep['grandparent_rating_key'] ?? '');
-            foreach ($watching[$key] ?? [] as $userId => $showTitle) {
-                $out[$userId][$showTitle ?: '?'][] = (string) ($ep['title'] ?? '');
+            foreach ($watching[$key] ?? [] as $userId => $on) {
+                // Plex numbers its shows on every server: the same number on another server is another show.
+                $showTitle = isset($ep['server_id']) && !isset($on['']) ? $on[(string) $ep['server_id']] ?? null : reset($on);
+                if ($showTitle !== null) {
+                    $out[$userId][$showTitle ?: '?'][] = (string) ($ep['title'] ?? '');
+                }
             }
         }
         foreach ($out as &$shows) {
@@ -100,14 +104,12 @@ trait ShowAlerts
         if (!$episodes) {
             return [];
         }
-        $owners = [];
         $serviceOf = [];
-        foreach (Service::where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
-            ->with(['product.server', 'properties', 'user'])->get() as $service) {
-            foreach ($this->streamAccounts(ExtensionHelper::getServiceProperties($service)) as $account) {
-                $owners[$account] = (int) $service->user_id;
-                $serviceOf[(int) $service->user_id] ??= $service;
-            }
+        $services = Service::where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
+            ->with(['product.server', 'properties', 'user'])->get();
+        $owners = $this->playOwners($services);
+        foreach ($services as $service) {
+            $serviceOf[(int) $service->user_id] ??= $service;
         }
         $sent = [];
         foreach (self::newEpisodesFor($episodes, $plays, $owners) as $userId => $shows) {
