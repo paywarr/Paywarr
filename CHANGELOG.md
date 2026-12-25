@@ -9,7 +9,7 @@ Paywarr continues its existing version series. Earlier releases remain available
 - Paywarr Console: Catalog Studio has categories, products and options on one page, with a picture of what customers see and an order made by dragging. A product is made in steps that follow its type; a category, server or option that is missing is added on the way.
 - A saved key goes only to the address it was saved for: with a new machine or port the key is asked for again, also in the classic settings.
 - *Next* in a guided form took no press right after typing in a field the server checks, and could take two steps for a double press. One press is one step now.
-- On an iPhone, the console's product, category and settings pages could freeze for seconds after they opened.
+- On a phone in Safari's engine (WebKit), the console's product, category and settings pages froze for seconds after they opened. They no longer do; a real iPhone is still to be checked.
 - A product with a library that is no longer on its server can be saved again, and the form names that library.
 - Paymenter 1.5.9 is no longer tested. The image has Paymenter 1.6.1 and upgrades a shop that still runs 1.5.9.
 - Theme Studio opened from the menu led to a page not found ("/admin/Front page"). It now opens the same way from the menu, a link or its address, in every language, and trying the checkout no longer leaves a product in your own cart.
