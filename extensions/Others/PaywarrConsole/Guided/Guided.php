@@ -15,6 +15,8 @@ use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Catalog;
+use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Integrations;
 use Paymenter\Extensions\Others\PaywarrConsole\Answers;
 use Paymenter\Extensions\Others\PaywarrConsole\Figures;
 use Livewire\Attributes\Locked;
@@ -182,6 +184,16 @@ trait Guided
     public function getBreadcrumbs(): array
     {
         return [];
+    }
+
+    /** The page this one belongs to: a studio, or null for the resource's own list. @return ?class-string<\Filament\Pages\Page> */
+    public function home(): ?string
+    {
+        return match (true) {
+            $this->fromCenter => Integrations::class,
+            in_array(static::getResource()::getSlug(), ['products', 'categories', 'config-options'], true) && Catalog::canAccess() => Catalog::class,
+            default => null,
+        };
     }
 
     /** The product as the shop will show it, from the answers so far. */

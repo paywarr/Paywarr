@@ -30,7 +30,8 @@ final class Map
             'Records' => [self::R . 'UserResource' => ['All accounts', 'users staff credits impersonate'], self::R . 'CustomPropertyResource' => ['Customer fields', 'custom properties']],
         ]],
         'catalog' => ['Catalog', 'ri-stack-line', [
-            '' => [self::R . 'ProductResource' => ['Products', 'plans pricing'], self::R . 'CategoryResource' => ['Categories', 'groups'],
+            '' => [self::N . 'Catalog' => [null, 'products categories options sets shop order']],
+            'Lists' => [self::R . 'ProductResource' => ['Products', 'plans pricing'], self::R . 'CategoryResource' => ['Categories', 'groups'],
                 self::R . 'ConfigOptionResource' => ['Options', 'custom config options extras variables']],
             'Offers' => [self::R . 'CouponResource' => ['Coupons', 'discount'], self::W . 'Codes' => ['Discount codes', 'coupon gift'], self::W . 'Campaigns' => ['Campaigns', 'promotion'], self::W . 'Referrals' => ['Referrals', 'invite a friend']],
         ]],
