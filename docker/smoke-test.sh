@@ -22,6 +22,9 @@ cleanup() {
   docker rm -f "$NAME" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+# Where it stopped: a command inside $(...) keeps its own message to itself.
+set -E
+trap 'echo "docker/smoke-test.sh stopped at line $LINENO: ${BASH_COMMAND:0:160}" >&2' ERR
 
 docker run -d --name "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="http://127.0.0.1:$PORT" -e SITE_NAME=Smoke \
   -e PAYWARR_MONEROPAY_LIVE_ENABLED=0 -e PAYWARR_MONEROPAY_SANDBOX_ENABLED=1 \

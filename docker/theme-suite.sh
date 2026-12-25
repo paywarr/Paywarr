@@ -18,8 +18,12 @@ theme_content() {
   docker exec "$NAME" mkdir -p /app/extensions/Gateways/PaymentFeedbackFixture
   docker cp "$suite_dir/PaymentFeedbackFixture.php" "$NAME:/app/extensions/Gateways/PaymentFeedbackFixture/PaymentFeedbackFixture.php"
   docker cp "$suite_dir/theme-fixtures.php" "$NAME:/tmp/theme-fixtures.php" >/dev/null
-  content="$(artisan tinker --execute='require "/tmp/theme-fixtures.php";' | tail -n 1)"
-  case "$content" in "theme-content-ready "*) ;; *) echo "The design test content failed: $content"; exit 1 ;; esac
+  # One transaction that writes first: SQLite refuses one that has read and then writes after the queue or the scheduler
+  # did ("database is locked"), as Paymenter's invoice numbers do.
+  content="$(artisan tinker --execute='\Illuminate\Support\Facades\DB::transaction(function () {
+    \Illuminate\Support\Facades\DB::table("settings")->where("key", "theme")->update(["updated_at" => now()]);
+    require "/tmp/theme-fixtures.php"; });' || true)"
+  case "$content" in *"theme-content-ready "*) content="theme-content-ready ${content##*theme-content-ready }" ;; *) echo "The design test content failed: $content"; exit 1 ;; esac
 }
 # Notices, the Seasons button and the navigation in WebKit, where that browser is installed (PAYWARR_WEBKIT=1: the
 # design jobs of ci.yml). A service paid just now has the access notice, and the effect is one that needs no season.
