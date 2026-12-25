@@ -177,7 +177,7 @@ trait MediaExperience
 
     /**
      * What the media servers and the play source know, for after the page:
-     * playing, shelves (continue, because, new, popular), episodes, requests,
+     * streams, playing, shelves (continue, because, new, popular), episodes, requests,
      * library, libraries, coming and stats. Each part is empty when nothing gives it.
      */
     public function mediaMore($user): array
@@ -207,6 +207,7 @@ trait MediaExperience
 
         return [
             'open' => $links,
+            'streams' => count($streams = array_filter(array_map(fn ($service) => (int) (ExtensionHelper::settingsToArray($service->product->settings ?? [])['max_streams'] ?? 0), [...$services]))) === 1 ? reset($streams) : 0,
             'playing' => $on('playing', fn () => $this->mediaPlaying($user)),
             'shelves' => $quietly(fn () => $this->posterShelves($user, $links, $catalog, array_column($targets, 'type', 'connection'))),
             'episodes' => $on('episodes', fn () => $this->myNewEpisodes($user, $services)),
