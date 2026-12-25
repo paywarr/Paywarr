@@ -174,8 +174,10 @@ class ThemeStudio extends Page implements HasForms
         $product = Product::where('hidden', false)->whereHas('category')->with('category')->orderBy('sort')->first();
         $urls = ['home' => route('home'), 'dashboard' => route('dashboard'), 'services' => route('services'), 'invoices' => route('invoices'), 'checkout' => route('cart')];
         if ($product) {
-            $urls['shop'] = route('category.show', ['category' => $product->category->slug]);
-            $urls['checkout'] = route('products.checkout', ['category' => $product->category->slug, 'product' => $product->slug]);
+            /** @var \App\Models\Category $category */
+            $category = $product->category;
+            $urls['shop'] = route('category.show', ['category' => $category->slug]);
+            $urls['checkout'] = route('products.checkout', ['category' => $category->slug, 'product' => $product->slug]);
         }
         $pages = [];
         foreach (self::PAGES as $page => $name) {

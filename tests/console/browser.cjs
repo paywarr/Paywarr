@@ -135,7 +135,7 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       await open('/admin/config-options/create');
       const field = (label) => page.locator('.fi-fo-field').filter({ has: page.locator('label, .fi-fo-field-label').filter({ hasText: label }) }).last();
       await field('What it controls').locator('button').first().click();
-      await page.getByRole('combobox', { name: 'What it controls: Search' }).fill('extra');
+      await page.locator('.fi-select-input-search-ctn input:visible').fill('extra');
       await page.getByRole('option', { name: 'Extra users (extra_users)' }).click();
       const variable = page.locator('input[id$="env_variable"]:visible');
       await page.waitForFunction(() => document.querySelector('input[id="form.env_variable"]').value === 'extra_users');

@@ -25,20 +25,20 @@ class Table extends \Filament\Tables\Table
 
     public function columns(array $components): static
     {
+        // The list's own sign instead of a cross. Not getEmptyStateIcon(): its return type differs between Filament's versions.
+        $this->emptyStateIcon ??= function () {
+            $page = $this->getLivewire();
+            $of = $page instanceof \Filament\Resources\Pages\ListRecords ? $page::getResource() : $page::class;
+            $icon = method_exists($of, 'getNavigationIcon') ? $of::getNavigationIcon() : null;
+
+            return $icon instanceof Htmlable ? null : $icon;
+        };
+
         return parent::columns(\Paymenter\Extensions\Others\PaywarrConsole\Columns::columns($this, $components));
     }
 
     public function filters(array $filters, ...$more): static
     {
         return parent::filters(\Paymenter\Extensions\Others\PaywarrConsole\Columns::filters($this, $filters), ...$more);
-    }
-
-    /** The list's own sign instead of a cross. */
-    public function getEmptyStateIcon(): string|\BackedEnum|Htmlable
-    {
-        $page = $this->getLivewire();
-        $of = $page instanceof \Filament\Resources\Pages\ListRecords ? $page::getResource() : $page::class;
-
-        return $this->evaluate($this->emptyStateIcon) ?? (method_exists($of, 'getNavigationIcon') ? $of::getNavigationIcon() : null) ?? parent::getEmptyStateIcon();
     }
 }

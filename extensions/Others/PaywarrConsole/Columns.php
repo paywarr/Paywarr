@@ -106,9 +106,10 @@ final class Columns
     public static function first(\Filament\Tables\Table $table): Action
     {
         $page = $table->getLivewire();
+        $of = $page instanceof ListRecords ? $page::getResource() : null;
 
-        return Action::make('make-the-first')->label('Create')->icon('ri-add-line')->url(fn () => $page::getResource()::getUrl('create'))
-            ->visible(fn () => $page instanceof ListRecords && !self::narrowed($table) && $page::getResource()::hasPage('create') && $page::getResource()::canCreate());
+        return Action::make('make-the-first')->label('Create')->icon('ri-add-line')->url(fn () => $of ? $of::getUrl('create') : null)
+            ->visible(fn () => $of && !self::narrowed($table) && $of::hasPage('create') && $of::canCreate());
     }
 
     private static function narrowed(\Filament\Tables\Table $table): bool
