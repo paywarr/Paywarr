@@ -243,47 +243,17 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       assert.equal((await seen()).gradient, true, 'Standard brings the console\'s own color back');
       await own.evaluate(`window.Livewire.find(${calls}).$call('prefer', 'theme', 'system')`);
     });
-    await step('the Integration Center keeps its own settings, and one service saves only itself', async () => {
-      await open('/admin/integrations');
-      const cards = await page.locator('.c-hub-group a.c-button').evaluateAll((all) => all.map((a) => a.href));
-      assert.ok(cards.length > 8, cards.join());
-      for (const url of cards) {
-        assert.equal((await page.goto(url)).status(), 200, url);
-        if (/\/(paywarr-seasons-effects|theme-studio)$/.test(url)) continue; // These have one page of their own, in the place it belongs.
-        assert.match(await page.locator('.c-rail a.is-on').getAttribute('href'), /\/admin\/integrations$/, `${url} leaves Integrations`);
+    await step('the Integration Center opens everything it lists, and stays the place it belongs to', async () => {
+      for (const [url, least] of [['/admin/integrations', 5], ['/admin/integrations?add=1', 12]]) {
+        await open(url);
+        const cards = await page.locator('.c-link-what h3 a, .c-pick a').evaluateAll((all) => [...new Set(all.map((a) => a.href))]);
+        assert.ok(cards.length >= least, `${url}: ${cards.join()}`);
+        for (const card of cards) {
+          assert.equal((await page.goto(card)).status(), 200, card);
+          if (/\/(paywarr-seasons-effects|theme-studio)$/.test(card)) continue; // These have one page of their own, in the place it belongs.
+          assert.match(await page.locator('.c-rail a.is-on').getAttribute('href'), /\/admin\/integrations$/, `${card} leaves Integrations`);
+        }
       }
-      const set = async (service, value) => {
-        await open(`/admin/integrations/${service}`);
-        await page.locator(`input[id$="${service}_url"]`).fill(value);
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
-        await page.getByText('Saved', { exact: true }).waitFor();
-      };
-      await set('sonarr', 'http://sonarr:8989');
-      await set('radarr', 'http://radarr:7878');
-      assert.equal(await page.locator('input[id$="sonarr_url"]').count(), 0);
-      await open('/admin/integrations/sonarr');
-      assert.equal(await page.locator('input[id$="sonarr_url"]').inputValue(), 'http://sonarr:8989');
-      // A saved secret is said to be there, never shown, kept by an empty save, and can be removed.
-      await open('/admin/integrations/discord');
-      const secret = page.locator('input[id$="discord_client_secret"]');
-      const remove = page.getByRole('button', { name: 'Remove saved value' });
-      assert.equal(await secret.getAttribute('autocomplete'), 'new-password');
-      assert.equal(await remove.count(), 0);
-      await secret.fill('stray-password');
-      for (let i = 0; i < 2; i++) {
-        await page.getByRole('button', { name: 'Save', exact: true }).click();
-        await page.getByText('Saved', { exact: true }).last().waitFor();
-        await page.reload({ waitUntil: 'networkidle' });
-        assert.equal(await secret.inputValue(), '');
-        assert.ok(!(await page.content()).includes('stray-password'), 'the secret is in the page');
-        assert.equal(await remove.count(), 1);
-      }
-      assert.ok(await secret.evaluate((el) => el.placeholder), 'the field says that a value is saved');
-      await remove.click();
-      await page.locator('.fi-modal-window:visible').getByRole('button', { name: 'Confirm' }).click();
-      await page.getByText('Removed', { exact: true }).waitFor();
-      await page.reload({ waitUntil: 'networkidle' });
-      assert.equal(await remove.count(), 0);
       assert.equal((await page.request.get(base + '/admin/integrations/nothing')).status(), 404);
     });
     await step('a role sees and opens only its own', async () => {

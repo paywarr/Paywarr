@@ -186,7 +186,7 @@ class ArrClient
             return [];
         }
         if (!$response->successful()) {
-            throw new RuntimeException('Arr ' . $method . ' ' . $path . ' answered ' . $response->status() . '.');
+            throw new RuntimeException('Arr ' . $method . ' ' . $path . ' answered ' . $response->status() . '.', $response->status());
         }
 
         $result = $response->json();

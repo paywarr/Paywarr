@@ -924,6 +924,19 @@ class Paywarr extends Server
         return $fields;
     }
 
+    /** Asks only the media server. @return array{0: list<int>, 1: array<string, string>} the media servers behind it, and its libraries */
+    public function mediaServer(): array
+    {
+        $client = $this->client();
+        $client->status();
+        $servers = array_filter($client->servers(), fn ($server) => !empty($server['verified']));
+        if ($servers === []) {
+            throw new WizarrException('The connection answered but did not report a verified media server. Check the server address and credentials.');
+        }
+
+        return [array_values(array_map(fn ($server) => (int) $server['id'], $servers)), array_column($client->libraries(), 'name', 'id')];
+    }
+
     public function testConfig(): bool|string
     {
         try {

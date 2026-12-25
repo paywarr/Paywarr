@@ -30,14 +30,14 @@ final class Connections
 
     /**
      * several: more than one makes sense; keys: the settings, by the name of the first connection's; needs: what must be
-     * filled in; test: tries the values and says what it found, or throws. Its answer: text, and options for the
+     * filled in; start: what the first step asks for, the needs unless said; more: what only a few shops need; test: tries the values and says what it found, or throws. Its answer: text, and options for the
      * fields that can be chosen instead of typed. watch: a source of watch data, of which one kind is read.
      */
     private static function own(): array
     {
         return [
             'seerr' => ['name' => 'Seerr', 'icon' => 'ri-movie-2-line', 'group' => 'requests', 'several' => true, 'about' => 'Title requests, with a limit per subscription.',
-                'keys' => ['seerr_url', 'seerr_public_url', 'seerr_api_key'], 'needs' => ['seerr_url', 'seerr_api_key'],
+                'keys' => ['seerr_url', 'seerr_api_key', 'seerr_public_url'], 'needs' => ['seerr_url', 'seerr_api_key'],
                 'test' => function (array $v): array {
                     $seerr = new SeerrClient($v['seerr_url'], $v['seerr_api_key'], 8);
                     $version = $seerr->version();
@@ -67,7 +67,7 @@ final class Connections
                 'test' => fn (array $v): array => self::watched(new TautulliClient($v['tautulli_url'], $v['tautulli_api_key'], 8))],
             'discord' => ['name' => 'Discord community', 'icon' => 'ri-discord-line', 'group' => 'community', 'several' => false, 'about' => 'Sign-in, roles and announcements for members.',
                 'keys' => ['discord_bot_token', 'discord_guild_id', 'discord_client_id', 'discord_client_secret', 'discord_invite_url', 'announce_channel_id', 'discord_public_key'],
-                'needs' => ['discord_guild_id', 'discord_client_id', 'discord_client_secret', 'discord_bot_token'],
+                'needs' => ['discord_guild_id', 'discord_client_id', 'discord_client_secret', 'discord_bot_token'], 'start' => ['discord_bot_token'], 'more' => ['discord_public_key'],
                 'test' => function (array $v): array {
                     $discord = new DiscordClient($v['discord_bot_token'], timeout: 8);
                     $guilds = $discord->guilds();
@@ -104,9 +104,6 @@ final class Connections
         ];
     }
 
-    /** What the types are for, in the order they are shown. */
-    public const GROUPS = ['requests' => 'Requests and new titles', 'watching' => 'What is watched', 'community' => 'Community and alerts', 'other' => 'More services'];
-
     /** @return array<string, array> type => what it is; Paywarr's own are never replaced */
     public static function types(): array
     {
@@ -120,7 +117,7 @@ final class Connections
             }
         }
 
-        return array_map(fn (array $about) => $about + ['icon' => 'ri-plug-2-line', 'group' => 'other', 'several' => false, 'watch' => false, 'about' => '', 'needs' => [], 'test' => null], $types);
+        return array_map(fn (array $about) => $about + ['icon' => 'ri-plug-2-line', 'group' => 'other', 'several' => false, 'watch' => false, 'about' => '', 'needs' => [], 'test' => null, 'more' => [], 'start' => $about['needs'] ?? []], $types);
     }
 
     /** The settings of a type in Paymenter's format, named as the first connection's. @return array<string, array> */
@@ -245,7 +242,7 @@ final class Connections
                 $value = $more['values'][$key] ?? null;
                 if (!empty($more['off'])) {
                     unset($settings[$name]);
-                } elseif ($value !== null && isset($types[$type]) && !isset($types[$type]['fields'])) {
+                } elseif ($value !== null && !isset($types[$type]['fields'])) {
                     $settings[$name] = is_string($value) && str_starts_with($value, 'enc:') ? Paywarr::decryptSetting(substr($value, 4)) : $value;
                 }
             }
@@ -397,6 +394,42 @@ final class Connections
     }
 
     /**
+     * What a connection of this type can be given to: a Seerr to the media servers it belongs to, a Sonarr or Radarr to the
+     * products whose requests go to it.
+     *
+     * @return array{server?: array<int, string>, product?: array<int, string>} ID => name
+     */
+    public static function places(string $type): array
+    {
+        if ($type === 'seerr') {
+            $servers = \App\Models\Server::where('extension', 'Paywarr')->with('settings')->orderBy('name')->get()
+                ->filter(fn ($server) => isset(OwnClient::TYPES[Paywarr::serverType(ExtensionHelper::settingsToArray($server->settings))]));
+
+            return ['server' => $servers->pluck('name', 'id')->all()];
+        }
+        if (in_array($type, ['sonarr', 'radarr'], true)) {
+            $products = \App\Models\Product::whereHas('settings', fn ($q) => $q->where('key', 'direct_arr_requests')->whereIn('value', ['1', 'true']))->orderBy('name')->get(['id', 'name']);
+
+            return ['product' => $products->pluck('name', 'id')->all()];
+        }
+
+        return [];
+    }
+
+    /** Gives a connection to exactly these servers or products. One it had and is not named goes back to the default. */
+    public static function assign(string $id, string $kind, array $records): void
+    {
+        [$type, $n] = explode(':', $id) + [1 => '1'];
+        $key = $type === 'seerr' ? 'requests_seerr_instance' : 'requests_' . $type;
+        $model = $kind === 'server' ? \App\Models\Server::class : \App\Models\Product::class;
+        $has = array_column(array_filter(self::uses($id), fn (array $use) => $use['kind'] === $kind), 'id');
+        $wanted = array_map('intval', array_intersect($records, array_keys(self::places($type)[$kind] ?? [])));
+        foreach ($model::whereKey([...array_diff($wanted, $has), ...array_diff($has, $wanted)])->get() as $record) {
+            $record->settings()->updateOrCreate(['key' => $key], ['type' => 'string', 'value' => in_array((int) $record->getKey(), $wanted, true) ? $n : null]);
+        }
+    }
+
+    /**
      * Tries a connection with these values. Nothing is saved.
      *
      * @return array{ok: bool, text: string, with: array<string, string>, options: array<string, array<string, string>>, serves: ?string}
@@ -409,14 +442,21 @@ final class Connections
             return ['text' => 'There is nothing to test here. It is used the next time something happens.', 'ok' => true] + $answer;
         }
         // Discord finds the server and the channel itself once the bot answers.
-        $needs = $type === 'discord' ? ['discord_bot_token'] : $about['needs'];
-        if (array_filter($needs, fn (string $key) => trim((string) ($values[$key] ?? '')) === '') !== []) {
+        if (array_filter($about['start'], fn (string $key) => trim((string) ($values[$key] ?? '')) === '') !== []) {
             return ['text' => 'Fill in the address and the key first.'] + $answer;
         }
         try {
             return ['ok' => true] + (array) ($about['test'])(array_map(fn ($v) => is_scalar($v) ? trim((string) $v) : $v, $values)) + $answer;
         } catch (WizarrException|SeerrException|DiscordException|\RuntimeException $e) {
-            return ['text' => $e->getMessage()] + $answer;
+            // Sonarr and Radarr share a client that does not know which of them it talks to.
+            $plain = !in_array($type, ['sonarr', 'radarr'], true) ? null : match (true) {
+                $e->getMessage() === 'Could not reach the Arr server.' => ':name cannot be reached. Check the address, and that it is running.',
+                in_array($e->getCode(), [401, 403], true) => ':name refuses the key. Check that all of it was copied.',
+                $e->getCode() > 0 => ':name answered with an error (:status). Check the address.',
+                default => null,
+            };
+
+            return ['text' => $plain ?? $e->getMessage(), 'with' => ['name' => $about['name'], 'status' => (string) $e->getCode()]] + $answer;
         } catch (Throwable $e) {
             report($e);
 
@@ -497,7 +537,11 @@ final class Connections
         $status = (new ArrClient($url, $key, 8))->status();
         // Sonarr and Radarr answer the same questions: the wrong one would only fail much later.
         if (($status['appName'] ?? $name) !== $name) {
-            throw new \RuntimeException('This is ' . $status['appName'] . ', not ' . $name . '. Check the address.');
+            throw new \RuntimeException(match ($status['appName']) {
+                'Sonarr' => 'This is Sonarr, not Radarr. Check the address.',
+                'Radarr' => 'This is Radarr, not Sonarr. Check the address.',
+                default => 'Another program answers at this address, not :name. Check the address.',
+            });
         }
 
         return ['text' => ':name :version answers.', 'with' => ['name' => $name, 'version' => (string) ($status['version'] ?? '')]];

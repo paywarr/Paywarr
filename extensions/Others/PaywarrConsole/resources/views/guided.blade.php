@@ -1,7 +1,8 @@
-@php($new = $this instanceof \Filament\Resources\Pages\CreateRecord) @php($resource = $this::getResource())
-<div class="c-guided">
+@php($new = $this instanceof \Filament\Resources\Pages\CreateRecord) @php($resource = $this::getResource()) @php($stand = method_exists($this, 'stand') ? $this->stand() : null)
+<div class="c-guided" @if ($stand) wire:init="look" @endif data-c-guard="{{ __('Leave without saving? What you filled in is lost.') }}">
     <header class="c-head"><div><a class="c-back" href="{{ $this->fromCenter ? \Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Integrations::getUrl() : $resource::getUrl('index') }}" wire:navigate><x-filament::icon icon="ri-arrow-left-line" />{{ $this->fromCenter ? __('Integration Center') : __($resource::getTitleCasePluralModelLabel()) }}</a><h1>{{ $this->getTitle() }}</h1></div>
-        @if (!$new)<div class="c-do"><x-filament::actions :actions="$this->getCachedHeaderActions()" /></div>@endif</header>
+        <div class="c-do">@if (method_exists($this, 'mode') && $this->hasMore())@include('paywarr-console::parts.mode')@endif @if (!$new)<x-filament::actions :actions="$this->getCachedHeaderActions()" />@endif</div></header>
+    @if ($stand)@include('paywarr-console::parts.stand')@endif
     <div @class(['c-composer' => $new, 'has-preview' => $new && $resource === \App\Admin\Resources\ProductResource::class])>
         <div class="c-composer-form">{{ $this->content }}</div>
         @if ($new && $resource === \App\Admin\Resources\ProductResource::class)

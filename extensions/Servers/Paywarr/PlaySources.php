@@ -14,7 +14,7 @@ final class PlaySources implements PlaySource
 
     public function name(): string
     {
-        return reset($this->sources)->name();
+        return $this->first()->name();
     }
 
     public function servers(): array
@@ -79,7 +79,12 @@ final class PlaySources implements PlaySource
             return [$this->sources[(int) $m[1]], $m[2]];
         }
 
-        return [reset($this->sources), $id];
+        return [$this->first(), $id];
+    }
+
+    private function first(): PlaySource
+    {
+        return $this->sources[array_key_first($this->sources)];
     }
 
     private function each(callable $read): array

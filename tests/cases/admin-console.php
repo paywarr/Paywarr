@@ -9,6 +9,7 @@ use Paymenter\Extensions\Others\PaywarrConsole\Guide;
 use Paymenter\Extensions\Others\PaywarrConsole\Map;
 use Paymenter\Extensions\Others\PaywarrConsole\Shell;
 use Paymenter\Extensions\Others\PaywarrConsole\Words;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
 
 foreach (['Columns', 'Map', 'Shell', 'Guide', 'Board', 'Directory', 'Words'] as $class) {
     require_once dirname(__DIR__, 2) . "/extensions/Others/PaywarrConsole/$class.php";
@@ -56,11 +57,12 @@ test('admin console: access stays with the pages, and nothing is folded', functi
         $code = (string) file_get_contents($file);
         ok(str_contains($code, 'function canAccess(): bool') || str_contains($code, 'extends Settings'), basename($file) . ' says who may open it');
     }
-    ok(substr_count((string) file_get_contents(consoleDir() . 'Directory.php'), 'abort_unless(') === 3, 'testing and switching an integration ask for permission each time');
-    $connection = (string) file_get_contents(consoleDir() . 'Admin/Pages/Connection.php');
-    foreach (array_keys(Directory::CONNECTIONS) as $name) {
-        ok(str_contains($connection, "'" . Directory::slug($name) . "' => "), "$name has its own page under Integrations");
+    $directory = (string) file_get_contents(consoleDir() . 'Directory.php');
+    foreach (['test' => 3, 'toggle' => 2, 'duplicate' => 1, 'makeDefault' => 1] as $does => $kinds) {
+        preg_match("/public static function $does\\(.*?\\n    \\}\\n/s", $directory, $code);
+        same($kinds, substr_count($code[0] ?? '', 'abort_unless('), "$does asks for permission each time, for every kind of integration");
     }
+    ok(!preg_match('/\'(sonarr|radarr|seerr|tracearr|tautulli)\'/', $directory . file_get_contents(consoleDir() . 'Admin/Pages/Connection.php')), 'integrations come from their list, so another extension\'s gets the same page');
     foreach (consoleViews() as $view) {
         ok(!str_contains((string) file_get_contents($view), '<details'), basename($view) . ' shows everything open');
     }
@@ -132,7 +134,22 @@ test('admin console: every text is in Danish too', function () {
     }
     array_push($texts, ...array_column(Board::PARTS, 0), ...array_column(Board::PARTS, 1), ...array_keys(Board::STARTS), ...array_values(Directory::GROUPS));
     $about = (new ReflectionClass(Directory::class));
-    array_push($texts, ...array_column($about->getConstant('KNOWN'), 2), ...array_column($about->getConstant('CONNECTIONS'), 1));
+    array_push($texts, ...array_column($about->getConstant('KNOWN'), 2));
+    foreach (Connections::types() as $type) {
+        array_push($texts, $type['name'], $type['about']);
+    }
+    // What a test of a connection or a media server answers, and the words of the guided pages.
+    foreach (['Connections', 'MediaServers'] as $class) {
+        preg_match_all("/(?:'text' => |[a-z]Exception\\(|=> |\\? |: )'((?:[^'\\\\]|\\\\.)* (?:[^'\\\\]|\\\\.)*\\.)'/", (string) file_get_contents(dirname(consoleDir(), 2) . "/Servers/Paywarr/$class.php"), $found);
+        ok(count($found[1]) > 3, "$class has answers");
+        array_push($texts, ...array_map('stripslashes', $found[1]));
+    }
+    foreach (['Guided/MediaServer.php', 'Guided/EditServer.php', 'Quick.php', 'Admin/Pages/Connection.php'] as $file) {
+        $code = (string) file_get_contents(consoleDir() . $file);
+        preg_match_all("/(?:label|helperText|placeholder)\\((?:[^()']*\\? )?'((?:[^'\\\\]|\\\\.)*)'/", $code, $labels);
+        preg_match_all("/^ +'([A-Z][^']*)' => \\['ri-[a-z0-9-]+', '([^']+)'/m", $code, $steps);
+        array_push($texts, ...array_map('stripslashes', $labels[1]), ...$steps[1], ...$steps[2]);
+    }
     preg_match_all("/'[a-z]+' => '([^']+)'/", (string) preg_replace('/^.*const SEGMENTS = \[|\];.*$/s', '', (string) file_get_contents(consoleDir() . 'Admin/Pages/Customers.php')), $found);
     array_push($texts, ...$found[1]);
     foreach (array_keys(Words::LANGUAGES) as $language) {

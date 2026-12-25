@@ -1225,6 +1225,20 @@ namespace Illuminate\Routing {
 
 
 namespace App\Models {
+    /** Paymenter's server connections: this shop has saved none. */
+    class Server
+    {
+        public static function where(...$a): static
+        {
+            return new static();
+        }
+
+        public function __call(string $method, array $a): mixed
+        {
+            return $method === 'get' ? [] : $this;
+        }
+    }
+
     if (!class_exists(Notification::class)) {
         /** Paymenter's in-app notification (the bell): what was made. */
         class Notification

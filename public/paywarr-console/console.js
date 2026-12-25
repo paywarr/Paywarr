@@ -199,3 +199,23 @@ document.addEventListener('pointermove', (e) => {
     read.replaceChildren(s, b, t); read.hidden = false; chart.classList.add('is-read');
     chart.style.setProperty('--x', (i + .5) / all.length); chart.style.setProperty('--y', hit.dataset.y); read.classList.toggle('is-left', i > all.length * .7);
 }, { passive: true });
+/* What is typed and not saved: leaving asks first. data-c-guard has the question; the page says "c-kept" when it is saved. */
+(() => {
+    let changed = false, went = 0;
+    const box = (e) => e.target.closest?.('[data-c-guard]');
+    const note = (e) => { if (e.isTrusted && box(e) && !e.target.closest('.fi-modal, input[type="search"], .c-mode')) changed = true };
+    for (const name of ['input', 'change']) document.addEventListener(name, note, true);
+    document.addEventListener('click', (e) => {
+        went = e.target.closest?.('a[href]') ? Date.now() : 0;
+        if (!went && e.target.closest?.('.fi-select-input-option, .fi-fo-repeater button, .fi-fo-toggle, [data-c-choice]')) note(e);
+    }, true);
+    const ask = () => $guard()?.dataset.cGuard || '';
+    const $guard = () => document.querySelector('[data-c-guard]');
+    window.addEventListener('c-kept', () => { changed = false });
+    window.addEventListener('beforeunload', (e) => { if (changed && $guard()) e.preventDefault() });
+    // Only what a person does: the page's own way on after saving never asks.
+    document.addEventListener('livewire:navigate', (e) => {
+        if (changed && $guard() && (e.detail?.history || Date.now() - went < 1500) && !window.confirm(ask())) return e.preventDefault();
+        changed = false;
+    });
+})();

@@ -1,0 +1,1 @@
+<div class="c-seg c-mode" role="group" aria-label="{{ __('How much to show') }}">@foreach ([[false, __('Simple')], [true, __('Advanced')]] as [$to, $label])<button type="button" wire:click="mode({{ $to ? 'true' : 'false' }})" aria-pressed="{{ $this->advanced() === $to ? 'true' : 'false' }}">{{ $label }}</button>@endforeach</div>
