@@ -35,7 +35,7 @@
     <div id="nv-stopped"></div>
     @if($soon)
     <x-dial :row="$soon">
-        @if($streams)<div class="nv-facts"><p><span>{{ __('Streams at the same time') }}</span><b @if(count($streams) === 1) id="nv-streams" @endif>{{ implode(' + ', $streams) }}</b></p>@if($devices = $media['links']['devices'] ?? null)<a class="nv-go" href="{{ $devices[1] }}">{{ $devices[0] }}</a>@endif</div>@endif
+        @if($streams)<div class="nv-dial-f"><p><span>{{ __('Streams at the same time') }}</span><b @if(count($streams) === 1) id="nv-streams" @endif>{{ implode(' + ', $streams) }}</b></p>@if($devices = $media['links']['devices'] ?? null)<a class="nv-go" href="{{ $devices[1] }}">{{ $devices[0] }}</a>@endif</div>@endif
     </x-dial>
     @endif
 </div>
