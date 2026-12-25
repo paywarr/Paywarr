@@ -334,3 +334,20 @@ test('media: a design draws the parts itself or leaves them to the classic dashb
     $stop = (string) file_get_contents(dirname(__DIR__, 2) . '/themes/paywarr/views/parts/media/stop.blade.php');
     ok(str_contains($stop, '@csrf') && str_contains($stop, "route('extensions.wizarr.devices')") && str_contains($stop, 'name="stop"'), 'stopping goes through My devices, which checks whose stream it is');
 });
+
+test('media servers: the first server of a new shop can be added before there are any settings', function () {
+    Paywarr::storePut('settings', null);
+    Paywarr::forgetGlobalSettings();
+    // As in Paymenter: without a saved server, asking for a setting fails.
+    $new = new class([]) extends Paywarr
+    {
+        public function config($key)
+        {
+            throw new RuntimeException("no server to read $key from");
+        }
+    };
+    foreach (['plex', 'jellyfin', 'emby', 'silo'] as $type) {
+        $names = array_column($new->getConfig(['connection_type' => $type]), 'name');
+        ok(in_array('host', $names, true) && !in_array('play_server', $names, true), "$type: its fields, without a choice there is nothing for");
+    }
+});

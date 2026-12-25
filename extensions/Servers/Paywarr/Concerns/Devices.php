@@ -230,6 +230,11 @@ trait Devices
     /** For the choice on a server: Tracearr's servers of its type. */
     private function playServerOptions(string $type): array
     {
+        // A shop adding its first server has no settings yet, and asking for one fails.
+        if (self::globalSettings() === null) {
+            return [];
+        }
+
         return array_values(array_map(fn ($one) => ['value' => $one['id'], 'label' => $one['name']], array_filter($this->playSourceKind() === 'tracearr'
             ? array_map(fn ($row) => ['id' => (string) ($row['server_id'] ?? ''), 'type' => strtolower((string) ($row['server_type'] ?? '')), 'name' => (string) ($row['server_name'] ?? '')],
                 array_filter($this->playSourceServers() ?? [], fn ($row) => empty($row['historical']))) : [], fn ($one) => $one['id'] !== '' && $one['type'] === $type)));
