@@ -25,6 +25,8 @@
     $title = trim(strip_tags((string) ($livewire?->getTitle() ?? '')));
 @endphp
 @push('styles')
+        {{-- After Filament's own: the page may reach the screen's edges, and console.css keeps everything off the notch and the home bar. --}}
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
         <link rel="stylesheet" href="{{ Shell::asset('console.css') }}">
     <script @if ($nonce = \Illuminate\Support\Facades\Vite::cspNonce()) nonce="{{ $nonce }}" @endif>
         (() => { const r = document.documentElement; r.dataset.theme = @js(Prefs::get('theme')); r.dataset.density = @js(Shell::density()); r.dataset.effects = @js(Prefs::get('effects')); const accent = @js($accent); if (accent) { r.dataset.accent = ''; r.style.setProperty('--c-pick', accent) } try { localStorage.setItem('filament:theme:mode', r.dataset.theme); if ([null, 'null'].includes(localStorage.getItem('collapsedGroups'))) localStorage.setItem('collapsedGroups', '[]') /* set up by Filament's own sidebar otherwise */ } catch (e) {} })()
@@ -32,7 +34,7 @@
     <script defer data-navigate-track src="{{ Shell::asset('console.js') }}"></script>
 @endpush
 <x-filament-panels::layout.base :livewire="$livewire" class="c-body">
-    <div class="c-shell {{ $goal && collect($goal['sections'])->flatten(1)->count() > 1 ? 'has-places' : '' }}" data-console>
+    <div class="c-shell {{ $goal && collect($goal['sections'])->flatten(1)->count() > 1 ? 'has-places' : '' }}" data-console data-c-more="{{ __('Read more') }}" data-c-less="{{ __('Show less') }}">
         <a class="c-skip" href="#fi-main-content">{{ __('filament-panels::layout.skip_to_content.label') }}</a>
 
         <nav class="c-rail" aria-label="{{ __('Areas') }}">

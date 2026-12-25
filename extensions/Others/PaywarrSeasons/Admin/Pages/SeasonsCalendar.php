@@ -2,6 +2,8 @@
 
 namespace Paymenter\Extensions\Others\PaywarrSeasons\Admin\Pages;
 
+use App\Admin\Resources\ExtensionResource;
+use App\Models\Extension;
 use App\Models\Product;
 use App\Models\User;
 use Filament\Actions\Action;
@@ -30,6 +32,7 @@ use Paymenter\Extensions\Others\PaywarrSeasons\Admin\InPaywarrMenu;
 use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\CalendarReport;
 use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
+use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
 use Paymenter\Extensions\Others\PaywarrSeasons\Rewards;
 use Throwable;
 
@@ -69,6 +72,11 @@ class SeasonsCalendar extends Page implements HasTable
     /** The customer "Customer's gifts" shows; null: none. */
     public ?int $giftsFor = null;
 
+    private static function module(): Extension
+    {
+        return Extension::where('extension', 'PaywarrSeasons')->firstOrFail();
+    }
+
     private function year(): int
     {
         $now = (int) ChristmasCalendar::now()->format('Y');
@@ -99,7 +107,7 @@ class SeasonsCalendar extends Page implements HasTable
         $year = $this->year();
         $now = (int) ChristmasCalendar::now()->format('Y');
 
-        return (ChristmasCalendar::enabled() ? __('On.') : __('Off: turn on "Christmas calendar" in Extensions → Paywarr Seasons.')) . ' ' . match (true) {
+        return (ChristmasCalendar::enabled() ? __('On.') : __('Off: customers do not see it.')) . ' ' . match (true) {
             $year === $now => __('The plan for :year (this year).', ['year' => $year]),
             $year > $now => __('The plan for :year: customers see it from December 1, :year.', ['year' => $year]),
             default => __('The plan for :year, as it was.', ['year' => $year]),
@@ -291,7 +299,18 @@ class SeasonsCalendar extends Page implements HasTable
 
     protected function getHeaderActions(): array
     {
+        $on = ChristmasCalendar::enabled();
+
         return [
+            Action::make('switch')->label($on ? __('Turn the calendar off') : __('Turn the calendar on'))->icon($on ? 'ri-toggle-fill' : 'ri-toggle-line')->color($on ? 'gray' : 'primary')
+                ->visible(fn () => ExtensionResource::canEdit(self::module()))
+                ->requiresConfirmation()
+                ->modalDescription($on ? __('Customers no longer see it or open doors. The plan, the rewards and what customers got are kept.') : __('From December 1 to 24 customers open a door a day, with the published plan.'))
+                ->action(function () use ($on) {
+                    abort_unless(ExtensionResource::canEdit(self::module()), 403);
+                    PaywarrSeasons::save(self::module(), ['calendar' => !$on]);
+                    $this->redirect(static::getUrl());
+                }),
             Action::make('rules')->label('Who and which gifts')->icon('ri-team-line')
                 ->visible(fn () => self::canEdit())
                 ->fillForm(fn () => ChristmasCalendar::rules())

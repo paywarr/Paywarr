@@ -4,6 +4,7 @@ namespace Paymenter\Extensions\Others\PaywarrConsole;
 
 use Filament\Actions\Action;
 use Filament\Facades\Filament;
+use Filament\Support\Facades\FilamentView;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\View;
 use Throwable;
@@ -15,7 +16,9 @@ final class StartInConsole
     {
         $request = request();
         if (Filament::getCurrentPanel()?->getId() === 'admin' && !Shell::on()) {
-            // The way back: the classic admin has its own menu for the person signed in.
+            // The way back: the classic admin has its own menu for the person signed in. A whole new page, not a change inside this
+            // one: Livewire fetches such a link when it is pressed, which would already choose, and it keeps the old look's styles.
+            FilamentView::spaUrlExceptions(['*?shell=*']);
             Filament::getCurrentPanel()->userMenuItems(['paywarr-console' => Action::make('paywarr-console')->label('Paywarr Console')->icon('ri-layout-left-line')->url(url('/admin?shell=console'))]);
         }
         if (Filament::getCurrentPanel()?->getId() === 'admin' && Shell::on()) {

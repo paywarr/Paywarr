@@ -9,6 +9,8 @@ use App\Helpers\ExtensionHelper;
 use App\Models\Extension;
 use App\Models\Gateway;
 use App\Models\Server;
+use Filament\Facades\Filament;
+use Illuminate\Support\Facades\Route;
 use Paymenter\Extensions\Gateways\PaywarrBTCPay\Diagnostics;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrSettings;
 use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
@@ -46,6 +48,9 @@ final class Directory
         'Radarr' => [['radarr_url', 'radarr_api_key'], 'Films on their way.', 'ri-film-line'],
     ];
 
+    /** Modules with a page of their own for everything they can: that is where "Settings" leads while they are on. */
+    private const HOMES = ['PaywarrSeasons' => 'Paymenter\\Extensions\\Others\\PaywarrSeasons\\Admin\\Pages\\SeasonsEffects', 'PaywarrThemeStudio' => 'Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio'];
+
     public const GROUPS = ['payments' => 'Taking payments', 'delivery' => 'Delivering what people buy', 'connections' => 'Connected services', 'native' => 'Built in', 'other' => 'Other extensions'];
 
     /** @return list<array> */
@@ -78,7 +83,7 @@ final class Directory
         }
         if (ExtensionResource::canViewAny()) {
             foreach (Extension::where('type', 'other')->where('extension', '!=', 'PaywarrConsole')->with('settings')->get() as $extension) {
-                $items[] = self::item('module:' . $extension->id, $extension->extension, $extension->name, 'other', $extension->enabled ? 'on' : 'off', Map::fromCenter(ExtensionResource::getUrl('edit', ['record' => $extension])), [
+                $items[] = self::item('module:' . $extension->id, $extension->extension, $extension->name, 'other', $extension->enabled ? 'on' : 'off', self::home($extension) ?? Map::fromCenter(ExtensionResource::getUrl('edit', ['record' => $extension])), [
                     'toggle' => ExtensionResource::canEdit($extension)]);
             }
         }
@@ -95,6 +100,14 @@ final class Directory
         }
 
         return $items;
+    }
+
+    private static function home(Extension $extension): ?string
+    {
+        $page = self::HOMES[$extension->extension] ?? null;
+
+        // Turned on just now, its page is there from the next request on.
+        return $page !== null && $extension->enabled && Route::has($page::getRouteName(Filament::getPanel('admin'))) && $page::canAccess() ? $page::getUrl() : null;
     }
 
     /** "Discord community" => "discord", its address in the console. */

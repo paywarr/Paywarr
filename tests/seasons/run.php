@@ -12,6 +12,7 @@ require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Rewards.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/CalendarReport.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Events.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/EventStore.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/EventHooks.php';
 
 use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\CalendarReport;
@@ -384,8 +385,15 @@ ok(str_contains($closed, '4 vote(s)') && str_contains($closed, 'width:75%') && s
 $cfg = json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons()->html('winter', ['amount' => 'calm', 'preview' => true, 'toggle' => false])), true);
 same(['calm', true, false], [$cfg['amount'], $cfg['preview'], $cfg['toggle']], 'the preview: its own amount, shown even for less motion, no button');
 ok(!array_key_exists('preview', json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons()->html('winter')), true)), 'customers never get the preview flag');
-same(['effect' => '', 'why' => '2026-12-24: no effect'], seasons(['effect' => 'off'])->effectOnDate('2026-12-24'), 'the preview\'s date: off');
-same('christmas', seasons()->effectOnDate('2026-12-24')['effect'], 'the preview\'s date: automatic');
+// The year on the page Seasons, and what comes next.
+$noon = new DateTimeImmutable('2026-12-24 12:00', PaywarrSeasons::zone());
+same(['2026-12-24' => ['effect' => '', 'planned' => null]], seasons(['effect' => 'off'])->days($noon, 1), 'a day while effects are off');
+$year = seasons()->days(new DateTimeImmutable('2027-01-01', PaywarrSeasons::zone()), 365);
+same(['newyear', 'winter', 'valentine', 'easter', 'halloween', 'newyear'], array_map(fn ($day) => $year[$day]['effect'], ['2027-01-01', '2027-01-02', '2027-02-14', '2027-03-28', '2027-10-24', '2027-12-31']), 'a year of automatic effects');
+same([['2026-12-31', 'newyear'], ['2027-01-02', 'winter'], ['2027-02-07', 'valentine']], array_map(fn ($day) => [$day['date'], $day['effect']], seasons()->coming($noon, 3)), 'what comes next');
+same([], seasons(['effect' => 'autumn'])->coming($noon), 'one effect all year: nothing changes');
+same(['effect' => 'auto', 'amount' => 'normal', 'pages' => 'all', 'pile' => true, 'sweeper' => true, 'visitor_toggle' => true], seasons()->settings(), 'never saved: the defaults');
+same(['off', 'lots', 'home', false, true, false], array_values(seasons(['effect' => 'off', 'amount' => 'lots', 'pages' => 'home', 'pile' => '0', 'sweeper' => '1', 'visitor_toggle' => ''])->settings()), 'what was saved before is read as it was');
 $js = (string) file_get_contents(__DIR__ . '/../../extensions/Others/PaywarrSeasons/seasons.js');
 ok(str_contains($js, '(!S.cfg.preview && (reduce.matches || isOff()))'), 'the script honours less motion and the visitor\'s choice, except in the admin\'s preview');
 

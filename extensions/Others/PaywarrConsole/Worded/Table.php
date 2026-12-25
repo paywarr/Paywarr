@@ -37,6 +37,12 @@ class Table extends \Filament\Tables\Table
         return parent::columns(\Paymenter\Extensions\Others\PaywarrConsole\Columns::columns($this, $components));
     }
 
+    /** On a phone every list is a card for each record instead of a table to push sideways. */
+    public function isStackedOnMobile(): bool
+    {
+        return true;
+    }
+
     public function filters(array $filters, ...$more): static
     {
         return parent::filters(\Paymenter\Extensions\Others\PaywarrConsole\Columns::filters($this, $filters), ...$more);

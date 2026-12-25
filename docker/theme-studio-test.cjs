@@ -127,6 +127,10 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await preview(admin, (w, value) => w.location.pathname === value, '/');
     const address = await admin.locator('iframe[title="Preview"]').getAttribute('src');
     assert.equal((await shop(admin)).design, pack, 'staff see the shop\'s own design outside the preview');
+    // A product without choices leads its checkout on to the cart: that is still the preview.
+    const mark = new URL(address, base).search, simple = `/products/streaming/basic/checkout${mark}`;
+    assert.equal(new URL((await admin.goto(base + simple, { waitUntil: 'networkidle' })).url()).search, mark);
+    assert.equal(await admin.evaluate(() => document.body.inert), true, 'nothing can be clicked after a redirect either');
     await admin.goto(address, { waitUntil: 'networkidle' });
     assert.equal(await admin.locator('body').getAttribute('data-paywarr-theme'), (process.env.PAYWARR_STUDIO_DESIGNS?.split(',') ?? designs).filter((d) => d.startsWith('paywarr')).pop());
     for (const page of [guest, customer]) {

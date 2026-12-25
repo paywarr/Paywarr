@@ -879,9 +879,10 @@
         }
         place();
         paintButton();
-        // A new page can bring another effect (the admin changed it, or the date did).
-        if (raf && S.effect !== S.cfg.effect) reset();
-        S.effect = S.cfg.effect;
+        // A new page can bring another effect (the admin changed it, or the date did), and the admin's preview changes as it is set.
+        const look = JSON.stringify(S.cfg);
+        if (raf && S.look !== look) reset();
+        S.look = look;
         start();
     };
 

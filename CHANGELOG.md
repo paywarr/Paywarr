@@ -4,6 +4,10 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- Theme Studio opened from the menu led to a page not found ("/admin/Front page"). It now opens the same way from the menu, a link or its address, in every language, and trying the checkout no longer leaves a product in your own cart.
+- Choosing the classic admin or Paywarr Console takes effect at once, in both directions, without reloading the page.
+- Seasons is one page: what shows now and why, every effect, planned effects with the coming year, and the settings, beside a live preview on the shop's own front page. *Settings* in the Integration Center leads there. Your settings and planned effects are kept, and a planned effect still comes before the usual one. The Christmas calendar is turned on and off on its own page. See [Seasons](docs/seasons.md).
+- Paywarr Console on a phone: the header and the bar at the bottom stay clear of the page, the notch and Safari's toolbars. Lists are cards, filters and dialogs open from the bottom with their buttons in view, Save stays in reach, touching a field no longer zooms the page, and long explanations open on request. See [the console](docs/admin-console.md#on-a-phone-and-a-tablet).
 - Ember's front page is half as tall: a smaller opening, every plan shown once, small categories side by side, the steps and the questions in one row, and as many plans in a row as there is room for.
 - "Your access is ready" stands first in the page in every design and at every width, instead of floating over the lower right corner. It is shown once: the dashboard's Watch card leaves the invitation to it, and a subscription's own page keeps only its own button.
 - Paywarr Console: after choosing the classic admin there was no way back in the menu. Both now have a menu item for the other, and the choice is kept on the account through a new sign-in, a restart and a direct address.

@@ -9,8 +9,32 @@ subscribers. It works with any theme.
 It is in the Docker image, and `install.sh` copies it into Paymenter. Then:
 
 1. Admin → Extensions → **Install Extension** → Paywarr Seasons → **Install**.
-2. Open it, choose the **Effect** (*Automatic, by date* is the default) and
-   the **Amount**, turn on **Enabled** and save.
+2. Open it, turn on **Enabled** and save.
+3. Everything else is on one page, **Seasons**: Paywarr Console →
+   Experiences → Seasons, or *Settings* on Seasons in the Integration Center.
+   In the classic admin: Paywarr: Mail and offers → Seasons.
+
+## The page Seasons
+
+| Tab | |
+|---|---|
+| **Overview** | What shows in the shop now, what decides it, what comes next, and the way to the Christmas calendar, rewards, event cards and votes |
+| **Effects** | The usual effect: *Automatic* by date, *One effect*, or *Off*; and every effect to look at |
+| **Schedule** | Planned effects, and the next twelve months with the effect of each day |
+| **Settings** | Intensity, pages, what settles, the waffle, and the visitors' own button |
+
+**What decides:** a planned effect comes before the usual one, also when that is
+Off. When two planned effects overlap, the one that started last shows, and the
+list says which one waits. Visitors who turned effects off, or ask their device
+for less motion, never see any of them.
+
+**The preview** beside the tabs is the shop's own front page with the effect,
+on a phone or a computer. It follows every change before it is saved. Nothing
+in it can be clicked, and only staff can open it. For an admin who asks for less
+motion it waits for *Play*.
+
+Changing the settings needs the same permission as changing an extension;
+planned effects need the one for changing services, as before.
 
 ## The effects
 
@@ -47,17 +71,21 @@ Dates follow the shop's time zone (Paymenter's own setting).
 
 | Setting | |
 |---|---|
-| **Effect** | *Automatic, by date*, *Off*, or one effect all year round |
-| **Amount** | Calm, Normal or Lots |
+| **The usual effect** (tab Effects) | *Automatic*, *One effect* all year round, or *Off* |
+| **Intensity** | Calm, Normal or Lots |
 | **Pages** | *Every page* (default), *Every page except paying* (cart, checkout, invoices, credit, payment methods, upgrades), or *The front page only* |
 | **Let it settle at the bottom** | Snow drifts and things that land and stay (on by default) |
 | **A waffle sweeps it up** | The waffle with the broom (on by default) |
-| **Christmas calendar** | A door a day in December for subscribers (off by default) → [Christmas calendar](christmas-calendar.md) |
 | **Let visitors turn it off** | The button in the bottom left corner, or in the footer on a phone or tablet (on by default) |
+
+They are the extension's own settings, as before 1.9.0: an update changes
+nothing. Paymenter's page for the extension keeps the switch for the whole
+module and a link to Seasons. The Christmas calendar is turned on and off on
+[its own page](christmas-calendar.md).
 
 ## Event cards
 
-Paywarr → **Event cards** (in the *Events* tab): a card with a title, a few
+Seasons → **Event cards**: a card with a title, a few
 words, an emoji and an optional button (a page in the shop such as
 `/paywarr/help`, or an `https://` address, which opens in a new tab). Choose
 **where** it shows: the shop (right under the top of the front page in
@@ -72,21 +100,15 @@ makes the same card for another time (next year by default).
 
 ## Planned effects
 
-Paywarr → **Effects**: an effect for a period, e.g. confetti on your birthday
-or snow for a weekend, on the pages you choose (or the pages from the
-settings). While it runs it wins over the **Effect** setting; afterwards the
-setting is back by itself. The list shows what is planned and running, with
-**Copy** for next year.
-
-**Preview** shows a sample page at a phone's, a tablet's or a computer's
-width with the effect a chosen date has (or one you pick) and the amount, and
-says why that effect: planned, by date, or the setting. It also plays when
-your own device asks for less motion or you turned the effect off. Only
-admins can open it.
+Seasons → **Schedule** → *New planned effect*, or *Plan this effect* under the
+preview: an effect for a period, e.g. confetti on your birthday or snow for a
+weekend, on the pages you choose (or the pages from the settings). While it
+runs it comes before the usual effect; afterwards that is back by itself.
+**Copy** makes the same for next year.
 
 ## Votes
 
-Paywarr → **Votes**: a question with 2 to 6 answers, e.g. "Which costume
+Seasons → **Votes**: a question with 2 to 6 answers, e.g. "Which costume
 should the waffle wear?". While it runs it is on the dashboard of signed-in
 customers; with **Only customers with an active subscription** only those
 subscription can answer. Each customer votes once (also with several clicks

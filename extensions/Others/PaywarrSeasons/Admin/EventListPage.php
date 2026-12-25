@@ -62,7 +62,7 @@ abstract class EventListPage extends Page implements HasTable
     }
 
     /** The form with Starts and Ends, in the shop's time zone. */
-    private function form(?array $record): array
+    private function fieldsAndTimes(?array $record): array
     {
         return [
             ...$this->fields($record),
@@ -91,19 +91,23 @@ abstract class EventListPage extends Page implements HasTable
 
     protected function getHeaderActions(): array
     {
+        return [$this->newAction()];
+    }
+
+    /** New, filled with what the caller already knows (an effect, a date). */
+    public function newAction(): Action
+    {
         $now = time();
 
-        return [
-            Action::make('new')->label('New ' . static::noun())->icon('ri-add-line')
-                ->visible(fn () => self::canEdit())
-                ->fillForm(fn () => $this->blank() + ['starts' => Events::local($now), 'ends' => Events::local($now + 7 * 86400)])
-                ->schema(fn () => $this->form(null))
-                ->modalSubmitActionLabel('Save')
-                ->action(function (array $data) {
-                    abort_unless(self::canEdit(), 403);
-                    $this->save($data, null);
-                }),
-        ];
+        return Action::make('new')->label('New ' . static::noun())->icon('ri-add-line')
+            ->visible(fn () => self::canEdit())
+            ->fillForm(fn (array $arguments) => array_intersect_key($arguments, $this->blank()) + $this->blank() + ['starts' => Events::local($now), 'ends' => Events::local($now + 7 * 86400)])
+            ->schema(fn () => $this->fieldsAndTimes(null))
+            ->modalSubmitActionLabel('Save')
+            ->action(function (array $data) {
+                abort_unless(self::canEdit(), 403);
+                $this->save($data, null);
+            });
     }
 
     public function table(Table $table): Table
@@ -139,7 +143,7 @@ abstract class EventListPage extends Page implements HasTable
                 Action::make('edit')->label('Edit')->icon('ri-pencil-line')
                     ->visible(fn () => self::canEdit())
                     ->fillForm(fn (array $record) => $this->formData($record))
-                    ->schema(fn (array $record) => $this->form($record))
+                    ->schema(fn (array $record) => $this->fieldsAndTimes($record))
                     ->modalSubmitActionLabel('Save')
                     ->action(function (array $data, array $record) {
                         abort_unless(self::canEdit(), 403);

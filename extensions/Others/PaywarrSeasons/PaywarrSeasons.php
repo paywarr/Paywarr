@@ -4,11 +4,15 @@ namespace Paymenter\Extensions\Others\PaywarrSeasons;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Extension;
+use App\Models\Extension as ExtensionRecord;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Others\PaywarrSeasons\Admin\Pages\SeasonsEffects;
 use Throwable;
 
 /**
@@ -21,7 +25,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr Seasons',
     description: 'Seasonal effects on every page: snow, autumn leaves, Halloween, New Year and more. Automatic by date, or chosen. And a Christmas calendar for subscribers.',
-    version: '1.8.0',
+    version: '1.9.0',
     author: 'Paywarr',
     url: 'https://github.com/Lolles1911/Paywarr',
 )]
@@ -47,78 +51,48 @@ class PaywarrSeasons extends Extension
 
     private static ?string $scriptVersion = null;
 
+    /** The effects' settings with their defaults. They are kept with the extension, as before, and changed on the page Seasons. */
+    public const SETTINGS = ['effect' => 'auto', 'amount' => 'normal', 'pages' => 'all', 'pile' => true, 'sweeper' => true, 'visitor_toggle' => true];
+
+    public const AMOUNTS = ['calm' => 'Calm', 'normal' => 'Normal', 'lots' => 'Lots'];
+
+    /** On Paymenter's own page for the extension: only the way to the one place where everything is set. */
     public function getConfig($values = [])
     {
-        $options = [
-            ['value' => 'auto', 'label' => 'Automatic, by date (see the description)'],
-            ['value' => 'off', 'label' => 'Off'],
-        ];
-        foreach (self::EFFECTS as $value => $label) {
-            $options[] = ['value' => $value, 'label' => $label];
+        try {
+            $to = '<a href="' . e(SeasonsEffects::getUrl(['tab' => 'settings'])) . '" class="fi-link" style="font-weight:600;text-decoration:underline">' . e(__('Open Seasons')) . '</a>';
+        } catch (Throwable) { // off: its pages are not there
+            $to = e(__('Turn it on and save first.'));
         }
 
-        return [
-            [
-                'name' => 'effect',
-                'label' => 'Effect',
-                'type' => 'select',
-                'default' => 'auto',
-                'options' => $options,
-                'description' => 'Automatic: New Year 31 Dec - 1 Jan, winter snow 2 Jan - Feb, Valentine\'s 7 - 14 Feb, Easter Palm Sunday - Easter Monday, spring Mar - May, summer Jun - Aug, autumn Sep - Nov, Halloween 24 - 31 Oct, Christmas 1 - 30 Dec. By the shop\'s time zone.',
-            ],
-            [
-                'name' => 'amount',
-                'label' => 'Amount',
-                'type' => 'select',
-                'default' => 'normal',
-                'options' => [
-                    ['value' => 'calm', 'label' => 'Calm'],
-                    ['value' => 'normal', 'label' => 'Normal'],
-                    ['value' => 'lots', 'label' => 'Lots'],
-                ],
-                'description' => 'How many flakes, leaves or hearts. Fewer on a phone.',
-            ],
-            [
-                'name' => 'pages',
-                'label' => 'Pages',
-                'type' => 'select',
-                'default' => 'all',
-                'options' => [
-                    ['value' => 'all', 'label' => 'Every page'],
-                    ['value' => 'no_billing', 'label' => 'Every page except paying (cart, checkout, invoices, credit, payment methods, upgrades)'],
-                    ['value' => 'home', 'label' => 'The front page only'],
-                ],
-                'description' => 'Where the effect shows. Visitors can still turn it off, and those who ask their device for less motion never see it.',
-            ],
-            [
-                'name' => 'pile',
-                'label' => 'Let it settle at the bottom',
-                'type' => 'checkbox',
-                'default' => true,
-                'description' => 'Snow builds a little drift, and leaves, petals, eggs, pumpkins and confetti land and stay at the bottom of the screen.',
-            ],
-            [
-                'name' => 'sweeper',
-                'label' => 'A waffle sweeps it up',
-                'type' => 'checkbox',
-                'default' => true,
-                'description' => 'When enough has settled, a little waffle walks by with a broom and sweeps it away, dressed for the season. At New Year it stops to set off a rocket first.',
-            ],
-            [
-                'name' => 'calendar',
-                'label' => 'Christmas calendar',
-                'type' => 'checkbox',
-                'default' => false,
-                'description' => 'Customers open a door a day from December 1 to 24 (missed doors until the 31st): free days, free requests, a discount, codes, surprises, pictures and links. Who opens doors (paying customers by default) and what is behind each door are set in Paywarr: Mail and offers → Christmas calendar.',
-            ],
-            [
-                'name' => 'visitor_toggle',
-                'label' => 'Let visitors turn it off',
-                'type' => 'checkbox',
-                'default' => true,
-                'description' => 'A small round button in the bottom left corner (on a phone or tablet: in the footer) turns the effect off or on again; each browser remembers it.',
-            ],
-        ];
+        return [[
+            'name' => 'place',
+            'type' => 'placeholder',
+            'label' => new HtmlString(e(__('Effects, planned effects, the Christmas calendar, event cards and votes are set on the page Seasons. Your settings are kept while this is off.')) . '<br>' . $to),
+        ]];
+    }
+
+    /** The settings as they work now: a default for what was never saved. */
+    public function settings(): array
+    {
+        $now = [];
+        foreach (self::SETTINGS as $key => $default) {
+            $value = $this->config($key);
+            $now[$key] = is_bool($default) ? filter_var($value ?? $default, FILTER_VALIDATE_BOOLEAN) : (string) ($value ?: $default);
+        }
+
+        return $now;
+    }
+
+    /** Saves settings where Paymenter keeps an extension's. */
+    public static function save(ExtensionRecord $record, array $settings): void
+    {
+        foreach ($settings as $key => $value) {
+            $record->settings()->updateOrCreate(
+                ['key' => $key, 'settingable_id' => $record->id, 'settingable_type' => $record->getMorphClass()],
+                ['type' => 'string', 'value' => is_bool($value) ? ($value ? '1' : '0') : (string) $value, 'encrypted' => false],
+            );
+        }
     }
 
     public function boot()
@@ -126,6 +100,7 @@ class PaywarrSeasons extends Extension
         // The script as its own file: the browser keeps it, and a new version has a new address.
         Route::get('/paywarr-seasons/{version}/seasons.js', [self::class, 'script'])->where('version', '[a-f0-9]{16}')->name('paywarr-seasons.script');
         Event::listen('footer', fn () => $this->footer());
+        View::addNamespace('paywarr-seasons', __DIR__ . '/resources/views');
         ChristmasCalendar::register($this);
         EventHooks::register($this);
     }
@@ -222,31 +197,55 @@ class PaywarrSeasons extends Extension
     }
 
     /**
-     * The effect on a day (Y-m-d, the shop's time zone), for the preview: a
-     * planned one on any part of it, else the setting's at noon; with why.
+     * The effect of each day from a moment on: a planned one on any part of the day, else the setting's at noon.
      *
-     * @return array{effect: string, why: string}
+     * @return array<string, array{effect: string, planned: ?array}> by date (Y-m-d, the shop's time zone)
      */
-    public function effectOnDate(string $date): array
+    public function days(DateTimeImmutable $from, int $count): array
     {
-        try {
-            $start = new DateTimeImmutable($date . ' 00:00', self::zone());
-        } catch (Throwable $e) {
-            $start = new DateTimeImmutable('today', self::zone());
+        $plan = EventStore::all('effect');
+        $from = $from->setTimezone(self::zone());
+        $days = [];
+        for ($i = 0; $i < $count; $i++) {
+            $day = $from->setTime(0, 0)->modify("+$i days");
+            $planned = Events::effectOnDay($plan, $i === 0 ? $from->getTimestamp() : $day->getTimestamp(), $day->modify('+1 day')->getTimestamp());
+            $days[$day->format('Y-m-d')] = ['effect' => $planned !== null ? (string) $planned['effect'] : $this->settingEffect($day->modify('+12 hours')), 'planned' => $planned];
         }
-        $planned = Events::effectOnDay(EventStore::all('effect'), $start->getTimestamp(), $start->modify('+1 day')->getTimestamp());
-        if ($planned !== null) {
-            return ['effect' => (string) $planned['effect'], 'why' => $start->format('Y-m-d') . ': planned, "' . ($planned['name'] ?: self::EFFECTS[$planned['effect']]) . '"'];
-        }
-        $effect = $this->settingEffect($start->modify('+12 hours'));
-        $choice = (string) ($this->config('effect') ?: 'auto');
 
-        return ['effect' => $effect, 'why' => $start->format('Y-m-d') . ': ' . ($effect === '' ? 'no effect' : ($choice === 'auto' ? 'automatic' : 'chosen in the settings'))];
+        return $days;
+    }
+
+    /**
+     * What comes after the effect showing now, in the next year.
+     *
+     * @return list<array{date: string, effect: string, planned: ?array}>
+     */
+    public function coming(DateTimeImmutable $now, int $limit = 4): array
+    {
+        $planned = Events::effect(EventStore::all('effect'), $now->getTimestamp());
+        $last = [$planned !== null ? (string) $planned['effect'] : $this->settingEffect($now), $planned['id'] ?? null];
+        $coming = [];
+        foreach ($this->days($now, 367) as $date => $day) {
+            $today = [$day['effect'], $day['planned']['id'] ?? null];
+            if ($today !== $last) {
+                $coming[] = ['date' => $date] + $day;
+                $last = $today;
+            }
+            if (count($coming) === $limit) {
+                break;
+            }
+        }
+
+        return $coming;
     }
 
     /** The footer hook: the settings and the script, on the pages chosen (a planned effect can choose its own). */
     public function footer(): array
     {
+        if (($look = EventHooks::previewed()) !== null) {
+            // The admin's preview is for looking at: nothing in it can be clicked. It also shows to an admin who asks for less motion, who starts it there.
+            return ['view' => $this->html($look, ['preview' => true, 'toggle' => false]) . '<script>document.body.inert = true;</script>'];
+        }
         $planned = Events::effect(EventStore::all('effect'), time());
         $effect = $planned !== null ? (string) $planned['effect'] : $this->settingEffect();
         $pages = $planned !== null && !in_array($planned['pages'] ?? 'setting', ['', 'setting'], true) ? (string) $planned['pages'] : (string) ($this->config('pages') ?: 'all');
@@ -283,21 +282,19 @@ class PaywarrSeasons extends Extension
         ]);
     }
 
-    /** The marker, the settings and the script. $override: 'amount', and for the preview 'preview' and 'toggle'. */
+    /** The marker, the settings and the script. $override: for the preview 'preview' and 'toggle'. */
     public function html(string $effect, array $override = []): string
     {
-        $amount = (string) (($override['amount'] ?? '') ?: ($this->config('amount') ?: 'normal'));
+        $now = $this->settings();
         $settings = [
             'effect' => $effect,
-            'amount' => in_array($amount, ['calm', 'normal', 'lots'], true) ? $amount : 'normal',
-            'pile' => filter_var($this->config('pile') ?? true, FILTER_VALIDATE_BOOLEAN),
-            'sweeper' => filter_var($this->config('sweeper') ?? true, FILTER_VALIDATE_BOOLEAN),
-            'toggle' => (bool) ($override['toggle'] ?? filter_var($this->config('visitor_toggle') ?? true, FILTER_VALIDATE_BOOLEAN)),
+            'amount' => array_key_exists($now['amount'], self::AMOUNTS) ? $now['amount'] : 'normal',
+            'pile' => $now['pile'],
+            'sweeper' => $now['sweeper'],
+            'toggle' => $now['visitor_toggle'],
             'labels' => ['off' => self::t('Turn seasonal effects off'), 'on' => self::t('Turn seasonal effects on')],
         ];
-        if (!empty($override['preview'])) {
-            $settings['preview'] = true;
-        }
+        $settings = $override + $settings;
         $json = json_encode($settings, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE);
         $src = function_exists('route') ? route('paywarr-seasons.script', ['version' => self::scriptVersion()], false) : '/paywarr-seasons/' . self::scriptVersion() . '/seasons.js';
 

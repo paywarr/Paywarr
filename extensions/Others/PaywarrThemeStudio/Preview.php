@@ -63,6 +63,10 @@ final class Preview
         $request->attributes->set(self::QUERY, true);
 
         $response = $next($request);
+        // A page that leads on to another one of the shop is still the preview there.
+        if ($response->isRedirection() && str_starts_with($to = (string) $response->headers->get('Location'), url('/'))) {
+            $response->headers->set('Location', $to . (str_contains($to, '?') ? '&' : '?') . self::QUERY . '=' . $mark);
+        }
         $response->headers->set('Cache-Control', 'no-store, private');
 
         return $response;

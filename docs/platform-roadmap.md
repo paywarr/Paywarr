@@ -110,6 +110,17 @@ jobs, Failed jobs), activity (Audit log, Mail log), quick actions and search (Ct
 Not built: one filter that follows from page to page, and moving sections on pages other than the front page and the
 dashboard, whose order payment and access depend on.
 
+### Seasons in one place, and the console on a phone (checkpoint 2026-12-25)
+
+| Part | Done | Accepted when |
+| --- | --- | --- |
+| Theme Studio from the menu | Its script registers also after a page change without a reload; a page's name is never an address | `tests/console/browser.cjs`, `docker/theme-studio-test.cjs` |
+| Classic admin and console | A choice takes a whole new page, both ways, so the two looks never mix | `docker/console-test.cjs` |
+| Seasons | One page with Overview, Effects, Schedule and Settings beside a live preview; same stored settings and order | `tests/seasons/`, `tests/console/browser.cjs` |
+| Console on a phone | One set of rules for every page: edges, bar, lists, filters, dialogs, forms, long texts | `tests/console/browser.cjs`, every place at 390 and 320 px |
+
+Open: Safari on a real iPhone.
+
 ### Evidence: real server and sandbox (updated 2026-12-21)
 
 | Evidence | Covers | Does not cover |
