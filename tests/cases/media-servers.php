@@ -3,6 +3,7 @@
 /* ---------- MediaServers: a media server set up in one go, by what it can do ---------- */
 
 use Paymenter\Extensions\Servers\Paywarr\MediaServers;
+use Paymenter\Extensions\Servers\Paywarr\ProductKinds;
 
 $server = fn (string $type, string $key = 'jf-key') => ['connection_type' => $type, 'host' => $STUB . '/' . $type, 'public_url' => 'https://watch.example.com', 'api_key' => $key];
 
@@ -34,4 +35,16 @@ test('Media servers: each type asks only for what it can do', function () use ($
         same([], array_diff(['host', 'public_url', 'api_key'], array_keys($fields)), "$type: the connection");
         same($type !== 'silo', isset($fields['requests_seerr_instance']), "$type: Seerr, unless it takes requests itself");
     }
+});
+
+test('Product kinds: a product of any kind can become any other, and keeps what is not about that', function () {
+    foreach (array_keys(ProductKinds::ALL) as $from) {
+        foreach (array_keys(ProductKinds::ALL) as $to) {
+            $settings = ProductKinds::make($to, ProductKinds::make($from, ['max_streams' => '3']));
+            same([$to, '3'], [ProductKinds::of($settings), $settings['max_streams']], "$from to $to");
+            same($to === 'access' ? 0 : 1, count(array_filter(array_intersect_key($settings, array_flip(array_filter(array_column(ProductKinds::ALL, 'mark')))))), "$to has its own mark and no other");
+        }
+    }
+    same('30', ProductKinds::make('trial', ['trial_days' => '30'])['trial_days'], 'days chosen earlier stay');
+    same('access', ProductKinds::of(['trial_days' => '0', 'free_access' => false, 'gift_months' => '']), 'an empty mark is none');
 });

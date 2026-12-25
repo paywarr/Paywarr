@@ -12,7 +12,7 @@
             @endif
         </div></header>
     @if ($see['categories'] && $see['options'])
-        <div class="c-chips" role="group" aria-label="{{ __('Show') }}">@foreach (['shop' => 'Categories and products', 'options' => 'Options and sets'] as $key => $label)<button type="button" wire:click="$set('show', '{{ $key }}')" aria-pressed="{{ $show === $key ? 'true' : 'false' }}">{{ __($label) }}</button>@endforeach</div>
+        <div class="c-chips" role="group" aria-label="{{ __('Show') }}">@foreach (['shop' => __('Categories and products'), 'options' => __('Options and sets')] as $key => $label)<button type="button" wire:click="$set('show', '{{ $key }}')" aria-pressed="{{ $show === $key ? 'true' : 'false' }}">{{ $label }}</button>@endforeach</div>
     @endif
     @if ($drafts !== [])
         <ul class="c-drafts" aria-label="{{ __('Your drafts') }}">@foreach ($drafts as $draft)<li wire:key="draft-{{ $draft['id'] }}"><x-filament::icon icon="ri-draft-line" /><span><strong>{{ $draft['name'] !== '' ? $draft['name'] : __('No name yet') }}</strong> {{ \Carbon\Carbon::createFromTimestamp($draft['at'])->diffForHumans() }}</span><a href="{{ $draft['url'] }}" wire:navigate>{{ __('Continue') }}</a></li>@endforeach</ul>

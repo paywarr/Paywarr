@@ -21,7 +21,7 @@ trait PlanFields
             }
             match ($field->getName()) {
                 'name' => $field instanceof TextInput ? $field->helperText($choice ? null : __('Customers read it when there are several, such as Monthly and Yearly.')) : null,
-                'type' => $field instanceof Select ? $field->label('Paid')->options(['recurring' => __('Every period'), 'one-time' => __('Once'), 'free' => __('Nothing')])->selectablePlaceholder(false) : null,
+                'type' => $field instanceof Select ? $field->label('How it is paid')->options(['recurring' => __('Every period'), 'one-time' => __('Once'), 'free' => __('Nothing')])->selectablePlaceholder(false) : null,
                 'billing_period' => $field instanceof TextInput ? $field->label('Number of periods')->integer()->minValue(1) : null,
                 'billing_unit' => $field instanceof Select ? $field->label('Period')->options(['day' => __('Day'), 'week' => __('Week'), 'month' => __('Month'), 'year' => __('Year')])->selectablePlaceholder(false) : null,
                 'pricing' => $field instanceof Repeater ? $this->priceFields($field, $more) : null,
@@ -35,8 +35,8 @@ trait PlanFields
             $plans->extraAttributes(['class' => $choice ? 'c-flat c-one' : 'c-flat']);
         }
 
-        return $choice ? $plans->label('What it adds to the price')->addActionLabel('Add another period')->addable($more)->deletable($more)->cloneable($more)
-            : $plans->label('Plans')->addActionLabel('Add a plan');
+        return $choice ? $plans->label('What it adds to the price')->addActionLabel(__('Add another period'))->addable($more)->deletable($more)->cloneable($more)
+            : $plans->label('Plans')->addActionLabel(__('Add a plan'));
     }
 
     private function priceFields(Repeater $prices, bool $more): Repeater
@@ -58,7 +58,12 @@ trait PlanFields
             }
         }
 
-        return $prices->label($one ? null : 'Prices')->hiddenLabel($one && !$more)->addActionLabel('Add another currency')->addable(!$one)->deletable(!$one || $more)->extraAttributes(['class' => $more ? '' : 'c-flat c-one']);
+        return $prices->label($one ? null : 'Prices')->hiddenLabel($one && !$more)->addActionLabel(__('Add another currency'))->addable(!$one)->deletable(!$one || $more)->extraAttributes(['class' => $more ? '' : 'c-flat c-one']);
+    }
+
+    private static function hint(Field $field, string $placeholder): Field
+    {
+        return $field instanceof TextInput || $field instanceof Select ? $field->placeholder($placeholder) : $field;
     }
 
     private static function quiet(Field $field): void

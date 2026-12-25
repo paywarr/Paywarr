@@ -48,13 +48,14 @@ trait OptionSteps
                 }
                 match ($field->getName()) {
                     'paywarr_variable' => $steps[$label][3][$i] = $this->controls($new, $servers),
-                    'env_variable' => $field->label('Name an integration reads')->placeholder('extra_backups')->columnSpanFull()->visible(fn (Get $get) => $this->advancedOption() || $get('paywarr_variable') === 'other'),
-                    'name' => $field->label('What customers read')->placeholder(__('Request packages')),
-                    'description' => $field->label('Explanation')->placeholder(__('Shown under the name'))->columnSpan(1),
+                    'env_variable' => self::hint($field, 'extra_backups')->label('Name an integration reads')->columnSpanFull()->visible(fn (Get $get) => $this->advanced() || $get('paywarr_variable') === 'other')
+                        ->afterStateUpdated(fn (?string $state, Set $set) => $set('paywarr_variable', OptionVariables::known($state) ?? 'other')),
+                    'name' => self::hint($field, __('Request packages'))->label('What customers read'),
+                    'description' => self::hint($field, __('Shown under the name'))->label('Explanation')->columnSpan(1),
                     'type' => $field instanceof Select ? $field->label('How they choose')->options(fn (Get $get) => self::types($get('paywarr_variable'))) : null,
                     'hidden' => $field->label('Hide it from customers'),
                     'upgradable' => $field->label('Can be changed later')->helperText('Customers can change their choice on a running subscription, and pay the difference.'),
-                    'products' => $field->label('Products it belongs to')->placeholder('Choose products')->live(),
+                    'products' => self::hint($field, 'Choose products')->label('Products it belongs to')->live(),
                     'Options' => $field instanceof Repeater ? $steps[$label][3][$i] = $this->choicesOf($field) : null,
                     default => null,
                 };
@@ -62,11 +63,6 @@ trait OptionSteps
         }
 
         return $steps;
-    }
-
-    private function advancedOption(): bool
-    {
-        return method_exists($this, 'advanced') && $this->advanced();
     }
 
     /** What an option does is chosen from what the integrations read, never typed. A name of one's own stays possible. */
@@ -96,14 +92,14 @@ trait OptionSteps
         $fields = $native->getDefaultChildComponents();
         foreach ($fields = is_array($fields) ? $fields : [] as $field) {
             match (true) {
-                $field instanceof Repeater => $this->planFields($field, $this->advancedOption(), true)->default(fn (Get $get) => $this->startPlans((array) $get('../../products'))),
+                $field instanceof Repeater => $this->planFields($field, $this->advanced(), true)->default(fn (Get $get) => $this->startPlans((array) $get('../../products'))),
                 $field instanceof TextInput && $field->getName() === 'name' => $field->label('What customers read')->placeholder(null),
                 $field instanceof TextInput && $field->getName() === 'env_variable' => $field->label('Value')->placeholder(null),
                 default => null,
             };
         }
 
-        return Repeater::make('Options')->relationship('children')->label('Choices')->addActionLabel('Add a choice')->columnSpanFull()->itemLabel(fn (array $state) => $state['name'] ?? null)
+        return Repeater::make('Options')->relationship('children')->label('Choices')->addActionLabel(__('Add a choice'))->columnSpanFull()->itemLabel(fn (array $state) => $state['name'] ?? null)
             ->visible(fn (Get $get) => in_array($get('type'), ['select', 'radio', 'slider', 'checkbox'], true))->cloneable()->reorderable()->orderColumn('sort')->columns(['md' => 2])
             ->minItems(1)->maxItems(fn (Get $get) => $get('type') === 'checkbox' ? 1 : null)->schema($fields)->hintAction($this->usualChoices());
     }
@@ -193,7 +189,7 @@ trait OptionSteps
     }
 
     /** Beside a product: a new option, all of another product's, or a set. @return list<Action> */
-    private function optionActions(): array
+    private function optionActions(\Closure $servers): array
     {
         $add = function (array $ids): void {
             $this->data['option_ids'] = array_values(array_unique([...array_map('intval', (array) ($this->data['option_ids'] ?? [])), ...array_map('intval', $ids)]));
@@ -202,10 +198,10 @@ trait OptionSteps
         return [
             Action::make('newOption')->label('New option')->icon('ri-add-line')->slideOver()->modalWidth('3xl')->visible(fn () => ConfigOptionResource::canCreate())
                 ->modalHeading(__('New option'))->modalDescription(__('It is added to this product, and can be used on others too.'))->modalSubmitActionLabel(__('Create'))->model(ConfigOption::class)
-                ->schema(function (Schema $schema): array {
+                ->schema(function (Schema $schema) use ($servers): array {
                     $loose = $this->looseFields(ConfigOptionResource::form(Schema::make($this)->model(ConfigOption::class))->getComponents(withHidden: true));
                     unset($loose['products']);
-                    $steps = $this->optionSteps($loose, true, fn () => array_filter([$this->server()?->extension]));
+                    $steps = $this->optionSteps($loose, true, $servers);
 
                     return array_map(fn (string $label, array $step) => Section::make(__($label))->description(__($step[1]))->icon($step[0])->columns($step[2])->schema($step[3]), array_keys($steps), $steps);
                 })

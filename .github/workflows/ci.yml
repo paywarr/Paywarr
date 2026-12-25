@@ -97,6 +97,8 @@ jobs:
           - { what: console, paymenter: v1.6.1, db: mariadb }
           - { what: console, paymenter: v1.5.9, db: sqlite }
           - { what: console, paymenter: v1.5.9, db: mariadb }
+          - { what: setup, paymenter: v1.6.1, db: mariadb }
+          - { what: setup, paymenter: v1.5.9, db: sqlite }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

@@ -92,8 +92,11 @@ trait ProductSteps
         $new = $this instanceof CreateRecord;
         $steps = $this->plainSteps(array_filter($loose, fn (string $name) => !str_starts_with($name, 'tab:Server/'), ARRAY_FILTER_USE_KEY));
         foreach ($steps as $label => [, , , $fields]) {
-            foreach ($fields as $field) {
+            foreach ($fields as $i => $field) {
                 $this->say($field);
+                if ($field instanceof Field && $field->getName() === 'email_template' && !$this->advanced() && blank($this->data['email_template'] ?? null)) {
+                    $steps[$label][3][$i] = self::unseen($field);
+                }
             }
         }
         $steps['Category and type'][3][] = $this->kinds();
@@ -106,6 +109,13 @@ trait ProductSteps
             $steps['Terms'][3] = array_values(array_filter($steps['Terms'][3], fn ($field) => !$field instanceof Select || $field->getName() !== 'upgrades' || filled($this->data['upgrades'] ?? null)));
         }
         $steps['Options'][3] = $this->options();
+        foreach ($steps as $label => [, , , $fields]) {
+            if ($fields !== [] && array_filter($fields, fn ($field) => !$field instanceof Hidden) === []) {
+                // Nothing to ask here: what is saved goes along with a step that is always there.
+                array_push($steps['Category and type'][3], ...array_values($fields));
+                $steps[$label][3] = [];
+            }
+        }
         if ($new) {
             // Whether it is for sale is the last thing decided.
             foreach ($steps['Availability'][3] as $i => $field) {
@@ -133,12 +143,12 @@ trait ProductSteps
         match ($field->getName()) {
             'slug' => $field->label('Address in the shop')->helperText('Follows the name. It is the last part of the product’s address.'),
             'description' => $field->helperText('What customers get, in a sentence or two.'),
-            'stock' => $field->label('In stock')->placeholder('No limit')->helperText('How many can be sold. Empty: no limit.'),
-            'per_user_limit' => $field->label('Most per customer')->placeholder('No limit'),
-            'allow_quantity' => $field->label('Can customers buy several?')->options(['disabled' => __('No'), 'separated' => __('Yes, each on its own'), 'combined' => __('Yes, as one with a number')]),
+            'stock' => self::hint($field, 'No limit')->label('In stock')->helperText('How many can be sold. Empty: no limit.'),
+            'per_user_limit' => self::hint($field, 'No limit')->label('Most per customer'),
+            'allow_quantity' => !$field instanceof Select ? null : $field->label('Can customers buy several?')->options(['disabled' => __('No'), 'separated' => __('Yes, each on its own'), 'combined' => __('Yes, as one with a number')]),
             'hidden' => $field->label('Keep it out of the shop')->hint(null)->helperText('Nobody can see or buy it until you take this away.'),
-            'email_template' => $field->label('Extra text in the mail about the order')->hint(null)->visible($this->advanced() || filled($this->data['email_template'] ?? null)),
-            'upgrades' => $field->label('Customers can change to')->placeholder('Choose products')->helperText('Customers with this product can move to these themselves, and pay the difference.'),
+            'email_template' => $field->label('Extra text in the mail about the order')->hint(null),
+            'upgrades' => self::hint($field, 'Choose products')->label('Customers can change to')->helperText('Customers with this product can move to these themselves, and pay the difference.'),
             'image' => $field->helperText('Shown with the product in the shop.'),
             default => null,
         };
@@ -210,6 +220,10 @@ trait ProductSteps
             $placed['Access and limits'][] = $name === 'settings.free_access' ? self::unseen($field) : $field;
         }
 
+        if (($about['library_ids']['type'] ?? '') === 'text' && !in_array($this->kind(), self::CODES, true)) {
+            array_unshift($placed['Access and limits'], Text::make(__('The server does not answer, so its libraries cannot be shown. What was chosen earlier stays.'))->columnSpanFull());
+        }
+
         return $placed;
     }
 
@@ -270,7 +284,7 @@ trait ProductSteps
         return [
             Select::make('option_ids')->label('What customers can choose')->multiple()->searchable()->live()->dehydrated(false)->placeholder('Nothing extra')
                 ->options(fn () => ConfigOption::whereNull('parent_id')->orderBy('sort')->get()->mapWithKeys(fn (ConfigOption $option) => [$option->id => $option->name . ($option->hidden ? ' (' . __('hidden') . ')' : '')])->all())
-                ->helperText('Used on as many products as you like. A change to an option is a change on all of them.')->hintActions($this->optionActions()),
+                ->helperText('Used on as many products as you like. A change to an option is a change on all of them.')->hintActions($this->optionActions(fn () => array_filter([$this->server()?->extension]))),
             View::make($choices)->viewData(['options' => fn () => $this->chosenOptions()]),
         ];
     }

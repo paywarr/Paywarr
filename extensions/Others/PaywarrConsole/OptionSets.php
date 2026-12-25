@@ -15,7 +15,7 @@ final class OptionSets
     {
         $kept = json_decode((string) self::row()->value('value'), true);
         $kept = is_array($kept) ? $kept : [];
-        $alive = $kept === [] ? [] : ConfigOption::whereNull('parent_id')->whereKey(array_merge(...array_values($kept)))->orderBy('sort')->get()->modelKeys();
+        $alive = $kept === [] ? [] : ConfigOption::whereNull('parent_id')->whereKey(array_merge(...array_values($kept)))->orderBy('sort')->pluck('id')->all();
 
         return array_filter(array_map(fn (array $ids) => array_values(array_intersect($alive, $ids)), $kept));
     }

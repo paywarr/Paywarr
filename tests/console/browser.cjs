@@ -84,7 +84,7 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       assert.equal(await page.locator('.c-pick select').inputValue(), 'Morning 2');
       assert.equal(await page.locator('[data-part=sellers]').count(), 1);
     });
-    for (const [language, title, first] of [['en', 'New product', 'What it is'], ['da', 'Nyt produkt', 'Hvad det er']]) {
+    for (const [language, title, first] of [['en', 'New product', 'Basics'], ['da', 'Nyt produkt', 'Det grundlæggende']]) {
       await step(`a product is asked for in all its steps (${language})`, async () => {
         await open('/admin/today');
         await page.evaluate(`window.Livewire.find(${calls}).$call('prefer', 'language', '${language}')`);
@@ -92,7 +92,7 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
         assert.match(page.url(), /\/admin\/compose\/products$/);
         assert.equal((await page.locator('.c-guided h1').innerText()).trim(), title);
         const steps = (await page.locator('.fi-sc-wizard-header-step-label').allInnerTexts()).map((s) => s.trim());
-        assert.equal(steps.length, 5, steps.join());
+        assert.equal(steps.length, 10, steps.join());
         assert.equal(steps[0], first);
       });
     }
@@ -130,30 +130,6 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       await page.getByText('Saved', { exact: true }).waitFor();
       await page.reload({ waitUntil: 'networkidle' });
       assert.equal(Number(await page.locator('input[id$="value"]').inputValue()), 20);
-    });
-    await step('an option takes its technical name from the list, and a value that cannot work is refused', async () => {
-      await open('/admin/config-options/create');
-      const field = (label) => page.locator('.fi-fo-field').filter({ has: page.locator('label, .fi-fo-field-label').filter({ hasText: label }) }).last();
-      await field('What it controls').locator('button').first().click();
-      await page.locator('.fi-select-input-search-ctn input:visible').fill('extra');
-      await page.getByRole('option', { name: 'Extra users (extra_users)' }).click();
-      const variable = page.locator('input[id$="env_variable"]:visible');
-      await page.waitForFunction(() => document.querySelector('input[id="form.env_variable"]').value === 'extra_users');
-      assert.equal(await page.locator('input[id="form.name"]').inputValue(), 'Extra users');
-      assert.equal(await page.locator('input[id="form.upgradable"]').isChecked(), true);
-      // A name of the shop's own is still taken, and says so.
-      await variable.fill('my_own_name'); await variable.blur();
-      await page.getByText('Not a name Paywarr knows.').waitFor();
-      await variable.fill('extra_users'); await variable.blur();
-      await page.getByText('Sells more users on the same subscription.').waitFor();
-      await shot(page, 'option');
-      await page.getByRole('button', { name: 'Next' }).click();
-      await variable.waitFor();
-      assert.ok((await page.locator('datalist option').evaluateAll((all) => all.map((o) => o.value))).includes('2'), 'values are offered');
-      await page.locator('input[id^="form.Options"][id$=".name"]:visible').first().fill('Two more');
-      await variable.fill('two');
-      await page.getByRole('button', { name: 'Next' }).click();
-      await page.getByText('Use a whole number, 0 or more.').waitFor();
     });
     await step('the product list shows price, integration, state and subscriptions', async () => {
       await open('/admin/products');

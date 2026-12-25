@@ -57,6 +57,8 @@ class Catalog extends Page
     public function look(?int $category): void
     {
         $this->open = $category;
+        // On a small screen the preview is below the shelves.
+        $this->js("innerWidth < 1280 && document.querySelector('.c-window')?.scrollIntoView()");
     }
 
     /** Dropped with the mouse or a finger. */
@@ -113,7 +115,7 @@ class Catalog extends Page
     public function categoryAction(): Action
     {
         return Action::make('category')->label(__('New category'))->slideOver()->modalWidth('xl')->model(Category::class)->record(fn (array $arguments) => Category::find($arguments['category'] ?? 0))
-            ->modalHeading(fn (?Category $record) => $record?->name ?? __('New category'))->modalDescription(__('Categories sort the shop. Customers see one as soon as there is something to buy in it.'))
+            ->modalHeading(fn (?Category $record) => $record->name ?? __('New category'))->modalDescription(__('Categories sort the shop. Customers see one as soon as there is something to buy in it.'))
             ->modalSubmitActionLabel(fn (?Category $record) => $record ? __('Save') : __('Create'))
             ->fillForm(fn (?Category $record, array $arguments) => $record?->attributesToArray() ?? ['parent_id' => $arguments['into'] ?? null])
             ->schema(fn (Schema $schema) => array_map($this->sayCategory(...), CategoryResource::form(Schema::make($this)->model($schema->getRecord() ?? Category::class))->getComponents(withHidden: true)))

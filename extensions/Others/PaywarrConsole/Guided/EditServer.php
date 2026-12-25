@@ -20,6 +20,7 @@ class EditServer extends Page
 {
     use Guided {
         steps as plainSteps;
+        fillForm as fillGuided;
         getHeaderActions as guidedActions;
     }
     use MediaServer;
@@ -35,6 +36,13 @@ class EditServer extends Page
         assert($server instanceof Server);
 
         return $server;
+    }
+
+    protected function fillForm(): void
+    {
+        // What kind of server it is decides which fields there are, so it is known before the form is made.
+        $this->data = $this->mutateFormDataBeforeFill($this->server()->attributesToArray());
+        $this->fillGuided();
     }
 
     protected function mutateFormDataBeforeFill(array $data): array

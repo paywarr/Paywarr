@@ -9,7 +9,9 @@ use Paymenter\Extensions\Others\PaywarrConsole\Guide;
 use Paymenter\Extensions\Others\PaywarrConsole\Map;
 use Paymenter\Extensions\Others\PaywarrConsole\Shell;
 use Paymenter\Extensions\Others\PaywarrConsole\Words;
+use Paymenter\Extensions\Servers\Paywarr\Admin\OptionVariables;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
+use Paymenter\Extensions\Servers\Paywarr\ProductKinds;
 
 foreach (['Columns', 'Map', 'Shell', 'Guide', 'Board', 'Directory', 'Words'] as $class) {
     require_once dirname(__DIR__, 2) . "/extensions/Others/PaywarrConsole/$class.php";
@@ -144,11 +146,20 @@ test('admin console: every text is in Danish too', function () {
         ok(count($found[1]) > 3, "$class has answers");
         array_push($texts, ...array_map('stripslashes', $found[1]));
     }
-    foreach (['Guided/MediaServer.php', 'Guided/EditServer.php', 'Quick.php', 'Admin/Pages/Connection.php'] as $file) {
-        $code = (string) file_get_contents(consoleDir() . $file);
-        preg_match_all("/(?:label|helperText|placeholder)\\((?:[^()']*\\? )?'((?:[^'\\\\]|\\\\.)*)'/", $code, $labels);
+    foreach ([...glob(consoleDir() . 'Guided/*.php'), consoleDir() . 'Quick.php', consoleDir() . 'Admin/Pages/Connection.php', consoleDir() . 'Admin/Pages/Catalog.php'] as $file) {
+        $code = (string) file_get_contents($file);
+        preg_match_all("/(?:label|helperText|placeholder|hint)\\((?:\\\$field, |[^()']*\\? )?'((?:[^'\\\\]|\\\\.)*)'/", $code, $labels);
         preg_match_all("/^ +'([A-Z][^']*)' => \\['ri-[a-z0-9-]+', '([^']+)'/m", $code, $steps);
         array_push($texts, ...array_map('stripslashes', $labels[1]), ...$steps[1], ...$steps[2]);
+    }
+    // What a product is, what its settings mean and what an option can control.
+    foreach (ProductKinds::ALL as $kind) {
+        array_push($texts, $kind['name'], $kind['about'], $kind['plan'][0]);
+    }
+    preg_match_all("/(?:=> |\? |: )'([A-Z][^']*)'/", (string) file_get_contents(consoleDir() . 'Explain.php'), $explained);
+    array_push($texts, ...$explained[1]);
+    foreach (OptionVariables::all() as $variable) {
+        array_push($texts, $variable['label'], $variable['name'] ?? $variable['label'], $variable['about'], ...array_values($variable['names'] ?? []));
     }
     preg_match_all("/'[a-z]+' => '([^']+)'/", (string) preg_replace('/^.*const SEGMENTS = \[|\];.*$/s', '', (string) file_get_contents(consoleDir() . 'Admin/Pages/Customers.php')), $found);
     array_push($texts, ...$found[1]);
@@ -157,7 +168,7 @@ test('admin console: every text is in Danish too', function () {
             continue;
         }
         $lines = json_decode((string) file_get_contents(consoleDir() . "lang/$language.json"), true, 8, JSON_THROW_ON_ERROR);
-        $missing = array_values(array_filter(array_unique($texts), fn ($text) => !isset($lines[$text]) && !str_contains($text, '::') && preg_match('/[a-z]{2}/', $text) && !in_array($text, ['Paymenter'], true)));
+        $missing = array_values(array_filter(array_unique($texts), fn ($text) => !isset($lines[$text]) && !str_contains($text, '::') && preg_match('/[a-z]{2}/', $text) && !in_array($text, ['Paymenter', 'Plex', 'Jellyfin', 'Emby', 'extra_backups'], true)));
         same([], $missing, "$language has every text");
         foreach ($lines as $from => $to) {
             preg_match_all('/:[a-z]+/', $from, $a);
