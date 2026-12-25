@@ -347,7 +347,7 @@ trait Posters
 
     /**
      * A row of posters that scrolls sideways. $titles: show the title (and a
-     * progress bar for "Continue watching"); $links: server type => URL.
+     * progress bar for "Continue watching").
      */
     private function posterRow(string $title, array $items, bool $titles = true): string
     {

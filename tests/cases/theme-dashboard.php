@@ -27,7 +27,6 @@ test('customer dashboard: native theme controls appearance without a V2-only sel
 });
 test('designs: the default colors are readable, in the pairs theme.php lists', function () {
     $theme = require dirname(__DIR__, 2) . '/themes/paywarr/theme.php';
-    $fields = array_column($theme['settings'], null, 'name');
     $light = function (string $hsl): float {
         preg_match('/^hsl\((\d+), (\d+)%, (\d+)%\)$/', $hsl, $m);
         [$h, $s, $l] = [(int) $m[1], $m[2] / 100, $m[3] / 100];
@@ -40,9 +39,24 @@ test('designs: the default colors are readable, in the pairs theme.php lists', f
 
         return .2126 * $channel(0) + .7152 * $channel(8) + .0722 * $channel(4);
     };
-    foreach ($theme['contrast'] as [$text, $background, $lowest]) {
-        $pair = [$light($fields[$text]['default']), $light($fields[$background]['default'])];
-        ok((max($pair) + .05) / (min($pair) + .05) >= $lowest, "$text on $background");
+    // A design whose own defaults failed here could never be published from Theme Studio. Each theme.php builds on the installed Paywarr theme beside it.
+    $tmp = sys_get_temp_dir() . '/pw-contrast-' . getmypid();
+    @mkdir("$tmp/design", 0777, true);
+    symlink(dirname(__DIR__, 2) . '/themes/paywarr', "$tmp/paywarr");
+    $designs = ['paywarr' => $theme];
+    foreach (glob(dirname(__DIR__, 2) . '/theme-packs/paywarr-*/theme.php') as $file) {
+        $name = basename(dirname($file));
+        copy($file, "$tmp/design/$name.php");
+        $designs[$name] = require "$tmp/design/$name.php";
+        unlink("$tmp/design/$name.php");
+    }
+    rmdir("$tmp/design") && unlink("$tmp/paywarr") && rmdir($tmp);
+    foreach ($designs as $name => $theme) {
+        $fields = array_column($theme['settings'], null, 'name');
+        foreach ($theme['contrast'] as [$text, $background, $lowest]) {
+            $pair = [$light($fields[$text]['default']), $light($fields[$background]['default'])];
+            ok((max($pair) + .05) / (min($pair) + .05) >= $lowest, "$name: $text on $background");
+        }
     }
 });
 test('designs: the dashboard\'s parts are the same list in theme.php and in the view', function () {

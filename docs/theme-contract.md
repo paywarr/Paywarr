@@ -93,6 +93,11 @@ A design has one scheme. The lightness of its "Background - Color" field
 decides which, so changing the colors under Settings → Theme or in Theme Studio
 changes the form controls, status colors and Paymenter's own pages with it.
 
+## Media servers
+
+`media/board` and `media/more` are optional. With `media/more` a design draws what a customer sees of their media servers
+itself, instead of Paywarr's own cards. The data, the shared parts and the rules are in [Media experience](media-experience.md).
+
 ## Versions
 
 `version` in `theme-packs/contract.php` goes up when a design that followed the
@@ -141,7 +146,8 @@ so a design mostly follows them in its stylesheet. An empty field is the design'
 Nova brings no pictures: its strands of light and northern light are drawn on a canvas by its own `script.js`, on the time
 line, the chosen subscription, the front page and a payment under way. Meridian and Ember draw no films and name no trade: Meridian's ring of light is CSS in its own stylesheet, and Ember's
 metal is too (`x-mark`, `x-plate`), with a script for what follows the pointer, the page and a payment. Jade's metal is CSS as well, with one small
-grain in `art/`, and its script draws the lock of a payment on one canvas that is painted only when the count changes. The others are places
+grain in `art/`, and its script draws the lock of a payment on one canvas that is painted only when the count changes. Crimson has no picture either: its slabs and light are CSS, and its script moves them and
+draws the gate of a payment from plain elements. The others are places
 where films are watched or found: Premium Portal a picture palace with velvet and a stage
 (`x-stage`, `x-engraving`), Cinema the auditorium (`x-scene`), Bento the start screen of a television (`x-blocks`,
 `x-player`, `x-art`), Modern Commerce a video shop (`x-rack`, `x-case`).

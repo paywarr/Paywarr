@@ -12,7 +12,7 @@
 </section>
 @endif
 {{-- With media servers the chart of the month is the one of what was watched (media/more). --}}
-@php($paid = !$media['later'])
+@php($paid = !$media['later'] && (require base_path('themes/paywarr/data/payments.php'))())
 @if($paid || $support)
 <div @class(['cr-sec', 'cr-half' => $paid && $support])>
     @if($paid)<x-paid />@endif

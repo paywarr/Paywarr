@@ -1,6 +1,6 @@
 # Paywarr Theme and Paywarr Admin Theme
 
-The Docker image includes **Paywarr Theme** and seven optional customer designs
+The Docker image includes **Paywarr Theme** and nine optional customer designs
 for the shop and client area, plus **Paywarr Admin Theme** for staff. Nothing is
 mounted or installed by hand, and both stay through restarts and image
 updates. `install.sh` installs them too, for an install without Docker.
@@ -23,6 +23,7 @@ the entire storefront and member area.
 | Nova | `paywarr-nova` | The member's subscriptions as lanes in time, then payments month by month, the next renewal, billing and support |
 | Ember | `paywarr-ember` | The next renewal day by day, then member activity, renewals, subscriptions and billing |
 | Jade | `paywarr-jade` | One key for each subscription, invoice and conversation beside an instrument that shows the chosen one, then payments month by month and billing |
+| Crimson | `paywarr-crimson` | The chosen subscription in front of a rack of the others, with its servers and ways in, then what to continue watching, the month, requests and what comes soon; an ordinary shop has its renewals, payments and support there |
 
 Meridian is for any kind of membership or subscription shop: its own texts and
 drawings name no trade (texts from extensions stay theirs). Its signature is a
@@ -110,6 +111,26 @@ the page gives no count, the lock has no number. When the page says that the
 payment is recorded, the lock opens once across the window; a click, Escape or
 six seconds close it. Without JavaScript the gateway's own status and progress
 bar stand there. Visitors can stop the movement with **Stop movement**.
+
+Crimson is graphite and white with one red, and always dark: its background colors must stay at or below 30 % lightness.
+It is made for media servers: the subscription in front shows its servers, how many can watch at once and the way in, and
+what comes after the page is what to continue, what plays, the month, series, requests and what comes soon. Each part
+is there only when the shop's integrations give it ([Media experience](media-experience.md)); a shop
+that sells something else has a complete dashboard without them. White is what the customer has, red what is under way.
+Red is never text, so another accent keeps every word readable. The group **Light and movement** has:
+
+| Field | Values |
+| --- | --- |
+| Movement | *Full*, *Calm* (short fades) or *Off* |
+| Depth | *Layers of slabs*, *One layer* or *Flat* |
+| Strength of the light | *None*, *Soft*, *Normal* or *Strong* |
+| Width of headings | *Narrow*, *Normal* or *Wide* |
+| Light on the edges, pages coming forward, the gate opening at a payment | Each on or off by itself |
+
+On a Bitcoin or Monero payment Crimson draws a gate with one door for each confirmation the gateway asks for. Both
+numbers are read from the gateway's own page. If the page gives no count, the gate stands ajar without a number. When the page
+says that the payment is recorded, the gate opens once across the window; a click, Escape or six seconds close it.
+Without JavaScript the gateway's own status and progress bar stand there.
 
 Each design starts with the site's Paywarr color defaults and uses the same
 native screens for checkout, account access and support. Calendar content and

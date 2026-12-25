@@ -1,0 +1,131 @@
+# Media experience
+
+What a customer design may show of the customer's media servers, where the data comes from and how the designs share it.
+Paywarr stays a shop for anything: without a media server every part here is empty, and a design draws nothing for it.
+
+## One layer, many designs
+
+```
+Plex, Jellyfin, Emby, Silo · Tracearr or Tautulli · Seerr · Sonarr and Radarr · Paywarr Stats
+                    │
+        extensions/Servers/Paywarr/Concerns/MediaExperience.php   (reads, checks whose it is, keeps)
+          │                                   │
+   app('wizarr.media')                 mediaMore($user)
+   with the page, nothing asked        after the page, GET /paywarr/dashboard/more
+          │                                   │
+ themes/paywarr/data/media.php         views/media/more.blade.php of the design
+          │                                   (without one: Paywarr's own cards)
+ views/media/board.blade.php and any other view
+```
+
+A design never asks a server, reads a connection or decides who may see something. It gets arrays and arranges them.
+
+### With the page
+
+`(require base_path('themes/paywarr/data/media.php'))()` gives the same keys in every shop:
+
+| Key | What |
+| --- | --- |
+| `sells` | Whether the shop sells access to media servers at all |
+| `services` | The customer's subscriptions: `name`, `status`, `ends`, `extra`, `streams` (at the same time), `seats`, and `servers` with `name`, `type`, `users`, `open`, `create`, `up`, `uptime` |
+| `actions`, `checklist`, `notices`, `planned` | What needs doing, the first steps, messages and planned maintenance |
+| `links` | `requests`, `stats`, `devices`, `help`, `report`, `discord`: each `[label, address]`, only where it works |
+| `community` | Invitations, gifts, challenges and the like |
+| `later` | The address of the second part, or null when there is nothing to wait for |
+
+`up` is null when the monitor has not looked lately. Say nothing then; it does not mean "running".
+`themes/paywarr/data/subscriptions.php` joins the subscriptions with every other service the customer has, in the order
+to show them; `themes/paywarr/data/talk.php` gives the latest conversation with support.
+
+### After the page
+
+Put `@include('parts.media.later', ['url' => $media['later']])` where the rest should
+come, and bring `views/media/more.blade.php`, which gets `$media`:
+
+| Key | What | Needs |
+| --- | --- | --- |
+| `playing` | What plays on the customer's own users: title, episode, device, how far, `id` to stop it | Tracearr or Tautulli |
+| `shelves` | `continue`, `because`, `new`, `popular`, each with posters | Tracearr, Tautulli or Silo |
+| `episodes` | New episodes of series the customer follows | Same |
+| `requests` | Their own requests, the step each is at (1 asked, 2 on its way, 3 ready, 0 neither) and what is left | Seerr |
+| `library`, `libraries` | What is in the libraries the subscription gives access to | Tracearr |
+| `coming`, `comingUrl` | What comes out soon | Sonarr or Radarr |
+| `stats` | The last 30 days, day by day, series and streak | Paywarr Stats |
+
+Stopping a stream is `@include('parts.media.stop', ['stream' => $row])`. It posts to *My devices*, which checks again
+whose stream it is.
+
+A design with `media/more` gets nothing from Paywarr's own dashboard hook, so nothing is shown twice. It must still
+print the hook. A design without it keeps the classic cards, and nothing changes for it.
+
+## Whose data it is
+
+- A play belongs to a customer when both the user name **and** the server match a subscription of theirs. Two customers
+  called "anna" on two servers never see each other's plays.
+- When Paywarr does not know which server a user is on, and there is more than one it could be, nothing is shown.
+  Give the servers the same names in Tracearr as in Paywarr to avoid that.
+- Stopping a stream needs the exact server; one that is only probable is not enough.
+- Paused and ended subscriptions give no way in.
+
+## How often a server is asked
+
+| What | Asked |
+| --- | --- |
+| Everything with the page | Never: only what Paywarr has kept |
+| Everyone's plays of the last 30 days | Once in 5 minutes for all customers together |
+| What plays now | Once in 15 seconds for all customers together |
+| Which servers the play source watches | Once in 5 minutes |
+
+A part that fails or takes too long is left out and logged; the others are shown.
+
+## What the servers cannot do
+
+| Wish | Plex | Jellyfin | Emby | Silo |
+| --- | --- | --- | --- | --- |
+| Way in to the server | Yes | Yes | Yes | Yes |
+| Straight to the title | Opens Plex | Yes | Opens Emby | Yes |
+| Start at the minute they stopped | The app does it | The app does it | The app does it | The app does it |
+
+Paywarr does not keep Plex's machine identifier or Emby's server ID, which their addresses to a title need. An item says
+`direct` when its address leads to the title. Write "Continue in …" only then, and "Open …" otherwise.
+Playing itself always happens in the media server's own app.
+
+## Which designs draw it themselves
+
+| Design | Media parts |
+| --- | --- |
+| Crimson | Its own, all of them |
+| Every other design | Paywarr's classic cards, from the same data |
+
+## Plan for the other designs
+
+Not started. Meridian is the design called Eclipse in planning. Each of the four gets its own idea of a media server,
+from what the design already is. None gets Crimson's rack, shelf, cells or dock.
+
+| | Meridian ("Eclipse") | Nova | Ember | Jade |
+| --- | --- | --- | --- | --- |
+| The idea | Watching is light passing a disc | Watching is an evening on the time line | What was watched last is still warm | The servers are an instrument you operate |
+| Servers and state | Small rings around the renewal dial, closed when a server runs and open when not | A strand for each server above the lanes, broken where it was down | Metal plates with the server's mark, polished when it runs | A key for each server; its plate shows the state and the way in |
+| Keep watching | One large disc with the poster, eclipsed as far as it is watched; the next ones wait as thin crescents | The strand stops where the customer stopped, with the poster at its end | A row of posters lit from below, as far up as they are watched | A slot with one poster; a dial turns to the next |
+| Playing now | The ring moves | The strand moves with the time | The plate glows | The needle stands at the minute |
+| History | The month as phases of a moon | The evenings on the lanes, day by day, under the same handle as today | Warm and cold weekdays | A gauge for hours and one for the streak |
+| Requests | Three stations on an orbit | Marks ahead on the time line, beside what comes out soon | A stamp on a pass for each step | Three bolts, one for each step |
+| Phone | The disc first, then the ways in | The time line on its side, one evening at a time | The dock gets the server the customer uses most | One plate at a time, keys under it |
+| Stays | Top menu, champagne, rings | Deck, northern light, lanes | Rail and page finder, copper | Plates, seams, silver |
+
+### Phases
+
+1. **Crimson and this layer.** The data is proven in one design before others depend on it.
+2. **Meridian**, the design most shops look at first: `media/board` and `media/more`, front page and subscription page for shops with media servers.
+3. **Nova**, which can reuse its lanes and handle.
+4. **Ember**, then **Jade**.
+5. **Clean-up**: when all four draw it themselves, decide whether the classic cards stay for the remaining designs.
+
+One design is one pull request, with pictures for the owner to approve before the code. Each is done when:
+
+- the shop without media servers looks as before, in pictures and in `docker/theme-test.cjs`;
+- every part is gone when its data is, with no empty frame;
+- the design adds no request to a server and no code that decides who sees what;
+- what is new can be set in Theme Studio, and movement has Full, Calm and Off;
+- it holds at 320 to 1920 px in Chromium, Firefox and WebKit, and on a real iPhone;
+- the words of the trade are only in `views/media/`.

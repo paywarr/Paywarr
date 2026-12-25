@@ -129,6 +129,12 @@ test('media: a subscription\'s servers, each once, with its users, its state and
     \App\Models\Property::$rows = $keep;
 });
 
+test('media: libraries by name, and one without a name is left out', function () {
+    same([['name' => 'Films', 'type' => 'plex', 'count' => 12], ['name' => 'Series', 'type' => '', 'count' => 3]], Paywarr::libraryRows([
+        ['name' => ' Films ', 'server_type' => 'plex', 'movie_count' => 12], ['library_name' => 'Series', 'show_count' => '3'], ['server_type' => 'emby', 'movie_count' => 9],
+    ]), 'what the source gives');
+});
+
 test('media: a request\'s steps, and the classic dashboard draws the same data', function () {
     same([3, 2, 2, 1, 0, 0], array_map(fn ($s) => Paywarr::requestStage($s)['stage'], ['available', 'partial', 'approved', 'pending', 'declined', 'failed']), 'asked, on its way, ready; refused and failed are no step');
     $ext = mediaExt(plays([]));

@@ -54,6 +54,8 @@ foreach ($theme['settings'] as &$field) {
     }
 }
 unset($field);
+// The accent is a light and a surface here, never text: links and focus are white.
+$theme['contrast'] = array_values(array_filter($theme['contrast'], fn (array $pair) => $pair[0] !== 'night-primary'));
 $theme['parts']['button'] .= ', .cr-btn';
 $theme['parts']['card'] .= ', .cr-pane';
 $theme['space'] = ['--cr-gap' => 20, '--cr-pad' => 26];

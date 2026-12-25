@@ -7,9 +7,12 @@
 @php($chosen = ($open->firstWhere('popular', true) ?? $mine ?? $open[min(1, max(0, $open->count() - 1))] ?? $products[0])['id'])
 {{-- The same rows on every plan, each measured against the largest of them. --}}
 @php($rows = collect($products)->flatMap(fn ($one) => collect($one['amounts'])->map(fn ($row, $key) => [$key, $row['count']])->values())->groupBy(0)->map(fn ($counts) => max(1, $counts->max(1))))
-<div class="cr-plans {{ count($products) === 1 ? 'cr-one' : '' }}" role="radiogroup" aria-label="{{ __($o . 'plans_title') }}" style="--cr-cols: repeat({{ min(count($products), count($products) > 4 ? 3 : 4) }}, minmax(0, 1fr))">
+<div class="cr-plans {{ count($products) === 1 ? 'cr-one' : '' }}" role="radiogroup" aria-label="{{ __($o . 'plans_title') }}" style="--cr-cols: repeat(var(--pw-columns, {{ min(count($products), count($products) > 4 ? 3 : 4) }}), minmax(0, 1fr))">
     @foreach($products as $product)
-    @php($words = Str::squish(html_entity_decode(strip_tags(str_replace('<', ' <', (string) $product['description'])))))
+    {{-- The shop's own list in the description stands as a list; the rest is one short text. --}}
+    @php($plain = fn (string $html): string => Str::squish(html_entity_decode(strip_tags(str_replace('<', ' <', $html)))))
+    @php($points = Str::matchAll('/<li\b[^>]*>(.*?)<\/li>/is', (string) $product['description'])->map($plain)->filter()->take(6)->all())
+    @php($words = $plain((string) preg_replace('/<li\b[^>]*>.*?<\/li>/is', '', (string) $product['description'])))
     @php($yours = $has->get($product['id']))
     <article data-pw-product class="cr-plan cr-pane cr-d{{ min(3, $loop->iteration) }}" style="grid-row: span {{ $rows->count() + 5 }}">
         <label class="cr-pl-h"><input type="radio" name="cr-plan-{{ $group }}" value="{{ $product['id'] }}" autocomplete="off" @checked($product['id'] === $chosen)><{{ 'h' . (int) $level }} class="cr-nm">{{ $product['name'] }}</{{ 'h' . (int) $level }}>@if($yours)<span class="cr-yours"><x-ri-check-line aria-hidden="true" />{{ __('Yours') }}</span>@elseif($product['popular'])<span class="cr-yours">{{ __('paywarr-theme::home.popular') }}</span>@endif<span class="cr-mk" aria-hidden="true"><x-ri-check-line class="cr-ic" /></span></label>
@@ -20,7 +23,7 @@
         @php($more = $mine && !$yours && $amount ? $amount['count'] - ($mine['amounts'][$key]['count'] ?? 0) : 0)
         <div class="cr-cap" style="--cr-j: {{ $loop->index }}"><p>{{ $amount['text'] ?? '' }}@if($more) <em @class(['cr-df', 'cr-no' => $more < 0])>{{ $more > 0 ? '+' . $more : __(':count fewer', ['count' => -$more]) }}<span class="sr-only"> {{ __('than you have') }}</span></em>@endif</p>@if($amount)<x-cells :of="min(20, $most)" :in="max(1, (int) round($amount['count'] / $most * min(20, $most)))" />@endif</div>
         @endforeach
-        <ul class="cr-has">@foreach(array_diff($product['features'], array_column($product['amounts'], 'text')) as $feature)<li><x-ri-check-line aria-hidden="true" />{{ $feature }}</li>@endforeach</ul>
+        <ul class="cr-has">@foreach(array_unique(array_merge(array_diff($product['features'], array_column($product['amounts'], 'text')), $points)) as $feature)<li><x-ri-check-line aria-hidden="true" />{{ $feature }}</li>@endforeach</ul>
         <div class="cr-row">
             @if($yours)<a class="cr-btn cr-go" href="{{ $yours['url'] }}" wire:navigate>{{ __('common.button.view') }}<span class="sr-only"> {{ $yours['title'] }}</span></a>@endif
             @if($product['available'])<a @class(['cr-btn', 'cr-go' => !$yours]) href="{{ $product['buy'] }}" wire:navigate>{{ __('product.add_to_cart') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif

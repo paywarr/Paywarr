@@ -56,7 +56,7 @@ final class Map
             'Christmas' => [self::E . 'Calendar' => ['Christmas calendar', 'advent'], self::E . 'Rewards' => ['Christmas rewards', ''], self::E . 'Winners' => ['Christmas winners', '']],
         ]],
         'design' => ['Design', 'ri-palette-line', [
-            '' => ['Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio' => ['Theme Studio', 'design appearance theme colors eclipse meridian nova ember jade']],
+            '' => ['Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio' => ['Theme Studio', 'design appearance theme colors eclipse meridian nova ember jade crimson']],
         ]],
         'insights' => ['Insights', 'ri-line-chart-line', [
             '' => [self::W . 'Reports' => ['Monthly reports', 'revenue'], self::W . 'Satisfaction' => ['Satisfaction', 'nps feedback'], self::W . 'Wishes' => ['Most wanted', 'requests']],

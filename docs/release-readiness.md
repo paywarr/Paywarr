@@ -162,6 +162,13 @@ its opening in place of the pass: one bolt for each confirmation BTCPay or the
 wallet counts, no bolts and no opening for a part payment, and one bolt without
 numbers for Lightning. All six are Open.
 
+#### Test payments still open for Crimson (2026-12-25)
+
+None has been made, so Crimson's payment pages are **simulated** only. The six
+payments are the same as Ember's above, with the gate in place of the blocks and
+its opening in place of the pass: one door for each confirmation, no gate
+for a part payment, and a gate ajar without numbers when there is no count. All six are Open.
+
 ## Scope and known limitations
 
 | Area | Scope |

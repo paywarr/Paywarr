@@ -1980,6 +1980,11 @@ test('Paywarr dashboard: the last 30 days as a card, Wrapped in season, nothing 
     ok(str_contains($short, '>25<') && str_contains($short, '>minutes<') && !str_contains($short, '>hours<'), 'under an hour: minutes, not 0 hours');
     same('', $stats->dashboardCardHtml(['state' => 'no_access'], '/stats', true), 'no access: no card');
 });
+test('media experience: a customer without a subscription, and a visitor, get no numbers', function () {
+    same(null, (new PaywarrStats(['tracearr_url' => 'x']))->mediaStats(null), 'a visitor');
+    $code = (string) file_get_contents(__DIR__ . '/../../extensions/Others/PaywarrStats/PaywarrStats.php');
+    ok(preg_match('/function mediaStats\(\$user\): \?array\s*\{\s*if \(!\$user \|\| !\$this->hasSubscription\(\$user\)\)/', $code) === 1, 'the subscription is checked before anything is read');
+});
 test('admin: nothing is folded away; sections are always open', function () {
     $folded = [];
     $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../../extensions/Others/PaywarrStats', FilesystemIterator::SKIP_DOTS));
