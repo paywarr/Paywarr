@@ -4,6 +4,14 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- Paywarr Console: the Integration Center sets up every integration in the same steps, with a test and what it found to choose from. Several Seerr, Sonarr, Radarr, Tracearr and Tautulli can be connected, for example Sonarr for 1080p and for 4K, each with its own name, key, settings and switch. An existing connection stays as it is.
+- Paywarr Console: a media server is set up in one flow, from its type and address to its libraries, limits and products. Only what that type can do is shown.
+- Paywarr Console: Catalog Studio has categories, products and options on one page, with a picture of what customers see and an order made by dragging. A product is made in steps that follow its type; a category, server or option that is missing is added on the way.
+- A saved key goes only to the address it was saved for: with a new machine or port the key is asked for again, also in the classic settings.
+- *Next* in a guided form took no press right after typing in a field the server checks, and could take two steps for a double press. One press is one step now.
+- On an iPhone, the console's product, category and settings pages could freeze for seconds after they opened.
+- A product with a library that is no longer on its server can be saved again, and the form names that library.
+- Paymenter 1.5.9 is no longer tested. The image has Paymenter 1.6.1 and upgrades a shop that still runs 1.5.9.
 - Theme Studio opened from the menu led to a page not found ("/admin/Front page"). It now opens the same way from the menu, a link or its address, in every language, and trying the checkout no longer leaves a product in your own cart.
 - Choosing the classic admin or Paywarr Console takes effect at once, in both directions, without reloading the page.
 - Seasons is one page: what shows now and why, every effect, planned effects with the coming year, and the settings, beside a live preview on the shop's own front page. *Settings* in the Integration Center leads there. Your settings and planned effects are kept, and a planned effect still comes before the usual one. The Christmas calendar is turned on and off on its own page. See [Seasons](docs/seasons.md).
