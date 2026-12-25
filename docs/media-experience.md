@@ -132,6 +132,8 @@ Playing itself always happens in the media server's own app.
 | Design | Media parts |
 | --- | --- |
 | Crimson | Its own, all of them |
+| Meridian | Its own, all of them: a disc eclipsed as far as a title is seen, and moons |
+| Nova | Its own, all of them: a lane in time for each server, with the week's titles and what comes |
 | Ember | Its own, all of them: a metal plate for each server, and posters warm as far as they are seen |
 | Every other design | Paywarr's classic cards, from the same data |
 
@@ -154,8 +156,8 @@ from what the design already is. None gets Crimson's rack, shelf, cells or dock.
 ### Phases
 
 1. **Crimson and this layer**: done. The data is proven in one design before others depend on it.
-2. **Meridian**, the design most shops look at first: `media/board` and `media/more`, front page and subscription page for shops with media servers.
-3. **Nova**, which can reuse its lanes and handle.
+2. **Meridian**: done.
+3. **Nova**: done.
 4. **Ember**: done. Then **Jade**.
 5. **Clean-up**: when all four draw it themselves, decide whether the classic cards stay for the remaining designs.
 
