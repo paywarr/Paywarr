@@ -33,6 +33,11 @@ your menu, and the admin is exactly as before.
   invoices, orders, coupons, categories, options, payment methods, servers, templates
   and new tickets: steps when you create, the same sections when you edit. Add
   `?plain` to an address for Paymenter's own page.
+- **Setting up the shop** starts in two places. The [Integration Center](#the-integration-center) has every service,
+  media server and payment method; [Catalog Studio](#catalog-studio) has what customers buy. What is missing on the way
+  (a category, a media server, an option) is added beside the page, and nothing you typed is lost.
+- **Simple and Advanced** on those pages: Simple asks for what every shop needs, Advanced shows the rest. A setting
+  that is already in use shows in both.
 - **Search** (Ctrl or Cmd + K) finds pages by many words, and customers and records.
 - **Your menu** has light or dark, density, light and motion or calm, an accent color and
   English or Danish. The accent colors main buttons, icons, links and charts; text gets a
@@ -100,6 +105,7 @@ Paymenter's own and those of other extensions. A page needs none of its own.
 | Lists | A card for each record, up to 639 px (`Worded\Table::isStackedOnMobile()`). On a tablet a table scrolls and fades where it goes on |
 | Filters, columns, dialogs | Sheets from the bottom; a dialog's title and buttons stay in view |
 | Forms | What saves stays in reach. Fields are 16 px, or an iPhone zooms in, and buttons 44 px |
+| Small things | A link, switch or checkbox that is small to look at is still 44 px to hit |
 | Long texts | An explanation shows three lines and *Read more*. A chosen value too long for its field is written out under it |
 
 `tests/console/browser.cjs` opens every place at 390 and 320 px and measures this.
@@ -113,7 +119,7 @@ place; pages from other extensions appear under Integrations by themselves.
 | --- | --- |
 | Dashboard | Today (new) |
 | Customers | Customers (new), Subscriptions (ServiceResource), Cancellations (ServiceCancellationResource), At risk (PaywarrAtRisk), Free access (PaywarrFree), Moved to paid (PaywarrPaid), Price changes (PaywarrPrices), All accounts (UserResource), Customer fields (CustomPropertyResource) |
-| Catalog | Products (ProductResource), Categories (CategoryResource), Options (ConfigOptionResource), Servers (ServerResource), Libraries (PaywarrLibraries), Capacity (PaywarrCapacity), Coupons (CouponResource), Discount codes (PaywarrCodes), Campaigns (PaywarrCampaigns), Referrals (PaywarrReferrals) |
+| Catalog | Catalog Studio (new), Products (ProductResource), Categories (CategoryResource), Options (ConfigOptionResource), Coupons (CouponResource), Discount codes (PaywarrCodes), Campaigns (PaywarrCampaigns), Referrals (PaywarrReferrals) |
 | Money | Overview (new), Invoices (InvoiceResource), Payments (InvoiceTransactionResource), Credit notes (AdjustmentNoteResource), Orders (OrderResource), Payment methods (GatewayResource), Currencies (CurrencyResource), Taxes (TaxRateResource) |
 | Access | Access methods (new), Applications and seats (PaywarrShopAccess), Invitations (PaywarrInvitations), Waiting list (PaywarrWaitlist), Account setup (PaywarrCustomers), Server users (PaywarrUsers), Streams and sharing (PaywarrSharing), Plex shares (PaywarrPlex) |
 | Communication | Write to customers (PaywarrMessages), Automatic mail (PaywarrMails), Sent (PaywarrMailSent), Recipients (PaywarrMailRecipients), What's new (PaywarrWhatsNew), Notification texts (NotificationTemplateResource), Mail design (PaywarrMailDesign) |
@@ -121,8 +127,8 @@ place; pages from other extensions appear under Integrations by themselves.
 | Design | Theme Studio (ThemeStudio) |
 | Insights | Monthly reports (PaywarrReports), Satisfaction (PaywarrSatisfaction), Most wanted (PaywarrWishes), Per customer (StatsCustomers), Per server (StatsServers), Rankings and trends (StatsTrends) |
 | Support | Tickets (TicketResource), Help page (PaywarrHelp), Status page (PaywarrNotices) |
-| Integrations | Integration Center (new) |
-| System | Shop settings (new), Membership settings (PaywarrSettings), Team roles (RoleResource), API keys (ApiResource), Sign-in clients (OauthClientResource), Checks (PaywarrChecks), Connections (PaywarrStatus), Media operations (PaywarrMediaOperations), Scheduled jobs (CronStats), Failed jobs (FailedJobResource), Audit log (AuditResource), Mail log (EmailLogResource), Error log (ErrorLogResource), HTTP log (HttpLogResource), Extension records (ExtensionResource), Paywarr updates (PaywarrUpdates), Platform updates (Updates), Backup (PaywarrBackup), About (new) |
+| Integrations | Integration Center (new), All servers (ServerResource), Libraries (PaywarrLibraries), Capacity (PaywarrCapacity), Server status (PaywarrStatus) |
+| System | Shop settings (new), Membership settings (PaywarrSettings), Team roles (RoleResource), API keys (ApiResource), Sign-in clients (OauthClientResource), Checks (PaywarrChecks), Media operations (PaywarrMediaOperations), Scheduled jobs (CronStats), Failed jobs (FailedJobResource), Audit log (AuditResource), Mail log (EmailLogResource), Error log (ErrorLogResource), HTTP log (HttpLogResource), Extension records (ExtensionResource), Paywarr updates (PaywarrUpdates), Platform updates (Updates), Backup (PaywarrBackup), About (new) |
 
 Pages without a menu item: the old dashboard (classic admin), Paymenter's Settings
 (the same form is under Shop settings), the marketplace (classic admin only) and the
@@ -138,15 +144,77 @@ connected services, and what is built in. Insights, Seasons and Theme Studio are
 built-in abilities with a switch, not plugins. An unknown extension that is already
 installed is listed under "Other extensions".
 
-**Settings** and **Set up** stay under Integrations. A connected service (Discord, Seerr, Tracearr, Tautulli, Sonarr,
-Radarr) opens on a page of its own with that service's part of Membership settings: the same fields, access rule and
-saving, and only what is on the page is saved. Payment methods, servers and modules open their usual page, with the way
-back to the Integration Center.
+**Add integration** opens a gallery of every type there is. Each one is then set up the same way: where it is and its
+key, a test, what the test found to choose from, what uses it, and a summary. A wrong key stops at the first step and says
+what is wrong; a tick lets you go on without a test, for a service that is down.
+
+**Several of the same.** Seerr, Sonarr, Radarr, Tracearr and Tautulli can each be connected more than once, such as a
+Sonarr for 1080p and one for 4K. Each connection has its own name, address, key, settings, test, health and switch, can
+be duplicated, and is deleted only after what uses it is named. One is the default; a media server or a product can use
+another. Discord, the Plex share audit, staff alerts and the uptime monitor are one per shop.
+
+**Media servers** are set up in one go: type, connection, libraries, accounts, limits, requests, products, summary. Only
+what the chosen type can do is shown, and libraries and groups come from the server. What is chosen there is what new
+products on it start with; each product keeps its own settings. *Update products* gives chosen products the server's
+settings, also for their current customers, and says so first. With the server down its page still opens and saves.
+
+**One place.** With the console on, these connections are not in Membership settings, which keeps the rules for the whole
+shop. The classic admin has no Integration Center, so there they stay in Membership settings → Connections.
+
+### How connections are kept
+
+`extensions/Servers/Paywarr/Connections.php`. There is no migration. The first connection of a type keeps the settings it
+always had (`sonarr_url`), so an existing shop changes nothing and an older Paywarr still reads it. More are numbered
+(`sonarr2_url`), as Seerr 2 and 3 always were. Names, extra connections and "turned off" are kept beside the settings, and
+keys are encrypted. A connection that is off is not among the settings Paywarr reads, so everything sees a service that
+is not set up. A saved key never goes to the browser: the field says that it is saved, and empty keeps it.
+
+**Another extension** adds a type of its own; it gets the gallery, the steps, the test and several connections with no
+page of its own. It cannot replace Paywarr's:
+
+```php
+Event::listen('paywarr.connection-types', fn () => [
+    'printer' => [
+        'name' => 'Card printer', 'icon' => 'ri-printer-line', 'about' => 'Prints gift cards.',
+        'several' => true,                          // more than one makes sense
+        'needs' => ['printer_url', 'printer_key'],  // what must be filled in
+        'fields' => [                               // Paymenter's format for settings
+            ['name' => 'printer_url', 'label' => 'Address', 'type' => 'text'],
+            ['name' => 'printer_key', 'label' => 'Key', 'type' => 'password', 'encrypted' => true],
+        ],
+        // Says what it found, or throws what is wrong. "options" become lists to choose from.
+        'test' => fn (array $values): array => ['text' => 'The printer answers.'],
+    ],
+]);
+```
 
 The marketplace is not linked anywhere in the console. Its code, the extension loader
 and the installer are untouched, and the classic admin still has it.
 
 "Turned on" means exactly that. Only **Test** says whether a service answers.
+
+## Catalog Studio
+
+Categories, products and options on one page, with a picture of what customers see beside it.
+
+- **Order**: drag a category or product by its handle, also into another category, or use *Move up*, *Move down* and
+  *Move to…* in its menu (a keyboard and a screen reader need no dragging). The eye shows or hides a product.
+- **A product** is made in ten steps, and only the ones its type needs: basics, category and type, prices, servers and
+  integrations, terms, access and limits, options, appearance, availability, summary. The type (membership, extra
+  requests, gift card, free trial, free access, or something you deliver yourself) fills in what usually goes with it.
+- **An option** starts with what it controls, chosen from what the integrations really read ([list](config-options.md)).
+  *Add the usual choices* makes the choices, with a price to fill in for each period the products are sold in. A choice
+  without a price for a period is pointed out: customers would get it for nothing there.
+- **A set** is a name for options that go together. A product gets all of them at once.
+- **A draft** is kept on your own account, up to ten. Pictures and keys are not kept in it.
+
+Limits that are Paymenter's: customers see a category only when there is something to buy in it, so a category has no
+switch, no icon and no access rule of its own (who may buy is set on the product, or for the whole shop); and a
+category cannot be inside itself, which is refused.
+
+Code: `Admin/Pages/Catalog.php`, `Shelves.php` (order), `OptionSets.php`, `Drafts.php` and `Guided/ProductSteps.php`,
+`OptionSteps.php`, `CategorySteps.php`. Every guided page extends Paymenter's page and saves the way that does.
+`Servers/Paywarr/ProductKinds.php` and `MediaServers.php` know what a product and a server can do.
 
 ## Paymenter's name and links
 
@@ -197,10 +265,14 @@ customer 0.16–0.21 s, Money 0.23–0.34 s. The badge for
 result. Sums over the whole shop may be up to 30 seconds old.
 
 `tests/console/` repeats the core of this in CI on both versions and databases, and
-`tests/cases/admin-console.php` guards places, steps, dashboards and Danish.
+`tests/cases/admin-console.php` guards places, steps, dashboards and Danish. `tests/console/setup.cjs` sets a shop up
+from nothing: two Sonarrs, a media server, a product with what it lacks, an option, the order of the shop and a set.
 
 Phones, 2026-12-25: every place at 320, 375, 390, 430, 768 and 1440 px in Chromium without overflow, and
-the phone rules, Theme Studio, Seasons and the switch between the two admins also in WebKit.
+the phone rules, Theme Studio, Seasons and the switch between the two admins also in WebKit. Every place opens in WebKit
+as a phone in under a second. Before, the product page, categories and Paywarr's settings froze there: something hidden in
+them was wider than the screen, and WebKit laid the page out again and again. `.c-main` clips its sides on small screens
+for that; keep it.
 
 Not checked: a real screen reader, Safari on a real Mac or iPhone, and real staff in a real shop.
 

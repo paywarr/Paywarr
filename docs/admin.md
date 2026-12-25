@@ -151,7 +151,7 @@ Open **Paywarr → Media operations** (Setup and status) to review Sonarr and Ra
 queue warnings, blocked imports, stalled downloads and disk space. Paywarr
 checks queue progress hourly and flags downloads with no measured progress
 across two hours of checks. The page uses the connections in
-**Paywarr → Settings → Connections**. Access requires **View Servers**.
+**Paywarr → Settings → Connections** (Integration Center in Paywarr Console). Access requires **View Servers**.
 
 Paywarr saves a successful disk measurement once a day. It estimates days
 until full when recent measurements show a net drop in free space
@@ -169,7 +169,7 @@ The optional audit compares Plex shares with Paywarr subscriptions. Open
 **Plex share audit** (at `/admin/paywarr-plex` before it appears in the menu),
 use **Sign in with Plex**, then choose a reachable server under **Find Plex**.
 For manual setup, enter **Plex audit URL** and **Plex audit token** in
-**Paywarr → Settings → Connections**. The audit page can test its connection
+**Paywarr → Settings → Connections** (Integration Center in Paywarr Console). The audit page can test its connection
 and change the saved server.
 
 | Shown | Means |

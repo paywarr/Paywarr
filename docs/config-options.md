@@ -5,6 +5,9 @@ variable*. **What it controls** lists the names Paywarr reads, in groups and sea
 type and the upgrade setting. A name of your own can still be typed in the field below it. Once products are chosen,
 only the names their integration reads are listed.
 
+In Paywarr Console the same names are cards, each with what it does, and *Add the usual choices* makes the choices
+([Catalog Studio](admin-console.md#catalog-studio)). *Something else* is for a name of your own.
+
 | What it controls | Name | A choice's value | Without a choice |
 |---|---|---|---|
 | Requests and request limits | `requests` (`seerr` before 1.18.1, still read) | `10/30` (requests per days), `unlimited`, `yes`, `no` | The product's own setting |
@@ -15,7 +18,7 @@ A choice's value is checked when it is new or changed. A value saved earlier is 
 be renamed or priced.
 
 These are all there are. Streams at once, libraries, free access and Discord are settings on the product, the same for
-everyone who buys it; Sonarr and Radarr are connections in Paywarr Settings. None of them can be sold as an option.
+everyone who buys it; Sonarr and Radarr are connections (Integration Center, or Paywarr Settings in the classic admin). None of them can be sold as an option.
 
 ## Names from another extension
 
@@ -29,6 +32,7 @@ Event::listen('paywarr.option-variables', fn () => [
         'server' => 'Pterodactyl',               // the integration that reads it; leave out for any
         'types' => ['select', 'slider'],         // the first is chosen for a new option
         'about' => 'How many backups the server keeps.',
+        'names' => ['0' => 'None', '1' => 'One'],  // what a value is called when the usual choices are made
         'takes' => 'A whole number.',
         'default' => 'Without a choice, none.',
         'values' => ['0', '1', '5'],             // suggested while typing
