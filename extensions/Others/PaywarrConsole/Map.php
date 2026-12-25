@@ -32,7 +32,6 @@ final class Map
         'catalog' => ['Catalog', 'ri-stack-line', [
             '' => [self::R . 'ProductResource' => ['Products', 'plans pricing'], self::R . 'CategoryResource' => ['Categories', 'groups'],
                 self::R . 'ConfigOptionResource' => ['Options', 'custom config options extras variables']],
-            'Delivery' => [self::R . 'ServerResource' => ['Servers', 'service media jellyfin plex emby silo panel'], self::W . 'Libraries' => ['Libraries', 'products'], self::W . 'Capacity' => ['Capacity', 'seats limits']],
             'Offers' => [self::R . 'CouponResource' => ['Coupons', 'discount'], self::W . 'Codes' => ['Discount codes', 'coupon gift'], self::W . 'Campaigns' => ['Campaigns', 'promotion'], self::W . 'Referrals' => ['Referrals', 'invite a friend']],
         ]],
         'money' => ['Money', 'ri-wallet-3-line', [
@@ -66,12 +65,14 @@ final class Map
             '' => [self::R . 'TicketResource' => ['Tickets', 'helpdesk replies'], self::W . 'Help' => ['Help page', 'guides faq'], self::W . 'Notices' => ['Status page', 'incident maintenance']],
         ]],
         'integrations' => ['Integrations', 'ri-plug-2-line', [
-            '' => [self::N . 'Integrations' => ['Integration Center', 'connect btcpay monero discord silo plugins']],
+            '' => [self::N . 'Integrations' => ['Integration Center', 'connect btcpay monero discord silo plugins sonarr radarr seerr tracearr tautulli']],
+            'Media servers' => [self::R . 'ServerResource' => ['All servers', 'service media jellyfin plex emby silo panel'], self::W . 'Libraries' => ['Libraries', 'products'], self::W . 'Capacity' => ['Capacity', 'seats limits'],
+                self::W . 'Status' => ['Server status', 'online connections answers']],
         ]],
         'system' => ['System', 'ri-equalizer-line', [
             '' => [self::N . 'Setup' => ['Shop settings', 'configuration general'], self::W . 'Settings' => ['Membership settings', 'paywarr reminders loyalty discord'], self::R . 'RoleResource' => ['Team roles', 'permissions staff'],
                 self::R . 'ApiResource' => ['API keys', 'token'], self::R . 'OauthClientResource' => ['Sign-in clients', 'oauth']],
-            'Health' => [self::W . 'Checks' => ['Checks', 'problems setup'], self::W . 'Status' => ['Connections', 'servers online'], self::W . 'MediaOperations' => ['Media operations', 'downloads sonarr radarr'],
+            'Health' => [self::W . 'Checks' => ['Checks', 'problems setup'], self::W . 'MediaOperations' => ['Media operations', 'downloads sonarr radarr'],
                 self::C . 'CronStats' => ['Scheduled jobs', 'cron'], self::R . 'FailedJobResource' => ['Failed jobs', 'queue']],
             'Logs' => [self::R . 'Audits\\AuditResource' => ['Audit log', 'history changes'], self::R . 'EmailLogResource' => ['Mail log', 'emails'], self::R . 'ErrorLogResource' => ['Error log', 'debug'], self::R . 'HttpLogResource' => ['HTTP log', 'debug']],
             'Maintenance' => [self::R . 'ExtensionResource' => ['Extension records', 'modules install advanced'], self::W . 'Updates' => ['Paywarr updates', 'version'], self::C . 'Updates' => ['Platform updates', 'paymenter version'], self::W . 'Backup' => ['Backup', 'restore export'], self::N . 'About' => ['About', 'version licence credits']],

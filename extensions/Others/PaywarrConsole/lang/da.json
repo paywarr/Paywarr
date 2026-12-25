@@ -3289,5 +3289,11 @@
     "What is watched": "Det, der bliver set",
     "Community and alerts": "Fællesskab og beskeder",
     "This is Sonarr, not Radarr. Check the address.": "Dette er Sonarr, ikke Radarr. Tjek adressen.",
-    "This is Radarr, not Sonarr. Check the address.": "Dette er Radarr, ikke Sonarr. Tjek adressen."
+    "This is Radarr, not Sonarr. Check the address.": "Dette er Radarr, ikke Sonarr. Tjek adressen.",
+    "All servers": "Alle servere",
+    "Server status": "Serverstatus",
+    "Sonarr, Radarr, Seerr, Discord, statistics and alerts are connected in one place.": "Sonarr, Radarr, Seerr, Discord, statistik og beskeder tilsluttes ét sted.",
+    "Open the Integration Center": "Åbn integrationscentret",
+    "Choose what being in your Discord server decides.": "Vælg, hvad det betyder at være på din Discord-server.",
+    "Decide when Paywarr may disable or delete unassigned accounts.": "Vælg, hvornår Paywarr må deaktivere eller slette konti uden ejer."
 }

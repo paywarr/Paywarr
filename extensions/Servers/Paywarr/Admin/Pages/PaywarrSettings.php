@@ -15,6 +15,8 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
@@ -44,6 +46,12 @@ class PaywarrSettings extends Page
         'Discord' => 'Connect Discord for sign-in, membership checks and announcements.',
         'Connections' => 'Open an integration to edit it, then use Save at the top of the page. Manage subscription access to Plex, Jellyfin, Emby and Silo under Servers.',
         'Alerts and clean-up' => 'Set up service alerts and decide when Paywarr may disable or delete unassigned accounts.',
+    ];
+
+    /** The same tabs without their connections. */
+    private const RULES_HELP = [
+        'Discord' => 'Choose what being in your Discord server decides.',
+        'Alerts and clean-up' => 'Decide when Paywarr may disable or delete unassigned accounts.',
     ];
 
     private const INTEGRATIONS = [
@@ -143,22 +151,41 @@ class PaywarrSettings extends Page
     {
         $fields = self::fields();
         $tabs = [];
+        $center = self::center();
+        // Paywarr Console has one page for every connection: the same settings are not also here then.
+        $moved = $center === null ? [] : array_merge(Paywarr::SETTING_TABS['Connections'], ...array_column(Connections::types(), 'keys'));
         foreach (Paywarr::SETTING_TABS as $label => $names) {
-            $components = [Text::make(self::TAB_HELP[$label])->color('gray')->columnSpanFull()];
+            if (($names = array_diff($names, $moved)) === []) {
+                continue;
+            }
+            $components = [Text::make(($center === null ? null : self::RULES_HELP[$label] ?? null) ?? self::TAB_HELP[$label])->color('gray')->columnSpanFull()];
             array_push($components, ...($label === 'Connections'
                 ? $this->connectionSections($fields, $names)
                 : $this->settingsSections($fields, $names, self::GROUPS[$label] ?? [])));
             $tabs[] = Tab::make($label)->icon(self::ICONS[$label] ?? null)->schema($components);
         }
 
-        return $schema->statePath('data')->components([Tabs::make('settings')->tabs($tabs)->persistTabInQueryString()]);
+        return $schema->statePath('data')->components([
+            ...($center === null ? [] : [Text::make(new HtmlString(e(__('Sonarr, Radarr, Seerr, Discord, statistics and alerts are connected in one place.')) . ' <a class="fi-link" href="' . e($center) . '">' . e(__('Open the Integration Center')) . '</a>'))]),
+            Tabs::make('settings')->tabs($tabs)->persistTabInQueryString(),
+        ]);
+    }
+
+    /** Where connections are set up instead of here; null in the classic admin. */
+    private static function center(): ?string
+    {
+        $page = 'Paymenter\\Extensions\\Others\\PaywarrConsole\\Admin\\Pages\\Integrations';
+
+        return app()->bound('paywarr.console') && app('paywarr.console')() && class_exists($page) && $page::canAccess() ? $page::getUrl() : null;
     }
 
     protected function settingsSections(array $fields, array $names, array $groups): array
     {
         $sections = [];
         foreach ($groups as $title => $group) {
-            $group = array_intersect($names, $group);
+            if (($group = array_intersect($names, $group)) === []) {
+                continue;
+            }
             $sections[] = Section::make($title)
                 ->compact()
                 ->columns(['md' => 2])
@@ -170,16 +197,12 @@ class PaywarrSettings extends Page
         return [...$sections, ...$this->inputs($fields, $names)];
     }
 
-    /** @param list<string>|null $only the integrations to show, by the start of their settings' names; null = all */
-    protected function connectionSections(array $fields, array $names, ?array $only = null): array
+    private function connectionSections(array $fields, array $names): array
     {
         $sections = [];
         $connectionFields = array_intersect_key($fields, array_flip($names));
         $secrets = Paywarr::secretKeys();
         foreach (self::INTEGRATIONS as $prefix => [$title, $help]) {
-            if ($only !== null && !in_array($prefix, $only, true)) {
-                continue;
-            }
             $integration = array_values(array_filter($names, fn ($name) => str_starts_with($name, $prefix)));
             foreach (array_intersect($integration, $secrets) as $name) {
                 $field = $connectionFields[$name];
@@ -207,7 +230,7 @@ class PaywarrSettings extends Page
             $connectionFields = array_diff_key($connectionFields, array_flip($integration));
         }
 
-        return $only !== null ? $sections : [...$sections, ...$this->inputs($connectionFields, array_keys($connectionFields))];
+        return [...$sections, ...$this->inputs($connectionFields, array_keys($connectionFields))];
     }
 
     private function inputs(array $fields, array $names): array
