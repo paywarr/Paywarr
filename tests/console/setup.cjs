@@ -143,6 +143,18 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
       await press('Confirm', panel);
       await page.getByRole('heading', { name: 'Jellyfin copy' }).waitFor();
     });
+    await step('Next takes a press at a person’s pace, and two presses are one step', async () => {
+      // Leaving the name asks the server for the address. Slowly here, so the press ends before the answer.
+      await page.route(/\/update$/, async (route) => { await new Promise((done) => setTimeout(done, 400)); await route.continue(); });
+      await open('/admin/categories/create');
+      const active = page.locator('.fi-sc-wizard-header-step.fi-active');
+      await field('form.name').fill('Quick');
+      await page.getByRole('button', { name: 'Next', exact: true }).last().click({ delay: 100, clickCount: 2 });
+      await active.filter({ hasText: 'What customers read' }).waitFor();
+      await page.waitForTimeout(1500);
+      assert.match(await active.innerText(), /What customers read/);
+      await page.unroute(/\/update$/);
+    });
     await step('a product is made with its category, server and option beside it, as a draft and to the end', async () => {
       await open('/admin/products/create');
       await field('form.name').fill('Household');
@@ -206,7 +218,8 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
       await page.waitForURL(/products\/\d+/);
       await page.reload({ waitUntil: 'networkidle' });
       for (let i = 0; i < 2; i++) {
-        assert.ok(await page.getByLabel('Movies').isChecked(), 'the library is kept');
+        await page.locator('label', { hasText: 'Movies' }).locator('input:checked').waitFor(); // The library is kept.
+        await settle();
         assert.equal(await page.getByLabel('Extra users: at most').inputValue(), '3');
         assert.equal(await page.locator('.c-choices li').count(), 4);
         await page.getByRole('button', { name: /Save/ }).first().click();
@@ -234,6 +247,7 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
       await field('price').fill('5');
       await press('Next');
       await page.getByText('Use a whole number, 0 or more.').waitFor();
+      await settle();
       await field('env_variable').fill('2');
       await next('Where it is used');
       await next('Look it over');

@@ -45,6 +45,22 @@
         star?.setAttribute('aria-pressed', stars().some((s) => s.u === location.pathname));
     };
 
+    /* Leaving a field can ask the server, and Filament's Next takes no press while anything is asked: the press that left
+       the field would do nothing. It is kept until the answer is there. A second press while Next is on its way is not. */
+    let busy = null;
+    document.addEventListener('click', (e) => {
+        const next = e.target.closest?.('div[wire\\:loading\\.attr="aria-disabled"]');
+        if (!next || next === busy) return;
+        const early = next.hasAttribute('aria-disabled');
+        busy = next;
+        new MutationObserver((_, seen) => {
+            if (next.hasAttribute('aria-disabled')) return;
+            seen.disconnect();
+            busy = null;
+            if (early) setTimeout(() => next.click());
+        }).observe(next, { attributes: true, attributeFilter: ['aria-disabled'] });
+    }, true);
+
     /* Search */
     let pick = 0, asked = 0, timer;
     const index = () => { try { return JSON.parse($('[data-c-index]').textContent) } catch { return [] } };
