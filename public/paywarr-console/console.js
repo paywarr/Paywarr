@@ -2,6 +2,9 @@
 (() => {
     if (window.paywarrConsole) return;
     window.paywarrConsole = true;
+    // One document is one admin. After a choice made in another tab, a page change without a reload would dress the one in
+    // the other's styles; this file meets that when it arrives in a page that was already open, or when the console is gone.
+    if (document.readyState === 'complete') return location.reload();
     const $ = (q, el = document) => el.querySelector(q);
     const el = (tag, text, more = {}) => Object.assign(document.createElement(tag), text === null ? {} : { textContent: text }, more);
     const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -147,6 +150,7 @@
     document.addEventListener('livewire:navigating', (e) => e.detail?.onSwap?.(dress)); // Before the new page is drawn.
     addEventListener('resize', wideTables);
     document.addEventListener('livewire:navigated', () => {
+        if (!document.body.classList.contains('c-body')) return location.reload();
         start();
         if (!first && document.activeElement === document.body) $('#fi-main-content')?.focus({ preventScroll: true });
         first = false;

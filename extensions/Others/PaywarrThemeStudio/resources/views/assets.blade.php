@@ -71,7 +71,9 @@
     @media (prefers-reduced-motion: reduce) { .ts *, .ts *::before { transition: none !important; animation: none !important; } }
 </style>
 <script>
-    document.addEventListener('alpine:init', () => Alpine.data('themeStudio', (setup) => ({
+    // Reached from the menu, Alpine is already running and says nothing more. And no name here is one the window has too:
+    // before the component is there, open('Front page') would be the browser's own, and open that as an address.
+    const themeStudio = (setup) => ({
         ...setup, tab: 'design', group: null, part: null, search: '', pointed: null,
         page: 'home', width: innerWidth < 861 ? 390 : 1440, height: 800, scale: 1, compare: false, pointing: true, looking: false, box: null, shownFrame: null, nextFrame: null,
 
@@ -95,7 +97,7 @@
             return field.group === this.group;
         },
         names() { return Object.keys(this.fields).filter((name) => this.shown(name)); },
-        open(group) { return this.names().some((name) => this.fields[name].group === group); },
+        has(group) { return this.names().some((name) => this.fields[name].group === group); },
         label(part) { return this.parts.find((one) => one.part === part)?.label ?? ''; },
         enter(group, page) {
             Object.assign(this, { tab: 'design', group, part: null, search: '', pointed: null });
@@ -201,6 +203,7 @@
             if (by) { if (at + by < 0 || at + by >= list.length) return; [list[at], list[at + by]] = [list[at + by], list[at]]; } else list.splice(at, 1);
             this.$wire.arrange(this.box.section, list);
         },
-    })));
+    });
+    window.Alpine ? Alpine.data('themeStudio', themeStudio) : document.addEventListener('alpine:init', () => Alpine.data('themeStudio', themeStudio));
 </script>
 @endassets

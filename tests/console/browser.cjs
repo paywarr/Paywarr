@@ -302,6 +302,37 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       await still.goto(base + '/admin/today', { waitUntil: 'networkidle' });
       assert.equal(await still.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), 0);
     });
+    await step('Theme Studio opens from the menu, with every page, in both languages, on a computer and a phone', async () => {
+      const lost = [];
+      const watch = (r) => { if (r.status() >= 400) lost.push(`${r.status()} ${decodeURI(r.url())}`); };
+      const popped = (p) => lost.push(`a window: ${decodeURI(p.url())}`);
+      page.on('response', watch);
+      page.context().on('page', popped);
+      for (const [language, title, width] of [['da', 'Forside', 1440], ['da', 'Forside', 390], ['en', 'Front page', 390], ['en', 'Front page', 1440]]) {
+        await page.setViewportSize({ width, height: 844 });
+        await open('/admin/today');
+        await Promise.all([page.waitForNavigation({ waitUntil: 'networkidle' }), page.evaluate((code) => document.querySelector(`[data-c-language="${code}"]`).click(), language)]).catch(() => {});
+        await open('/admin/today');
+        // As a person arrives: a page change without a reload.
+        await page.evaluate(() => { window.before = true; document.querySelector('a[href$="/admin/theme-studio"]').click(); });
+        await page.waitForURL(/theme-studio/);
+        const pages = page.locator('.ts select[x-model="page"]');
+        await page.waitForFunction(() => document.querySelector('iframe[title="Preview"]')?.contentDocument.body?.inert);
+        assert.ok(await page.evaluate(() => window.before), 'without a reload');
+        assert.equal((await pages.locator('option').first().innerText()).trim(), title);
+        for (const at of await pages.locator('option').evaluateAll((all) => all.map((one) => one.value))) {
+          await pages.evaluate((el, value) => { el.value = value; el.dispatchEvent(new Event('change')); }, at);
+          await page.waitForFunction(() => !document.querySelector('iframe[title="Next preview"]'));
+          assert.ok(await page.evaluate(() => document.querySelector('iframe[title="Preview"]').contentDocument.body.inert), at);
+        }
+        await shot(page, `studio-${language}-${width}`);
+      }
+      await open('/cart');
+      assert.equal(await page.locator('main').getByText('Remove', { exact: true }).count(), 0, 'looking at the checkout buys nothing');
+      page.off('response', watch);
+      page.context().off('page', popped);
+      assert.deepEqual(lost, [], 'no name of a page or a group is opened as an address');
+    });
     await step('the classic admin is one choice away, and back', async () => {
       await open('/admin?shell=classic');
       assert.equal(await page.locator('.c-shell').count(), 0);

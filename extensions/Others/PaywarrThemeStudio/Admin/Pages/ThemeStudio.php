@@ -126,7 +126,7 @@ class ThemeStudio extends Page implements HasForms
         }
 
         return $schema->statePath('data')->components(array_map(
-            fn (string $group, array $fields) => Section::make($group)->schema($fields)->extraAttributes(['x-show' => 'open(' . Js::from($group) . ')', 'class' => 'ts-group']),
+            fn (string $group, array $fields) => Section::make($group)->schema($fields)->extraAttributes(['x-show' => 'has(' . Js::from($group) . ')', 'class' => 'ts-group']),
             array_keys($sections), $sections,
         ));
     }
@@ -168,7 +168,7 @@ class ThemeStudio extends Page implements HasForms
         ];
     }
 
-    /** What the preview can show: the staff member's own account, and the shop's first product. @return array<string, array{name: string, url: string}> */
+    /** What the preview can show: the staff member's own account, and the shop's first products. @return array<string, array{name: string, url: string}> */
     private function pages(): array
     {
         $product = Product::where('hidden', false)->whereHas('category')->with('category')->orderBy('sort')->first();
@@ -177,7 +177,14 @@ class ThemeStudio extends Page implements HasForms
             /** @var \App\Models\Category $category */
             $category = $product->category;
             $urls['shop'] = route('category.show', ['category' => $category->slug]);
-            $urls['checkout'] = route('products.checkout', ['category' => $category->slug, 'product' => $product->slug]);
+        }
+        // Only a product with something to choose: Paymenter puts any other in the cart as soon as its checkout is opened.
+        $choice = Product::where('hidden', false)->where(fn ($query) => $query->whereNull('stock')->orWhere('stock', '>', 0))->whereHas('category')
+            ->where(fn ($query) => $query->has('plans', '>', 1)->orWhereHas('configOptions'))->with('category')->orderBy('sort')->first();
+        if ($choice) {
+            /** @var \App\Models\Category $category */
+            $category = $choice->category;
+            $urls['checkout'] = route('products.checkout', ['category' => $category->slug, 'product' => $choice->slug]);
         }
         $pages = [];
         foreach (self::PAGES as $page => $name) {

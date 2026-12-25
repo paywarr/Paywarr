@@ -8,7 +8,7 @@ const shell = process.env.PAYWARR_SHELL;
   assert.ok(['classic', 'console'].includes(shell), 'PAYWARR_SHELL');
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+    const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
     const errors = [];
     page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url()}`));
     page.on('pageerror', (e) => errors.push(e.message));
@@ -51,6 +51,39 @@ const shell = process.env.PAYWARR_SHELL;
       await is('classic');
       assert.equal(await open('/admin/paywarr-settings?shell=console'), '/admin/paywarr-settings');
       await is('console');
+      // Both ways from the menus, on a computer and on a phone: at once, as a new document, and nothing before the click is done.
+      const way = async (menu, link, wanted) => {
+        await page.evaluate(() => { window.before = true; });
+        await page.locator(menu).first().click();
+        const choice = page.locator(link);
+        await choice.hover();
+        await page.mouse.down();
+        await page.waitForTimeout(400);
+        await page.mouse.move(5, 600);
+        await page.mouse.up();
+        await page.reload({ waitUntil: 'networkidle' });
+        await is(wanted === 'console' ? 'classic' : 'console');
+        await page.evaluate(() => { window.before = true; });
+        await page.locator(menu).first().click();
+        await Promise.all([page.waitForFunction(() => !window.before && document.readyState === 'complete'), choice.click()]);
+        await is(wanted);
+      };
+      for (const width of [1280, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await way('.c-me > button[aria-label="Your menu"]', '.c-me a[href*="shell=classic"]', 'classic');
+        await way('.fi-user-menu button', '.fi-user-menu a[href*="shell=console"]', 'console');
+      }
+      // Chosen in another tab: the next page change here is a whole new page too, without the other look's styles.
+      await page.setViewportSize({ width: 1280, height: 900 });
+      for (const [wanted, link] of [['classic', '.c-rail a[href$="/admin/users"], .c-rail a[href*="/admin/"]'], ['console', '.fi-sidebar a[href$="/admin/products"]']]) {
+        const other = await page.context().newPage();
+        await other.goto(`${base}/admin?shell=${wanted}`);
+        await other.close();
+        await page.evaluate(() => { window.before = true; });
+        await page.locator(link).last().click();
+        await page.waitForFunction(() => !window.before && document.readyState === 'complete');
+        await is(wanted);
+      }
     }
     assert.deepEqual(errors, []);
     console.log(`The admin is the ${shell} one`);
