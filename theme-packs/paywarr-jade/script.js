@@ -321,6 +321,12 @@ function rings(canvas, box, x0, y0, r0) {
     frame(start);
 }
 
+/* The servers have answered: the key of the title to go on with is pressed, unless the customer has pressed another */
+document.addEventListener('paywarr:media', () => {
+    const keys = $$('.jd-key > input'), at = $$('.jd-stage').indexOf($('[data-jd-first]')?.closest('.jd-stage'));
+    if (keys[0]?.checked && keys[at]) keys[at].checked = true;
+});
+
 function start() {
     if (!shell()) return;
     unwatch();
