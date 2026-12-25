@@ -100,7 +100,7 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 | Ember's front page | Half as tall, every plan once | `docker/theme-test.cjs` |
 | Navigation | Communication, Experiences and Design are places of their own | A page without a place fails `tests/cases` |
 | Theme Studio | Visual editor, look fields for every design, versions, export and import, extension fields | `docker/theme-studio-test.cjs`, `tests/cases/theme-contract.php` |
-| Options | "What it controls": names from Paywarr and extensions, with checks | `tests/console/browser.cjs` |
+| Options | "What it controls": names from Paywarr and extensions, with checks | `tests/console/setup.cjs` |
 | Look of the console | Dashboard, lists, empty states, Danish | The same, and `lang/da.json`'s test |
 
 What was asked about and already has a place, so nothing was built twice: one page per customer (Customers), what waits
@@ -120,6 +120,21 @@ dashboard, whose order payment and access depend on.
 | Console on a phone | One set of rules for every page: edges, bar, lists, filters, dialogs, forms, long texts | `tests/console/browser.cjs`, every place at 390 and 320 px |
 
 Open: Safari on a real iPhone.
+
+### Faster CI, Integration Center and Catalog Studio (checkpoint 2026-12-25)
+
+| Part | Done | Accepted when |
+| --- | --- | --- |
+| CI | The image test runs its parts beside each other and opens the designs a change can touch: 34 to under 10 minutes ([measurements](ci-cd.md#measurements)) | `tests/ci-strategy-test.sh` |
+| Integrations | Several Seerr, Sonarr, Radarr, Tracearr and Tautulli; one gallery, one set of steps; types from other extensions | `tests/cases/connections.php`, `tests/console/setup.cjs` |
+| Media servers | One flow from type to products; what products start with; copy; works while the server is down | `tests/cases/media-servers.php`, `tests/console/setup.cjs` |
+| Catalog Studio | Order by dragging or menus, preview, products by type, options by what they control, sets, drafts | `tests/console/setup.cjs` |
+| Watch data | Read from every Tracearr or Tautulli that is connected | `tests/stats/` |
+
+Reused: Paymenter's servers, products, categories, options, plans and policies, and Paywarr's own settings. No tables and
+no migration. Left out, because Paymenter has nothing behind it: icons, a switch and access rules for a category.
+
+Open: Safari on a real iPhone; real Plex, Emby and Silo servers in the new flow (tested against stand-ins).
 
 ### Evidence: real server and sandbox (updated 2026-12-21)
 

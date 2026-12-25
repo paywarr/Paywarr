@@ -45,6 +45,25 @@
         star?.setAttribute('aria-pressed', stars().some((s) => s.u === location.pathname));
     };
 
+    /* Next, while the page asks the server. Leaving a field can be what asks: Filament 5.12 then ignores the very press that
+       left it, so that press is kept until the answer is there. A second press while Next is on its way does nothing;
+       Filament 5.7 went two steps. */
+    let busy = null;
+    document.addEventListener('click', (e) => {
+        const next = e.target.closest?.('.fi-sc-wizard-footer > div[wire\\:loading\\.attr], .fi-sc-wizard-footer > div[wire\\:loading\\.class]');
+        if (!next) return;
+        const asking = () => next.matches('[aria-disabled], .fi-disabled'), early = asking();
+        if (early) e.stopImmediatePropagation();
+        if (early && next === busy) return;
+        busy = next;
+        new MutationObserver((_, seen) => {
+            if (asking()) return;
+            seen.disconnect();
+            busy = null;
+            if (early) setTimeout(() => next.click());
+        }).observe(next, { attributes: true, attributeFilter: ['aria-disabled', 'class'] });
+    }, true);
+
     /* Search */
     let pick = 0, asked = 0, timer;
     const index = () => { try { return JSON.parse($('[data-c-index]').textContent) } catch { return [] } };
@@ -199,3 +218,23 @@ document.addEventListener('pointermove', (e) => {
     read.replaceChildren(s, b, t); read.hidden = false; chart.classList.add('is-read');
     chart.style.setProperty('--x', (i + .5) / all.length); chart.style.setProperty('--y', hit.dataset.y); read.classList.toggle('is-left', i > all.length * .7);
 }, { passive: true });
+/* What is typed and not saved: leaving asks first. data-c-guard has the question; the page says "c-kept" when it is saved. */
+(() => {
+    let changed = false, went = 0;
+    const box = (e) => e.target.closest?.('[data-c-guard]');
+    const note = (e) => { if (e.isTrusted && box(e) && !e.target.closest('.fi-modal, input[type="search"], .c-mode')) changed = true };
+    for (const name of ['input', 'change']) document.addEventListener(name, note, true);
+    document.addEventListener('click', (e) => {
+        went = e.target.closest?.('a[href]') ? Date.now() : 0;
+        if (!went && e.target.closest?.('.fi-select-input-option, .fi-fo-repeater button, .fi-fo-toggle, [data-c-choice]')) note(e);
+    }, true);
+    const ask = () => $guard()?.dataset.cGuard || '';
+    const $guard = () => document.querySelector('[data-c-guard]');
+    window.addEventListener('c-kept', () => { changed = false });
+    window.addEventListener('beforeunload', (e) => { if (changed && $guard()) e.preventDefault() });
+    // Only what a person does: the page's own way on after saving never asks.
+    document.addEventListener('livewire:navigate', (e) => {
+        if (changed && $guard() && (e.detail?.history || Date.now() - went < 1500) && !window.confirm(ask())) return e.preventDefault();
+        changed = false;
+    });
+})();

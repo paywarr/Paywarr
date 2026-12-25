@@ -17,49 +17,62 @@ final class ProductServerFields
     private const BASIC_FIELDS = ['settings.silo_access_group_id', 'settings.library_ids', 'settings.additional_server_ids', 'error'];
 
     private const PRODUCT_GROUPS = [
-        'Requests' => ['settings.seerr_included', 'settings.direct_arr_requests', 'settings.request_server_ids', 'settings.extra_requests'],
+        'Requests' => ['settings.seerr_included', 'settings.direct_arr_requests', 'settings.requests_radarr', 'settings.requests_sonarr', 'settings.request_server_ids', 'settings.extra_requests'],
         'Invitations and customer access' => ['settings.login_url', 'settings.link_lifetime', 'settings.max_streams',
             'settings.extra_users_max', 'settings.extra_users_share_streams'],
         'Trials, gifts and free access' => ['settings.trial_days', 'settings.gift_months', 'settings.free_access'],
         'Discord' => ['settings.require_discord', 'settings.discord_role_id'],
     ];
 
-    public static function layout(Server $server, array $fields, array $values): array
+    /** The fields of a product on this server by setting, as they are asked for wherever they are placed. @return array<string, mixed> */
+    public static function named(Server $server, array $fields, array $values): array
     {
         $extension = new Paywarr(Paywarr::serverSettings($server));
-        if (!in_array($extension->backendKind(), ['own', 'silo'], true)) {
+        $direct = in_array($extension->backendKind(), ['own', 'silo'], true);
+        $named = [];
+        foreach ($fields as $field) {
+            $name = $field->getName();
+            if ($direct && $name === 'settings.server_ids') {
+                // A direct connection represents exactly one local media server.
+                $field = Hidden::make($name)->default([(string) OwnClient::SERVER_ID])
+                    ->dehydrateStateUsing(static fn (): array => [(string) OwnClient::SERVER_ID]);
+            } elseif ($name === 'settings.additional_library_ids') {
+                $field->hidden(!$extension->hasSelectedAdditionalServers($values));
+            } elseif ($direct && $name === 'settings.link_lifetime' && !$extension->usesProductInvitationExpiry($values)) {
+                $field->hidden();
+            } elseif ($name === 'settings.request_server_ids') {
+                $field->hintAction(Action::make('previewRequests')
+                    ->label('Preview Requests')
+                    ->modalHeading('Requests on this product')
+                    ->modalDescription('Check the destinations and limits before testing with a customer account.')
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Close')
+                    ->schema(fn (?Product $record) => self::requestPreview($extension, $values, $record)));
+            }
+            $named[$name] = $field;
+        }
+
+        return $named;
+    }
+
+    public static function layout(Server $server, array $fields, array $values): array
+    {
+        if (!in_array((new Paywarr(Paywarr::serverSettings($server)))->backendKind(), ['own', 'silo'], true)) {
             return $fields;
         }
 
         $basic = [];
         $advanced = [];
-        foreach ($fields as $field) {
-            $name = $field->getName();
+        foreach (self::named($server, $fields, $values) as $name => $field) {
             if ($name === 'settings.server_ids') {
-                // A direct connection represents exactly one local media server.
-                $basic[] = Hidden::make($name)->default([(string) OwnClient::SERVER_ID])
-                    ->dehydrateStateUsing(static fn (): array => [(string) OwnClient::SERVER_ID]);
-            } elseif ($name === 'settings.additional_library_ids') {
-                $basic[] = $field->hidden(!$extension->hasSelectedAdditionalServers($values))->columnSpanFull();
-            } elseif (in_array($name, self::BASIC_FIELDS, true)) {
+                $basic[] = $field;
+            } elseif ($name === 'settings.additional_library_ids' || in_array($name, self::BASIC_FIELDS, true)) {
                 $basic[] = $field->columnSpanFull();
             } else {
-                if ($name === 'settings.link_lifetime' && !$extension->usesProductInvitationExpiry($values)) {
-                    $field->hidden();
-                }
                 if ($name === 'settings.seerr_included' && ConfigOptionResource::canCreate()) {
                     $field->hintAction(Action::make('requestPackages')
                         ->label('Set up paid packages')
                         ->url(ConfigOptionResource::getUrl('create'), shouldOpenInNewTab: true));
-                }
-                if ($name === 'settings.request_server_ids') {
-                    $field->hintAction(Action::make('previewRequests')
-                        ->label('Preview Requests')
-                        ->modalHeading('Requests on this product')
-                        ->modalDescription('Check the destinations and limits before testing with a customer account.')
-                        ->modalSubmitAction(false)
-                        ->modalCancelActionLabel('Close')
-                        ->schema(fn (?Product $record) => self::requestPreview($extension, $values, $record)));
                 }
                 $advanced[$name] = $field;
             }

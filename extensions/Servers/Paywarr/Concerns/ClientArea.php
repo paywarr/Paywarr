@@ -61,7 +61,7 @@ trait ClientArea
             array_unshift($actions, ['type' => 'view', 'name' => 'overview', 'label' => self::t('Overview'), 'function' => 'overviewView']);
             $requests = self::t('Open Requests');
             if ($service->status === 'active' && $this->usesDirectRequests($settings) && $this->directRequestPlan($settings, $properties) !== null
-                && ($this->directArr('movie') || $this->directArr('episode'))) {
+                && ($this->directArr('movie', $settings) || $this->directArr('episode', $settings))) {
                 $actions = array_values(array_filter($actions, fn ($action) => !in_array($action['label'] ?? '', [$requests, self::t('Request movies and shows')], true)));
                 $actions[] = ['type' => 'button', 'label' => $requests, 'url' => $this->routeOr('extensions.wizarr.requests.direct', '/paywarr/requests/direct') . '?service=' . $service->id];
             } elseif ($this->seerrPlan($settings, $properties) !== null && $this->additionalRequestConnections($settings) !== []

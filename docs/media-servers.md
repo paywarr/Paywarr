@@ -149,7 +149,7 @@ Silo users by their username, as for the other servers.
 ## Tautulli instead of Tracearr (Plex)
 
 With Plex and no Tracearr, Tautulli can tell Paywarr what is watched. In
-**Paywarr settings → Connections**, fill in **Tautulli** (internal URL and the
+**Paywarr settings → Connections** (in Paywarr Console: **Integration Center**), fill in **Tautulli** (internal URL and the
 API key from Tautulli → Settings → Web Interface → API) and set **Watch data**
 to **Tautulli (Plex only)**. The choice is yours; Tracearr stays the default.
 

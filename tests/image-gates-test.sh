@@ -26,7 +26,7 @@ cd "$tmp"
 gates() { bash tools/image-gates.sh "$@"; }
 run() { read -ra words <<<"$1"; bash tools/image-gate.sh paywarr:candidate "${words[@]}" >/dev/null; }
 
-while IFS= read -r gate; do run "$gate" || fail "the gate $gate"; done < <(gates all | jq -r '.[]')
+while IFS= read -r gate; do run "$gate" || fail "the gate $gate"; done < <(gates | jq -r '.[]')
 wanted='auth paywarr:candidate mariadb
 auth paywarr:candidate sqlite
 scan paywarr:candidate
@@ -37,9 +37,8 @@ smoke paywarr:candidate designs paywarr-b
 upgrade release@sha256:abc paywarr:candidate mariadb
 upgrade release@sha256:abc paywarr:candidate sqlite'
 [[ "$(sort "$RAN")" = "$wanted" ]] || fail "the gates together are: $(sort "$RAN")"
-[[ "$(gates older '["paywarr-b"]')" = '["core","auth sqlite","auth mariadb","designs paywarr-b"]' ]] || fail 'the older Paymenter'
-for bad in '[]' '["paywarr-gone"]' '"paywarr-a"' '[1]' 'x'; do if gates all "$bad" >/dev/null 2>&1; then fail "accepted the designs $bad"; fi; done
-if gates some >/dev/null 2>&1; then fail 'accepted an unknown set'; fi
+[[ "$(gates '["paywarr-b"]')" = '["core","auth sqlite","auth mariadb","upgrade sqlite","upgrade mariadb","scan","designs paywarr-b"]' ]] || fail 'every gate with the chosen designs'
+for bad in '[]' '["paywarr-gone"]' '"paywarr-a"' '[1]' 'x'; do if gates "$bad" >/dev/null 2>&1; then fail "accepted the designs $bad"; fi; done
 while IFS='|' read -r FAIL gate; do
   if run "$gate"; then fail "$gate passed while its test failed"; fi
 done <<<'smoke|core

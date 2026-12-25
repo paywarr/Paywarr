@@ -25,7 +25,6 @@ expect pages "$(flag pages)"
 expect btcpay "$(flag btcpay)"
 expect silo "$(flag silo)"
 expect image "$full"
-expect previous-paymenter "$full"
 expect new-paymenter "$full"
 (( bad == 0 )) || exit 1
 echo "All checks of the $tier tier passed."

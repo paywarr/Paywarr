@@ -17,10 +17,7 @@ trait ComingSoon
 {
     public function comingSoonConfigured(): bool
     {
-        $sonarr = $this->anyServer('sonarr_url');
-        $radarr = $this->anyServer('radarr_url');
-
-        return trim((string) ($sonarr->config('sonarr_api_key') ?? '')) !== '' || trim((string) ($radarr->config('radarr_api_key') ?? '')) !== '';
+        return $this->arrConnections() !== [];
     }
 
     /** Episodes from Sonarr's calendar: one entry per show and day. */
@@ -77,20 +74,16 @@ trait ComingSoon
         return Cache::remember('paywarr:coming:' . $days, 1800, function () use ($days) {
             $now = time();
             $items = [];
-            $sonarr = $this->anyServer('sonarr_url');
-            if (($url = trim((string) ($sonarr->config('sonarr_url') ?? ''))) !== '' && ($key = trim((string) ($sonarr->config('sonarr_api_key') ?? ''))) !== '') {
+            foreach ($this->arrConnections() as $arr) {
+                $sonarr = $arr['type'] === 'sonarr';
                 try {
-                    $items = [...$items, ...self::comingFromSonarr((new ArrClient($url, $key))->calendar($now - 6 * 3600, $now + $days * 86400), $now)];
+                    $rows = (new ArrClient($arr['url'], $arr['key']))->calendar($now - ($sonarr ? 6 * 3600 : 86400), $now + $days * 86400);
+                    foreach ($sonarr ? self::comingFromSonarr($rows, $now) : self::comingFromRadarr($rows, $now) as $item) {
+                        // The same title for 1080p and for 4K is one title to a customer.
+                        $items[$item['type'] . '|' . $item['title'] . '|' . date('Y-m-d', $item['at'])] ??= $item;
+                    }
                 } catch (Throwable $e) {
-                    Log::info('Paywarr: Sonarr calendar not read: ' . $e->getMessage());
-                }
-            }
-            $radarr = $this->anyServer('radarr_url');
-            if (($url = trim((string) ($radarr->config('radarr_url') ?? ''))) !== '' && ($key = trim((string) ($radarr->config('radarr_api_key') ?? ''))) !== '') {
-                try {
-                    $items = [...$items, ...self::comingFromRadarr((new ArrClient($url, $key))->calendar($now - 86400, $now + $days * 86400), $now)];
-                } catch (Throwable $e) {
-                    Log::info('Paywarr: Radarr calendar not read: ' . $e->getMessage());
+                    Log::info('Paywarr: ' . $arr['name'] . ' calendar not read: ' . $e->getMessage());
                 }
             }
             usort($items, fn ($a, $b) => $a['at'] <=> $b['at']);

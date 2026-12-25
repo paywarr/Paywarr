@@ -14,6 +14,20 @@ class ArrClient
         private readonly int $timeout = 15,
     ) {}
 
+    /** appName ("Sonarr") and version. */
+    public function status(): array
+    {
+        return $this->call('get', 'system/status');
+    }
+
+    /** Where Radarr or Sonarr keeps its titles: path => path. @return array<string, string> */
+    public function rootFolders(): array
+    {
+        $paths = array_values(array_filter(array_column($this->call('get', 'rootfolder'), 'path'), 'is_string'));
+
+        return array_combine($paths, $paths);
+    }
+
     /** GET /api/v3/calendar between two times; Sonarr with the series. */
     public function calendar(int $from, int $to): array
     {
@@ -172,7 +186,7 @@ class ArrClient
             return [];
         }
         if (!$response->successful()) {
-            throw new RuntimeException('Arr ' . $method . ' ' . $path . ' answered ' . $response->status() . '.');
+            throw new RuntimeException('Arr ' . $method . ' ' . $path . ' answered ' . $response->status() . '.', $response->status());
         }
 
         $result = $response->json();

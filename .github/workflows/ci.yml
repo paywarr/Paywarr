@@ -53,7 +53,7 @@ jobs:
     with:
       scope: ${{ needs.classify.outputs.tier }}
 
-  # Each changed design in both supported Paymenter versions, side by side.
+  # Each changed design, side by side.
   themes:
     needs: classify
     if: needs.classify.outputs.themes != '[]'
@@ -63,10 +63,9 @@ jobs:
       fail-fast: false
       matrix:
         design: ${{ fromJSON(needs.classify.outputs.themes) }}
-        paymenter: [v1.5.9, v1.6.1]
     env:
       PAYWARR_WEBKIT: 1
-      PAYWARR_THEME_SHOTS: ${{ matrix.paymenter == 'v1.6.1' && format('{0}/theme-previews', github.workspace) || '' }}
+      PAYWARR_THEME_SHOTS: ${{ github.workspace }}/theme-previews
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -75,9 +74,8 @@ jobs:
       - run: bash tests/overlay/run.sh "$DESIGN"
         env:
           DESIGN: ${{ matrix.design }}
-          PAYMENTER: ${{ matrix.paymenter }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always() && matrix.paymenter == 'v1.6.1'
+        if: always()
         with:
           name: theme-previews-${{ matrix.design }}
           path: ${{ github.workspace }}/theme-previews
@@ -92,11 +90,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { what: pages, paymenter: v1.6.1, db: sqlite }
-          - { what: console, paymenter: v1.6.1, db: sqlite }
-          - { what: console, paymenter: v1.6.1, db: mariadb }
-          - { what: console, paymenter: v1.5.9, db: sqlite }
-          - { what: console, paymenter: v1.5.9, db: mariadb }
+          - { what: pages, db: sqlite }
+          - { what: console, db: sqlite }
+          - { what: console, db: mariadb }
+          - { what: setup, db: sqlite }
+          - { what: setup, db: mariadb }
+    env:
+      PAYWARR_WEBKIT: ${{ matrix.what == 'setup' && '1' || '' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -105,7 +105,6 @@ jobs:
       - run: bash tests/overlay/run.sh "$WHAT"
         env:
           WHAT: ${{ matrix.what }}
-          PAYMENTER: ${{ matrix.paymenter }}
           DB: ${{ matrix.db }}
 
   btcpay:
@@ -118,18 +117,11 @@ jobs:
     if: needs.classify.outputs.silo == 'true'
     uses: ./.github/workflows/silo-real.yml
 
-  # Full CI: the image as it would be published, the older supported Paymenter, and a new Paymenter base.
+  # Full CI: the image as it would be published, and a new Paymenter base.
   image:
     needs: classify
     if: needs.classify.outputs.tier == 'full'
     uses: ./.github/workflows/develop-candidate.yml
-    with:
-      designs: ${{ needs.classify.outputs.designs }}
-
-  previous-paymenter:
-    needs: classify
-    if: needs.classify.outputs.tier == 'full'
-    uses: ./.github/workflows/previous-paymenter.yml
     with:
       designs: ${{ needs.classify.outputs.designs }}
 
@@ -142,7 +134,7 @@ jobs:
   gate:
     name: ${{ github.event.pull_request.draft && 'CI gate (draft)' || 'CI gate' }}
     if: always()
-    needs: [classify, tests, themes, pages, btcpay, silo, image, previous-paymenter, new-paymenter]
+    needs: [classify, tests, themes, pages, btcpay, silo, image, new-paymenter]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

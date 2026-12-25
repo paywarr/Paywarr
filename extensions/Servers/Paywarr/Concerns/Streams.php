@@ -6,7 +6,9 @@ use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\PlaySource;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\SiloClient;
 use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
 use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
@@ -130,18 +132,30 @@ trait Streams
     /** Whether the chosen tool has its URL and key. */
     public function playSourceConfigured(): bool
     {
-        $kind = $this->playSourceKind();
-
-        return trim((string) ($this->config($kind . '_url') ?? '')) !== '' && trim((string) ($this->config($kind . '_api_key') ?? '')) !== '';
+        return $this->playSettings() !== [];
     }
 
     public function playClient(): PlaySource
     {
-        $kind = $this->playSourceKind();
-        $url = (string) $this->config($kind . '_url');
-        $key = (string) $this->config($kind . '_api_key');
+        $sources = array_map(fn (array $s) => $this->playSourceKind() === 'tautulli' ? new TautulliClient(...$s) : new TracearrClient(...$s), $this->playSettings());
 
-        return $this->playClient ??= $kind === 'tautulli' ? new TautulliClient($url, $key) : new TracearrClient($url, $key);
+        return $this->playClient ??= count($sources) > 1 ? new PlaySources($sources) : reset($sources);
+    }
+
+    /** Address and key of every connection of the chosen kind that has both, by number. @return array<int, array{0: string, 1: string}> */
+    public function playSettings(): array
+    {
+        $kind = $this->playSourceKind();
+        $found = [];
+        foreach (Connections::numbers($kind) as $n) {
+            $url = trim((string) $this->config(Connections::key($kind, $n, $kind . '_url')));
+            $key = trim((string) $this->config(Connections::key($kind, $n, $kind . '_api_key')));
+            if ($url !== '' && $key !== '') {
+                $found[$n] = [$url, $key];
+            }
+        }
+
+        return $found;
     }
 
     /** Tracearr or Tautulli (as chosen), here or on the first Wizarr server that has it; null when none has. */

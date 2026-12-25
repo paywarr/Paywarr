@@ -172,13 +172,13 @@ class Paywarr extends Server
     private const TRIAL_OVER_BANNER_SECONDS = 14 * 86400;
 
     /** On the service: the Seerr account this extension imported for it. */
-    private const PROP_SEERR_USER = 'seerr_user_id';
+    public const PROP_SEERR_USER = 'seerr_user_id';
 
     /** On the service, while suspended: the Seerr permissions to give back. */
     private const PROP_SEERR_SAVED_PERMISSIONS = 'seerr_saved_permissions';
 
     /** Which Seerr ("1", "2" or "3") the customer's account is on; missing means the first. */
-    private const PROP_SEERR_INSTANCE = 'seerr_instance';
+    public const PROP_SEERR_INSTANCE = 'seerr_instance';
 
     /** The request limit last set in Seerr ("5/7", "0/" = no limit, "default"), so it is only sent when it changes. */
     private const PROP_SEERR_QUOTA = 'seerr_quota';
@@ -378,7 +378,7 @@ class Paywarr extends Server
                 'label' => 'Seerr for requests',
                 'type' => 'select',
                 'required' => false,
-                'options' => array_map(fn ($n) => ['value' => $n, 'label' => 'Seerr ' . $n], ['1', '2', '3']),
+                'options' => self::connectionOptions('seerr'),
                 'description' => 'Select the Seerr connected to this media server to enable requests when it is an additional server on a product.',
             ],
             [
@@ -885,6 +885,31 @@ class Paywarr extends Server
         ];
     }
 
+    /** Which Sonarr and Radarr a product's direct requests go to, once there is a choice (one for 1080p, one for 4K). */
+    private function requestDestinationFields(array $values): array
+    {
+        $fields = [];
+        foreach (['radarr' => 'Films go to', 'sonarr' => 'Episodes go to'] as $type => $label) {
+            $options = self::connectionOptions($type);
+            if (count($options) > 1 || trim((string) ($values['requests_' . $type] ?? '')) !== '') {
+                $fields[] = ['name' => 'requests_' . $type, 'label' => $label, 'type' => 'select', 'required' => false, 'options' => $options,
+                    'description' => 'For direct requests. Empty: the default connection.'];
+            }
+        }
+
+        return $fields;
+    }
+
+    /** The connections of a type to choose from, by the names staff gave them. */
+    private static function connectionOptions(string $type): array
+    {
+        $names = array_column(Connections::all($type), 'name', 'n');
+        $numbers = $type === 'seerr' ? Connections::numbers($type) : array_keys($names);
+        sort($numbers);
+
+        return array_map(fn (int $n) => ['value' => (string) $n, 'label' => $names[$n] ?? ucfirst($type) . ' ' . $n], $numbers);
+    }
+
     /** Optional Seerr 2 and 3, each connected to another media server. */
     private function extraSeerrFields(): array
     {
@@ -897,6 +922,19 @@ class Paywarr extends Server
         }
 
         return $fields;
+    }
+
+    /** Asks only the media server. @return array{0: list<int>, 1: array<string, string>} the media servers behind it, and its libraries */
+    public function mediaServer(): array
+    {
+        $client = $this->client();
+        $client->status();
+        $servers = array_filter($client->servers(), fn ($server) => !empty($server['verified']));
+        if ($servers === []) {
+            throw new WizarrException('The connection answered but did not report a verified media server. Check the server address and credentials.');
+        }
+
+        return [array_values(array_map(fn ($server) => (int) $server['id'], $servers)), array_column($client->libraries(), 'name', 'id')];
     }
 
     public function testConfig(): bool|string
@@ -913,7 +951,7 @@ class Paywarr extends Server
                 return 'The connection answered but did not report a verified media server. Check the server address and credentials.';
             }
 
-            foreach (['1', '2', '3'] as $n) {
+            foreach (array_map('strval', Connections::numbers('seerr')) as $n) {
                 $name = $n === '1' ? 'Seerr' : 'Seerr ' . $n;
                 if (!in_array($n, $this->seerrInstances(), true)) {
                     if (trim((string) $this->config($this->seerrPrefix($n) . 'url')) !== '' || trim((string) $this->config($this->seerrPrefix($n) . 'api_key')) !== '') {
@@ -1132,8 +1170,9 @@ class Paywarr extends Server
                 'name' => 'direct_arr_requests',
                 'label' => 'Direct Requests with Sonarr/Radarr',
                 'type' => 'checkbox',
-                'description' => 'Use the shared Sonarr/Radarr connections in Paywarr Settings for this product. Grants access through Requests included or a paid request package. One credit per movie or missing episode.',
+                'description' => 'Use Sonarr and Radarr directly for this product. Grants access through Requests included or a paid request package. One credit per movie or missing episode.',
             ],
+            ...$this->requestDestinationFields((array) $values),
             [
                 'name' => 'seerr_included',
                 'label' => 'Requests included',
@@ -1407,6 +1446,7 @@ class Paywarr extends Server
                 $this->processTrials();
                 $this->recordMissingUserIdsQuietly();
                 $this->sampleArrOperations();
+                Connections::checkAll();
                 $this->reportHealth($retry);
             })
                 ->hourly()

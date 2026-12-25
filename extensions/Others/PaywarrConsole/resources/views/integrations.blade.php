@@ -1,22 +1,36 @@
-@php use Paymenter\Extensions\Others\PaywarrConsole\Directory;
-    $words = ['on' => [__('On'), 'good'], 'off' => [__('Off'), 'calm'], 'part' => [__('Not finished'), 'warn'], 'new' => [__('Not set up'), 'calm']]; @endphp
 <div class="c-page c-hub">
-    <header class="c-head"><div><h1>{{ __('Integration Center') }}</h1><p>{{ __('What Paywarr works with, and what is turned on.') }}</p></div>
-        <dl class="c-tally"><div data-tone="good"><dd>{{ $on }}</dd><dt>{{ __('Turned on') }}</dt></div><div @if ($attention) data-tone="warn" @endif><dd>{{ $attention }}</dd><dt>{{ __('Need a look') }}</dt></div><div><dd>{{ $free }}</dd><dt>{{ __('Ready to set up') }}</dt></div></dl></header>
+    @php
+        use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Integrations; use Paymenter\Extensions\Others\PaywarrConsole\Directory;
+        $words = ['on' => [__('Works'), 'good'], 'off' => [__('Off'), 'calm'], 'part' => [__('Not finished'), 'warn']];
+    @endphp
+    <header class="c-head"><div><h1>{{ __('Integration Center') }}</h1><p>{{ __('What Paywarr works with, and how it is doing.') }}</p></div>
+        <div class="c-do"><a class="c-button is-main" href="{{ Integrations::getUrl(['add' => 1]) }}" wire:navigate><x-filament::icon icon="ri-add-line" />{{ __('Add integration') }}</a></div></header>
+    <dl class="c-tally"><div @if ($on) data-tone="good" @endif><dd>{{ $on }}</dd><dt>{{ __('Turned on') }}</dt></div><div @if ($attention) data-tone="warn" @endif><dd>{{ $attention }}</dd><dt>{{ __('Need a look') }}</dt></div><div><dd>{{ $off }}</dd><dt>{{ __('Turned off') }}</dt></div></dl>
     <div class="c-chips" role="group" aria-label="{{ __('Show') }}"><button type="button" wire:click="$set('group', 'all')" aria-pressed="{{ $group === 'all' ? 'true' : 'false' }}">{{ __('Everything') }}</button>@foreach (Directory::GROUPS as $key => $label)@if ($counts[$key] ?? 0)<button type="button" wire:click="$set('group', '{{ $key }}')" aria-pressed="{{ $group === $key ? 'true' : 'false' }}">{{ __($label) }} <small>{{ $counts[$key] }}</small></button>@endif @endforeach</div>
-    @foreach (Directory::GROUPS as $key => $label)
-        @if ($items->has($key))
-            <section class="c-hub-group" data-group="{{ $key }}"><h2>{{ __($label) }}</h2><ul>
-                @foreach ($items[$key]->sortBy(fn ($item) => [array_search($item['state'], ['on', 'part', 'off', 'new']), $item['name']]) as $item)
-                    <li wire:key="{{ $item['id'] }}" data-state="{{ $item['state'] }}"><span class="c-hub-icon"><x-filament::icon :icon="$item['icon']" /></span>
-                        <div><h3>{{ $item['name'] }}</h3><p>{{ $item['about'] }}</p>@if ($item['note'])<p class="c-hub-note" @if ($item['alarm']) data-tone="warn" @endif>{{ $item['note'] }}</p>@endif
-                            @isset($tests[$item['id']])<p class="c-test" data-tone="{{ $tests[$item['id']]['ok'] ? 'good' : 'bad' }}" role="status"><x-filament::icon :icon="$tests[$item['id']]['ok'] ? 'ri-check-line' : 'ri-close-line'" /><span>{{ $tests[$item['id']]['text'] }}@if (!$tests[$item['id']]['ok'] && str_starts_with($item['id'], 'server:') && ($place = Directory::place($tests[$item['id']]['text']))) <a href="{{ $place }}" wire:navigate>{{ __('Open those settings') }}</a>@endif</span></p>@endisset</div>
-                        <b class="c-word" data-tone="{{ $words[$item['state']][1] }}">{{ $words[$item['state']][0] }}</b>
-                        <p class="c-hub-do">
-                            @if ($item['toggle'])<button type="button" class="c-switch" role="switch" aria-checked="{{ $item['state'] === 'on' ? 'true' : 'false' }}" aria-label="{{ $item['name'] }}" wire:click="toggle('{{ $item['id'] }}')" wire:confirm="{{ $item['state'] === 'on' ? __('Turn :name off? Its settings are kept.', ['name' => $item['name']]) : __('Turn :name on?', ['name' => $item['name']]) }}"><i></i></button>@endif
-                            @if ($item['test'])<button type="button" class="c-button" wire:click="test('{{ $item['id'] }}')" wire:loading.attr="disabled" wire:target="test('{{ $item['id'] }}')"><span wire:loading.remove wire:target="test('{{ $item['id'] }}')">{{ __('Test') }}</span><span wire:loading wire:target="test('{{ $item['id'] }}')">{{ __('Testing…') }}</span><span class="c-sr"> {{ $item['name'] }}</span></button>@endif
-                            <a class="c-button" href="{{ $item['url'] }}" wire:navigate>{{ $item['state'] === 'new' ? __('Set up') : __('Settings') }}<span class="c-sr"> {{ $item['name'] }}</span></a></p></li>
-                @endforeach</ul></section>
-        @endif
-    @endforeach
+    @forelse (collect(Directory::GROUPS)->intersectByKeys($items) as $key => $label)
+        <section class="c-links-group" data-group="{{ $key }}"><h2>{{ __($label) }}</h2><ul>
+            @foreach ($items[$key]->sortBy(fn ($item) => [array_search($item['state'], ['on', 'part', 'off']), $item['name']]) as $item)
+                @php
+                    $test = $tests[$item['id']] ?? null; $health = $item['health']; $down = $item['state'] === 'on' && ($test ? !$test['ok'] : ($health['ok'] ?? true) === false);
+                    [$word, $tone] = $down ? [__('No answer'), 'bad'] : ($item['state'] === 'on' && !$test && !$health ? [$item['test'] ? __('Not tested yet') : __('On'), $item['test'] ? 'calm' : 'good'] : $words[$item['state']]);
+                    $says = $test['text'] ?? ($down ? __($health['text'], $health['with'] ?? []) : null); $kind = strtok($item['id'], ':'); $own = substr($item['id'], strlen($kind) + 1);
+                @endphp
+                <li wire:key="{{ $item['id'] }}" data-state="{{ $item['state'] }}"><span class="c-hub-icon"><x-filament::icon :icon="$item['icon']" /></span>
+                    <div class="c-link-what"><h3><a href="{{ $item['url'] }}" wire:navigate>{{ $item['name'] }}</a>@if ($item['default'])<b class="c-word">{{ __('Default') }}</b>@endif</h3><p>{{ $item['about'] }}@if ($item['uses'] && $kind === 'server') · {{ trans_choice('{1} One product|[2,*] :count products', $item['uses']) }}@endif</p>@if ($item['note'])<p class="c-hub-note" @if ($item['alarm']) data-tone="warn" @endif>{{ $item['note'] }}</p>@endif</div>
+                    <div class="c-link-how"><b class="c-word" data-tone="{{ $tone }}">{{ $word }}</b>@if ($health && $item['state'] === 'on')<small>{{ __('Asked :when', ['when' => \Illuminate\Support\Carbon::createFromTimestamp($health['at'])->diffForHumans()]) }}</small>@elseif ($item['uses'] && !str_starts_with($item['id'], 'server:'))<small>{{ trans_choice('{1} Used in one place|[2,*] Used in :count places', $item['uses']) }}</small>@endif</div>
+                    <div class="c-link-do">
+                        @if ($item['toggle'])<button type="button" class="c-switch" role="switch" aria-checked="{{ $item['state'] === 'off' ? 'false' : 'true' }}" aria-label="{{ $item['name'] }}" wire:click="toggle('{{ $item['id'] }}')" @if ($item['state'] !== 'off') wire:confirm="{{ __('Turn :name off? Its settings are kept.', ['name' => $item['name']]) }}" @endif><i></i></button>@endif
+                        @if ($item['test'])<button type="button" class="c-button" wire:click="test('{{ $item['id'] }}')" wire:loading.attr="disabled" wire:target="test('{{ $item['id'] }}')"><span wire:loading.remove wire:target="test('{{ $item['id'] }}')">{{ __('Test') }}</span><span wire:loading wire:target="test('{{ $item['id'] }}')">{{ __('Testing…') }}</span><span class="c-sr"> {{ $item['name'] }}</span></button>@endif
+                        <a class="c-button" href="{{ $item['url'] }}" wire:navigate>{{ __('Settings') }}<span class="c-sr"> {{ $item['name'] }}</span></a>
+                        @if ($item['copy'])<x-paywarr-console::more :name="$item['name']">
+                                <button type="button" wire:click="duplicate('{{ $own }}')"><x-filament::icon icon="ri-file-copy-line" />{{ __('Duplicate') }}</button>
+                                @if ($item['choose'] && !$item['default'])<button type="button" wire:click="choose('{{ $own }}')"><x-filament::icon icon="ri-star-line" />{{ __('Make it the default') }}</button>@endif
+                                <a href="{{ $item['url'] }}" wire:navigate><x-filament::icon icon="ri-links-line" />{{ __('Where it is used') }}</a>
+                                <a href="{{ $item['url'] }}?action=delete" wire:navigate><x-filament::icon icon="ri-delete-bin-line" />{{ __('Delete') }}</a></x-paywarr-console::more>@endif
+                    </div>
+                    @if ($says)<p class="c-test" data-tone="{{ $down || !($test['ok'] ?? true) ? 'bad' : 'good' }}" role="status"><x-filament::icon :icon="$down || !($test['ok'] ?? true) ? 'ri-close-line' : 'ri-check-line'" /><span>{{ $says }}@if ($test && !$test['ok'] && $kind === 'server' && ($place = Directory::place($test['text']))) <a href="{{ $place }}" wire:navigate>{{ __('Open those settings') }}</a>@endif</span></p>@endif</li>
+            @endforeach</ul></section>
+    @empty
+        <div class="c-start"><span class="c-hub-icon"><x-filament::icon icon="ri-plug-2-line" /></span><h2>{{ __('Nothing is connected yet') }}</h2><p>{{ __('Start with the media server your customers pay for. Requests, statistics and Discord can follow later.') }}</p><a class="c-button is-main" href="{{ Integrations::getUrl(['add' => 1]) }}" wire:navigate><x-filament::icon icon="ri-add-line" />{{ __('Add integration') }}</a></div>
+    @endforelse
 </div>

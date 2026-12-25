@@ -1,25 +1,24 @@
 #!/usr/bin/env bash
-# This checkout's pages in a real Paymenter, without building an image: a published Paywarr image of the
-# wanted Paymenter version with the checkout's extensions and themes over its own.
+# This checkout's pages in a real Paymenter, without building an image: the Dev image with the checkout's extensions and themes over its own.
 #
-#   PAYMENTER=v1.6.1 bash tests/overlay/run.sh pages            admin and customer pages open, a server is added
-#   PAYMENTER=v1.6.1 bash tests/overlay/run.sh paywarr-cinema   that design's full browser suite
-#   PAYMENTER=v1.5.9 DB=mariadb bash tests/overlay/run.sh console   Paywarr Console: every place, role and flow
+#   bash tests/overlay/run.sh pages                admin and customer pages open, a server is added
+#   bash tests/overlay/run.sh paywarr-cinema       that design's full browser suite
+#   DB=mariadb bash tests/overlay/run.sh console   Paywarr Console: every place, role and flow
+#   bash tests/overlay/run.sh setup                a shop set up in the console, from nothing to an ordered catalog
 #
 # Not a replacement for the image gates (docker/smoke-test.sh and others), which every published image passes.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 what="${1:?pages or a design}"
-PAYMENTER="${PAYMENTER:?Paymenter version}"
-case "$PAYMENTER" in
-  v1.5.9) IMAGE=ghcr.io/paywarr/paywarr:2.29.0 ;;
-  *) IMAGE=ghcr.io/paywarr/paywarr:dev ;;
-esac
-[[ "$what" = pages || "$what" = console || "$what" = paywarr || -d "$ROOT/theme-packs/$what" ]] || { echo "Unknown design: $what" >&2; exit 2; }
+PAYMENTER="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' "$ROOT/docker/Dockerfile")"
+IMAGE=ghcr.io/paywarr/paywarr:dev
+[[ "$what" = pages || "$what" = console || "$what" = setup || "$what" = paywarr || -d "$ROOT/theme-packs/$what" ]] || { echo "Unknown design: $what" >&2; exit 2; }
 NAME="paywarr-overlay-$$"
 PORT="${PORT:-8895}"
+stub=
 cleanup() {
   local status=$?
+  if [ -n "$stub" ]; then kill "$stub" 2>/dev/null || true; fi
   if (( status != 0 )); then
     docker logs --tail 60 "$NAME" >&2 2>&1 || true
     docker exec "$NAME" sh -c 'tail -n 60 /app/storage/logs/*.log' >&2 2>/dev/null || true
@@ -70,13 +69,20 @@ test "$(artisan tinker --execute='
   echo "test-accounts-ready";' | tail -n 1)" = test-accounts-ready
 if [ "$what" = pages ]; then
   node "$ROOT/docker/smoke-test.cjs"
-elif [ "$what" = console ]; then
+elif [ "$what" = console ] || [ "$what" = setup ]; then
   source "$ROOT/docker/theme-suite.sh"
   theme_content
   docker cp "$ROOT/tests/console" "$NAME:/tmp/console" >/dev/null
   test "$(artisan tinker --execute='require "/tmp/console/fixtures.php";' | tail -n 1)" = console-ready
-  test "$(artisan tinker --execute='require "/tmp/console/sums.php";' | tail -n 1)" = sums-agree
-  node "$ROOT/tests/console/browser.cjs"
+  if [ "$what" = setup ]; then
+    # The services it connects to: tests/stub_server.py on this container network's own address, which only it reaches.
+    gateway="$(docker network inspect "$NAME" --format '{{(index .IPAM.Config 0).Gateway}}')"
+    python3 "$ROOT/tests/stub_server.py" 8796 "$gateway" >/dev/null 2>&1 & stub=$!
+    STUB="http://$gateway:8796" node "$ROOT/tests/console/setup.cjs"
+  else
+    test "$(artisan tinker --execute='require "/tmp/console/sums.php";' | tail -n 1)" = sums-agree
+    node "$ROOT/tests/console/browser.cjs"
+  fi
 else
   source "$ROOT/docker/theme-suite.sh"
   if [ "$what" = paywarr ]; then

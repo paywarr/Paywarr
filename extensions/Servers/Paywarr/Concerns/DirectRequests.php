@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Servers\Paywarr\ArrClient;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Throwable;
 
 trait DirectRequests
@@ -31,18 +32,24 @@ trait DirectRequests
         return $this->withExtraRequests(['limit' => $plan['limit'] ?? 5, 'days' => $plan['days'] ?? 7], $properties);
     }
 
-    private function directArr(string $type): ?array
+    /** The Sonarr or Radarr a product's requests go to: the one it chose, else the default. */
+    private function directArr(string $type, array $settings = []): ?array
     {
         $provider = $type === 'movie' ? 'radarr' : 'sonarr';
-        $url = rtrim(trim((string) $this->config($provider . '_url')), '/');
-        $key = trim((string) $this->config($provider . '_api_key'));
-        $root = trim((string) $this->config('radarr_request_root'));
-        $profile = (int) $this->config('radarr_request_profile');
-        if ($url === '' || $key === '' || ($type === 'movie' && ($root === '' || $profile <= 0))) {
-            return null;
+        $chosen = trim((string) ($settings['requests_' . $provider] ?? ''));
+        foreach ($chosen !== '' ? [(int) $chosen] : Connections::numbers($provider) as $n) {
+            $value = fn (string $name): string => trim((string) $this->config(Connections::key($provider, $n, $provider . '_' . $name)));
+            $url = rtrim($value('url'), '/');
+            $root = $type === 'movie' ? $value('request_root') : '';
+            $profile = $type === 'movie' ? (int) $value('request_profile') : 0;
+            if ($url === '' || $value('api_key') === '' || ($type === 'movie' && ($root === '' || $profile <= 0))) {
+                continue;
+            }
+
+            return ['client' => new ArrClient($url, $value('api_key'), 10), 'server' => hash('sha256', $url), 'root' => $root, 'profile' => $profile];
         }
 
-        return ['client' => new ArrClient($url, $key, 10), 'server' => hash('sha256', $url), 'root' => $root, 'profile' => $profile];
+        return null;
     }
 
     private static function activeRequestService(Service $service): bool
@@ -53,7 +60,7 @@ trait DirectRequests
 
     private function directRequestSources($user): array
     {
-        if (!$user || (!$this->directArr('movie') && !$this->directArr('episode'))) {
+        if (!$user || $this->arrConnections() === []) {
             return [];
         }
 
@@ -64,9 +71,9 @@ trait DirectRequests
             }
             $ext = $this->forServiceServer($service);
             $settings = ExtensionHelper::settingsToArray($service->product->settings);
-            if ($ext->usesDirectRequests($settings) && !$ext->isTopUp($settings)
+            if ($ext->usesDirectRequests($settings) && !$ext->isTopUp($settings) && ($ext->directArr('movie', $settings) || $ext->directArr('episode', $settings))
                 && ($plan = $ext->directRequestPlan($settings, ExtensionHelper::getServiceProperties($service))) !== null) {
-                $sources[(int) $service->id] = ['service' => $service, 'ext' => $ext, 'plan' => $plan];
+                $sources[(int) $service->id] = ['service' => $service, 'ext' => $ext, 'plan' => $plan, 'settings' => $settings];
             }
         }
 
@@ -187,7 +194,7 @@ trait DirectRequests
 
                     return;
                 }
-                if (isset($failedProviders[$record['type']]) || !($arr = $this->directArr($record['type']))
+                if (isset($failedProviders[$record['type']]) || !($arr = $this->directArr($record['type'], $settings))
                     || $record['server'] !== $arr['server']) {
                     continue;
                 }
@@ -214,7 +221,7 @@ trait DirectRequests
         $source = $sources[$serviceId] ?? null;
         abort_unless($source !== null, 404);
         $ext = $source['ext'];
-        $providers = array_filter(['movie' => $ext->directArr('movie'), 'episode' => $ext->directArr('episode')]);
+        $providers = array_filter(['movie' => $ext->directArr('movie', $source['settings']), 'episode' => $ext->directArr('episode', $source['settings'])]);
         $type = request()->query('type');
         $type = is_string($type) && isset($providers[$type]) ? $type : array_key_first($providers);
         $client = $providers[$type]['client'];
@@ -281,7 +288,7 @@ trait DirectRequests
         $service = $source['service'];
         $ext = $source['ext'];
         $type = $input['type'];
-        $arr = $ext->directArr($type);
+        $arr = $ext->directArr($type, $source['settings']);
         abort_unless($arr !== null, 404);
         $user = Auth::user();
         $id = (int) $input['item'];

@@ -28,6 +28,11 @@ require __DIR__ . '/../extensions/Servers/Paywarr/MaintenanceGate.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SeerrException.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SeerrClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/PlaySource.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/PlaySources.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Connections.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/MediaServers.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/ProductKinds.php';
+require __DIR__ . '/../extensions/Others/PaywarrConsole/Explain.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/TracearrClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/TautulliClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/ArrClient.php';
@@ -138,7 +143,7 @@ function test(string $name, callable $fn): void
     stub('/_test/reset');
     \Illuminate\Support\Facades\Cache::$store = [];
     // Paywarr -> Settings: each test starts with the settings on its server.
-    \App\Models\Property::$rows = array_values(array_filter(\App\Models\Property::$rows, fn ($r) => ($r['key'] ?? '') !== 'settings'));
+    \App\Models\Property::$rows = array_values(array_filter(\App\Models\Property::$rows, fn ($r) => !in_array($r['key'] ?? '', ['settings', 'connections', 'connection-health'], true)));
     \Paymenter\Extensions\Servers\Paywarr\Paywarr::forgetGlobalSettings();
     NotificationHelper::$sent = [];
     NotificationHelper::$fail = false;
