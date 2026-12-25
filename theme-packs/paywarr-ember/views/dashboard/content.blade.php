@@ -2,8 +2,11 @@
 @php(extract((require base_path('themes/paywarr/data/overview.php'))()))
 @php($coming = array_values(array_filter($renewals, fn ($row) => $row['renews'])))
 @php($now = $coming[0] ?? $renewals[0] ?? null)
+{{-- media/more puts the title to go on with, and what plays, here once the servers have answered. Until then, and without one, the renewal stands. --}}
+@php($media = (require base_path('themes/paywarr/data/media.php'))())
 <div class="em-cols">
     <div class="em-col">
+        @if($media['later'])<div id="em-hot">@endif
         @if($now)
         <section class="em-card em-now" aria-labelledby="em-now">
             <div class="em-id"><x-mark :name="$now['title']" :src="$now['image']" :key="$now['product']" /><div><h2 id="em-now">{{ $now['title'] }}</h2><small>{{ $now['price'] }} {{ $now['period'] }}</small></div></div>
@@ -12,9 +15,23 @@
             <p class="em-foot-row"><span class="em-mut">@if($now['renews']){{ __('services.renews_on') }} {{ $now['renews'] }}@endif</span><a class="em-btn is-quiet" href="{{ $now['url'] }}" wire:navigate>{{ __('Manage') }}<span class="sr-only"> {{ $now['title'] }}</span></a></p>
         </section>
         @endif
+        @if($media['later'])</div>@endif
+        @include('media.board')
         <div class="em-hook">{!! hook('pages.dashboard.paywarr') !!}</div>
     </div>
     <aside class="em-col">
+        @if($media['later'])
+        <div class="em-slot" id="em-live"></div>
+        @if($now && $now['progress'] !== null)
+        <section class="em-card em-plan-bar" aria-labelledby="em-plan-bar">
+            <h2 id="em-plan-bar"><a href="{{ $now['url'] }}" wire:navigate>{{ $now['title'] }}</a></h2>
+            <x-days :days="$now['days']" :progress="$now['progress']" />
+            <p class="em-foot-row"><span class="em-mut">{{ __('services.renews_on') }} {{ $now['renews'] }}</span><b>{{ $now['price'] }}</b></p>
+        </section>
+        @endif
+        <div class="em-slot" id="em-week"></div>
+        <div class="em-slot" id="em-asked"></div>
+        @endif
         <section class="em-card" aria-labelledby="em-next">
             <header><h2 id="em-next">{{ __($o . 'renewals') }}</h2></header>
             @if($coming)

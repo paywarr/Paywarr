@@ -37,9 +37,9 @@ test('ember: effects setting, reduced motion and accessible shell', function () 
     ok(str_contains($script, "phase === 'credited' ? 'paid'") && substr_count($script, 'data-phase') === 2, 'only the recorded payment on the page finishes the drawing');
     ok(!preg_match('/setTimeout\([^;]*(draw|count)\(/', $script), 'no confirmation is counted by a clock');
 
-    // A shop without media plans gets neutral questions, and Ember's own views never speak of watching.
+    // A shop without media plans gets neutral questions, and Ember's own views never speak of watching, but for those only a shop with media servers sees.
     ok(str_contains((string) file_get_contents($pack . '/views/home.blade.php'), '$types ? $faq :'), 'the questions follow what the shop sells');
     $neutral = json_encode(require dirname(__DIR__, 2) . '/themes/paywarr/lang/en/overview.php');
-    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pack . '/views', FilesystemIterator::SKIP_DOTS)) as $file) $neutral .= preg_replace('/\{\{--.*?--\}\}/s', '', (string) file_get_contents($file->getPathname()));
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pack . '/views', FilesystemIterator::SKIP_DOTS)) as $file) if (!str_contains($file->getPathname(), '/views/media/')) $neutral .= preg_replace('/\{\{--.*?--\}\}/s', '', (string) file_get_contents($file->getPathname()));
     ok(!preg_match('/\b(watch(ing)?|movies?|films?|shows?|stream(s|ing)?|TV|screens?)\b(?!["\'\]=-])/', $neutral, $word), 'no word of one trade: ' . ($word[0] ?? ''));
 });
