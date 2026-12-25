@@ -112,7 +112,13 @@ pictures the shop uploads are still shown. On the dashboard a key is pressed for
 each subscription, and the plate beside it shows the days that are left; sliding
 over them reads each day. Subscriptions stand as blades in one rack, and the
 chosen one slides out. Streams and extra users are measured only where the shop
-sells them. The group **Metal and movement** has:
+sells them.
+
+In a shop with media servers each server is a key before the subscriptions. Its plate shows the title to go on with, with
+a needle where the customer stopped, and the knob turns to the next started title on that server. With nothing started the
+plate shows the server itself.
+
+The group **Metal and movement** has:
 
 | Field | Values |
 | --- | --- |
