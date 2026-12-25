@@ -5,6 +5,9 @@
   Exception: Paywarr Console is complete in Danish (`extensions/Others/PaywarrConsole/lang/da.json`); a test checks it.
 - Every admin page needs a place in the console (`extensions/Others/PaywarrConsole/Map.php`); a test checks it.
   The console is optional and off until installed; the classic admin must keep working without it. See [its guide](docs/admin-console.md).
+- What a shop owner can change in a design is a field in `theme.php` or `themes/paywarr/data/look-fields.php`, with the
+  design's CSS selectors under `parts`; Theme Studio names no design, field or part. See [the contract](docs/theme-contract.md#what-the-shop-owner-can-change).
+- Names an option can control come from `OptionVariables` and its event, never typed into a form. See [Config Options](docs/config-options.md).
 - Admin pages show everything open: no `->collapsed()` or `->collapsible()`
   sections or lists (the owner doesn't want folded menus). A test checks it.
 

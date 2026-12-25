@@ -87,9 +87,28 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 
 ### Jade customer design (checkpoint 2026-12-24)
 
-- On `feature/jade-theme`, visual direction approved by the owner: selectable pack `theme-packs/paywarr-jade` with tests and docs. `themes/paywarr/data/product.php` also gives streams and extra users as numbers (`amounts`). Gateways, admin and the other designs are unchanged.
+- Visual direction approved by the owner: selectable pack `theme-packs/paywarr-jade` with tests and docs. `themes/paywarr/data/product.php` also gives streams and extra users as numbers (`amounts`). Gateways, admin and the other designs are unchanged.
 - Verified locally, with invented payment data; that is not payment evidence.
-- Remaining: owner review, exact-revision CI, a real iPhone, and the [open test payments](release-readiness.md#test-payments-still-open-for-jade-2026-12-24).
+- Remaining: a real iPhone, and the [open test payments](release-readiness.md#test-payments-still-open-for-jade-2026-12-24).
+
+### Admin, shop front and Theme Studio (checkpoint 2026-12-25)
+
+| Part | Done | Accepted when |
+| --- | --- | --- |
+| Classic admin and console | A menu item in each for the other; the choice is kept on the account | `docker/console-test.cjs` and the last step of `tests/console/browser.cjs` |
+| Access notice | First in the page, once, in every design and width | `tests/banner/`, `docker/mobile-test.cjs` |
+| Ember's front page | Half as tall, every plan once | `docker/theme-test.cjs` |
+| Navigation | Communication, Experiences and Design are places of their own | A page without a place fails `tests/cases` |
+| Theme Studio | Visual editor, look fields for every design, versions, export and import, extension fields | `docker/theme-studio-test.cjs`, `tests/cases/theme-contract.php` |
+| Options | "What it controls": names from Paywarr and extensions, with checks | `tests/console/browser.cjs` |
+| Look of the console | Dashboard, lists, empty states, Danish | The same, and `lang/da.json`'s test |
+
+What was asked about and already has a place, so nothing was built twice: one page per customer (Customers), what waits
+for a person (Today), service and server state (Integration Center, Connections), operations (Media operations, Scheduled
+jobs, Failed jobs), activity (Audit log, Mail log), quick actions and search (Ctrl + K), a dashboard per person.
+
+Not built: one filter that follows from page to page, and moving sections on pages other than the front page and the
+dashboard, whose order payment and access depend on.
 
 ### Evidence: real server and sandbox (updated 2026-12-21)
 
