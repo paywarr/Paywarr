@@ -151,8 +151,8 @@ Remaining risks:
   check without the lock (none known in Paymenter 1.5.9 or Paywarr).
 - A future job that creates a service while a customer is the authenticated
   user is checked against that customer.
-- On SQLite a revocation that loses the race fails with "database is locked"
-  and must be retried by the admin (no data is changed).
+- On SQLite a revocation waits while a checkout writes ([how](sqlite.md)). Only after a
+  minute it fails with "database is locked" and must be retried (no data is changed).
 
 
 ## Portal personalization and pending applications

@@ -2,6 +2,7 @@
 
 namespace Paymenter\Extensions\Servers\Paywarr\Security;
 
+use Illuminate\Database\Connection;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -11,6 +12,11 @@ use Illuminate\Support\ServiceProvider;
  */
 class SecurityServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        Connection::resolverFor('sqlite', static fn (...$connection) => new SqliteConnection(...$connection));
+    }
+
     public function boot(): void
     {
         Security::register();

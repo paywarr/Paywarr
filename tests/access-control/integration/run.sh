@@ -61,6 +61,9 @@ docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec n
 for gateway in PaywarrCrypto PaywarrBTCPay PaywarrMoneroPay; do
   docker exec -w /app "$NAME" sh -ec ". /usr/local/bin/paywarr-env; exec su-exec nginx php artisan migrate --path=extensions/Gateways/$gateway/migrations --force"
 done
+out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/sqlite-lock.php\";"' 2>&1)"
+printf '%s\n' "$out"
+grep -qx 'SQLITE-LOCK-INTEGRATION-OK' <<<"$out"
 out="$(docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/check.php\"; require \"/it/onboarding.php\";"' 2>&1)"
 printf '%s\n' "$out"
 grep -qx 'ADMISSION-STORAGE-INTEGRATION-OK' <<<"$out"

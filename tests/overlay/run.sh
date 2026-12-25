@@ -97,7 +97,7 @@ else
     theme_suite "$what"
   fi
 fi
-if docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "production.ERROR" | grep -v "Connection refused.*Wizarr\|could not be reached\|database is locked.*update \"jobs\" set \"reserved_at\"" | sed -n '1,5p' | grep .; then
+if docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "production.ERROR" | grep -v "Connection refused.*Wizarr\|could not be reached" | sed -n '1,5p' | grep .; then
   echo "Errors in Paymenter's log (above)." >&2; exit 1
 fi
 echo "Pages of this checkout passed in Paymenter $PAYMENTER: $what"
