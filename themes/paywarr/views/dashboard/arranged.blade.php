@@ -16,7 +16,7 @@
     <div class="hub-arranged-column {{ $layout === 'rail' && $column !== ['membership'] ? 'hub-arranged-side' : '' }}">
         @foreach($column as $block)
         <div class="hub-block hub-block-{{ $block }}" data-pw-block="{{ $block }}">
-            @if($views[$block]) @include($views[$block]) @else {!! hook('pages.dashboard.paywarr') !!} @endif
+            @if($views[$block]) @include($views[$block]) @else @includeIf('media.board') {!! hook('pages.dashboard.paywarr') !!} @endif
         </div>
         @endforeach
     </div>

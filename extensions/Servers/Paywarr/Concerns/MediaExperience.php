@@ -22,10 +22,10 @@ use Throwable;
 trait MediaExperience
 {
     /** Whether the active design draws the media parts itself: then the classic ones are left out. */
-    private function designDrawsMedia(): bool
+    private function designDrawsMedia(string $view = 'media.more'): bool
     {
         try {
-            return view()->exists('media.more');
+            return view()->exists($view);
         } catch (Throwable) {
             return false;
         }
@@ -172,7 +172,7 @@ trait MediaExperience
     /**
      * What the media servers and the play source know, for after the page:
      * playing, shelves (continue, because, new, popular), episodes, requests,
-     * library, coming and stats. Each part is empty when nothing gives it.
+     * library, libraries, coming and stats. Each part is empty when nothing gives it.
      */
     public function mediaMore($user): array
     {
@@ -205,11 +205,19 @@ trait MediaExperience
             'episodes' => $quietly(fn () => $this->myNewEpisodes($user, $services)),
             'requests' => $quietly(fn () => $this->dashboardRequests($user), null),
             'library' => self::libraryTotals($catalog),
+            'libraries' => self::libraryRows($catalog),
             'coming' => $quietly(fn () => $this->dashboardComing()),
             'comingUrl' => $quietly(fn () => $this->comingSoonConfigured() ? $this->comingUrl() : null, null),
             // Paywarr Stats answers with the customer's own numbers; without it, null.
             'stats' => $quietly(fn () => function_exists('event') ? (array_values(array_filter((array) event('paywarr.media.stats', [$user])))[0] ?? null) : null, null),
         ];
+    }
+
+    /** The libraries the customer has access to, by name: a source that gives no names gives none here. */
+    public static function libraryRows(array $catalog): array
+    {
+        return array_values(array_filter(array_map(fn (array $l): array => ['name' => trim((string) ($l['name'] ?? $l['library_name'] ?? '')), 'type' => (string) ($l['server_type'] ?? ''),
+            'count' => (int) ($l['movie_count'] ?? 0) + (int) ($l['show_count'] ?? 0)], $catalog), fn (array $l): bool => $l['name'] !== ''));
     }
 
     /** What plays on the customer's own users now. "id" is what POST /paywarr/devices takes to stop it. */

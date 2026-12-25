@@ -91,6 +91,13 @@ if (require.main === module) (async () => {
   const problems = new Map();
   const problem = (what, where) => problems.set(what, [...(problems.get(what) || []), where]);
   const same = (got, wanted, what, width) => { if (got !== wanted) problem(`${what}: ${got}, not ${wanted}`, `${width}px`); };
+  // Paywarr's own part of the dashboard, or what the design makes of the same data (docs/media-experience.md): never both.
+  const draws = await fs.access(path.join(__dirname, '../theme-packs', pack, 'views/media/more.blade.php')).then(() => true, () => false);
+  const dashboard = async (page, width) => {
+    same(await page.locator('.pw-dash').count(), draws ? 0 : 1, 'the dashboard hook', width);
+    if (draws) same(await page.locator(`main nav a[href="${base}/stats"]`).count(), 1, 'the way to My stats in the design\'s own dashboard', width);
+    else same(await page.locator('.pw-dash-card').first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius), radius, 'the design shapes the shared card', width);
+  };
   const browser = await chromium.launch();
   const visitor = async () => {
     const context = await browser.newContext({ reducedMotion: 'reduce' });
@@ -150,7 +157,7 @@ if (require.main === module) (async () => {
       await visit(member, '/dashboard', width, `${name}-layout`);
       same(await member.locator(`.hub-arranged-${name}`).count(), 1, `the ${name} layout`, width);
       same((await member.locator('.hub-block').evaluateAll((all) => all.map((el) => el.className.split('hub-block-')[1]))).join(), wanted.join(), 'the parts in their order', width);
-      same(await member.locator('.pw-dash').count(), 1, 'the dashboard hook', width);
+      await dashboard(member, width);
       same(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once on the dashboard', width);
     }
   };
@@ -214,8 +221,7 @@ if (require.main === module) (async () => {
         const box = await list.boundingBox();
         if (box.x < 0 || box.x + box.width > width) problem('the list of notifications runs off the screen', `${width}px`);
         await member.keyboard.press('Escape');
-        same(await member.locator('.pw-dash').count(), 1, 'the dashboard hook', width);
-        same(await member.locator('.pw-dash-card').first().evaluate((el) => getComputedStyle(el).borderTopLeftRadius), radius, 'the design shapes the shared card', width);
+        await dashboard(member, width);
         same(await member.locator('[data-pw-summary]').count(), 1, 'the account summary', width);
         same(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once on the dashboard', width);
         await member.goto(base + '/', { waitUntil: 'networkidle' });
