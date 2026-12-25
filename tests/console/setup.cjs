@@ -4,7 +4,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
-const { chromium } = require('playwright');
+const { chromium, webkit } = require('playwright');
 
 const base = process.env.BASE;
 const stub = process.env.STUB;
@@ -13,9 +13,9 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
 (async () => {
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   const errors = [];
-  const signIn = async (who) => {
-    // Tall, so that what is dragged and where it goes are both on the screen.
-    const context = await browser.newContext({ viewport: { width: 1440, height: 1700 } });
+  // Tall, so that what is dragged and where it goes are both on the screen.
+  const signIn = async (who, where = browser, options = { viewport: { width: 1440, height: 1700 } }) => {
+    const context = await where.newContext(options);
     const page = await context.newPage();
     page.setDefaultTimeout(20000);
     page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
@@ -327,6 +327,23 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
       for (const url of ['/admin/catalog', '/admin/integrations', '/admin/integrations/sonarr', '/admin/compose/products']) assert.ok([403, 404].includes((await desk.goto(base + url)).status()), url);
     });
     assert.deepEqual(errors, []);
+    if (process.env.PAYWARR_WEBKIT) {
+      await step('the longest pages open on an iPhone, and answer at once', async () => {
+        const safari = await webkit.launch();
+        const phone = await signIn('smoke', safari, { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true });
+        for (const url of ['/admin/products/1/edit', '/admin/categories/1/edit', '/admin/paywarr-settings', '/admin/catalog', '/admin/integrations']) {
+          await phone.goto(base + url);
+          // It froze after it was open: a second's work is a lot, ten is a page that never answers.
+          for (let i = 0; i < 6; i++) {
+            const began = Date.now();
+            await phone.evaluate(() => 1);
+            assert.ok(Date.now() - began < 3000, `${url} did not answer for ${Date.now() - began} ms`);
+            await phone.waitForTimeout(300);
+          }
+        }
+        await safari.close();
+      });
+    }
   } finally {
     await browser.close();
   }
