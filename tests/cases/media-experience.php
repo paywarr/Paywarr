@@ -358,3 +358,41 @@ test('media: what was seen lately holds each title once a day, with its time, an
     $seen = Paywarr::seenTitles($plays, strtotime('2026-12-17'));
     same([['A', '25 21'], ['A', '24 20']], array_map(fn ($p) => [$p['title'], date('d H', $p['at'])], $seen), 'the latest play of a title each day; not a glance, nor one without a poster');
 });
+
+test('media: every design that draws the parts keeps to what it is given, loads pictures late and stands without them', function () {
+    $root = dirname(__DIR__, 2);
+    foreach (glob("$root/theme-packs/paywarr-*/views/media/more.blade.php") as $file) {
+        $pack = dirname($file, 3);
+        $name = basename($pack);
+        $views = [];
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$pack/views", FilesystemIterator::SKIP_DOTS)) as $view) {
+            $views[(string) $view] = (string) file_get_contents((string) $view);
+        }
+        $all = implode("\n", $views);
+        $board = $views["$pack/views/media/board.blade.php"];
+        $more = $views[$file];
+        same(1, substr_count($all, "@include('parts.media.later'"), "$name: the later part is asked for once");
+        ok(str_contains($board, "\$media['links']") && str_contains($board, "\$media['actions']") && str_contains($board, "\$media['checklist']") && str_contains($board, "\$media['notices']") && str_contains($board, "\$media['community']"), "$name: everything that comes with the page is drawn");
+        foreach (['playing', 'requests', 'coming', 'libraries', 'stats', 'episodes'] as $part) {
+            ok(str_contains($more, "\$media['$part']"), "$name draws $part");
+        }
+        ok(str_contains($more, "@include('parts.media.stop'"), "$name: a stream can be stopped");
+        ok(!preg_match('/Connections::|Http::|config\(\'services|https?:\/\//', $board . $more), "$name asks no server");
+        foreach ($views as $path => $view) {
+            preg_match_all('/<img\b(?:[^>]|(?<=[-=])>)*/', $view, $found);
+            foreach ($found[0] as $img) {
+                if (preg_match('/\$(item|src)\b/', $img) && str_contains($path, '/media/')) {
+                    ok(str_contains($img, 'onerror=') && str_contains($img, 'referrerpolicy="no-referrer"'), "$name: a picture that fails leaves the design standing");
+                }
+            }
+        }
+        preg_match_all('/data-place="([\w-]+)"/', $more, $places);
+        foreach ($places[1] as $place) {
+            ok(str_contains(str_replace($more, '', $all), "id=\"$place\""), "$name: #$place is on the page");
+        }
+        if (str_contains($more, 'backdrop')) {
+            ok((str_contains($more, "\$item['backdrop'] ?? \$item['src']") || str_contains($more, "@if(\$item['backdrop'] ?? null)")) && str_contains($more, 'sizes='), "$name: the poster stands in for a wide picture, and the browser chooses the size");
+        }
+        ok(!preg_match('/https:\/\/|data:image|lorem|sintel/i', $more), "$name brings no titles or pictures of its own");
+    }
+});
