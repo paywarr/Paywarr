@@ -23,7 +23,7 @@
     @foreach($blocks as $block)
     @if($block === 'plans')
     @if($shelves)
-    <div id="subscriptions" class="cn-shelves">
+    <div data-pw-block="plans" id="subscriptions" class="cn-shelves">
         @foreach($shelves as $shelf)
         <section>
             <header class="cn-wide cn-shelf-head"><h2>{{ $shelf['name'] }}</h2><div class="cn-prose">{!! $shelf['description'] !!}</div></header>
@@ -39,7 +39,7 @@
     @endif
     @elseif($block === 'guide')
     @if($steps)
-    <section class="cn-wide cn-leader">
+    <section data-pw-block="guide" class="cn-wide cn-leader">
         <h2>{{ __($h . 'steps_title') }}</h2>
         <ol>@foreach($steps as $step)<li><span>{{ $step }}</span></li>@endforeach</ol>
     </section>
@@ -50,7 +50,7 @@
         @if($types)<ul>@foreach($types as $type)<li>{{ ucfirst($type) }}: {{ __($h . 'devices')[$type] }}</li>@endforeach</ul>@endif</div>
     </div></div></section>
     @else
-    <section class="cn-wide cn-faq">
+    <section data-pw-block="faq" class="cn-wide cn-faq">
         <h2>{{ __($h . 'faq_title') }}</h2>
         <dl>@foreach($faq as $item)<div><dt>{{ $item['question'] }}</dt><dd>{{ $item['answer'] }}</dd></div>@endforeach</dl>
     </section>

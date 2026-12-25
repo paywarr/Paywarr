@@ -17,8 +17,8 @@ final class Board
 {
     /** part => [name, what it tells, columns of twelve to start with, the least it needs, the page that decides who may see it] */
     public const PARTS = [
-        'money' => ['Money line', 'What came in, against the period before, and what is on its way', 12, 6, Resources\InvoiceTransactions\InvoiceTransactionResource::class],
-        'figures' => ['Key figures', 'Expected, monthly and unpaid amounts', 12, 4, Resources\InvoiceResource::class],
+        'money' => ['Money line', 'What came in, against the period before, and what is on its way', 8, 6, Resources\InvoiceTransactions\InvoiceTransactionResource::class],
+        'figures' => ['Key figures', 'Expected, monthly and unpaid amounts', 4, 3, Resources\InvoiceResource::class],
         'queue' => ['Waits for you', 'Tickets, applications, late payments and problems', 5, 4, null],
         'coming' => ['Two weeks ahead', 'Subscriptions that renew, day by day', 7, 5, Resources\ServiceResource::class],
         'growth' => ['New customers', 'Accounts created each day', 6, 4, Resources\UserResource::class],
@@ -34,8 +34,8 @@ final class Board
 
     /** Dashboards everyone can start from. */
     public const STARTS = [
-        'Overview' => [['money', 12], ['figures', 12], ['queue', 5], ['coming', 7], ['activity', 7], ['standing', 5]],
-        'Finance' => [['money', 12], ['figures', 12], ['late', 7], ['methods', 5], ['sellers', 6], ['orders', 6]],
+        'Overview' => [['money', 8], ['figures', 4], ['queue', 5], ['coming', 7], ['activity', 7], ['standing', 5]],
+        'Finance' => [['money', 8], ['figures', 4], ['late', 7], ['methods', 5], ['sellers', 6], ['orders', 6]],
         'Support' => [['queue', 6], ['tickets', 6], ['access', 6], ['activity', 6]],
         'Growth' => [['growth', 7], ['standing', 5], ['sellers', 6], ['coming', 6], ['orders', 12]],
     ];

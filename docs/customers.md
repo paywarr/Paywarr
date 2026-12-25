@@ -138,7 +138,7 @@ the link stops new claims. Existing subscriptions continue under their own terms
 ## Extra users
 
 A subscription can have extra users, e.g. for family. Make a configurable
-option with environment variable `extra_users` and values `0`, `1`, `2`, …
+option that controls **Extra users** (environment variable `extra_users`) with values `0`, `1`, `2`, …
 (with a price each, as with Requests), attach it to the product, and set
 **Extra users: at most** on the product. Each extra user gets their own
 invitation on every media server of the subscription ("Jellyfin · user 2"),

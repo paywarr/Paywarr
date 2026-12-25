@@ -16,7 +16,7 @@
     @foreach($blocks as $block)
     @if($block === 'plans')
     @if($shelves)
-    <div id="subscriptions">
+    <div data-pw-block="plans" id="subscriptions">
         @foreach($shelves as $shelf)
         <section class="mc-shelf">
             @if(count($shelves) > 1 || $shelf['description'])<header><h2>{{ $shelf['name'] }}</h2><div class="mc-prose">{!! $shelf['description'] !!}</div></header>@endif
@@ -27,7 +27,7 @@
     </div>
     @endif
     @elseif($block === 'guide')
-    <div class="mc-facts">
+    <div data-pw-block="guide" class="mc-facts">
         @if($steps)<section><h2>{{ __($h . 'steps_title') }}</h2><ol>@foreach($steps as $step)<li>{{ $step }}</li>@endforeach</ol></section>@endif
         <section><h2>{{ __($h . 'apps_title') }}</h2><p>{{ $badge }}. {{ __($h . 'apps_text') }}</p>@if($types)<table><tbody>@foreach($types as $type)<tr><th scope="row">{{ ucfirst($type) }}</th><td>{{ __($h . 'devices')[$type] }}</td></tr>@endforeach</tbody></table>@endif</section>
         <section><h2>{{ $user ? __($h . 'welcome_back', ['name' => $user->first_name ?: $user->name]) : __($h . 'member_title') }}</h2>
@@ -39,7 +39,7 @@
         </section>
     </div>
     @else
-    <section class="mc-questions"><h2>{{ __($h . 'faq_title') }}</h2>
+    <section data-pw-block="faq" class="mc-questions"><h2>{{ __($h . 'faq_title') }}</h2>
         <div>@foreach($faq as $item)<details @if($loop->first) open @endif><summary>{{ $item['question'] }}</summary><p>{{ $item['answer'] }}</p></details>@endforeach</div>
     </section>
     @endif

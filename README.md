@@ -72,7 +72,7 @@ bash /opt/paywarr/install.sh /opt/paymenter
 | | |
 |---|---|
 | 🔑 **Access that follows payment** | Invitations per server, paused when unpaid, removed when ended, retried when a server is away. |
-| 🛒 **A shop that sells** | Price cards, trials, gift cards, refunds and invite-a-friend codes. Eight [designs](docs/theme.md) to choose from, each set up in Theme Studio. |
+| 🛒 **A shop that sells** | Price cards, trials, gift cards, refunds and invite-a-friend codes. Nine [designs](docs/theme.md) to choose from, each set up in Theme Studio. |
 | 🙋 **A dashboard for customers** | Open buttons, help per device, a new link or password on their own, pausing instead of cancelling. |
 | 🎬 **Requests** | Through Seerr, Silo or Sonarr/Radarr, with optional request packages. |
 | 💬 **Discord** | Sign in with Discord, roles that follow the subscription, commands. |
@@ -114,7 +114,7 @@ Never share a database or appdata between a stable and a test container. What ch
 - [Setting up Paywarr](docs/setup.md): from install to the first customer
 - [How it works](docs/how-it-works.md): what happens when a customer pays, is late or cancels
 - [Running it for real](docs/running.md): backups, alerts and mail that arrives
-- [Media servers](docs/media-servers.md) · [Discord](docs/discord.md) · [Requests](docs/requests.md) · [Stats](docs/stats.md) · [Seasons](docs/seasons.md)
+- [Media servers](docs/media-servers.md) · [Discord](docs/discord.md) · [Requests](docs/requests.md) · [Config Options](docs/config-options.md) · [Stats](docs/stats.md) · [Seasons](docs/seasons.md)
 - [Themes](docs/theme.md) · [Theme Studio](docs/theme-studio.md) · [Admin pages](docs/admin.md) · [Paywarr Console](docs/admin-console.md)
 - [Crypto payments (BTCPay, Monero)](docs/btcpay-gateway.md): optional, test networks first
 - [For developers](docs/development.md)

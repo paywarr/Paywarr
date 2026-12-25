@@ -1004,6 +1004,11 @@ namespace Illuminate\Support\Facades {
         {
             self::$listeners[] = [$events, $listener];
         }
+
+        public static function dispatch($event, $payload = []): array
+        {
+            return array_map(fn ($l) => $l[1](...$payload), array_values(array_filter(self::$listeners, fn ($l) => $l[0] === $event)));
+        }
     }
 
     class View

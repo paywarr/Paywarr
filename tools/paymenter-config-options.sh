@@ -1,10 +1,10 @@
 #!/bin/sh
-# Add request package controls to Paymenter's configurable option fields.
+# Paywarr's list of variables, and what each takes, in Paymenter's configurable option fields.
 set -eu
 resource="${1:?Paymenter directory required}/app/Admin/Resources/ConfigOptionResource.php"
 [ -f "$resource" ] || exit 0
 
-if grep -Fq '/* Paywarr request package controls */' "$resource"; then
+if grep -Fq '/* Paywarr option variables */' "$resource"; then
     exit 0
 fi
 
@@ -13,20 +13,24 @@ trap 'rm -f "$tmp"' EXIT
 cp -p "$resource" "$tmp"
 
 if awk '
-    /^[[:space:]]*TextInput::make\(\047env_variable\047\)[[:space:]]*$/ { pending = 1 }
+    # What this script added before 2.29.
+    /\/\* Paywarr request package controls \*\// { older = 1; next }
+    older && /->live\(onBlur: true\)/ { older = 0; next }
+    /Paywarr\\Admin\\RequestOptionFields/ { next }
+    /^[[:space:]]*TextInput::make\(\047env_variable\047\)[[:space:]]*$/ {
+        helper = "\\Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\OptionVariables"
+        pending = 1
+        if (!fields) {
+            match($0, /^[[:space:]]*/)
+            indent = substr($0, 1, RLENGTH)
+            print indent "/* Paywarr option variables */"
+            print indent "...(class_exists(" helper "::class) ? [" helper "::picker()] : []),"
+        }
+    }
     { print }
     pending && /->label\(\047Environment Variable\047\)/ {
-        helper = "\\Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\RequestOptionFields"
         match($0, /^[[:space:]]*/)
-        indent = substr($0, 1, RLENGTH)
-        if (++fields == 1) {
-            print indent "/* Paywarr request package controls */"
-            print indent "->live(onBlur: true)"
-            print indent "->hintActions(class_exists(" helper "::class) ? [" helper "::start()] : [])"
-            print indent "->helperText(fn (?string $state) => class_exists(" helper "::class) ? " helper "::groupHelp($state) : null)"
-        } else {
-            print indent "->hintActions(class_exists(" helper "::class) ? [" helper "::quota()] : [])"
-        }
+        print substr($0, 1, RLENGTH) "->when(class_exists(" helper "::class), fn ($field) => " helper "::" (++fields == 1 ? "name" : "value") "($field))"
         pending = 0
     }
     END { if (fields != 2 || pending) exit 1 }

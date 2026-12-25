@@ -33,7 +33,7 @@
     @foreach($blocks as $block)
     @if($block === 'plans')
     @if($shelves)
-    <div id="subscriptions">
+    <div data-pw-block="plans" id="subscriptions">
         @foreach($shelves as $shelf)
         <section class="nv-band">
             <h2>{{ count($shelves) > 1 || $shelf['description'] ? $shelf['name'] : __($o . 'plans_title') }}</h2>
@@ -45,9 +45,9 @@
     </div>
     @endif
     @elseif($block === 'guide')
-    <section class="nv-band"><h2>{{ __($o . 'steps_title') }}</h2><x-steps /></section>
+    <section data-pw-block="guide" class="nv-band"><h2>{{ __($o . 'steps_title') }}</h2><x-steps /></section>
     @else
-    <section class="nv-band nv-ask"><h2>{{ __($h . 'faq_title') }}</h2><div>@foreach($faq as $item)<details @if($loop->first) open @endif><summary>{{ $item['question'] }}<x-ri-add-line aria-hidden="true" /></summary><p>{{ $item['answer'] }}</p></details>@endforeach</div></section>
+    <section data-pw-block="faq" class="nv-band nv-ask"><h2>{{ __($h . 'faq_title') }}</h2><div>@foreach($faq as $item)<details @if($loop->first) open @endif><summary>{{ $item['question'] }}<x-ri-add-line aria-hidden="true" /></summary><p>{{ $item['answer'] }}</p></details>@endforeach</div></section>
     @endif
     @endforeach
     {!! hook('pages.home') !!}

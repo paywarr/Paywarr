@@ -23,4 +23,9 @@ foreach ($theme['settings'] as &$field) {
 }
 unset($field);
 
+// What its buttons and cards are called.
+$theme['parts']['button'] .= ', .bn-button:not(.is-white, .is-ink)';
+$theme['parts']['card'] .= ', .bn-tile';
+$theme['space'] = ['--bn-gap' => 16];
+
 return $theme;

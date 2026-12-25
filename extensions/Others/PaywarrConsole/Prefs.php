@@ -21,9 +21,9 @@ final class Prefs
     /** The most one person may store; far more than a dozen dashboards. */
     private const LIMIT = 50000;
 
-    private const START = ['theme' => 'system', 'density' => null, 'effects' => 'full', 'accent' => null, 'language' => null, 'stars' => [], 'board' => null, 'boards' => []];
+    private const START = ['shell' => null, 'theme' => 'system', 'density' => null, 'effects' => 'full', 'accent' => null, 'language' => null, 'stars' => [], 'board' => null, 'boards' => []];
 
-    /** @return array{theme: string, density: ?string, effects: string, accent: ?string, language: ?string, stars: list<array{u: string, t: string}>, board: ?string, boards: array<string, list<array{w: string, s: int}>>} */
+    /** @return array{shell: ?string, theme: string, density: ?string, effects: string, accent: ?string, language: ?string, stars: list<array{u: string, t: string}>, board: ?string, boards: array<string, list<array{w: string, s: int}>>} */
     public static function all(): array
     {
         $attributes = request()->attributes;
@@ -96,6 +96,7 @@ final class Prefs
 
         return match ($key) {
             'theme' => $one(['light', 'dark', 'system']),
+            'shell' => $one([null, 'classic', 'console']),
             'density' => $one([null, 'comfortable', 'compact']),
             'effects' => $one(['full', 'calm']),
             'accent' => $value === null || $value === '' ? null : (Shell::color((string) $value) ?? throw new InvalidArgumentException('Not a color.')),

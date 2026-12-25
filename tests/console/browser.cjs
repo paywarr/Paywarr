@@ -131,6 +131,37 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       await page.reload({ waitUntil: 'networkidle' });
       assert.equal(Number(await page.locator('input[id$="value"]').inputValue()), 20);
     });
+    await step('an option takes its technical name from the list, and a value that cannot work is refused', async () => {
+      await open('/admin/config-options/create');
+      const field = (label) => page.locator('.fi-fo-field').filter({ has: page.locator('label, .fi-fo-field-label').filter({ hasText: label }) }).last();
+      await field('What it controls').locator('button').first().click();
+      await page.locator('.fi-select-input-search-ctn input:visible').fill('extra');
+      await page.getByRole('option', { name: 'Extra users (extra_users)' }).click();
+      const variable = page.locator('input[id$="env_variable"]:visible');
+      await page.waitForFunction(() => document.querySelector('input[id="form.env_variable"]').value === 'extra_users');
+      assert.equal(await page.locator('input[id="form.name"]').inputValue(), 'Extra users');
+      assert.equal(await page.locator('input[id="form.upgradable"]').isChecked(), true);
+      // A name of the shop's own is still taken, and says so.
+      await variable.fill('my_own_name'); await variable.blur();
+      await page.getByText('Not a name Paywarr knows.').waitFor();
+      await variable.fill('extra_users'); await variable.blur();
+      await page.getByText('Sells more users on the same subscription.').waitFor();
+      await shot(page, 'option');
+      await page.getByRole('button', { name: 'Next' }).click();
+      await variable.waitFor();
+      assert.ok((await page.locator('datalist option').evaluateAll((all) => all.map((o) => o.value))).includes('2'), 'values are offered');
+      await page.locator('input[id^="form.Options"][id$=".name"]:visible').first().fill('Two more');
+      await variable.fill('two');
+      await page.getByRole('button', { name: 'Next' }).click();
+      await page.getByText('Use a whole number, 0 or more.').waitFor();
+    });
+    await step('the product list shows price, integration, state and subscriptions', async () => {
+      await open('/admin/products');
+      const heads = (await page.locator('.fi-ta-header-cell').allInnerTexts()).map((t) => t.trim());
+      for (const head of ['Price', 'Billed', 'Integration', 'Status', 'Active subscriptions']) assert.ok(heads.includes(head), `${head} is missing: ${heads}`);
+      await open('/admin/products?search=nothing-is-called-this');
+      await page.getByText('Nothing matches the search').waitFor();
+    });
     await step('a customer is found, opened and given a subscription', async () => {
       await open('/admin/customers');
       await page.locator('.c-filter input').fill('sato');

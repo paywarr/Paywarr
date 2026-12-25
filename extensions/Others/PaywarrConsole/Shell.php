@@ -12,9 +12,21 @@ final class Shell
 
     public static function on(): bool
     {
-        $first = self::setting('first') === 'classic' ? 'classic' : 'console';
+        $first = Prefs::get('shell') ?? (self::setting('first') === 'classic' ? 'classic' : 'console');
 
         return (request()->hasSession() ? request()->session()->get(self::KEY, $first) : $first) === 'console';
+    }
+
+    /** Kept on the account, so it is the same after signing in again. The session has it only when it could not be saved. */
+    public static function choose(string $shell): void
+    {
+        request()->session()->forget(self::KEY);
+        try {
+            Prefs::put('shell', $shell);
+        } catch (Throwable $e) {
+            report($e); // The way back to the classic admin must always work.
+            request()->session()->put(self::KEY, $shell);
+        }
     }
 
     public static function density(): string

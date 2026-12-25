@@ -116,6 +116,23 @@ gives them, the modals and Paymenter's framed pages one structure; a design sets
 - **Menu**: short (the rest is under "More") or every link, the member links to keep in front, and links to leave out.
 - **Pictures**: front page, sign-in and closed shop, behind every page, and for subscriptions without their own.
 
+`themes/paywarr/data/look-fields.php` adds the look, the same for every design: **Text** (headline, body, sizes),
+**Buttons** (corners, filling, size), **Cards** (corners, space, shadow, line, hover), **Background** (gradient),
+**Movement** (transitions), **Logo**, and per page its width, background and heading. `themes/paywarr/data/look.php` turns
+the values into CSS. Everything starts as the design's own, and prints nothing until it is changed.
+
+A design says where its things are, in `theme.php`:
+
+- `parts`: CSS selectors for `headline`, `lead`, `heading`, `button`, `card`, `product` and `logo`. The look fields act on
+  them, and Theme Studio opens the right fields when one is clicked. Add yours: `$theme['parts']['button'] .= ', .xx-button';`
+- `space`: the design's own px variables that "Space in and between cards" scales.
+- On a field: `group`, `page` (`home`, `dashboard`, `shop`, `services`, `invoices` or `checkout`), `part` (one of the
+  above, or several), `selector` (a place of its own), `sections` (an ordered list that can be moved and hidden), `keep`
+  (sections that cannot be hidden) and `needs` (values other fields get when this one is used).
+- `contrast`: pairs of colors to check; a fourth value limits a pair to when some fields have certain values.
+
+A view marks each section with `data-pw-block="<name>"`, the name it has in the list.
+
 `layouts/app.blade.php` prints the choices as `data-pw-*` on `<body>` and `layouts/shape.blade.php` the values as `--pw-*`,
 so a design mostly follows them in its stylesheet. An empty field is the design's own look.
 
@@ -123,7 +140,8 @@ so a design mostly follows them in its stylesheet. An empty field is the design'
 
 Nova brings no pictures: its strands of light and northern light are drawn on a canvas by its own `script.js`, on the time
 line, the chosen subscription, the front page and a payment under way. Meridian and Ember draw no films and name no trade: Meridian's ring of light is CSS in its own stylesheet, and Ember's
-metal is too (`x-mark`, `x-plate`), with a script for what follows the pointer, the page and a payment. The others are places
+metal is too (`x-mark`, `x-plate`), with a script for what follows the pointer, the page and a payment. Jade's metal is CSS as well, with one small
+grain in `art/`, and its script draws the lock of a payment on one canvas that is painted only when the count changes. The others are places
 where films are watched or found: Premium Portal a picture palace with velvet and a stage
 (`x-stage`, `x-engraving`), Cinema the auditorium (`x-scene`), Bento the start screen of a television (`x-blocks`,
 `x-player`, `x-art`), Modern Commerce a video shop (`x-rack`, `x-case`).

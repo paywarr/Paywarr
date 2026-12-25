@@ -14,7 +14,8 @@ class Select extends \Filament\Forms\Components\Select
     public function getOptions(): array
     {
         $options = parent::getOptions();
-        if ($this->options instanceof \Closure) {
+        // Paymenter's settings give their fixed choices in a closure; any other closure reads the shop's records.
+        if ($this->options instanceof \Closure && (new \ReflectionFunction($this->options))->getClosureScopeClass()?->getName() !== \App\Classes\FilamentInput::class) {
             return $options;
         }
         array_walk_recursive($options, function (&$label) {

@@ -794,7 +794,7 @@ class PaywarrCustomers extends Page implements HasTable
                 $expires = $grant['invite_expires'] !== '' && ($ts = strtotime($grant['invite_expires'])) ? ' (link until ' . date('M j, H:i', $ts) . ')' : '';
                 $lines[] = $server . 'invited, no user yet' . $expires;
             } else {
-                $lines[] = $server . 'nothing yet';
+                $lines[] = $server . __('nothing yet');
             }
         }
         if ($summary['new_link']) {
@@ -810,7 +810,7 @@ class PaywarrCustomers extends Page implements HasTable
             $lines[] = 'Left the Discord ' . date('M j, H:i', $summary['discord_left']);
         }
 
-        return $lines ?: ['nothing yet'];
+        return $lines ?: [__('nothing yet')];
     }
 
     /** @return string[] */

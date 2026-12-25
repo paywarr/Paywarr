@@ -23,4 +23,9 @@ foreach ($theme['settings'] as &$field) {
 }
 unset($field);
 
+// What its buttons and cards are called.
+$theme['parts']['button'] .= ', .cn-button:not(.is-ghost)';
+// The dashboard's lists have no frame here, so a line around cards leaves them alone.
+$theme['parts']['card'] = str_replace('.hub-tile', '.hub-tile:not(.hub-detail)', $theme['parts']['card']) . ', .cn-poster';
+
 return $theme;

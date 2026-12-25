@@ -22,4 +22,12 @@ class Action extends \Filament\Actions\Action
     {
         return self::say(parent::getModalSubmitActionLabel());
     }
+
+    /** "0 filters on" is not worth a badge. */
+    public function getBadge(): ?string
+    {
+        $badge = parent::getBadge();
+
+        return $badge === '0' ? null : $badge;
+    }
 }

@@ -811,8 +811,9 @@ trait ClientArea
 <style>
 #wizarr-banner{position:fixed;box-sizing:border-box;max-height:calc(100vh - 2rem);max-height:calc(100dvh - 2rem);overflow:auto;overflow-wrap:anywhere;z-index:40;left:1rem;right:1rem;bottom:1rem;max-width:26rem;margin-left:auto;background:hsl(var(--color-background-secondary));color:hsl(var(--color-base));border:1px solid hsl(var(--color-neutral));border-radius:.875rem;box-shadow:0 14px 36px rgb(0 0 0 / .28);padding:1rem 1.125rem;line-height:1.4}
 @media (min-width:768px){#wizarr-banner{left:auto;right:1.5rem;bottom:1.5rem;width:min(26rem,calc(100% - 3rem))}}
-/* On a phone it stands first in the page, so it covers nothing, 1rem from the window's sides in every design. "contain" keeps the close button in its corner. */
-#wizarr-banner.is-in-page{position:static;contain:layout;max-width:none;max-height:none;margin:.75rem max(0px,calc((100% - 100vw + 2rem) / 2)) 1rem;box-shadow:none}
+/* With a page to stand in it comes first there and covers nothing; the script lines it up with the page's own content. "contain" keeps the close button in its corner. */
+#wizarr-banner.is-in-page{position:static;contain:layout;width:auto;max-width:none;max-height:none;margin:.75rem 1rem 1rem;border-radius:var(--wh-radius,.875rem);border-color:hsl(var(--color-primary) / .4);background:linear-gradient(90deg,hsl(var(--color-primary) / .14),transparent 60%),hsl(var(--color-background-secondary));box-shadow:none}
+@media (min-width:768px){#wizarr-banner.is-in-page{display:flex;flex-wrap:wrap;align-items:center;gap:.75rem 1.5rem;padding:1rem 3.25rem 1rem 1.375rem}#wizarr-banner.is-in-page .wb-actions{margin:0 0 0 auto}#wizarr-banner.is-in-page .wb-title{margin-right:0}}
 #wizarr-banner[hidden]{display:none}
 #wizarr-banner [data-when]{display:none}
 #wizarr-banner[data-state="preparing"] [data-when~="preparing"],#wizarr-banner[data-state="ready"] [data-when~="ready"],#wizarr-banner[data-state="expired"] [data-when~="expired"],#wizarr-banner[data-state="failed"] [data-when~="failed"],#wizarr-banner[data-state="gone"] [data-when~="gone"],#wizarr-banner[data-state="trial_over"] [data-when~="trial_over"],#wizarr-banner[data-state="trial"] [data-when~="trial"]{display:block}
@@ -833,7 +834,7 @@ HTML
             . '<button type="button" class="wb-close" data-close aria-label="' . $e(self::t('Hide')) . '">&times;</button>'
             . '<div data-when="preparing"><p class="wb-title"><span class="wb-spin" aria-hidden="true"></span>' . $e(self::t('Your access is being prepared')) . '</p>'
             . '<p class="wb-text">' . $e(self::t('Thanks for your payment! It usually only takes a moment – this box updates itself.')) . '</p></div>'
-            . '<div data-when="ready"><p class="wb-title">' . $e(self::t('Your access is ready')) . ' 🎉</p>'
+            . '<div data-when="ready"><p class="wb-title">' . $e(self::t('Your access is ready')) . '</p>'
             . '<p class="wb-text">' . $e(self::t('Create your user with your personal link. The link can only be used once.')) . '</p></div>'
             . '<div data-when="expired"><p class="wb-title">' . $e(self::t('Your invitation link has expired')) . '</p>'
             . '<p class="wb-text">' . $e(self::t('Get a new link on your subscription.')) . '</p></div>'
@@ -864,21 +865,51 @@ HTML
   // Closing hides this message for the rest of the visit. A different
   // message (e.g. "expired" after "ready") shows again.
   const hiddenKey = () => el.dataset.key + ':' + el.dataset.state;
-  const isHidden = () => { try { return sessionStorage.getItem('wizarr-banner-hidden') === hiddenKey(); } catch (e) { return false; } };
-  el.hidden = isHidden();
+  let closed = '';
+  const isHidden = () => { if (closed === hiddenKey()) return true; try { return sessionStorage.getItem('wizarr-banner-hidden') === hiddenKey(); } catch (e) { return false; } };
 
-  const phone = matchMedia('(max-width: 767px)');
-  const place = () => {
-    const page = phone.matches && document.querySelector('main');
-    page ? page.prepend(el) : document.body.append(el);
-    el.classList.toggle('is-in-page', !!page);
+  const page = document.querySelector('main');
+  page ? page.prepend(el) : document.body.append(el);
+  el.classList.toggle('is-in-page', !!page);
+  // In line with what follows: a design's page has its padding on the first box in it.
+  const fit = () => {
+    const within = (box) => {
+      const edge = box.getBoundingClientRect(), style = getComputedStyle(box);
+      return [edge.left + parseFloat(style.paddingLeft), edge.right - parseFloat(style.paddingRight)];
+    };
+    const [left, right] = within(page);
+    const [from, to] = within([...page.children].find((box) => box !== el && box.offsetWidth) || page);
+    // Never closer than 1rem to the window's sides.
+    el.style.marginLeft = Math.max(0, from - left, 16 - left) + 'px';
+    el.style.marginRight = Math.max(0, right - to, right - document.documentElement.clientWidth + 16) + 'px';
   };
-  place();
-  phone.addEventListener('change', () => el.isConnected && place());
+  // One invitation to a page: a page with the same link in its own steps keeps those; a list of links on the
+  // dashboard ([data-pw-invites]) leaves it to this notice, and takes it back when the notice is closed.
+  const settle = () => {
+    const link = el.dataset.state === 'ready' ? el.querySelector('[data-invite]').href : null;
+    const same = (a) => a.href === link;
+    const own = link && page && [...page.querySelectorAll('a[href]')].some((a) => same(a) && !el.contains(a) && !a.closest('[data-pw-invites]') && a.getClientRects().length);
+    el.hidden = isHidden() || !!own;
+    page?.querySelectorAll('[data-pw-invites]').forEach((list) => { list.hidden = !!link && !el.hidden && [...list.querySelectorAll('a')].every(same); });
+    if (page) fit();
+  };
+  settle();
+  if (page) {
+    // Parts of a page arrive later (Livewire).
+    let next = 0;
+    const watch = new MutationObserver(() => {
+      if (!el.isConnected) { watch.disconnect(); removeEventListener('resize', settle); return; }
+      cancelAnimationFrame(next);
+      next = requestAnimationFrame(settle);
+    });
+    watch.observe(page, { childList: true, subtree: true });
+    addEventListener('resize', settle);
+  }
 
   el.querySelector('[data-close]').addEventListener('click', () => {
-    try { sessionStorage.setItem('wizarr-banner-hidden', hiddenKey()); } catch (e) {}
-    el.hidden = true;
+    closed = hiddenKey();
+    try { sessionStorage.setItem('wizarr-banner-hidden', closed); } catch (e) {}
+    settle();
   });
 
   let tries = 0;
@@ -893,7 +924,7 @@ HTML
         el.dataset.key = status.key || el.dataset.key;
         if (status.inviteUrl) el.querySelector('[data-invite]').href = status.inviteUrl;
         if (status.remaining) el.querySelector('[data-remaining]').textContent = status.remaining;
-        el.hidden = isHidden();
+        settle();
       }
     } catch (e) {}
     // Keep asking only while the invitation is being created, for up to ~3 minutes.

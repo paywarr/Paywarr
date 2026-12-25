@@ -34,8 +34,9 @@ final class Words
         \Filament\Forms\Components\DatePicker::class, \Filament\Forms\Components\DateTimePicker::class,
         \Filament\Forms\Components\Select::class, \Filament\Forms\Components\Radio::class,
         \Filament\Forms\Components\CheckboxList::class, \Filament\Forms\Components\ToggleButtons::class,
+        \Filament\Forms\Components\Repeater::class,
         Section::class, \Filament\Tables\Columns\TextColumn::class, \Filament\Infolists\Components\TextEntry::class,
-        \Filament\Tables\Table::class, \Filament\Notifications\Notification::class, Action::class,
+        \Filament\Tables\Table::class, \Filament\Tables\Filters\SelectFilter::class, \Filament\Tables\Filters\TernaryFilter::class, \Filament\Tables\Grouping\Group::class, \Filament\Notifications\Notification::class, Action::class,
     ];
 
     private static bool $ready = false;
@@ -70,11 +71,15 @@ final class Words
                 $translator->load($package, $file, 'da');
                 $translator->addLines(array_combine(array_map(fn ($key) => "$file.$key", array_keys($lines)), $lines), 'da', $package);
             }
+            // "24. dec. 2026", not "dec. 24, 2026". A column with a format of its own keeps it.
+            \Filament\Tables\Table::configureUsing(fn (\Filament\Tables\Table $table) => $table->defaultDateDisplayFormat('j. M Y')->defaultDateTimeDisplayFormat('j. M Y H:i'));
+            \Filament\Schemas\Schema::configureUsing(fn (\Filament\Schemas\Schema $schema) => $schema->defaultDateDisplayFormat('j. M Y')->defaultDateTimeDisplayFormat('j. M Y H:i'));
         }
         // Placeholders, fixed options, descriptions and status words are given to a component after make().
         foreach (self::WORDED as $class) {
             app()->bind($class, __NAMESPACE__ . '\\Worded\\' . class_basename($class));
         }
+        \Filament\Tables\Table::configureUsing(fn (\Filament\Tables\Table $table) => $table->emptyStateActions([Columns::first($table)]));
         Action::configureUsing(fn (Action $action) => $action->translateLabel());
         ActionGroup::configureUsing(fn (ActionGroup $group) => $group->translateLabel());
         Column::configureUsing(fn (Column $column) => $column->translateLabel());

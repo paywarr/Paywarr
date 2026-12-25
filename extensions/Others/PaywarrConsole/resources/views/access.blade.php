@@ -1,5 +1,5 @@
 <div class="c-page c-access">
-    <header class="c-head"><div><h1>{{ __('Ways in') }}</h1>@unless ($error)<p>{{ ['public' => __('The shop is open to everyone.'), 'application' => __('New people apply first.'), 'invite' => __('Only people you invite can join.')][$mode] ?? $mode }}</p>@endunless</div><a class="c-button is-main" href="{{ $manage }}" wire:navigate>{{ __('Change who gets in') }}</a></header>
+    <header class="c-head"><div><h1>{{ __('Access methods') }}</h1>@unless ($error)<p>{{ ['public' => __('The shop is open to everyone.'), 'application' => __('New people apply first.'), 'invite' => __('Only people you invite can join.')][$mode] ?? $mode }}</p>@endunless</div><a class="c-button is-main" href="{{ $manage }}" wire:navigate>{{ __('Change who gets in') }}</a></header>
     @if ($error)
         <div class="c-empty is-bad"><x-filament::icon icon="ri-error-warning-line" /><strong>{{ __('The access settings cannot be read') }}</strong><p>{{ __('Nobody new gets in until this works. The details are in the error log.') }}</p></div>
     @else

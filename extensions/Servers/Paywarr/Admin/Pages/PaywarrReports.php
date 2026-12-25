@@ -2,6 +2,8 @@
 
 namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
+use App\Admin\Resources\InvoiceResource;
+use App\Admin\Resources\ServiceResource;
 use Filament\Actions\Action;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Notifications\Notification;
@@ -45,7 +47,7 @@ class PaywarrReports extends Page
     {
         $month = $this->month !== '' ? $this->month : date('Y-m');
 
-        return __($this->month === '' ? 'Report for :month (so far)' : 'Report for :month', ['month' => date('F Y', strtotime($month . '-01'))]);
+        return __($this->month === '' ? 'Report for :month (so far)' : 'Report for :month', ['month' => \Carbon\Carbon::parse($month . '-01')->translatedFormat('F Y')]);
     }
 
     protected function getHeaderActions(): array
@@ -53,7 +55,7 @@ class PaywarrReports extends Page
         $months = array_keys(Paywarr::storeGet('monthly_reports', []));
         $actions = [Action::make('now')->label('This month so far')->color($this->month === '' ? 'primary' : 'gray')->url(static::getUrl())];
         foreach (array_slice($months, 0, 6) as $month) {
-            $actions[] = Action::make('m' . str_replace('-', '', $month))->label(date('M Y', strtotime($month . '-01')))
+            $actions[] = Action::make('m' . str_replace('-', '', $month))->label(\Carbon\Carbon::parse($month . '-01')->translatedFormat('M Y'))
                 ->color($this->month === $month ? 'primary' : 'gray')->url(static::getUrl(['month' => $month]));
         }
         $actions[] = \Paymenter\Extensions\Servers\Paywarr\Admin\Csv::action('paywarr-monthly-reports', function () {
@@ -104,19 +106,24 @@ class PaywarrReports extends Page
             return $schema->components([Section::make('The report could not be made')->description($e->getMessage())]);
         }
         $s = $r['subscriptions'];
-        $money = $r['money'] ? implode(' · ', array_map(fn ($c, $a) => number_format($a, 2) . ' ' . $c, array_keys($r['money']), $r['money'])) : '0';
+        $money = self::amounts($r['money']);
+        $all = Paywarr::storeGet('monthly_reports', []);
+        // Only against a report kept from that month: what was paying then cannot be counted afterwards.
+        $before = $all[date('Y-m', strtotime($r['month'] . '-01 -1 month'))] ?? null;
+        $then = fn ($value) => $before ? __('Month before: :value', ['value' => $value]) : null;
+        $open = fn (string $resource, array $query) => $resource::canAccess() ? $resource::getUrl('index', $query) : null;
         $components = [
             Section::make()->columns(['default' => 2, 'lg' => 4])->schema([
-                TextEntry::make('money')->label('Paid for subscriptions')->state($money),
-                TextEntry::make('paying')->label('Paying customers' . ($r['partial'] ? ' now' : ' at the end'))->state((string) $s['paying']),
-                TextEntry::make('new')->label('New subscriptions')->state((string) $s['new']),
-                TextEntry::make('cancelled')->label('Cancelled')->state((string) $s['cancelled'])->color($s['cancelled'] > $s['new'] ? 'danger' : null),
+                TextEntry::make('money')->size('lg')->weight('bold')->label('Paid for subscriptions')->state($money)->helperText($then($before ? self::amounts($before['money']) : ''))->url($open(InvoiceResource::class, ['tab' => 'paid'])),
+                TextEntry::make('paying')->size('lg')->weight('bold')->label('Paying customers' . ($r['partial'] ? ' now' : ' at the end'))->state((string) $s['paying'])->helperText($then($before['subscriptions']['paying'] ?? 0))->url($open(ServiceResource::class, ['tab' => 'active'])),
+                TextEntry::make('new')->size('lg')->weight('bold')->label('New subscriptions')->state((string) $s['new'])->helperText($then($before['subscriptions']['new'] ?? 0))->url($open(ServiceResource::class, [])),
+                TextEntry::make('cancelled')->size('lg')->weight('bold')->label('Cancelled')->state((string) $s['cancelled'])->color($s['cancelled'] > $s['new'] ? 'danger' : null)->helperText($then($before['subscriptions']['cancelled'] ?? 0))->url($open(ServiceResource::class, ['tab' => 'cancelled'])),
             ]),
             Grid::make(['default' => 1, 'lg' => 2])->schema([
                 Section::make('Subscriptions')->columns(2)->schema([
                     TextEntry::make('trials')->label('Trials started')->state((string) $s['trials']),
                     TextEntry::make('converted')->label('Trials that became paying')->state((string) $s['converted']),
-                    TextEntry::make('suspended')->label('Suspended now')->state((string) $s['suspended']),
+                    TextEntry::make('suspended')->label('Suspended now')->state((string) $s['suspended'])->url($open(ServiceResource::class, ['tab' => 'suspended'])),
                     TextEntry::make('gifts')->label('Gift cards sold')->state((string) $s['gifts']),
                     TextEntry::make('byProduct')->label('New per product')->state($r['new_by_product'] ? array_map(fn ($p, $n) => $p . ': ' . $n, array_keys($r['new_by_product']), $r['new_by_product']) : ['None'])->listWithLineBreaks()->columnSpanFull(),
                 ]),
@@ -128,7 +135,7 @@ class PaywarrReports extends Page
                 ]),
             ]),
             Grid::make(['default' => 1, 'lg' => 2])->schema([
-                Section::make('Watching')->description($r['watching'] === null ? 'Set up Tracearr or Tautulli in Paywarr Settings → Connections.' : null)->columns(3)->schema($r['watching'] === null ? [] : [
+                Section::make('Viewing')->description($r['watching'] === null ? 'Set up Tracearr or Tautulli in Paywarr Settings → Connections.' : null)->columns(3)->schema($r['watching'] === null ? [] : [
                     TextEntry::make('plays')->label('Plays')->state((string) $r['watching']['plays']),
                     TextEntry::make('hours')->label('Hours watched')->state((string) $r['watching']['hours']),
                     TextEntry::make('viewers')->label('Viewers')->state((string) $r['watching']['viewers']),
@@ -145,10 +152,15 @@ class PaywarrReports extends Page
         return $schema->components($components);
     }
 
+    private static function amounts(array $money): string
+    {
+        return $money ? implode(' · ', array_map(fn ($c, $a) => number_format($a, 2) . ' ' . $c, array_keys($money), $money)) : '0';
+    }
+
     public function getSubheading(): ?string
     {
         $r = $this->report;
 
-        return __('Made :time. A report for the month before is made on the 1st and kept for two years.', ['time' => date('M j, Y H:i', (int) ($r['made'] ?? time()))]);
+        return __('Made :time. A report for the month before is made on the 1st and kept for two years.', ['time' => \Carbon\Carbon::createFromTimestamp((int) ($r['made'] ?? time()), config('app.timezone'))->isoFormat('lll')]);
     }
 }

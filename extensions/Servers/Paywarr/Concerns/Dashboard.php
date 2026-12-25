@@ -365,8 +365,8 @@ HTML;
                 . '<p style="opacity:.75;font-size:.9rem;margin-top:.4rem">' . $dot . ' ' . $e($dot === '🟢' ? self::t('Everything is running.') : self::t('See the service status below.')) . '</p>';
         }
         if ($invites) {
-            $body .= '<p style="font-weight:600;margin-top:.6rem">' . $e(self::t('Create your user to start watching:')) . '</p><div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.4rem">'
-                . implode('', array_map(fn ($i) => '<a href="' . $e($i['url']) . '" class="' . ($links ? 'border border-neutral' : 'bg-primary text-white') . ' font-semibold rounded-lg px-4 py-2">✨ ' . $e($i['label']) . (!empty($i['product']) ? ' · ' . $e($i['product']) : '') . '</a>', $invites)) . '</div>';
+            $body .= '<div data-pw-invites><p style="font-weight:600;margin-top:.6rem">' . $e(self::t('Create your user to start watching:')) . '</p><div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.4rem">'
+                . implode('', array_map(fn ($i) => '<a href="' . $e($i['url']) . '" class="' . ($links ? 'border border-neutral' : 'bg-primary text-white') . ' font-semibold rounded-lg px-4 py-2">✨ ' . $e($i['label']) . (!empty($i['product']) ? ' · ' . $e($i['product']) : '') . '</a>', $invites)) . '</div></div>';
         }
         if (!$links && !$invites) {
             $body .= '<p>' . $e(self::t('Your access is being prepared, or your user isn\'t created yet. Open your subscription to see how far it is.')) . '</p>';

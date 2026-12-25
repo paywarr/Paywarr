@@ -154,6 +154,14 @@ A part payment (2 and 3) is outside `check-crypto-sandbox-evidence.py`: record
 BTCPay's own payment list, the native transactions and the service status by
 hand. Do 1 and 5 first; they decide whether the design may be called verified.
 
+#### Test payments still open for Jade (2026-12-24)
+
+None has been made, so Jade's payment pages are **simulated** only. The six
+payments are the same as Ember's above, with the lock in place of the blocks and
+its opening in place of the pass: one bolt for each confirmation BTCPay or the
+wallet counts, no bolts and no opening for a part payment, and one bolt without
+numbers for Lightning. All six are Open.
+
 ## Scope and known limitations
 
 | Area | Scope |

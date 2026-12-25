@@ -157,3 +157,43 @@ test('designs: what they share knows none of them, and a design with a script le
         }
     }
 });
+
+test('designs: every choice in the look fields changes the page, on its own page only, and nothing else is printed', function () {
+    $root = dirname(__DIR__, 2);
+    $theme = require "$root/themes/paywarr/theme.php";
+    $look = require "$root/themes/paywarr/data/look.php";
+    $css = function (array $values, string $page = 'shop') use ($look): string {
+        $GLOBALS['__theme'] = $values;
+
+        return $look($page)['css'];
+    };
+    $was = $GLOBALS['__theme'] ?? [];
+    $own = $css([]);
+    foreach (require "$root/themes/paywarr/data/look-fields.php" as $field) {
+        if ($field['type'] !== 'select') continue;
+        same('design', $field['default'], $field['name'] . ' starts as the design\'s own');
+        same('in:' . implode(',', array_keys($field['options'])), $field['validation'], $field['name'] . ' accepts its options only');
+        ok(isset($field['page']) || ($field['part'] ?? null) === null || isset($theme['parts'][$field['part']]), $field['name'] . ': the part is known');
+        $with = $field['name'] === 'background_strength' ? ['background_gradient' => 'top'] : [];
+        $seen = [$css($with, $field['page'] ?? 'shop')];
+        foreach (array_diff(array_keys($field['options']), ['design']) as $option) {
+            $printed = $css([$field['name'] => (string) $option] + $with, $field['page'] ?? 'shop');
+            ok(!in_array($printed, $seen, true), "{$field['name']}: $option has a style");
+            $seen[] = $printed;
+        }
+        same($seen[0], $css([$field['name'] => '</style><script>'] + $with, $field['page'] ?? 'shop'), $field['name'] . ': another value prints nothing');
+        if (isset($field['page'])) {
+            same($own, $css([$field['name'] => 'small', str_replace('_heading', '_width', $field['name']) => 'narrow'], 'tickets'), $field['name'] . ' leaves the other pages alone');
+        }
+    }
+    $GLOBALS['__theme'] = ['background_gradient' => 'top', 'page_checkout_background' => 'plain'];
+    ok($look('checkout')['background'] && str_contains($look('checkout')['css'], '--pw-background: none'), 'a page\'s own background comes first');
+    ok(str_contains($look('home')['css'], 'radial-gradient'), 'and the others keep the general one');
+    $GLOBALS['__theme'] = [];
+    ok(!$look('home')['background'], 'nothing chosen: the design\'s own background');
+    foreach (glob("$root/theme-packs/paywarr-*/theme.php") as $file) {
+        $code = (string) file_get_contents($file);
+        ok(str_contains($code, "['parts']['button']") && str_contains($code, "['parts']['card']"), basename(dirname($file)) . ' says what its buttons and cards are called');
+    }
+    $GLOBALS['__theme'] = $was;
+});

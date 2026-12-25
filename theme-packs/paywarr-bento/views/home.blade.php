@@ -26,7 +26,7 @@
     @foreach($blocks as $block)
     @if($block === 'plans')
     @if($shelves)
-    <section id="subscriptions" class="bn-shop">
+    <section data-pw-block="plans" id="subscriptions" class="bn-shop">
         @foreach($shelves as $shelf)
         <div class="bn-shelf">
         <div class="bn-shop-head"><h2>{{ $shelf['name'] }}</h2><div class="bn-prose">{!! $shelf['description'] !!}</div></div>
@@ -39,7 +39,7 @@
     </section>
     @endif
     @elseif($block === 'guide')
-    <div class="bn-grid bn-about">
+    <div data-pw-block="guide" class="bn-grid bn-about">
         <section class="bn-tile bn-devices"><h2>{{ __($h . 'apps_title') }}</h2><p>{{ __($h . 'apps_text') }}</p>
             <div class="bn-icons" aria-hidden="true"><x-ri-tv-2-fill /><x-ri-macbook-fill /><x-ri-tablet-fill /><x-ri-smartphone-fill /></div>
             @foreach($types as $type)<p><b>{{ ucfirst($type) }}</b> {{ __($h . 'devices')[$type] }}</p>@endforeach
@@ -49,7 +49,7 @@
         @endif
     </div>
     @else
-    <div class="bn-grid bn-about">
+    <div data-pw-block="faq" class="bn-grid bn-about">
         <h2 class="bn-sub">{{ __($h . 'faq_title') }}</h2>
         @foreach($faq as $item)<section class="bn-tile bn-answer"><h3>{{ $item['question'] }}</h3><p>{{ $item['answer'] }}</p></section>@endforeach
     </div>
