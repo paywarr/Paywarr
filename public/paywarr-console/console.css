@@ -467,6 +467,7 @@ html.dark .c-body.c-body { --gray-400: #a6a3c0; --gray-500: #918eac; --gray-800:
     /* A person: who it is in one row, what can be done below, and the first facts still on the screen. */
     .c-body.c-body .c-customer > header { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px; border-radius: 22px; } .c-body.c-body .c-customer > header .c-person { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-items: start; gap: 2px 14px; text-align: start; } .c-body.c-body .c-customer > header .c-person .c-face, .c-body.c-body .c-customer > header .c-person > img { grid-row: 1 / span 2; width: 60px; height: 60px; margin: 0; font-size: 22px; box-shadow: none; } .c-body.c-body .c-customer > header .c-person h1 { font-size: 24px; } .c-body.c-body .c-customer > header .c-person p { overflow-wrap: anywhere; } .c-body.c-body .c-customer > header .c-since { text-align: start; }
     .c-body.c-body .c-customer > header .c-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .c-body.c-body .c-customer > header .c-links .c-button { width: 100%; padding-inline: 12px; font-size: 14px; }
+    .c-body.c-body.c-body .c-facts .is-word { font-size: 19px; line-height: 1.3; }
     .c-body .fi-grid.fi-grid:has(> .fi-grid-col > .fi-sc-component > .fi-in-entry) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 
     /* What saves a form stays in reach above the bar. */
