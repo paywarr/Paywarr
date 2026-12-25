@@ -46,8 +46,8 @@
 </section>
 @endif
 @if($rest)
-<section class="mr-shelf" id="mr-started" aria-labelledby="mr-started-h">
-    <header class="mr-shelf-head"><h2 id="mr-started-h">{{ __('Started, not finished') }}</h2>@if($media['stats'])<a class="mr-text-link" href="{{ $media['stats']['url'] }}">{{ __('Everything you have seen') }}</a>@endif</header>
+<section class="mr-late" id="mr-started" aria-labelledby="mr-started-h">
+    <header class="mr-late-head"><h2 id="mr-started-h">{{ __('Started, not finished') }}</h2>@if($media['stats'])<a class="mr-text-link" href="{{ $media['stats']['url'] }}">{{ __('Everything you have seen') }}</a>@endif</header>
     <ul class="mr-prints" tabindex="0" aria-labelledby="mr-started-h">
         @foreach($rest as $item)
         @php($one = $w['item']($item))
@@ -89,7 +89,7 @@
 @php($rows = array_filter(['new' => [__('New on your servers'), $shelves['new']], 'popular' => [$t('Popular now'), $shelves['popular']], 'because' => [$t('Because you watched :title', ['title' => $shelves['because']['title']]), $shelves['because']['items']], 'coming' => [$t('Coming soon'), $media['coming']]], fn ($row) => $row[1]))
 @if($rows)
 {{-- One row of posters at a time. Radio fields choose which, so it works without a script. --}}
-<section class="mr-shelf mr-picks" aria-label="{{ $t('On the server') }}">
+<section class="mr-late mr-picks" aria-label="{{ $t('On the server') }}">
     @foreach($rows as $key => [$title, $items])
     <label class="mr-pick"><input type="radio" name="mr-picks" autocomplete="off" @checked($loop->first)><span>{{ $title }}</span></label>
     <div class="mr-picked">
