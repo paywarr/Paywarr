@@ -34,6 +34,11 @@ grain) or *Off* (plain surfaces). Colors, logo, pictures, layout and the shared
 motion switch work as in the other designs, and a light background color gives a
 light design. Movement stops for visitors who ask their device for less motion.
 
+In a shop with media servers the ring is a disc: the title to go on with, eclipsed as far as it is seen. Under it come a
+ring for each server, the streams and the renewal, what is started with a moon for what is left, the last 30 evenings as
+moons, and requests as three stations on a line. Until the servers have answered, and with nothing to go on with, the
+renewal dial stands there as in any other shop.
+
 Nova is slate blue with ice blue, turquoise and northern light, and always dark:
 its background colors must stay below 41 % lightness. It names no trade and
 brings no pictures; pictures the shop uploads are still shown. Time runs from
@@ -42,6 +47,11 @@ start of its period to its renewal, and a day can be dragged along the lanes (or
 moved with the arrow keys) to read what holds on that day. It only reads the
 dates the page came with and changes nothing. On the shop pages the chosen
 subscription opens beside the others.
+
+In a shop with media servers each server is a lane too: a week back and five days
+ahead, with a poster on the day a title was watched and what comes out. Beside the
+renewal stands the title to go on with, its strand as long as it is seen. On a
+phone the lanes scroll sideways and open at today.
 
 Members have the *deck* at the bottom of the screen: their pages, everything
 else under **More**, and the next step, such as an unpaid invoice or the next
@@ -70,7 +80,13 @@ gets its first letter on one of four metals, the same one everywhere. Champagne
 marks what a customer can do or has chosen, copper what is under way; both are
 the shop's own colors under **Colors**. Members have the main pages in a rail
 (a dock on phones), the rest under **More** and in the menu, and **Find a page**
-with Ctrl + K or Cmd + K. The group **Light and movement** has:
+with Ctrl + K or Cmd + K.
+
+In a shop with media servers heat is time spent: a poster is warm from below as far as it is seen, and a weekday as much
+as was watched on it. Each server the customer has a user on is a metal plate; one without is still unworked. Until the
+servers have answered, and with nothing to go on with, the next renewal stands first.
+
+The group **Light and movement** has:
 
 | Field | Values |
 | --- | --- |
