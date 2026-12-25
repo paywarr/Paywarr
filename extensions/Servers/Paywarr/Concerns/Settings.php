@@ -5,6 +5,7 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 use App\Helpers\ExtensionHelper;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\OwnClient;
 use Paymenter\Extensions\Servers\Paywarr\PlexServerCredential;
 use Throwable;
@@ -35,6 +36,8 @@ trait Settings
 
     private static ?array $settingsMemo = null;
 
+    private static ?array $settingsStored = null;
+
     private static int $settingsMemoAt = 0;
 
     /** The shop-wide settings (secrets decrypted, only those with a value); null before they are moved here. */
@@ -46,20 +49,41 @@ trait Settings
         self::$settingsMemoAt = time();
         $stored = self::storeGet('settings');
         if (!is_array($stored)) {
+            self::$settingsStored = null;
+
             return self::$settingsMemo = null;
         }
         $values = [];
         foreach ($stored as $key => $value) {
             $values[$key] = is_string($value) && str_starts_with($value, 'enc:') ? self::decryptSetting(substr($value, 4)) : $value;
         }
+        self::$settingsStored = $values;
 
-        return self::$settingsMemo = $values;
+        return self::$settingsMemo = Connections::overlay($values);
+    }
+
+    /** What is saved, also for a connection that is turned off: for changing settings, never for using them. */
+    public static function storedSettings(): ?array
+    {
+        self::globalSettings();
+
+        return self::$settingsStored;
     }
 
     public static function forgetGlobalSettings(): void
     {
         self::$settingsMemo = null;
+        self::$settingsStored = null;
         self::$settingsMemoAt = 0;
+        Connections::forget();
+    }
+
+    /** After a connection changed: what was read from it is asked for again. */
+    public static function forgetConnectionCaches(): void
+    {
+        foreach (['wizarr:coming-on', 'paywarr:coming:30', 'paywarr:catalog-tracearr-servers'] as $key) {
+            Cache::forget($key);
+        }
     }
 
     /** The settings kept encrypted: keys, secrets, tokens, the alert webhook. */
@@ -94,7 +118,7 @@ trait Settings
     /** Changes some shop-wide settings and keeps the rest; an empty secret keeps the stored one. */
     public static function updateGlobalSettings(array $changes): void
     {
-        $current = self::globalSettings() ?? [];
+        $current = self::storedSettings() ?? [];
         foreach ($changes as $key => $value) {
             if (in_array($key, self::secretKeys(), true) && ($value === null || $value === '')) {
                 unset($changes[$key]);
@@ -106,10 +130,10 @@ trait Settings
     /** Empties one shop-wide setting. The only way to remove a saved secret: saving an empty one keeps it. */
     public static function forgetGlobalSetting(string $key): void
     {
-        self::saveGlobalSettings(array_diff_key(self::globalSettings() ?? [], [$key => true]), self::secretKeys());
+        self::saveGlobalSettings(array_diff_key(self::storedSettings() ?? [], [$key => true]), self::secretKeys());
     }
 
-    private static function encryptSetting(string $value): string
+    public static function encryptSetting(string $value): string
     {
         try {
             return \Illuminate\Support\Facades\Crypt::encryptString($value);
@@ -118,7 +142,7 @@ trait Settings
         }
     }
 
-    private static function decryptSetting(string $value): string
+    public static function decryptSetting(string $value): string
     {
         if (str_starts_with($value, 'plain:')) {
             return substr($value, 6);
@@ -148,7 +172,7 @@ trait Settings
                 return $key === 'backend' && $connection === 'silo' ? 'silo' : null;
             }
         }
-        if (!in_array($key, self::CONNECTION_KEYS, true) && in_array($key, self::globalKeys(), true) && ($global = self::globalSettings()) !== null) {
+        if (!in_array($key, self::CONNECTION_KEYS, true) && ($global = self::globalSettings()) !== null && (isset($global[$key]) || in_array($key, self::globalKeys(), true))) {
             return $global[$key] ?? null;
         }
 

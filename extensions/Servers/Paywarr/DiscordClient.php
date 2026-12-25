@@ -81,6 +81,21 @@ class DiscordClient
         return array_map(fn ($r) => ['id' => $r['id'], 'name' => $r['name']], $out);
     }
 
+    /** The Discord servers the bot is in: ID => name. @return array<string, string> */
+    public function guilds(): array
+    {
+        return array_column($this->call('get', '/users/@me/guilds') ?? [], 'name', 'id');
+    }
+
+    /** The channels a message can go to: ID => "#name", in Discord's order. @return array<string, string> */
+    public function textChannels(string $guildId): array
+    {
+        $channels = array_filter($this->call('get', '/guilds/' . $this->id($guildId) . '/channels') ?? [], fn ($c) => in_array((int) ($c['type'] ?? -1), [0, 5], true));
+        usort($channels, fn ($a, $b) => ($a['position'] ?? 0) <=> ($b['position'] ?? 0));
+
+        return array_map(fn ($name) => '#' . $name, array_column($channels, 'name', 'id'));
+    }
+
     private function id(string $id): string
     {
         if (!ctype_digit($id)) {

@@ -1277,7 +1277,7 @@ test('Tautulli: plays, new titles and libraries in Tracearr\'s fields; posters o
 });
 test('Tautulli: stream limits stop the newest Plex stream through Tautulli', function () {
     \Illuminate\Support\Facades\Mail::$sent = [];
-    \Illuminate\Support\Facades\Cache::forget('paywarr:tautulli:seen');
+    \Illuminate\Support\Facades\Cache::$store = [];
     $now = time();
     $service = adminCustomer(true, ['max_streams' => '1']);
     $service->loadedProperties = ['wizarr_users' => '5:Mette:plex'];

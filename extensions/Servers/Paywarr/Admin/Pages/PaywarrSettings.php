@@ -106,7 +106,7 @@ class PaywarrSettings extends Page
     public function mount(): void
     {
         Paywarr::migrateSettings();
-        $values = Paywarr::globalSettings() ?? [];
+        $values = Paywarr::storedSettings() ?? [];
         $fill = [];
         foreach (self::fields() as $name => $field) {
             if (!in_array($name, Paywarr::globalKeys(), true)) {
@@ -186,7 +186,7 @@ class PaywarrSettings extends Page
                 $connectionFields[$name]['description'] = trim(($field['description'] ?? '') . ' Leave blank to keep a saved credential.');
             }
             $description = function () use ($help, $integration, $prefix): string {
-                $values = Paywarr::globalSettings() ?? [];
+                $values = Paywarr::storedSettings() ?? [];
                 $saved = array_filter($integration, fn ($name) => trim((string) ($values[$name] ?? '')) !== '');
                 $status = match (true) {
                     $saved === [] => 'Not set up',
@@ -230,7 +230,7 @@ class PaywarrSettings extends Page
     /** A saved secret is never sent to the browser. The field says that there is one, and it can be removed. */
     private function secret(TextInput $input, string $name): TextInput
     {
-        $saved = fn (): bool => trim((string) Paywarr::setting($name)) !== '';
+        $saved = fn (): bool => trim((string) (Paywarr::storedSettings()[$name] ?? '')) !== '';
         $placeholder = $input->getPlaceholder();
 
         return $input

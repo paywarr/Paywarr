@@ -7,6 +7,7 @@ use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
 use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Throwable;
@@ -24,13 +25,13 @@ trait Posters
     /** A poster path Tracearr or Tautulli gave, which Paywarr may list. */
     public static function isPosterPath(string $path): bool
     {
-        return TracearrClient::isPosterPath($path) || TautulliClient::isPosterPath($path);
+        return PlaySources::isPosterPath($path);
     }
 
     /** The poster path for a title from recentlyAdded() (Tracearr's image proxy, or Tautulli's own); null without an ID. */
     public static function addedPosterPath(array $row): ?string
     {
-        if (TautulliClient::isPosterPath((string) ($row['poster_url'] ?? ''))) {
+        if (TautulliClient::isPosterPath(preg_replace('/^\d+~/', '', (string) ($row['poster_url'] ?? '')))) {
             return (string) $row['poster_url'];
         }
         $id = (string) ($row['rating_key'] ?? '');
@@ -44,7 +45,10 @@ trait Posters
             default => '/Items/' . $id . '/Images/Primary',
         };
 
-        return '/api/v1/images/proxy?' . http_build_query(['server' => $server, 'url' => $path, 'width' => 300, 'height' => 450, 'fallback' => 'poster']);
+        // A second Tracearr's row carries its number (PlaySources): the path goes back to that one.
+        [$from, $server] = preg_match('/^(\d+~)(.*)$/s', $server, $m) ? [$m[1], $m[2]] : ['', $server];
+
+        return $from . '/api/v1/images/proxy?' . http_build_query(['server' => $server, 'url' => $path, 'width' => 300, 'height' => 450, 'fallback' => 'poster']);
     }
 
     /** The media server's ID of a title: the show for an episode, else the title itself. */

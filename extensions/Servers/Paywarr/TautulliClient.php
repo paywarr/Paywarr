@@ -46,7 +46,7 @@ class TautulliClient implements PlaySource
     public function streams(): array
     {
         $now = time();
-        $seen = Cache::get('paywarr:tautulli:seen', []);
+        $seen = Cache::get($seenKey = 'paywarr:tautulli:seen:' . hash('sha256', rtrim($this->baseUrl, '/')), []);
         $rows = [];
         $still = [];
         foreach (array_filter($this->call('get_activity')['sessions'] ?? [], 'is_array') as $s) {
@@ -68,7 +68,7 @@ class TautulliClient implements PlaySource
                 'platform' => (string) ($s['platform'] ?? ''),
             ];
         }
-        Cache::put('paywarr:tautulli:seen', $still, 86400);
+        Cache::put($seenKey, $still, 86400);
 
         return $rows;
     }

@@ -232,7 +232,8 @@ class Handler(BaseHTTPRequestHandler):
             status, payload, extra = stub_silo.handle(STATE, method, path[len("/silo"):], query, body, self.headers)
             return self.send_raw(status, payload, extra)
 
-        for provider in ("sonarr", "radarr"):
+        # "sonarr4k" and "radarr4k" are second ones, with titles of their own.
+        for provider in ("sonarr", "radarr", "sonarr4k", "radarr4k"):
             if path.startswith(f"/{provider}/api/v3/"):
                 query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
                 return self.handle_arr(provider, method, path.split("/api/v3/")[1], query, body)
@@ -704,6 +705,12 @@ class Handler(BaseHTTPRequestHandler):
         if arr["unavailable"]:
             return self.send_json(503, {})
 
+        if method == "GET" and path == "system/status":
+            return self.send_json(200, {"appName": provider[:6].capitalize(), "version": "5.1.2"})
+        if method == "GET" and path == "rootfolder":
+            return self.send_json(200, [{"id": 1, "path": "/movies4k" if provider.endswith("4k") else "/movies"}])
+        if method == "GET" and path == "calendar":
+            return self.send_json(200, arr.get("calendar", {}).get(provider, []))
         if method == "GET" and path == "queue":
             records = arr.get("queue", {}).get(provider, [])
             return self.send_json(200, {"records": records, "totalRecords": len(records)})
@@ -723,7 +730,7 @@ class Handler(BaseHTTPRequestHandler):
             if arr["fail_command"]:
                 return self.send_json(503, {})
             return self.send_json(201, {"id": 101})
-        if provider == "radarr":
+        if provider.startswith("radarr"):
             if method == "GET" and path == "movie":
                 movie = arr["movies"].get(query.get("tmdbId"))
                 return self.send_json(200, [movie] if movie else [])
@@ -733,7 +740,7 @@ class Handler(BaseHTTPRequestHandler):
                 movie = body | {"id": 51, "title": "The Matrix", "hasFile": False}
                 arr["movies"][str(body["tmdbId"])] = movie
                 return self.send_json(201, movie)
-        if provider == "sonarr":
+        if provider.startswith("sonarr"):
             series = {"id": 15, "title": "A Series", "monitored": True}
             if method == "GET" and path == "series":
                 return self.send_json(200, [series])
@@ -767,7 +774,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"ok": True})
 
         if path == "/_test/arr":
-            for flag in ("unavailable", "fail_command", "queue", "disks", "configuration"):
+            for flag in ("unavailable", "fail_command", "queue", "disks", "configuration", "calendar"):
                 if flag in body:
                     STATE["arr"][flag] = body[flag]
             if "import" in body:

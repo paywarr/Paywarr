@@ -17,7 +17,7 @@ final class ProductServerFields
     private const BASIC_FIELDS = ['settings.silo_access_group_id', 'settings.library_ids', 'settings.additional_server_ids', 'error'];
 
     private const PRODUCT_GROUPS = [
-        'Requests' => ['settings.seerr_included', 'settings.direct_arr_requests', 'settings.request_server_ids', 'settings.extra_requests'],
+        'Requests' => ['settings.seerr_included', 'settings.direct_arr_requests', 'settings.requests_radarr', 'settings.requests_sonarr', 'settings.request_server_ids', 'settings.extra_requests'],
         'Invitations and customer access' => ['settings.login_url', 'settings.link_lifetime', 'settings.max_streams',
             'settings.extra_users_max', 'settings.extra_users_share_streams'],
         'Trials, gifts and free access' => ['settings.trial_days', 'settings.gift_months', 'settings.free_access'],

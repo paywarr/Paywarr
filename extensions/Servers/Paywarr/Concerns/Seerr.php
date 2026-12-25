@@ -32,6 +32,7 @@ use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
 use Paymenter\Extensions\Servers\Paywarr\DiscordException;
 use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
@@ -158,8 +159,8 @@ trait Seerr
     {
         if ($this->usesDirectRequests($settings)) {
             return [
-                'Radarr' => $this->directArr('movie') ? 'Direct · Movies' : 'Set the URL, API key, root folder and quality profile in Paywarr Settings.',
-                'Sonarr' => $this->directArr('episode') ? 'Direct · Missing episodes from existing series' : 'Set the URL and API key in Paywarr Settings.',
+                'Radarr' => $this->directArr('movie', $settings) ? 'Direct · Movies' : 'Set the URL, API key, root folder and quality profile in Paywarr Settings.',
+                'Sonarr' => $this->directArr('episode', $settings) ? 'Direct · Missing episodes from existing series' : 'Set the URL and API key in Paywarr Settings.',
             ];
         }
         $rows = [];
@@ -217,7 +218,7 @@ trait Seerr
     private function requestTopUpScope(array $settings): ?string
     {
         if ($this->usesDirectRequests($settings)) {
-            return $this->directArr('movie') || $this->directArr('episode') ? '' : null;
+            return $this->directArr('movie', $settings) || $this->directArr('episode', $settings) ? '' : null;
         }
         if (in_array('primary', $this->requestServerSelection($settings), true) && ($this->isSilo() || $this->seerrConfigured())) {
             return '';
@@ -601,10 +602,10 @@ trait Seerr
         return null;
     }
 
-    /** The configured Seerr instances: "1" (the first fields), "2", "3". */
+    /** The Seerrs that work, by number, the default first: "1" (the first fields), "2", … */
     private function seerrInstances(): array
     {
-        return array_values(array_filter(['1', '2', '3'], fn ($n) => trim((string) $this->config($this->seerrPrefix($n) . 'url')) !== ''
+        return array_values(array_filter(array_map('strval', Connections::numbers('seerr')), fn ($n) => trim((string) $this->config($this->seerrPrefix($n) . 'url')) !== ''
             && trim((string) $this->config($this->seerrPrefix($n) . 'api_key')) !== ''));
     }
 
@@ -784,7 +785,7 @@ trait Seerr
     public function checkSeerrServer(array $productSettings, array $properties, string|array|null $seerrTypes = null): void
     {
         if ($this->usesDirectRequests($productSettings)) {
-            if ($this->directRequestPlan($productSettings, $properties) !== null && !$this->directArr('movie') && !$this->directArr('episode')) {
+            if ($this->directRequestPlan($productSettings, $properties) !== null && !$this->directArr('movie', $productSettings) && !$this->directArr('episode', $productSettings)) {
                 throw new DisplayException(self::t('Requests are being set up. Please contact the shop before ordering this package.'));
             }
 

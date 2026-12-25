@@ -6,30 +6,42 @@ use App\Exceptions\DisplayException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Paymenter\Extensions\Servers\Paywarr\ArrClient;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Throwable;
 
 trait ArrOperations
 {
-    private function arrOperationsSources(): array
+    /**
+     * Every Sonarr and Radarr that works, a type's default first: "sonarr" is the first one, "sonarr:2" the next.
+     *
+     * @return array<string, array{type: string, n: int, name: string, url: string, key: string}>
+     */
+    private function arrConnections(string ...$types): array
     {
-        $sources = [];
-        foreach (['sonarr', 'radarr'] as $name) {
-            $connection = $this->anyServer($name . '_url');
-            $url = trim((string) $connection->config($name . '_url'));
-            $key = trim((string) $connection->config($name . '_api_key'));
-            if ($url !== '' && $key !== '') {
-                $sources[$name] = ['client' => new ArrClient($url, $key, 5), 'id' => hash('sha256', rtrim($url, '/'))];
+        $found = [];
+        foreach ($types ?: ['sonarr', 'radarr'] as $type) {
+            $names = array_column(Connections::all($type), 'name', 'n');
+            foreach (Connections::numbers($type) as $n) {
+                $source = $this->anyServer(Connections::key($type, $n, $type . '_url'));
+                $url = rtrim(trim((string) $source->config(Connections::key($type, $n, $type . '_url'))), '/');
+                $key = trim((string) $source->config(Connections::key($type, $n, $type . '_api_key')));
+                if ($url !== '' && $key !== '') {
+                    $found[$type . ($n > 1 ? ':' . $n : '')] = ['type' => $type, 'n' => $n, 'name' => $names[$n] ?? ucfirst($type), 'url' => $url, 'key' => $key];
+                }
             }
         }
 
-        return $sources;
+        return $found;
+    }
+
+    private function arrOperationsSources(): array
+    {
+        return array_map(fn (array $arr) => ['client' => new ArrClient($arr['url'], $arr['key'], 5), 'id' => hash('sha256', $arr['url']), 'name' => $arr['name']], $this->arrConnections());
     }
 
     public function arrConnectionNames(): array
     {
-        $names = array_keys($this->arrOperationsSources());
-
-        return array_combine($names, array_map('ucfirst', $names));
+        return array_map(fn (array $arr) => $arr['name'], $this->arrConnections());
     }
 
     public function arrConfigurationOptions(string $provider, string $type): array
@@ -89,7 +101,7 @@ trait ArrOperations
     public function arrOperations(): array
     {
         $operations = [];
-        foreach ($this->arrOperationsSources() as $name => ['client' => $client, 'id' => $id]) {
+        foreach ($this->arrOperationsSources() as $name => ['client' => $client, 'id' => $id, 'name' => $title]) {
             $source = Cache::remember('paywarr:arr-operations:' . $name . ':' . $id, 60, function () use ($client): array {
                 $result = ['queue' => [], 'total' => 0, 'disks' => [], 'errors' => []];
                 try {
@@ -115,7 +127,7 @@ trait ArrOperations
                 $disk['days'] = self::arrDaysUntilFull($samples, $disk, time());
             }
             unset($disk);
-            $operations[ucfirst($name)] = $source;
+            $operations[$title] = $source;
         }
 
         return $operations;
@@ -126,7 +138,7 @@ trait ArrOperations
     {
         $now ??= time();
         $day = gmdate('Y-m-d', $now);
-        foreach ($this->arrOperationsSources() as $name => ['client' => $client, 'id' => $id]) {
+        foreach ($this->arrOperationsSources() as $name => ['client' => $client, 'id' => $id, 'name' => $title]) {
             $queueKey = 'arr-queue:' . $name . ':' . $id;
             try {
                 $previous = self::storeGet($queueKey, []);
@@ -135,7 +147,7 @@ trait ArrOperations
                     self::storePut($queueKey, $samples);
                 }
             } catch (Throwable $e) {
-                Log::info('Paywarr: download queue sample unavailable for ' . ucfirst($name) . '.');
+                Log::info('Paywarr: download queue sample unavailable for ' . $title . '.');
             }
 
             $key = 'arr-disks:' . $name . ':' . $id;
@@ -150,7 +162,7 @@ trait ArrOperations
                     self::storePut($key, array_slice($history, -30, null, true));
                 }
             } catch (Throwable $e) {
-                Log::info('Paywarr: disk space sample unavailable for ' . ucfirst($name) . '.');
+                Log::info('Paywarr: disk space sample unavailable for ' . $title . '.');
             }
         }
     }
