@@ -46,7 +46,8 @@ come, and bring `views/media/more.blade.php`, which gets `$media`:
 | --- | --- | --- |
 | `playing` | What plays on the customer's own users: title, episode, device, how far, `id` to stop it | Tracearr or Tautulli |
 | `streams` | How many may play at the same time, when one subscription says so; else 0 | Nothing |
-| `shelves` | `continue`, `because`, `new`, `popular`, each with posters | Tracearr, Tautulli or Silo |
+| `servers` | Name and type of each media server, as in `services` | Nothing |
+| `shelves` | `continue`, `seen` (the last week, with the time in `at`), `because`, `new`, `popular`, each with posters | Tracearr, Tautulli or Silo |
 | `episodes` | New episodes of series the customer follows | Same |
 | `requests` | Their own requests, the step each is at (1 asked, 2 on its way, 3 ready, 0 neither) and what is left | Seerr |
 | `library`, `libraries` | What is in the libraries the subscription gives access to | Tracearr |

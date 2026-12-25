@@ -47,7 +47,7 @@ function plays(array $servers, array $history = [], array $streams = []): PlaySo
 /** The extension with that play source, and nothing kept from another test. */
 function mediaExt(PlaySource $source): Paywarr
 {
-    foreach (['paywarr:plays:30', 'paywarr:streams:now', 'paywarr:tracearr:silo', 'paywarr:catalog-tracearr-servers', 'paywarr:continue:v3:1', 'paywarr:recs:v4:1'] as $key) {
+    foreach (['paywarr:plays:30', 'paywarr:streams:now', 'paywarr:tracearr:silo', 'paywarr:catalog-tracearr-servers', 'paywarr:plays:v1:1', 'paywarr:recs:v4:1'] as $key) {
         Cache::forget($key);
     }
     $ext = ext(['tracearr_url' => 'http://tracearr.test', 'tracearr_api_key' => 'k']);
@@ -388,4 +388,11 @@ test('media: every design that draws the parts keeps to what it is given, loads 
         }
         ok(!preg_match('/https:\/\/|data:image|lorem|sintel/i', $more), "$name brings no titles or pictures of its own");
     }
+});
+
+test('media: what was seen lately holds each title once a day, with its time, and nothing older', function () {
+    $play = fn (string $title, string $at, float $percent = 100, string $path = '/p') => ['title' => $title, 'show' => '', 'percent' => $percent, 'watched' => $percent > 90, 'path' => $path, 'at' => strtotime($at)];
+    $plays = [$play('A', '2026-12-25 21:00'), $play('A', '2026-12-25 19:00'), $play('A', '2026-12-24 20:00', 40), $play('B', '2026-12-24 18:00', 1), $play('C', '2026-12-23 18:00', 50, ''), $play('D', '2026-12-10 18:00')];
+    $seen = Paywarr::seenTitles($plays, strtotime('2026-12-17'));
+    same([['A', '25 21'], ['A', '24 20']], array_map(fn ($p) => [$p['title'], date('d H', $p['at'])], $seen), 'the latest play of a title each day; not a glance, nor one without a poster');
 });

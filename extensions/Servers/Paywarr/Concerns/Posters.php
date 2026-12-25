@@ -255,6 +255,19 @@ trait Posters
         return array_slice(array_values(array_filter($titles)), 0, $limit);
     }
 
+    /** What was played lately, also to the end: each title once a day, the latest first. */
+    public static function seenTitles(array $plays, int $since, int $limit = 24): array
+    {
+        $seen = [];
+        foreach ($plays as $p) {
+            if ($p['at'] >= $since && $p['path'] !== '' && $p['percent'] >= 3) {
+                $seen[strtolower(($p['show'] ?? '') . '|' . $p['title']) . date('Ymd', $p['at'])] ??= $p;
+            }
+        }
+
+        return array_slice(array_values($seen), 0, $limit);
+    }
+
     /** New and popular titles for everyone, kept an hour. */
     public function shelves(): array
     {
@@ -285,10 +298,16 @@ trait Posters
         });
     }
 
-    /** The customer's half-watched titles (Tracearr, and Silo itself when Tracearr doesn't watch it), kept 10 minutes. */
+    /** The customer's half-watched titles. */
     public function continueWatching($user): array
     {
-        return Cache::remember('paywarr:continue:v3:' . $user->id, 600, function () use ($user) {
+        return $this->myPlays($user)['continue'];
+    }
+
+    /** The customer's plays (Tracearr, and Silo itself when Tracearr doesn't watch it): "continue" and "seen", the last week. Kept 10 minutes. */
+    private function myPlays($user): array
+    {
+        return Cache::remember('paywarr:plays:v1:' . $user->id, 600, function () use ($user) {
             $plays = [];
             $silo = [];
             $viaTracearr = $this->tracearrHasSilo();
@@ -338,7 +357,7 @@ trait Posters
             }
             usort($plays, fn ($a, $b) => $b['at'] <=> $a['at']);
 
-            return self::keyPosters(self::continueTitles($plays));
+            return ['continue' => self::keyPosters(self::continueTitles($plays)), 'seen' => self::keyPosters(self::seenTitles($plays, time() - 8 * 86400))];
         });
     }
 
@@ -427,7 +446,7 @@ trait Posters
 
     /**
      * The customer's shelves, only titles from their own libraries: "continue",
-     * "because" (title, items), "new" and "popular". Every item has its
+     * "seen" (the last week, "at"), "because" (title, items), "new" and "popular". Every item has its
      * picture ("src") and, where the customer can open it, "url";
      * "direct": it opens at the title, else at the server's start page.
      */
@@ -471,11 +490,12 @@ trait Posters
 
         $shelves = [
             'continue' => $on('continue', fn () => array_map(fn (array $item) => $this->withBackdrop($item, $bad), $shelf($this->continueWatching($user), 12))),
+            'seen' => $on('continue', fn () => $shelf($this->myPlays($user)['seen'], 24)),
             'because' => ['title' => (string) $recs['seed'], 'items' => $recs['seed'] !== null ? $shelf($inCatalog($recs['items']), 20) : []],
             'new' => $on('new', fn () => $shelf($inCatalog($all['new']), 20)),
             'popular' => $on('popular', fn () => $shelf($inCatalog($all['popular']), 20)),
         ];
-        $shown = array_merge($shelves['continue'], $shelves['because']['items'], $shelves['new'], $shelves['popular']);
+        $shown = array_merge($shelves['continue'], $shelves['seen'], $shelves['because']['items'], $shelves['new'], $shelves['popular']);
         self::givePictures((string) $user->id, array_merge(array_column($shown, 'path', 'key'), ...array_column($shown, 'arts')));
 
         return $shelves;
