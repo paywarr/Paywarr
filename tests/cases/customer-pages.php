@@ -452,13 +452,13 @@ test('media operations: Arr edits preserve the rest of each resource and record 
     same(2, count($events), 'the log records only successful changes');
 });
 test('designs: posters only when the selection is for visitors, and only their addresses', function () {
-    \Illuminate\Support\Facades\Cache::put('paywarr:shelves:v2', ['popular' => [['title' => 'A secret title', 'year' => 2020, 'type' => 'movie', 'key' => 'aaaaaaaaaaaaaaaa']],
-        'new' => [['title' => 'Another', 'year' => null, 'type' => 'show', 'key' => 'bbbbbbbbbbbbbbbb']]], 60);
+    \Illuminate\Support\Facades\Cache::put('paywarr:shelves:v3', ['popular' => [['title' => 'A secret title', 'year' => 2020, 'type' => 'movie', 'key' => 'aaaaaaaaaaaaaaaa', 'path' => '/a']],
+        'new' => [['title' => 'Another', 'year' => null, 'type' => 'show', 'key' => 'bbbbbbbbbbbbbbbb', 'path' => '/b']]], 60);
     same([], (new TestWizarr(['showcase' => '0']))->showcaseImages(8), 'off: none');
     $images = (new TestWizarr(['showcase' => '1']))->showcaseImages(1);
     same(1, count($images), 'on: as many as asked for');
     ok(str_contains($images[0], 'aaaaaaaaaaaaaaaa') && !str_contains($images[0], 'secret'), 'through Paywarr, without the title');
-    \Illuminate\Support\Facades\Cache::forget('paywarr:shelves:v2');
+    \Illuminate\Support\Facades\Cache::forget('paywarr:shelves:v3');
 });
 
 test('coming soon: Sonarr episodes per show and day, Radarr movies on their home release; nothing already there', function () {

@@ -268,22 +268,22 @@ trait Streams
         $known = [];
         try {
             foreach ($source->servers() as $server) {
-                $known[strtolower(trim((string) ($server['server_name'] ?? '')))] = true;
+                $known += array_flip(self::rowMarks($server));
             }
         } catch (Throwable $e) {
             // The streams' own servers then, below.
         }
         foreach ($streams as $stream) {
-            $known[strtolower(trim((string) ($stream['server_name'] ?? '')))] = true;
+            $known += array_flip(self::rowMarks($stream));
         }
         $byService = [];
         foreach ($streams as $stream) {
             $account = strtolower((string) ($stream['server_type'] ?? '')) . '|' . strtolower((string) ($stream['username'] ?? ''));
-            $server = strtolower(trim((string) ($stream['server_name'] ?? '')));
+            $server = array_flip(self::rowMarks($stream));
             foreach ($limited[$account] ?? [] as [$service, $max, $group, $on]) {
                 // Someone else's when it plays on another server than theirs. A server the play source
-                // calls something else than Paywarr can't be told apart: the name counts, or no limit would hold.
-                if (is_array($on) && $server !== '' && !isset($on[$server]) && array_intersect_key($on, $known)) {
+                // Paywarr has no link to can't be told apart: the name counts, or no limit would hold.
+                if (is_array($on) && $server && !array_intersect_key($on, $server) && array_intersect_key($on, $known)) {
                     continue;
                 }
                 $byService[$group] ??= ['service' => $service, 'max' => $max, 'streams' => []];

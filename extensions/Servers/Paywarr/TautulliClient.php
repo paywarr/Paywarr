@@ -210,29 +210,29 @@ class TautulliClient implements PlaySource
 
     /**
      * A poster through Tautulli's image proxy, by Plex's ID of the title
-     * only ("tautulli:123"), so nothing else can be asked for.
+     * only ("tautulli:123", or "tautulli-art:123:720" for the wide one), so
+     * nothing else can be asked for.
      */
     public function poster(string $path): ?array
     {
         if (!self::isPosterPath($path)) {
             return null;
         }
+        [$kind, $id, $width] = [...explode(':', $path), 300];
+        $what = $kind === 'tautulli-art' ? ['img' => '/library/metadata/' . $id . '/art', 'width' => $width, 'height' => intdiv($width * 9, 16)] : ['rating_key' => $id, 'width' => 300, 'height' => 450];
         try {
             $response = Http::withHeaders(['Accept' => 'image/*'])->timeout($this->timeout)
-                ->get(rtrim($this->baseUrl, '/') . '/api/v2?' . http_build_query(['apikey' => $this->apiKey, 'cmd' => 'pms_image_proxy',
-                    'rating_key' => substr($path, 9), 'width' => 300, 'height' => 450, 'img_format' => 'jpg']));
+                ->get(rtrim($this->baseUrl, '/') . '/api/v2?' . http_build_query(['apikey' => $this->apiKey, 'cmd' => 'pms_image_proxy', 'img_format' => 'jpg'] + $what));
         } catch (Throwable $e) {
             return null;
         }
-        $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
 
-        return $response->status() === 200 && str_starts_with($type, 'image/') && $type !== 'image/svg+xml' && $response->body() !== ''
-            ? ['body' => $response->body(), 'type' => $type] : null;
+        return OwnClient::picture($response);
     }
 
     public static function isPosterPath(string $path): bool
     {
-        return (bool) preg_match('~^tautulli:[1-9][0-9]{0,11}$~', $path);
+        return (bool) preg_match('~^tautulli(:[1-9]\d{0,11}|-art:[1-9]\d{0,11}:\d{3,4})$~', $path);
     }
 
     public static function posterPath(string $ratingKey): string

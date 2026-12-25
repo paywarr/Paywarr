@@ -158,9 +158,10 @@ trait TracearrExtras
 
     /**
      * Active Tracearr servers only. Select exactly one match, and count each library once.
+     * $links: connection => Tracearr's ID (playServers()), before any name.
      * $alone: the types the shop has one server of; only such a server may have another name in Tracearr.
      */
-    public static function catalogLibraries(array $libraries, array $servers, array $targets, array $alone = []): array
+    public static function catalogLibraries(array $libraries, array $servers, array $targets, array $alone = [], array $links = []): array
     {
         $byType = [];
         foreach ($servers as $server) {
@@ -177,8 +178,8 @@ trait TracearrExtras
         foreach ($targets as $target) {
             $candidates = $byType[$target['type']] ?? [];
             $name = trim($target['name']);
-            $matching = $name === '' ? [] : array_filter($candidates, fn ($candidate) => strcasecmp($candidate, $name) === 0);
-            if ($matching === [] && count($candidates) === 1 && count($connections[$target['type']]) === 1 && in_array($target['type'], $alone, true)) {
+            $matching = isset($links[$target['connection']]) ? array_intersect_key($candidates, [$links[$target['connection']] => 1]) : ($name === '' ? [] : array_filter($candidates, fn ($candidate) => strcasecmp($candidate, $name) === 0));
+            if ($matching === [] && !isset($links[$target['connection']]) && count($candidates) === 1 && count($connections[$target['type']]) === 1 && in_array($target['type'], $alone, true)) {
                 $matching = $candidates;
             }
             if (count($matching) !== 1) {
@@ -203,11 +204,11 @@ trait TracearrExtras
         if ($targets === [] || !($libraries = $this->trLibraries())) {
             return [];
         }
-        $servers = Cache::remember('paywarr:catalog-tracearr-servers', 300, fn () => $this->playSource()?->servers() ?? []);
+        $servers = $this->playSourceServers() ?? [];
 
         $alone = array_keys(array_count_values(array_column($this->shopServers(), 'type')), 1, true);
 
-        return self::catalogLibraries($libraries, $servers, $targets, $alone);
+        return self::catalogLibraries($libraries, $servers, $targets, $alone, array_map(fn ($link) => $link['id'], $this->playServers()));
     }
 
     /* -------------------------------------------------------- new devices */

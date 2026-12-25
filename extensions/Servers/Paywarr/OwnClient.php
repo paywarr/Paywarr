@@ -81,6 +81,24 @@ class OwnClient implements MediaAccessClient
         return [['id' => self::SERVER_ID, 'name' => $this->label(), 'server_type' => $this->type, 'verified' => true, 'external_url' => $this->publicUrl]];
     }
 
+    /** A title's wide picture, made no wider than asked for; null when it has none. @return array{body: string, type: string}|null */
+    public function backdrop(string $id, int $width): ?array
+    {
+        try {
+            return self::picture($this->send('GET', '/Items/' . rawurlencode($id) . '/Images/Backdrop?maxWidth=' . $width . '&quality=82'));
+        } catch (WizarrException) {
+            return null;
+        }
+    }
+
+    /** An answer as a picture; null when it is something else, or a drawing that could carry a script. */
+    public static function picture($response): ?array
+    {
+        $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
+
+        return $response->status() === 200 && str_starts_with($type, 'image/') && $type !== 'image/svg+xml' && $response->body() !== '' ? ['body' => $response->body(), 'type' => $type] : null;
+    }
+
     /** The native library IDs used by the media server and Tracearr. */
     public function catalogLibraryIds(array $localIds): array
     {

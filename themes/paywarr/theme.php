@@ -97,6 +97,9 @@ return [
             'description' => 'For every layout but the design\'s own. Empty = all of them. A part you leave out is hidden, except "Membership and extensions": customers need its notices.',
         ],
 
+        // --- Media servers on the dashboard (docs/media-experience.md) ------
+        ...require __DIR__ . '/data/media-fields.php',
+
         // --- Same options as the default theme -----------------------------
         [
             'name' => 'direct_checkout',

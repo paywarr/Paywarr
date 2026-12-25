@@ -202,7 +202,7 @@ trait Health
                     . (($server['reason'] ?? '') !== '' ? ': ' . $this->shorten((string) $server['reason']) : '') . '.';
             }
         }
-        array_push($problems, ...$this->unmatchedServerNames());
+        array_push($problems, ...$this->unlinkedServers());
 
         return $problems;
     }
