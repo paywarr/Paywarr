@@ -134,6 +134,7 @@ Playing itself always happens in the media server's own app.
 | Crimson | Its own, all of them |
 | Meridian | Its own, all of them: a disc eclipsed as far as a title is seen, and moons |
 | Nova | Its own, all of them: a lane in time for each server, with the week's titles and what comes |
+| Ember | Its own, all of them: a metal plate for each server, and posters warm as far as they are seen |
 | Every other design | Paywarr's classic cards, from the same data |
 
 ## Plan for the other designs
@@ -157,7 +158,7 @@ from what the design already is. None gets Crimson's rack, shelf, cells or dock.
 1. **Crimson and this layer**: done. The data is proven in one design before others depend on it.
 2. **Meridian**: done.
 3. **Nova**: done.
-4. **Ember**, then **Jade**.
+4. **Ember**: done. Then **Jade**.
 5. **Clean-up**: when all four draw it themselves, decide whether the classic cards stay for the remaining designs.
 
 One design is one pull request, with pictures for the owner to approve before the code. Each is done when:
