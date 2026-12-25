@@ -32,6 +32,7 @@ unset($field);
 
 // What its buttons and cards are called.
 $theme['parts']['button'] .= ', .mr-button:not(.is-quiet, .is-ghost)';
-$theme['parts']['card'] .= ', .mr-panel, .mr-sheet';
+// The dashboard's lists have no frame here, so a line around cards leaves them alone.
+$theme['parts']['card'] = str_replace('.hub-tile', '.hub-tile:not(.hub-detail)', $theme['parts']['card']) . ', .mr-panel, .mr-sheet';
 
 return $theme;

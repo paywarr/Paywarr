@@ -172,7 +172,7 @@ return [
         'headline' => '[data-pw-headline]',
         'lead' => '[data-pw-headline] ~ p, [data-pw-headline] + div',
         'heading' => 'main h1',
-        'button' => '.ag-button:not(.bg-red-700, :has(+ .bg-red-700)), .hub-cta, .hub-account-button',
+        'button' => '.ag-button:not(.bg-red-700, :has(+ .bg-red-700)), .hub-cta, .hub-account-button, .bg-primary.text-white:is(a, button)',
         'card' => '.ag-card, .hub-tile',
         'product' => '[data-pw-product]',
         'logo' => '[data-pw-logo]',
