@@ -3,7 +3,6 @@
 namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
-use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
@@ -145,7 +144,7 @@ trait Posters
                     'server_type' => strtolower((string) ($p['server_type'] ?? '')), 'server_id' => $p['server_id'] ?? null,
                 'library_id' => $p['library_id'] ?? null, 'path' => $poster, 'id' => self::titleId($p)];
             }
-            if (isset($accounts[$who])) {
+            if (self::ownsDeviceRow($accounts, $p, (string) ($p['user']['username'] ?? ''))) {
                 $mine[$key] = true;
                 $at = strtotime((string) ($p['started_at'] ?? '')) ?: 0;
                 if ($latest === null || $at > $latest[1]) {
@@ -187,18 +186,12 @@ trait Posters
     /** "Because you watched" for a customer (kept an hour; everyone's plays of 90 days, kept 6 hours). */
     public function recommendations($user): array
     {
-        return Cache::remember('paywarr:recs:v2:' . $user->id, 3600, function () use ($user) {
+        return Cache::remember('paywarr:recs:v3:' . $user->id, 3600, function () use ($user) {
             $source = $this->playSource();
             if ($source === null) {
                 return ['seed' => null, 'items' => []];
             }
-            $accounts = [];
-            foreach (Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
-                ->with(['product.server', 'properties'])->get() as $service) {
-                foreach ($this->streamAccounts(ExtensionHelper::getServiceProperties($service)) as $account) {
-                    $accounts[$account] = true;
-                }
-            }
+            $accounts = $this->deviceAccounts($this->dashboardServices($user));
             if (!$accounts) {
                 return ['seed' => null, 'items' => []];
             }
@@ -263,18 +256,13 @@ trait Posters
     /** The customer's half-watched titles (Tracearr, and Silo itself when Tracearr doesn't watch it), kept 10 minutes. */
     public function continueWatching($user): array
     {
-        return Cache::remember('paywarr:continue:' . $user->id, 600, function () use ($user) {
+        return Cache::remember('paywarr:continue:v2:' . $user->id, 600, function () use ($user) {
             $plays = [];
-            $accounts = [];
             $silo = [];
             $viaTracearr = $this->tracearrHasSilo();
-            foreach (Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
-                ->with(['product.server', 'properties'])->get() as $service) {
-                $properties = ExtensionHelper::getServiceProperties($service);
-                foreach ($this->streamAccounts($properties) as $account) {
-                    $accounts[$account] = true;
-                }
-                foreach ($properties as $key => $value) {
+            $services = $this->dashboardServices($user);
+            foreach ($services as $service) {
+                foreach (ExtensionHelper::getServiceProperties($service) as $key => $value) {
                     if ($key === self::PROP_USERS || str_starts_with((string) $key, self::PROP_USERS . ':')) {
                         foreach ($this->parseUsers((string) $value) as $u) {
                             if (!$viaTracearr && strtolower($u['type']) === 'silo') {
@@ -284,15 +272,17 @@ trait Posters
                     }
                 }
             }
-            if ($accounts && ($source = $this->playSource()) !== null) {
+            if ($this->playSource() !== null) {
                 try {
-                    foreach ($source->history(time() - 30 * 86400, 3000) as $p) {
-                        $account = strtolower((string) ($p['server_type'] ?? '')) . '|' . strtolower((string) ($p['user']['username'] ?? ''));
-                        if (!isset($accounts[$account])) {
+                    $accounts = $this->deviceAccounts($services);
+                    foreach ($accounts ? $this->recentPlays() : [] as $p) {
+                        if (!self::ownsDeviceRow($accounts, $p, (string) ($p['user']['username'] ?? ''))) {
                             continue;
                         }
                         $poster = (string) ($p['poster_url'] ?? '');
-                        $plays[] = ['title' => (string) ($p['media_title'] ?? ''), 'show' => (string) ($p['show_title'] ?? ''), 'type' => (string) ($p['media_type'] ?? ''),
+                        $length = (int) ($p['total_duration_ms'] ?? 0);
+                        $plays[] = ['server' => (string) ($p['server_name'] ?? ''), 'season' => $p['season_number'] ?? null, 'episode' => $p['episode_number'] ?? null,
+                            'left' => $length > 0 && isset($p['progress_ms']) ? max(0, $length - (int) $p['progress_ms']) : null, 'title' => (string) ($p['media_title'] ?? ''), 'show' => (string) ($p['show_title'] ?? ''), 'type' => (string) ($p['media_type'] ?? ''),
                             'server_type' => strtolower((string) ($p['server_type'] ?? '')), 'percent' => (float) ($p['percent_complete'] ?? 0), 'watched' => !empty($p['watched']),
                             'path' => self::isPosterPath($poster) ? $poster : '', 'id' => (string) ($p['rating_key'] ?? ''), 'at' => strtotime((string) ($p['started_at'] ?? '')) ?: 0];
                     }
@@ -305,7 +295,8 @@ trait Posters
                     foreach ($this->forServiceServer($service)->client()->watchHistory($id, 50) as $p) {
                         $duration = (float) ($p['duration_seconds'] ?? 0);
                         $item = (string) ($p['media_item_id'] ?? '');
-                        $plays[] = ['title' => (string) ($p['media_title'] ?? ''), 'show' => (string) ($p['series_title'] ?? ''), 'type' => (string) ($p['media_type'] ?? ''), 'server_type' => 'silo',
+                        $plays[] = ['server' => 'Silo', 'season' => $p['season_number'] ?? null, 'episode' => $p['episode_number'] ?? null, 'left' => null,
+                            'title' => (string) ($p['media_title'] ?? ''), 'show' => (string) ($p['series_title'] ?? ''), 'type' => (string) ($p['media_type'] ?? ''), 'server_type' => 'silo',
                             'percent' => $duration > 0 ? 100 * min(1, (float) ($p['watched_seconds'] ?? 0) / $duration) : 0, 'watched' => !empty($p['completed']),
                             'path' => $item !== '' ? 'silo:' . (int) $service->product->server_id . ':' . $item : '', 'id' => $item, 'at' => strtotime((string) ($p['started_at'] ?? '')) ?: 0];
                     }
@@ -356,9 +347,9 @@ trait Posters
 
     /**
      * A row of posters that scrolls sideways. $titles: show the title (and a
-     * progress bar for "Continue watching"); $links: server type => URL.
+     * progress bar for "Continue watching").
      */
-    private function posterRow(string $title, array $items, bool $titles = true, array $links = []): string
+    private function posterRow(string $title, array $items, bool $titles = true): string
     {
         if (!$items) {
             return '';
@@ -367,9 +358,9 @@ trait Posters
         $html = '<section style="grid-column:1/-1"><h2 style="font-size:1.15rem;font-weight:700;margin:.4rem 0 .7rem">' . $e($title) . '</h2>'
             . '<div style="display:flex;gap:.8rem;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:.5rem;-webkit-overflow-scrolling:touch">';
         foreach ($items as $item) {
-            $url = isset($links[$item['server_type'] ?? '']) ? self::titleLink($item, $links[$item['server_type']]) : '';
+            $url = (string) ($item['url'] ?? '');
             $label = $item['type'] === 'episode' && ($item['show'] ?? '') !== '' ? $item['show'] : $item['title'];
-            $card = '<img src="' . $e($this->posterSrc($item['key'])) . '" alt="' . ($titles ? $e($label) : '') . '" loading="lazy" onerror="this.parentNode.style.display=\'none\'" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:.7rem;background:rgba(127,127,127,.18);display:block">'
+            $card = '<img src="' . $e($item['src']) . '" alt="' . ($titles ? $e($label) : '') . '" loading="lazy" onerror="this.parentNode.style.display=\'none\'" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:.7rem;background:rgba(127,127,127,.18);display:block">'
                 . (isset($item['percent']) ? '<div style="height:4px;border-radius:4px;background:rgba(127,127,127,.3);margin-top:.35rem;overflow:hidden"><div style="height:100%;width:' . (int) $item['percent'] . '%;background:#0891b2"></div></div>' : '')
                 . ($titles ? '<div style="font-size:.85rem;font-weight:600;margin-top:.35rem;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">' . $e($label) . '</div>' : '')
                 . ($titles && ($item['count'] ?? 0) > 1 ? '<div style="font-size:.78rem;opacity:.7">👀 ' . $e(self::t(':n watched it this week', ['n' => (int) $item['count']])) . '</div>' : '');
@@ -379,8 +370,13 @@ trait Posters
         return $html . '</div></section>';
     }
 
-    /** The three rows for the My page. */
-    private function hubPosterRows($user, array $openLinks, array $catalog, array $connectionTypes): string
+    /**
+     * The customer's shelves, only titles from their own libraries: "continue",
+     * "because" (title, items), "new" and "popular". Every item has its
+     * picture ("src") and, where the customer can open it, "url";
+     * "direct": it opens at the title, else at the server's start page.
+     */
+    private function posterShelves($user, array $openLinks, array $catalog, array $connectionTypes): array
     {
         $links = [];
         foreach ($openLinks as $link) {
@@ -407,20 +403,35 @@ trait Posters
         $inCatalog = fn (array $items) => array_values(array_filter($items, fn ($item) => isset(
             $allowed[(string) ($item['server_id'] ?? '')][(string) ($item['library_id'] ?? '')],
         )));
-        try {
-            $shelves = $allowed ? $this->shelves() : ['new' => [], 'popular' => []];
-            $continue = $this->continueWatching($user);
-            $recs = $allowed ? $this->recommendations($user) : ['seed' => null, 'items' => []];
-        } catch (Throwable $e) {
+        $shelves = $allowed ? $this->shelves() : ['new' => [], 'popular' => []];
+        $recs = $allowed ? $this->recommendations($user) : ['seed' => null, 'items' => []];
+        $bad = Cache::get('paywarr:posters:bad', []);
+        $shelf = fn (array $items, int $limit) => array_map(function (array $item) use ($links) {
+            $base = $links[$item['server_type'] ?? ''] ?? '';
+            $url = $base === '' ? '' : self::titleLink($item, $base);
+
+            return $item + ['src' => $this->posterSrc($item['key']), 'url' => $url, 'direct' => $url !== $base];
+        }, self::usablePosters($items, $bad, $limit));
+
+        return [
+            'continue' => $shelf($this->continueWatching($user), 12),
+            'because' => ['title' => (string) $recs['seed'], 'items' => $recs['seed'] !== null ? $shelf($inCatalog($recs['items']), 20) : []],
+            'new' => $shelf($inCatalog($shelves['new']), 20),
+            'popular' => $shelf($inCatalog($shelves['popular']), 20),
+        ];
+    }
+
+    /** The shelves on the classic dashboard. */
+    private function hubPosterRows(array $shelves): string
+    {
+        if (!$shelves) {
             return '';
         }
 
-        $bad = Cache::get('paywarr:posters:bad', []);
-
-        return $this->posterRow(self::t('Continue watching'), self::usablePosters($continue, $bad, 12), true, $links)
-            . ($recs['seed'] !== null ? $this->posterRow(self::t('Because you watched :title', ['title' => $recs['seed']]), self::usablePosters($inCatalog($recs['items']), $bad, 20), true, $links) : '')
-            . $this->posterRow(self::t('New on the server'), self::usablePosters($inCatalog($shelves['new']), $bad, 20), true, $links)
-            . $this->posterRow(self::t('Popular now'), self::usablePosters($inCatalog($shelves['popular']), $bad, 20), true, $links);
+        return $this->posterRow(self::t('Continue watching'), $shelves['continue'])
+            . $this->posterRow(self::t('Because you watched :title', ['title' => $shelves['because']['title']]), $shelves['because']['items'])
+            . $this->posterRow(self::t('New on the server'), $shelves['new'])
+            . $this->posterRow(self::t('Popular now'), $shelves['popular']);
     }
 
     public function showcaseOn(): bool

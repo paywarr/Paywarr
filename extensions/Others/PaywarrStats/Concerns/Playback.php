@@ -23,7 +23,7 @@ trait Playback
     {
         $user = Auth::user();
         try {
-            $check = $this->playbackFor($this->mediaAccounts(array_map(fn ($service) => $this->propertiesOf($service), $this->servicesOf($user))));
+            $check = $this->playbackFor($this->accountsOf($this->servicesOf($user)));
         } catch (Throwable $e) {
             Log::warning('Paywarr Stats: the playback check of user ' . $user->id . ' could not be made: ' . $e->getMessage());
             $check = null;
@@ -96,8 +96,9 @@ trait Playback
             throw $failure;
         }
         $mine = [];
+        $onSilo = $nativeSilo ? $this->siloAccounts($accounts) : [];
         foreach ($streams as $stream) {
-            if (PlaybackCheck::mine($stream, $accounts, $mapping !== '')) {
+            if (PlaybackCheck::mine($stream, isset($stream['user_id']) ? $onSilo : $accounts, $mapping !== '')) {
                 // Only what the page shows; the user's ID and name stay here.
                 $mine[] = array_diff_key($stream, ['user_id' => 1, 'username' => 1]) + ['advice' => PlaybackCheck::advice($stream, fn (string $text, array $replace = []) => self::t($text, $replace))];
             }

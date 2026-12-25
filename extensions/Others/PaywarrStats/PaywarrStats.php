@@ -264,6 +264,8 @@ class PaywarrStats extends Extension
         Event::listen('permissions', fn () => [self::PERMISSION => 'View viewing data (Paywarr Stats)']);
         // A card on Paywarr's dashboard: the customer's month in numbers (Wrapped in December and January).
         Event::listen('paywarr.dashboard.cards', fn () => $this->dashboardCard());
+        // The same as data, for a design that draws it (docs/media-experience.md).
+        Event::listen('paywarr.media.stats', fn ($user) => $this->mediaStats($user));
         Event::listen('navigation.dashboard', fn () => [
             'name' => self::t('Stats overview'),
             'route' => 'extensions.paywarr-stats.admin',
@@ -288,6 +290,24 @@ class PaywarrStats extends Extension
 
         return ($html = $this->dashboardCardHtml($stats, route('extensions.paywarr-stats'), self::wrappedYear() !== null && !in_array((string) ($this->config('wrapped') ?? '1'), ['0', 'off', 'false'], true))) !== ''
             ? ['view' => new HtmlString($html)] : [];
+    }
+
+    /** The customer's month: windows, days (date => ms), streak, devices, shows and latest plays with "src", the page's address. Null without plays. */
+    public function mediaStats($user): ?array
+    {
+        if (!$user || !$this->hasSubscription($user)) {
+            return null;
+        }
+        $stats = $this->statsForUser($user);
+        if (($stats['state'] ?? '') !== 'ok') {
+            return null;
+        }
+        $url = route('extensions.paywarr-stats');
+        $pictured = fn (array $rows) => array_map(fn ($row) => array_diff_key($row, ['poster' => 1]) + ['src' => $row['poster'] ? $this->posterSrc($url . '/poster/', $stats, $row['poster']) : null], $rows);
+
+        return ['url' => $url, 'windows' => $stats['windows'], 'movies' => $stats['movies_watched'], 'episodes' => $stats['episodes_watched'], 'genres' => $stats['genres'],
+            'days' => $stats['insights']['activity'], 'weekdays' => $stats['insights']['weekdays'], 'streak' => $stats['insights']['current_streak'], 'devices' => $stats['insights']['devices'],
+            'shows' => $pictured($stats['shows']), 'recent' => $pictured($stats['recent']), 'missing' => array_column($stats['missing'], 'source')];
     }
 
     public function dashboardCardHtml(array $stats, string $url, bool $wrapped): string
@@ -717,7 +737,7 @@ class PaywarrStats extends Extension
         $year = null;
         if (($wrappedYear = self::wrappedYear()) !== null && !in_array((string) ($this->config('wrapped') ?? '1'), ['0', 'off', 'false'], true)) {
             try {
-                $year = $this->yearFor($this->mediaAccounts(array_map(fn ($service) => $this->propertiesOf($service), $this->servicesOf($user))), $wrappedYear);
+                $year = $this->yearFor($this->accountsOf($this->servicesOf($user)), $wrappedYear);
             } catch (Throwable $e) {
                 Log::info('Paywarr Stats: the year of user ' . $user->id . ' could not be read: ' . $e->getMessage());
             }
@@ -824,7 +844,7 @@ class PaywarrStats extends Extension
     /** Re-read local grants before serving any personal cache, including posters. */
     private function currentMediaAccounts($user): array
     {
-        return $this->mediaAccounts(array_map(fn ($service) => $this->propertiesOf($service), $this->servicesOf($user)));
+        return $this->accountsOf($this->servicesOf($user));
     }
 
     /** Partition even last-known data when an endpoint or credential changes. */
@@ -844,7 +864,7 @@ class PaywarrStats extends Extension
     {
         $accounts = $this->currentMediaAccounts($user);
         $scope = $this->viewingScope($accounts);
-        $key = 'paywarr-stats:v4:' . $user->id;
+        $key = 'paywarr-stats:v5:' . $user->id;
         $cached = Cache::get($key);
         if (is_array($cached) && ($cached['scope'] ?? null) === $scope) {
             return $cached['data'];
@@ -854,6 +874,45 @@ class PaywarrStats extends Extension
         Cache::put($key, ['scope' => $scope, 'data' => $stats], ($stats['state'] ?? '') === 'ok' && empty($stats['missing']) ? self::CACHE_SECONDS : self::EMPTY_CACHE_SECONDS);
 
         return $stats;
+    }
+
+    /** mediaAccounts() of a customer's subscriptions, each with 'names': what Paywarr knows its media server as. */
+    private function accountsOf(array $services): array
+    {
+        $paywarr = self::paywarr('serverNames');
+
+        return $this->mediaAccounts(array_map(function ($service) use ($paywarr) {
+            $properties = $this->propertiesOf($service);
+            foreach ($paywarr ? array_keys($properties) : [] as $key) {
+                if ($key === 'wizarr_users' || str_starts_with((string) $key, 'wizarr_users:')) {
+                    $suffix = substr((string) $key, strlen('wizarr_users'));
+                    $properties['wizarr_server_names' . $suffix] = $paywarr->serverNames($service, $suffix, $properties);
+                }
+            }
+
+            return $properties;
+        }, $services));
+    }
+
+    /** The Silo accounts that are on the Silo asked here. Every Silo numbers its accounts from 1, so on another it is someone else's. */
+    private function siloAccounts(array $accounts): array
+    {
+        $silo = array_values(array_filter($accounts, fn ($account) => $account['type'] === 'silo'));
+        $names = $silo ? self::paywarr('siloNames')?->siloNames((string) $this->config('silo_url')) : null;
+        if ($names === null) {
+            return $silo;
+        }
+        $names[] = strtolower(trim((string) $this->config('silo_live_server')));
+
+        return array_values(array_filter($silo, fn ($account) => array_intersect(PlaybackCheck::servers($account), $names)));
+    }
+
+    /** Paywarr itself, when it is new enough to have this method. */
+    private static function paywarr(string $method): ?object
+    {
+        $class = '\\Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
+
+        return class_exists($class) && method_exists($class, $method) ? new $class([]) : null;
     }
 
     /**
@@ -875,7 +934,7 @@ class PaywarrStats extends Extension
                 // The media server's name Paywarr recorded for this subscription ("wizarr_server:<server>"),
                 // and (Paywarr 2.24+) the server's own ID of each user ("wizarr_user_ids:<server>": "localId:id,...").
                 $suffix = substr((string) $key, strlen('wizarr_users'));
-                $server = trim((string) ($properties['wizarr_server' . $suffix] ?? ''));
+                $server = trim((string) ($properties['wizarr_server' . $suffix] ?? '')) ?: ($properties['wizarr_server_names' . $suffix][0] ?? '');
                 $remotes = [];
                 foreach (array_filter(explode(',', (string) ($properties['wizarr_user_ids' . $suffix] ?? ''))) as $pair) {
                     [$local, $remote] = array_pad(explode(':', $pair, 2), 2, '');
@@ -889,7 +948,8 @@ class PaywarrStats extends Extension
                         // The ID is Paywarr's own for the user (Silo: Silo's account ID); Tracearr matches by name and server.
                         $same = $type . '|' . strtolower($server) . '|' . strtolower($username);
                         $accounts[$same] = ['type' => $type, 'username' => $username, 'id' => $id, 'server' => $server,
-                            'remote' => ($remotes[$id] ?? '') !== '' ? $remotes[$id] : ($accounts[$same]['remote'] ?? '')];
+                            'remote' => ($remotes[$id] ?? '') !== '' ? $remotes[$id] : ($accounts[$same]['remote'] ?? '')]
+                            + (isset($properties['wizarr_server_names' . $suffix]) ? ['names' => $properties['wizarr_server_names' . $suffix]] : []);
                     }
                 }
             }
@@ -912,13 +972,12 @@ class PaywarrStats extends Extension
 
     /**
      * The Tracearr identities behind these accounts. The media server's own
-     * user ID first (Paywarr 2.24 keeps it; Silo's is its account ID): it
-     * matches Tracearr's external_user_id whatever the names. Else the same
-     * server type and username (any type for records without one), accounts
-     * not removed; when Tracearr has that name on more servers than the
-     * customer has accounts with it, only the servers Paywarr named count,
-     * and if that doesn't settle it the account is left out rather than
-     * showing someone else's plays.
+     * user ID first (Paywarr 2.24 keeps it): it matches Tracearr's
+     * external_user_id whatever the names (Silo's account ID only together
+     * with the server's name). Else the same
+     * server type and username (any type for records without one) on a server
+     * Paywarr named, accounts not removed. Whatever that doesn't settle is
+     * left out rather than showing someone else's plays.
      *
      * @param  ?callable(): array<string, string>  $serverNames  Tracearr server_id => name, asked only when needed
      * @return string[]
@@ -927,11 +986,12 @@ class PaywarrStats extends Extension
     {
         $groups = [];
         foreach ($accounts as $mine) {
-            $key = $mine['type'] . '|' . strtolower($mine['username']);
+            // Silo: each account by itself, as its ID counts on its own server only.
+            $key = $mine['type'] . '|' . strtolower($mine['username']) . ($mine['type'] === 'silo' ? '|' . ($mine['id'] ?? '') . '|' . ($mine['server'] ?? '') : '');
             $groups[$key] ??= ['type' => $mine['type'], 'username' => $mine['username'], 'mine' => [], 'servers' => [], 'remotes' => [], 'found' => []];
             $groups[$key]['mine'][strtolower($mine['server'] ?? '') . '#' . ($mine['id'] ?? '')] = true;
-            if (($mine['server'] ?? '') !== '') {
-                $groups[$key]['servers'][strtolower($mine['server'])] = true;
+            foreach (PlaybackCheck::servers($mine) as $server) {
+                $groups[$key]['servers'][$server] = true;
             }
             $remote = self::sameId((string) ($mine['remote'] ?? '') !== '' ? (string) $mine['remote'] : ($mine['type'] === 'silo' ? (string) ($mine['id'] ?? '') : ''));
             if ($remote !== '') {
@@ -949,6 +1009,9 @@ class PaywarrStats extends Extension
                     $sameType = $group['type'] === '' || $group['type'] === strtolower((string) ($account['server_type'] ?? ''));
                     $external = self::sameId((string) ($account['external_user_id'] ?? ''));
                     $sameId = $external !== '' && isset($group['remotes'][$external]);
+                    if ($group['type'] === 'silo' && !$sameId && ctype_digit($external)) {
+                        continue; // another Silo account's ID, whatever its name
+                    }
                     if ($sameType && ($sameId || strcasecmp((string) ($account['username'] ?? ''), $group['username']) === 0)) {
                         $groups[$key]['found'][] = ['identity' => (string) $identity['id'], 'server' => (string) ($account['server_id'] ?? ''),
                             'external' => $external, 'account' => (string) ($account['server_user_id'] ?? ''),
@@ -965,12 +1028,18 @@ class PaywarrStats extends Extension
             $found = $group['found'];
             // Every account has its own ID, and Tracearr knows it: that is all. Else
             // (older records, an ID Tracearr writes otherwise) the names, as before.
+            // A Silo's IDs are no proof alone: every Silo numbers its accounts from 1.
             $exact = array_values(array_filter($found, fn ($f) => isset($group['remotes'][$f['external']])));
-            if ($exact && ($group['type'] === 'silo' || count($group['remotes']) >= count($group['mine']))) {
+            if ($group['type'] === 'silo') {
+                $found = $exact ?: $found;
+            }
+            if ($exact && $group['type'] !== 'silo' && count($group['remotes']) >= count($group['mine'])) {
                 $found = $exact;
             } else {
-                $found = array_values(array_filter($found, fn ($f) => $f['name']));
-                if (count(array_unique(array_column($found, 'server'))) > count($group['mine'])) {
+                $found = array_values(array_filter($found, fn ($f) => $f['name'] || ($group['type'] === 'silo' && isset($group['remotes'][$f['external']]))));
+                // The name alone is no proof: it may be someone else's on another server. Only
+                // Tautulli's is: one Plex server, and Plex user names are unique.
+                if (array_filter($found, fn ($f) => !str_ends_with($f['server'], TautulliClient::SERVER_ID))) {
                     try {
                         $names ??= $serverNames !== null ? $serverNames() : [];
                     } catch (Throwable $e) {
@@ -990,7 +1059,7 @@ class PaywarrStats extends Extension
             }
         }
         if ($this->ambiguousAccounts > 0) {
-            Log::info('Paywarr Stats: ' . $this->ambiguousAccounts . ' media account(s) have the same name on more servers in Tracearr than the customer has; left out. Name the servers in Tracearr as in Paywarr to match them.');
+            Log::info('Paywarr Stats: ' . $this->ambiguousAccounts . ' media account(s) left out: Tracearr knows the name, but not on a server Paywarr put the customer on. Name the servers in Tracearr as in Paywarr to match them.');
         }
         $this->sharedIdentities = [];
         foreach ($mineIn as $identity => $own) {
@@ -1030,14 +1099,14 @@ class PaywarrStats extends Extension
         }
         // Silo accounts are asked of Silo itself, unless Tracearr (3.3+) watches Silo; the rest of Tracearr.
         $viaTracearr = $this->tracearrHasSilo();
-        $silo = $viaTracearr ? [] : array_values(array_filter($accounts, fn ($account) => $account['type'] === 'silo'));
+        $silo = $viaTracearr ? [] : $this->siloAccounts($accounts);
         $others = $viaTracearr ? $accounts : array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
         // Each source on its own: one that is down shows its last answer (or nothing), the others as they are.
         $parts = [];
         $missing = [];
         $failure = null;
         $read = function (string $source, callable $fetch) use (&$parts, &$missing, &$failure, $accounts): void {
-            $key = 'paywarr-stats:last:' . strtolower($source) . ':' . $this->viewingScope($accounts);
+            $key = 'paywarr-stats:last2:' . strtolower($source) . ':' . $this->viewingScope($accounts);
             try {
                 $part = $fetch();
             } catch (Throwable $e) {

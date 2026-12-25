@@ -29,7 +29,7 @@ import stub_tautulli
 
 def fresh_state() -> dict:
     return {"key": "trr_pub_test", "identities": [], "stats": {}, "history": {}, "watched": {}, "requests": [],
-            "streams": [], "top_media": {"movie": [], "show": []}, "activity": [], "media_history": {}, "servers": [], "all_history": [],
+            "streams": [], "top_media": {"movie": [], "show": []}, "activity": [], "media_history": {}, "servers": [{"server_id": "srv-jellyfin", "server_name": "Jellyfin", "server_type": "jellyfin"}, {"server_id": "srv-emby", "server_name": "Emby", "server_type": "emby"}], "all_history": [],
             "silo": {"summary": {}, "history": {}, "items": {}, "ignore_user_filter": False,
                      "profiles": [{"id": "p-owner", "is_primary": True, "has_pin": False}, {"id": "p-kid", "is_primary": False, "has_pin": False}]}}
 

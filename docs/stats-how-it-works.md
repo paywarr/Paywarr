@@ -23,7 +23,7 @@ Where the numbers come from, and what to do when they don't show.
   customer.
 - **The media server's own user ID first.** Paywarr 2.24 and later keep each
   user's ID on the media server (Jellyfin's and Emby's user ID, the Plex
-  account, the Silo account). When Tracearr has the same ID for an account, that
+  account). When Tracearr has the same ID for an account, that
   account is the customer's, whatever its name or the server's name. Accounts
   without one (older subscriptions until Paywarr has filled them in, or an ID
   Tracearr writes another way) are matched by name as below.
@@ -31,13 +31,16 @@ Where the numbers come from, and what to do when they don't show.
   with someone else's into one identity, the customer's numbers come only from
   the plays of their own accounts there (the latest 1,000), and the page says so;
   the identity's totals and genres, which are both people's, are not used.
-- **The same username on two servers.** When Tracearr has the username on
-  more servers than the customer has, the server's name decides: Paywarr's
-  name for it must be the server's name in Tracearr. If it isn't, that account
-  is left out rather than guessed (the log says how many), and the customer
-  sees only the rest. Silo accounts are matched by Silo's account ID when
-  Tracearr has it. Subscriptions from before Paywarr recorded the server are
-  matched by the username, as long as it is on one server only.
+- **The same username on two servers.** Without such an ID, the username counts
+  only on the customer's own server: Paywarr's name for the server must be its
+  name in Tracearr. If it isn't, or Paywarr knows no name, that account is left
+  out rather than guessed (the log says how many), and the customer sees only
+  the rest. With Tautulli the username is enough: it watches one Plex server,
+  and Plex usernames are unique.
+- **Silo.** Every Silo numbers its accounts from 1, so an account ID counts only
+  together with its server. When the shop has several Silo servers and Paywarr
+  Stats asks one of them directly, only the customers of that one are shown it;
+  let Tracearr watch them all to show the others.
 - **Fast pages.** The numbers are kept for 10 minutes per customer, so page
   views don't load Tracearr or Silo. "Nothing watched yet" is kept for only a
   minute, so a new customer's first play shows up soon.
@@ -149,6 +152,6 @@ grep -h "Paywarr Stats" /opt/paymenter/storage/logs/laravel-$(date +%F).log | ta
 | `Silo refused … (403)` | The key must belong to an admin account, with full access or `admin:monitor:read` |
 | No posters or genres for Silo customers | The key has only `admin:monitor:read`, or your admin account's main profile has a PIN; posters need full access and a profile without PIN |
 | "Nothing watched yet" for someone who has watched | Their username in Tracearr differs from the one Paywarr recorded, or the account is removed in Tracearr |
-| `media account(s) have the same name on more servers in Tracearr` in the log | Give the servers the same names in Tracearr as in Paywarr (the customer's subscription shows Paywarr's name under Media server) |
+| `media account(s) left out: Tracearr knows the name, but not on a server Paywarr put the customer on` in the log | Give the servers the same names in Tracearr as in Paywarr (the customer's subscription shows Paywarr's name under Media server) |
 
 [← Paywarr Stats](stats.md)

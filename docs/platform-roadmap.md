@@ -91,6 +91,13 @@ Owner requests planning for the six phases below. This extends the 2026-12-19 de
 - Verified locally, with invented payment data; that is not payment evidence.
 - Remaining: a real iPhone, and the [open test payments](release-readiness.md#test-payments-still-open-for-jade-2026-12-24).
 
+### Crimson and the shared media experience (checkpoint 2026-12-25)
+
+- Prototype approved by the owner. Selectable pack `theme-packs/paywarr-crimson`, and [one data layer](media-experience.md) for every design (`Concerns/MediaExperience.php`). Gateways, access rules and the other designs' looks are unchanged.
+- Verified locally with invented payment and media data; that is not evidence for a real server or payment.
+- Remaining: a real iPhone, a shop with real media servers, and the [open test payments](release-readiness.md#test-payments-still-open-for-crimson-2026-12-25).
+- Next: [Meridian, Nova, Ember and Jade](media-experience.md#plan-for-the-other-designs), each with its own idea, one pull request at a time.
+
 ### Admin, shop front and Theme Studio (checkpoint 2026-12-25)
 
 | Part | Done | Accepted when |

@@ -105,6 +105,12 @@ trait Requests
      */
     public function navWatchLinks($user, ?iterable $services = null): array
     {
+        return array_map(fn ($link) => ['label' => $link['label'], 'url' => $link['url']], $this->watchLinksOf($user, $services));
+    }
+
+    /** The same links, with the subscriptions each one is of ("services"). */
+    private function watchLinksOf($user, ?iterable $services = null): array
+    {
         if (!$user) {
             return [];
         }
@@ -130,8 +136,11 @@ trait Requests
                             $label = ($name = $this->mediaServerName($service)) !== '' ? self::t('Open :server', ['server' => $name]) : self::t('Watch');
                         }
                         $url = (string) $action['url'];
-                        if (!in_array($url, array_column($links, 'url'), true) && !in_array($label, array_column($links, 'label'), true)) {
-                            $links[] = ['label' => $label, 'url' => $url];
+                        $same = array_keys(array_filter($links, fn ($l) => $l['url'] === $url || $l['label'] === $label))[0] ?? null;
+                        if ($same === null) {
+                            $links[] = ['label' => $label, 'url' => $url, 'services' => [(int) $service->id]];
+                        } elseif ($links[$same]['url'] === $url) {
+                            $links[$same]['services'][] = (int) $service->id;
                         }
                     }
                 }
@@ -181,7 +190,7 @@ trait Requests
      * user isn't made yet, each once, for the top bar. Kept a minute, so it
      * turns into "Open" soon after.
      *
-     * @return array<int, array{label: string, url: string, product?: string}>
+     * @return array<int, array{label: string, url: string, product?: string, services?: int[]}>
      */
     public function navInviteLinks($user): array
     {
@@ -204,7 +213,7 @@ trait Requests
                 foreach ($actions as $action) {
                     $label = (string) ($action['label'] ?? '');
                     if (($action['type'] ?? '') === 'button' && !empty($action['url']) && str_starts_with($label, $create) && !in_array($action['url'], array_column($links, 'url'), true)) {
-                        $links[] = ['label' => $label, 'url' => (string) $action['url'], 'product' => (string) ($service->product->name ?? '')];
+                        $links[] = ['label' => $label, 'url' => (string) $action['url'], 'product' => (string) ($service->product->name ?? ''), 'services' => [(int) $service->id]];
                     }
                 }
             }

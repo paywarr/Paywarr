@@ -19,7 +19,8 @@ use Throwable;
  * What needs the media servers (posters, new episodes, requests, coming
  * soon, Paywarr Stats' card) is fetched after the page has shown
  * (/paywarr/dashboard/more), so the page never waits for them. Only the
- * customer's own things. Part of Wizarr (Paywarr).
+ * customer's own things. The data comes from MediaExperience, which a design
+ * may draw itself (docs/media-experience.md). Part of Wizarr (Paywarr).
  */
 trait Dashboard
 {
@@ -90,6 +91,9 @@ HTML;
             return [];
         }
         self::$dashboardShown = true;
+        if ($this->designDrawsMedia()) {
+            return []; // from app('wizarr.media'), in its own way
+        }
         try {
             return ['view' => new HtmlString($this->dashboardHtml(Auth::user()))];
         } catch (Throwable $e) {
@@ -110,7 +114,7 @@ HTML;
     {
         $user = Auth::user();
         try {
-            $html = $this->dashboardMoreHtml($user);
+            $html = $this->designDrawsMedia() ? view('media.more', ['media' => $this->mediaMore($user)])->render() : $this->dashboardMoreHtml($user);
         } catch (Throwable $e) {
             Log::info('Paywarr: the rest of the dashboard of user ' . $user->id . ' was not shown: ' . $e->getMessage());
             $html = '';
@@ -134,14 +138,15 @@ HTML;
         $services = $this->dashboardServices($user, true);
         $subscribed = count($services) > 0;
 
-        $actions = self::dashboardActions($user, $services, $this->dashboardInvoices($user), $now);
-        if (($unseen = $this->unseenNewsFor($user)) > 0) {
-            $actions[] = ['📰', $unseen === 1 ? self::t('1 piece of news since your last visit.') : self::t(':count pieces of news since your last visit.', ['count' => $unseen]),
-                [self::t('See what\'s new'), $this->whatsNewUrl()], 'info'];
-        }
-        $html = self::DASHBOARD_CSS . $this->dashboardStaffBar($user) . $this->dashboardActionsHtml($actions);
+        $html = self::DASHBOARD_CSS . $this->dashboardStaffBar($user) . $this->dashboardActionsHtml($this->dashboardToDo($user, $services, $now));
         $html .= $this->renderChecklist()['view'] ?? '';
 
+        if (!$subscribed && $this->storefront() === []) {
+            // A shop without media servers: the design's own parts, and what is switched on here.
+            $cards = $this->dashboardCommunityCards($user) . $this->dashboardShortcuts($user);
+
+            return '<div class="pw-dash">' . $html . ($cards !== '' ? '<div class="pw-dash-grid pw-dash-grid--start">' . $cards . '</div>' : '') . '</div>';
+        }
         if (!$subscribed) {
             // Before the first subscription: where to start.
             $start = '<p>' . $e(self::t('Pick a subscription and start watching within minutes. Your user, apps and guides are set up from here.')) . '</p>';
@@ -175,60 +180,34 @@ HTML;
     /** What the dashboard needs the media servers for. */
     public function dashboardMoreHtml($user): string
     {
-        $services = $this->dashboardServices($user);
-        if (!count($services)) {
+        $media = $this->mediaMore($user);
+        if ($media === []) {
             return '';
         }
         $e = fn ($v) => e((string) $v);
-        $targets = [];
-        foreach ($services as $service) {
-            if ($service->status === 'active' && $service->product) {
-                try {
-                    array_push($targets, ...$this->catalogTargets($service->product, ExtensionHelper::getServiceProperties($service)));
-                } catch (Throwable) {
-                    // Without that subscription's libraries.
-                }
-            }
-        }
-        try {
-            $catalog = $this->catalogLibrariesForTargets($targets);
-        } catch (Throwable) {
-            $catalog = [];
-        }
-        try {
-            $links = $this->navWatchLinks($user);
-        } catch (Throwable) {
-            $links = [];
-        }
-
         $cards = '';
-        try {
-            $shows = $this->myNewEpisodes($user, $services);
-            if ($shows) {
-                $rows = '';
-                foreach (array_slice($shows, 0, 6, true) as $show => $titles) {
-                    $rows .= '<li style="display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;border-top:1px solid rgba(127,127,127,.2)"><span style="font-weight:600">' . $e($show) . '</span>'
-                        . '<span style="opacity:.75;text-align:right">' . $e(count($titles) > 2 ? self::t(':n new episodes', ['n' => count($titles)]) : implode(', ', $titles)) . '</span></li>';
-                }
-                $cards .= $this->hubCard('🆕', self::t('New episodes of your shows'), '<ul>' . $rows . '</ul>', $links ? [$links[0]['label'], $links[0]['url']] : null);
+        if ($media['episodes']) {
+            $rows = '';
+            foreach (array_slice($media['episodes'], 0, 6, true) as $show => $titles) {
+                $rows .= '<li style="display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;border-top:1px solid rgba(127,127,127,.2)"><span style="font-weight:600">' . $e($show) . '</span>'
+                    . '<span style="opacity:.75;text-align:right">' . $e(count($titles) > 2 ? self::t(':n new episodes', ['n' => count($titles)]) : implode(', ', $titles)) . '</span></li>';
             }
-        } catch (Throwable $ex) {
-            // Without the card.
+            $cards .= $this->hubCard('🆕', self::t('New episodes of your shows'), '<ul>' . $rows . '</ul>', $media['open'] ? [$media['open'][0]['label'], $media['open'][0]['url']] : null);
         }
-        $cards .= $this->dashboardRequestsCard($user);
-        $libraryLine = self::libraryLine(self::libraryTotals($catalog));
+        $cards .= $this->dashboardRequestsCard($media['requests']);
+        $libraryLine = self::libraryLine($media['library']);
         if ($libraryLine !== '') {
-            $cards .= $this->hubCard('📚', self::t('On the server'), '<p>' . $e($libraryLine) . '</p>', $this->comingSoonConfigured() ? [self::t('Coming soon'), $this->comingUrl()] : null);
+            $cards .= $this->hubCard('📚', self::t('On the server'), '<p>' . $e($libraryLine) . '</p>', $media['comingUrl'] !== null ? [self::t('Coming soon'), $media['comingUrl']] : null);
         }
         // Paywarr Stats (or another extension) adds its card here.
         $cards .= function_exists('hook') ? (string) hook('paywarr.dashboard.cards') : '';
 
-        $html = $this->hubPosterRows($user, $links, $catalog, array_column($targets, 'type', 'connection'));
+        $html = $this->hubPosterRows($media['shelves']);
         if ($cards !== '') {
             $html .= '<div class="pw-dash-grid pw-dash-grid--more">' . $cards . '</div>';
         }
 
-        return $html . $this->dashboardComingRow();
+        return $html . $this->dashboardComingRow($media['coming']);
     }
 
     /**
@@ -274,6 +253,18 @@ HTML;
         // A year (or more) with us today.
         if ($first !== null && date('m-d', $first) === date('m-d', $now) && ($years = (int) date('Y', $now) - (int) date('Y', $first)) >= 1) {
             $actions[] = ['🎉', $years === 1 ? self::t('One year with us today. Thank you for watching with us!') : self::t(':years years with us today. Thank you for watching with us!', ['years' => $years]), null, 'party'];
+        }
+
+        return $actions;
+    }
+
+    /** The rows of dashboardActions(), and news since the last visit. */
+    private function dashboardToDo($user, iterable $services, int $now): array
+    {
+        $actions = self::dashboardActions($user, $services, $this->dashboardInvoices($user), $now);
+        if (($unseen = $this->unseenNewsFor($user)) > 0) {
+            $actions[] = ['📰', $unseen === 1 ? self::t('1 piece of news since your last visit.') : self::t(':count pieces of news since your last visit.', ['count' => $unseen]),
+                [self::t('See what\'s new'), $this->whatsNewUrl()], 'info'];
         }
 
         return $actions;
@@ -398,19 +389,20 @@ HTML;
         return $this->hubCard('⚠️', self::t('Service status'), $status, [self::t('Status'), $this->statusPageUrl()], 1, 'hsl(var(--color-error) / .5)');
     }
 
-    /** Movie night, challenge, friend pass, invite a friend, yearly: only what is switched on and open to the customer. */
-    private function dashboardCommunityCards($user): string
+    /**
+     * Movie night, challenge, friend pass, invite a friend, yearly: only what is switched on and open to the
+     * customer. Rows: key, icon, title, text, button [label, url, "primary"?], and "note", "percent" or "code".
+     */
+    private function dashboardCommunity($user): array
     {
-        $e = fn ($v) => e((string) $v);
-        $cards = '';
+        $rows = [];
         try {
             $party = array_values(self::watchPartiesFor($this->partyProductIds($user)))[0] ?? null;
             if ($party) {
                 $going = isset($party['going'][$user->id]);
-                $cards .= $this->hubCard('🍿', self::t('Movie night: :title', ['title' => $party['title']]),
-                    '<p>' . $e(date(self::t('M j, H:i'), $party['at'])) . ' · ' . $e(count($party['going']) === 1 ? self::t('1 is coming') : self::t(':count are coming', ['count' => count($party['going'])])) . '</p>'
-                    . ($going ? '<p style="font-weight:600">' . $e(self::t('You\'re coming')) . '</p>' : ''),
-                    [$going ? self::t('Open movie night') : self::t('I\'m coming'), $this->partyUrl(), $going ? '' : 'primary'], 1, 'hsl(var(--color-secondary) / .45)');
+                $rows[] = ['key' => 'party', 'icon' => '🍿', 'title' => self::t('Movie night: :title', ['title' => $party['title']]),
+                    'text' => date(self::t('M j, H:i'), $party['at']) . ' · ' . (count($party['going']) === 1 ? self::t('1 is coming') : self::t(':count are coming', ['count' => count($party['going'])])),
+                    'note' => $going ? self::t('You\'re coming') : '', 'button' => [$going ? self::t('Open movie night') : self::t('I\'m coming'), $this->partyUrl(), $going ? '' : 'primary']];
             }
         } catch (Throwable) {
             // Without the card.
@@ -419,11 +411,9 @@ HTML;
             $challenge = array_values(array_filter(self::visibleChallenges(), fn ($c) => self::challengeStatus($c) === 'running'))[0] ?? null;
             if ($challenge) {
                 $mine = (float) ($challenge['progress'][$user->id] ?? 0);
-                $pct = min(100, (int) round($mine / max(1, $challenge['goal']) * 100));
-                $cards .= $this->hubCard('🏆', $challenge['title'],
-                    '<p>' . $e($this->challengeGoalText($challenge)) . '</p><div style="display:flex;justify-content:space-between;font-weight:600;margin-top:.4rem"><span>' . $e(self::t('You: :value of :goal', ['value' => $mine, 'goal' => $challenge['goal']])) . '</span><span>' . $pct . '%</span></div>'
-                    . '<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . $pct . '" style="height:.55rem;border-radius:1rem;background:rgba(127,127,127,.25);margin-top:.3rem;overflow:hidden"><div style="height:100%;width:' . $pct . '%;background:linear-gradient(90deg,hsl(var(--color-primary)),hsl(var(--color-secondary)))"></div></div>',
-                    [self::t('See the challenge'), $this->challengeUrl()], 1, 'hsl(var(--color-primary) / .45)');
+                $rows[] = ['key' => 'challenge', 'icon' => '🏆', 'title' => $challenge['title'], 'text' => $this->challengeGoalText($challenge),
+                    'note' => self::t('You: :value of :goal', ['value' => $mine, 'goal' => $challenge['goal']]), 'percent' => min(100, (int) round($mine / max(1, $challenge['goal']) * 100)),
+                    'button' => [self::t('See the challenge'), $this->challengeUrl()]];
             }
         } catch (Throwable) {
             // Without the card.
@@ -431,8 +421,9 @@ HTML;
         try {
             if ($this->passOn() && $this->passService($user)) {
                 $next = self::nextPassAt((int) $user->id);
-                $cards .= $this->hubCard('🎟️', self::t('Friend pass'), '<p>' . $e($next === null ? self::t('Give a friend a free week on our media server, once a month.') : self::t('You can give the next pass on :date.', ['date' => date(self::t('M j, Y'), $next)])) . '</p>',
-                    [$next === null ? self::t('Give a week') : self::t('Your passes'), $this->passUrl()]);
+                $rows[] = ['key' => 'pass', 'icon' => '🎟️', 'title' => self::t('Friend pass'),
+                    'text' => $next === null ? self::t('Give a friend a free week on our media server, once a month.') : self::t('You can give the next pass on :date.', ['date' => date(self::t('M j, Y'), $next)]),
+                    'button' => [$next === null ? self::t('Give a week') : self::t('Your passes'), $this->passUrl()]];
             }
         } catch (Throwable) {
             // Without the card.
@@ -441,10 +432,10 @@ HTML;
             if ($this->canRefer($user)) {
                 $ext = $this->anyServer('referral_percent');
                 $months = max(1, (int) ($ext->config('referral_reward_months') ?: 1));
-                $cards .= $this->hubCard('🎁', self::t('Invite a friend'), '<p>' . $e(self::t('Give a friend :percent% off their first month. When they have paid, you get :months for free.', ['percent' => (int) $ext->config('referral_percent'),
-                    'months' => $months === 1 ? self::t('1 month') : self::t(':count months', ['count' => $months])])) . '</p>'
-                    . '<p style="font-size:1.3rem;font-weight:800;letter-spacing:.06em;margin-top:.3rem">' . $e($ext->referralCode($user)) . '</p>',
-                    [self::t('Send it by email'), $this->routeOr('extensions.wizarr.invite', '/paywarr/invite')]);
+                $rows[] = ['key' => 'refer', 'icon' => '🎁', 'title' => self::t('Invite a friend'),
+                    'text' => self::t('Give a friend :percent% off their first month. When they have paid, you get :months for free.', ['percent' => (int) $ext->config('referral_percent'),
+                        'months' => $months === 1 ? self::t('1 month') : self::t(':count months', ['count' => $months])]),
+                    'code' => $ext->referralCode($user), 'button' => [self::t('Send it by email'), $this->routeOr('extensions.wizarr.invite', '/paywarr/invite')]];
             }
         } catch (Throwable) {
             // Without the card.
@@ -455,11 +446,33 @@ HTML;
                 $best = max($best, (int) ($choice['offer']['percent'] ?? 0));
             }
             if ($best > 0) {
-                $cards .= $this->hubCard('💰', self::t('Save :percent% with yearly', ['percent' => $best]), '<p>' . $e(self::t('Pay for a year at a time from your next renewal, and pay less.')) . '</p>',
-                    [self::t('See the price'), $this->routeOr('extensions.wizarr.yearly', '/paywarr/yearly')]);
+                $rows[] = ['key' => 'yearly', 'icon' => '💰', 'title' => self::t('Save :percent% with yearly', ['percent' => $best]), 'text' => self::t('Pay for a year at a time from your next renewal, and pay less.'),
+                    'button' => [self::t('See the price'), $this->routeOr('extensions.wizarr.yearly', '/paywarr/yearly')]];
             }
         } catch (Throwable) {
             // Without the card.
+        }
+
+        return $rows;
+    }
+
+    private function dashboardCommunityCards($user): string
+    {
+        $e = fn ($v) => e((string) $v);
+        $accents = ['party' => 'hsl(var(--color-secondary) / .45)', 'challenge' => 'hsl(var(--color-primary) / .45)'];
+        $cards = '';
+        foreach ($this->dashboardCommunity($user) as $row) {
+            $body = '<p>' . $e($row['text']) . '</p>';
+            if (isset($row['percent'])) {
+                $body .= '<div style="display:flex;justify-content:space-between;font-weight:600;margin-top:.4rem"><span>' . $e($row['note']) . '</span><span>' . $row['percent'] . '%</span></div>'
+                    . '<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . $row['percent'] . '" style="height:.55rem;border-radius:1rem;background:rgba(127,127,127,.25);margin-top:.3rem;overflow:hidden"><div style="height:100%;width:' . $row['percent'] . '%;background:linear-gradient(90deg,hsl(var(--color-primary)),hsl(var(--color-secondary)))"></div></div>';
+            } elseif (($row['note'] ?? '') !== '') {
+                $body .= '<p style="font-weight:600">' . $e($row['note']) . '</p>';
+            }
+            if (isset($row['code'])) {
+                $body .= '<p style="font-size:1.3rem;font-weight:800;letter-spacing:.06em;margin-top:.3rem">' . $e($row['code']) . '</p>';
+            }
+            $cards .= $this->hubCard($row['icon'], $row['title'], $body, $row['button'], 1, $accents[$row['key']] ?? '');
         }
 
         return $cards;
@@ -468,68 +481,66 @@ HTML;
     private function dashboardShortcuts($user): string
     {
         $e = fn ($v) => e((string) $v);
-        $shortcuts = [];
-        if ($this->requestKinds($user) !== []) {
-            $shortcuts[] = ['🔎', self::t('Requests'), $this->routeOr('extensions.wizarr.requests', '/paywarr/requests')];
-        }
-        try {
-            $shortcuts[] = ['📊', self::t('My stats'), route('extensions.paywarr-stats')];
-        } catch (Throwable) {
-            // Paywarr Stats isn't installed.
-        }
-        $shortcuts[] = ['❓', self::t('Help'), $this->routeOr('extensions.wizarr.help', '/paywarr/help')];
-        $shortcuts[] = ['📱', self::t('My devices'), $this->routeOr('extensions.wizarr.devices', '/paywarr/devices')];
-        if (Cache::remember('wizarr:can-report:' . $user->id, 300, fn () => $this->reportSources($user) !== [])) {
-            $shortcuts[] = ['🛠️', self::t('Report a problem'), $this->routeOr('extensions.wizarr.report', '/paywarr/report')];
-        }
-        if ($this->discordConfigured()) {
-            $shortcuts[] = ['💬', 'Discord', $this->routeOr('extensions.wizarr.discord', '/paywarr/discord')];
-        }
+        $icons = ['requests' => '🔎', 'stats' => '📊', 'help' => '❓', 'devices' => '📱', 'report' => '🛠️', 'discord' => '💬'];
+        $links = $this->mediaLinks($user);
 
-        return '<nav aria-label="' . $e(self::t('Quick links')) . '" class="pw-dash-shortcuts">'
-            . implode('', array_map(fn ($s) => '<a href="' . $e($s[2]) . '" class="bg-background-secondary"><span aria-hidden="true" style="font-size:1.3rem">' . $s[0] . '</span>' . $e($s[1]) . '</a>', $shortcuts))
+        return !$links ? '' : '<nav aria-label="' . $e(self::t('Quick links')) . '" class="pw-dash-shortcuts">'
+            . implode('', array_map(fn ($key) => '<a href="' . $e($links[$key][1]) . '" class="bg-background-secondary"><span aria-hidden="true" style="font-size:1.3rem">' . $icons[$key] . '</span>' . $e($links[$key][0]) . '</a>', array_keys($links)))
             . '</nav>';
     }
 
-    /** The customer's latest requests and what is left, from Seerr or Silo (each library once). */
-    private function dashboardRequestsCard($user): string
+    /** The customer's latest requests and what is left, from Seerr or Silo (each library once); null without. */
+    private function dashboardRequests($user): ?array
     {
         if ($this->requestKinds($user) === []) {
+            return null;
+        }
+        $mine = [];
+        $left = [];
+        foreach (array_slice($this->requestsSources($user), 0, 3) as $source) {
+            $data = Cache::remember('paywarr:dash:requests:' . $user->id . ':' . $source['key'], 300, fn () => array_intersect_key($this->requestsData($source, '', null, 'mine'), ['mine' => 1, 'quota' => 1]));
+            array_push($mine, ...array_slice((array) ($data['mine'] ?? []), 0, 4));
+            foreach (self::requestsLeftTexts($data['quota'] ?? null) as $text) {
+                $left[$text] = true;
+            }
+        }
+
+        return ['mine' => array_map(fn ($r) => ['title' => (string) ($r['title'] ?? ''), 'year' => (int) ($r['year'] ?? 0) ?: null, 'status' => (string) ($r['status'] ?? '')] + self::requestStage((string) ($r['status'] ?? '')), array_slice($mine, 0, 4)),
+            'left' => array_keys($left), 'url' => $this->routeOr('extensions.wizarr.requests', '/paywarr/requests')];
+    }
+
+    /** A request's status in words, its icon, and how far it is: 1 asked, 2 on its way, 3 ready; 0 refused or failed. */
+    public static function requestStage(string $status): array
+    {
+        [$icon, $text, $stage] = match ($status) {
+            'available' => ['✅', self::t('Ready to watch'), 3],
+            'partial' => ['🟡', self::t('Partly ready'), 2],
+            'processing', 'approved' => ['⏳', self::t('On its way'), 2],
+            'declined' => ['✖', self::t('Declined'), 0],
+            'failed' => ['✖', self::t('Could not be added'), 0],
+            default => ['🕓', self::t('Waiting for approval'), 1],
+        };
+
+        return ['icon' => $icon, 'text' => $text, 'stage' => $stage];
+    }
+
+    private function dashboardRequestsCard(?array $requests): string
+    {
+        if ($requests === null) {
             return '';
         }
         $e = fn ($v) => e((string) $v);
-        $mine = [];
-        $left = [];
-        try {
-            foreach (array_slice($this->requestsSources($user), 0, 3) as $source) {
-                $data = Cache::remember('paywarr:dash:requests:' . $user->id . ':' . $source['key'], 300, fn () => array_intersect_key($this->requestsData($source, '', null, 'mine'), ['mine' => 1, 'quota' => 1]));
-                array_push($mine, ...array_slice((array) ($data['mine'] ?? []), 0, 4));
-                foreach (self::requestsLeftTexts($data['quota'] ?? null) as $text) {
-                    $left[$text] = true;
-                }
-            }
-        } catch (Throwable $ex) {
-            return '';
-        }
-        $statusText = fn (string $s) => match ($s) {
-            'available' => '✅ ' . self::t('Ready to watch'),
-            'partial' => '🟡 ' . self::t('Partly ready'),
-            'processing', 'approved' => '⏳ ' . self::t('On its way'),
-            'declined' => '✖ ' . self::t('Declined'),
-            'failed' => '✖ ' . self::t('Could not be added'),
-            default => '🕓 ' . self::t('Waiting for approval'),
-        };
         $rows = '';
-        foreach (array_slice($mine, 0, 4) as $request) {
-            $rows .= '<li style="display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;border-top:1px solid rgba(127,127,127,.2)"><span style="font-weight:600">' . $e($request['title'] ?? '') . ($request['year'] ?? null ? ' <span style="opacity:.6">(' . (int) $request['year'] . ')</span>' : '') . '</span>'
-                . '<span style="opacity:.8;text-align:right;white-space:nowrap">' . $e($statusText((string) ($request['status'] ?? ''))) . '</span></li>';
+        foreach ($requests['mine'] as $request) {
+            $rows .= '<li style="display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;border-top:1px solid rgba(127,127,127,.2)"><span style="font-weight:600">' . $e($request['title']) . ($request['year'] ? ' <span style="opacity:.6">(' . $request['year'] . ')</span>' : '') . '</span>'
+                . '<span style="opacity:.8;text-align:right;white-space:nowrap">' . $e($request['icon'] . ' ' . $request['text']) . '</span></li>';
         }
         $body = $rows !== '' ? '<ul>' . $rows . '</ul>' : '<p>' . $e(self::t('Missing a movie or a show? Ask for it, and follow it here.')) . '</p>';
-        if ($left) {
-            $body .= '<p style="opacity:.75;font-size:.9rem;margin-top:.5rem">' . $e(implode(' · ', array_keys($left))) . '</p>';
+        if ($requests['left']) {
+            $body .= '<p style="opacity:.75;font-size:.9rem;margin-top:.5rem">' . $e(implode(' · ', $requests['left'])) . '</p>';
         }
 
-        return $this->hubCard('🔎', self::t('Your requests'), $body, [self::t('Open Requests'), $this->routeOr('extensions.wizarr.requests', '/paywarr/requests')]);
+        return $this->hubCard('🔎', self::t('Your requests'), $body, [self::t('Open Requests'), $requests['url']]);
     }
 
     /** "Movie requests left: 2", per part of a quota; "Unlimited requests". */
@@ -557,22 +568,20 @@ HTML;
         return $texts;
     }
 
-    /** The next two weeks from Sonarr and Radarr, as a row of posters. */
-    private function dashboardComingRow(): string
+    /** The next two weeks from Sonarr and Radarr, with a poster each. */
+    private function dashboardComing(): array
     {
-        try {
-            if (!$this->comingSoonConfigured()) {
-                return '';
-            }
-            $items = array_values(array_filter($this->comingSoon(30), fn ($i) => $i['poster'] !== '' && $i['at'] < time() + 14 * 86400));
-        } catch (Throwable) {
-            return '';
-        }
+        return !$this->comingSoonConfigured() ? []
+            : array_slice(array_values(array_filter($this->comingSoon(30), fn ($i) => $i['poster'] !== '' && $i['at'] < time() + 14 * 86400)), 0, 16);
+    }
+
+    private function dashboardComingRow(array $items): string
+    {
         if (!$items) {
             return '';
         }
         $cards = '';
-        foreach (array_slice($items, 0, 16) as $item) {
+        foreach ($items as $item) {
             $cards .= '<div style="flex:0 0 8.5rem;scroll-snap-align:start"><img src="' . e($item['poster']) . '" alt="' . e($item['title'] ?? '') . '" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.remove()" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:.8rem;background:rgba(127,127,127,.18)">'
                 . '<div style="font-size:.85rem;opacity:.8;margin-top:.3rem">' . e(date(self::t('M j'), $item['at'])) . '</div></div>';
         }
@@ -585,22 +594,17 @@ HTML;
     /** New episodes (the last 7 days) of the shows the customer's users watched (the last 90 days): show => episode titles. */
     private function myNewEpisodes($user, iterable $services): array
     {
-        return Cache::remember('paywarr:dash:episodes:' . $user->id, 1800, function () use ($user, $services) {
+        return Cache::remember('paywarr:dash:episodes:v2:' . $user->id, 1800, function () use ($user, $services) {
             $source = $this->playSource();
-            if ($source === null) {
+            $accounts = $source ? $this->deviceAccounts($services) : [];
+            if (!$accounts) {
                 return [];
             }
-            $owners = [];
-            foreach ($services as $service) {
-                foreach ($this->streamAccounts(ExtensionHelper::getServiceProperties($service)) as $account) {
-                    $owners[$account] = (int) $user->id;
-                }
-            }
-            if (!$owners) {
-                return [];
-            }
+            $owners = array_fill_keys(array_keys($accounts), (int) $user->id); // $plays has only the customer's own, below
             $episodes = Cache::remember('paywarr:dash:new-episodes', 1800, fn () => $source->recentlyAddedEpisodes(time() - 7 * 86400, 1000));
             $plays = Cache::remember('paywarr:recs:v2:plays', 6 * 3600, fn () => $source->history(time() - 90 * 86400, 20000));
+
+            $plays = array_filter($plays, fn ($p) => self::ownsDeviceRow($accounts, $p, (string) ($p['user']['username'] ?? '')));
 
             return self::newEpisodesFor($episodes, $plays, $owners)[(int) $user->id] ?? [];
         });
