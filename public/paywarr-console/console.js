@@ -140,15 +140,47 @@
     document.addEventListener('input', (e) => { if (e.target.matches('.c-palette-field input')) search(); if (e.target.matches('[data-c-accent]')) tint(e.target.value) /* while the color is being picked */; if (e.target.matches('[data-c-setting]')) { clearTimeout(timer); timer = setTimeout(() => setting(e.target), 160) } });
     document.addEventListener('change', (e) => { if (e.target.matches('[data-c-accent]')) { tint(chosen.accent = e.target.value); keep('accent', e.target.value) } });
     // A table cell without text is still a link in Filament; the rest of its row leads to the same page.
-    const quietCells = () => document.querySelectorAll('a.fi-ta-col').forEach((a) => { const empty = !a.textContent.trim() && !a.querySelector('img, svg'); a.toggleAttribute('inert', empty) });
+    const quietCells = () => document.querySelectorAll('.fi-ta-col').forEach((a) => { const empty = !a.textContent.trim() && !a.querySelector('img, svg, button, input, select'); a.toggleAttribute('inert', empty) });
     // A table wider than the screen scrolls with the arrow keys too.
     const wideTables = () => document.querySelectorAll('.fi-ta-content-ctn').forEach((t) => { if (t.scrollWidth > t.clientWidth) t.tabIndex = 0; else t.removeAttribute('tabindex') });
-    document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(() => { quietCells(); wideTables() })));
-    const start = () => { quietCells(); wideTables(); kept = null; dress(); drawStars() };
+    // On a phone a long explanation shows its first lines and a button for the rest.
+    const phone = matchMedia('(max-width: 639px)'), opened = new Set();
+    const LONG = '.c-content :is(.fi-header-subheading, .fi-section-header-description, .fi-ta-header-description, .fi-sc-text), .c-content :is(.c-head, .c-hello) > p';
+    const longTexts = () => document.querySelectorAll(LONG).forEach((p) => {
+        const text = p.textContent, button = p.nextElementSibling?.matches('.c-rest') ? p.nextElementSibling : null;
+        p.classList.add('is-long');
+        const long = phone.matches && !p.closest('[role=alert], .fi-callout') && (opened.has(text) || p.scrollHeight > p.clientHeight + 4);
+        p.classList.toggle('is-long', long && !opened.has(text));
+        if (!long) return button?.remove();
+        const label = document.querySelector('[data-console]').dataset[opened.has(text) ? 'cLess' : 'cMore'];
+        if (button) { button.textContent = label; button.setAttribute('aria-expanded', opened.has(text)); return }
+        const more = el('button', label, { type: 'button', className: 'c-rest' });
+        more.setAttribute('aria-expanded', opened.has(text));
+        p.after(more);
+    });
+    document.addEventListener('click', (e) => { const more = e.target.closest?.('.c-rest'), text = more?.previousElementSibling?.textContent; if (more) { opened.delete(text) || opened.add(text); longTexts() } });
+    // A chosen value that is longer than its field is written out under it; the browser's own select can only cut it off.
+    const pen = document.createElement('canvas').getContext('2d');
+    const cutValues = (from = document) => from.querySelectorAll('.fi-input-wrp select').forEach((s) => {
+        const css = getComputedStyle(s), text = s.selectedOptions[0]?.textContent.trim() || '';
+        pen.font = css.font;
+        const cut = s.clientWidth > 0 && !s.multiple && pen.measureText(text).width > s.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+        cut ? s.closest('.fi-input-wrp').dataset.cFull = text : delete s.closest('.fi-input-wrp').dataset.cFull;
+    });
+    document.addEventListener('change', (e) => { if (e.target.matches?.('.fi-input-wrp select')) cutValues(e.target.closest('.fi-input-wrp')) });
+    // Tabs, filters and tables that go on past the edge fade out there.
+    const strip = (t) => { t.classList.toggle('is-cut', t.scrollWidth > t.clientWidth + 4 && t.scrollLeft + t.clientWidth < t.scrollWidth - 4) };
+    const strips = () => document.querySelectorAll('.c-body :is(.fi-tabs, .c-chips, .fi-ta-content-ctn)').forEach(strip);
+    document.addEventListener('scroll', (e) => { if (e.target.matches?.('.fi-tabs, .c-chips, .fi-ta-content-ctn')) strip(e.target) }, { capture: true, passive: true });
+    // Measured again when a size changes; that is also how something hidden, in a tab or a dialog, is met when it shows.
+    let soon;
+    const sizes = new ResizeObserver(() => { cancelAnimationFrame(soon); soon = requestAnimationFrame(fit) });
+    const fit = () => { wideTables(); longTexts(); cutValues(); strips(); document.querySelectorAll(`#fi-main-content, ${LONG}, .fi-input-wrp select`).forEach((n) => sizes.observe(n)) };
+    document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(() => { quietCells(); fit() })));
+    const start = () => { quietCells(); fit(); kept = null; dress(); drawStars() };
     // A page change without a reload: a screen reader hears the new page, and Tab goes on from there.
     let first = true;
     document.addEventListener('livewire:navigating', (e) => e.detail?.onSwap?.(dress)); // Before the new page is drawn.
-    addEventListener('resize', wideTables);
     document.addEventListener('livewire:navigated', () => {
         if (!document.body.classList.contains('c-body')) return location.reload();
         start();

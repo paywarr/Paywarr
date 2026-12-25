@@ -375,7 +375,7 @@ html[data-effects="calm"] .c-body.c-body { background: var(--c-canvas) !importan
 .c-body.c-body { --gray-50: #f6f5fa; --gray-100: #ebeaf2; --gray-200: #dcdae7; --gray-300: #c5c3d4; --gray-400: #8a88a2; --gray-500: #65637d; --gray-600: #504e69; --gray-700: #3a3853; --gray-800: #2a2840; --gray-900: #1b1a2e; --gray-950: #100f1d; }
 html.dark .c-body.c-body { --gray-400: #a6a3c0; --gray-500: #918eac; --gray-800: #2c2a43; --gray-900: #1d1c2f; --gray-950: #12111f; }
 .c-body.c-body .fi-resource-tickets .overflow-y-auto .text-gray-500 { color: var(--c-soft); }
-@media (max-width: 639px) { .c-crumb { flex: 1; } .c-crumb :is(span, a) { overflow: hidden; text-overflow: ellipsis; } .c-body.c-body .c-crumb span:has(+ a) { display: none; } .c-crumb span + a::before { content: none !important; } }
+@media (max-width: 639px) { .c-crumb { flex: 1; } .c-crumb :is(span, a) { overflow: hidden; text-overflow: ellipsis; } }
 
 /* ---------- Tighter: the figures, the curve and what waits in one view ---------- */
 .c-body.c-body .c-rail li span { font-size: 11px; letter-spacing: -.01em; }
@@ -403,3 +403,82 @@ html.dark .c-body.c-body { --gray-400: #a6a3c0; --gray-500: #918eac; --gray-800:
 .c-body .fi-select-input .fi-dropdown-header { padding-block: 10px 2px; border: 0; font-size: 12px; font-weight: 700; color: var(--c-soft); } .c-body .fi-select-input-option-group + .fi-select-input-option-group { border-top: 1px solid var(--c-line); }
 /* A row of buttons to choose from: only the chosen one has the accent. */
 .c-body.c-body .fi-fo-field input:not(:checked) + .fi-btn { color: var(--c-ink); background: var(--n-slab); box-shadow: var(--n-edge); }
+
+/* ---------- Small screens: one set of rules for every page ----------
+   --c-safe-*: the phone's own edges (notch, home bar). --c-dock: what the bar at the bottom takes, 0 where there is none and
+   while someone types. A page that keeps something at the bottom puts it at bottom: var(--c-dock). */
+:root { --c-safe-t: env(safe-area-inset-top, 0px); --c-safe-r: env(safe-area-inset-right, 0px); --c-safe-b: env(safe-area-inset-bottom, 0px); --c-safe-l: env(safe-area-inset-left, 0px); }
+.c-body { --c-dock: 0px; --c-top-h: 0px; }
+.c-rest { display: block; min-height: 44px; margin-block: -6px; font-size: 14px; font-weight: 650; color: var(--c-accent); }
+@media (max-width: 639px) { .is-long.is-long { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; } }
+.fi-input-wrp[data-c-full] { flex-wrap: wrap; } .fi-input-wrp[data-c-full]::after { content: attr(data-c-full); flex: 1 0 100%; padding: 0 12px 9px; font-size: 13px; line-height: 1.4; color: var(--c-soft); overflow-wrap: anywhere; }
+.c-body :is(.fi-select-input-value-label, .fi-select-input-option, .fi-dropdown-list-item-label) { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; } .c-body .fi-select-input-btn { height: auto; min-height: 38px; }
+.c-body .fi-dropdown-panel { max-width: min(420px, calc(100vw - 24px)); z-index: 32; }
+.c-body :is(.fi-tabs, .c-chips, .fi-ta-content-ctn).is-cut { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 56px), transparent); }
+@media (max-width: 1023px) {
+    .c-body.c-body { --c-top-h: calc(60px + var(--c-safe-t)); }
+    /* The header stays, with a ground of its own that also covers the phone's status bar. */
+    .c-body.c-body .c-top { position: sticky; top: 0; z-index: 26; height: var(--c-top-h); padding: var(--c-safe-t) max(var(--c-gap), var(--c-safe-r)) 0 var(--c-gap); }
+    .c-body.c-body .c-top::before { content: ""; position: absolute; z-index: -1; inset: -120px 0 0; background: color-mix(in srgb, var(--c-canvas) 96%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+    .c-body.c-body .c-shell { padding-inline-start: max(14px, var(--c-safe-l)); }
+    .c-content.c-content { padding-inline-end: max(var(--c-gap), var(--c-safe-r)) !important; }
+    html:has(> .c-body) { scroll-padding-top: calc(72px + var(--c-safe-t)); }
+    /* Touch: 44 px to hit, and 16 px in a field, or an iPhone zooms the page in when it is touched. */
+    .c-body.c-body :is(input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"]), select, textarea, .fi-select-input-btn, .fi-fo-rich-editor-content) { font-size: 16px; }
+    .c-body.c-body :is(.fi-btn, .fi-tabs-item, .fi-dropdown-list-item, .fi-select-input-btn, .fi-select-input-option, .c-button, .c-chips button, .c-pop a, .c-pop form button, .c-seg button) { min-height: 44px; }
+    .c-body.c-body .fi-input-wrp :is(.fi-input, .fi-select-input) { min-height: 44px; }
+    .c-body.c-body .fi-icon-btn { min-width: 44px; min-height: 44px; } .c-body.c-body .fi-input-wrp .fi-icon-btn { min-width: 40px; }
+    .c-body.c-body .fi-ta-actions .fi-link { display: inline-flex; align-items: center; min-height: 44px; padding-inline: 6px; } .c-body.c-body .fi-ta-actions .fi-link-label { align-self: center; }
+    .c-body.c-body :is(.fi-checkbox-input, .fi-radio-input) { width: 22px; height: 22px; } .c-body.c-body .fi-pagination select { min-height: 44px; }
+    .c-body.c-body .c-shell, .c-body.c-body .c-shell:not(.has-places) { grid-template-columns: 86px minmax(0, 1fr) !important; }
+    .c-body.c-body .c-crumb span:has(+ a) { display: none; } .c-crumb span + a::before { content: none !important; } .c-find kbd { display: none; }
+    .c-back { display: inline-flex; align-items: center; min-height: 44px; }
+}
+@media (max-width: 639px) {
+    .c-body.c-body { --c-dock: calc(64px + var(--c-safe-b)); }
+    .c-body.c-body .c-shell { padding: 0; }
+    .c-content.c-content { padding: 6px max(16px, var(--c-safe-r)) calc(92px + var(--c-safe-b)) max(16px, var(--c-safe-l)) !important; }
+    html:has(> .c-body) { scroll-padding-bottom: calc(84px + var(--c-safe-b)); }
+    /* The bar at the bottom ends the page instead of floating over it. */
+    .c-body.c-body .c-bar { inset: auto 0 0; height: var(--c-dock); padding: 5px max(8px, var(--c-safe-r)) var(--c-safe-b) max(8px, var(--c-safe-l)); border-radius: 20px 20px 0 0; box-shadow: inset 0 1px 0 #ffffff24, 0 -10px 24px -18px #0006; }
+    .c-body.c-body .c-bar::after { content: ""; position: absolute; inset: 100% 0 auto; height: 120px; background: inherit; } .c-body.c-body .c-bar :is(a, button) { align-content: center; min-height: 52px; padding: 4px 0; }
+    .c-body:has(:is(input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"], [readonly]), textarea, [contenteditable="true"]):focus) { --c-dock: 0px; } .c-body:has(:is(input:not([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"], [readonly]), textarea, [contenteditable="true"]):focus) .c-bar { display: none; }
+
+    /* A list is a card for each record: its name, then what is known about it, then what can be done. */
+    .c-body .fi-ta-table-stacked-on-mobile > tbody > tr:not(.fi-ta-group-header-row) { display: grid; gap: 5px; padding: 14px 16px; }
+    .c-body .fi-ta-table-stacked-on-mobile > tbody > tr:not(.fi-ta-group-header-row) > .fi-ta-cell.fi-ta-cell:not(.fi-ta-selection-cell, .fi-hidden) { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 17fr); gap: 0 12px; align-items: baseline; padding: 0; }
+    .c-body .fi-ta-table-stacked-on-mobile .fi-ta-cell-label { padding: 0 !important; font-size: 13.5px; font-weight: 450; line-height: 1.45; color: var(--c-soft); } .c-body .fi-ta-table-stacked-on-mobile .fi-ta-cell-content :is(.fi-ta-text, .fi-ta-icon, .fi-ta-image, .fi-ta-color) { padding: 0; } .c-body .fi-ta-table-stacked-on-mobile .fi-ta-cell-content .fi-ta-text { white-space: normal; overflow-wrap: anywhere; }
+    .c-body .fi-ta-table-stacked-on-mobile > tbody > tr:not(.fi-ta-group-header-row) > :is(.fi-ta-cell:first-child:not(.fi-ta-selection-cell), .fi-ta-selection-cell + .fi-ta-cell):not(:has(.fi-ta-actions)) { grid-template-columns: minmax(0, 1fr); padding-inline-end: 40px; font-weight: 650; }
+    .c-body .fi-ta-table-stacked-on-mobile > tbody > tr > :is(.fi-ta-cell:first-child:not(.fi-ta-selection-cell), .fi-ta-selection-cell + .fi-ta-cell) > .fi-ta-cell-label { display: none; }
+    .c-body .fi-ta-table-stacked-on-mobile > tbody > tr > :is(.fi-ta-cell:first-child:not(.fi-ta-selection-cell), .fi-ta-selection-cell + .fi-ta-cell) .fi-ta-text { font-size: 16px; }
+    .c-body .fi-ta-table-stacked-on-mobile > tbody > tr:not(.fi-ta-group-header-row) > .fi-ta-cell.fi-ta-cell:has(.fi-ta-actions) { grid-template-columns: minmax(0, 1fr); margin: 4px 0 -8px; border-top: 1px solid var(--c-line); } .c-body .fi-ta-table-stacked-on-mobile .fi-ta-actions { gap: 0 14px; } .c-body .fi-ta-table-stacked-on-mobile .fi-ta-actions .fi-link { padding-inline: 0; }
+    .c-body .fi-ta-table-stacked-on-mobile > tbody > tr > .fi-ta-selection-cell { top: 4px; inset-inline-end: 4px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+    .c-body .fi-ta-table-stacked-on-mobile > tbody > tr > .fi-ta-cell.fi-ta-cell.fi-ta-cell:has(> .fi-ta-cell-content > .fi-ta-col[inert]) { display: none; } .c-body .fi-ta-table-stacked-on-mobile > tbody > tr > .fi-ta-cell-id .fi-ta-text::before { content: "#"; }
+    .c-body .fi-ta-header-toolbar { gap: 8px 0; padding: 14px 16px; } .c-body .fi-ta-header-toolbar > .fi-ta-actions { gap: 0; } .c-body .fi-ta-header-toolbar > .fi-ta-actions > * { margin-inline-end: 8px; } .c-body .fi-ta-header-toolbar .fi-ta-search-field { flex: 1; } .c-body .fi-ta-header-toolbar > :last-child { flex: 1; margin: 0; gap: 4px; }
+    .c-body .fi-ta-table-stacked-on-mobile .fi-ta-table-stacked-header-row { background: none; } .c-body .fi-ta-table-stacked-on-mobile .fi-ta-table-stacked-header-cell { padding: 10px 16px; }
+    .c-body .fi-ta-table-stacked-on-mobile .fi-align-end { text-align: start; justify-content: flex-start; }
+
+    /* Tabs are one row to push, and say so. */
+    .c-body.c-body.c-body .fi-tabs { flex-flow: row nowrap; justify-content: flex-start; max-width: 100%; margin-inline: 0; overflow-x: auto; scrollbar-width: none; } .c-body .fi-tabs-item { flex: none; }
+    .c-body.c-body.c-body .c-kpis div { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 12px 18px; } .c-body.c-body.c-body .c-kpis dd { font-size: 25px; text-align: end; }
+
+    .c-sheet > header { padding-top: calc(10px + var(--c-safe-t)); z-index: 1; } .c-body .c-sheet header button { width: 44px; height: 44px; } .c-sheet > div { padding-bottom: calc(40px + var(--c-safe-b)); } .c-sheet ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; } .c-sheet li a { height: 100%; min-height: 46px; line-height: 1.3; }
+    .c-body.c-body .c-bar :is(a, button) { min-width: 0; font-size: clamp(10px, 3vw, 11.5px); letter-spacing: -.01em; }
+    /* A person: who it is in one row, what can be done below, and the first facts still on the screen. */
+    .c-body.c-body .c-customer > header { grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 18px; border-radius: 22px; } .c-body.c-body .c-customer > header .c-person { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-items: start; gap: 2px 14px; text-align: start; } .c-body.c-body .c-customer > header .c-person .c-face, .c-body.c-body .c-customer > header .c-person > img { grid-row: 1 / span 2; width: 60px; height: 60px; margin: 0; font-size: 22px; box-shadow: none; } .c-body.c-body .c-customer > header .c-person h1 { font-size: 24px; } .c-body.c-body .c-customer > header .c-person p { overflow-wrap: anywhere; } .c-body.c-body .c-customer > header .c-since { text-align: start; }
+    .c-body.c-body .c-customer > header .c-links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .c-body.c-body .c-customer > header .c-links .c-button { width: 100%; padding-inline: 12px; font-size: 14px; }
+    .c-body .fi-grid.fi-grid:has(> .fi-grid-col > .fi-sc-component > .fi-in-entry) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+    /* What saves a form stays in reach above the bar. */
+    .c-body .fi-header .fi-btn[wire\:click*="'save'"] { position: fixed; z-index: 24; inset-inline-end: 16px; bottom: calc(var(--c-dock) + 14px); min-width: 120px; box-shadow: 0 12px 30px -8px #0009; } .c-content.c-content:has(.fi-header .fi-btn[wire\:click*="'save'"]) { padding-bottom: calc(160px + var(--c-safe-b)) !important; }
+    .c-body .fi-sc-form > .fi-sc:last-child:has(> .fi-grid-col > .fi-sc-component > .fi-sc-actions) { position: sticky; z-index: 12; bottom: var(--c-dock); margin-inline: -16px; padding: 10px 16px; background: color-mix(in srgb, var(--c-canvas) 97%, transparent); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-top: 1px solid var(--c-line); }
+
+    /* A dialog is a sheet from the bottom: its title and its buttons stay, what is between them scrolls. */
+    .c-body.c-body .fi-modal:not(.fi-width-screen) > .fi-modal-window-ctn { display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh; min-height: 0; padding: calc(var(--c-safe-t) + 28px) 0 0; overflow: hidden; }
+    .c-body.c-body .fi-modal:not(.fi-width-screen) > .fi-modal-window-ctn > .fi-modal-window { grid-row: 2; align-self: end; height: auto; max-width: none; max-height: calc(100dvh - var(--c-safe-t) - 28px); margin: 0; border-radius: 22px 22px 0 0; overflow: hidden; }
+    .c-body.c-body .fi-modal:not(.fi-width-screen) .fi-modal-window > :is(.fi-modal-header, .fi-modal-footer) { flex: none; padding-inline: 20px; } .c-body.c-body .fi-modal:not(.fi-width-screen) .fi-modal-window > .fi-modal-content { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-inline: 20px; }
+    .c-body.c-body .fi-modal:not(.fi-width-screen) .fi-modal-window > .fi-modal-footer { padding-block: 12px calc(14px + var(--c-safe-b)); border-top: 1px solid var(--c-line); } .c-body.c-body .fi-modal .fi-modal-footer-actions > .fi-btn { flex: 1 1 auto; }
+    /* So are a list's filters and its choice of columns. */
+    .c-body.c-body.c-body .fi-ta-header-toolbar .fi-dropdown-panel:not(.fi-dropdown-panel *) { position: fixed !important; z-index: 40; inset: auto 0 0 !important; min-width: 100%; /* Filament's max-width is !important inside a layer, which wins over any here */ max-height: 78dvh !important; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--c-safe-b); border-radius: 22px 22px 0 0; box-shadow: 0 0 0 100vmax #07061280; }
+}
+@media (max-width: 359px) { .c-body.c-body .c-customer > header .c-links { grid-template-columns: minmax(0, 1fr); } }

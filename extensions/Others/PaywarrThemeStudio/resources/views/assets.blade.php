@@ -64,9 +64,9 @@
     .ts-switch { display: none; }
     @media (max-width: 1180px) { .ts-state span, .ts-bar h1 { display: none; } }
     @media (max-width: 860px) {
-        .ts { grid-template-columns: minmax(0, 1fr); } .ts-bar { flex-wrap: wrap; gap: 8px; padding: 8px 12px; } .ts-bar .ts-set:first-of-type { display: none; } .ts-pick select { max-width: 44vw; }
-        .ts-panel, .ts-stage { grid-area: 2 / 1; } .ts-panel { z-index: 3; visibility: hidden; padding-bottom: 60px; border: 0; } .ts-panel.is-open { visibility: visible; } .ts-stage { padding: 10px 12px 66px; }
-        .ts-switch { display: block; position: fixed; z-index: 4; inset: auto auto 16px 50%; translate: -50% 0; min-height: 44px; padding: 0 24px; border-radius: 99px; background: var(--ts-ink); color: var(--ts-paper); font-weight: 600; box-shadow: 0 10px 30px -8px rgb(0 0 0 / .5); }
+        .ts { grid-template-columns: minmax(0, 1fr); } .ts-bar { flex-wrap: wrap; gap: 8px; padding: calc(8px + var(--c-safe-t, 0px)) 12px 8px; } .ts-bar .ts-set:first-of-type { display: none; } .ts-pick select { max-width: 44vw; height: 44px; font-size: 16px; } .ts-set button { min-width: 42px; height: 40px; }
+        .ts-panel, .ts-stage { grid-area: 2 / 1; } .ts-panel { z-index: 3; visibility: hidden; padding-bottom: calc(60px + var(--c-safe-b, 0px)); border: 0; } .ts-panel.is-open { visibility: visible; } .ts-stage { padding: 10px 12px calc(66px + var(--c-safe-b, 0px)); }
+        .ts-switch { display: block; position: fixed; z-index: 4; inset: auto auto calc(16px + var(--c-safe-b, 0px)) 50%; translate: -50% 0; min-height: 44px; padding: 0 24px; border-radius: 99px; background: var(--ts-ink); color: var(--ts-paper); font-weight: 600; box-shadow: 0 10px 30px -8px rgb(0 0 0 / .5); }
     }
     @media (prefers-reduced-motion: reduce) { .ts *, .ts *::before { transition: none !important; animation: none !important; } }
 </style>
