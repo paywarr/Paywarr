@@ -22,4 +22,16 @@ final class Explain
             default => null,
         };
     }
+
+    /** What can be chosen, with what was chosen earlier and is gone since: seen, so it can be taken away. */
+    public static function withGone(array $options, mixed $chosen): array
+    {
+        foreach (is_array($chosen) ? $chosen : [] as $id) {
+            if (is_scalar($id) && !isset($options[$id])) {
+                $options[$id] = __(':id (no longer on the server)', ['id' => $id]);
+            }
+        }
+
+        return $options;
+    }
 }

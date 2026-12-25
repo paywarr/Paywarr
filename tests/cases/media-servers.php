@@ -48,3 +48,8 @@ test('Product kinds: a product of any kind can become any other, and keeps what 
     same('30', ProductKinds::make('trial', ['trial_days' => '30'])['trial_days'], 'days chosen earlier stay');
     same('access', ProductKinds::of(['trial_days' => '0', 'free_access' => false, 'gift_months' => '']), 'an empty mark is none');
 });
+
+test('Media servers: a library that is gone can still be seen and taken away', function () {
+    same(['1' => 'Movies', '7' => '7 (no longer on the server)'], Paymenter\Extensions\Others\PaywarrConsole\Explain::withGone(['1' => 'Movies'], [1, '7']), 'the one that is gone is added');
+    same(['1' => 'Movies'], Paymenter\Extensions\Others\PaywarrConsole\Explain::withGone(['1' => 'Movies'], null), 'nothing chosen, nothing added');
+});

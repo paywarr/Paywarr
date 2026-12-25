@@ -131,7 +131,7 @@ trait MediaServer
                 continue;
             }
             if ($name === 'library_ids' && $this->libraries !== []) {
-                $fields[] = CheckboxList::make('defaults.library_ids')->label('Libraries')->options($this->libraries)->columns(['md' => 2])->bulkToggleable()->dehydrated(false)
+                $fields[] = CheckboxList::make('defaults.library_ids')->label('Libraries')->options(Explain::withGone($this->libraries, $this->data['defaults']['library_ids'] ?? null))->columns(['md' => 2])->bulkToggleable()->dehydrated(false)
                     ->helperText('New products start with these. None chosen: customers get every library. A product can still have its own.');
 
                 continue;

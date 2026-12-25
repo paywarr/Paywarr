@@ -260,7 +260,7 @@ trait ProductSteps
     {
         $silo = (new Paywarr(Paywarr::serverSettings($server)))->backendKind() === 'silo';
         if ($name === 'library_ids') {
-            $field = CheckboxList::make('settings.library_ids')->label('Libraries')->options(array_column($about['options'] ?? [], 'label', 'value'))->columns(['md' => 2])->bulkToggleable()->columnSpanFull()
+            $field = CheckboxList::make('settings.library_ids')->label('Libraries')->options(Explain::withGone(array_column($about['options'] ?? [], 'label', 'value'), $this->data['settings']['library_ids'] ?? null))->columns(['md' => 2])->bulkToggleable()->columnSpanFull()
                 ->helperText('None chosen: customers get every library the server gives.');
         } elseif ($words = Explain::setting($name, $silo)) {
             $field->helperText($words);

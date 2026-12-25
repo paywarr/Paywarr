@@ -32,6 +32,7 @@ require __DIR__ . '/../extensions/Servers/Paywarr/PlaySources.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Connections.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/MediaServers.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/ProductKinds.php';
+require __DIR__ . '/../extensions/Others/PaywarrConsole/Explain.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/TracearrClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/TautulliClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/ArrClient.php';
