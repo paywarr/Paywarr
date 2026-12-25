@@ -22,6 +22,8 @@ final class Connections
     /** Another extension adds its types by listening to this and returning a list in the shape of own(). */
     public const EVENT = 'paywarr.connection-types';
 
+    public const NEW_ADDRESS = 'The address is new. Enter the key for it too.';
+
     private const STORE = 'connections';
 
     private const HEALTH = 'connection-health';
@@ -177,6 +179,35 @@ final class Connections
         return $all;
     }
 
+    /**
+     * Typed values, with what is saved for those left empty. A saved key goes only where it always went: somebody who may
+     * change the address, but was never shown the key, could otherwise have it sent to a server of their own.
+     */
+    public static function filled(string $type, array $saved, array $typed): array
+    {
+        $typed = array_filter($typed, fn ($value) => is_string($value) ? trim($value) !== '' : $value !== null && $value !== []);
+        foreach (self::types()[$type]['needs'] as $key) {
+            if (preg_match('/(url|host|address)$/', $key) && self::elsewhere($saved[$key] ?? null, $typed[$key] ?? null)) {
+                $saved = array_filter($saved, fn (string $name) => !self::secret($type, $name), ARRAY_FILTER_USE_KEY);
+            }
+        }
+
+        return $typed + $saved;
+    }
+
+    /** Whether the typed address is on another machine or port than the saved one. Another path is not. */
+    public static function elsewhere(mixed $saved, mixed $typed): bool
+    {
+        $at = function (mixed $address): string {
+            $address = strtolower(trim(is_scalar($address) ? (string) $address : ''));
+            $parts = parse_url($address);
+
+            return isset($parts['host']) ? ($parts['scheme'] ?? '') . '://' . $parts['host'] . ':' . ($parts['port'] ?? '') : $address;
+        };
+
+        return $at($typed) !== '' && $at($typed) !== $at($saved);
+    }
+
     public static function find(string $id): ?array
     {
         return self::all(strtok($id, ':') ?: '')[$id] ?? null;
@@ -266,6 +297,9 @@ final class Connections
             $n = (int) substr($id, strlen($type) + 1);
             $more = $kept[$id] ?? [];
             $settings = [];
+            if ($before !== null && array_diff_key($before['values'], self::filled($type, $before['values'], $change['values'] ?? [])) !== []) {
+                throw new DisplayException(self::NEW_ADDRESS);
+            }
             foreach (array_intersect_key($change['values'] ?? [], array_flip($about['keys'])) as $key => $value) {
                 $value = is_scalar($value) ? trim((string) $value) : '';
                 $secret = self::secret($type, $key);

@@ -168,6 +168,8 @@ always had (`sonarr_url`), so an existing shop changes nothing and an older Payw
 (`sonarr2_url`), as Seerr 2 and 3 always were. Names, extra connections and "turned off" are kept beside the settings, and
 keys are encrypted. A connection that is off is not among the settings Paywarr reads, so everything sees a service that
 is not set up. A saved key never goes to the browser: the field says that it is saved, and empty keeps it.
+It goes only to the address it was saved for: a new machine or port asks for the key again, for a test and for saving, also
+in the classic admin. For another extension's type that holds for a needed field whose name ends in `url`, `host` or `address`.
 
 **Another extension** adds a type of its own; it gets the gallery, the steps, the test and several connections with no
 page of its own. It cannot replace Paywarr's:

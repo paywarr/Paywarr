@@ -191,7 +191,7 @@ class Connection extends Page
                 // Browsers put the staff member's own password here otherwise.
                 $input->autocomplete('new-password');
                 if ($kept) {
-                    $input->placeholder(__('Saved. Leave empty to keep it.'));
+                    $input->placeholder(__('Saved. Leave empty to keep it.'))->required(fn () => !isset($this->values()[$key]))->validationMessages(['required' => __(Connections::NEW_ADDRESS)]);
                 }
             }
             $inputs[] = $input;
@@ -233,18 +233,18 @@ class Connection extends Page
         return $schema->components([Form::make([EmbeddedSchema::make('form')])->id('form')->livewireSubmitHandler('save')]);
     }
 
-    /** The values as typed; an empty secret is the saved one. */
+    /** The values as typed; an empty secret is the saved one, as long as the address is. */
     private function values(): array
     {
-        $values = array_filter($this->data['values'] ?? [], fn ($value) => filled($value));
-
-        return $this->saved === null ? $values : $values + (Connections::find($this->saved)['values'] ?? []);
+        return Connections::filled($this->type, $this->saved === null ? [] : (Connections::find($this->saved)['values'] ?? []), $this->data['values'] ?? []);
     }
 
     /** Asks the service with what is typed now. Nothing is saved. */
     public function ask(): void
     {
-        $this->answer = ['at' => time()] + Connections::test($this->type, $this->values());
+        $values = $this->values();
+        $lost = $this->saved !== null && array_diff_key(Connections::find($this->saved)['values'] ?? [], $values) !== [];
+        $this->answer = ['at' => time()] + ($lost ? ['text' => Connections::NEW_ADDRESS] : []) + Connections::test($this->type, $values);
         $this->options = array_filter($this->answer['options']);
         unset($this->answer['options']);
         $this->anyway = false;

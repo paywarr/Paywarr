@@ -24,7 +24,7 @@ test('Connections: a shop from before has its own as the first of each, without 
     same([true, true], array_column(Connections::all(), 'ready'), 'finished');
     same('http://sonarr:8989', ext()->config('sonarr_url'), 'read as always');
 });
-test('Connections: a second one has its own settings, and keys are never readable in the database', function () use ($kept, $arr) {
+test('Connections: a second one has its own settings, and keys are never readable in the database', function () use ($STUB, $kept, $arr) {
     $first = Connections::save('sonarr', null, ['name' => 'Sonarr 1080p', 'values' => ['sonarr_url' => 'http://one', 'sonarr_api_key' => 'first-key']]);
     $second = Connections::save('sonarr', null, ['name' => 'Sonarr 4K', 'values' => $arr('sonarr4k')]);
     same(['sonarr:1', 'sonarr:2'], [$first, $second], 'numbered');
@@ -32,11 +32,29 @@ test('Connections: a second one has its own settings, and keys are never readabl
     same('arr-key', Connections::find('sonarr:2')['values']['sonarr_api_key'], 'the key works');
     // The test kit has no Crypt: what matters is that each went through it.
     same([true, true], [str_contains($kept('settings'), '"sonarr_api_key":"enc:'), str_contains($kept('connections'), '"sonarr_api_key":"enc:')], 'and is encrypted, both places');
-    Connections::save('sonarr', 'sonarr:2', ['values' => ['sonarr_url' => 'http://two', 'sonarr_api_key' => '']]);
-    same(['http://two', 'arr-key', 'Sonarr 4K'], [...array_values(Connections::find('sonarr:2')['values']), Connections::find('sonarr:2')['name']], 'an empty key keeps the saved one, a name left out stays');
-    tellsCustomer(fn () => Connections::save('sonarr', 'sonarr:2', ['values' => ['sonarr_url' => 'file:///etc/passwd']]), 'http://', 'only web addresses');
+    Connections::save('sonarr', 'sonarr:2', ['values' => ['sonarr_url' => $two = $STUB . '/two', 'sonarr_api_key' => '']]);
+    same([$two, 'arr-key', 'Sonarr 4K'], [...array_values(Connections::find('sonarr:2')['values']), Connections::find('sonarr:2')['name']], 'an empty key keeps the saved one, a name left out stays');
+    tellsCustomer(fn () => Connections::save('sonarr', 'sonarr:2', ['values' => ['sonarr_url' => 'file:///etc/passwd', 'sonarr_api_key' => 'k']]), 'http://', 'only web addresses');
     tellsCustomer(fn () => Connections::save('nothing', null, []), 'not known', 'an unknown type');
     tellsCustomer(fn () => Connections::save('radarr', null, ['name' => 'sonarr 4k ']), 'has this name', 'two that cannot be told apart');
+});
+test('Connections: a saved key goes only to the address it was saved for', function () use ($arr) {
+    Connections::save('sonarr', null, ['name' => 'Sonarr', 'values' => ['sonarr_url' => 'http://sonarr:8989', 'sonarr_api_key' => 'key']]);
+    $saved = Connections::find('sonarr:1')['values'];
+    foreach (['http://elsewhere:8989', 'http://sonarr:9000', 'https://sonarr:8989', 'http://sonarr:8989@elsewhere', 'elsewhere'] as $address) {
+        same(null, Connections::filled('sonarr', $saved, ['sonarr_url' => $address])['sonarr_api_key'] ?? null, "$address: a test does not send it");
+    }
+    foreach (['http://sonarr:8989/tv', 'HTTP://Sonarr:8989/', '', null] as $address) {
+        same('key', Connections::filled('sonarr', $saved, ['sonarr_url' => $address, 'sonarr_api_key' => ''])['sonarr_api_key'], 'the same machine');
+    }
+    foreach ([['sonarr_url' => 'http://elsewhere'], ['sonarr_url' => 'http://elsewhere', 'sonarr_api_key' => '']] as $values) {
+        tellsCustomer(fn () => Connections::save('sonarr', 'sonarr:1', ['values' => $values]), 'address is new', 'nor is it saved with it');
+    }
+    // Taking the address away first is no way around it.
+    Connections::save('sonarr', 'sonarr:1', ['values' => ['sonarr_url' => '']]);
+    tellsCustomer(fn () => Connections::save('sonarr', 'sonarr:1', ['values' => ['sonarr_url' => 'http://elsewhere']]), 'address is new', 'nor in two steps');
+    Connections::save('sonarr', 'sonarr:1', ['values' => ['sonarr_url' => 'http://elsewhere', 'sonarr_api_key' => 'other']]);
+    same(['http://elsewhere', 'other'], array_values(Connections::find('sonarr:1')['values']), 'with a key of its own it is');
 });
 test('Connections: turned off, it is not used anywhere, and nothing of it is lost', function () use ($arr) {
     Paywarr::saveGlobalSettings($arr('radarr') + ['news_day' => '1'], Paywarr::secretKeys());

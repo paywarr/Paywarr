@@ -3472,5 +3472,6 @@
     "Months": "Måneder",
     "No server does anything. You see the order and take it from there.": "Ingen server gør noget. Du ser ordren og klarer resten selv.",
     "The server does not answer, so its libraries cannot be shown. What was chosen earlier stays.": "Serveren svarer ikke, så dens biblioteker kan ikke vises. Det, der er valgt tidligere, bliver.",
-    ":id (no longer on the server)": ":id (findes ikke længere på serveren)"
+    ":id (no longer on the server)": ":id (findes ikke længere på serveren)",
+    "The address is new. Enter the key for it too.": "Adressen er ny. Skriv også nøglen til den."
 }

@@ -65,13 +65,18 @@ trait MediaServer
         return class_exists(Paywarr::class) ? Paywarr::serverType($this->connection()) : '';
     }
 
-    /** The connection as typed; what the page does not show comes from the saved server. */
+    /** The connection as typed; what the page does not show comes from the saved server. Its key only for the address it was saved for. */
     private function connection(): array
     {
         $record = $this->getRecord();
         $typed = array_filter((array) ($this->data['settings'] ?? []), fn ($value) => filled($value));
 
-        return $record instanceof Server ? $typed + ExtensionHelper::settingsToArray($record->settings) : $typed;
+        if (!$record instanceof Server) {
+            return $typed;
+        }
+        $saved = ExtensionHelper::settingsToArray($record->settings);
+
+        return $typed + (Connections::elsewhere($saved['host'] ?? null, $typed['host'] ?? null) ? ['api_key' => null] : []) + $saved;
     }
 
     /** @return array<string, array> label => icon, what it settles, columns, fields and what a step must pass */
@@ -89,7 +94,7 @@ trait MediaServer
             if ($key === 'api_key' && $field instanceof TextInput) {
                 $field->autocomplete('new-password')->required($new);
                 if (!$new) {
-                    $field->placeholder(__('Saved. Leave empty to keep it.'));
+                    $field->placeholder(__('Saved. Leave empty to keep it.'))->required(fn () => blank($this->connection()['api_key'] ?? null))->validationMessages(['required' => __(Connections::NEW_ADDRESS)]);
                 }
             }
 
@@ -187,7 +192,8 @@ trait MediaServer
     {
         $found = MediaServers::look($this->connection());
         [$this->libraries, $this->offers, $this->behind] = [$found['libraries'], $found['offers'], $found['servers']];
-        $this->answer = ['at' => time(), 'ok' => $found['ok'], 'text' => $found['text'], 'with' => $found['with']];
+        $asks = $this->getRecord() instanceof Server && blank($this->connection()['api_key'] ?? null);
+        $this->answer = ['at' => time(), 'ok' => $found['ok'], 'text' => $asks ? Connections::NEW_ADDRESS : $found['text'], 'with' => $found['with']];
         $this->anyway = false;
         foreach ($this->offers as $name => $offer) {
             $this->data['defaults'][$name] ??= $offer['default'] ?? (!empty($offer['multiple']) ? [] : null);

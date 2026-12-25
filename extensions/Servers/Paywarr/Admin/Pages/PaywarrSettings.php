@@ -255,10 +255,14 @@ class PaywarrSettings extends Page
     {
         $saved = fn (): bool => trim((string) (Paywarr::storedSettings()[$name] ?? '')) !== '';
         $placeholder = $input->getPlaceholder();
+        $address = preg_replace('/_(api_key|token)$/', '_url', $name);
 
         return $input
             ->autocomplete('new-password') // Browsers put the staff member's own password here otherwise.
             ->placeholder(fn () => $saved() ? 'Saved. Leave empty to keep it.' : $placeholder)
+            // A saved key goes only to the address it was saved for (Connections::filled).
+            ->required(fn () => $saved() && Connections::elsewhere(Paywarr::storedSettings()[$address] ?? null, $this->data[$address] ?? null))
+            ->validationMessages(['required' => Connections::NEW_ADDRESS])
             ->hintAction(Action::make('forget_' . $name)->label('Remove saved value')->icon('ri-delete-bin-line')->color('danger')
                 ->visible($saved)
                 ->requiresConfirmation()

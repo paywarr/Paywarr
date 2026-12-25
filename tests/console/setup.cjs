@@ -47,6 +47,15 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
     const next = async (step) => { await press('Next'); await page.locator('.fi-sc-wizard-header-step.fi-active', { hasText: step }).waitFor(); await settle(); };
     const closed = async () => { await panel.waitFor({ state: 'hidden' }); await settle(); };
 
+    // A saved key stays with its address, or whoever may edit could have it sent to a machine of their own.
+    const sameHome = async (address) => {
+      await field(address).fill('http://elsewhere.example:8096');
+      await page.getByRole('button', { name: /^Save/ }).first().click();
+      await page.getByText('The address is new. Enter the key for it too.').first().waitFor();
+      await page.reload({ waitUntil: 'networkidle' });
+      await settle();
+      assert.ok((await field(address).inputValue()).startsWith(stub), 'the address was not saved');
+    };
     await step('two Sonarrs are connected, tested, copied and deleted', async () => {
       const add = async (name, url, key) => { await field('.name').fill(name); await field('sonarr_url').fill(stub + url); await field('sonarr_api_key').fill(key); };
       await open('/admin/integrations');
@@ -81,6 +90,7 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
       await page.waitForURL(/sonarr-3/);
       await settle();
       assert.ok(!(await page.content()).includes('arr-key'), 'the key is in the page');
+      await sameHome('sonarr_url');
       await press('Delete');
       await panel.getByRole('button', { name: /Confirm|Delete/ }).click();
       await page.waitForURL(/integrations$/);
@@ -139,6 +149,7 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
       await page.reload({ waitUntil: 'networkidle' });
       assert.equal(await page.getByLabel('Customers at most').inputValue(), '30');
       assert.ok(await page.getByLabel('Movies').isChecked());
+      await sameHome('settings.host');
       await press('Duplicate');
       await press('Confirm', panel);
       await page.getByRole('heading', { name: 'Jellyfin copy' }).waitFor();
@@ -149,7 +160,11 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
       await open('/admin/categories/create');
       const active = page.locator('.fi-sc-wizard-header-step.fi-active');
       await field('form.name').fill('Quick');
-      await page.getByRole('button', { name: 'Next', exact: true }).last().click({ delay: 100, clickCount: 2 });
+      const button = await page.getByRole('button', { name: 'Next', exact: true }).last().boundingBox();
+      for (const wait of [0, 500]) { // The second press comes while Next itself is asking.
+        await page.waitForTimeout(wait);
+        await page.mouse.click(button.x + button.width / 2, button.y + button.height / 2, { delay: 100 });
+      }
       await active.filter({ hasText: 'What customers read' }).waitFor();
       await page.waitForTimeout(1500);
       assert.match(await active.innerText(), /What customers read/);
