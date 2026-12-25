@@ -268,9 +268,10 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     assert.deepEqual([file.design, file.values.hero_title, file.values.button_shape, 'art_background' in file.values], [pack, 'From a file', 'pill', false], 'the file has the values, not the pictures');
     const bring = async (content) => {
       await more(admin, 'Import');
-      await admin.locator('.fi-modal-window input[type=file]').setInputFiles({ name: 'theme.json', mimeType: 'application/json', buffer: Buffer.from(content) });
+      await admin.locator('.fi-modal-window input.filepond--browser').setInputFiles({ name: 'theme.json', mimeType: 'application/json', buffer: Buffer.from(content) });
       await admin.locator('.fi-modal-window .filepond--item[data-filepond-item-state*="processing-complete"]').waitFor();
       await admin.locator('.fi-modal-window').getByRole('button', { name: 'Submit', exact: true }).click();
+      await admin.waitForFunction(() => ![...document.querySelectorAll('.fi-modal-window')].some((el) => el.checkVisibility()));
     };
     await bring('{"values": {"hero_title": "Not ours"}}');
     await said(admin, 'Not imported');

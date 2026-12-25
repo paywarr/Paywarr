@@ -127,9 +127,9 @@ wait "$writer"
 case "$saved" in *drafts-saved) ;; *) echo "Theme Studio could not save while the database was in use: $saved"; exit 1 ;; esac
 # A field and a part of an extension: listed, cleaned and published like the design's own.
 own="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeStudio\Designs::class;
-  \Illuminate\Support\Facades\Event::listen($d::EVENT, fn ($design) => [["name" => "x_tone", "label" => "Tone", "type" => "select", "default" => "quiet", "options" => ["quiet" => "Quiet", "bright" => "Bright"], "selector" => ".x"], ["name" => "primary", "type" => "text"], ["name" => "../x", "type" => "text"], "x"]);
+  \Illuminate\Support\Facades\Event::listen($d::EVENT, fn ($design) => [["name" => "x_tone", "label" => "Tone", "type" => "select", "default" => "quiet", "options" => ["quiet" => "Quiet", "bright" => "Bright"], "selector" => ".x"], ["name" => "hero_title", "type" => "color"], ["name" => "../x", "type" => "text"], "x"]);
   $all = $d::fields("paywarr"); $clean = fn ($v) => $d::clean("paywarr", ["x_tone" => $v])["x_tone"];
-  $ok = isset($all["x_tone"]) && $all["primary"]["type"] === "color" && !isset($all["../x"]) && $clean("bright") === "bright" && $clean("<b>") === "quiet";
+  $ok = isset($all["x_tone"]) && $all["hero_title"]["type"] === "text" && !isset($all["../x"]) && $clean("bright") === "bright" && $clean("<b>") === "quiet";
   $ok = $ok && $d::publish("paywarr", ["x_tone" => "bright"], null) && \App\Models\Setting::where("key", "theme_paywarr_x_tone")->value("value") === "bright";
   \App\Models\Setting::where("key", "like", "theme_paywarr_%")->delete(); \App\Models\Extension::where("extension", "PaywarrThemeStudio")->first()->settings()->delete();
   \Illuminate\Support\Facades\Cache::forget("settings"); echo $ok ? "own-field" : "refused";' | tail -n 1)"
