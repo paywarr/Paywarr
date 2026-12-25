@@ -20,6 +20,11 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
     page.setDefaultTimeout(20000);
     page.on('pageerror', (e) => errors.push(`${page.url()}: ${e.message}`));
     page.on('response', (r) => { if (r.status() >= 500) errors.push(`${r.status()} ${r.url()}`); });
+    // What the page still waits for; a page that is left never hears of it.
+    const waits = page.waits = new Set();
+    page.on('request', (r) => { if (r.url().endsWith('/update')) waits.add(r); });
+    for (const end of ['requestfinished', 'requestfailed']) page.on(end, (r) => waits.delete(r));
+    page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) waits.clear(); });
     await page.goto(base + '/login');
     await page.fill('input[type=email]', `${who}@example.com`);
     await page.fill('input[type=password]', 'Smoke-pass-12345');
@@ -40,7 +45,11 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
   try {
     page = await signIn('smoke');
     const open = (url) => page.goto(base + url, { waitUntil: 'networkidle' });
-    const settle = async () => { await page.waitForLoadState('networkidle'); await page.waitForTimeout(400); };
+    // "networkidle" is past for good once a page has loaded, so a slow server's answers are waited for by themselves.
+    const settle = async () => {
+      await page.waitForLoadState('networkidle');
+      for (let quiet = 0, left = 400; quiet < 8 && left > 0; left--) { await page.waitForTimeout(50); quiet = page.waits.size ? 0 : quiet + 1; }
+    };
     const field = (name) => page.locator(`[id$="${name}"]:visible`).first();
     const panel = page.locator('.fi-modal-window:visible');
     const press = (name, where = page) => where.getByRole('button', { name, exact: true }).last().click();
