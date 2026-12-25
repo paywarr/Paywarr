@@ -36,6 +36,7 @@ test('crimson: effects setting, reduced motion and accessible shell', function (
     foreach (['.wb-link', '.ps-badge-warn', '.ps-server', '.pr-views a[aria-current=page]', '[style*="color:hsl(var(--color-primary))"]'] as $part) {
         ok(preg_match('/^[^{}\n]*' . preg_quote($part, '/') . '[^{}]*\{ color: var\(--cr-text\) !important; \}/m', $css) === 1, $part . ' is not written in the accent');
     }
+    ok(str_contains($css, '.cr-hero h1 .text-glow { color: inherit;'), 'nor is the shop\'s name in the headline of a shop with media servers');
     ok(!is_dir($pack . '/art'), 'Crimson brings no pictures');
     // The payment drawing follows the gateway's status and count: only "credited" is paid, and only these two are under way.
     $script = (string) file_get_contents($pack . '/script.js');
