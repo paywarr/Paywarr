@@ -45,7 +45,7 @@ trait Guided
 
     public function form(Schema $schema): Schema
     {
-        $steps = $this->steps($this->looseFields(parent::form(Schema::make($this))->getComponents(withHidden: true)));
+        $steps = array_filter($this->steps($this->looseFields(parent::form(Schema::make($this))->getComponents(withHidden: true))), fn (array $step) => $step[3] !== []);
 
         if (!$this instanceof CreateRecord) {
             return $schema->columns(1)->components(array_map(fn (string $label, array $step) => Section::make(__($label))->description(__($step[1]))->icon($step[0])->columns($step[2])->schema($step[3])->aside(), array_keys($steps), $steps));
@@ -53,6 +53,8 @@ trait Guided
 
         /** @var view-string $review Registered in PaywarrConsole::boot(), which static analysis does not run. */
         $review = 'paywarr-console::parts.review';
+        $last = $steps['Look it over'][3] ?? [];
+        unset($steps['Look it over']);
 
         return $schema->columns(1)->components([
             Wizard::make([
@@ -61,7 +63,7 @@ trait Guided
 
                     return isset($step[4]) ? $made->afterValidation($step[4]) : $made;
                 }, array_keys($steps), $steps),
-                Step::make(__('Look it over'))->icon('ri-check-double-line')->description(__('Everything on one page'))->schema([View::make($review)->viewData(['review' => fn () => $this->answers()])]),
+                Step::make(__('Look it over'))->icon('ri-check-double-line')->description(__('Everything on one page'))->schema([View::make($review)->viewData(['review' => fn () => $this->answers(array_map(fn ($field) => $field->getName(), $last))]), ...$last]),
             ])->submitAction(new HtmlString('<button type="submit" class="c-button is-main" wire:loading.attr="disabled" wire:target="create">' . e(__('Create')) . '</button>')),
         ]);
     }
@@ -74,7 +76,12 @@ trait Guided
      */
     protected function steps(array $loose): array
     {
-        [, , , $guide] = Guide::THINGS[static::getResource()::getSlug()];
+        return $this->arrange($loose, Guide::THINGS[static::getResource()::getSlug()][3]);
+    }
+
+    /** Fields in the steps that name them; one named nowhere lands in the last. */
+    private function arrange(array $loose, array $guide): array
+    {
         $steps = [];
         foreach ($guide as $label => [$icon, $about, $columns, $names]) {
             $fields = [];
@@ -90,7 +97,7 @@ trait Guided
         }
         array_push($steps[array_key_last($steps)][3], ...array_values($loose));
 
-        return array_filter($steps, fn (array $step) => $step[3] !== []);
+        return $steps;
     }
 
     /** Every top field by name, tabs opened; "tab:Name/..." for what a tab holds besides the general ones. @return array<string, Component> */
@@ -124,6 +131,9 @@ trait Guided
                 if (is_string($value) && preg_match('/^\w{1,60}$/', $value) && array_key_exists($name, $this->data ?? [])) {
                     $this->data[$name] = $value;
                 }
+            }
+            if (method_exists($this, 'takeUpDraft') && is_string($draft = request()->query('draft'))) {
+                $this->takeUpDraft($draft);
             }
         }
     }

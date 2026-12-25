@@ -27,7 +27,7 @@ final class OptionVariables
     /**
      * server: the integration that reads it (null: any); types: Paymenter's option types that suit it; values: offered
      * while typing a choice, or a closure given the chosen products; check: null when a value works, else what is wrong;
-     * note: what the chosen products still need.
+     * names: what customers may read for a value; note: what the chosen products still need.
      */
     private static function own(): array
     {
@@ -38,6 +38,7 @@ final class OptionVariables
                 'takes' => 'A number of requests per number of days such as 10/30, or unlimited, yes (the server\'s own limit) or no.',
                 'default' => 'Without a choice, the product\'s own setting decides.',
                 'values' => ['no', '10/30', '25/30', 'unlimited', 'yes'],
+                'names' => ['no' => 'No requests', '10/30' => '10 every 30 days', '25/30' => '25 every 30 days', 'unlimited' => 'Unlimited', 'yes' => 'Standard'],
                 'check' => fn (string $value) => Paywarr::requestPackagePlan($value) !== null || in_array(strtolower($value), ['no', 'nej', 'n', 'none', '0', 'false', 'off'], true)
                     ? null : 'Use a limit such as 10/30, or unlimited, yes or no.',
             ],
@@ -47,6 +48,7 @@ final class OptionVariables
                 'takes' => 'A server type (plex, jellyfin or emby), a server\'s name or ID, several with a comma between, or all.',
                 'default' => 'Without a choice, customers get every server on the product.',
                 'values' => ['all', 'plex', 'jellyfin', 'emby'],
+                'names' => ['all' => 'All of them', 'plex' => 'Plex', 'jellyfin' => 'Jellyfin', 'emby' => 'Emby'],
                 'note' => fn (Product $product, array $settings) => count(is_array($ids = $settings['server_ids'] ?? []) ? $ids : (json_decode((string) $ids, true) ?: [])) > 1
                     ? null : 'has one media server, so there is nothing to choose.',
             ],
@@ -56,6 +58,7 @@ final class OptionVariables
                 'takes' => 'A whole number, 0 or more.',
                 'default' => 'Without a choice, there are no extra users.',
                 'values' => fn (array $products) => array_map('strval', range(0, max([3, ...array_map(fn ($product) => (int) ($product['settings']['extra_users_max'] ?? 0), $products)]))),
+                'names' => ['0' => 'Only me', '1' => '1 more', '2' => '2 more', '3' => '3 more', '4' => '4 more', '5' => '5 more', '6' => '6 more', '7' => '7 more'],
                 'check' => fn (string $value) => ctype_digit($value) ? null : 'Use a whole number, 0 or more.',
                 'note' => fn (Product $product, array $settings) => (int) ($settings['extra_users_max'] ?? 0) > 0
                     ? null : 'allows no extra users yet. Set "Extra users: at most" on the product.',
@@ -76,7 +79,7 @@ final class OptionVariables
         }
 
         return array_map(fn (array $variable) => $variable + ['group' => 'Other', 'server' => null, 'types' => ['select', 'radio', 'slider', 'checkbox', 'text', 'number'],
-            'about' => '', 'takes' => '', 'default' => '', 'values' => [], 'check' => null, 'note' => null], $all);
+            'about' => '', 'takes' => '', 'default' => '', 'values' => [], 'names' => [], 'check' => null, 'note' => null], $all);
     }
 
     /** The listed name behind what is typed, or null. */
@@ -91,15 +94,18 @@ final class OptionVariables
     /** Group => name => label, for these products; the one in use is always there. */
     public static function choices(array $productIds, ?string $current = null): array
     {
-        $servers = array_column(self::products($productIds), 'server');
         $groups = [];
-        foreach (self::all() as $name => $variable) {
-            if ($name === $current || !$servers || $variable['server'] === null || in_array($variable['server'], $servers, true)) {
-                $groups[(string) __($variable['group'])][$name] = __($variable['label']) . ' (' . $name . ')';
-            }
+        foreach (self::fitting(array_column(self::products($productIds), 'server'), $current) as $name => $variable) {
+            $groups[(string) __($variable['group'])][$name] = __($variable['label']) . ' (' . $name . ')';
         }
 
         return $groups;
+    }
+
+    /** What an option can control on products these integrations deliver; none named: everything. @return array<string, array> */
+    public static function fitting(array $servers, ?string $current = null): array
+    {
+        return array_filter(self::all(), fn (array $variable, string $name) => $name === $current || !$servers || $variable['server'] === null || in_array($variable['server'], $servers, true), ARRAY_FILTER_USE_BOTH);
     }
 
     /** What to type for a choice: offered, never forced. */
@@ -158,21 +164,25 @@ final class OptionVariables
             ->searchable()->native(false)->live()->dehydrated(false)
             ->placeholder('Choose, or type a name below')
             ->afterStateHydrated(fn (Select $component, Get $get) => $component->state(self::known($get('env_variable'))))
-            ->afterStateUpdated(function (?string $state, Get $get, Set $set, string $operation): void {
-                if (!($variable = self::all()[$state] ?? null)) {
-                    return;
-                }
-                $set('env_variable', $state);
-                if (blank($get('name'))) {
-                    $set('name', (string) __($variable['name'] ?? $variable['label']));
-                }
-                if (!in_array($get('type'), $variable['types'], true)) {
-                    $set('type', $variable['types'][0]);
-                }
-                if ($operation === 'create' && in_array($get('type'), ['select', 'radio', 'slider'], true)) {
-                    $set('upgradable', true);
-                }
-            });
+            ->afterStateUpdated(fn (?string $state, Get $get, Set $set, string $operation) => self::chosen($state, $get, $set, $operation === 'create'));
+    }
+
+    /** Fills in what usually goes with a listed name, where nothing else has been chosen. */
+    public static function chosen(?string $name, Get $get, Set $set, bool $new): void
+    {
+        if (!($variable = self::all()[$name] ?? null)) {
+            return;
+        }
+        $set('env_variable', $name);
+        if (blank($get('name'))) {
+            $set('name', (string) __($variable['name'] ?? $variable['label']));
+        }
+        if (!in_array($get('type'), $variable['types'], true)) {
+            $set('type', $variable['types'][0]);
+        }
+        if ($new && in_array($get('type'), ['select', 'radio', 'slider'], true)) {
+            $set('upgradable', true);
+        }
     }
 
     public static function name(TextInput $field): TextInput

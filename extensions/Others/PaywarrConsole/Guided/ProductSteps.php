@@ -14,11 +14,13 @@ use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\View;
+use Filament\Schemas\Schema;
 use Livewire\Attributes\Locked;
 use Paymenter\Extensions\Others\PaywarrConsole\Explain;
 use Paymenter\Extensions\Others\PaywarrConsole\Modes;
@@ -35,6 +37,7 @@ use Throwable;
  */
 trait ProductSteps
 {
+    use CategorySteps;
     use Modes;
     use OptionSteps;
 
@@ -122,6 +125,11 @@ trait ProductSteps
         if (!$field instanceof Field) {
             return;
         }
+        if ($field instanceof Repeater) {
+            $this->planFields($field, $this->advanced());
+
+            return;
+        }
         match ($field->getName()) {
             'slug' => $field->label('Address in the shop')->helperText('Follows the name. It is the last part of the product’s address.'),
             'description' => $field->helperText('What customers get, in a sentence or two.'),
@@ -135,7 +143,8 @@ trait ProductSteps
             default => null,
         };
         if ($field instanceof Select && $field->getName() === 'category_id') {
-            $field->label('Category')->createOptionAction(fn ($action) => $action->slideOver()->modalWidth('2xl')->modalHeading(__('New category'))->visible(CategoryResource::canCreate()));
+            $field->label('Category')->createOptionForm(fn () => array_map($this->sayCategory(...), array_values($this->looseFields(CategoryResource::form(Schema::make($this))->getComponents(withHidden: true)))))
+                ->createOptionAction(fn ($action) => $action->label(__('New category'))->slideOver()->modalWidth('2xl')->modalHeading(__('New category'))->visible(CategoryResource::canCreate()));
         }
     }
 
@@ -192,13 +201,13 @@ trait ProductSteps
                 $field = $left["settings.$name"] ?? null;
                 unset($left["settings.$name"]);
                 if ($field instanceof Field) {
-                    $placed[$step][] = $this->asked($name, $when, $about[$name], $values) ? $this->worded($name, $field, $about[$name], $server) : self::kept($field);
+                    $placed[$step][] = $this->asked($name, $when, $about[$name], $values) ? $this->worded($name, $field, $about[$name], $server) : self::unseen($field);
                 }
             }
         }
         // The kind of product is chosen by its card; what another version adds is asked for with the limits.
         foreach ($left as $name => $field) {
-            $placed['Access and limits'][] = $name === 'settings.free_access' ? self::kept($field) : $field;
+            $placed['Access and limits'][] = $name === 'settings.free_access' ? self::unseen($field) : $field;
         }
 
         return $placed;
@@ -228,7 +237,7 @@ trait ProductSteps
     }
 
     /** Not shown, but saved as it is: Paymenter empties a setting its form does not send. */
-    private static function kept(Field $field): Hidden
+    private static function unseen(Field $field): Hidden
     {
         return $field instanceof Hidden ? $field : Hidden::make($field->getName());
     }
@@ -266,9 +275,11 @@ trait ProductSteps
         ];
     }
 
-    private function chosenOptions(): \Illuminate\Support\Collection
+    /** @return list<array> */
+    private function chosenOptions(): array
     {
-        return ConfigOption::whereKey(array_filter((array) ($this->data['option_ids'] ?? []), 'is_numeric'))->with('children.plans.prices')->orderBy('sort')->get();
+        return ConfigOption::whereKey(array_filter((array) ($this->data['option_ids'] ?? []), 'is_numeric'))->with('children.plans.prices')->orderBy('sort')->get()
+            ->map(fn (ConfigOption $option) => $this->asCustomersSee(self::asForm($option), $this->periods([])))->values()->all();
     }
 
     /** The settings a product on the chosen server starts with. */

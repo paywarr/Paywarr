@@ -16,6 +16,7 @@ use Filament\Schemas\Components\View;
 use Filament\Support\Exceptions\Halt;
 use Livewire\Attributes\Locked;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Connection;
+use Paymenter\Extensions\Others\PaywarrConsole\Explain;
 use Paymenter\Extensions\Others\PaywarrConsole\Modes;
 use Paymenter\Extensions\Others\PaywarrConsole\Quick;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
@@ -100,7 +101,7 @@ trait MediaServer
         $type = Radio::make('settings.connection_type')->label($new ? 'What do customers watch on?' : 'Type of media server')->options(MediaServers::TYPES)->descriptions(array_map(fn (string $words) => __($words), $about))->required()->live()
             ->extraAttributes(['class' => 'c-cards'])->columnSpanFull()->afterStateUpdated(fn () => $this->forgetAnswer());
 
-        return array_filter([
+        return [
             'Type' => ['ri-server-line', 'What customers watch on', 1, $new ? [$type, Hidden::make('extension')->default('Paywarr')] : []],
             'Connection' => ['ri-plug-2-line', 'The address and the key', ['md' => 2], array_values(array_filter([
                 TextInput::make('name')->label('Name')->required()->maxLength(255)->columnSpanFull()->helperText('Shown to staff, and to customers who have more than one server.'),
@@ -112,7 +113,7 @@ trait MediaServer
             'Limits' => ['ri-speed-up-line', 'How many customers, and how much at once', ['md' => 2], [...$this->room(), ...$this->suggest(['max_streams'])]],
             'Requests' => ['ri-movie-2-line', 'Where customers ask for new titles', ['md' => 2], [...array_filter([$this->seerr($input('requests_seerr_instance'))]), ...$this->suggest(['seerr_included', ...($this->advanced() || !empty($this->data['defaults']['direct_arr_requests']) ? ['direct_arr_requests'] : []), 'requests_radarr', 'requests_sonarr'])]],
             'Products' => ['ri-price-tag-3-line', 'What you sell from it', 1, $new ? $this->takes() : []],
-        ], fn (array $step) => $step[3] !== []);
+        ];
     }
 
     /** @return list<Component> */
@@ -136,29 +137,13 @@ trait MediaServer
                 continue;
             }
             $field = FilamentInput::convert(['name' => "defaults.$name", 'required' => false] + $offer);
-            if ($words = $this->help($name)) {
+            if ($words = Explain::setting($name, $this->kind() === 'silo')) {
                 $field->helperText($words);
             }
             $fields[] = $field->dehydrated(false);
         }
 
         return $fields;
-    }
-
-    /** Paywarr's own words for every kind of server at once, said for this one. */
-    private function help(string $setting): ?string
-    {
-        $silo = $this->kind() === 'silo';
-
-        return match ($setting) {
-            'max_streams' => $silo ? 'Silo stops what goes over the limit. Empty: no limit.' : 'Empty: no limit. Tracearr or Tautulli has to be connected to count the streams.',
-            'extra_users_max' => 'More users on one subscription, sold with a Custom Option. Empty: none.',
-            'extra_users_share_streams' => 'On: everyone on a subscription shares the limit. Off: each user has it.',
-            'link_lifetime' => 'How long a customer has to use the invitation.',
-            'seerr_included' => $silo ? 'Every customer may ask for new titles in Silo. Off: sell it with a Custom Option.' : 'Every customer may ask for new titles. Off: sell it with a Custom Option.',
-            'direct_arr_requests' => 'Send requests straight to Sonarr and Radarr, without Seerr.',
-            default => null,
-        };
     }
 
     /** @return list<Component> */

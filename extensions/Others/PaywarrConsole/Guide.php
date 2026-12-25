@@ -24,10 +24,15 @@ final class Guide
     /** address => [create page, edit page, heading for a new one, steps: label => [icon, what it settles, columns, fields]] */
     public const THINGS = [
         'products' => [Product\CreateProduct::class, Product\EditProduct::class, 'New product', [
-            'What it is' => ['ri-price-tag-3-line', 'Name, category and what customers read', 2, ['name', 'slug', 'category_id', 'image', 'description']],
-            'What it costs' => ['ri-money-dollar-circle-line', 'Plans, periods and currencies', 1, ['tab:Pricing']],
-            'What they get' => ['ri-server-line', 'The service that delivers it', 1, ['tab:Server']],
-            'Who can buy' => ['ri-door-open-line', 'Stock, limits and upgrades', 2, ['stock', 'per_user_limit', 'allow_quantity', 'hidden', 'email_template', 'tab:Upgrades']],
+            'Basics' => ['ri-price-tag-3-line', 'The name, and what customers read', 2, ['name', 'slug', 'description']],
+            'Category and type' => ['ri-folder-3-line', 'Where it is in the shop, and what it is', 1, ['category_id']],
+            'Prices' => ['ri-money-dollar-circle-line', 'What it costs, and how often', 1, ['tab:Pricing']],
+            'Servers and integrations' => ['ri-server-line', 'What delivers it, and requests', 2, ['tab:Server']],
+            'Terms' => ['ri-repeat-line', 'What goes with this type of product', 2, ['tab:Upgrades']],
+            'Access and limits' => ['ri-key-2-line', 'What customers can watch, and how much at once', 2, []],
+            'Options' => ['ri-equalizer-line', 'What customers can add', 1, []],
+            'Appearance' => ['ri-image-line', 'The picture in the shop', 1, ['image']],
+            'Availability' => ['ri-door-open-line', 'Who can buy it, and how many', 2, ['stock', 'per_user_limit', 'allow_quantity', 'hidden', 'email_template']],
         ]],
         'users' => [User\CreateUser::class, User\EditUser::class, 'New customer', [
             'Who it is' => ['ri-user-3-line', 'Name and email', 2, ['first_name', 'last_name', 'email']],
@@ -56,8 +61,10 @@ final class Guide
             'What customers read' => ['ri-text', 'Shown above its products', 1, ['description']],
         ]],
         'config-options' => [ConfigOption\CreateConfigOption::class, ConfigOption\EditConfigOption::class, 'New option', [
-            'The option' => ['ri-equalizer-line', 'What customers choose, and for which products', 2, ['products', 'paywarr_variable', 'env_variable', 'type', 'name', 'description', 'hidden', 'upgradable']],
+            'What it does' => ['ri-equalizer-line', 'What the choice changes for the customer', 1, ['paywarr_variable', 'env_variable']],
+            'What customers read' => ['ri-text', 'The question, and how they answer', 2, ['name', 'description', 'type']],
             'The choices' => ['ri-list-radio', 'Each choice and its price', 1, ['tab:Options']],
+            'Where it is used' => ['ri-price-tag-3-line', 'Its products, and who sees it', 2, ['products', 'upgradable', 'hidden']],
         ]],
         'gateways' => [Gateway\CreateGateway::class, Gateway\EditGateway::class, 'New payment method', [
             'The method' => ['ri-bank-card-line', 'The provider and the name customers see', 2, ['extension', 'name']],
