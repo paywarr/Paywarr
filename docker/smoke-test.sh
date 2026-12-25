@@ -162,6 +162,11 @@ own="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeS
   \App\Models\Setting::where("key", "like", "theme_paywarr_%")->delete(); \App\Models\Extension::where("extension", "PaywarrThemeStudio")->first()->settings()->delete();
   \Illuminate\Support\Facades\Cache::forget("settings"); echo $ok ? "own-field" : "refused";' | tail -n 1)"
 case "$own" in *own-field) ;; *) echo "Theme Studio does not take an extension's own field: $own"; exit 1 ;; esac
+# The preview never writes the session: it is often still loading when something is published, and would erase the message about it.
+looks="$(artisan tinker --execute='$p = \Paymenter\Extensions\Others\PaywarrThemeStudio\Preview::class; auth()->setUser(\App\Models\User::where("email", "smoke@example.com")->first());
+  $page = \Illuminate\Http\Request::create("/?theme-studio=" . $p::show("paywarr", [])); $page->setLaravelSession($session = session()->driver());
+  (new $p)->handle($page, fn () => response("a page")); echo $session->getHandler() instanceof \Illuminate\Session\NullSessionHandler ? "only-looks" : "writes";' | tail -n 1)"
+case "$looks" in *only-looks) ;; *) echo "Theme Studio's preview writes the session: $looks"; exit 1 ;; esac
 BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_STUDIO_DESIGNS="$pack" node "$(dirname "$0")/theme-studio-test.cjs"
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 

@@ -4,6 +4,7 @@ namespace Paymenter\Extensions\Others\PaywarrThemeStudio;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Session\NullSessionHandler;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Qirolab\Theme\Theme;
@@ -68,6 +69,8 @@ final class Preview
             $response->headers->set('Location', $to . (str_contains($to, '?') ? '&' : '?') . self::QUERY . '=' . $mark);
         }
         $response->headers->set('Cache-Control', 'no-store, private');
+        // The preview only looks. Its older copy of the session would erase what the studio said meanwhile ("Published").
+        $request->session()->setHandler(new NullSessionHandler());
 
         return $response;
     }
