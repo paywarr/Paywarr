@@ -139,12 +139,19 @@ pack="${packs[-1]}"
 artisan app:settings:change theme "$pack"
 artisan paywarr:theme-check
 # Theme Studio, on the last design: who may use it, drafts, publishing.
-# Saving while another process keeps writing to the database, as the queue and the scheduler do.
+# Saving while another process keeps writing to the database, as the queue and the scheduler do. Those two pause meanwhile:
+# this writer never rests, and Laravel's queue cannot delete a finished job then ("database is locked"). They stop when idle.
+for _ in $(seq 1 30); do
+  [ "$(artisan tinker --execute='echo "jobs:", \Illuminate\Support\Facades\DB::table("jobs")->whereNotNull("reserved_at")->count();' | tail -n 1)" = jobs:0 ] && break
+  sleep 1
+done
+docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker >/dev/null
 artisan tinker --execute='$end = microtime(true) + 15; while (microtime(true) < $end) { \Illuminate\Support\Facades\DB::table("settings")->where("key", "theme")->update(["updated_at" => now()]); usleep(2000); }' >/dev/null &
 writer=$!
 saved="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeStudio\Designs::class; sleep(2);
   for ($i = 0; $i < 40; $i++) { $rev = $d::saveDraft("paywarr", ["hero_title" => "Draft $i"], null); if (!$rev || !$d::discardDraft("paywarr", $rev)) { throw new \RuntimeException("draft $i"); } } echo "drafts-saved";' | tail -n 1)"
 wait "$writer"
+docker exec "$NAME" supervisorctl -c /etc/supervisord.conf start queue-worker scheduler >/dev/null
 case "$saved" in *drafts-saved) ;; *) echo "Theme Studio could not save while the database was in use: $saved"; exit 1 ;; esac
 # A field and a part of an extension: listed, cleaned and published like the design's own.
 own="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeStudio\Designs::class;
@@ -155,6 +162,11 @@ own="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeS
   \App\Models\Setting::where("key", "like", "theme_paywarr_%")->delete(); \App\Models\Extension::where("extension", "PaywarrThemeStudio")->first()->settings()->delete();
   \Illuminate\Support\Facades\Cache::forget("settings"); echo $ok ? "own-field" : "refused";' | tail -n 1)"
 case "$own" in *own-field) ;; *) echo "Theme Studio does not take an extension's own field: $own"; exit 1 ;; esac
+# The preview never writes the session: it is often still loading when something is published, and would erase the message about it.
+looks="$(artisan tinker --execute='$p = \Paymenter\Extensions\Others\PaywarrThemeStudio\Preview::class; auth()->setUser(\App\Models\User::where("email", "smoke@example.com")->first());
+  $page = \Illuminate\Http\Request::create("/?theme-studio=" . $p::show("paywarr", [])); $page->setLaravelSession($session = session()->driver());
+  (new $p)->handle($page, fn () => response("a page")); echo $session->getHandler() instanceof \Illuminate\Session\NullSessionHandler ? "only-looks" : "writes";' | tail -n 1)"
+case "$looks" in *only-looks) ;; *) echo "Theme Studio's preview writes the session: $looks"; exit 1 ;; esac
 BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_STUDIO_DESIGNS="$pack" node "$(dirname "$0")/theme-studio-test.cjs"
 artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "theme", "settingable_type" => null], ["value" => "default"]); \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 
