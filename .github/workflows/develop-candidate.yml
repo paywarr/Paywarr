@@ -6,6 +6,11 @@ name: Develop candidate
 # A manual dispatch still runs the entire suite before its candidate build.
 on:
   workflow_call:
+    inputs:
+      designs:
+        description: JSON list of the designs this pull request can have changed; empty is every design
+        type: string
+        default: ''
   workflow_dispatch:
 
 permissions:
@@ -42,73 +47,9 @@ jobs:
       ${{ !cancelled() && needs.guard.result == 'success' &&
       ((github.event_name == 'pull_request' && needs.tests.result == 'skipped') ||
       (github.event_name == 'workflow_dispatch' && needs.tests.result == 'success')) }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
-    env:
-      PAYWARR_THEME_SHOTS: ${{ github.workspace }}/theme-previews
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          ref: ${{ github.sha }}
-          persist-credentials: false
-      - name: Resolve approved base and daily security refresh
-        id: build-inputs
-        run: |
-          set -euo pipefail
-          paymenter="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
-          base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json paymenter-candidate.json dev)"
-          printf 'base=%s\nsecurity_refresh=%s\n' "$base" "$(date -u +%F)" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
-      - name: Build local AMD64 candidate with reusable layers
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: .
-          file: docker/Dockerfile
-          platforms: linux/amd64
-          load: true
-          pull: true
-          push: false
-          tags: paywarr:develop-candidate
-          labels: org.opencontainers.image.revision=${{ github.sha }}
-          build-args: |
-            PAYWARR_VERSION=dev.${{ github.sha }}
-            PAYMENTER_BASE=${{ steps.build-inputs.outputs.base }}
-            SECURITY_REFRESH=${{ steps.build-inputs.outputs.security_refresh }}
-          # Read base-branch layers when available; candidate runs write
-          # only their separate scope, never the publication cache.
-          cache-from: |
-            type=gha,scope=paywarr-channel
-            type=gha,scope=paywarr-develop-candidate
-          cache-to: type=gha,scope=paywarr-develop-candidate,mode=max,ignore-error=true,timeout=2m
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '22'
-      - uses: ./.github/actions/chromium
-      - name: Exercise the publication verifier without registry writes
-        run: |
-          set -euo pipefail
-          docker tag paywarr:develop-candidate paywarr:channel-candidate
-          bash tools/verify-channel-image.sh
-      - name: Verify and record candidate identity (not published)
-        run: |
-          set -euo pipefail
-          image=paywarr:develop-candidate
-          test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "dev.$GITHUB_SHA"
-          test "$(docker image inspect "$image" --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
-          {
-            echo "Commit: $GITHUB_SHA"
-            docker image inspect "$image" --format 'Image ID: {{.Id}}'
-            echo "Fresh install, auth (SQLite/MariaDB), SQLite/MariaDB upgrade/rollback and critical vulnerability gate passed."
-            echo "Not published. Registry evidence still required for public beta."
-            if [[ "$GITHUB_EVENT_NAME" = pull_request ]]; then
-              echo "Merge additionally requires the CI gate of this PR revision."
-            fi
-          } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Customer theme screenshots
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: native-theme-previews
-          path: ${{ github.workspace }}/theme-previews
-          if-no-files-found: ignore
+    uses: ./.github/workflows/image.yml
+    with:
+      version: dev.${{ github.sha }}
+      # Its own scope: only a publisher writes the layers a published image is built from.
+      cache: paywarr-develop-candidate
+      designs: ${{ inputs.designs }}

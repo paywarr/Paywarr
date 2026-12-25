@@ -10,10 +10,19 @@ succeeded.
 | Tier | For | Runs | Target |
 | --- | --- | --- | --- |
 | Fast | Texts, screenshots, styles, fonts, a pack's own views | The `tests` job (unit suites, contracts, install, access box in a browser), and each changed design's full browser suite in both supported Paymenter versions | 2–5 min |
-| Integration | PHP in extensions and themes, shared views, tests | All of Tests (PHPStan, Seasons, Stats, admission and crypto on their databases), changed designs, every admin page in a real Paymenter, and Paywarr Console on both supported versions and databases | 5–10 min |
-| Full | See below | All of Tests, the built image's gates (fresh install, sign-in, upgrade and restore on SQLite and MariaDB, every design, vulnerability scan), and the older supported Paymenter | About 25 min |
+| Integration | PHP in extensions and themes, shared views, tests, **and every draft** | All of Tests (PHPStan, Seasons, Stats, admission and crypto on their databases), changed designs, every admin page in a real Paymenter, and Paywarr Console on both supported versions and databases | 3–5 min |
+| Full | See below | All of Tests, the built image's gates (fresh install, sign-in, upgrade and restore on SQLite and MariaDB, designs, vulnerability scan), and the older supported Paymenter | About 10 min |
 
 The real BTCPay Server and real Silo tests join any tier when their code changes.
+
+## Work in a draft, finish with a review
+
+1. Open the pull request as a **draft**. Every push gets at most integration checks: no image is
+   built. Its gate is called `CI gate (draft)`, and GitHub does not merge a draft.
+2. Mark it **ready for review** when the set of changes is complete. That starts the checks its files
+   ask for, with the built image where they need one, and only that run can turn `CI gate` green.
+
+So one round of work builds one image, at its end. The label `full-ci` asks for the image in a draft.
 
 ## What gets full CI
 
@@ -27,6 +36,28 @@ The real BTCPay Server and real Silo tests join any tier when their code changes
   `release-candidate` on the pull request that completes a set of changes.
 
 The strictest file decides. A move counts for both its old and its new place.
+
+Full CI opens every design in the built image when a change can reach them all: the Paywarr theme,
+`theme-packs/common/`, the Dockerfile, the design tests, an unknown path, or one of the labels. Otherwise it
+opens the changed designs, the Paywarr theme and one pack, because sign-in, orders and payments are
+seen in a design too. **An image that is published always has every design opened.**
+
+## The image and its gates
+
+`.github/workflows/image.yml` is the one place where CI builds an image for a pull request, a Dev or a
+beta image. It builds once and saves the image; then every gate runs on a runner of its own:
+
+- `tools/image-gates.sh` lists the gates, `tools/image-gate.sh` runs one, for example
+  `bash tools/image-gate.sh paywarr:candidate auth mariadb`.
+- Every gate loads the saved file and refuses an image with another ID than the build recorded.
+  The publisher does the same, needs every gate and all of Tests, and is the only job that may
+  write packages. It runs none of the tests.
+- A gate has 15 minutes. Its log is readable while it runs, and `docker/smoke-test.sh` says after each
+  part how long it took. Nothing is retried except downloads.
+- A new design becomes a gate of its own by itself.
+
+The stable release (`docker.yml`) and the daily check of a new Paymenter run the same scripts one after
+another on one runner.
 
 ## Changing the rules
 
@@ -83,14 +114,40 @@ Before (pull request #241, a design, 2026-12-23): 24.5 minutes. The same 15–20
 image test ran four times: in the candidate, in the Paymenter check, and twice in the
 reproduction job. About 14 of its 19 minutes were the five designs one after another.
 
-After, same day, on GitHub's runners:
+After, same day: fast 4 min 45 s, integration 3 min 52 s, texts only 2.5 minutes.
 
-| Tier | Measured on | Time |
+Two days later full CI took **34 minutes** again, and the older Paymenter's job was stopped at its limit of
+30 (pull request #250). The build took 56 seconds. The rest was one step, "Exercise the publication
+verifier", which opened the designs one after another on one runner:
+
+| Part of that step | Time | Why |
 | --- | --- | --- |
-| Fast | Paywarr theme, Meridian and Cinema, each in v1.5.9 and v1.6.1 | 4 min 45 s |
-| Integration | All of Tests and the admin pages | 3 min 52 s |
-| Full | The pull request that introduced this | see its CI run |
+| Each of the seven packs | 160 s, together 19 min | 58 s pages, 75 s payment choices (eight sizes and colour schemes one at a time), 25 s layouts and the closed shop |
+| Theme Studio | 180–220 s | Opened the preview of every design, once more in each image |
+| Setup, admin, console, sign-in | 5 min | |
 
-Texts only take about 2.5 minutes: the `tests` job and the gate.
+Every new design added almost three minutes, twice: once for each Paymenter version. There were no
+retries and no long waits; the log was held back until the end, so it looked like a standstill.
+
+Changed on 2026-12-25 (no check was removed):
+
+- One runner for each gate and each design, from one saved image.
+- The payment choices at four widths at the same time: 76 s became 27 s for a design.
+- Theme Studio's preview of a design is checked beside that design.
+- A Dev image is built and checked beside Tests instead of after them.
+- Drafts build no image, and full CI opens only the designs a change can reach.
+
+| Full CI, both Paymenter versions, all designs | Before | After |
+| --- | --- | --- |
+| From the push to the last job | 34 min and more | 9 min 41 s |
+| The Dev candidate alone | 34 min | 6 min |
+| The older Paymenter alone | stopped at 30 min | 6 min |
+
+The rest is GitHub's queue: about 20 jobs run at a time, and full CI has 49. An ordinary change starts far fewer
+and is done in the 3–5 minutes of the fast tier.
+
+The new order showed one fault in the smoke test itself. While Theme Studio saves its drafts a test process writes to
+SQLite without a pause; the real queue was in the middle of a job at that moment and could not delete it ("database is
+locked"). The queue and the scheduler now pause for those 15 seconds. The check of the error log is as strict as before.
 
 Times depend on GitHub's runners. Record new ones here when the tiers change.

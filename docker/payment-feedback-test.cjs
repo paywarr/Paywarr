@@ -49,7 +49,7 @@ async function checkZoom(page, choice, radio, width, scheme, subject) {
 (async () => {
     const browser = await chromium.launch();
     try {
-        for (const [width, scheme] of [320,390,768,1440].flatMap(width=>['dark','light'].map(scheme=>[width,scheme]))) {
+        const check=async(width,scheme)=>{
             const context = await browser.newContext({viewport:{width,height:900},colorScheme:scheme,reducedMotion:'reduce'});
             await context.route(url=>url.origin!==new URL(base).origin,route=>route.abort());
             const page=await context.newPage();
@@ -194,7 +194,11 @@ async function checkZoom(page, choice, radio, width, scheme, subject) {
                 if(shots) await staff.screenshot({path:path.join(shots,`${pack}-xmr-native-settings-${width}-${scheme}.png`),fullPage:true});
             }
             await staffContext.close();
-        }
+        };
+        // The widths at the same time, as in theme-test.cjs: most of a visit is waiting.
+        await Promise.all([320,390,768,1440].map(async width=>{
+            for(const scheme of ['dark','light']) await check(width,scheme);
+        }));
         console.log(pack+': native payment radio keyboard, feedback and layout at 320/390/768/1440px in light/dark; focus, title contrast and 200% text size');
     } finally { await browser.close(); }
 })().catch(e=>{console.error(e);process.exitCode=1;});

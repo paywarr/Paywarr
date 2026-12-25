@@ -72,3 +72,7 @@ theme_suite() {
   done
   [ "$themes_failed" = 0 ] || { echo "A customer design has problems (above)."; return 1; }
 }
+# studio_previews <design>...: Theme Studio's preview of each design, with its shape and look changed. Needs the extension on.
+studio_previews() {
+  BASE="http://127.0.0.1:$PORT" PAYWARR_STUDIO_PREVIEWS=1 PAYWARR_STUDIO_DESIGNS="$(IFS=,; echo "$*")" node "$suite_dir/theme-studio-test.cjs"
+}

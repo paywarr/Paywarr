@@ -1,0 +1,155 @@
+name: Image and its gates
+# Builds one image and runs every check of it. Never publishes: channel-build.yml publishes the image checked here.
+# The image is built once and saved. Each gate loads that file on a runner of its own, so a slow gate holds up no
+# other and its log can be read while it runs, and refuses an image with another ID than the build's.
+on:
+  workflow_call:
+    inputs:
+      paymenter:
+        description: An older tested Paymenter version; empty is the pinned one, with its approved base
+        type: string
+        default: ''
+      version:
+        description: The version written in the image
+        type: string
+        required: true
+      channel:
+        description: dev or beta; which approval the Paymenter base needs
+        type: string
+        default: dev
+      cache:
+        description: Where this build keeps its layers. Only a publisher may write paywarr-channel
+        type: string
+        required: true
+      gates:
+        description: all or older (tools/image-gates.sh)
+        type: string
+        default: all
+      designs:
+        description: JSON list of the designs to open; empty is every design
+        type: string
+        default: ''
+    outputs:
+      id:
+        description: The image's ID, which every gate checked
+        value: ${{ jobs.build.outputs.id }}
+      artifact:
+        value: ${{ jobs.build.outputs.artifact }}
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      id: ${{ steps.save.outputs.id }}
+      artifact: ${{ steps.save.outputs.artifact }}
+      gates: ${{ steps.inputs.outputs.gates }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Resolve the base, the gates and the daily security refresh
+        id: inputs
+        env:
+          PAYMENTER: ${{ inputs.paymenter }}
+          CHANNEL: ${{ inputs.channel }}
+          GATES: ${{ inputs.gates }}
+          DESIGNS: ${{ inputs.designs }}
+        run: |
+          set -euo pipefail
+          paymenter="${PAYMENTER:-$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)}"
+          if [[ -n "$PAYMENTER" ]]; then
+            jq -e --arg v "${PAYMENTER#v}" '.tested | index($v) != null' paymenter-compat.json >/dev/null
+            base="ghcr.io/paymenter/paymenter:$PAYMENTER"
+          else
+            base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json paymenter-candidate.json "$CHANNEL")"
+          fi
+          gates="$(bash tools/image-gates.sh "$GATES" "$DESIGNS")"
+          printf 'paymenter=%s\nbase=%s\nsecurity_refresh=%s\ngates=%s\n' "$paymenter" "$base" "$(date -u +%F)" "$gates" | tee -a "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Build
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          pull: true
+          push: false
+          tags: paywarr:candidate
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          build-args: |
+            PAYWARR_VERSION=${{ inputs.version }}
+            PAYMENTER_VERSION=${{ steps.inputs.outputs.paymenter }}
+            PAYMENTER_BASE=${{ steps.inputs.outputs.base }}
+            SECURITY_REFRESH=${{ steps.inputs.outputs.security_refresh }}
+          cache-from: |
+            type=gha,scope=paywarr-channel
+            type=gha,scope=${{ inputs.cache }}
+          cache-to: type=gha,scope=${{ inputs.cache }},mode=max,ignore-error=true,timeout=2m
+      - name: Check its identity and save it
+        id: save
+        env:
+          VERSION: ${{ inputs.version }}
+          PAYMENTER: ${{ steps.inputs.outputs.paymenter }}
+        run: |
+          set -euo pipefail
+          label() { docker image inspect paywarr:candidate --format "{{index .Config.Labels \"org.opencontainers.image.$1\"}}"; }
+          test "$(label version)" = "$VERSION"
+          test "$(label revision)" = "$GITHUB_SHA"
+          versions="$(docker run --rm --entrypoint cat paywarr:candidate /app/paywarr-versions.txt)"
+          grep -Fxq "paymenter=$PAYMENTER" <<<"$versions"
+          docker save paywarr:candidate | zstd -q -T0 -3 -o "$RUNNER_TEMP/image.tar.zst"
+          id="$(docker image inspect paywarr:candidate --format '{{.Id}}')"
+          printf 'id=%s\nartifact=image-%s\n' "$id" "$PAYMENTER" >> "$GITHUB_OUTPUT"
+          printf '%s\n' "Commit: $GITHUB_SHA" "Paymenter: $PAYMENTER" "Image ID: $id" 'Not published. It has passed its checks when every gate below is green.' >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.save.outputs.artifact }}
+          path: ${{ runner.temp }}/image.tar.zst
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  gate:
+    name: ${{ matrix.gate }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: ${{ fromJSON(needs.build.outputs.gates) }}
+    env:
+      GATE: ${{ matrix.gate }}
+      PAYWARR_THEME_SHOTS: ${{ inputs.gates == 'all' && format('{0}/design-previews', github.workspace) || '' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.build.outputs.artifact }}
+          path: ${{ runner.temp }}/image
+      - name: Load the image that was built
+        run: bash tools/image-load.sh "$RUNNER_TEMP/image/image.tar.zst" "$ID"
+        env:
+          ID: ${{ needs.build.outputs.id }}
+      - uses: ./.github/actions/chromium
+        if: matrix.gate != 'scan'
+      - name: Check it
+        run: |
+          read -ra gate <<<"$GATE"
+          bash tools/image-gate.sh paywarr:candidate "${gate[@]}"
+      - name: Screenshots
+        if: always() && inputs.gates == 'all' && startsWith(matrix.gate, 'designs ')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: design-previews-${{ strategy.job-index }}
+          path: ${{ github.workspace }}/design-previews
+          if-no-files-found: ignore

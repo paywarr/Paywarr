@@ -3,6 +3,11 @@ name: Previous Paymenter
 # version is not repeated here: develop-candidate.yml runs the same checks on it, and more.
 on:
   workflow_call:
+    inputs:
+      designs:
+        description: JSON list of the designs this pull request can have changed; empty is every design
+        type: string
+        default: ''
   workflow_dispatch:
 
 permissions:
@@ -10,32 +15,14 @@ permissions:
 
 jobs:
   image:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
         paymenter: [v1.5.9]
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-      - name: Build with reviewed compatibility guard
-        env:
-          PAYMENTER_VERSION: ${{ matrix.paymenter }}
-        run: |
-          set -euo pipefail
-          docker buildx build --builder default --load --platform linux/amd64 \
-            --file docker/Dockerfile --tag paywarr:compat-repro \
-            --build-arg "PAYMENTER_VERSION=$PAYMENTER_VERSION" .
-
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '22'
-      - uses: ./.github/actions/chromium
-      - name: Smoke and auth regression checks
-        run: |
-          set -euo pipefail
-          bash docker/smoke-test.sh paywarr:compat-repro
-          bash docker/auth-test.sh paywarr:compat-repro sqlite
-          bash docker/auth-test.sh paywarr:compat-repro mariadb
+    uses: ./.github/workflows/image.yml
+    with:
+      paymenter: ${{ matrix.paymenter }}
+      version: dev.${{ github.sha }}
+      cache: paywarr-paymenter-${{ matrix.paymenter }}
+      gates: older
+      designs: ${{ inputs.designs }}
