@@ -43,6 +43,11 @@ moved with the arrow keys) to read what holds on that day. It only reads the
 dates the page came with and changes nothing. On the shop pages the chosen
 subscription opens beside the others.
 
+In a shop with media servers each server is a lane too: a week back and five days
+ahead, with a poster on the day a title was watched and what comes out. Beside the
+renewal stands the title to go on with, its strand as long as it is seen. On a
+phone the lanes scroll sideways and open at today.
+
 Members have the *deck* at the bottom of the screen: their pages, everything
 else under **More**, and the next step, such as an unpaid invoice or the next
 renewal. On a phone the page ends above it, it gives a row back while the

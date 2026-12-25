@@ -119,6 +119,10 @@ function bring(canvas, goal, time = 700) {
     });
     wake();
 }
+/* On a phone the lanes of the servers are wider than the screen: today comes into sight first */
+function reel() {
+    $$('[data-nv-reel]').forEach((box) => { box.scrollLeft = (box.scrollWidth - box.clientWidth) * 0.62; });
+}
 function light() {
     readColors();
     $$('[data-nv-strands]').forEach((place) => {
@@ -296,6 +300,7 @@ function start() {
     all.clear();
     before = scrollY;
     light();
+    reel();
     look.observe(shell(), { attributes: true, attributeFilter: ['data-nv-effects', 'data-nv-drift'] });
     $$('[data-nv-guide]').forEach(readDay);
     $$('.nv-beam').forEach((old) => old.remove());
