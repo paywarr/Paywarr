@@ -139,7 +139,7 @@ class PaywarrSettings extends Page
 
     public function getSubheading(): ?string
     {
-        return 'Settings for the whole shop. Set each media server’s address and credentials under Servers.';
+        return self::center() === null ? 'Settings for the whole shop. Set each media server’s address and credentials under Servers.' : __('Rules for the whole shop.');
     }
 
     public function content(Schema $schema): Schema

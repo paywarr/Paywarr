@@ -169,6 +169,13 @@ class PaywarrStats extends Extension
                 if (($global['play_source'] ?? '') === 'tautulli') {
                     $found = ['play_source' => 'tautulli', 'tautulli_url' => (string) ($global['tautulli_url'] ?? ''), 'tautulli_api_key' => (string) ($global['tautulli_api_key'] ?? '')];
                 }
+                // More than one connection of that kind, or only a later one that is on.
+                $sources = method_exists($paywarr, 'playSettings') ? (new $paywarr($global))->playSettings() : [];
+                if ($sources !== []) {
+                    $kind = $found['play_source'] ?? 'tracearr';
+                    [$found["{$kind}_url"], $found["{$kind}_api_key"]] = reset($sources);
+                    $found += count($sources) > 1 ? ['sources' => $sources] : [];
+                }
 
                 return self::$paywarrTracearr = $found;
             }
@@ -829,7 +836,7 @@ class PaywarrStats extends Extension
         return hash('sha256', serialize([
             $accounts, $watch, $provider['tautulli_url'] ?? null, $provider['tautulli_api_key'] ?? null,
             $this->config('tracearr_url'), $this->config('tracearr_api_key'),
-            $this->config('silo_url'), $this->config('silo_api_key'), $this->config('silo_live_server'),
+            $this->config('silo_url'), $this->config('silo_api_key'), $this->config('silo_live_server'), ...array_filter([self::paywarrTracearr()['sources'] ?? null]),
         ]));
     }
 
@@ -2258,9 +2265,12 @@ class PaywarrStats extends Extension
     /** Tracearr, or Paywarr's Tautulli when Paywarr's "Watch data from" says Tautulli (and Stats has no Tracearr of its own). */
     private function client(): PlaySource
     {
-        if ($this->watchKind() === 'tautulli') {
-            $paywarr = self::paywarrTracearr();
-
+        $paywarr = self::paywarrTracearr();
+        $tautulli = $this->watchKind() === 'tautulli';
+        if (isset($paywarr['sources']) && ($tautulli || trim((string) $this->localSetting('tracearr_url')) === '')) {
+            return $this->client ??= new PlaySources(array_map(fn (array $one) => $tautulli ? new TautulliClient(...$one) : new TracearrClient(...$one), $paywarr['sources']));
+        }
+        if ($tautulli) {
             return $this->client ??= new TautulliClient((string) $paywarr['tautulli_url'], (string) $paywarr['tautulli_api_key']);
         }
 
@@ -2294,7 +2304,7 @@ class PaywarrStats extends Extension
     /** A poster path Tracearr or Tautulli gave. */
     public static function isPosterPath(string $path): bool
     {
-        return TracearrClient::isPosterPath($path) || TautulliClient::isPosterPath($path);
+        return PlaySources::isPosterPath($path);
     }
 
     private function silo(): SiloClient

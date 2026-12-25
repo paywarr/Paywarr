@@ -3295,5 +3295,6 @@
     "Sonarr, Radarr, Seerr, Discord, statistics and alerts are connected in one place.": "Sonarr, Radarr, Seerr, Discord, statistik og beskeder tilsluttes ét sted.",
     "Open the Integration Center": "Åbn integrationscentret",
     "Choose what being in your Discord server decides.": "Vælg, hvad det betyder at være på din Discord-server.",
-    "Decide when Paywarr may disable or delete unassigned accounts.": "Vælg, hvornår Paywarr må deaktivere eller slette konti uden ejer."
+    "Decide when Paywarr may disable or delete unassigned accounts.": "Vælg, hvornår Paywarr må deaktivere eller slette konti uden ejer.",
+    "Rules for the whole shop.": "Regler for hele shoppen."
 }

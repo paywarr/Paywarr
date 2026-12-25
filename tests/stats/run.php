@@ -9,6 +9,7 @@ require __DIR__ . '/../../extensions/Others/PaywarrStats/TracearrException.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PlaySource.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/TracearrClient.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/TautulliClient.php';
+require __DIR__ . '/../../extensions/Others/PaywarrStats/PlaySources.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/SiloClient.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/AdminOverview.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/BusinessOverview.php';
@@ -2097,6 +2098,22 @@ test('native Silo EOF expiration needs positive measured zero-play evidence', fu
     ] as $change) {
         ok(!$invalid($change + $base), 'preserve uncertain or genuine play: ' . json_encode($change));
     }
+});
+
+test('a Tautulli per Plex server: read as one, and a person is asked for where they are', function () use ($STUB) {
+    $now = time();
+    stub('/_test/tautulli', ['users' => [['user_id' => 7, 'username' => 'mette', 'is_active' => 1]], 'history' => [
+        ['date' => $now - 600, 'started' => $now - 600, 'stopped' => $now - 60, 'play_duration' => 540, 'user_id' => 7, 'user' => 'mette', 'friendly_name' => 'mette', 'media_type' => 'movie', 'title' => 'New', 'full_title' => 'New', 'rating_key' => 43, 'percent_complete' => 90, 'watched_status' => 1],
+    ]]);
+    $one = fn () => new \Paymenter\Extensions\Others\PaywarrStats\TautulliClient($STUB . '/tautulli', 'tau_test');
+    $both = new \Paymenter\Extensions\Others\PaywarrStats\PlaySources([1 => $one(), 3 => $one()]);
+    $id = (string) $one()->users()[0]['id'];
+    same([$id, "3~$id"], array_map(fn ($u) => (string) $u['id'], $both->users()), 'the same person on two servers is two accounts');
+    same(2, count($both->history($now - 86400)), 'plays of both');
+    same(count($one()->userHistory($id)), count($both->userHistory("3~$id")), 'asked of the one that knows them');
+    same($one()->userStats($id), $both->userStats("3~$id"), 'and so are the totals');
+    same('image/png', $both->poster('3~tautulli:42')['type'] ?? null, 'a poster comes from its own');
+    ok(PaywarrStats::isPosterPath('3~tautulli:42') && !PaywarrStats::isPosterPath('3~silo:1'), 'only posters are served');
 });
 
 /* ---------- summary ---------- */
