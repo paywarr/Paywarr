@@ -164,3 +164,4 @@
 .story .miniature:is([data-kind=divider],[data-kind=button]) i:not(:first-child) { display:none }
 .story .frame-holder { overflow:hidden }
 .story .frame-selection { position:absolute;pointer-events:none;outline:2px solid var(--accent);box-shadow:0 0 0 3px #10131f }
+.story .tile .part>.miniature { display:inline-grid;width:46px;vertical-align:middle;margin-inline-end:8px }

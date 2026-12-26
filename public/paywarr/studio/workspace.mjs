@@ -26,6 +26,17 @@ export class Workspace {
         this.ui.view = view
     }
 
+    visible(node,stage=this.ui.stage) {
+        return !node.hidden && (!node.when || node.when.stages.includes(stage)) &&
+            !(stage==='guest' && this.widgets[node.type].policy==='owner')
+    }
+
+    count(page,stage) {
+        const tally=list=>list.reduce((sum,node)=>this.visible(node,stage)
+            ? sum+1+tally(node.children || []) : sum,0)
+        return Object.values(this.doc.pages[page]?.regions || {}).reduce((sum,list)=>sum+tally(list),0)
+    }
+
     entries(doc = this.doc) {
         const rows = []
         const walk = (list, parent, depth, locked, region) => list.forEach((node, at) => {

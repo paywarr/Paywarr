@@ -379,6 +379,8 @@ export function mount(root, setup) {
             right.append(node('p',stages[u.stage]+' · Simulated customer'),node('p','Select a part to edit it or choose a widget to add.'))
             return
         }
+        const parent=w.locate(row.parent)
+        if (parent) right.prepend(button('Inside '+w.widgets[parent.node.type].name,()=>pick(parent.node.id)))
         const n = row.node, schema = w.widgets[n.type]
         right.append(node('p','Changes are for all screens'))
         const controls = node('fieldset')
@@ -478,7 +480,7 @@ export function mount(root, setup) {
         const draw = (parent,list,key) => {
             if (editable) target(parent,key)
             list.forEach((n,i)=>{
-                if (n.hidden || (n.when && !n.when.stages.includes(u.stage)) || (w.widgets[n.type].policy==='owner' && u.stage==='guest')) return
+                if (!w.visible(n)) return
                 const part=node('div',undefined,'part')
                 const title=[n.props?.title,n.props?.text,n.props?.alt].filter(Boolean).join('\n') || w.widgets[n.type].name
                 if (editable) {
@@ -492,7 +494,7 @@ export function mount(root, setup) {
                     draggable(el,{id:n.id})
                     target(el,key,i)
                     part.append(el)
-                } else part.textContent=title
+                } else part.append(miniature(n.type),node('span',title))
                 if (w.widgets[n.type].children) {
                     const inside=node('div',undefined,'inside')
                     if (n.type!=='core.section') inside.style.setProperty('--count',n.props?.columns||2)
@@ -671,8 +673,9 @@ export function mount(root, setup) {
                 strip.append(node('span',page.name))
                 for(const stage of Object.keys(stages)) {
                     const reachable = !(id==='dashboard' && stage==='guest')
-                    const cell = button(reachable?'View':'Signed out',()=>{dismiss();u.stage=stage;choose(id,'customer')})
+                    const cell = button(reachable?String(w.count(id,stage)):'Sign in required',()=>{dismiss();u.stage=stage;choose(id,'customer')})
                     cell.disabled = !reachable
+                    cell.title=reachable?'Visible parts':'This page requires a signed-in customer'
                     cell.setAttribute('aria-label',page.name+' for '+stages[stage])
                     strip.append(cell)
                 }
@@ -690,6 +693,7 @@ export function mount(root, setup) {
         }
         for(const row of w.entries()) {
             const n=row.node, spec=w.widgets[n.type]
+            if (n.id!==u.selected && !n.when && !(u.mode==='advanced' && row.depth===1)) continue
             strip.append(button(spec.name,()=>pick(n.id),n.id===u.selected))
             for(const [stage,name] of Object.entries(stages)) {
                 const visible=!n.when || n.when.stages.includes(stage)
@@ -697,6 +701,13 @@ export function mount(root, setup) {
                 cell.dataset.part=n.id
                 cell.dataset.stage=stage
                 cell.disabled=!!(n.locked || row.locked || (stage==='guest' && spec.policy==='owner'))
+                if (cell.disabled) {
+                    const reason=(n.locked || row.locked) ? 'Unlock this part first' : 'Requires a signed-in customer'
+                    cell.setAttribute('aria-description',reason)
+                    cell.title=reason
+                    cell.textContent='–'
+                    cell.setAttribute('aria-pressed','false')
+                }
                 cell.setAttribute('aria-label',spec.name+' visibility for '+name)
                 cell.onpointerdown=e=>{
                     if (e.button!==0) return
@@ -767,10 +778,25 @@ export function mount(root, setup) {
             e.preventDefault()
             return
         }
+        if(command && e.key.toLowerCase()==='k') {
+            e.preventDefault()
+            fullscreen=false
+            if (u.view==='pages') changeView('edit')
+            else render()
+            openPanel('Widgets')
+            left.querySelector('input').focus()
+            return
+        }
         if(command && e.key.toLowerCase()==='z') edit(()=>w.undo(e.shiftKey?1:-1))
         else if(command && e.key.toLowerCase()==='s') save()
         else if(command && e.key.toLowerCase()==='d' && id) edit(()=>w.duplicate(id))
-        else if(e.key==='Escape') {inspecting=false;fullscreen=false;u.selected=null;render()}
+        else if(e.key==='Escape') {
+            if (inspecting) inspecting=false
+            else if (fullscreen) fullscreen=false
+            else if (u.selected) u.selected=null
+            else if (u.view!=='pages') { e.preventDefault(); changeView('pages'); return }
+            render()
+        }
         else if(onCanvas && e.key.toLowerCase()==='f') {fullscreen=!fullscreen;render()}
         else if(onCanvas && row && e.key.toLowerCase()==='h') edit(()=>w.change(id,{hidden:!row.node.hidden}))
         else if(onCanvas && row && e.key.toLowerCase()==='m') {

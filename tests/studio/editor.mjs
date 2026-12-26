@@ -121,3 +121,17 @@ test('preview sends one page, then only changed regions and clears deleted regio
     await draw('guest')
     assert.deepEqual(sent,[['main','end'],['main'],['main'],['main','end']])
 })
+
+test('wall counts follow ancestor and owner visibility without touching selection',()=>{
+    const w=open()
+    w.widgets={...w.widgets,text:{...widgets.text,policy:'owner'}}
+    w.add('grid','main')
+    const box=w.ui.selected
+    w.add('text',box)
+    w.paint([{id:box,stage:'expired',visible:false}])
+    const snapshot=JSON.stringify(w)
+    assert.equal(w.count('home','guest'),1)
+    assert.equal(w.count('home','active'),2)
+    assert.equal(w.count('home','expired'),0)
+    assert.equal(JSON.stringify(w),snapshot)
+})
