@@ -288,7 +288,7 @@ final class Designs
         return $names;
     }
 
-    public static function saveCopy(string $id, string $name, array $document, ?string $rev): ?string
+    public static function saveCopy(string $id, string $name, array $document, ?string $rev, array $overrides = []): ?string
     {
         $owner = self::copyOwner($id);
         $parent = $document['parent'] ?? null;
@@ -298,7 +298,7 @@ final class Designs
         }
         self::checkLayout($parent, $document);
 
-        return self::locked(function (Extension $extension) use ($owner, $parent, $document, $rev, $name) {
+        return self::locked(function (Extension $extension) use ($owner, $parent, $document, $rev, $name, $overrides) {
             $previous = $extension->settings()->where('key', "draft_$owner")->first()?->value;
             if ($previous !== null && (!is_array($previous) || $rev === null || ($previous['rev'] ?? null) !== $rev)) {
                 return null;
@@ -307,7 +307,9 @@ final class Designs
                 return null;
             }
 
-            return self::writeDraft($extension, $owner, $parent, $document, compact('parent', 'name'), $previous);
+            $overrides = $previous['overrides'] ?? $overrides;
+
+            return self::writeDraft($extension, $owner, $parent, $document, compact('parent', 'name', 'overrides'), $previous);
         });
     }
 

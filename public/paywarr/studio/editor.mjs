@@ -29,7 +29,7 @@ export function previewTransport(wire,pages) {
     let cache
     return async (document,page,stage,signal)=>{
         signal.throwIfAborted()
-        const {pages:contents,...contract}=document
+        const {pages:contents,child,...contract}=document
         const key=JSON.stringify([contract,page,stage])
         const prior=cache?.key===key ? cache : null
         const layout=pages[page].layout
@@ -69,8 +69,41 @@ export function mount(root, setup) {
     const pref = 'paywarr.studio.' + setup.user
     let busy = false, conflict = false, autosave, hover, ticket = 0, drag, fullscreen = false, inspecting = false
     const main = node('main',undefined,'story')
-    for (const [key,value] of Object.entries(setup.colors || {})) {
-        if (/^night-[a-z-]+$/.test(key) && CSS.supports('color',value)) main.style.setProperty('--'+key,value)
+    const copies={...setup.copies}
+    const palette=()=>w.doc.child ? setup.palettes?.[w.doc.parent] || {} : setup.colors || {}
+    function themeAddress() {
+        const next=new URL(location.href)
+        const id=w.doc.child?.id
+        if (id && !copies[id]) return
+        if (id) next.searchParams.set('copy',id)
+        else next.searchParams.delete('copy')
+        if (location.href!==next.href) history.replaceState(history.state,'',next)
+    }
+    function themeOptions() {
+        const dialog=node('dialog'), name=node('input')
+        const child=w.doc.child
+        name.maxLength=80
+        name.required=true
+        name.setAttribute('aria-label','Theme name')
+        name.value=child?.name || setup.designs[w.doc.parent]+' copy'
+        const parent=select('Base theme',setup.parents||setup.designs,w.doc.parent,()=>{})
+        const title=node('label','Theme name'), base=node('label','Base theme')
+        title.append(name)
+        base.append(parent)
+        const apply=duplicate=>{
+            const value=name.value.trim()
+            if (!value) return name.focus()
+            dialog.close()
+            dismiss()
+            edit(()=>w.theme(value,parent.value,duplicate))
+        }
+        dialog.append(node('h2','Theme options'),title,base,node('p','Copies keep their own draft. Changing the base keeps your overrides.'),
+            button('Cancel',()=>dialog.close()))
+        if (child) dialog.append(button('Apply theme',()=>apply(false)))
+        dialog.append(button('Create copy',()=>apply(true)))
+        dialog.onclose=()=>dialog.remove()
+        main.append(dialog)
+        dialog.showModal()
     }
     const bar = node('header'), body = node('div',undefined,'desk')
     const left = node('aside'), right = node('aside'), canvas = node('section'), strip = node('footer')
@@ -148,7 +181,9 @@ export function mount(root, setup) {
                 return say('Another editor saved changes. Your work is still here.')
             }
             if (!answer.saved) return say(answer.error || 'Could not save. Try again.')
-            w.saved = JSON.stringify(copy)
+            w.markSaved(copy)
+            if (copy.child) copies[copy.child.id]=copy.child.name
+            themeAddress()
             if (publish) setup.live = copy
             say(publish ? 'Published' : 'Draft saved ' + new Date().toLocaleTimeString())
             if (w.dirty) autosave = setTimeout(()=>save(),1100)
@@ -421,7 +456,7 @@ export function mount(root, setup) {
             controls.append(variants)
             for (const option of variants.options) {
                 const required=schema.designs?.[option.value]
-                if (!required || required.includes(setup.design)) continue
+                if (!required || required.includes(w.doc.parent)) continue
                 const names=required.map(key=>setup.designs[key] || key).join(', ') || 'another theme'
                 option.disabled=true
                 option.textContent+=' · '+names
@@ -484,7 +519,7 @@ export function mount(root, setup) {
     function outline(page, editable) {
         const sheet = node('div',undefined,'sheet')
         const menu = node('div',undefined,'sample-nav')
-        menu.append(node('strong',setup.designs[setup.design]),node('span','Home'),node('span','Shop'),node('span','Account'))
+        menu.append(node('strong',w.doc.child?.name || setup.designs[w.doc.parent]),node('span','Home'),node('span','Shop'),node('span','Account'))
         sheet.append(menu)
         if (!editable) sheet.append(node('h2',w.pages[page].name))
         if (w.pages[page].readOnly) sheet.append(node('p','Not editable yet'))
@@ -610,7 +645,7 @@ export function mount(root, setup) {
     }
     function frameSource(html,page) {
         const color=(key,fallback)=>{
-            const value=setup.colors?.['night-'+key]||''
+            const value=palette()['night-'+key]||''
             return /^(?:#[0-9a-f]{6}|hsl\([0-9.,% ]+\))$/i.test(value) ? value : fallback
         }
         // The frame receives no scripts, cookie-bearing page URL, forms or customer records.
@@ -655,7 +690,7 @@ export function mount(root, setup) {
     }
     function paint() {
         const current=canvas.querySelector('.frame-holder')
-        const identity=JSON.stringify([u.page,u.stage])
+        const identity=JSON.stringify([u.page,u.stage,w.doc.parent,w.doc.child?.id])
         if (inspecting && current?.dataset.identity===identity) {
             canvas.dataset.device=u.device
             preview(current,u.page,100)
@@ -751,6 +786,10 @@ export function mount(root, setup) {
     function render() {
         if (!u.region || !w.pages[u.page].layout.some(a=>a.region===u.region)) u.region='main'
         if (w.pages[u.page].readOnly) inspecting=false
+        for (const [key,value] of Object.entries(palette())) {
+            if (/^night-[a-z-]+$/.test(key) && CSS.supports('color',value)) main.style.setProperty('--'+key,value)
+        }
+        themeAddress()
         main.dataset.stage = u.stage
         main.dataset.view = u.view
         main.classList.toggle('full',fullscreen)
@@ -763,11 +802,19 @@ export function mount(root, setup) {
         const compact=node('div',undefined,'views')
         compact.append(...views.map((view,i)=>button(view.textContent,()=>views[i].click(),view.getAttribute('aria-pressed')==='true')))
         quick.replaceChildren(compact,...Object.keys(panels).filter(name=>name!=='Audience'||u.view!=='edit').map(name=>button(name,()=>openPanel(name))))
-        bar.replaceChildren(close,switcher,select('Theme',setup.designs,setup.design,design=>{
+        const themes={...setup.designs}
+        for (const [id,label] of Object.entries(copies)) themes['copy:'+id]=label
+        const current=w.doc.child ? 'copy:'+w.doc.child.id : setup.design
+        if (w.doc.child) themes[current]=w.doc.child.name
+        bar.replaceChildren(close,switcher,select('Theme',themes,current,design=>{
             const next=new URL(location.href)
-            next.searchParams.set('design',design)
+            next.searchParams.delete('copy')
+            if (design.startsWith('copy:')) {
+                next.searchParams.set('design',setup.design)
+                next.searchParams.set('copy',design.slice(5))
+            } else next.searchParams.set('design',design)
             location.assign(next)
-        }),select('Page',picks,u.page,p=>choose(p)))
+        }),button('Theme options',themeOptions),select('Page',picks,u.page,p=>choose(p)))
         for (const [id,name] of Object.entries(devices)) bar.append(button(name,()=>{u.device=id;render()},u.device===id))
         if(u.view!=='pages' && !w.pages[u.page].readOnly) bar.append(button(inspecting?'Back to editing':'Preview',()=>{inspecting=!inspecting;render()}))
         bar.append(button(u.mode==='simple'?'Advanced':'Simple',()=>{u.mode=u.mode==='simple'?'advanced':'simple';render()}),
@@ -777,7 +824,7 @@ export function mount(root, setup) {
                 main.dataset.theme=main.dataset.theme==='dark'?'light':'dark'
                 localStorage.setItem(pref+'.theme',main.dataset.theme)
                 render()
-            }),status,button('Save draft',()=>save()),button('Publish',review))
+            }),status,button('Save draft',()=>save()),w.doc.child ? node('span','Draft copy') : button('Publish',review))
         storyline()
         library()
         inspector()

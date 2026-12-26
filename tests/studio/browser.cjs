@@ -33,7 +33,7 @@ async function run(name) {
             window.aborts = 0
             window.editor = mount(document.querySelector('#studio'), {
                 ...setup, design:'paywarr-default', user:1, canPublish:true,
-                designs:{'paywarr-default':'Paywarr Default'},
+                designs:{'paywarr-default':'Paywarr Default','paywarr-nova':'Nova'},
                 write: async d => { writes.push(d); return {saved:true} },
                 preview: async (doc,page,stage,signal) => {
                     if (++previews===1) await new Promise(resolve=>signal?.addEventListener('abort',()=>{aborts++;resolve()}))
@@ -47,6 +47,19 @@ async function run(name) {
         await page.addStyleTag({content:'button { transition: border-color .2s; }'})
         assert.equal(await page.locator('.story button').first().evaluate(el=>getComputedStyle(el).transitionDuration),'0s')
         const press = name => page.getByRole('button',{name,exact:true}).first().click()
+        await press('Theme options')
+        await page.getByLabel('Theme name').fill('Harbor winter')
+        await press('Create copy')
+        const copyId=await page.evaluate(()=>editor.doc.child.id)
+        await press('Theme options')
+        await page.getByLabel('Base theme').selectOption('paywarr-nova')
+        await press('Apply theme')
+        assert.equal(await page.evaluate(()=>editor.doc.parent),'paywarr-nova')
+        assert.equal(await page.evaluate(()=>editor.doc.child.id),copyId)
+        await press('Undo')
+        assert.equal(await page.evaluate(()=>editor.doc.parent),'paywarr-default')
+        await press('Undo')
+        assert.equal(await page.evaluate(()=>editor.doc.child),undefined)
         for (const [label,key,expected] of [['spine','ArrowRight',242],['tools','ArrowLeft',314],['strip','ArrowUp',150]]) {
             const grip = page.getByRole('separator',{name:'Resize '+label})
             await grip.press(key)

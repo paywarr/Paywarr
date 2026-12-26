@@ -135,3 +135,25 @@ test('wall counts follow ancestor and owner visibility without touching selectio
     assert.equal(w.count('home','expired'),0)
     assert.equal(JSON.stringify(w),snapshot)
 })
+
+test('copy and reparent keep the source, explicit tokens and undo independent',()=>{
+    const definition={...widgets,text:{...widgets.text,variants:['list','rings'],designs:{rings:['a']}}}
+    const source={parent:'a',tokens:{radius:14},pages:{home:{regions:{main:[{id:'one',type:'text',variant:'rings'}]}}}}
+    const w=new Workspace({pages,widgets:definition,document:source})
+    w.copyTheme('Harbor winter')
+    const key=w.doc.child.id
+    assert.match(key,/^[a-f0-9]{32}$/)
+    w.parentTheme('b','B')
+    assert.equal(w.doc.parent,'b')
+    assert.equal(w.doc.tokens.radius,14)
+    assert.equal(w.locate('one').node.variant,'list')
+    assert.equal(w.doc.child.id,key)
+    w.undo()
+    assert.equal(w.locate('one').node.variant,'rings')
+    w.copyTheme('Harbor winter copy')
+    assert.notEqual(w.doc.child.id,key)
+    w.undo()
+    assert.equal(w.doc.child.name,'Harbor winter')
+    w.undo()
+    assert.deepEqual(w.doc,source)
+})

@@ -1,6 +1,6 @@
 # Studio V3 production handover
 
-S3t: Designs::saveCopy and copyDraft now exist. Connect to the locked Livewire workspace and UI. Never route a copy through native publication. See lifecycle.php for storage tests.
+S3u: Theme options now connects to the locked Livewire workspace. Next wire explicit radius and heading weight into the S3 acceptance flow. Never route a copy through native publication. See lifecycle.php for storage tests.
 
 **Owner clarification:** implement the parent switch and theme copy prerequisites now in S3. Keep remaining design inheritance and management work in S5/S7. Retain all six native parents and isolate copies from their source drafts.
 

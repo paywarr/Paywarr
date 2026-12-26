@@ -15,11 +15,36 @@ export class Workspace {
             stage: 'active', device: 'desktop', mode: 'simple', selected: null }
         this.history = [structuredClone(document)]
         this.index = 0
-        this.saved = JSON.stringify(document)
+        this.savedByTheme=new Map()
+        this.markSaved(document)
     }
 
     get doc() { return this.history[this.index] }
-    get dirty() { return JSON.stringify(this.doc) !== this.saved }
+    get dirty() { return JSON.stringify(this.doc) !== this.savedByTheme.get(this.doc.child?.id) }
+
+    markSaved(doc) { this.savedByTheme.set(doc.child?.id,JSON.stringify(doc)) }
+
+    copyTheme(name) { this.theme(name,this.doc.parent,true) }
+
+    parentTheme(parent,name) { this.theme(this.doc.child?.name || name,parent,false) }
+
+    theme(name,parent,duplicate) {
+        this.edit(doc=>{
+            if (duplicate || !doc.child) doc.child={id:uid().slice(1),name}
+            else doc.child.name=name
+            if (parent===doc.parent) return
+            doc.parent=parent
+            const visit=node=>{
+                const widget=this.widgets[node.type]
+                const allowed=widget.designs?.[node.variant]
+                if (allowed && !allowed.includes(parent)) node.variant=widget.variants[0]
+                node.children?.forEach(visit)
+            }
+            for (const page of Object.values(doc.pages)) {
+                for (const nodes of Object.values(page.regions)) nodes.forEach(visit)
+            }
+        })
+    }
 
     switchView(view) {
         if (!['customer','pages','edit'].includes(view)) throw Error('Unknown view')

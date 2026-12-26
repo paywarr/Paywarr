@@ -89,3 +89,5 @@ S3 fixed areas. Expose read-only page outlines before adding editing regions. Ex
 Owner decision during S3. Implement the necessary parent switching and theme copying functionality in S3 to cover the prototype step 1 acceptance tests. Remaining token and named child management scope stays in S5 and S7. Studio respects reduced motion even when the host supplies transitions.
 
 S3 copy ownership. Use independent draft keys under a validated copy namespace, with immutable bodies bound to that key. The server validates the installed parent and distinguishes create-only saves from revision-guarded updates. No second database or publishing system.
+
+S3 named draft editing. Keep child metadata outside the native layout schema. Copying produces an independent ID, never a native write. Retain the source field differences on the server and send only preview colours. One undo restores parent and variants. Only native designs have Publish until child activation in S7.

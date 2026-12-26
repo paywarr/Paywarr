@@ -127,17 +127,57 @@ class ThemeStudio extends Page implements HasForms
         return $this->storyline ? 'paywarr-theme-studio::storyline' : parent::getView();
     }
 
+    #[Locked]
+    public string $openedCopy = '';
+
+    #[Locked]
+    public array $copyRevisions = [];
+
+    /** Keep native fields on the server. Expose only the preview palette. */
+    private static function palette(array $values): array
+    {
+        return array_intersect_key($values, array_flip([
+            'night-primary', 'night-base', 'night-background', 'night-background-secondary', 'night-muted', 'night-neutral',
+        ]));
+    }
+
+    private function sourceOverrides(array $state): array
+    {
+        if ($this->openedCopy !== '') {
+            return Designs::copyDraft($this->openedCopy)['overrides'] ?? [];
+        }
+        $defaults = Designs::defaults($this->design);
+
+        return array_filter($state['draft']['values'] ?? $state['published'],
+            fn ($value, $key) => $value !== ($defaults[$key] ?? null), ARRAY_FILTER_USE_BOTH);
+    }
+
     public function openWorkspace(): array
     {
         $this->authorizeStudio();
         $state = Designs::snapshot($this->design);
         $this->rev = $state['revision'];
 
+        $document = $state['layout'];
+        if ($this->openedCopy !== '') {
+            $copy = Designs::copyDraft($this->openedCopy);
+            abort_unless($copy, 404);
+            $this->copyRevisions[$this->openedCopy] = $copy['rev'];
+            $document = $copy['document'] + ['child' => ['id' => $this->openedCopy, 'name' => $copy['name']]];
+        }
+        $parents = $palettes = [];
+        $overrides = $this->sourceOverrides($state);
+        foreach (Designs::all() as $key => $name) {
+            if (Designs::supportsLayout($key)) {
+                $parents[$key] = $name;
+                $palettes[$key] = self::palette(Designs::clean($key, $overrides + Designs::published($key)));
+            }
+        }
+
         return [
-            'colors' => array_intersect_key($state['draft']['values'] ?? $state['published'], array_flip([
-                'night-primary', 'night-base', 'night-background', 'night-background-secondary', 'night-muted', 'night-neutral',
-            ])),
-            'document' => $state['layout'], 'live' => $state['live'],
+            'colors' => self::palette($state['draft']['values'] ?? $state['published']),
+            'parents' => $parents, 'palettes' => $palettes, 'copies' => Designs::copies(),
+            'document' => $document, 'live' => $state['live'],
             'componentStyles' => file_get_contents(base_path('themes/paywarr/data/studio/components.css')),
             'widgets' => Layout::widgets(), 'pages' => Layout::pages(),
             'canPublish' => self::allowsStudio('publish'),
@@ -150,7 +190,10 @@ class ThemeStudio extends Page implements HasForms
     {
         $this->authorizeStudio();
 
-        return Preview::fragments($this->design, $document, $page, $stage);
+        $parent = $document['parent'] ?? null;
+        abort_unless(is_string($parent) && Designs::supportsLayout($parent), 403);
+
+        return Preview::fragments($parent, $document, $page, $stage);
     }
 
     public function writeWorkspace(array $document, bool $publish = false, string $note = ''): array
@@ -158,6 +201,28 @@ class ThemeStudio extends Page implements HasForms
         $this->authorizeStudio();
         abort_if($publish && !self::allowsStudio('publish'), 403);
         $state = Designs::snapshot($this->design);
+        if (array_key_exists('child', $document)) {
+            $child = $document['child'];
+            unset($document['child']);
+            abort_if($publish, 403);
+            if (!is_array($child) || !is_string($child['id'] ?? null) || !is_string($child['name'] ?? null)
+                || count($child) !== 2) {
+                return ['error' => __('Invalid theme copy')];
+            }
+            $id = $child['id'];
+            try {
+                $rev = Designs::saveCopy($id, $child['name'], $document, $this->copyRevisions[$id] ?? null, $this->sourceOverrides($state));
+            } catch (\InvalidArgumentException $invalid) {
+                return ['error' => __($invalid->getMessage())];
+            }
+            if ($rev === null) {
+                return ['conflict' => true];
+            }
+            $this->copyRevisions[$id] = $rev;
+
+            return ['saved' => true];
+        }
+        abort_if($this->openedCopy !== '', 403);
         if ($state['revision'] !== $this->rev) {
             return ['conflict' => true];
         }
@@ -198,6 +263,14 @@ class ThemeStudio extends Page implements HasForms
         $this->storyline = request()->query('studio') === 'storyline' && Designs::supportsLayout($this->design);
         if ($this->storyline) {
             $this->authorizeStudio();
+            $id = request()->query('copy');
+            if ($id !== null) {
+                abort_unless(is_string($id) && preg_match('/^[a-f0-9]{32}$/D', $id), 404);
+                $copy = Designs::copyDraft($id);
+                abort_unless($copy, 404);
+                $this->openedCopy = $id;
+                $this->design = $copy['parent'];
+            }
 
             return;
         }
