@@ -2,7 +2,7 @@
 <div class="mr-page mr-order">
     <header class="mr-head"><h1 id="mr-cart">{{ __('Your cart') }}</h1><x-order-steps :at="3" /></header>
     @if(Cart::items()->count() === 0)
-    <div class="mr-empty"><p>{{ __('product.empty_cart') }}</p><a class="mr-button is-quiet" href="{{ route('home') }}#subscriptions" wire:navigate>{{ __('paywarr-theme::home.subscriptions') }}</a></div>
+    <x-blank :title="__('product.empty_cart')"><a class="mr-button" href="{{ route('home') }}#subscriptions" wire:navigate>{{ __('paywarr-theme::overview.explore') }}</a></x-blank>
     @else
     <section class="mr-order-main mr-lines" aria-labelledby="mr-cart">
         @foreach(Cart::items() as $item)

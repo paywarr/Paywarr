@@ -1,23 +1,15 @@
 {{-- The deck: the member's places, everything else under "More", and the next step from the shop's own records. --}}
-@php(extract((require base_path('themes/paywarr/data/navigation.php'))(true)))
+@php(extract((require base_path('themes/paywarr/data/places.php'))()))
 @php(extract((require base_path('themes/paywarr/data/overview.php'))()))
 @php($o = 'paywarr-theme::overview.')
-@php($address = fn ($link) => (string) ($link['url'] ?? $link['children'][0]['url'] ?? ''))
-@php($staff = collect($sections)->firstWhere('key', 'staff'))
-@php($places = collect([
-    ['name' => __('navigation.dashboard'), 'url' => route('dashboard'), 'icon' => 'ri-home-5-line', 'active' => request()->routeIs('dashboard')],
-    ['name' => __('navigation.shop'), 'url' => route('home') . '#subscriptions', 'icon' => 'ri-shopping-bag-3-line', 'active' => request()->routeIs('home', 'category.show', 'products.*', 'cart')],
-])->concat(collect($sections)->reject(fn ($section) => $section['key'] === 'staff')->flatMap(fn ($section) => $section['links'])->reject(fn ($link) => in_array(rtrim($address($link), '/'), ['', rtrim(route('dashboard'), '/')], true)))
-    ->map(fn ($link) => ['active' => ($link['active'] ?? false) || str_starts_with(url()->current(), rtrim($address($link), '/') . '/')] + $link))
-@php($extra = collect($topLinks)->flatMap(fn ($link) => empty($link['children']) ? [$link] : $link['children'])->filter(fn ($link) => ($link['condition'] ?? true) && !empty($link['url']) && !in_array(rtrim($link['url'], '/'), [...$dashboardUrls, rtrim(route('home'), '/')], true)))
-@php($more = array_merge($more, $extra->all(), ($staff['staffPanel'] ?? false) ? [['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false]] : [], collect($staff['links'] ?? [])->filter(fn ($link) => !empty($link['url']))->all()))
+@php($more = array_merge($rest, ($staff['staffPanel'] ?? false) ? [['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false]] : [], collect($staff['links'] ?? [])->filter(fn ($link) => !empty($link['url']))->all()))
 @php($paying = request()->routeIs('invoices.show', 'extensions.paywarr-btcpay.*', 'extensions.paywarr-moneropay.*'))
 @php($soon = collect($renewals)->firstWhere('renews'))
 <div class="nv-deck">
     <nav aria-label="{{ __('Main pages') }}">
         <div class="nv-places">
             @foreach($places as $link)
-            <a href="{{ $address($link) }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active'] ?? false) aria-current="page" @endif><x-dynamic-component :component="$link['icon'] ?? 'ri-arrow-right-line'" aria-hidden="true" /><span>{{ $link['name'] }}</span><x-navigation.count :link="$link" /></a>
+            <a href="{{ $link['url'] }}" @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="$link['icon']" aria-hidden="true" /><span>{{ $link['name'] }}</span><x-navigation.count :link="$link" /></a>
             @endforeach
         </div>
         <x-navigation.more :links="$more" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false; $el.firstElementChild.focus()"><x-ri-more-2-line aria-hidden="true" /></x-navigation.more>

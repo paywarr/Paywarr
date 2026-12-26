@@ -13,6 +13,7 @@
         </main>
         <x-navigation.footer />
     </div>
+    @if(auth()->check() && !$privateGuest)<x-navigation.dock />@endif
     <x-notification />
     <x-confirmation />
     <x-impersonating />

@@ -1,7 +1,8 @@
 @php($record = (require base_path('themes/paywarr/data/records.php'))['service'])
 @php(require base_path('themes/paywarr/data/texts.php'))
 <div class="nv-page">
-    <header class="nv-head"><h1 id="nv-services">{{ __('services.services') }}</h1><a class="nv-btn is-quiet" href="{{ route('home') }}#subscriptions" wire:navigate>{{ __('paywarr-theme::overview.explore') }}</a></header>
+    <header class="nv-head"><h1 id="nv-services">{{ __('paywarr-theme::overview.places.subscriptions') }}</h1><a class="nv-btn is-quiet" href="{{ route('home') }}#subscriptions" wire:navigate>{{ __('paywarr-theme::overview.explore') }}</a></header>
+    <x-places-under key="subscriptions" />
     @if($services->isEmpty())
     <x-blank :title="__('services.no_services')" />
     @else

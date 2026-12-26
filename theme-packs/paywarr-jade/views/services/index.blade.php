@@ -2,7 +2,8 @@
 @php(require base_path('themes/paywarr/data/texts.php'))
 @php($o = 'paywarr-theme::overview.')
 <div class="jd-page">
-    <header class="jd-head"><h1 id="jd-services">{{ __('services.services') }}</h1><a class="jd-btn is-alt" href="{{ route('home') }}#subscriptions" wire:navigate>{{ __($o . 'explore') }}</a></header>
+    <header class="jd-head"><h1 id="jd-services">{{ __('paywarr-theme::overview.places.subscriptions') }}</h1><a class="jd-btn is-alt" href="{{ route('home') }}#subscriptions" wire:navigate>{{ __($o . 'explore') }}</a></header>
+    <x-places-under key="subscriptions" />
     @if($services->isEmpty())
     <x-blank :title="__('services.no_services')" />
     @else

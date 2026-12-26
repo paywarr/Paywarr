@@ -3,7 +3,7 @@
 // The member's menu as the few places a customer looks for things, whatever extensions registered the links
 // (docs/theme-contract.md#places-in-the-menu). A place without a page is not there: a shop without media servers has no Watch.
 // In a view: @php(extract((require base_path('themes/paywarr/data/places.php'))()))
-// $places: key, name, icon, url, spa, active, count, links (its other pages). $dock: the keys for a phone's bar, at most four beside "More".
+// $places: key, name, icon, url, spa, active, count and what it says, links (its other pages). $dock: the keys for a phone's bar, at most four beside "More".
 // $rest: links no place knows. A link may say where it belongs itself: 'paywarr_place' => 'watch'.
 require __DIR__ . '/texts.php';
 
@@ -75,7 +75,7 @@ return function (): array {
         }
         $main = array_shift($links);
         $under = $key !== 'shop' && $key !== 'home' && str_starts_with($here, $path($main['url']) . '/');
-        $places[$key] = ['key' => $key, 'name' => __($o . $key), 'icon' => $icon, 'url' => $main['url'], 'spa' => $main['spa'], 'count' => 0, 'links' => $links,
+        $places[$key] = ['key' => $key, 'name' => __($o . $key), 'icon' => $icon, 'url' => $main['url'], 'spa' => $main['spa'], 'count' => 0, 'count_says' => null, 'links' => $links,
             'active' => $main['active'] || $under || $here === $path($main['url']) || array_filter($links, fn (array $link): bool => $link['active'] || $here === $path($link['url'])) !== []];
     }
     if (isset($places['shop']) && request()->routeIs('category.show', 'products.*', 'cart')) {
@@ -86,6 +86,7 @@ return function (): array {
     }
     if (isset($places['billing']) && auth()->check()) {
         $places['billing']['count'] = auth()->user()->invoices()->where('status', 'pending')->count();
+        $places['billing']['count_says'] = __($o . 'to_pay', ['count' => $places['billing']['count']]);
     }
     $dock = array_slice(array_values(array_intersect(['home', 'watch', 'subscriptions', 'stats', 'shop', 'support'], array_keys($places))), 0, 4);
     $staff = collect($nav['sections'])->firstWhere('key', 'staff');
