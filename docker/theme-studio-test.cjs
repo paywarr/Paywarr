@@ -164,6 +164,8 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     assert.equal(await typing.inputValue(), 'Typed on', 'typing on is not undone by the preview');
     assert.equal(await typing.evaluate((el) => el === document.activeElement), true, 'the field keeps the cursor');
     await answered(admin, () => button(admin, 'Undo').click());
+    // The answer is there before the page shows it.
+    await typing.evaluate(async (el) => { for (const end = Date.now() + 10000; el.value !== '' && Date.now() < end;) await new Promise((next) => setTimeout(next, 50)); });
     assert.equal(await typing.inputValue(), '', 'what is typed in one field is one step back');
     await typing.fill('Draft <b>headline</b>');
     await button(admin, 'Save draft').click();

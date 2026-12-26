@@ -54,7 +54,7 @@ trait Reports
         . '#paywarr-report .pr-steps{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.5rem;padding:0;list-style:none;font-size:.85rem}'
         . '#paywarr-report .pr-steps li{display:flex;gap:.45rem;align-items:center;padding:.35rem .8rem .35rem .4rem;border-radius:9999px;border:1px solid hsl(var(--color-neutral));opacity:.65}'
         . '#paywarr-report .pr-steps li b{display:inline-flex;width:1.4rem;height:1.4rem;border-radius:9999px;align-items:center;justify-content:center;background:hsl(var(--color-neutral));font-size:.75rem}'
-        . '#paywarr-report .pr-steps li.pr-on{opacity:1;border-color:hsl(var(--color-primary))}#paywarr-report .pr-steps li.pr-on b{background:hsl(var(--color-primary));color:hsl(var(--color-background))}'
+        . '#paywarr-report .pr-steps li.pr-on{opacity:1;border-color:hsl(var(--color-primary))}#paywarr-report .pr-steps li.pr-on b{background:hsl(var(--color-primary));color:hsl(var(--color-on-primary, var(--color-background)))}'
         . '#paywarr-report a.pr-tile{display:block;color:inherit;text-decoration:none}#paywarr-report a.pr-tile .pr-cover{transition:transform .15s,box-shadow .15s}'
         . '#paywarr-report a.pr-tile:hover .pr-cover,#paywarr-report a.pr-tile:focus-visible .pr-cover{transform:translateY(-3px);box-shadow:0 0 0 2px hsl(var(--color-primary)),0 10px 26px rgb(0 0 0 / .35)}'
         . '#paywarr-report a.pr-tile:hover .pr-title{color:hsl(var(--color-primary))}'
