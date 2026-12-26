@@ -1,0 +1,64 @@
+<?php
+
+declare(strict_types=1);
+
+// What the designs share for the new pages: days on a line, readable accents, light and dark, movement. docs/theme-contract.md
+$parts = dirname(__DIR__, 2) . '/themes/paywarr/';
+$line = require $parts . 'data/timeline.php';
+$row = fn (array $more = []): array => $more + ['start' => -10, 'end' => 20, 'len' => 30, 'stops' => 22, 'late' => false, 'ends' => false];
+
+test('timeline: what is used, left and next follow each other without a gap', function () use ($line, $row) {
+    $got = $line([$row()]);
+    [$used, $left, $next] = $got['rows'][0]['bars'];
+    same(['used', 'left', 'next'], [$used[0], $left[0], $next[0]], 'in order');
+    same($got['now'], $left[1], 'what is left starts now');
+    ok(abs($used[1] + $used[2] - $left[1]) < .01 && abs($left[1] + $left[2] - $next[1]) < .01 && abs($next[1] + $next[2] - 100) < .01, 'no gap, to the edge');
+    same([['renews', 20]], array_map(fn (array $pin): array => [$pin[1], $pin[2]], array_slice($got['rows'][0]['pins'], 0, 1)), 'the day it is paid again');
+    same($got['to'] - $got['from'] + 1, $got['days'], 'one reading for each day');
+});
+test('timeline: cancelled, bought once and late are never drawn as renewing', function () use ($line, $row) {
+    [$cancelled, $once, $late, $stopped, $lone] = $line([$row(['ends' => true]), $row(['len' => 0]), $row(['end' => -1, 'late' => true, 'stops' => 1]), $row(['end' => -9, 'late' => true, 'stops' => null]), $row(['start' => null, 'end' => null, 'len' => 0, 'stops' => null])])['rows'];
+    foreach (['cancelled' => $cancelled, 'bought once' => $once] as $name => $one) {
+        same(['used', 'left'], array_column($one['bars'], 0), $name);
+        same(['ends'], array_column($one['pins'], 1), $name . ' ends');
+    }
+    same([['late'], ['stops']], [array_column($late['bars'], 0), array_column($late['pins'], 1)], 'late, until it stops');
+    same([['late'], []], [array_column($stopped['bars'], 0), $stopped['pins']], 'already stopped: no day to come');
+    same([[], []], [$lone['bars'], $lone['pins']], 'nothing invented without an end');
+});
+test('timeline: a year does not squeeze the weeks, and an empty list is a line too', function () use ($line, $row) {
+    $got = $line([$row(['end' => 212, 'len' => 365]), $row(['end' => 4, 'len' => 7])]);
+    same([92, true, false], [$got['to'], $got['rows'][0]['far'], $got['rows'][1]['far']], 'cut at the window, and marked');
+    same(221, $line([$row(['end' => 212, 'len' => 365])], 400)['to'], 'its own page shows all of it');
+    foreach ($got['rows'] as $one) foreach ($one['bars'] as [, $left, $width]) ok($left >= 0 && $left + $width <= 100.02, 'inside the drawing');
+    same(38, $line([])['to'], 'empty');
+});
+test('readable: an accent gets its contrast in light and in dark, and one that has it is left alone', function () use ($parts) {
+    $readable = require $parts . 'data/readable.php';
+    foreach (['hsl(55, 95%, 55%)', 'hsl(229, 69%, 50%)', 'hsl(0, 0%, 50%)', 'hsl(150, 80%, 20%)'] as $accent) {
+        foreach (['hsl(214, 20%, 94%)', 'hsl(215, 13%, 7%)'] as $page) {
+            $made = $readable($accent, $page);
+            same($made, $readable($made, $page), "$accent on $page is enough");
+            same((float) explode('(', $accent)[1], (float) explode('(', $made)[1], 'the hue stays');
+        }
+    }
+    ok(str_starts_with($readable('hsl(229, 69%, 50%)', 'hsl(0, 0%, 100%)'), 'hsl(229, 69%, 50%'), 'unchanged when it can be read');
+    same('nonsense', $readable('nonsense', 'hsl(0, 0%, 0%)'), 'no color: as it came');
+});
+test('light and dark: only a design with two sets of colors has a switch, and the cookie is one of two words', function () use ($parts) {
+    $modes = (string) file_get_contents($parts . 'data/modes.php');
+    ok(str_contains($modes, "in_array(\$own, ['light', 'dark'], true)"), 'nothing else from the cookie is used');
+    ok(str_contains((string) file_get_contents($parts . 'views/components/theme-toggle.blade.php'), "data/modes.php'))()"), 'the switch asks first');
+    foreach (glob(dirname(__DIR__, 2) . '/theme-packs/paywarr-*/theme.php') as $file) {
+        $theme = (string) file_get_contents($file);
+        same(str_contains($theme, "['modes'] = true"), str_contains($theme, "'dark-background'"), basename(dirname($file)) . ': modes and dark colors go together');
+    }
+});
+test('movement: every design gives one of three levels, and anything else is full', function () use ($parts) {
+    ok(str_contains((string) file_get_contents($parts . 'data/movement.php'), "in_array(\$chosen, ['full', 'calm', 'off'], true) ? \$chosen : 'full'"), 'a checked value');
+});
+test('states: each has a text, and none of them is a figure', function () use ($parts) {
+    $texts = (require $parts . 'lang/en/overview.php')['state'];
+    same(['loading', 'empty', 'old', 'away', 'partial', 'none', 'unsupported'], array_keys($texts), 'the states of components/state');
+    ok(!preg_match('/\d/', implode($texts)), 'no zero');
+});

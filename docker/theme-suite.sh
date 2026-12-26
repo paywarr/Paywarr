@@ -57,6 +57,10 @@ theme_suite() {
     ')"
     test "$selected" = "$pack"
     BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/theme-test.cjs" || themes_failed=1
+    # A design that is both light and dark: every page again in dark.
+    if artisan tinker --execute='exit(empty((require base_path("themes/" . config("settings.theme") . "/theme.php"))["modes"]) ? 1 : 0);' >/dev/null; then
+      BASE="http://127.0.0.1:$PORT" PAYWARR_SCHEME=dark PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/theme-test.cjs" || themes_failed=1
+    fi
     phone_test "$pack" || themes_failed=1
     BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/payment-feedback-test.cjs" || themes_failed=1
     # The dashboard in the layouts of the design's fields, with parts moved and left out.

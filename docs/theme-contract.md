@@ -93,6 +93,31 @@ A design has one scheme. The lightness of its "Background - Color" field
 decides which, so changing the colors under Settings → Theme or in Theme Studio
 changes the form controls, status colors and Paymenter's own pages with it.
 
+A design may be both. Its `theme.php` then has `$theme['modes'] = true;`, a second set of color fields named `dark-*` beside
+the `night-*` ones, a field `mode` (`device`, `light` or `dark`: what is shown first) and `mode_visitor` (may visitors switch).
+`layouts/colors` prints both sets, `.dark` on `<html>` says which counts, and `<x-theme-toggle />`, already in the shared menu,
+shows the switch. The visitor's choice is one word in a cookie, `pw_mode`, on their own device; nothing is stored in the shop.
+An empty `dark-primary` is the light accent. The accent, and the text on it, are made light or dark enough to read
+when they are printed (`data/readable.php`), so a shop's own accent works in both.
+
+## Places in the menu
+
+`data/places.php` sorts every link a customer has, from Paymenter and from extensions, under the few places people look
+for: Home, Watch, My stats, Subscriptions, Billing, Support and Shop. A place without a page is not there, so a shop
+without media servers has no Watch. An extension can say where its link belongs with `'paywarr_place' => 'support'`; links
+no place knows are in `$rest`, and a design puts them under "More". `$dock` has at most four places for a bar on a phone.
+Mark the menu with `data-pw-places`.
+
+## Shared parts for the new pages
+
+| Part | What it gives |
+| --- | --- |
+| `data/calendar.php` | The customer's subscriptions on one line of days: used, left, what comes next, when each stops without a payment, and what to pay until a day. Of any trade. Read from Paymenter's own dates and settings |
+| `data/timeline.php` | The arithmetic behind it, for any rows with days |
+| `<x-scrub>` | A drawing that is read point by point. One native slider lies over it, so pointer, touch, arrow keys and screen readers all work, and there is a table |
+| `<x-state>` | What to say instead of a figure that is not there: loading, empty, old, away, partial, none, unsupported. Never a zero |
+| `data/movement.php` | `full`, `calm` or `off`, from the design's own field or a shared `movement` |
+
 ## Media servers
 
 `media/board` and `media/more` are optional. With `media/more` a design draws what a customer sees of their media servers

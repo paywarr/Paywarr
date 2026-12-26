@@ -101,3 +101,17 @@ body:has(#wizarr-banner:not([hidden], .is-in-page)) { padding-bottom: 9rem; }
 [data-pw-plans="none"] :is([data-pw-product], .pp-plan, .bn-plan, .bn-service, .cn-poster, .mc-offer, .mc-row-art) :is(.pw-film, .pp-plate, .mc-box) { display: none; }
 /* On a phone the shop's name gives way, so the menu's button is always on the screen */
 @media (max-width: 639px) { :is(.pp-top, .cn-bar, .bn-top, .mc-line) { gap: 8px; } :is(.pp-top, .cn-bar, .bn-top, .mc-line) > :last-child { flex: none; } :is(.pp-top-brand, .mc-line-brand), :is(.pp-top, .cn-bar, .bn-top, .mc-line) a:has(> .text-xl) { min-width: 0; } :is(.pp-top, .cn-bar, .bn-top, .mc-line) a > .text-xl { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; } }
+
+/* A drawing that is read point by point (components/scrub): the slider lies over it, unseen until it has the focus. */
+.pw-scrub { min-width: 0; } .pw-scrub-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 18px; }
+.pw-scrub-says { min-width: 0; min-height: 3.1em; line-height: 1.5; overflow-wrap: anywhere; } .pw-scrub-says b { display: block; font-weight: 600; } .pw-scrub-says span, .pw-scrub-says em { color: hsl(var(--color-muted)); font-style: normal; } .pw-scrub-says em { color: inherit; font-weight: 600; }
+.pw-scrub-body { position: relative; }
+.wh-v2 .pw-scrub-in { position: absolute; inset: 0; z-index: 3; width: 100%; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: inherit; background: none; box-shadow: none; opacity: 0; cursor: crosshair; touch-action: pan-y; appearance: none; }
+.pw-scrub-in::-webkit-slider-thumb { width: 1px; height: 100%; appearance: none; } .pw-scrub-in::-moz-range-thumb { width: 1px; height: 100%; border: 0; }
+.pw-scrub-body:has(.pw-scrub-in:focus-visible) { outline: 2.5px solid hsl(var(--color-primary)); outline-offset: 4px; border-radius: 6px; }
+.pw-needle { position: absolute; z-index: 2; top: calc(var(--row) / var(--rows) * 100%); left: calc(var(--col) / var(--n) * 100%); width: calc(100% / var(--n)); height: calc(100% / var(--rows)); pointer-events: none; }
+[dir="rtl"] .pw-needle { left: auto; right: calc(var(--col) / var(--n) * 100%); }
+.pw-scrub-table > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: hsl(var(--color-muted)); } .pw-scrub-table > div { max-height: 17rem; overflow-y: auto; }
+.pw-scrub-table table { width: 100%; } .pw-scrub-table :is(th, td) { padding: 8px 0; border-top: 1px solid hsl(var(--color-neutral)); font-weight: 400; text-align: start; vertical-align: top; } .pw-scrub-table td { padding-inline-start: 16px; text-align: end; }
+.pw-state { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; color: hsl(var(--color-muted)); } .pw-state a { text-decoration: underline; text-underline-offset: 4px; }
+.pw-mode { display: grid; place-items: center; width: 44px; height: 44px; } .pw-mode svg { width: 20px; height: 20px; }

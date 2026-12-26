@@ -1,15 +1,28 @@
 {{--
     Paywarr colours. A design has one scheme, light or dark, so the same values apply
-    with or without the "dark" class. Same variables as the default theme, plus
+    with or without the "dark" class; a design that is both ('modes' in its theme.php)
+    has a second set, dark-*. Same variables as the default theme, plus
     --color-on-primary and --color-tertiary (a third tone).
 --}}
 @php
     $color = require base_path('themes/paywarr/data/color.php');
-    $light = (require base_path('themes/paywarr/data/scheme.php'))();
-    $hsl = fn (string $key, string $fallback) => str_replace(',', '', preg_replace('/^hsl\((.+)\)$/', '$1', $color($key) ?: $fallback));
+    $both = (require base_path('themes/paywarr/data/modes.php'))() !== null;
+    $readable = require base_path('themes/paywarr/data/readable.php');
+    $schemes = $both ? [':root' => true, '.dark' => false] : [':root, .dark' => (require base_path('themes/paywarr/data/scheme.php'))()];
 @endphp
 <style>
-    :root, .dark {
+    @foreach($schemes as $selector => $light)
+    @php
+        $prefix = $both && !$light ? 'dark-' : 'night-';
+        $value = fn (string $key) => $color($prefix . substr($key, 6));
+        if ($both) {
+            // One accent for light and dark: it is made readable on page and panel (with some to spare: it is also laid on its own tint), and so are the words on it.
+            $accent = $readable($readable($value('night-primary') ?: $color('night-primary'), $value('night-background')), $value('night-background-secondary'), 5.5);
+            $value = fn (string $key) => ['night-primary' => $accent, 'night-on-primary' => $readable($color($prefix . 'on-primary') ?: ($light ? 'hsl(0, 0%, 100%)' : 'hsl(220, 20%, 12%)'), $accent)][$key] ?? $color($prefix . substr($key, 6));
+        }
+        $hsl = fn (string $key, string $fallback) => str_replace(',', '', preg_replace('/^hsl\((.+)\)$/', '$1', $value($key) ?: $fallback));
+    @endphp
+    {!! $selector !!} {
         color-scheme: {{ $light ? 'light' : 'dark' }};
         --color-primary: {{ $hsl('night-primary', '213 85% 65%') }};
         --color-secondary: {{ $hsl('night-secondary', '200 65% 60%') }};
@@ -46,4 +59,5 @@
         --pw-dash-shortcut-hover-border: hsl(var(--color-primary) / .6);
         --pw-dash-shortcut-hover-transform: translateY(-2px);
     }
+    @endforeach
 </style>
