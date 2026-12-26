@@ -36,7 +36,7 @@ trait ArrOperations
 
     private function arrOperationsSources(): array
     {
-        return array_map(fn (array $arr) => ['client' => new ArrClient($arr['url'], $arr['key'], 5), 'id' => hash('sha256', $arr['url']), 'name' => $arr['name']], $this->arrConnections());
+        return array_map(fn (array $arr) => ['client' => new ArrClient($arr['url'], $arr['key'], 5), 'id' => hash('sha256', $arr['url']), 'name' => $arr['name'], 'type' => $arr['type'], 'url' => $arr['url']], $this->arrConnections());
     }
 
     public function arrConnectionNames(): array
@@ -101,15 +101,20 @@ trait ArrOperations
     public function arrOperations(): array
     {
         $operations = [];
-        foreach ($this->arrOperationsSources() as $name => ['client' => $client, 'id' => $id, 'name' => $title]) {
-            $source = Cache::remember('paywarr:arr-operations:' . $name . ':' . $id, 60, function () use ($client): array {
-                $result = ['queue' => [], 'total' => 0, 'disks' => [], 'errors' => []];
+        foreach ($this->arrOperationsSources() as $name => ['client' => $client, 'id' => $id, 'name' => $title, 'type' => $type]) {
+            $source = Cache::remember('paywarr:arr-operations:v2:' . $name . ':' . $id, 60, function () use ($client): array {
+                $result = ['queue' => [], 'total' => 0, 'history' => null, 'disks' => [], 'errors' => [], 'at' => time()];
                 try {
                     $queue = $client->queue();
                     $result['queue'] = $queue['records'];
                     $result['total'] = $queue['total'];
                 } catch (Throwable $e) {
                     $result['errors'][] = 'Download queue unavailable.';
+                }
+                try {
+                    $result['history'] = $client->history()['records'];
+                } catch (Throwable $e) {
+                    $result['errors'][] = 'Download history unavailable.';
                 }
                 try {
                     $result['disks'] = self::arrDisks($client->diskSpace());
@@ -120,6 +125,7 @@ trait ArrOperations
                 return $result;
             });
             $observations = self::storeGet('arr-queue:' . $name . ':' . $id, []);
+            $source += ['provider' => $name, 'type' => $type, 'name' => $title, 'records' => $source['queue'], 'observations' => $observations];
             $source['queue'] = self::arrQueueIssues($source['queue'], $observations, time());
             $history = self::storeGet('arr-disks:' . $name . ':' . $id, []);
             foreach ($source['disks'] as $path => &$disk) {
@@ -127,7 +133,7 @@ trait ArrOperations
                 $disk['days'] = self::arrDaysUntilFull($samples, $disk, time());
             }
             unset($disk);
-            $operations[$title] = $source;
+            $operations[isset($operations[$title]) ? $title . ' (' . $name . ')' : $title] = $source;
         }
 
         return $operations;

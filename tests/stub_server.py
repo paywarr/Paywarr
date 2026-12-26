@@ -416,8 +416,15 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and len(parts) == 2 and parts[0] == "request" and parts[1].isdigit():
             if st.get("request_detail_down"):
                 return self.send_json(503, {"message": "Request details unavailable."})
-            request = next((r for r in st["requests"] if r["id"] == int(parts[1])), None)
+            request = next((r for r in st["requests"] + st.get("history_response", {}).get("results", []) if r["id"] == int(parts[1])), None)
             return self.send_json(200, request) if request else self.send_json(404, {})
+        if method == "POST" and len(parts) == 3 and parts[0] == "request" and parts[2] in ("approve", "decline", "retry"):
+            rows = st["requests"] + st.get("history_response", {}).get("results", [])
+            request = next((r for r in rows if r["id"] == int(parts[1])), None)
+            if not request:
+                return self.send_json(404, {})
+            request["status"] = {"approve": 2, "decline": 3, "retry": 2}[parts[2]]
+            return self.send_json(200, request)
         if method == "POST" and path == "/request":
             u = find(acting)
             if acting == 1 or not u or not (u["permissions"] & 32):
@@ -715,6 +722,12 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and path == "queue":
             records = arr.get("queue", {}).get(provider, [])
             return self.send_json(200, {"records": records, "totalRecords": len(records)})
+        if method == "GET" and path == "history":
+            records = arr.get("history", {}).get(provider, [])
+            return self.send_json(200, {"records": records, "totalRecords": len(records)})
+        if method == "GET" and path in ("movie", "series") and provider in arr.get("titles", {}):
+            wanted = query.get("tmdbId") or query.get("tvdbId")
+            return self.send_json(200, [t for t in arr["titles"][provider] if wanted in (None, str(t.get("tmdbId")), str(t.get("tvdbId")))])
         if method == "GET" and path == "diskspace":
             return self.send_json(200, arr.get("disks", {}).get(provider, []))
         resource, _, record_id = path.partition("/")
@@ -775,7 +788,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"ok": True})
 
         if path == "/_test/arr":
-            for flag in ("unavailable", "fail_command", "queue", "disks", "configuration", "calendar"):
+            for flag in ("unavailable", "fail_command", "queue", "disks", "configuration", "calendar", "history", "titles"):
                 if flag in body:
                     STATE["arr"][flag] = body[flag]
             if "import" in body:

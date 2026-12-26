@@ -36,12 +36,71 @@ class ArrClient
 
     public function queue(): array
     {
-        $response = $this->call('get', 'queue', ['page' => 1, 'pageSize' => 100]);
+        return $this->records('queue', 'queue', 500);
+    }
+
+    /** What was found, added or failed, newest first. */
+    public function history(): array
+    {
+        return $this->records('history', 'history', 250, ['sortKey' => 'date', 'sortDirection' => 'descending']);
+    }
+
+    /** One page of a list, with only the IDs of the title each row is about. */
+    private function records(string $path, string $what, int $size, array $query = []): array
+    {
+        $about = ['includeMovie' => 'true', 'includeSeries' => 'true', 'includeEpisode' => 'true'];
+        $response = $this->call('get', $path, ['page' => 1, 'pageSize' => $size] + $query + $about);
         if (!is_array($response['records'] ?? null)) {
-            throw new RuntimeException('Arr returned an invalid download queue.');
+            throw new RuntimeException("Arr returned an invalid download $what.");
+        }
+        $keep = array_flip(['id', 'title', 'tmdbId', 'tvdbId', 'seasonNumber', 'episodeNumber']);
+        $records = array_map(function ($row) use ($keep) {
+            foreach (is_array($row) ? ['movie', 'series', 'episode'] : [] as $part) {
+                if (is_array($row[$part] ?? null)) {
+                    $row[$part] = array_intersect_key($row[$part], $keep);
+                }
+            }
+
+            return $row;
+        }, $response['records']);
+
+        return ['records' => $records, 'total' => (int) ($response['totalRecords'] ?? count($records))];
+    }
+
+    /** The film or series as this server has it, by its public ID; null when it is not there. */
+    public function known(string $type, int $id): ?array
+    {
+        $movie = $type === 'movie';
+        $key = $movie ? 'tmdbId' : 'tvdbId';
+        foreach ($this->call('get', $movie ? 'movie' : 'series', [$key => $id]) as $item) {
+            if (is_array($item) && (int) ($item[$key] ?? 0) === $id && (int) ($item['id'] ?? 0) > 0) {
+                $seasons = [];
+                foreach ($movie ? [] : (array) ($item['seasons'] ?? []) as $season) {
+                    $seasons[(int) ($season['seasonNumber'] ?? 0)] = [
+                        'monitored' => (bool) ($season['monitored'] ?? false),
+                        'files' => (int) ($season['statistics']['episodeFileCount'] ?? 0), 'aired' => (int) ($season['statistics']['episodeCount'] ?? 0),
+                    ];
+                }
+
+                return ['id' => (int) $item['id'], 'title' => (string) ($item['title'] ?? ''), 'slug' => (string) ($item['titleSlug'] ?? ''), 'monitored' => (bool) ($item['monitored'] ?? false),
+                    'file' => $movie ? (bool) ($item['hasFile'] ?? false) : null, 'released' => $movie && is_bool($item['isAvailable'] ?? null) ? $item['isAvailable'] : null, 'seasons' => $seasons];
+            }
         }
 
-        return ['records' => $response['records'], 'total' => (int) ($response['totalRecords'] ?? count($response['records']))];
+        return null;
+    }
+
+    /** Looks for a title again: the film, the seasons asked for, or the whole series. */
+    public function searchAgain(string $type, int $id, array $seasons = []): void
+    {
+        $commands = match (true) {
+            $type === 'movie' => [['name' => 'MoviesSearch', 'movieIds' => [$id]]],
+            $seasons === [] => [['name' => 'SeriesSearch', 'seriesId' => $id]],
+            default => array_map(fn ($season) => ['name' => 'SeasonSearch', 'seriesId' => $id, 'seasonNumber' => $season], $seasons),
+        };
+        foreach ($commands as $command) {
+            $this->call('post', 'command', $command);
+        }
     }
 
     public function diskSpace(): array

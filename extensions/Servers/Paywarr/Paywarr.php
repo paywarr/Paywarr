@@ -74,6 +74,7 @@ class Paywarr extends Server
     use Concerns\Requests;
     use Concerns\DirectRequests;
     use Concerns\ArrOperations;
+    use Concerns\MediaPipeline;
     use Concerns\RequestRefunds;
     use Concerns\Reports;
     use Concerns\Health;
