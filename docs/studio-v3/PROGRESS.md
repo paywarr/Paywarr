@@ -8,3 +8,16 @@ Branch `docs/studio-v3-s0` from develop `1e1e6d11a98fc9cbbcf5be15ab6dac61b872895
 - S0 documentation complete. docs/paywarr-studio-v3.md contains the audit, proposal and S0–S10 gates. HANDOVER.md defines Claude tasks. DECISIONS.md tracks approvals. docs/platform-roadmap.md links the gates. AGENTS.md and CLAUDE.md share checkpoint rules.
 - Verification: git diff --cached --check and Python local link, JSON example, phase and pack assertions passed. No runtime, device, payment or load testing in S0. No implementation or release.
 - Stop here. No S0 blocker. After owner scope approval, check #177 for instructions and #245 for Seasons overlap, fetch develop and branch from its updated tip. Codex first adds failing six-pack region and stale publication tests, then validates the adapter. Claude can use the mock contract for three prototypes. Verify S1 schema before final S2 selection.
+
+## S1–S2 design (Claude)
+
+Branch `design/studio-v3-prototypes`, stacked on S0 commit b9f257a (draft PR #292, [CI 51958843635](https://github.com/paywarr/Paywarr/actions/runs/51958843635) success on that revision). Owner authorised S1–S2 design on 2026-12-26 and a stop before production code. Nothing outside `docs/` is changed.
+
+| Milestone | State | Evidence |
+|---|---|---|
+| Shared core and prototype A, Professional Canvas | Done | `node docs/studio-v3/prototypes/check.cjs a-canvas`: all passed. Pictures in `screenshots/a-canvas` |
+| Prototype B, Guided Creator | Next | |
+| Prototype C, Creative Studio: Storyline | Open | |
+| Comparison, recommendation, specifications, handover | Open | |
+
+To resume: read `prototypes/README.md`. The core (`prototypes/core`) is finished; a new prototype is an `index.html`, one script with `S.view()` and one stylesheet, plus `shots.json`.
