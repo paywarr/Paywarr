@@ -5,12 +5,14 @@
  */
 
 require __DIR__ . '/shims.php';
-require __DIR__ . '/../../extensions/Others/PaywarrStats/TracearrException.php';
-require __DIR__ . '/../../extensions/Others/PaywarrStats/PlaySource.php';
-require __DIR__ . '/../../extensions/Others/PaywarrStats/TracearrClient.php';
-require __DIR__ . '/../../extensions/Others/PaywarrStats/TautulliClient.php';
-require __DIR__ . '/../../extensions/Others/PaywarrStats/PlaySources.php';
-require __DIR__ . '/../../extensions/Others/PaywarrStats/SiloClient.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/WizarrException.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/MediaAccessClient.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/OwnClient.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/PlaySource.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/TracearrClient.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/TautulliClient.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/PlaySources.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/SiloClient.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/AdminOverview.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/BusinessOverview.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PeopleStats.php';
@@ -25,8 +27,8 @@ require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/Playback.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PaywarrStats.php';
 
 use Paymenter\Extensions\Others\PaywarrStats\PaywarrStats;
-use Paymenter\Extensions\Others\PaywarrStats\TracearrClient;
-use Paymenter\Extensions\Others\PaywarrStats\TracearrException;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 $STUB = 'http://127.0.0.1:' . ($argv[1] ?? '8767');
 
@@ -320,14 +322,14 @@ test('stats: a wrong key or Tracearr down is reported plainly', function () {
     try {
         stats(['tracearr_api_key' => 'trr_pub_wrong'])->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin']]);
         $message = null;
-    } catch (TracearrException $e) {
+    } catch (WizarrException $e) {
         $message = $e->getMessage();
     }
     ok(str_contains((string) $message, 'rejected the API key'), 'wrong key: ' . $message);
     try {
         stats(['tracearr_url' => 'http://127.0.0.1:1'])->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin']]);
         $message = null;
-    } catch (TracearrException $e) {
+    } catch (WizarrException $e) {
         $message = $e->getMessage();
     }
     ok(str_contains((string) $message, 'Could not reach Tracearr'), 'down: ' . $message);
@@ -590,7 +592,7 @@ test('outage: a source that is down shows its last numbers and says from when, t
     try {
         siloStats(['tracearr_url' => 'http://127.0.0.1:1'])->statsFor([$accounts[0]]);
         $message = null;
-    } catch (TracearrException $e) {
+    } catch (WizarrException $e) {
         $message = $e->getMessage();
     }
     ok(str_contains((string) $message, 'Could not reach Tracearr'), 'nothing to show: ' . $message);
@@ -666,7 +668,7 @@ test('account check: Silo asked directly; a source that is down is a problem, an
     $down = checkLines(stats(['tracearr_url' => 'http://127.0.0.1:1/' . $key, 'tracearr_api_key' => $key, 'silo_url' => $STUB . '/silo', 'silo_api_key' => 'sa_full']), 1);
     $all = implode("\n", array_merge(...array_values($down)));
     ok(!str_contains($all, $key) && !str_contains($all, 'sa_full'), 'no key in any line: ' . $all);
-    ok((bool) preg_grep('/^fail Tracearr: Could not reach Tracearr \(\/users\)/', $down['Media servers']), 'Tracearr unreachable is a problem: ' . json_encode($down['Media servers']));
+    ok((bool) preg_grep('/^fail Tracearr: Could not reach Tracearr \(\/api\/v2\/public\/users\)/', $down['Media servers']), 'Tracearr unreachable is a problem: ' . json_encode($down['Media servers']));
     ok(str_starts_with($down['My stats'][0], 'fail My stats: ') && str_contains($down['My stats'][0], 'Tracearr could not be reached'), 'the page without Tracearr: ' . $down['My stats'][0]);
 });
 
@@ -691,7 +693,7 @@ test('history: every play of the customer\'s own accounts, newest first; never s
     try {
         stats(['tracearr_url' => 'http://127.0.0.1:1'])->historyFor([$accounts[0]]);
         $message = null;
-    } catch (TracearrException $e) {
+    } catch (WizarrException $e) {
         $message = $e->getMessage();
     }
     ok(str_contains((string) $message, 'Could not reach Tracearr'), 'nothing read: the error, ' . $message);
@@ -813,7 +815,7 @@ test('silo: Silo down or a wrong key is reported plainly', function () {
         try {
             siloStats($config)->statsFor([['type' => 'silo', 'username' => 'mette', 'id' => '7']]);
             $message = null;
-        } catch (TracearrException $e) {
+        } catch (WizarrException $e) {
             $message = $e->getMessage();
         }
         ok(str_contains((string) $message, ['Could not reach Silo', 'Silo rejected the API key'][$i]), 'message: ' . $message);
@@ -1345,7 +1347,7 @@ test('overview: repeated hourly buckets count once, separate hours and sessions 
     }
     $silo['history'] = ['7' => [...$plays, $plays[0]]];
     stub('/_test/set', ['silo' => $silo]);
-    $client = new \Paymenter\Extensions\Others\PaywarrStats\SiloClient($STUB . '/silo', 'sa_full');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\SiloClient($STUB . '/silo', 'sa_full');
     same(76, count($client->history('7')), 'same title and timestamp with distinct session IDs');
     $overview = overviewStats()->overview();
     same(76, array_column($overview['servers'], 'plays', 'name')['Silo'], '75 plus one, no repeated bucket');
@@ -1544,7 +1546,7 @@ test('remind inactive: paying customers who watched nothing for N days, once a m
     same([8], $stats->remindInactive([$namesake], $now, $notify), 'another Ole on another server watching does not count for this one');
     $late = $make(9, 'late@example.com', ['wizarr_users:1' => '14:late:jellyfin']);
     $reads = (new ReflectionClassConstant($stats, 'INACTIVE_MAX_PLAYS'))->getValue();
-    $busy = new class($reads) extends \Paymenter\Extensions\Others\PaywarrStats\TracearrClient {
+    $busy = new class($reads) extends \Paymenter\Extensions\Servers\Paywarr\TracearrClient {
         public function __construct(private int $reads) {}
         public function servers(): array { return [['server_id' => 'j', 'server_name' => 'Jellyfin', 'server_type' => 'jellyfin']]; }
         public function history(int $since, int $max = 3000): array { return array_fill(0, min($max, $this->reads), ['server_type' => 'jellyfin', 'server_name' => 'Jellyfin', 'user' => ['username' => 'x'], 'started_at' => date('c')]); }
@@ -1762,14 +1764,14 @@ test('overview: more plays in 30 days than it reads is said', function () {
 test('admin directory: bound repeated Tracearr and Silo cursors', function () {
     global $STUB;
     stub('/_test/set', ['repeat_cursor' => true, 'silo' => ['repeat_cursor' => true]]);
-    $silo = new \Paymenter\Extensions\Others\PaywarrStats\SiloClient($STUB . '/silo', 'sa_full');
+    $silo = new \Paymenter\Extensions\Servers\Paywarr\SiloClient($STUB . '/silo', 'sa_full');
     $trace = new TracearrClient($STUB, 'trr_pub_test');
     foreach ([fn () => $silo->accounts(), fn () => $trace->users()] as $load) {
         stub('/_test/clear-requests');
         try {
             $load();
             throw new RuntimeException('missed cursor cycle');
-        } catch (TracearrException $e) {
+        } catch (WizarrException $e) {
             same(2, count(state()['requests']), 'stop on the first repeated cursor');
         }
     }
@@ -1943,7 +1945,7 @@ test('Tautulli: used when Paywarr\'s "Watch data from" says Tautulli and Paywarr
     same(1, $mine['movies_watched'], 'movies watched');
     same(['Pilot', 'The Show', 1, 1, 'Living Room'], [$mine['recent'][0]['title'], $mine['recent'][0]['show'], $mine['recent'][0]['season'], $mine['recent'][0]['episode'], $mine['recent'][0]['device']], 'the latest play');
     same(['state' => 'no_data'], $stats->statsFor([['type' => 'plex', 'username' => 'gone']]), 'a removed user: nothing');
-    $plays = (new \Paymenter\Extensions\Others\PaywarrStats\TautulliClient($STUB . '/tautulli', 'tau_test'))->history($now - 86400);
+    $plays = (new \Paymenter\Extensions\Servers\Paywarr\TautulliClient($STUB . '/tautulli', 'tau_test'))->history($now - 86400);
     same([3, 'Home Plex', 'tautulli:43', 'tautulli:100'], [count($plays), $plays[0]['server_name'], $plays[0]['poster_url'], $plays[1]['poster_url']], 'everyone\'s plays of the day, newest first, with the server and posters (an episode: its show)');
 
     $own = new PaywarrStats(['tracearr_url' => $STUB, 'tracearr_api_key' => 'trr_pub_test']);
@@ -1993,7 +1995,7 @@ test('patterns and streaks: the page says which days they are from; with Tautull
 
 test('Tautulli: posters only by a title ID, and the key never in an error', function () {
     global $STUB;
-    $client = new \Paymenter\Extensions\Others\PaywarrStats\TautulliClient($STUB . '/tautulli', 'tau_test');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\TautulliClient($STUB . '/tautulli', 'tau_test');
     same('image/png', $client->poster('tautulli:42')['type'] ?? null, 'a poster');
     foreach (['tautulli:7', 'tautulli:0', 'tautulli:4/2', '/api/v1/images/proxy?url=x'] as $bad) {
         same(null, $client->poster($bad), 'nothing for ' . $bad);
@@ -2002,9 +2004,9 @@ test('Tautulli: posters only by a title ID, and the key never in an error', func
     $errors = [];
     foreach ([[$STUB . '/tautulli', 'wrong-secret-key'], ['http://127.0.0.1:1', 'tau_test']] as [$url, $key]) {
         try {
-            (new \Paymenter\Extensions\Others\PaywarrStats\TautulliClient($url, $key, 2))->users();
+            (new \Paymenter\Extensions\Servers\Paywarr\TautulliClient($url, $key, 2))->users();
             $errors[] = '';
-        } catch (TracearrException $e) {
+        } catch (WizarrException $e) {
             $errors[] = $e->getMessage();
         }
     }
@@ -2156,8 +2158,8 @@ test('a Tautulli per Plex server: read as one, and a person is asked for where t
     stub('/_test/tautulli', ['users' => [['user_id' => 7, 'username' => 'mette', 'is_active' => 1]], 'history' => [
         ['date' => $now - 600, 'started' => $now - 600, 'stopped' => $now - 60, 'play_duration' => 540, 'user_id' => 7, 'user' => 'mette', 'friendly_name' => 'mette', 'media_type' => 'movie', 'title' => 'New', 'full_title' => 'New', 'rating_key' => 43, 'percent_complete' => 90, 'watched_status' => 1],
     ]]);
-    $one = fn () => new \Paymenter\Extensions\Others\PaywarrStats\TautulliClient($STUB . '/tautulli', 'tau_test');
-    $both = new \Paymenter\Extensions\Others\PaywarrStats\PlaySources([1 => $one(), 3 => $one()]);
+    $one = fn () => new \Paymenter\Extensions\Servers\Paywarr\TautulliClient($STUB . '/tautulli', 'tau_test');
+    $both = new \Paymenter\Extensions\Servers\Paywarr\PlaySources([1 => $one(), 3 => $one()]);
     $id = (string) $one()->users()[0]['id'];
     same([$id, "3~$id"], array_map(fn ($u) => (string) $u['id'], $both->users()), 'the same person on two servers is two accounts');
     same(2, count($both->history($now - 86400)), 'plays of both');

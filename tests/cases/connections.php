@@ -121,6 +121,8 @@ test('Connections: a fourth Seerr is one more, and the default is asked first', 
 test('Connections: a Tautulli per Plex server is read as one, and answers go back to the right one', function () {
     $source = fn (string $name, array $streams) => new class($name, $streams) implements PlaySource
     {
+        use NoPeople;
+
         public array $stopped = [];
 
         public function __construct(private string $server, private array $streams) {}

@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\PlaySource;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Throwable;
 
 /**
@@ -680,7 +685,7 @@ class PaywarrStats extends Extension
                 }
                 $plays = $this->client()->history($since, self::INACTIVE_MAX_PLAYS);
                 if (count($plays) >= self::INACTIVE_MAX_PLAYS && min(array_map(fn ($play) => (int) strtotime((string) ($play['started_at'] ?? '')), $plays)) > $since) {
-                    throw new TracearrException('more than ' . number_format(self::INACTIVE_MAX_PLAYS) . ' plays in ' . $days . ' days, so it is not known who watched nothing');
+                    throw new \RuntimeException('more than ' . number_format(self::INACTIVE_MAX_PLAYS) . ' plays in ' . $days . ' days, so it is not known who watched nothing');
                 }
                 foreach ($plays as $play) {
                     $watched[strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? ''))][strtolower(trim((string) ($play['server_name'] ?? '')))] = true;
@@ -839,7 +844,11 @@ class PaywarrStats extends Extension
             return null;
         }
 
-        return str_starts_with($path, 'silo:') ? $this->silo()->poster(substr($path, 5)) : $this->client()->poster($path);
+        try {
+            return str_starts_with($path, 'silo:') ? $this->silo()->poster(substr($path, 5)) : $this->client()->poster($path);
+        } catch (Throwable) {
+            return null; // Silo's key may not open the catalog
+        }
     }
 
     /** A poster's fingerprint, for its address: says which title, tells nothing about where it lives. */
@@ -2418,7 +2427,7 @@ class PaywarrStats extends Extension
 
     private function silo(): SiloClient
     {
-        return $this->silo ??= new SiloClient((string) $this->config('silo_url'), (string) $this->config('silo_api_key'));
+        return $this->silo ??= new SiloClient((string) $this->config('silo_url'), (string) $this->config('silo_api_key'), timeout: 10, attempts: 1);
     }
 
     /** Whether the address and key of 'tracearr' or 'silo' are filled in. */

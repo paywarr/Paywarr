@@ -18,6 +18,11 @@ class TautulliClient implements PlaySource
     /** Kept as the server's ID in rows: Tautulli watches one Plex server. */
     public const SERVER_ID = 'tautulli';
 
+    /** user ID => plays, for watchedMedia() (asked twice per customer). */
+    private array $userPlays = [];
+
+    private ?string $serverName = null;
+
     public function __construct(
         private readonly string $baseUrl,
         private readonly string $apiKey,
@@ -31,14 +36,13 @@ class TautulliClient implements PlaySource
 
     public function servers(): array
     {
-        $info = $this->call('get_server_info');
         try {
             $up = !empty($this->call('server_status')['connected']);
         } catch (WizarrException $e) {
             $up = null;
         }
 
-        return [['server_id' => self::SERVER_ID, 'server_name' => (string) ($info['pms_name'] ?? 'Plex'), 'server_type' => 'plex',
+        return [['server_id' => self::SERVER_ID, 'server_name' => $this->serverName(), 'server_type' => 'plex',
             'status' => $up === null ? 'unknown' : ($up ? 'up' : 'down'), 'historical' => false]];
     }
 
@@ -47,6 +51,12 @@ class TautulliClient implements PlaySource
     {
         $now = time();
         $seen = Cache::get($seenKey = 'paywarr:tautulli:seen:' . hash('sha256', rtrim($this->baseUrl, '/')), []);
+        $decision = fn ($v) => match (strtolower((string) $v)) {
+            'direct play' => 'directplay',
+            'copy' => 'copy',
+            'transcode' => 'transcode',
+            default => null,
+        };
         $rows = [];
         $still = [];
         foreach (array_filter($this->call('get_activity')['sessions'] ?? [], 'is_array') as $s) {
@@ -56,16 +66,26 @@ class TautulliClient implements PlaySource
             $rows[] = [
                 'id' => $id,
                 'server_type' => 'plex',
-                'server_name' => (string) ($s['server_name'] ?? ''),
+                'server_name' => (string) ($s['server_name'] ?? '') ?: $this->serverName(),
                 'username' => (string) ($s['user'] ?? $s['username'] ?? ''),
                 'media_type' => (string) ($s['media_type'] ?? ''),
                 'media_title' => (string) ($s['title'] ?? ''),
                 'show_title' => $episode ? (string) ($s['grandparent_title'] ?? '') : '',
+                'season_number' => $episode && ($s['parent_media_index'] ?? '') !== '' ? (int) $s['parent_media_index'] : null,
+                'episode_number' => $episode && ($s['media_index'] ?? '') !== '' ? (int) $s['media_index'] : null,
+                'year' => ($s['year'] ?? '') !== '' ? (int) $s['year'] : null,
                 'started_at' => gmdate('Y-m-d\TH:i:s\Z', $still[$id]),
                 'device' => trim((string) ($s['device'] ?? '')) ?: (string) ($s['player'] ?? ''),
                 'player' => (string) ($s['product'] ?? ''),
                 'product' => (string) ($s['product'] ?? ''),
                 'platform' => (string) ($s['platform'] ?? ''),
+                'state' => (string) ($s['state'] ?? ''),
+                'duration_ms' => (int) ($s['duration'] ?? 0),
+                'progress_ms' => (int) ($s['view_offset'] ?? 0),
+                'video_decision' => $decision($s['video_decision'] ?? ''),
+                'audio_decision' => $decision($s['audio_decision'] ?? ''),
+                'is_transcode' => strtolower((string) ($s['transcode_decision'] ?? '')) === 'transcode',
+                'poster_url' => self::posterPath((string) ($episode ? ($s['grandparent_rating_key'] ?? '') : ($s['rating_key'] ?? ''))),
             ];
         }
         Cache::put($seenKey, $still, 86400);
@@ -82,22 +102,121 @@ class TautulliClient implements PlaySource
 
     public function history(int $since, int $max = 3000): array
     {
+        return $this->plays(['after' => gmdate('Y-m-d', $since - 86400)], $since, $max);
+    }
+
+    public function users(): array
+    {
+        $users = [];
+        foreach (array_filter($this->call('get_users'), 'is_array') as $user) {
+            $id = (string) ($user['user_id'] ?? '');
+            if ($id === '' || (string) ($user['username'] ?? '') === '') {
+                continue;
+            }
+            // Tautulli's user_id is the Plex account ID: the ID Paywarr keeps for a Plex user.
+            $users[] = ['id' => $id, 'accounts' => [['server_id' => self::SERVER_ID, 'server_type' => 'plex', 'server_user_id' => $id, 'external_user_id' => $id, 'username' => (string) $user['username'],
+                'removed_at' => isset($user['is_active']) && !(int) $user['is_active'] ? 'removed' : null]]];
+        }
+
+        return $users;
+    }
+
+    public function userStats(string $id): array
+    {
+        $windows = ['last_7' => ['plays' => 0, 'watch_time_ms' => 0], 'last_30' => ['plays' => 0, 'watch_time_ms' => 0], 'all_time' => ['plays' => 0, 'watch_time_ms' => 0]];
+        foreach (array_filter($this->call('get_user_watch_time_stats', ['user_id' => $id, 'query_days' => '7,30,0']), 'is_array') as $row) {
+            $key = match ((int) ($row['query_days'] ?? -1)) {
+                7 => 'last_7',
+                30 => 'last_30',
+                0 => 'all_time',
+                default => null,
+            };
+            if ($key !== null) {
+                $windows[$key] = ['plays' => (int) ($row['total_plays'] ?? 0), 'watch_time_ms' => 1000 * (int) ($row['total_time'] ?? 0)];
+            }
+        }
+
+        return ['windows' => $windows, 'top_genres' => []];
+    }
+
+    public function userHistory(string $id, int $max = 200): array
+    {
+        return $this->plays(['user_id' => $id], 0, $max);
+    }
+
+    /** get_plays_by_date for one user: a date per day and a series per library type (and "Total"). */
+    public function dailyPlays(string $id, int $days): ?array
+    {
+        try {
+            $graph = $this->call('get_plays_by_date', ['time_range' => (string) $days, 'user_id' => $id, 'y_axis' => 'plays']);
+        } catch (WizarrException $e) {
+            return null; // an older Tautulli, or none to give: the streaks use the latest plays
+        }
+        $dates = $graph['categories'] ?? null;
+        if (!is_array($dates)) {
+            return null;
+        }
+        $daily = array_fill_keys(array_map('strval', $dates), 0);
+        foreach ($graph['series'] ?? [] as $series) {
+            if (!is_array($series) || ($series['name'] ?? '') === 'Total' || !is_array($series['data'] ?? null)) {
+                continue;
+            }
+            foreach (array_values($series['data']) as $i => $plays) {
+                if (isset($dates[$i])) {
+                    $daily[(string) $dates[$i]] += (int) $plays;
+                }
+            }
+        }
+
+        return $daily;
+    }
+
+    /** From the identity's plays (up to 5000): each title once. */
+    public function watchedMedia(string $id, string $type): array
+    {
+        $this->userPlays[$id] ??= $this->plays(['user_id' => $id], 0, 5000);
+        $titles = [];
+        foreach ($this->userPlays[$id] as $play) {
+            $day = substr((string) $play['started_at'], 0, 10);
+            if ($type === 'show' && $play['media_type'] === 'episode' && $play['show_title'] !== '') {
+                $key = $play['grandparent_rating_key'] !== '' ? $play['grandparent_rating_key'] : strtolower($play['show_title']);
+                $titles[$key] ??= ['title' => $play['show_title'], 'plays' => 0, 'seen' => [], 'last_watched_day' => '', 'media_id' => $play['show_media_id']];
+                $titles[$key]['plays']++;
+                if ($play['watched']) {
+                    $titles[$key]['seen'][$play['rating_key'] !== '' ? $play['rating_key'] : $play['media_title']] = true;
+                }
+                $titles[$key]['last_watched_day'] = max($titles[$key]['last_watched_day'], $day);
+            } elseif ($type === 'movie' && $play['media_type'] === 'movie') {
+                $key = $play['rating_key'] !== '' ? $play['rating_key'] : strtolower($play['media_title']);
+                $titles[$key] ??= ['title' => $play['media_title'], 'plays' => 0, 'watched_state' => 'partial', 'last_watched_day' => ''];
+                $titles[$key]['plays']++;
+                if ($play['watched']) {
+                    $titles[$key]['watched_state'] = 'watched';
+                }
+                $titles[$key]['last_watched_day'] = max($titles[$key]['last_watched_day'], $day);
+            }
+        }
+
+        return array_values(array_map(fn ($t) => isset($t['seen'])
+            ? ['title' => $t['title'], 'plays' => $t['plays'], 'episodes_watched' => count($t['seen']), 'episode_count' => null, 'last_watched_day' => $t['last_watched_day'], 'media_id' => $t['media_id']]
+            : $t, $titles));
+    }
+
+    /** Plays (Tracearr's field names), newest first, from $since, up to $max. */
+    private function plays(array $filter, int $since, int $max): array
+    {
         $rows = [];
         $size = 500;
         for ($start = 0; $start < $max; $start += $size) {
-            $page = array_filter($this->call('get_history', ['start' => $start, 'length' => $size, 'order_column' => 'date', 'order_dir' => 'desc',
-                'after' => gmdate('Y-m-d', $since - 86400)])['data'] ?? [], 'is_array');
+            $page = array_filter($this->call('get_history', $filter + ['start' => $start, 'length' => min($size, $max - $start), 'order_column' => 'date', 'order_dir' => 'desc'])['data'] ?? [], 'is_array');
             foreach ($page as $p) {
                 $started = (int) ($p['started'] ?? $p['date'] ?? 0);
                 if ($started < $since) {
-                    return $rows; // newest first: the rest is older
-                }
-                $rows[] = self::play($p, $started);
-                if (count($rows) >= $max) {
                     return $rows;
                 }
+                $rows[] = $this->play($p, $started);
             }
-            if (count($page) < $size) {
+            if (count($page) < min($size, $max - $start)) {
                 break;
             }
         }
@@ -105,22 +224,23 @@ class TautulliClient implements PlaySource
         return $rows;
     }
 
-    /** One of Tautulli's plays with Tracearr's field names. */
-    public static function play(array $p, int $started): array
+    private function play(array $p, int $started): array
     {
         $type = (string) ($p['media_type'] ?? '');
         $episode = $type === 'episode';
-        $poster = (string) ($episode ? ($p['grandparent_rating_key'] ?? '') : ($p['rating_key'] ?? ''));
 
         return [
             'server_type' => 'plex',
             'server_id' => self::SERVER_ID,
-            'user' => ['username' => (string) ($p['user'] ?? '')],
+            'server_name' => $this->serverName(),
+            'user' => ['username' => (string) ($p['user'] ?? ''), 'server_user_id' => (string) ($p['user_id'] ?? '')],
             'media_type' => $type,
             'media_title' => (string) ($p['title'] ?? ''),
             'show_title' => $episode ? (string) ($p['grandparent_title'] ?? '') : '',
-            'year' => isset($p['year']) && $p['year'] !== '' ? (int) $p['year'] : null,
-            'duration_ms' => (int) ($p['play_duration'] ?? $p['duration'] ?? 0) * 1000,
+            'season_number' => $episode && ($p['parent_media_index'] ?? '') !== '' ? (int) $p['parent_media_index'] : null,
+            'episode_number' => $episode && ($p['media_index'] ?? '') !== '' ? (int) $p['media_index'] : null,
+            'year' => ($p['year'] ?? '') !== '' ? (int) $p['year'] : null,
+            'duration_ms' => 1000 * (int) ($p['play_duration'] ?? $p['duration'] ?? 0),
             'percent_complete' => (float) ($p['percent_complete'] ?? 0),
             'watched' => (float) ($p['watched_status'] ?? 0) >= 1,
             'started_at' => gmdate('Y-m-d\TH:i:s\Z', $started),
@@ -128,10 +248,27 @@ class TautulliClient implements PlaySource
             'player' => (string) ($p['product'] ?? ''),
             'product' => (string) ($p['product'] ?? ''),
             'platform' => (string) ($p['platform'] ?? ''),
+            'is_transcode' => isset($p['transcode_decision']) ? strtolower((string) $p['transcode_decision']) === 'transcode' : null,
             'rating_key' => (string) ($p['rating_key'] ?? ''),
             'grandparent_rating_key' => (string) ($p['grandparent_rating_key'] ?? ''),
-            'poster_url' => self::posterPath($poster),
+            // Plex's IDs where Tracearr has its own media IDs (one Plex server, so they are unique).
+            'media_id' => ($p['rating_key'] ?? '') !== '' ? 'plex-' . $p['rating_key'] : null,
+            'show_media_id' => $episode && ($p['grandparent_rating_key'] ?? '') !== '' ? 'plex-' . $p['grandparent_rating_key'] : null,
+            'poster_url' => self::posterPath((string) ($episode ? ($p['grandparent_rating_key'] ?? '') : ($p['rating_key'] ?? ''))),
         ];
+    }
+
+    private function serverName(): string
+    {
+        if ($this->serverName === null) {
+            try {
+                $this->serverName = (string) ($this->call('get_server_info')['pms_name'] ?? '') ?: 'Plex';
+            } catch (WizarrException $e) {
+                $this->serverName = 'Plex';
+            }
+        }
+
+        return $this->serverName;
     }
 
     public function violations(int $since, int $max = 500): array

@@ -2,6 +2,9 @@
 
 namespace Paymenter\Extensions\Others\PaywarrStats;
 
+use Paymenter\Extensions\Servers\Paywarr\PlaySource;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+
 /**
  * Conservative recovery of fragmented Silo playback chains from Tracearr.
  * Only join consecutive, non-overlapping rows with evidence that the same

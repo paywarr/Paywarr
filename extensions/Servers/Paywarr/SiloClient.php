@@ -26,8 +26,6 @@ class SiloClient implements MediaAccessClient
     /** The one "server" Silo is, in Wizarr's terms. */
     public const SERVER_ID = 1;
 
-    private const ATTEMPTS = 3;
-
     /** Largest page Silo hands out for invitations and accounts. */
     private const PAGE = 200;
 
@@ -38,6 +36,7 @@ class SiloClient implements MediaAccessClient
         private readonly string $name = 'Silo',
         private readonly int $timeout = 20,
         private readonly int $retryDelayMs = 750,
+        private readonly int $attempts = 3,
     ) {}
 
     /** A call that needs the key and admin rights, so a wrong key shows up here. */
@@ -311,6 +310,8 @@ class SiloClient implements MediaAccessClient
             $own = true;
         } elseif (!preg_match('~^https?://~i', $url)) {
             return null;
+        } else {
+            $own = str_starts_with($url, rtrim($this->baseUrl, '/') . '/');
         }
         try {
             $response = Http::withHeaders(['Accept' => 'image/*'] + ($own ? ['Authorization' => 'Bearer ' . $this->apiKey] : []))->timeout($this->timeout)->withoutRedirecting()->get($url);
@@ -334,6 +335,136 @@ class SiloClient implements MediaAccessClient
         }
 
         return $rows;
+    }
+
+    /* ------------------------------------------------------------------
+     | Watching, for Paywarr Stats (admin:monitor:read)
+     * ----------------------------------------------------------------- */
+
+    /** Items asked for in this request, by content ID (null: unavailable). */
+    private array $items = [];
+
+    /** Plays and seconds watched over the last $days days (1 to 365). */
+    public function watchSummary(string $accountId, int $days): array
+    {
+        return $this->request('get', '/api/v2/admin/users/' . rawurlencode($accountId) . '/watch-summary?' . http_build_query(['days' => max(1, min(365, $days))]));
+    }
+
+    /**
+     * The account's latest plays, newest first, up to $max, in pages of up to
+     * 200; with $since, no further pages once one reaches back before it.
+     */
+    public function history(string $accountId, int $max = 200, ?int $since = null): array
+    {
+        if ($max <= 0) {
+            return [];
+        }
+        $plays = [];
+        $sessions = [];
+        $pages = [];
+        $cursor = null;
+        do {
+            $page = $this->request('get', '/api/v2/admin/playback-history?' . http_build_query(array_filter([
+                'user_id' => $accountId,
+                'limit' => min(200, $max - count($plays)),
+                'cursor' => $cursor,
+            ])));
+            if (!is_array($page['items'] ?? null) || (!empty($page['page']['has_more']) && !isset($page['page']['next_cursor']))) {
+                throw new WizarrException('Invalid Silo history page.');
+            }
+            foreach ($page['items'] as $play) {
+                // Only this account's plays, whatever the filter did.
+                if ((string) ($play['user_id'] ?? '') === $accountId) {
+                    $id = $play['session_id'] ?? null;
+                    if (is_string($id) && $id !== '') {
+                        if (isset($sessions[$id])) {
+                            continue;
+                        }
+                        $sessions[$id] = true;
+                    }
+                    $plays[] = $play;
+                    if (count($plays) >= $max) {
+                        return $plays;
+                    }
+                }
+            }
+            $cursor = !empty($page['page']['has_more']) ? ($page['page']['next_cursor'] ?? null) : null;
+            if ($cursor !== null) {
+                if (!is_string($cursor) || $cursor === '' || isset($pages[$cursor]) || count($pages) >= ceil($max / 200) + 10) {
+                    throw new WizarrException('Could not complete Silo history pagination.');
+                }
+                $pages[$cursor] = true;
+            }
+            $last = end($page['items']) ?: [];
+            if ($since !== null && ($ts = strtotime((string) ($last['started_at'] ?? ''))) !== false && $ts < $since) {
+                break;
+            }
+        } while ($cursor !== null && count($plays) < $max);
+
+        return $plays;
+    }
+
+    /** Every account as Silo has it: id, username, role, enabled. */
+    public function accounts(): array
+    {
+        return $this->pages('/api/v2/admin/users');
+    }
+
+    /** Every playback going on right now, all accounts (admin:monitor:read). */
+    public function sessions(): array
+    {
+        $sessions = [];
+        $seen = [];
+        $query = ['limit' => 200];
+        do {
+            $page = $this->request('get', '/api/v2/admin/sessions?' . http_build_query($query));
+            if (!is_array($page['items'] ?? null) || !array_is_list($page['items'])
+                || (array_key_exists('page', $page) && !is_bool($page['page']['has_more'] ?? null))) {
+                throw new WizarrException('Invalid Silo session page.');
+            }
+            foreach ($page['items'] as $session) {
+                $id = $session['session_id'] ?? null;
+                if (!is_string($id) || $id === '') {
+                    throw new WizarrException('Missing Silo session ID.');
+                }
+                $sessions[$id] ??= $session;
+            }
+            if (empty($page['page']['has_more'])) {
+                return array_values($sessions);
+            }
+            $cursor = $page['page']['next_cursor'] ?? null;
+            if (!is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 49) {
+                throw new WizarrException('Could not complete Silo session pagination.');
+            }
+            $seen[$cursor] = true;
+            $query['cursor'] = $cursor;
+        } while (true);
+    }
+
+    /** The most played titles and the most active profiles over the last $days days (1 to 30). */
+    public function topActivity(int $days, int $limit = 25): array
+    {
+        return $this->request('get', '/api/v2/admin/stats/top-activity?' . http_build_query(['days' => max(1, min(30, $days)), 'limit' => max(1, min(25, $limit))]));
+    }
+
+    /** Plays started per hour over the last $hours hours (up to 744), as buckets of hour and counts. */
+    public function playsPerHour(int $hours): array
+    {
+        return $this->request('get', '/api/v2/admin/stats/playback-activity?' . http_build_query(['hours' => max(1, min(744, $hours))]))['buckets'] ?? [];
+    }
+
+    /** A catalog item, asked for once; null when it cannot be read: a key without catalog access, a PIN-locked owner profile, or an item that is gone. */
+    public function item(string $contentId): ?array
+    {
+        if (!array_key_exists($contentId, $this->items)) {
+            try {
+                $this->items[$contentId] = $this->catalogItem($contentId);
+            } catch (WizarrException) {
+                $this->items[$contentId] = null;
+            }
+        }
+
+        return $this->items[$contentId];
     }
 
     /* ------------------------------------------------------------------
@@ -617,7 +748,7 @@ class SiloClient implements MediaAccessClient
         // honor a short throttle; never replay an invitation or another action.
         $rateRetry = ($method === 'get' && $retry)
             || ($method === 'put' && !empty($headers['If-Match']) && $headers['If-Match'] !== '*');
-        $attempts = $retry || $rateRetry ? self::ATTEMPTS : 1;
+        $attempts = $retry || $rateRetry ? $this->attempts : 1;
         $response = null;
 
         for ($attempt = 1; $attempt <= $attempts; $attempt++) {
@@ -626,7 +757,7 @@ class SiloClient implements MediaAccessClient
                 $pending = Http::withHeaders($headers + [
                     'Authorization' => 'Bearer ' . $this->apiKey,
                     'Accept' => 'application/json',
-                ])->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withOptions(['allow_redirects' => false]);
+                ])->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withoutRedirecting();
 
                 $response = match ($method) {
                     'get' => $pending->get($url),
