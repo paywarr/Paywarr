@@ -143,6 +143,11 @@ no migration. Left out, because Paymenter has nothing behind it: icons, a switch
 
 Open: Safari on a real iPhone; real Plex, Emby and Silo servers in the new flow (tested against stand-ins).
 
+### Next Experience (proposal 2026-12-25)
+
+Audit, integration matrix, structure and steps N0 to N10 with their gates: [Paywarr Next Experience](next-experience.md).
+Not approved and not started. Its decision D1 would place phase 5 before phase 1 in the table above; until then the order stands.
+
 ### Evidence: real server and sandbox (updated 2026-12-21)
 
 | Evidence | Covers | Does not cover |
