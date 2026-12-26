@@ -49,3 +49,5 @@ S1c: Paymenter v1.6.1 settings.value is TEXT and SettingsProvider caches all glo
 S1 acceptance evidence uses real Blade on empty commerce fixtures with a synthetic customer and temporary DB transactions. Check independent SQLite and MariaDB writers. Never run these fixtures against a live shop.
 
 Keep exact native output assertions, including the Seasons stylesheet. Reset request-scoped test state, never filter output.
+
+S3a uses plain modules, one reversible browser document and the existing Livewire page at an opt-in query. No preview route executes customer actions. The initial isolated preview only renders configured regions with protected slot labels. Additional layout features must keep server validation and individual action grants.

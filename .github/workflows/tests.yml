@@ -67,6 +67,8 @@ jobs:
           node btcpay-checkout.test.cjs
           node monero-wallet.test.cjs
           node dashboard-theme.test.cjs
+          node --test ../studio/editor.mjs
+          NODE_PATH="$PWD/node_modules" node ../studio/browser.cjs
 
       - name: install.sh on a made-up Paymenter folder
         run: bash tests/install-test.sh

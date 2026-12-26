@@ -29,6 +29,11 @@ class PaywarrThemeStudio extends Extension
     public function boot()
     {
         ExtensionHelper::registerMiddleware(Preview::class);
+        Event::listen('permissions', static fn () => ['admin' => ['studio' => [
+            'edit' => __('Edit Studio layouts'), 'preview' => __('Preview Studio layouts'),
+            'publish' => __('Publish Studio layouts'), 'restore' => __('Restore Studio versions'),
+            'import' => __('Import Studio layouts'),
+        ]]]);
         Event::listen('footer', fn () => Preview::footer());
         View::addNamespace('paywarr-theme-studio', __DIR__ . '/resources/views');
         Field::configureUsing(fn (Field $field) => self::onePlace($field));

@@ -1,0 +1,62 @@
+const { chromium, firefox, webkit } = require('playwright')
+const assert = require('node:assert/strict')
+const { execFileSync } = require('node:child_process')
+const path = require('node:path')
+
+const root = path.resolve(__dirname, '../..')
+const setup = JSON.parse(execFileSync('php', ['-r', String.raw`
+require 'themes/paywarr/data/studio/Layout.php';
+use Paywarr\Studio\Layout;
+echo json_encode(['pages'=>Layout::pages(),'document'=>Layout::blank('paywarr-default'),'widgets'=>Layout::widgets()]);
+`], { cwd: root }))
+async function run(name) {
+    const browser = await ({ chromium, firefox, webkit })[name].launch({ executablePath: process.env.CHROME || undefined })
+    try {
+        const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+        page.setDefaultTimeout(4000)
+        const errors = []
+        page.on('pageerror', e => errors.push(e.message))
+        await page.route('https://studio.test/**', route => {
+            const file = new URL(route.request().url()).pathname.slice(1)
+            if (file.includes("woff2")) return route.abort()
+            if (!file) return route.fulfill({ contentType: 'text/html', body: '<link rel="stylesheet" href="/editor.css"><div id="studio"></div>' })
+            if (!/^[a-z]+\.(m?js|css)$/.test(file)) return route.abort()
+            return route.fulfill({ path: path.join(root,'public/paywarr/studio',file), contentType: file.endsWith('css') ? 'text/css' : 'text/javascript' })
+        })
+        await page.goto('https://studio.test/')
+        await page.evaluate(async setup => {
+            const { mount } = await import('/editor.mjs')
+            window.writes = []
+            window.previews = 0
+            window.editor = mount(document.querySelector('#studio'), {
+                ...setup, design:'paywarr-default', user:1, canPublish:true,
+                designs:{'paywarr-default':'Paywarr Default'},
+                write: async d => { writes.push(d); return {saved:true} },
+                preview: async () => { previews++; return '<p>Fixture</p>' },
+            })
+        }, setup)
+        const press = name => page.getByRole('button',{name,exact:true}).first().click()
+        await press('Add Text')
+        await page.getByLabel('Text',{exact:true}).fill('Heading')
+        await press('Unpaid')
+        await press('Phone')
+        await press('Pages')
+        assert.equal(await page.locator('iframe').count(),0)
+        await press('Edit')
+        assert.equal(await page.getByLabel('Text',{exact:true}).inputValue(),'Heading')
+        await press('Undo')
+        assert.equal(await page.getByLabel('Text',{exact:true}).inputValue(),'')
+        await press('Redo')
+        await press('Save draft')
+        await page.waitForFunction(()=>window.writes.length>0)
+        assert.equal(await page.evaluate(()=>editor.ui.stage),'unpaid')
+        assert.equal(await page.evaluate(()=>editor.ui.device),'mobile')
+        for (const width of [1440,1024,768,390,320]) {
+            await page.setViewportSize({width,height:800})
+            assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+        }
+        assert.deepEqual(errors,[])
+        console.log(name, 'workspace passed')
+    } finally { await browser.close() }
+}
+run(process.argv[2] || 'chromium').catch(error=>{console.error(error);process.exitCode=1})

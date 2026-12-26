@@ -27,6 +27,7 @@ use Livewire\Attributes\Locked;
 use Paymenter\Extensions\Others\PaywarrThemeStudio\Designs;
 use Paymenter\Extensions\Others\PaywarrThemeStudio\Preview;
 use Paymenter\Extensions\Others\PaywarrThemeStudio\Sections;
+use Paywarr\Studio\Layout;
 
 /**
  * System → Theme Studio: a design's own fields as a draft, on and beside the
@@ -107,12 +108,94 @@ class ThemeStudio extends Page implements HasForms
         return (bool) Auth::user()?->hasPermission('admin.settings.update');
     }
 
+    #[Locked]
+    public bool $storyline = false;
+
+    public static function allowsStudio(string $action): bool
+    {
+        return self::canAccess() && in_array($action, ['edit', 'preview', 'publish', 'restore', 'import'], true)
+            && (bool) Auth::user()?->hasPermission("admin.studio.$action");
+    }
+
+    private function authorizeStudio(): void
+    {
+        abort_unless($this->storyline && self::allowsStudio('edit') && self::allowsStudio('preview'), 403);
+    }
+
+    public function getView(): string
+    {
+        return $this->storyline ? 'paywarr-theme-studio::storyline' : parent::getView();
+    }
+
+    public function openWorkspace(): array
+    {
+        $this->authorizeStudio();
+        $state = Designs::snapshot($this->design);
+        $this->rev = $state['revision'];
+
+        return [
+            'document' => $state['layout'], 'live' => $state['live'],
+            'widgets' => Layout::widgets(), 'pages' => Layout::pages(),
+            'canPublish' => self::allowsStudio('publish'),
+            'design' => $this->design, 'user' => Auth::id(),
+        ];
+    }
+
+    public function studioPreview(array $document, string $page): string
+    {
+        $this->authorizeStudio();
+
+        return Preview::regions($this->design, $document, $page);
+    }
+
+    public function writeWorkspace(array $document, bool $publish = false, string $note = ''): array
+    {
+        $this->authorizeStudio();
+        abort_if($publish && !self::allowsStudio('publish'), 403);
+        $state = Designs::snapshot($this->design);
+        if ($state['revision'] !== $this->rev) {
+            return ['conflict' => true];
+        }
+        $values = $state['draft']['values'] ?? $state['published'];
+        if ($publish && Designs::unreadable($this->design, $values)) {
+            return ['error' => __('Resolve contrast problems in Theme Studio before publishing.')];
+        }
+        try {
+            if (!$publish) {
+                $rev = Designs::saveDraft($this->design, $values, $this->rev, $document);
+            } else {
+                if (!Designs::publish($this->design, $values, $this->rev, false, $note, $document)) {
+                    return ['conflict' => true];
+                }
+                $latest = Designs::snapshot($this->design);
+                if ($latest['draft'] !== null || $latest['live'] !== $document) {
+                    return ['conflict' => true];
+                }
+                $rev = $latest['revision'];
+            }
+        } catch (\InvalidArgumentException $invalid) {
+            return ['error' => __($invalid->getMessage())];
+        }
+        if ($rev === null) {
+            return ['conflict' => true];
+        }
+        $this->rev = $rev;
+
+        return ['saved' => true];
+    }
+
     public function mount(): void
     {
         $designs = Designs::all();
         $asked = (string) request()->query('design', '');
         $active = (string) config('settings.theme', 'default');
         $this->design = isset($designs[$asked]) ? $asked : (isset($designs[$active]) ? $active : (string) array_key_first($designs));
+        $this->storyline = request()->query('studio') === 'storyline' && Designs::supportsLayout($this->design);
+        if ($this->storyline) {
+            $this->authorizeStudio();
+
+            return;
+        }
         $this->load();
     }
 
@@ -149,6 +232,11 @@ class ThemeStudio extends Page implements HasForms
 
     protected function getViewData(): array
     {
+        if ($this->storyline) {
+            $this->authorizeStudio();
+
+            return ['designs' => array_filter(Designs::all(), [Designs::class, 'supportsLayout'], ARRAY_FILTER_USE_KEY)];
+        }
         $fields = $groups = [];
         foreach (Designs::fields($this->design) as $name => $field) {
             $group = self::group($field);

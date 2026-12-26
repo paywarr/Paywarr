@@ -1,0 +1,378 @@
+import { Workspace } from './workspace.mjs'
+
+const stages = { guest:'Guest', new:'New', active:'Active', many:'Several', unpaid:'Unpaid', expired:'Expired' }
+const devices = { desktop:'Desktop', tablet:'Tablet', mobile:'Phone', small:'320 px' }
+const node = (tag, text, cls) => {
+    const element = document.createElement(tag)
+    if (text !== undefined) element.textContent = text
+    if (cls) element.className = cls
+    return element
+}
+function button(label, click, active) {
+    const b = node('button', label)
+    b.type = 'button'
+    if (active !== undefined) b.setAttribute('aria-pressed',String(active))
+    b.onclick = click
+    return b
+}
+function select(label, options, value, change) {
+    const s = node('select')
+    s.setAttribute('aria-label',label)
+    for (const [k,v] of Object.entries(options)) s.add(new Option(v,k))
+    s.value = value
+    s.onchange = () => change(s.value)
+    return s
+}
+
+export function mount(root, setup) {
+    const w = new Workspace(setup), u = w.ui
+    const pref = 'paywarr.studio.' + setup.user
+    let busy = false, conflict = false, autosave, hover, ticket = 0, drag, fullscreen = false
+    const main = node('main',undefined,'story')
+    const bar = node('header'), body = node('div',undefined,'desk')
+    const left = node('aside'), right = node('aside'), canvas = node('section'), strip = node('footer')
+    const status = node('output','Draft opened')
+    status.setAttribute('role','status')
+    left.setAttribute('aria-label','Structure')
+    right.setAttribute('aria-label','Tools')
+    canvas.setAttribute('aria-label','Canvas')
+    canvas.tabIndex = 0
+    const url = new URL(location.href)
+    const close = node('a','Theme Studio')
+    url.searchParams.delete('studio')
+    close.href = url.href
+    main.dataset.theme = localStorage.getItem(pref+'.theme') || 'dark'
+    main.append(bar,body,strip)
+    root.querySelector('[role=status]')?.remove()
+    root.append(main)
+    function say(text) { status.textContent = text }
+    function guard(fn) {
+        try { fn() } catch (error) { say(error.message) }
+    }
+    function edit(fn, typing = false) {
+        guard(() => {
+            fn()
+            if (typing) paint()
+            else render()
+            clearTimeout(autosave)
+            if (conflict) return say('Another editor saved changes. Your work is still here.')
+            say(w.dirty ? 'Not saved yet' : 'Saved')
+            if (w.dirty) autosave = setTimeout(()=>save(),1100)
+        })
+    }
+    async function save(publish = false, note = '') {
+        if (busy || conflict || !root.isConnected) return
+        clearTimeout(autosave)
+        const copy = structuredClone(w.doc)
+        busy = true
+        say(publish ? 'Publishing…' : 'Saving…')
+        try {
+            const answer = await setup.write(copy,publish,note)
+            if (answer.conflict) {
+                conflict = true
+                return say('Another editor saved changes. Your work is still here.')
+            }
+            if (!answer.saved) return say(answer.error || 'Could not save. Try again.')
+            w.saved = JSON.stringify(copy)
+            if (publish) setup.live = copy
+            say(publish ? 'Published' : 'Draft saved ' + new Date().toLocaleTimeString())
+            if (w.dirty) autosave = setTimeout(()=>save(),1100)
+        } catch { say('Could not save. Try again.') }
+        finally { busy = false }
+    }
+    function review() {
+        const dialog = node('dialog'), note = node('input')
+        note.placeholder = 'Version note'
+        note.setAttribute('aria-label',note.placeholder)
+        note.maxLength = 120
+        dialog.append(node('h2','Review publication'))
+        for (const [id,page] of Object.entries(w.pages)) {
+            if (JSON.stringify(setup.live?.pages[id]) !== JSON.stringify(w.doc.pages[id])) dialog.append(node('p',page.name+' layout changed'))
+        }
+        dialog.append(node('p','Includes saved theme field changes for this design.'),note,button('Cancel',()=>dialog.close()))
+        if (setup.canPublish) dialog.append(button('Publish changes',()=>{ dialog.close(); save(true,note.value) }))
+        else dialog.append(node('p','Your role can edit and save. Ask an owner to publish.'))
+        dialog.onclose = () => dialog.remove()
+        main.append(dialog)
+        dialog.showModal()
+    }
+    function changeView(view, push = true) {
+        w.switchView(view)
+        if (push) {
+            const to = new URL(location.href)
+            to.searchParams.set('view',view)
+            history.pushState(null,'',to)
+        }
+        render()
+    }
+    function readView() {
+        const view = new URL(location.href).searchParams.get('view')
+        changeView(['customer','pages','edit'].includes(view) ? view : 'customer',false)
+    }
+    function choose(page, view = u.view) {
+        if (u.page !== page) u.selected = null
+        u.page = page
+        changeView(view)
+    }
+    function pick(id) {
+        u.selected = id
+        render()
+        right.querySelector('textarea,input,select')?.focus()
+    }
+    function handle(name, initial, min, max, sign) {
+        const splitter = node('div',undefined,'grip')
+        const horizontal = name !== 'strip'
+        const key = pref+'.'+name
+        splitter.tabIndex = 0
+        splitter.setAttribute('role','separator')
+        splitter.setAttribute('aria-label','Resize '+name)
+        splitter.setAttribute('aria-orientation',horizontal?'vertical':'horizontal')
+        splitter.setAttribute('aria-valuemin',min)
+        splitter.setAttribute('aria-valuemax',max)
+        let size
+        function apply(n) {
+            size = Math.min(max,Math.max(min,n))
+            main.style.setProperty('--'+name,size+'px')
+            splitter.setAttribute('aria-valuenow',size)
+            localStorage.setItem(key,size)
+        }
+        apply(Number(localStorage.getItem(key)) || initial)
+        splitter.ondblclick = () => apply(initial)
+        splitter.onkeydown = e => {
+            const delta = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[e.key]
+            if (delta) { e.preventDefault(); apply(size+10*sign*delta) }
+        }
+        splitter.onpointerdown = e => {
+            splitter.setPointerCapture(e.pointerId)
+            const start = size
+            splitter.onpointermove = move => apply(start+sign*(horizontal ? move.clientX-e.clientX : move.clientY-e.clientY))
+            splitter.onlostpointercapture = () => { splitter.onpointermove = null }
+        }
+        return splitter
+    }
+    body.append(left,handle('spine',232,48,360,1),canvas,handle('tools',304,280,520,-1),right)
+    const vertical = handle('strip',140,120,420,-1)
+    function draggable(element, value) {
+        element.draggable = true
+        element.ondragstart = e => {
+            e.stopPropagation()
+            drag = value
+            e.dataTransfer.setData('text/plain',value.id || value.type)
+        }
+        element.ondragend = () => { drag = null }
+    }
+    function target(element, parent, index) {
+        element.ondragover = e => {
+            if (!drag) return
+            e.preventDefault()
+            e.stopPropagation()
+            element.classList.add('drop')
+        }
+        element.ondragleave = () => element.classList.remove('drop')
+        element.ondrop = e => {
+            e.preventDefault()
+            e.stopPropagation()
+            element.classList.remove('drop')
+            if (drag) edit(()=>drag.id ? w.move(drag.id,parent,index) : w.add(drag.type,parent,index))
+            drag = null
+        }
+    }
+    function library() {
+        left.replaceChildren(node('h2','Structure'))
+        const rows = w.entries()
+        for (const entry of w.pages[u.page].layout) {
+            if (entry.slot) {
+                left.append(node('p','🔒 '+entry.slot,'slot'))
+                continue
+            }
+            const group = button(entry.region,()=>{ u.region=entry.region; u.selected=null; render() },u.region===entry.region)
+            group.className='region'
+            target(group,entry.region)
+            left.append(group)
+            for (const row of rows.filter(r=>r.region===entry.region)) {
+                const n = row.node
+                const item = button((n.locked?'🔒 ':'')+w.widgets[n.type].name+(n.hidden?' · hidden':''),()=>pick(n.id),u.selected===n.id)
+                item.style.paddingInlineStart = row.depth*12+'px'
+                draggable(item,{id:n.id})
+                target(item,row.parent,row.at)
+                left.append(item)
+            }
+        }
+        const search = node('input')
+        search.placeholder='Find a widget'
+        search.setAttribute('aria-label',search.placeholder)
+        search.oninput=()=>left.querySelectorAll('.widget').forEach(el=>{el.hidden=!el.textContent.toLowerCase().includes(search.value.toLowerCase())})
+        left.append(node('h2','Widgets'),search)
+        for (const [type,schema] of Object.entries(w.widgets)) {
+            const item = button('Add '+schema.name,()=>edit(()=>{
+                const row = w.locate(u.selected)
+                if (row && w.widgets[row.node.type].children) w.add(type,row.node.id)
+                else w.add(type,row?.parent || u.region,row ? row.at+1 : undefined)
+            }))
+            draggable(item,{type})
+            item.className='widget'
+            left.append(item)
+        }
+    }
+    function inspector() {
+        const row = w.locate(u.selected)
+        right.replaceChildren(node('h2',row ? w.widgets[row.node.type].name : 'Story'))
+        if (!row) {
+            right.append(node('p',stages[u.stage]+' · Simulated customer'),node('p','Select a part to edit it or choose a widget to add.'))
+            return
+        }
+        const n = row.node, schema = w.widgets[n.type]
+        right.append(node('p','Changes are for all screens'))
+        const controls = node('fieldset')
+        controls.disabled = !!(row.locked || n.locked)
+        for (const field of schema.fields) {
+            const label = node('label',field.name)
+            const control = node(field.type==='range'?'input':'textarea')
+            if (field.type==='range') Object.assign(control,{type:'range',min:field.min,max:field.max})
+            else control.maxLength = field.max
+            control.value = n.props?.[field.id] ?? field.default
+            control.oninput = () => edit(()=>{
+                const current = w.locate(n.id).node
+                w.change(n.id,{props:{...current.props,[field.id]:field.type==='range'?Number(control.value):control.value}},field.id)
+            },true)
+            label.append(control)
+            controls.append(label)
+        }
+        if (schema.variants.length>1) controls.append(select('Variant',Object.fromEntries(schema.variants.map(v=>[v,v])),n.variant||schema.variants[0],variant=>edit(()=>w.change(n.id,{variant}))))
+        const destinations = Object.fromEntries(w.pages[u.page].layout.filter(a=>a.region).map(a=>[a.region,a.region]))
+        for (const entry of w.entries()) if (entry.node.id!==n.id && w.widgets[entry.node.type].children) destinations[entry.node.id]=w.widgets[entry.node.type].name+' · '+entry.node.id.slice(1,5)
+        controls.append(select('Move to',{'':'Move to…',...destinations},'',parent=>edit(()=>w.move(n.id,parent))))
+        for (const [title,action] of [
+            ['Move up',()=>w.move(n.id,row.parent,Math.max(0,row.at-1))],
+            ['Move down',()=>w.move(n.id,row.parent,row.at+1)],
+            ['Duplicate',()=>w.duplicate(n.id)],
+            [n.hidden?'Show':'Hide',()=>w.change(n.id,{hidden:!n.hidden})],
+            ['Reset',()=>w.change(n.id,{props:{},variant:schema.variants[0],hidden:false})],
+            ['Remove',()=>w.remove(n.id)]
+        ]) controls.append(button(title,()=>edit(action)))
+        right.append(controls,button(n.locked?'Unlock':'Lock',()=>edit(()=>w.change(n.id,{locked:!n.locked}))))
+        if (u.mode==='advanced') right.append(node('p',row.region+' / '+n.type+' · v'+n.version))
+    }
+    function outline(page, editable) {
+        const sheet = node('div',undefined,'sheet')
+        sheet.append(node('h2',w.pages[page].name))
+        const draw = (parent,list,key) => {
+            if (editable) target(parent,key)
+            list.forEach((n,i)=>{
+                if (n.hidden) return
+                const part=node('div',undefined,'part')
+                const title=n.props?.text || w.widgets[n.type].name
+                if (editable) {
+                    const el=button(title,()=>pick(n.id),u.selected===n.id)
+                    draggable(el,{id:n.id})
+                    target(el,key,i)
+                    part.append(el)
+                } else part.textContent=title
+                if (w.widgets[n.type].children) draw(part,n.children||[],n.id)
+                parent.append(part)
+            })
+        }
+        for(const area of w.pages[page].layout) {
+            if (area.slot) sheet.append(node('div','🔒 '+area.slot,'slot'))
+            else {
+                const region=node('div',undefined,'area')
+                const parts=w.doc.pages[page]?.regions?.[area.region]||[]
+                if (!parts.length) region.append(node('span',area.region))
+                draw(region,parts,area.region)
+                sheet.append(region)
+            }
+        }
+        return sheet
+    }
+    function cancel() {
+        clearTimeout(hover)
+        ++ticket
+        canvas.querySelector('iframe')?.remove()
+    }
+    function preview(tile,page) {
+        cancel()
+        const token = ticket
+        hover = setTimeout(async()=>{
+            try {
+                const html=await setup.preview(w.doc,page)
+                if (ticket!==token || !tile.isConnected) return
+                const frame=node('iframe')
+                frame.setAttribute('sandbox','')
+                frame.tabIndex=-1
+                frame.title='Simulated '+w.pages[page].name
+                frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'"><body>'+html
+                tile.append(frame)
+            } catch { if(ticket===token) say('Preview not available') }
+        },260)
+    }
+    function paint() {
+        cancel()
+        canvas.replaceChildren()
+        canvas.dataset.device=u.device
+        if(u.view==='pages') {
+            for(const page of Object.keys(w.pages)) {
+                const tile=button('',()=>choose(page,'edit'))
+                tile.className='tile'
+                tile.append(outline(page,false))
+                tile.onpointerenter=e=>{ if(e.pointerType!=='touch') preview(tile,page) }
+                tile.onfocus=()=>preview(tile,page)
+                tile.onblur=tile.onpointerleave=cancel
+                canvas.append(tile)
+            }
+        } else canvas.append(outline(u.page,true))
+    }
+    function render() {
+        if (!u.region || !w.pages[u.page].layout.some(a=>a.region===u.region)) u.region='main'
+        main.dataset.stage = u.stage
+        main.dataset.view = u.view
+        main.classList.toggle('full',fullscreen)
+        const views = ['customer','pages','edit'].map(v=>button(v[0].toUpperCase()+v.slice(1),()=>changeView(v),u.view===v))
+        const picks = Object.fromEntries(Object.entries(w.pages).map(([id,p])=>[id,p.name]))
+        bar.replaceChildren(close,...views,select('Theme',setup.designs,setup.design,design=>{
+            const next=new URL(location.href)
+            next.searchParams.set('design',design)
+            location.assign(next)
+        }),select('Page',picks,u.page,p=>choose(p)))
+        for (const [id,name] of Object.entries(devices)) bar.append(button(name,()=>{u.device=id;render()},u.device===id))
+        bar.append(button(u.mode==='simple'?'Advanced':'Simple',()=>{u.mode=u.mode==='simple'?'advanced':'simple';render()}),
+            button('Undo',()=>edit(()=>w.undo())),button('Redo',()=>edit(()=>w.undo(1))),
+            button(fullscreen?'Exit full screen':'Full screen',()=>{fullscreen=!fullscreen;render()}),
+            button(main.dataset.theme==='dark'?'Light':'Dark',()=>{
+                main.dataset.theme=main.dataset.theme==='dark'?'light':'dark'
+                localStorage.setItem(pref+'.theme',main.dataset.theme)
+                render()
+            }),status,button('Save draft',()=>save()),button('Publish',review))
+        strip.replaceChildren(vertical,node('strong','Simulated customer'))
+        for(const [id,name] of Object.entries(stages)) strip.append(button(name,()=>{u.stage=id;render()},id===u.stage))
+        library()
+        inspector()
+        paint()
+    }
+    main.onkeydown = e => {
+        if (e.target.closest('input,textarea,select,dialog')) return
+        const id=u.selected, row=w.locate(id)
+        const command = e.ctrlKey || e.metaKey
+        if(command && e.key.toLowerCase()==='z') edit(()=>w.undo(e.shiftKey?1:-1))
+        else if(command && e.key.toLowerCase()==='s') save()
+        else if(command && e.key.toLowerCase()==='d' && id) edit(()=>w.duplicate(id))
+        else if(e.key==='Escape') {fullscreen=false;u.selected=null;render()}
+        else if(row && e.altKey && ['ArrowDown','ArrowUp'].includes(e.key)) edit(()=>w.move(id,row.parent,Math.max(0,row.at+(e.key==='ArrowUp'?-1:1))))
+        else if(row && canvas.contains(e.target) && e.key==='Delete') edit(()=>w.remove(id))
+        else return
+        e.preventDefault()
+    }
+    const unload=e=>{if(w.dirty)e.preventDefault()}
+    window.addEventListener('beforeunload',unload)
+    window.addEventListener('popstate',readView)
+    const cleanup=new MutationObserver(()=>{
+        if (root.isConnected) return
+        cancel()
+        clearTimeout(autosave)
+        window.removeEventListener('beforeunload',unload)
+        window.removeEventListener('popstate',readView)
+        cleanup.disconnect()
+    })
+    cleanup.observe(document.body,{childList:true,subtree:true})
+    readView()
+    return w
+}

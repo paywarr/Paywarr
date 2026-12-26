@@ -1,5 +1,7 @@
 # Claude design handover · Studio V3
 
+S3a opt-in via /admin/theme-studio?design=paywarr-default&studio=storyline for staff with settings, Studio edit and preview permissions. Use local disposable Paymenter only. Next verify native server publish and recovery, improve canvas preview and editing, finish S3 matrix before S4. Do not equate synthetic outlines with full theme previews.
+
 Production supersedes the S0 stop. S1a checkpoint on feature/studio-v3. S1b added registry, validator and markers. S1c connects Designs to immutable published bodies. Local Paymenter tests on both databases passed (PROGRESS). Check #294 for PHPStan and Console results. Continue S3 operations and opt-in Studio on this stack. See PROGRESS.md.
 
 > **Design approved, production handed to Codex** (2026-12-26). The owner chose C, Storyline, with the resizable panels and advanced tools of A and the guided setup and ready-made ideas of B.

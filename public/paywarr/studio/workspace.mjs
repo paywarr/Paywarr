@@ -1,0 +1,132 @@
+// Only the document is persisted. Selection and viewport are independent of history.
+const uid = () => 'n' + crypto.randomUUID().replaceAll('-', '')
+const renew = node => {
+    node.id = uid()
+    node.children?.forEach(renew)
+    return node
+}
+
+export class Workspace {
+    constructor({ pages, widgets, document }) {
+        this.pages = pages
+        this.widgets = widgets
+        this.ui = { view: 'customer', page: pages.dashboard ? 'dashboard' : Object.keys(pages)[0],
+            stage: 'active', device: 'desktop', mode: 'simple', selected: null }
+        this.history = [structuredClone(document)]
+        this.index = 0
+        this.saved = JSON.stringify(document)
+    }
+
+    get doc() { return this.history[this.index] }
+    get dirty() { return JSON.stringify(this.doc) !== this.saved }
+
+    switchView(view) {
+        if (!['customer','pages','edit'].includes(view)) throw Error('Unknown view')
+        this.ui.view = view
+    }
+
+    entries(doc = this.doc) {
+        const rows = []
+        const walk = (list, parent, depth, locked, region) => list.forEach((node, at) => {
+            rows.push({ node, list, parent, depth, locked, at, region })
+            walk(node.children || [], node.id, depth + 1, locked || node.locked, region)
+        })
+        for (const [region, list] of Object.entries(doc.pages[this.ui.page]?.regions || {})) {
+            walk(list, region, 1, false, region)
+        }
+        return rows
+    }
+
+    locate(id, doc) {
+        return this.entries(doc).find(row => row.node.id === id) || null
+    }
+
+    edit(apply, group = null) {
+        const next = structuredClone(this.doc)
+        if (Array.isArray(next.pages)) next.pages = {}
+        const selected = apply(next)
+        const rows = this.entries(next)
+        if (rows.length > 60 || rows.some(row => row.depth > 4)) throw Error('Limit of 60 parts and four levels per page')
+        if (new TextEncoder().encode(JSON.stringify(next)).length > 400000) throw Error('Design exceeds 400 kB')
+        if (JSON.stringify(this.doc) === JSON.stringify(next)) return
+        const now = performance.now()
+        const replace = group && group === this.group && now - this.last < 900
+        this.history.splice(this.index + (replace ? 0 : 1), Infinity, next)
+        if (this.history.length > 61) this.history.shift()
+        this.index = this.history.length - 1
+        this.group = group
+        this.last = now
+        if (selected !== undefined) this.ui.selected = selected
+    }
+
+    undo(direction = -1) {
+        if (!this.history[this.index + direction]) return
+        this.index += direction
+        this.group = null
+        if (!this.locate(this.ui.selected)) this.ui.selected = null
+    }
+
+    editable(doc, id, unlocking = false) {
+        const row = this.locate(id, doc)
+        if (!row) throw Error('Choose a part first')
+        if (row.locked || (row.node.locked && !unlocking)) throw Error('Unlock this part first')
+        return row
+    }
+
+    insert(doc, node, parent, index) {
+        const page = doc.pages[this.ui.page] ??= { regions: {} }
+        if (Array.isArray(page.regions)) page.regions = {}
+        const layout = this.pages[this.ui.page].layout
+        let target = layout.find(area => area.region && area.region === parent)
+        let list, limit
+        if (target) {
+            limit = target.limit
+            list = page.regions[parent] ??= []
+        } else {
+            const row = this.editable(doc, parent)
+            limit = this.widgets[row.node.type].children
+            list = row.node.children ??= []
+            target = layout.find(area => area.region === row.region)
+        }
+        if (!target.only.includes(node.type)) throw Error('This part is unavailable here')
+        if (!limit || list.length >= limit) throw Error('No room for another part here')
+        list.splice(index ?? list.length, 0, node)
+        return node.id
+    }
+
+    add(type, parent, index) {
+        this.edit(doc => this.insert(doc, { id: uid(), type, version: this.widgets[type].version, props: {} }, parent, index))
+    }
+
+    move(id, parent, index) {
+        this.edit(doc => {
+            const { list, at, node } = this.editable(doc, id)
+            list.splice(at, 1)
+            return this.insert(doc, node, parent, index)
+        })
+    }
+
+    duplicate(id) {
+        this.edit(doc => {
+            const { node, parent, at } = this.editable(doc, id)
+            return this.insert(doc, renew(structuredClone(node)), parent, at + 1)
+        })
+    }
+
+    remove(id) {
+        this.edit(doc => {
+            const { list, at } = this.editable(doc, id)
+            const containsLock = node => node.locked || node.children?.some(containsLock)
+            if (containsLock(list[at])) throw Error("Unlock the parts inside first")
+            list.splice(at, 1)
+            return null
+        })
+    }
+
+    change(id, patch, field) {
+        this.edit(doc => {
+            const { node } = this.editable(doc, id, Object.keys(patch).length === 1 && patch.locked === false)
+            Object.assign(node, patch)
+        }, field ? id + ':' + field : null)
+    }
+}

@@ -204,13 +204,18 @@ final class Designs
         return Documents::read($design, $id);
     }
 
+    public static function supportsLayout(string $design): bool
+    {
+        return isset(self::all()[$design]) && (self::theme($design)['contract'] ?? null) === 1;
+    }
+
     private static function checkLayout(string $design, ?array $document): void
     {
         if ($document === null) {
             return;
         }
         require_once base_path('themes/paywarr/data/studio/Documents.php');
-        if (!isset(self::all()[$design]) || (self::theme($design)['contract'] ?? null) !== 1) {
+        if (!self::supportsLayout($design)) {
             throw new \InvalidArgumentException('Design does not support layouts');
         }
         Layout::validate($document, $design);

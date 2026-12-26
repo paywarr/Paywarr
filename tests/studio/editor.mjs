@@ -1,0 +1,70 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Workspace } from '../../public/paywarr/studio/workspace.mjs'
+
+const pages = { home: {layout: [{slot:'access'}, ...['main','end'].map(region=>({region,limit:12,only:['text','grid']}))]} }
+const widgets = {text:{version:1,children:0},grid:{version:1,children:12}}
+const open = () => new Workspace({pages,widgets,document:{pages:[]}})
+
+test('view, device and experience switches never fork the draft or its undo stack', () => {
+    const w=open()
+    w.ui.device='mobile'
+    w.ui.stage='unpaid'
+    w.add('text','main')
+    const id=w.ui.selected
+    for (const view of ['customer','pages','edit','pages','customer']) {
+        w.switchView(view)
+        assert.deepEqual([w.ui.stage,w.ui.device,w.ui.page,w.ui.selected],['unpaid','mobile','home',id])
+    }
+    w.undo()
+    assert.equal(w.locate(id),null)
+    w.undo(1)
+    assert.equal(w.locate(id).node.type,'text')
+})
+
+test('moving, duplicating and locking never damage a subtree', () => {
+    const w=open()
+    assert.throws(()=>w.add('text','access'))
+    w.add('grid','main')
+    const box=w.ui.selected
+    w.add('text',box)
+    const child=w.ui.selected
+    assert.throws(()=>w.move(box,child))
+    w.duplicate(box)
+    const copy=w.locate(w.ui.selected).node
+    assert.notEqual(copy.children[0].id,child)
+    w.change(box,{locked:true})
+    assert.throws(()=>w.move(child,'end'))
+    assert.throws(()=>w.remove(child))
+    w.change(box,{locked:false})
+    w.move(child,'end')
+    assert.equal(w.locate(child).parent,'end')
+    w.undo()
+    assert.equal(w.locate(child).parent,box)
+})
+
+test('wrong places never enter history and typing coalesces', () => {
+    const w=open()
+    w.add('text','end')
+    const id=w.ui.selected
+    for(const text of ['a','ab','abc']) w.change(id,{props:{text}},'text')
+    assert.throws(()=>w.add('text',id))
+    w.undo()
+    assert.equal(w.locate(id).node.props.text,undefined)
+    w.undo(1)
+    assert.equal(w.locate(id).node.props.text,'abc')
+})
+
+test('oversized trees and locked descendants fail atomically', () => {
+    const w=open()
+    let parent='main'
+    for (let i=0;i<4;i++) {
+        w.add('grid',parent)
+        parent=w.ui.selected
+    }
+    const last=w.doc
+    assert.throws(()=>w.add('text',parent))
+    assert.equal(w.doc,last)
+    w.change(parent,{locked:true})
+    assert.throws(()=>w.remove(w.entries()[0].node.id))
+})
