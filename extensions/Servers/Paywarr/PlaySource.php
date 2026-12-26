@@ -36,6 +36,24 @@ interface PlaySource
     /** Per library: library_id, server_id, server_type, movie/show/episode counts, total_file_size, resolutions. */
     public function libraries(): array;
 
+    /** Identities with their accounts: id, accounts[server_id, server_type, username, removed_at]. */
+    public function users(): array;
+
+    /** windows (last_7, last_30, all_time: plays, watch_time_ms) and top_genres. */
+    public function userStats(string $id): array;
+
+    /** One identity's latest plays, newest first. */
+    public function userHistory(string $id, int $max = 200): array;
+
+    /**
+     * Plays per day (Y-m-d => count) of one identity over the last $days days,
+     * from the source's own daily totals; null when it has none.
+     */
+    public function dailyPlays(string $id, int $days): ?array;
+
+    /** Movies or shows one identity watched: title, plays, episodes_watched, episode_count, last_watched_day, watched_state. */
+    public function watchedMedia(string $id, string $type): array;
+
     /** @return array{body: string, type: string}|null a poster by a path this source gave; null when it is not one */
     public function poster(string $path): ?array;
 

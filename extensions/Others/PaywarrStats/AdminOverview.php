@@ -2,6 +2,8 @@
 
 namespace Paymenter\Extensions\Others\PaywarrStats;
 
+use Paymenter\Extensions\Servers\Paywarr\PlaySource;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
 use Throwable;
 
 /**

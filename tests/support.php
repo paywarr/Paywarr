@@ -585,11 +585,23 @@ function fakeTracearr(): \Paymenter\Extensions\Servers\Paywarr\TracearrClient
 
 /* ---------- play sources ---------- */
 
+/** What Paywarr Stats asks of a play source; these tests' sources know no people. */
+trait NoPeople
+{
+    public function users(): array { return []; }
+    public function userStats(string $id): array { return []; }
+    public function userHistory(string $id, int $max = 200): array { return []; }
+    public function dailyPlays(string $id, int $days): ?array { return null; }
+    public function watchedMedia(string $id, string $type): array { return []; }
+}
+
 /** A play source with these rows, that counts how often it is asked. */
 function plays(array $servers, array $history = [], array $streams = [], array $violations = []): PlaySource
 {
     return new class($servers, $history, $streams, $violations) implements PlaySource
     {
+        use NoPeople;
+
         public array $asked = [];
 
         public function __construct(private array $servers, private array $history, private array $streams, private array $violations) {}
@@ -620,6 +632,8 @@ function brokenPlays(): PlaySource
 {
     return new class implements PlaySource
     {
+        use NoPeople;
+
         private function down(): never { throw new RuntimeException('down'); }
         public function name(): string { return 'Tracearr'; }
         public function servers(): array { $this->down(); }

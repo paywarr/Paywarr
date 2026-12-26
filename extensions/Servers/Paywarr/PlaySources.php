@@ -4,7 +4,7 @@ namespace Paymenter\Extensions\Servers\Paywarr;
 
 /**
  * Several sources of watch data read as one: a Tautulli per Plex server. What the second and later ones call their
- * streams, servers and posters gets their number in front ("2~…"), so an answer goes back to the one it came from.
+ * streams, servers, people and posters gets their number in front ("2~…"), so an answer goes back to the one it came from.
  * If one does not answer, neither does this: half the plays would look like customers who watch nothing.
  */
 final class PlaySources implements PlaySource
@@ -58,6 +58,39 @@ final class PlaySources implements PlaySource
         return $this->each(fn (PlaySource $source) => $source->libraries());
     }
 
+    public function users(): array
+    {
+        return $this->each(fn (PlaySource $source) => $source->users());
+    }
+
+    public function userStats(string $id): array
+    {
+        [$source, $own] = $this->from($id);
+
+        return $source->userStats($own);
+    }
+
+    public function userHistory(string $id, int $max = 200): array
+    {
+        [$source, $own, $n] = $this->from($id);
+
+        return $this->marked($source->userHistory($own, $max), $n);
+    }
+
+    public function dailyPlays(string $id, int $days): ?array
+    {
+        [$source, $own] = $this->from($id);
+
+        return $source->dailyPlays($own, $days);
+    }
+
+    public function watchedMedia(string $id, string $type): array
+    {
+        [$source, $own, $n] = $this->from($id);
+
+        return $this->marked($source->watchedMedia($own, $type), $n);
+    }
+
     public function poster(string $path): ?array
     {
         [$source, $own] = $this->from($path);
@@ -72,14 +105,14 @@ final class PlaySources implements PlaySource
         return TracearrClient::isPosterPath($own) || TautulliClient::isPosterPath($own);
     }
 
-    /** @return array{0: PlaySource, 1: string} */
+    /** @return array{0: PlaySource, 1: string, 2: int} */
     private function from(string $id): array
     {
         if (preg_match('/^(\d+)~(.*)$/s', $id, $m) && isset($this->sources[(int) $m[1]])) {
-            return [$this->sources[(int) $m[1]], $m[2]];
+            return [$this->sources[(int) $m[1]], $m[2], (int) $m[1]];
         }
 
-        return [$this->first(), $id];
+        return [$this->first(), $id, array_key_first($this->sources)];
     }
 
     private function first(): PlaySource
@@ -89,18 +122,20 @@ final class PlaySources implements PlaySource
 
     private function each(callable $read): array
     {
-        $rows = [];
-        $first = array_key_first($this->sources);
-        foreach ($this->sources as $n => $source) {
-            foreach ($read($source) as $row) {
-                foreach ($n === $first ? [] : ['id', 'server_id', 'poster_url'] as $key) {
-                    if (is_scalar($row[$key] ?? null) && (string) $row[$key] !== '') {
-                        $row[$key] = $n . '~' . $row[$key];
-                    }
-                }
-                $rows[] = $row;
-            }
+        return array_merge(...array_map(fn (int $n) => $this->marked($read($this->sources[$n]), $n), array_keys($this->sources)));
+    }
+
+    /** The rows of one source, with its number on what is asked for again. */
+    private function marked(array $rows, int $n): array
+    {
+        if ($n === array_key_first($this->sources)) {
+            return $rows;
         }
+        array_walk_recursive($rows, function (&$value, $key) use ($n): void {
+            if (in_array($key, ['id', 'server_id', 'poster_url'], true) && is_scalar($value) && (string) $value !== '') {
+                $value = "$n~$value";
+            }
+        });
 
         return $rows;
     }
