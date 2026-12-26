@@ -54,8 +54,12 @@ test('light and dark: only a design with two sets of colors has a switch, and th
         same(str_contains($theme, "['modes'] = true"), str_contains($theme, "'dark-background'"), basename(dirname($file)) . ': modes and dark colors go together');
     }
 });
-test('movement: every design gives one of three levels, and anything else is full', function () use ($parts) {
+test('movement: every design gives one of three levels, and the reduced-motion wish wins in the stylesheet', function () use ($parts) {
     ok(str_contains((string) file_get_contents($parts . 'data/movement.php'), "in_array(\$chosen, ['full', 'calm', 'off'], true) ? \$chosen : 'full'"), 'a checked value');
+    $css = (string) file_get_contents(dirname(__DIR__, 2) . '/theme-packs/paywarr-default/appearance.css');
+    ok(str_contains($css, '@media (prefers-reduced-motion: reduce)') && str_contains($css, '[data-pd-movement="off"]'), 'off, and less');
+    $outside = preg_replace('/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]|\{[^{}]*\})*\}/s', '', $css);
+    ok(preg_match('/(?<![\w-])animation\s*+:\s*+(?!none)/', (string) $outside) === 0, 'nothing moves by itself outside that wish');
 });
 test('states: each has a text, and none of them is a figure', function () use ($parts) {
     $texts = (require $parts . 'lang/en/overview.php')['state'];

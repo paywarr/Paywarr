@@ -306,7 +306,8 @@ test('media: every design that draws the parts keeps to what it is given, loads 
             $views[(string) $view] = (string) file_get_contents((string) $view);
         }
         $all = implode("\n", $views);
-        $board = $views["$pack/views/media/board.blade.php"];
+        // The board and the parts it is made of; "more" comes after the page.
+        $board = implode("\n", array_filter($views, fn (string $path): bool => dirname($path) === "$pack/views/media" && $path !== $file, ARRAY_FILTER_USE_KEY));
         $more = $views[$file];
         same(1, substr_count($all, "@include('parts.media.later'"), "$name: the later part is asked for once");
         ok(str_contains($board, "\$media['links']") && str_contains($board, "\$media['actions']") && str_contains($board, "\$media['checklist']") && str_contains($board, "\$media['notices']") && str_contains($board, "\$media['community']"), "$name: everything that comes with the page is drawn");

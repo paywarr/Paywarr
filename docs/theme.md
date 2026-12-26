@@ -14,6 +14,7 @@ the entire storefront and member area.
 
 | Design | Directory in the selector | Dashboard layout |
 | --- | --- | --- |
+| Paywarr Default (new) | `paywarr-default` | Every subscription on one calendar, whatever it is; with media servers also what to go on watching, servers, requests and the last 30 days; then billing and support |
 | Paywarr V2 | `paywarr` | Member activity followed by the account overview |
 | Premium Portal | `paywarr-premium-portal` | Membership activity with an account rail on wide screens |
 | Cinema | `paywarr-cinema` | Wide media shelves, larger artwork and a separate account section |
@@ -24,6 +25,11 @@ the entire storefront and member area.
 | Ember | `paywarr-ember` | The next renewal day by day, then member activity, renewals, subscriptions and billing |
 | Jade | `paywarr-jade` | One key for each subscription, invoice and conversation beside an instrument that shows the chosen one, then payments month by month and billing |
 | Crimson | `paywarr-crimson` | The chosen subscription in front of a rack of the others, with its servers and ways in, then what to continue watching, the month, requests and what comes soon; an ordinary shop has its renewals, payments and support there |
+
+Paywarr Default is for any trade: hosting, game servers, mail, memberships, media or ordinary goods. It is neutral, with one
+accent you choose, in light and in dark. **Light or dark** sets what is shown first, and visitors can switch unless you turn
+that off. **Member's Home** shows, hides and orders its parts. A shop without media servers sees nothing about media.
+**Movement** is *Full*, *Calm* or *Off*. It does not replace the design a shop uses now.
 
 Meridian is for any kind of membership or subscription shop: its own texts and
 drawings name no trade (texts from extensions stay theirs). Its signature is a

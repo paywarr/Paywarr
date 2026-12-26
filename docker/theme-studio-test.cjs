@@ -183,7 +183,9 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     const TEXT = 'Base - Text Color';
     const text = await setting(admin, TEXT);
     const readable = await text.inputValue();
-    await text.fill('hsl(220, 15%, 20%)');
+    // Dark on a dark design, light on a light one.
+    const [, lightness] = (readable || await text.getAttribute('placeholder')).match(/([\d.]+)%\)?$/);
+    await text.fill(lightness > 50 ? 'hsl(220, 15%, 20%)' : 'hsl(220, 15%, 88%)');
     await text.press('Tab');
     await admin.getByRole('alert').filter({ hasText: 'Hard to read' }).waitFor();
     await button(admin, 'Publish').click();
