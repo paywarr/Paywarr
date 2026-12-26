@@ -11,13 +11,30 @@ return function (bool $bar = false): array {
     $chosen = require __DIR__ . '/chosen.php';
     $hidden = array_map('mb_strtolower', $chosen('menu_hide'));
     $shown = fn ($link) => !in_array(mb_strtolower(trim((string) ($link['name'] ?? ''))), $hidden, true);
-    $topLinks = \App\Classes\Navigation::getLinks();
+    // Paymenter compares whole addresses. Behind a proxy it does not know, the page is http and its links are https.
+    $here = url()->current();
+    $mark = function (array $links) use (&$mark, $here): array {
+        foreach ($links as &$link) {
+            if (!empty($link['children'])) {
+                $link['children'] = $mark($link['children']);
+            }
+            if (rtrim((string) ($link['url'] ?? ''), '/') === $here || in_array(true, array_column($link['children'] ?? [], 'active'), true)) {
+                $link['active'] = true;
+                if (isset($link['icon'])) {
+                    $link['icon'] = preg_replace('/-line$/', '-fill', $link['icon']);
+                }
+            }
+        }
+
+        return $links;
+    };
+    $topLinks = $mark(\App\Classes\Navigation::getLinks());
     if ($hidden) {
         $topLinks = collect($topLinks)->filter($shown)->map(fn ($link) => empty($link['children']) ? $link : ['children' => array_values(array_filter($link['children'], $shown))] + $link)
             ->reject(fn ($link) => empty($link['children']) && empty($link['url']))->values()->all();
     }
     $topUrls = collect($topLinks)->pluck('url')->filter()->map(fn ($url) => rtrim($url, '/'))->all();
-    $allLinks = collect(\App\Classes\Navigation::getDashboardLinks());
+    $allLinks = collect($mark(\App\Classes\Navigation::getDashboardLinks()));
     $dashboardUrls = $allLinks->filter(fn ($link) => empty($link['children']) && !empty($link['url']))->pluck('url')->map(fn ($url) => rtrim($url, '/'))->all();
     $dashboardLinks = $allLinks->filter(fn ($nav) => ($nav['condition'] ?? true) && $shown($nav));
     $staffLinks = $dashboardLinks->filter(fn ($nav) => ($nav['paywarr_section'] ?? '') === 'admin');
@@ -27,6 +44,8 @@ return function (bool $bar = false): array {
     $accountItems = $memberLinks->filter(fn ($nav) => collect($nav['children'] ?? [])->contains(fn ($child) => rtrim($child['url'] ?? '', '/') === $accountUrl));
     $supportItems = $memberLinks->filter(fn ($nav) => rtrim($nav['url'] ?? '', '/') === $ticketUrl || ($nav['route'] ?? '') === 'extensions.wizarr.report');
     $mainItems = $memberLinks->reject(fn ($nav) => $accountItems->containsStrict($nav) || $supportItems->containsStrict($nav));
+    $replies = $supportItems->isNotEmpty() && app()->bound('paywarr.replies') ? (int) app('paywarr.replies') : 0;
+    $supportItems = $supportItems->map(fn ($nav) => rtrim($nav['url'] ?? '', '/') === $ticketUrl ? ['count' => $replies] + $nav : $nav);
     $danish = app()->getLocale() === 'da';
     $staffPanel = auth()->check() && auth()->user()->role_id !== null;
     $sections = [
@@ -45,7 +64,7 @@ return function (bool $bar = false): array {
             [$sections[$at]['links'], $rest] = collect($section['links'])->partition($stays);
             foreach ($rest as $link) {
                 if ($address($link) !== '' && rtrim($address($link), '/') !== $usual[0]) {
-                    $more[] = ['name' => $link['name'], 'url' => $address($link), 'spa' => $link['spa'] ?? true, 'active' => $link['active'] ?? false];
+                    $more[] = ['name' => $link['name'], 'url' => $address($link), 'spa' => $link['spa'] ?? true, 'active' => $link['active'] ?? false, 'count' => $link['count'] ?? 0];
                 }
             }
         }

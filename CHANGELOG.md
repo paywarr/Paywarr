@@ -11,6 +11,15 @@ opens in the new Paywarr Default afterwards; the old design can be chosen again 
 Tracearr, Tautulli, Seerr or the Arr programs, nor on a real iPhone. At most 20,000 plays are read at a time; where that
 cuts a number the page says from which day it counts ([the whole check](docs/next-experience.md#n10-the-whole-check)).
 
+- **Theme Studio** shows what you type while you type it; you no longer have to leave the field first. What you type in one field is still one step for Undo.
+- **Integration Center:** choosing Plex, Jellyfin, Emby or Silo opens the connection at once; it no longer asks for the type a second time. *Back* still changes it. Its page now says which limits are for the whole server and which are only what new products start with.
+- **The designs use the whole width of the screen**, and every page of a design has the same width. Before, Tickets, Account, Help and others were much narrower than Invoices or Services. *Width of the pages* in Theme Studio still makes them narrower. Ember's menu stands at the edge of the screen.
+- **A number at Tickets** in the customer's menu (Support in Paywarr Default) counts the tickets with a new answer. It goes away when the customer opens the ticket.
+- The menu and the account pages show which page you are on, also behind a proxy that Paymenter does not know. The notice about access lines up with the page, and a ticked box shows its tick in every design.
+- **Crimson** has no empty card above the sign-in and access forms any more. The plans on its front page show the period beside the price, a chosen plan has a round mark, a plan without a picture has no hole, and a service that waits for payment has *Pay now*.
+- *Stop movement* also stops the effects of Paywarr Seasons, in Crimson, Ember, Jade and Nova.
+- The menu says *Sign in*, as the button on the page does. The access page's text for existing accounts no longer speaks of a code, unless the shop wrote its own. Watch explains an empty page also to someone without a user yet.
+- Crimson shows *Front page: small label above the headline*. Before, the field was there but did nothing.
 - **Free access, At risk and the reminder to customers who watched nothing** no longer take "can't tell" for "watched nothing". When Tracearr or Tautulli is missing, does not answer, does not watch that customer's server, or has more plays than are read, nobody is warned, removed or mailed because of it. Free access shows them as *Can't tell* and At risk says how many there are.
 - **Privacy:** the same parts, and the customer names on Paywarr Stats' overview, go by the user name **and** the server. Before, two customers with the same name on two servers could count as one. This now also goes for *Streams and sharing*, where a rule break could be shown on the wrong customer, and for the viewers in the monthly report.
 - **Challenges:** when a media server can't be read, nobody's progress goes down, and the prizes wait for it for up to three days. *Streams and sharing* and the monthly report say so when something could not be read, or not all of it.

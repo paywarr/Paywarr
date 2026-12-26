@@ -25,7 +25,7 @@ final class AdmissionCopy
             'intro_open' => ['Applications open', 'Choose how you would like to get access, or sign in to check your application.', true],
             'intro_closed' => ['Applications closed', 'Applications are currently closed.', true],
             'intro_invite' => ['Invitation-only introduction', 'You need an invitation to access this site.', true],
-            'intro_signin' => ['Existing account instructions', 'Already have an account? Sign in with the email address that received your code.', true],
+            'intro_signin' => ['Existing account instructions', 'Already have an account? Sign in with its email address.', true],
         ],
         'Sign in and registration' => [
             'sign_in' => ['Sign-in button', 'Sign in', false],
@@ -151,6 +151,10 @@ final class AdmissionCopy
         $data = json_decode((string) $row->value, true, 8, JSON_THROW_ON_ERROR);
         if (!is_array($data) || !is_int($data['version'] ?? null) || $data['version'] < 1 || !is_array($data['texts'] ?? null)) {
             throw new DomainException('Invalid portal copy.');
+        }
+        // Saving the form keeps every text, so an unchanged earlier default is on file; it was wrong for everyone without a code.
+        if (($data['texts']['intro_signin'] ?? '') === 'Already have an account? Sign in with the email address that received your code.') {
+            unset($data['texts']['intro_signin']);
         }
 
         return ['version' => $data['version'], 'texts' => self::validate(array_replace(self::defaults(), array_intersect_key($data['texts'], self::defaults())))];

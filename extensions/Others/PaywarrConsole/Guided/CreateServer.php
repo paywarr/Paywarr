@@ -32,6 +32,7 @@ class CreateServer extends Page
         if ($this->isMedia() && is_string($type) && isset(MediaServers::TYPES[$type])) {
             $this->data['settings']['connection_type'] = $type;
             $this->data['name'] = $this->suggested(MediaServers::TYPES[$type]);
+            $this->firstStep = 2;
         }
         $this->cacheSchema('form', null); // Its steps follow what was filled in just now.
     }

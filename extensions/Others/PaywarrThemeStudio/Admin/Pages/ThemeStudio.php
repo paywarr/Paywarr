@@ -59,6 +59,9 @@ class ThemeStudio extends Page implements HasForms
         'Movement' => 'ri-speed-up-line', 'Layout' => 'ri-layout-masonry-line', 'Menu' => 'ri-menu-2-line', 'Logo' => 'ri-shield-star-line', 'Pictures' => 'ri-gallery-line',
     ];
 
+    /** Fields that are typed in: the preview follows at each pause. */
+    private const TYPED = ['text', 'textarea', 'markdown', 'email', 'number'];
+
     /** Steps that can be undone. */
     private const STEPS = 60;
 
@@ -85,6 +88,10 @@ class ThemeStudio extends Page implements HasForms
 
     #[Locked]
     public int $at = 0;
+
+    /** The field being typed in: its pauses are one step together. */
+    #[Locked]
+    public ?string $typing = null;
 
     /** Fields that are not as published. */
     #[Locked]
@@ -114,7 +121,7 @@ class ThemeStudio extends Page implements HasForms
             // A field's own button expects Paymenter's Settings page.
             unset($field['action'], $field['hint']);
             $input = ($field['sections'] ?? false) && is_array($field['options'] ?? null) ? Sections::from($field) : FilamentInput::convert($field)
-                ->live(onBlur: in_array($field['type'], ['text', 'textarea', 'markdown', 'email', 'number'], true));
+                ->live(debounce: in_array($field['type'], self::TYPED, true) ? '400ms' : null);
             if ($input instanceof ColorPicker) {
                 // Filament sends a color when its panel is used; this sends a typed one too.
                 $input->extraInputAttributes(['x-on:change' => 'setTimeout(() => $wire.$commit())']);
@@ -200,21 +207,25 @@ class ThemeStudio extends Page implements HasForms
     }
 
     /** Livewire: a field changed. What is not valid yet stays out of the preview. */
-    public function updatedData(): void
+    public function updatedData(mixed $value, ?string $name = null): void
     {
         try {
-            $this->step($this->values());
+            $values = $this->values();
+            $typed = in_array(Designs::fields($this->design)[$name]['type'] ?? null, self::TYPED, true) ? $name : null;
+            $this->step($values, $typed !== null && $typed === $this->typing);
+            $this->typing = $typed;
         } catch (ValidationException $e) {
             $this->setErrorBag($e->validator->errors());
         }
     }
 
-    /** The preview shows these values, and undo comes back to the ones before. */
-    private function step(array $values): void
+    /** The preview shows these values, and undo comes back to the ones before; $more: still the same step. */
+    private function step(array $values, bool $more = false): void
     {
         $this->show($values);
+        $this->typing = null;
         if (($this->steps[$this->at] ?? null) !== $this->previewed) {
-            $this->steps = array_slice([...array_slice($this->steps, 0, $this->at + 1), $this->previewed], -self::STEPS);
+            $this->steps = array_slice([...array_slice($this->steps, 0, $this->at + ($more ? 0 : 1)), $this->previewed], -self::STEPS);
             $this->at = count($this->steps) - 1;
         }
     }
@@ -232,6 +243,7 @@ class ThemeStudio extends Page implements HasForms
         $to = $this->at + ($by < 0 ? -1 : 1);
         if (isset($this->steps[$to]) && ($values = Preview::values($this->design, $this->steps[$to])) !== null) {
             $this->at = $to;
+            $this->typing = null;
             $this->form->fill($values);
             $this->show($values);
         }

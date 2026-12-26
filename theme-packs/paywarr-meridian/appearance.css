@@ -51,8 +51,8 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] {
 .mr-door { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 24px clamp(16px, 4vw, 64px) 0; }
 .mr-door-brand { display: flex; align-items: center; gap: 12px; font-family: var(--mr-display); font-size: 1.5rem; }
 .mr-door-tools { display: flex; align-items: center; gap: 14px; min-height: 40px; }
-.mr-page, .wh-v2 .hub { max-width: var(--pw-page, 1180px); margin: 0; padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; overflow-wrap: anywhere; }
-.mr-page.is-narrow { max-width: 860px; }
+.mr-page, .wh-v2 .hub { max-width: var(--pw-page, 2400px); margin: 0; padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; overflow-wrap: anywhere; }
+
 .is-private .mr-page, .is-private .hub { margin-inline: auto; }
 
 /* Words */
@@ -151,7 +151,7 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] {
 .wh-v2 .hub-detail-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
 .wh-v2 .hub-tile.hub-detail { border: 0; background: none; padding: 24px 0 0; }
 .wh-v2 .hub-detail h2 { font-size: 1.3rem; }
-.mr-passes { display: grid; gap: 22px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); margin-bottom: 24px; }
+.mr-passes { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); margin-bottom: 24px; }
 .mr-pass { display: grid; align-content: space-between; gap: 26px; min-height: 210px; padding: 24px; border: 1px solid var(--mr-line); border-radius: 10px; background: linear-gradient(140deg, var(--mr-sheet), hsl(var(--color-background))); transition: border-color .15s; }
 .mr-pass[data-tone="success"] { border-color: hsl(var(--color-primary) / .55); }
 .mr-pass:hover { border-color: var(--mr-brass); }
@@ -195,7 +195,7 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] {
 }
 
 /* Pages of Paymenter and the extensions */
-body.wh-v2[data-paywarr-theme="paywarr-meridian"] { --pw-modal-radius: 4px; --pw-plain-width: 60rem; --pw-plain-padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; --pw-plain-title: clamp(2.1rem, 4.6vw, 3.4rem); }
+body.wh-v2[data-paywarr-theme="paywarr-meridian"] { --pw-modal-radius: 4px; --pw-plain-width: var(--pw-page, 2400px); --pw-plain-padding: clamp(24px, 4vw, 52px) clamp(16px, 5vw, 80px) 72px; --pw-plain-title: clamp(2.1rem, 4.6vw, 3.4rem); }
 .wh-v2 main > .container.mt-14 { margin-inline: 0; } .is-private main > .container.mt-14 { margin-inline: auto !important; }
 .wh-v2 main > .container.mt-14 > :is(h1, h2), .wh-v2 .mr-native :is(h1, h2, h4, h5) { font-family: var(--mr-display); font-weight: 500 !important; }
 .wh-v2 main > .container.mt-14 > details { background: none; border-top: 1px solid var(--mr-line); border-radius: 0 !important; margin: 0 !important; padding: 14px 0 !important; } .wh-v2 main > .container.mt-14 > details:hover summary { color: var(--mr-brass); }
@@ -208,7 +208,7 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] { --pw-modal-radius: 4px; --pw
 .mr-native > .container > nav, .mr-native > .container > :first-child:has(a[href$="/account"]) { margin-bottom: 8px; }
 
 .wh-v2 .pw-frame form.bg-primary-800 h1 { font-size: 2rem; text-align: center; margin-bottom: 8px; }
-.wh-v2 main #paywarr-stats.container { max-width: var(--pw-page, 1180px) !important; margin-inline: 0; padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; } .wh-v2 #paywarr-stats .ps-head { border-radius: var(--wh-radius) !important; }
+.wh-v2 #paywarr-stats .ps-head { border-radius: var(--wh-radius) !important; }
 
 .mr-native .text-primary-100, .mr-native .text-base\/50 { color: var(--mr-muted); }
 .wh-v2 .bg-primary.text-white:is(a, button) { border-radius: 3px; }
@@ -290,7 +290,7 @@ html:not(.dark) .mr-ambient span { opacity: .1; }
 .mr-link:hover, .mr-group > summary:hover { color: hsl(var(--color-base)); background: hsl(var(--color-base) / .05); }
 .mr-link[aria-current] { color: hsl(var(--color-base)); background: hsl(var(--color-base) / .07); box-shadow: inset 2px 0 0 var(--mr-brass); }
 .mr-footer { border-top: 1px solid var(--mr-line); }
-.mr-page, .wh-v2 .hub { padding-inline: clamp(16px, 5vw, 80px); max-width: var(--pw-page, 1240px); }
+.mr-page, .wh-v2 .hub { padding-inline: clamp(16px, 5vw, 80px); max-width: var(--pw-page, 2400px); }
 .is-visitor .mr-page { margin-inline: auto; }
 
 /* Type and controls */
@@ -765,7 +765,7 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] { --mr-muted: color-mix(in okl
 .mr-list-amount { font-weight: 550; letter-spacing: -.02em; }
 
 /* Services: passes with a status light along their top edge. */
-.mr-passes { display: grid; gap: 18px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+.mr-passes { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); }
 .mr-pass { position: relative; display: grid; gap: 14px; align-content: start; min-height: 11rem; padding: 26px; border-radius: 20px; border: 0 !important; overflow: hidden;
     background-color: var(--mr-sheet); background-image: var(--mr-lit); box-shadow: var(--mr-depth); transition: transform 500ms var(--mr-ease), box-shadow var(--mr-mid); }
 .mr-pass::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg, transparent, hsl(var(--tone, var(--color-success)) / .9), transparent); }

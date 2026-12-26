@@ -14,6 +14,8 @@ return [
 
         return [
             'title' => $service->label,
+            // The unpaid invoice of a service that waits for its payment.
+            'pay' => in_array($service->status, ['pending', 'suspended'], true) && ($invoice = $service->invoices()->where('status', 'pending')->first()) ? route('invoices.show', $invoice) : null,
             'product' => $service->product_id,
             'url' => route('services.show', $service),
             'status' => __('services.statuses.' . $status),

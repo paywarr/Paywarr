@@ -81,5 +81,5 @@
 <p class="wa-note" role="status">{{ $t('What is coming can\'t be read right now.') }}</p>
 @endif
 @if(!$shelves['continue'] && !$rows && !$media['playing'] && $media['requests'] === null && !in_array('away', array_column($media['states'], 'state'), true))
-<p class="wa-note">{{ $t('Nothing to show yet. Open your server and start something; it shows here afterwards.') }}</p>
+<p class="wa-note">{{ $t('Nothing to show yet. It shows here once you have a user on the server and have started something.') }}</p>
 @endif

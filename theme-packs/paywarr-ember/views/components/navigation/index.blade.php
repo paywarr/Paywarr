@@ -17,7 +17,7 @@
     <a class="em-logo" href="{{ route('dashboard') }}" aria-label="{{ config('app.name') }}" wire:navigate><x-logo class="h-8" /></a>
     <div class="em-places">
         @foreach($rail as $link)
-        <a href="{{ $address($link) }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active'] ?? false) aria-current="page" @endif><x-dynamic-component :component="$link['icon'] ?? 'ri-arrow-right-line'" aria-hidden="true" /><span>{{ $link['name'] }}</span></a>
+        <a href="{{ $address($link) }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active'] ?? false) aria-current="page" @endif><x-dynamic-component :component="$link['icon'] ?? 'ri-arrow-right-line'" aria-hidden="true" /><span>{{ $link['name'] }}</span><x-navigation.count :link="$link" /></a>
         @endforeach
     </div>
     <x-navigation.more :links="$more" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false; $el.firstElementChild.focus()"><x-ri-more-2-line aria-hidden="true" /></x-navigation.more>

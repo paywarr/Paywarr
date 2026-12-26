@@ -6,7 +6,7 @@
         </div>
         <div class="cr-tools">
             <livewire:components.locale-switch />
-            @if(!request()->routeIs('login'))<a class="cr-btn cr-sm" href="{{ route('login') }}">{{ __('navigation.login') }}</a>@endif
+            @if(!request()->routeIs('login'))<a class="cr-btn cr-sm" href="{{ route('login') }}">{{ __('auth.sign_in') }}</a>@endif
         </div>
     </div>
 </header>

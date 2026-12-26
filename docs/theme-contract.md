@@ -118,6 +118,9 @@ without media servers has no Watch. An extension can say where its link belongs 
 no place knows are in `$rest`, and a design puts them under "More". `$dock` has at most four places for a bar on a phone.
 Mark the menu with `data-pw-places`.
 
+A link in `$sections`, `$more` or `$places` can carry `count`: what waits behind it, now the tickets with an answer the customer has not opened.
+Draw it with `<x-navigation.count :link="$link" />`, which says it to a screen reader too and is nothing when there is nothing.
+
 ## Shared parts for the new pages
 
 | Part | What it gives |
@@ -210,3 +213,6 @@ Paywarr Default and Crimson show on their front page.
 The drawings are CSS and small Blade components, without scripts or files from elsewhere. They are hidden from
 screen readers and never carry something the page does not also say in text. Everything that moves by itself is inside
 `@media (prefers-reduced-motion: no-preference)`.
+
+A design with its own *Stop movement* sets `data-pw-still` on `<html>` and sends `paywarr:still` to the window, as the footers of Crimson, Ember,
+Jade and Nova do. Paywarr Seasons then stops its effects too.

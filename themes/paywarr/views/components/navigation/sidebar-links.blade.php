@@ -106,6 +106,7 @@
                         class="size-5 {{ $nav['active'] ? 'text-primary' : 'fill-base/50' }}" />
                 @endisset
                 {{ $nav['name'] }}
+                <x-navigation.count :link="$nav" />
             </x-navigation.link>
         </div>
         @endif

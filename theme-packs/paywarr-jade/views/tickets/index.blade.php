@@ -1,5 +1,5 @@
 @php($record = (require base_path('themes/paywarr/data/records.php'))['ticket'])
-<div class="jd-page is-narrow">
+<div class="jd-page">
     <header class="jd-head"><h1 id="jd-tickets">{{ __('navigation.tickets') }}</h1><a class="jd-btn" href="{{ route('tickets.create') }}" wire:navigate>{{ __('ticket.create_ticket') }}</a></header>
     @if($tickets->isEmpty())
     <x-blank :title="__('ticket.no_tickets')" />

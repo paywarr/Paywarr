@@ -63,7 +63,7 @@ return function (): array {
     }
 
     $places = [];
-    $here = $path(request()->url());
+    $here = $path(url()->current());
     foreach ($known as $key => [$icon]) {
         $links = $found[$key] ?? [];
         usort($links, fn (array $a, array $b): int => $a['at'] <=> $b['at']);
@@ -80,6 +80,9 @@ return function (): array {
     }
     if (isset($places['shop']) && request()->routeIs('category.show', 'products.*', 'cart')) {
         $places['shop']['active'] = true;
+    }
+    if (isset($places['support'])) {
+        $places['support']['count'] = (int) collect($nav['sections'])->firstWhere('key', 'support')['links']->sum('count');
     }
     if (isset($places['billing']) && auth()->check()) {
         $places['billing']['count'] = auth()->user()->invoices()->where('status', 'pending')->count();

@@ -10,6 +10,7 @@
 <div class="cr-home">
     <section class="cr-wrap cr-hero">
         <div class="cr-txt">
+            @if(theme('hero_badge', ''))<p class="cr-soft">{{ theme('hero_badge') }}</p>@endif
             <h1 data-pw-headline>{!! $own('hero_title', $titleHtml, e(__($o . 'hero_title'))) !!}</h1>
             <div class="cr-lead">{!! $own('home_page_text', $text, e(__($o . 'hero_text'))) !!}</div>
             <div class="cr-row">
@@ -30,15 +31,13 @@
         @elseif($face)
         {{-- The shop's own plans as a pile of slabs, the most chosen one on top. --}}
         <div class="cr-pile" style="--cr-m: {{ $under->count() + 1 }}">
-            @foreach($under as $one)<a class="cr-lay" style="--cr-k: {{ $loop->iteration }}" href="{{ $one['url'] }}" wire:navigate><span>{{ $one['name'] }}</span><b class="cr-num">{{ $one['price'] }}</b></a>@endforeach
+            @foreach($under as $one)<a class="cr-lay" style="--cr-k: {{ $loop->iteration }}" href="{{ $one['url'] }}" wire:navigate><span>{{ $one['name'] }}</span><b><span class="cr-num">{{ $one['price'] }}</span> <small>{{ $one['period'] }}</small></b></a>@endforeach
             <div class="cr-face cr-pane cr-d1">
                 <div class="cr-hd"><h2>{{ $face['name'] }}</h2><p class="cr-soft"><span class="cr-num">{{ $face['price'] }}</span> {{ $face['period'] }}</p></div>
                 @if($face['features'])<div class="cr-well"><ul class="cr-bay">@foreach($face['features'] as $feature)<li style="--cr-i: {{ $loop->index }}"><span>{{ $feature }}</span></li>@endforeach</ul></div>@endif
                 <a class="cr-btn" href="{{ $face['url'] }}" wire:navigate>{{ __($h . 'details') }}<span class="sr-only"> {{ $face['name'] }}</span></a>
             </div>
         </div>
-        @else
-        <x-pass />
         @endif
     </section>
     <div class="cr-wrap cr-hook">{!! hook('pages.home.top') !!}</div>

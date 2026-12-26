@@ -4,6 +4,6 @@
     <div class="pd-tools">
         <livewire:components.locale-switch />
         <x-theme-toggle />
-        @unless(request()->routeIs('login'))<a class="pd-btn" href="{{ route('login') }}">{{ __('navigation.login') }}</a>@endunless
+        @unless(request()->routeIs('login'))<a class="pd-btn" href="{{ route('login') }}">{{ __('auth.sign_in') }}</a>@endunless
     </div>
 </header>

@@ -1413,6 +1413,9 @@ class Paywarr extends Server
         app()->bind('wizarr.media', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->mediaExperience(\Illuminate\Support\Facades\Auth::user()) : []);
         // Shown before a ticket is written: what is known to be wrong for this customer, and the quicker ways to an answer.
         app()->bind('paywarr.support', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->supportFirst(\Illuminate\Support\Facades\Auth::user()) : []);
+        // The number at Tickets in the menu, and the ticket page that takes it away again.
+        app()->bind('paywarr.replies', fn () => \Illuminate\Support\Facades\Auth::check() ? TicketReplies::unread(\Illuminate\Support\Facades\Auth::user()) : 0);
+        View::composer('tickets.show', fn ($view) => TicketReplies::open($view->getData()['ticket']));
         app()->bind('wizarr.watchLinks', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->navWatchLinks(\Illuminate\Support\Facades\Auth::user()) : []);
 
         // The dashboard shortcuts are separate from the site links, which the mobile drawer also shows.

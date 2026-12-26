@@ -27,7 +27,7 @@ body.wh-v2[data-paywarr-theme="paywarr-nova"] {
     --nv-font: Geologica, ui-sans-serif, system-ui, sans-serif; --nv-ease: cubic-bezier(.2, .8, .2, 1);
     /* The shared dashboard cards and plain pages of extensions */
     --pw-dash-card-padding: 1.5rem 1.6rem; --pw-dash-card-gap: .9rem; --pw-dash-grid-gap: var(--nv-gap); --pw-dash-card-border: 0; --pw-dash-card-title-size: 1.1875rem; --pw-dash-watch-background: var(--nv-lit), var(--nv-pane); --pw-dash-shortcut-border: 0; --pw-dash-shortcut-hover-border: transparent;
-    --pw-plain-width: calc(860px + 2 * var(--nv-side)); --pw-plain-padding: 22px var(--nv-side) 24px; --pw-plain-title: clamp(2rem, 3.6vw, 3rem);
+    --pw-plain-width: calc(var(--pw-page, 2400px) + 2 * var(--nv-side)); --pw-plain-padding: 22px var(--nv-side) 24px; --pw-plain-title: clamp(2rem, 3.6vw, 3rem);
     font: 350 1rem/1.55 var(--nv-font); color: var(--nv-ink); background: var(--nv-ground); isolation: isolate; overflow-x: clip;
 }
 body[data-paywarr-theme="paywarr-nova"]:has([data-nv-spacing="compact"]) { --nv-gap: 12px; --nv-pad: 18px; }
@@ -42,7 +42,7 @@ body.wh-v2[data-paywarr-theme="paywarr-nova"] :is(h1, h1.font-bold, .nv-h1) { fo
 
 /* The page, and northern light behind it */
 .nv-shell { position: relative; display: flex; flex-direction: column; width: 100%; min-height: 100vh; min-height: 100svh; padding-bottom: calc(var(--nv-deck) + 10px); } .nv-main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.nv-page, .wh-v2 .nv-main .hub { width: 100%; max-width: calc(var(--pw-page, 1256px) + 2 * var(--nv-side)); margin-inline: auto; padding: 14px var(--nv-side) 40px; } .nv-page > * + *, .hub-dashboard > .nv-lead ~ * { margin-top: var(--nv-gap); } .nv-page.is-narrow { max-width: calc(860px + 2 * var(--nv-side)); }
+.nv-page, .wh-v2 .nv-main .hub { width: 100%; max-width: calc(var(--pw-page, 2400px) + 2 * var(--nv-side)); margin-inline: auto; padding: 14px var(--nv-side) 40px; } .nv-page > * + *, .hub-dashboard > .nv-lead ~ * { margin-top: var(--nv-gap); }
 .nv-skip { position: absolute; z-index: 60; inset: 8px auto auto 8px; padding: 12px 18px; border-radius: var(--nv-r2); background: var(--nv-ink); color: var(--nv-on); transform: translateY(-200%); } .nv-skip:focus { transform: none; }
 .nv-ambient { --nv-much: 1; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; background: linear-gradient(color-mix(in oklab, var(--nv-ground) 92%, var(--nv-ice)), var(--nv-ground) 46%, color-mix(in oklab, var(--nv-ground) 88%, #03070c)); }
 .nv-ambient i { position: absolute; top: -46%; left: calc(var(--nv-sun, .55) * 100%); width: 62vw; height: 125%; margin-left: -31vw; rotate: 15deg; background: radial-gradient(closest-side, hsl(var(--color-primary) / .27), hsl(var(--color-primary) / .1) 52%, transparent); opacity: var(--nv-much); transition: left 1.6s var(--nv-ease); }
@@ -53,7 +53,7 @@ body[data-paywarr-theme="paywarr-nova"]:not([data-pw-background]) > .ag-backdrop
 
 /* The bar at the top. It scrolls away for members: their places are in the deck. */
 .nv-header { position: relative; z-index: 24; } .is-visitor .nv-header { position: sticky; top: 0; background: color-mix(in oklab, var(--nv-ground) 90%, transparent); box-shadow: 0 1px var(--nv-line); }
-.nv-top { display: flex; align-items: center; gap: clamp(8px, 1.6vw, 22px); max-width: calc(var(--pw-page, 1256px) + 2 * var(--nv-side)); min-height: 76px; margin-inline: auto; padding-inline: var(--nv-side); }
+.nv-top { display: flex; align-items: center; gap: clamp(8px, 1.6vw, 22px); max-width: calc(var(--pw-page, 2400px) + 2 * var(--nv-side)); min-height: 76px; margin-inline: auto; padding-inline: var(--nv-side); }
 .nv-brand, .nv-brand > a { display: flex; align-items: center; gap: 11px; min-width: 0; min-height: 44px; } .nv-brand { flex: 0 1 auto; } .nv-brand span { font: 480 1.1875rem/1.2 var(--nv-font); letter-spacing: -.02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nv-brand :is(img, svg) { width: auto; max-width: 160px; }
 .nv-links { display: none; flex: 1; flex-wrap: wrap; gap: 0 4px; min-width: 0; padding-inline-start: 10px; } @media (min-width: 1024px) { .nv-links { display: flex; } }
 .nv-links :is(.nv-link, summary) { display: flex; align-items: center; min-height: 44px; padding: 0 12px; border-radius: var(--nv-r2); color: var(--nv-mut); transition: color .2s, background .2s; } .nv-links :is(.nv-link, summary):hover { color: var(--nv-ink); background: hsl(var(--color-base) / .08); } .nv-links :is([aria-current], [data-current]) { color: var(--nv-ink); box-shadow: inset 0 -2px var(--nv-ice); border-radius: 0; }
@@ -163,7 +163,7 @@ body:has(.nv-deck) :is(#wizarr-banner, #paywarr-ask, .paywarr-seasons-toggle) { 
 .nv-auth { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; align-items: center; gap: 40px; max-width: calc(1180px + 2 * var(--nv-side)); min-height: calc(100vh - 190px); margin-inline: auto; padding: 34px var(--nv-side); } .nv-auth:has(> .nv-photo) { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .nv-auth > .nv-photo { height: min(640px, 70vh); } .nv-form { width: 100%; max-width: 480px; padding: clamp(22px, 3.4vw, 40px); } .nv-form:has(.is-wide) { max-width: 620px; } .nv-form h1 { font-size: clamp(1.875rem, 3.4vw, 2.5rem) !important; } .nv-form form { display: grid; gap: 16px; text-align: start; } .nv-form form > h1 { margin-bottom: 8px; } .nv-form .flex-row { align-items: center; } .nv-form a:not(.nv-btn) { color: var(--nv-ice); }
 
 /* The foot of the page */
-.nv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 30px; width: 100%; max-width: calc(var(--pw-page, 1256px) + 2 * var(--nv-side)); margin-inline: auto; padding: 18px var(--nv-side); color: var(--nv-mut); font-size: .9063rem; } .nv-foot > span { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: center; } .nv-foot :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; } .nv-foot :is(a, button):hover { color: var(--nv-ink); } .nv-still[aria-pressed="true"] { text-decoration: line-through; }
+.nv-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 30px; width: 100%; max-width: calc(var(--pw-page, 2400px) + 2 * var(--nv-side)); margin-inline: auto; padding: 18px var(--nv-side); color: var(--nv-mut); font-size: .9063rem; } .nv-foot > span { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: center; } .nv-foot :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; } .nv-foot :is(a, button):hover { color: var(--nv-ink); } .nv-still[aria-pressed="true"] { text-decoration: line-through; }
 /* A guest's phone: the calendar's button floats in this corner. */
 @media (max-width: 860px) { .is-visitor .nv-foot { padding-bottom: 76px; } }
 
@@ -255,7 +255,7 @@ body[data-paywarr-theme="paywarr-nova"] .pw-crypto-checkout:not([data-phase="con
 
 }
 /* Home is a river: each day is a column, today is wide and lit, and what is paid runs dry until it is paid again. */
-.nv-river { margin-inline: calc(50% - 50vw); overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 12px; scrollbar-width: thin; scrollbar-color: var(--nv-raise) transparent; } .nv-river > ol { display: flex; width: max-content; padding-inline: max(var(--nv-side), 50vw - var(--pw-page, 1256px) / 2); }
+.nv-river { margin-inline: calc(50% - 50vw); overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 12px; scrollbar-width: thin; scrollbar-color: var(--nv-raise) transparent; } .nv-river > ol { display: flex; width: max-content; padding-inline: max(var(--nv-side), 50vw - var(--pw-page, 2400px) / 2); }
 .nv-d { flex: none; display: flex; flex-direction: column; gap: 9px; width: 158px; min-height: 290px; padding: 9px 10px 14px; border-inline-start: 1px solid var(--nv-line); } .nv-d.is-rest { background: hsl(var(--color-base) / .03); }
 .nv-shell .nv-d h2 { min-height: 50px; color: var(--nv-mut); font-size: .9375rem; font-weight: 400; line-height: 1.3; } .nv-shell .nv-d h2 b { display: block; color: var(--nv-ink); font-size: 1.3125rem; }
 .nv-d.is-now { width: 245px; border-inline-start: 2px solid var(--nv-ice); border-radius: 0 18px 18px 0; background: linear-gradient(hsl(var(--color-primary) / .24), hsl(var(--color-primary) / .04)); } .nv-shell .nv-d.is-now h2 { color: var(--nv-ink); }
@@ -296,3 +296,6 @@ body[data-paywarr-theme="paywarr-nova"] .pw-crypto-checkout:not([data-phase="con
 [data-nv-effects="off"], [data-nv-effects="off"] *, [data-nv-effects="off"] ::before, [data-nv-effects="off"] ::after { animation: none !important; transition: none !important; }
 /* Checkout on a phone: the picture was seen on the product's page */
 @media (max-width: 860px) { .nv-order > .nv-thumb { display: none; } body:has(.nv-deck) { --pw-dock: 150px; } }
+
+/* The number at Tickets stands on its icon. */
+.nv-places .pw-count { position: absolute; top: 5px; inset-inline-start: calc(50% + 5px); margin: 0; }

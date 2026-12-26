@@ -1,5 +1,5 @@
 @php($row = (require base_path('themes/paywarr/data/records.php'))['invoice']($invoice))
-<div class="cr-wrap cr-page cr-slim">
+<div class="cr-wrap cr-page">
     @include('parts.invoice.payment')
     <x-back :href="route('invoices')">{{ __('navigation.invoices') }}</x-back>
     <article class="cr-pane cr-d2 cr-sheet cr-thread" aria-labelledby="cr-invoice">

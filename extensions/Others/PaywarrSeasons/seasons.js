@@ -849,8 +849,9 @@
 
     S.ensure = () => {
         // Keep the fixed canvas and toggle clear of Premium Access, even on Livewire navigation.
-        if (!document.querySelector('[data-paywarr-seasons]') || document.querySelector('[data-shop-buy], .pw-native-progress')) {
-            // This page has no effect (another page, or turned off): nothing runs.
+        if (!document.querySelector('[data-paywarr-seasons]') || document.querySelector('[data-shop-buy], .pw-native-progress')
+            || (document.documentElement.hasAttribute('data-pw-still') && !S.cfg.preview)) {
+            // This page has no effect (another page, or turned off, or the visitor stopped the design's movement): nothing runs.
             stop();
             canvas?.remove();
             button?.remove();
@@ -900,5 +901,6 @@
         }
     });
     document.addEventListener('livewire:navigated', () => S.ensure());
+    window.addEventListener('paywarr:still', () => S.ensure());
     S.ensure();
 })();

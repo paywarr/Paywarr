@@ -71,6 +71,9 @@ if [ "$what" = pages ] || [ "$what" = console ]; then
   # Moving a shop from a retired design, in this database; it leaves the settings as they were, and its note that it was done.
   docker cp "$ROOT/tests/overlay/retired-designs.php" "$NAME:/tmp/retired-designs.php" >/dev/null
   test "$(artisan tinker --execute='require "/tmp/retired-designs.php";' | tail -n 1)" = retired-designs-moved
+  # The number at Tickets: once per answered ticket until the customer opens it.
+  docker cp "$ROOT/tests/overlay/ticket-replies.php" "$NAME:/tmp/ticket-replies.php" >/dev/null
+  test "$(artisan tinker --execute='require "/tmp/ticket-replies.php";' | tail -n 1)" = ticket-replies-ok
 fi
 if [ "$what" = pages ]; then
   node "$ROOT/docker/smoke-test.cjs"

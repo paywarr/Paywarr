@@ -91,7 +91,6 @@ function read(field, at = Number(field.value)) {
 }
 document.addEventListener('input', (event) => {
     if (event.target.matches?.(slider)) read(event.target);
-    if (event.target.closest?.('.cr-desk, .pw-entry')) pass();
 });
 document.addEventListener('pointerout', (event) => event.target.matches?.(slider) && read(event.target));
 
@@ -116,43 +115,6 @@ document.addEventListener('pointermove', (event) => {
         pane.style.setProperty('--cr-ly', `${event.clientY - box.top}px`);
     });
 }, { passive: true });
-
-/* The pass: its edge is lit as far as the form is filled, and the name you write stands on it */
-const boxes = 'input:not([type="hidden"], [type="submit"], [type="search"]), textarea, select';
-function pass() {
-    const card = $('.cr-pass'), form = $('.cr-form form') ?? $('.pw-entry form');
-    if (!card?.offsetWidth) return;
-    const [ground, lit, tip] = $$('.cr-edge path', card), line = outline(card.offsetWidth, card.offsetHeight, corner(card));
-    [ground, lit, tip].forEach((path) => path.setAttribute('d', line));
-    const fields = $$(boxes, form ?? undefined).filter((field) => form && field.offsetParent && (field.required || field.matches('[type="email"], [type="password"], [type="text"]')));
-    const done = fields.filter((field) => (field.type === 'checkbox' ? field.checked : field.value.trim() !== '')).length, far = fields.length ? done / fields.length : 0;
-    lit.style.strokeDasharray = `${far} 2`;
-    lit.style.opacity = far ? 1 : 0;
-    tip.style.strokeDasharray = '.018 2';
-    tip.style.strokeDashoffset = -Math.max(0, far - 0.018);
-    tip.style.opacity = far > 0 && far < 1 ? 1 : 0;
-    const steps = $('[data-cr-steps]', card);
-    if (steps.childElementCount !== fields.length) { steps.className = 'cr-cells'; steps.style.setProperty('--cr-c', Math.max(1, fields.length)); steps.replaceChildren(...fields.map(() => make('i'))); }
-    [...steps.children].forEach((cell, index) => { cell.className = index < done ? 'cr-in' : index === done ? 'cr-now' : ''; });
-    const typed = (part) => $(`[name*="${part}"], [id*="${part}"], [wire\\:model*="${part}"]`, form ?? card)?.value?.trim() ?? '';
-    $('.cr-who', card).textContent = form ? [typed('first_name'), typed('last_name')].filter(Boolean).join(' ') || typed('email') : '';
-}
-/* The request and buy pages of the shop get the same pass, over their own form */
-function entry() {
-    const panel = $('.pw-entry[data-shop-access] .pw-entry-panel');
-    if (!panel || $('.cr-pass')) return;
-    const card = make('div', 'cr-pass'), line = draw('svg'), name = make('p', 'cr-hd'), foot = make('p', 'cr-kd');
-    card.setAttribute('aria-hidden', 'true');
-    line.setAttribute('class', 'cr-edge');
-    ['cr-a', 'cr-b', 'cr-c'].forEach((part) => { const path = draw('path'); path.setAttribute('class', part); if (part !== 'cr-a') path.setAttribute('pathLength', 1); line.append(path); });
-    name.append(make('b', '', shop()));
-    const steps = make('span');
-    steps.dataset.crSteps = '';
-    foot.append(make('span', '', location.host), steps);
-    card.append(line, name, make('p', 'cr-who'), foot);
-    panel.before(card);
-}
-const shop = () => words($('.cr-brand a')) || $('.cr-brand img')?.alt || '';
 
 /* From page to page: the new one comes a little closer */
 let left = false, ready = false;
@@ -302,7 +264,7 @@ function start() {
     if (!shell()) return;
     unwatch();
     tick();
-    $$('.cr-stage, .cr-act, .cr-tr, .pw-entry > .cr-pass').forEach((old) => old.remove()); // the page kept for "back" holds an old drawing
+    $$('.cr-stage, .cr-act, .cr-tr').forEach((old) => old.remove()); // the page kept for "back" holds an old drawing
     $$('.pw-crypto-checkout').forEach((page) => page.classList.remove('cr-drawn'));
     const page = $('.pw-crypto-checkout'), bar = $('progress', page);
     if (page) {
@@ -310,13 +272,11 @@ function start() {
         if (bar) watch.observe(bar, { attributes: true, attributeFilter: ['value', 'max'] });
         pay(true);
     }
-    entry();
-    pass();
     arrive();
     requestAnimationFrame(() => { ready = true; });
 }
 let wide = innerWidth;
-addEventListener('resize', () => { if (innerWidth === wide) return; wide = innerWidth; tick(true); pass(); });
-document.fonts?.ready.then(() => { tick(true); pass(); });
+addEventListener('resize', () => { if (innerWidth === wide) return; wide = innerWidth; tick(true); });
+document.fonts?.ready.then(() => { tick(true); });
 document.addEventListener('livewire:navigated', start);
 start(); // a module runs when the page is read, also when Livewire has already said so

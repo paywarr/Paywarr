@@ -35,6 +35,10 @@ trait Guided
     #[Locked]
     public bool $fromCenter = false;
 
+    /** The step it opens on: the second when the page that led here has asked the first already. */
+    #[Locked]
+    public int $firstStep = 1;
+
     public function mountGuided(): void
     {
         $this->fromCenter = Map::isFromCenter();
@@ -66,7 +70,7 @@ trait Guided
                     return isset($step[4]) ? $made->afterValidation($step[4]) : $made;
                 }, array_keys($steps), $steps),
                 Step::make(__('Look it over'))->icon('ri-check-double-line')->description(__('Everything on one page'))->schema([View::make($review)->viewData(['review' => fn () => $this->answers(array_map(fn ($field) => $field->getName(), $last))]), ...$last]),
-            ])->submitAction(new HtmlString('<button type="submit" class="c-button is-main" wire:loading.attr="disabled" wire:target="create">' . e(__('Create')) . '</button>')),
+            ])->startOnStep(fn () => $this->firstStep)->submitAction(new HtmlString('<button type="submit" class="c-button is-main" wire:loading.attr="disabled" wire:target="create">' . e(__('Create')) . '</button>')),
         ]);
     }
 

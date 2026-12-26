@@ -54,6 +54,7 @@ return [
     'answers' => 'Ask us about a plan, a payment or your account.',
     'waiting' => '{1} :count conversation is open.|[2,*] :count conversations are open.',
     // The places in a member's menu (data/places.php).
+    'new_replies' => ':count new reply|:count new replies',
     'places' => ['home' => 'Home', 'watch' => 'Watch', 'stats' => 'My stats', 'subscriptions' => 'Subscriptions', 'billing' => 'Billing', 'support' => 'Support', 'shop' => 'Shop', 'more' => 'More', 'menu' => 'Main menu', 'to_pay' => ':count to pay'],
     'mode' => 'Dark colors',
     'as_table' => 'As a table',

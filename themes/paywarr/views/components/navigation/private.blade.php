@@ -9,7 +9,7 @@
     <div class="flex items-center gap-2">
         <livewire:components.locale-switch />
         @unless(request()->routeIs('login'))
-            <a class="text-primary font-semibold" href="{{ route('login') }}">{{ __('navigation.login') }}</a>
+            <a class="text-primary font-semibold" href="{{ route('login') }}">{{ __('auth.sign_in') }}</a>
         @endunless
     </div>
 </nav>

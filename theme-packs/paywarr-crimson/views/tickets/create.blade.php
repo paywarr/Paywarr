@@ -1,4 +1,4 @@
-<div class="cr-wrap cr-page cr-slim">
+<div class="cr-wrap cr-page">
     <x-back :href="route('tickets')">{{ __('navigation.tickets') }}</x-back>
     @include('parts.ticket.first')
     <section class="cr-pane cr-d1 cr-pad cr-fields" aria-labelledby="cr-ask">

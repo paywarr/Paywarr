@@ -1,4 +1,4 @@
-<div class="jd-page is-narrow">
+<div class="jd-page">
     <a class="jd-back" href="{{ route('tickets') }}" wire:navigate><x-ri-arrow-left-line aria-hidden="true" />{{ __('navigation.tickets') }}</a>
     <header class="jd-head"><h1 id="jd-ticket">{{ __('ticket.create_ticket') }}</h1></header>
     @include('parts.ticket.first')

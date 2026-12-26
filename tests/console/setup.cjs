@@ -133,9 +133,12 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
     await step('a media server is set up, kept and copied', async () => {
       await open('/admin/integrations?add=1');
       await page.locator('.c-pick a', { hasText: 'Jellyfin' }).click();
+      // The type is chosen already, so it opens on the connection; Back still leads to it.
+      await page.locator('.fi-sc-wizard-header-step.fi-active', { hasText: 'Connection' }).waitFor();
+      await press('Back');
       await page.locator('.c-cards').waitFor();
       assert.ok(await page.locator('.c-cards input[value=jellyfin]').isChecked());
-      await press('Next');
+      await next('Connection');
       await field('settings.host').fill(stub + '/jellyfin');
       await field('settings.public_url').fill('https://watch.example.com');
       await field('settings.api_key').fill('wrong');

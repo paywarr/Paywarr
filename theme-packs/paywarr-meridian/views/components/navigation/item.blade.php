@@ -8,5 +8,5 @@
     @endforeach
 </details>
 @else
-<a class="mr-link" href="{{ $link['url'] }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active'] ?? false) aria-current="page" @endif>{{ $link['name'] }}</a>
+<a class="mr-link" href="{{ $link['url'] }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active'] ?? false) aria-current="page" @endif>{{ $link['name'] }}<x-navigation.count :link="$link" /></a>
 @endif

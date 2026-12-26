@@ -1,5 +1,5 @@
 @php($row = (require base_path('themes/paywarr/data/records.php'))['invoice']($invoice))
-<div class="nv-page is-narrow">
+<div class="nv-page">
     @include('parts.invoice.payment')
     <a class="nv-back" href="{{ route('invoices') }}" wire:navigate><x-ri-arrow-left-line aria-hidden="true" />{{ __('navigation.invoices') }}</a>
     {{-- Paper: the one light surface in Nova, as it will look when it is printed. --}}

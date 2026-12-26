@@ -871,13 +871,18 @@ HTML
   page ? page.prepend(el) : document.body.append(el);
   el.classList.toggle('is-in-page', !!page);
   // In line with what follows: a design's page has its padding on the first box in it.
+  const slid = (box) => { let x = 0; for (; box && box !== page; box = box.parentElement) x += new DOMMatrixReadOnly(getComputedStyle(box).transform).m41; return x; };
   const fit = () => {
     const within = (box) => {
       const edge = box.getBoundingClientRect(), style = getComputedStyle(box);
       return [edge.left + parseFloat(style.paddingLeft), edge.right - parseFloat(style.paddingRight)];
     };
     const [left, right] = within(page);
-    const [from, to] = within([...page.children].find((box) => box !== el && box.offsetWidth) || page);
+    let next = [...page.children].find((box) => box !== el && box.offsetWidth);
+    // A front page's outer box can fill the window; its first full row then holds the padding.
+    while (next && next.offsetWidth >= page.clientWidth && !parseFloat(getComputedStyle(next).paddingLeft) && next.firstElementChild?.offsetWidth) next = next.firstElementChild;
+    // A page that is still sliding in is measured where it ends.
+    const [from, to] = within(next || page).map((edge) => edge - (next ? slid(next) : 0));
     // Never closer than 1rem to the window's sides.
     el.style.marginLeft = Math.max(0, from - left, 16 - left) + 'px';
     el.style.marginRight = Math.max(0, right - to, right - document.documentElement.clientWidth + 16) + 'px';

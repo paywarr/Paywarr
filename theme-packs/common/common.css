@@ -55,7 +55,7 @@ body:has(#wizarr-banner:not([hidden], .is-in-page)) { padding-bottom: 9rem; }
 .pw-frame-page h2.mt-4 { margin: 10px 0 20px; }
 .pw-frame-page .grid > .bg-background-secondary.p-3 { padding: 22px; gap: 12px; }
 /* Pages of Paywarr and other extensions: the design sets the width, the heading and the lists (--pw-plain-*). */
-.wh-v2 main > .container.mt-14 { max-width: var(--pw-plain-width, 46rem) !important; margin-top: 0; padding: var(--pw-plain-padding); }
+.wh-v2 main > :is(.container.mt-14, #paywarr-stats.container) { max-width: var(--pw-plain-width, 46rem) !important; margin-top: 0; padding: var(--pw-plain-padding); }
 .wh-v2 main > .container.mt-14 > h1 { font-size: var(--pw-plain-title) !important; font-weight: inherit; line-height: 1.08; margin-bottom: 28px !important; }
 .wh-v2 main > .container.mt-14 > :is(.bg-background-secondary, details) { border-radius: var(--wh-radius) !important; }
 .wh-v2 main > .container.mt-14 > details summary { padding-block: 4px; }
@@ -83,3 +83,6 @@ body:has(#wizarr-banner:not([hidden], .is-in-page)) { padding-bottom: 9rem; }
 .wh-v2 .pw-more > div a { display: block; padding: 10px 14px; border: 0; border-radius: 6px; white-space: normal; background: none; color: inherit; } .wh-v2 .pw-more > div a:is(:hover, [aria-current]) { background: hsl(var(--color-primary) / .16); }
 
 .pw-mode { display: grid; place-items: center; width: 44px; height: 44px; } .pw-mode svg { width: 20px; height: 20px; }
+
+/* The browser draws the tick, so it is readable on every accent. */
+.wh-v2 main .form-checkbox { appearance: auto; accent-color: hsl(var(--color-primary)); }

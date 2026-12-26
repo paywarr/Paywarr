@@ -3,6 +3,6 @@
 @if($links)
 <details {{ $attributes->merge(['class' => 'pw-more']) }}>
     <summary @if(collect($links)->contains(fn ($link) => $link['active'] ?? false)) data-current @endif>{{ $slot }}<span>{{ __('More') }}</span></summary>
-    <div>@foreach($links as $link)<a href="{{ $link['url'] }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active'] ?? false) aria-current="page" @endif>{{ $link['name'] }}</a>@endforeach</div>
+    <div>@foreach($links as $link)<a href="{{ $link['url'] }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active'] ?? false) aria-current="page" @endif>{{ $link['name'] }}<x-navigation.count :link="$link" /></a>@endforeach</div>
 </details>
 @endif

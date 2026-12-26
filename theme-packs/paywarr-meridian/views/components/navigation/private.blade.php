@@ -4,7 +4,7 @@
     <div class="mr-door-tools">
         <livewire:components.locale-switch />
         @unless(request()->routeIs('login'))
-        <a class="mr-text-link" href="{{ route('login') }}">{{ __('navigation.login') }}</a>
+        <a class="mr-text-link" href="{{ route('login') }}">{{ __('auth.sign_in') }}</a>
         @endunless
     </div>
 </header>

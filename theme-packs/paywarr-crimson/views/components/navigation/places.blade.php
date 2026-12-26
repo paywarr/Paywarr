@@ -15,18 +15,19 @@
     <a href="{{ $place['to'] }}" @if($place['spa'] ?? true) wire:navigate @endif @if($place['active']) aria-current="page" @endif>
         <x-dynamic-component :component="$place['icon'] ?? 'ri-arrow-right-s-line'" aria-hidden="true" /><span>{{ $place['name'] }}</span>
         @if($due && $to($place) === rtrim(route('invoices'), '/'))<em><span class="sr-only">{{ __('paywarr-theme::overview.outstanding') }}</span></em>@endif
+        <x-navigation.count :link="$place" />
     </a>
     @endforeach
 </nav>
 @else
 @php($known = [$home, rtrim(route('home'), '/'), ...$dashboardUrls])
-@php($more = $places->slice(5)->map(fn ($place) => ['name' => $place['name'], 'url' => $place['to'], 'spa' => $place['spa'] ?? true, 'active' => $place['active']])
+@php($more = $places->slice(5)->map(fn ($place) => ['name' => $place['name'], 'url' => $place['to'], 'spa' => $place['spa'] ?? true, 'active' => $place['active'], 'count' => $place['count'] ?? 0])
     ->concat($more)
     ->concat(collect($topLinks)->flatMap(fn ($link) => $link['children'] ?? [] ?: [$link])->filter(fn ($link) => !empty($link['url']) && ($link['condition'] ?? true) && !in_array(rtrim($link['url'], '/'), $known, true)))
     ->when($staff['staffPanel'] ?? false, fn ($links) => $links->push(['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false]))
     ->concat(collect($staff['links'] ?? [])->filter(fn ($link) => !empty($link['url']))))
 <nav class="cr-words" aria-label="{{ __('Main pages') }}">
-    @foreach($places->take(5) as $place)<a href="{{ $place['to'] }}" @if($place['spa'] ?? true) wire:navigate @endif @if($place['active']) aria-current="page" @endif>{{ $place['name'] }}</a>@endforeach
+    @foreach($places->take(5) as $place)<a href="{{ $place['to'] }}" @if($place['spa'] ?? true) wire:navigate @endif @if($place['active']) aria-current="page" @endif>{{ $place['name'] }}<x-navigation.count :link="$place" /></a>@endforeach
     <x-navigation.more :links="$more->values()->all()" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false; $el.firstElementChild.focus()" />
 </nav>
 @endif

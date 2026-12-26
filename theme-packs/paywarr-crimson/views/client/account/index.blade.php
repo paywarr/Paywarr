@@ -1,4 +1,4 @@
-<div class="cr-wrap cr-page cr-slim">
+<div class="cr-wrap cr-page">
     <header class="cr-page-h cr-who-h">
         <img class="cr-thumb" src="{{ auth()->user()->avatar }}" alt="" width="56" height="56">
         <div><h1>{{ __('navigation.account') }}</h1><p>{{ auth()->user()->email }}</p></div>
