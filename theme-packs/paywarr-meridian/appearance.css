@@ -48,7 +48,7 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] {
 
 .mr-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; width: 100%; max-width: var(--pw-page, 1360px); margin-inline: auto; padding: 28px clamp(16px, 5vw, 80px); color: var(--mr-muted); font-size: .86rem; }
 .mr-footer a:hover { color: var(--mr-brass); }
-.mr-door { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 24px clamp(16px, 4vw, 64px) 0; }
+.mr-door { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 12px clamp(16px, 4vw, 64px); }
 .mr-door-brand { display: flex; align-items: center; gap: 12px; font-family: var(--mr-display); font-size: 1.5rem; }
 .mr-door-tools { display: flex; align-items: center; gap: 14px; min-height: 40px; }
 .mr-page, .wh-v2 .hub { width: 100%; max-width: var(--pw-page, 1360px); margin: 0 auto; padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; overflow-wrap: anywhere; }
@@ -499,13 +499,6 @@ body[data-paywarr-theme="paywarr-meridian"] .pw-monero__success { border-radius:
 /* ---- Access: an invitation, not a form. The extension's markup, actions and texts stay as they are. ---- */
 body[data-paywarr-theme="paywarr-meridian"] .pw-entry { --accent: var(--mr-brass); --panel: var(--mr-sheet); --line: var(--mr-line-strong); font-family: var(--mr-display); }
 body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel { position: relative; isolation: isolate; overflow: hidden; border-radius: 20px; padding: clamp(1.5rem, 5vw, 3.5rem); box-shadow: var(--mr-shadow); }
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel::before { content: ""; position: absolute; z-index: -1; width: 560px; aspect-ratio: 1; inset-inline-start: -180px; top: -260px; border-radius: 50%;
-    border: 1px solid hsl(var(--color-base) / .07); box-shadow: 0 0 0 70px hsl(var(--color-base) / .012), inset 0 0 0 70px hsl(var(--color-base) / .012); background: radial-gradient(circle, hsl(var(--color-primary) / .14), transparent 62%); pointer-events: none; }
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel::after { content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
-    background: linear-gradient(140deg, hsl(var(--color-primary) / .55), transparent 30%, transparent 72%, hsl(var(--color-secondary) / .3));
-    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; }
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry h1 { font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 600; letter-spacing: -.05em; line-height: 1.02; }
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-hero { min-height: clamp(16rem, 34vw, 24rem); }
 body[data-paywarr-theme="paywarr-meridian"] .pw-entry :is(.pw-entry-primary, .pw-entry-secondary) { border-radius: var(--mr-r-sm); font-weight: 600; min-height: 48px; transition: transform var(--mr-fast), box-shadow var(--mr-fast), background var(--mr-fast); }
 body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-primary { background: linear-gradient(180deg, color-mix(in oklab, var(--mr-brass) 100%, white 12%), var(--mr-brass)); border-color: color-mix(in oklab, var(--mr-brass) 80%, black); box-shadow: 0 1px 0 hsl(0 0% 100% / .25) inset, 0 10px 28px -12px hsl(var(--color-primary) / .6); }
 body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-secondary { color: hsl(var(--color-base)); border-color: var(--mr-line-strong); background: hsl(var(--color-base) / .03); }
@@ -614,16 +607,6 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] { --mr-gold-1: color-mix(in ok
 
 /* ---------- Access: a cinematic threshold ---------- */
 body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel { background: transparent; border: 0; box-shadow: none; overflow: visible; padding-inline: clamp(4px, 2vw, 24px); }
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel::after { display: none; }
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel::before { width: min(720px, 120vw); inset-inline-start: 50%; top: 50%; translate: -50% -50%;
-    border: 0; box-shadow: none; -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
-    background: conic-gradient(from var(--mr-a), hsl(var(--color-base) / .05), var(--mr-gold-1) 10%, hsl(var(--color-base) / .05) 22%, hsl(var(--color-base) / .05) 60%, hsl(var(--color-secondary) / .5) 68%, hsl(var(--color-base) / .05) 78%); }
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-hero { position: relative; min-height: clamp(24rem, 62vh, 40rem); }
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-hero::before { content: ""; position: absolute; z-index: -1; inset: 50% auto auto 50%; width: min(560px, 90vw); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%; pointer-events: none;
-    width: min(640px, 92vw); background: radial-gradient(circle, hsl(var(--color-background)) 0 54%, hsl(var(--color-primary) / .55) 55.5%, hsl(var(--color-primary) / .14) 60%, transparent 71%); filter: blur(.5px); }
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry h1 { font-size: clamp(3rem, 7.4vw, 6.4rem); line-height: .9; letter-spacing: -.06em;
-    background: linear-gradient(180deg, hsl(var(--color-base)) 35%, hsl(var(--color-base) / .5)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-actions { padding: 10px; border-radius: 22px; background: hsl(var(--color-background-secondary) / .6); backdrop-filter: blur(18px); box-shadow: var(--mr-depth); }
 body[data-paywarr-theme="paywarr-meridian"] .pw-entry :is(.pw-entry-primary, .pw-entry-secondary) { justify-content: space-between; padding-inline: 20px; min-height: 58px; border-radius: 14px; font-size: 1.02rem; }
 body[data-paywarr-theme="paywarr-meridian"] .pw-entry :is(.pw-entry-primary, .pw-entry-secondary)::after { content: ""; width: 18px; height: 18px; flex: none; background: currentColor; transition: translate var(--mr-fast) var(--mr-ease);
     -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M13 6l6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
@@ -665,8 +648,6 @@ body[data-paywarr-theme="paywarr-meridian"] .pw-monero__success h2 { font-size: 
 @media (prefers-reduced-motion: no-preference) {
     .ag-motion .mr-option.is-popular::before { animation: mr-orbit 9s linear infinite; }
     .ag-motion .mr-stage::before { animation: mr-horizon 14s ease-in-out infinite; }
-    body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel::before { animation: mr-orbit 22s linear infinite; }
-    body[data-paywarr-theme="paywarr-meridian"] .pw-entry h1 { animation: mr-title 1300ms var(--mr-ease) both; }
     body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-actions { animation: mr-lift 900ms 250ms var(--mr-ease) both; }
     body[data-paywarr-theme="paywarr-meridian"] .pw-crypto-checkout:not([data-phase="credited"]):not([data-phase="expired"]) .pw-crypto__signal-ring { animation: mr-orbit 2.6s linear infinite; }
     body[data-paywarr-theme="paywarr-meridian"] .pw-crypto-checkout[data-phase="confirming"] .pw-crypto__progress-track::after { animation: mr-sweep 2.4s var(--mr-ease) infinite; }
@@ -759,21 +740,16 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] { --mr-muted: color-mix(in okl
 .mr-shell :is(input:not([type=checkbox]):not([type=radio]), select, textarea):focus-visible { outline: 2px solid hsl(var(--color-primary) / .8); outline-offset: 1px; }
 
 /* Access: the eclipse belongs to the threshold only; forms and detail screens stay calm. */
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry:not([data-entry-screen="home"]) .pw-entry-panel::before,
-body[data-paywarr-theme="paywarr-meridian"] .pw-entry:not([data-entry-screen="home"]) .pw-entry-hero::before { display: none; }
 body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-detail { padding: clamp(24px, 4vw, 48px); border-radius: 24px; background-color: var(--mr-sheet); background-image: var(--mr-lit); box-shadow: var(--mr-depth); }
 body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-detail h1 { font-size: clamp(2.2rem, 4.4vw, 3.4rem); }
 
 /* Decoration setting: calm drops grain and eclipse rings; off drops lighting too. */[data-mr-effects="calm"] .mr-ambient::after, [data-mr-effects="off"] .mr-ambient::after,
-[data-mr-effects="calm"] .pw-entry .pw-entry-panel::before, [data-mr-effects="off"] .pw-entry .pw-entry-panel::before,
-[data-mr-effects="calm"] .pw-entry .pw-entry-hero::before, [data-mr-effects="off"] .pw-entry .pw-entry-hero::before,
 [data-mr-effects="off"] .mr-ambient, [data-mr-effects="off"] .mr-stage::before,
 [data-mr-effects="off"] .mr-side::after, [data-mr-effects="off"] .mr-option::after,
 [data-mr-effects="off"] .pw-monero__success::before, [data-mr-effects="off"] .pw-monero__success::after { display: none !important; }
 [data-mr-effects="off"] .mr-option { transform: none !important; }
 .mr-skip { position: fixed; inset: 12px auto auto 12px; z-index: 60; padding: 10px 16px; border-radius: 10px; background: var(--mr-gold-1); color: hsl(var(--color-on-primary, var(--color-background))); font-weight: 600; text-decoration: none; transform: translateY(-160%); transition: transform var(--mr-fast); }
 .mr-skip:focus-visible { transform: none; }
-@media (max-width: 45rem) { body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-panel::before { display: none; } }
 /* Light palettes: softer depth, no grain. */
 body.wh-v2[data-paywarr-theme="paywarr-meridian"]:not(.dark) { --mr-depth: 0 1px 0 hsl(0 0% 100% / .8) inset, 0 0 0 1px hsl(var(--color-neutral) / .7), 0 18px 40px -24px hsl(225 30% 20% / .22), 0 40px 90px -60px hsl(var(--color-primary) / .25); }
 body.wh-v2[data-paywarr-theme="paywarr-meridian"]:not(.dark) .mr-ambient::after { display: none; }
@@ -903,3 +879,10 @@ body:has(.paywarr-seasons-toggle) .mr-side { padding-bottom: 68px; }
     body:has(.mr-main :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea):focus) .mr-dock, body:has(.mr-main .CodeMirror-focused) .mr-dock { display: none; }
 }
 @media print { .mr-dock { display: none !important; } }
+/* The closed shop: the ways in stand inside the ring, as the plan does on the open front page */
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry { width: min(100% - 2rem, 78rem); } body[data-paywarr-theme="paywarr-meridian"] .pw-entry h1 { font-size: clamp(2.5rem, 1.5rem + 3.4vw, 4.4rem); font-weight: 300 !important; line-height: 1.04; letter-spacing: -.035em; } body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-detail h1 { font-size: clamp(2rem, 1.4rem + 2vw, 3rem); }
+body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-actions:not(:has(> *)) { display: none; } body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-actions :is(.pw-entry-links, .pw-entry-copy) { justify-content: center; text-align: center; }
+@media (min-width: 1280px) {
+    body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: min(66vh, 44rem); }
+    [data-mr-effects]:not([data-mr-effects="off"]) .pw-entry .pw-entry-actions:has(> *) { align-content: center; justify-self: center; width: min(100% - 80px, 500px); aspect-ratio: 1; padding: 40px 74px; border: 5px solid var(--mr-gold-1); border-radius: 50%; box-shadow: 0 0 0 30px hsl(var(--color-background)), 0 0 0 31px hsl(var(--color-base) / .13), 0 0 0 64px hsl(var(--color-background)), 0 0 0 65px hsl(var(--color-base) / .08); }
+}
