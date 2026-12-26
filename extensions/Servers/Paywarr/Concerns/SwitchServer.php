@@ -7,7 +7,7 @@ use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -250,7 +250,7 @@ trait SwitchServer
             }
         }
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Change media server'), $html, $notice, $error)), 'title' => self::t('Change media server')]);
+        return CustomerPage::show('switch-server', self::t('Change media server'), ['notice' => $notice, 'error' => $error, 'body' => $html], 'wizarr::customer.body');
     }
 
     private function switchPageUrl(Service $service): string

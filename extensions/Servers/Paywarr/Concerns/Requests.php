@@ -30,6 +30,7 @@ use Illuminate\Support\Str;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
 use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
@@ -471,7 +472,7 @@ trait Requests
         $data['notice'] = session('wizarr_requests_notice');
         $data['error'] = session('wizarr_requests_error');
 
-        return view('layouts.app', ['slot' => new HtmlString($this->requestsHtml($data, route('extensions.wizarr.requests'), csrf_token())), 'title' => self::t('Requests')]);
+        return CustomerPage::show('requests', self::t('Requests'), ['body' => $this->requestsHtml($data, route('extensions.wizarr.requests'), csrf_token())] + $data, 'wizarr::customer.plain');
     }
 
     /** POST /paywarr/requests */

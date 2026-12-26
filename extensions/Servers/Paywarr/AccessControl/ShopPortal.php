@@ -8,6 +8,7 @@ use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 final class ShopPortal
@@ -90,9 +91,8 @@ final class ShopPortal
             'invitation' => $copy['register_heading'],
             default => $copy[$mode === 'invite' ? 'title_invite' : 'title_application'],
         };
-        $html = view('wizarr::client.shop-access', compact('mode', 'user', 'verified', 'status', 'apply', 'copy', 'full', 'buy', 'attempt', 'screen'))->render();
 
-        return response()->view('layouts.app', ['slot' => new HtmlString($html), 'title' => $title])
+        return response(CustomerPage::show('shop-access', $title, compact('mode', 'user', 'verified', 'status', 'apply', 'copy', 'full', 'buy', 'attempt', 'screen'), 'wizarr::client.shop-access'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')
             ->header('Referrer-Policy', 'no-referrer');
     }
@@ -148,11 +148,10 @@ final class ShopPortal
         }
         $copy = AdmissionCopy::texts();
         $currency = session('currency', config('settings.default_currency'));
-        $html = view('wizarr::client.shop-buy', ['copy' => $copy, 'user' => $user, 'verified' => $verified, 'eligible' => $eligible,
-            'open' => $open, 'once' => $once, 'catalog' => $catalog, 'chosen' => $chosen, 'terms' => $settings['terms'], 'currency' => $currency,
-            'impersonating' => session()->has('impersonating')])->render();
 
-        return response()->view('layouts.app', ['slot' => new HtmlString($html), 'title' => $copy['buy_heading']])
+        return response(CustomerPage::show('shop-buy', $copy['buy_heading'], ['copy' => $copy, 'user' => $user, 'verified' => $verified, 'eligible' => $eligible,
+            'open' => $open, 'once' => $once, 'catalog' => $catalog, 'chosen' => $chosen, 'terms' => $settings['terms'], 'currency' => $currency,
+            'impersonating' => session()->has('impersonating')], 'wizarr::client.shop-buy'))
             ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow')->header('Referrer-Policy', 'no-referrer');
     }
 

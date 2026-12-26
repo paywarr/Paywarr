@@ -5,7 +5,6 @@ namespace Paymenter\Extensions\Others\PaywarrStats\Concerns;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Others\PaywarrStats\AdminOverview;
 use Paymenter\Extensions\Others\PaywarrStats\PlaybackCheck;
 use Throwable;
@@ -29,10 +28,9 @@ trait Playback
             $check = null;
         }
 
-        return view('layouts.app', [
-            'slot' => new HtmlString($this->playbackHtml($check, rtrim(route('extensions.paywarr-stats'), '/'))),
-            'title' => self::t('Check my playback'),
-        ]);
+        $base = rtrim(route('extensions.paywarr-stats'), '/');
+
+        return $this->customerPage('stats-playback', self::t('Check my playback'), $this->playbackHtml($check, $base), ['check' => $check, 'base' => $base]);
     }
 
     /**

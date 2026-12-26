@@ -4,7 +4,7 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -144,7 +144,7 @@ trait WhatsNew
         $user->properties()->updateOrCreate(['key' => self::WHATS_NEW_SEEN], ['name' => 'What\'s new: seen', 'value' => (string) $now]);
         Cache::forget(self::newsCountKey($user->id));
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('What\'s new'), self::whatsNewHtml($published, $seen))), 'title' => self::t('What\'s new')]);
+        return CustomerPage::show('whats-new', self::t('What\'s new'), ['body' => self::whatsNewHtml($published, $seen)], 'wizarr::customer.body');
     }
 
     /** How many news the customer hasn't seen; kept 5 minutes, until they look or the news change. */

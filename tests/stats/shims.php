@@ -147,6 +147,13 @@ namespace {
     /** view(): the name and data, as a page would get them. */
     function view($name = null, array $data = [])
     {
+        if ($name === null) {
+            return new class
+            {
+                public function exists(string $view): bool { return false; }
+            };
+        }
+
         return ['view' => $name] + $data;
     }
 
