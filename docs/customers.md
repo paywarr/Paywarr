@@ -163,7 +163,11 @@ open to visitors who have the address) lists every media server,
 up or down, the notices, and those of the last 14 days. A media server that
 goes down (two checks in a row, every minute: Tracearr's servers, and every
 Silo) gets a notice by itself, posted in the announcements channel, and ended
-when it is back. Your own notices are made in admin (see Admin).
+when it is back. A server that Tracearr or Tautulli calls down is asked directly
+first, when Paywarr connects to it itself: if it answers, customers hear nothing
+and the shop's alerts say that the statistics program lost its connection. A
+server that is taken away there is gone from this page after ten minutes. Your
+own notices are made in admin (see Admin).
 
 Planned maintenance shows as a countdown in the bar from the first reminder,
 and under **Planned maintenance** on `/status`. Reminders come by the ways you

@@ -753,6 +753,35 @@ test('maintenance mode: customers get "We are back at", admins, sign-in, /status
     \App\Models\Property::$rows = [];
     \Illuminate\Support\Facades\Cache::$store = [];
 });
+test('status: a server that answers Paywarr is not called down, and a notice does not outlive its server', function () {
+    \App\Models\Property::$rows = [];
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
+    $now = time();
+    $plex = fn (string $status) => [['server_name' => 'Home Plex', 'server_type' => 'plex', 'status' => $status, 'historical' => false]];
+    $yes = fn (string $type, string $name) => [$type, $name] === ['plex', 'Home Plex'];
+    $no = fn () => false;
+    foreach ([0, 60, 120] as $after) {
+        $state = ext()->monitorStatus($now + $after, $plex('down'), [], $yes);
+    }
+    same([true, true], [$state['tracearr:Home Plex']['up'], $state['tracearr:Home Plex']['doubted']], 'it answers: up, and the admin is told of the doubt');
+    same([], $W::activeNotices($now + 120), 'and customers hear nothing');
+
+    ext()->monitorStatus($now + 180, $plex('down'), [], $no);
+    ext()->monitorStatus($now + 240, $plex('down'), [], $no);
+    same(['Home Plex is down'], array_column($W::activeNotices($now + 240), 'title'), 'it answers nobody: down');
+    ext()->monitorStatus($now + 2000, $plex('unknown'), [], $no);
+    same(1, count($W::activeNotices($now + 2000)), 'the play source does not know: the notice stays');
+    ext()->monitorStatus($now + 2060, $plex('unknown'), [], $yes);
+    same([], $W::activeNotices($now + 2061), 'but it answers Paywarr: over');
+
+    ext()->monitorStatus($now + 3000, $plex('down'), [], $no);
+    ext()->monitorStatus($now + 3060, $plex('down'), [], $no);
+    ext()->monitorStatus($now + 3120, [], [], $no);
+    same(1, count($W::activeNotices($now + 3121)), 'missing once: could be a blip');
+    $state = ext()->monitorStatus($now + 3700, [], [], $no);
+    same([[], []], [$state, $W::activeNotices($now + 3701)], 'taken away: no server, no notice');
+    \App\Models\Property::$rows = [];
+});
 test('maintenance: a server down during it gives no outage notice or post; still down after, it does', function () {
     \App\Models\Property::$rows = [];
     \Illuminate\Support\Facades\Cache::$store = [];
