@@ -3,14 +3,16 @@
 <div class="nv-page">
     <a class="nv-back" href="{{ route('services') }}" wire:navigate><x-ri-arrow-left-line aria-hidden="true" />{{ __('services.services') }}</a>
     <header class="nv-head"><div><h1>{{ $row['title'] }}</h1><p>{{ $row['price'] }} {{ $row['period'] }}</p></div><p class="nv-st" data-tone="{{ $row['tone'] }}">{{ $row['status'] }}</p></header>
-    @if($row['renews'] && $row['progress'] !== null)
-    <section class="nv-reach" aria-label="{{ __('services.renews_on') }} {{ $row['renews'] }}">
-        <p><small>{{ __('services.renews_on') }}</small><b>{{ $row['renews'] }}</b></p>
-        <p><small>{{ Str::ucfirst(trans_choice('paywarr-theme::overview.days', $row['days'])) }}</small><b>{{ $row['days'] }}</b></p>
-        <x-period :row="$row" />
+    @include('parts.service.alert')
+    @php($calendar = in_array($service->status, ['active', 'suspended'], true) ? (require base_path('themes/paywarr/data/calendar.php'))($service) : null)
+    @php($paid = $calendar['rows'][0] ?? null)
+    @if($paid && $paid['bars'])
+    @php($per = 100 / $calendar['days'])
+    <section class="nv-pane nv-paid" aria-labelledby="nv-paid">
+        <header><div><h2 id="nv-paid">{{ $paid['state'] }}</h2><p class="nv-mut">{{ $paid['then'] }}</p></div>@if($paid['pay'])<a class="nv-btn {{ $paid['late'] ? '' : 'is-quiet' }}" href="{{ $paid['pay']['url'] }}" wire:navigate>{{ __('paywarr-theme::overview.calendar.pay', ['amount' => $paid['pay']['amount']]) }}</a>@endif</header>
+        <x-scrub :label="$paid['name']" :says="$calendar['says']" :at="$calendar['today']"><x-flow class="is-big" :bars="$paid['bars']" :end="($paid['end'] + $calendar['today']) * $per" :span="max(1, $paid['len'] ?: $calendar['days']) * $per" /></x-scrub>
     </section>
     @endif
-    @include('parts.service.alert')
     <div @class(['nv-cols' => count($views) > 0])>
         @if(count($views) > 0)<section class="nv-pane nv-access">@include('parts.service.extension')</section>@endif
         <aside class="nv-pane nv-facts" aria-labelledby="nv-facts">

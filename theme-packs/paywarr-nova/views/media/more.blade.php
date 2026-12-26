@@ -7,33 +7,34 @@
 @php($followed = collect($media['stats']['shows'] ?? [])->filter(fn ($show) => ($show['episodes'] ?? 0) > 0)->take(4))
 @php($name = fn (array $item) => ($item['show'] ?? '') ?: (string) $item['title'])
 @php($plain = fn (array $items) => array_map(fn ($item) => ['src' => $item['src'] ?? $item['poster'] ?? null, 'url' => $item['url'] ?? '', 'name' => $name($item), 'says' => isset($item['at']) ? now()->setTimestamp($item['at'])->isoFormat('D MMMM') : (string) ($item['year'] ?? '')], array_slice($items, 0, 14)))
-{{-- A play belongs to the lane with its server's name; when the names differ, to the only server of its type. Else it is on no lane. --}}
-@php($laneOf = function (array $item) use ($media) {
-    $same = array_values(array_filter($media['servers'], fn ($one) => $one['type'] === ($item['server_type'] ?? '')));
-    $named = array_values(array_filter($same, fn ($one) => strcasecmp($one['name'], (string) ($item['server'] ?? '')) === 0));
-    $one = $named[0] ?? (count($same) === 1 ? $same[0] : null);
-
-    return $one ? Str::slug($one['type'] . ' ' . $one['name']) : null;
-})
 @php($dayOf = fn (int $at) => (int) now()->startOfDay()->diffInDays(now()->setTimestamp($at)->startOfDay()))
-@php($lanes = collect($shelves['seen'])->filter(fn ($item) => $laneOf($item) && $dayOf($item['at']) >= -7 && $dayOf($item['at']) <= 0)->groupBy($laneOf))
-@foreach($lanes as $lane => $items)
-<ul class="nv-seen" data-place="nv-sv-{{ $lane }}">
-    @foreach($items->groupBy(fn ($item) => $dayOf($item['at'])) as $day => $seen)
-    @php($item = $seen[0])
-    <li @class(['is-now' => (int) $day === 0]) style="--nv-d: {{ 7 + $day }}">@if($item['url'])<a href="{{ $item['url'] }}" target="_blank" rel="noopener">@else<span>@endif<x-print :src="$item['src']" /><span class="sr-only">{{ now()->addDays((int) $day)->isoFormat('D MMMM') }}: {{ $seen->map($name)->implode(', ') }}</span>@if(count($seen) > 1)<small aria-hidden="true">+{{ count($seen) - 1 }}</small>@endif @if($item['url'])</a>@else</span>@endif</li>
+{{-- What was seen stands on its evening, and what comes on its day: the newest of each day, and how many more. --}}
+@php($seen = collect($shelves['seen'])->groupBy(fn ($item) => $dayOf($item['at'])))
+@php($ahead = collect($media['coming'])->groupBy(fn ($item) => $dayOf($item['at'])))
+@foreach(range(-7, 28) as $day)
+@if($seen->has($day) || $ahead->has($day))
+<div data-place="nv-day-{{ $day }}">
+    @foreach([['seen', $seen->get($day)], ['comes', $ahead->get($day)]] as [$kind, $items])
+    @if($items)
+    @php($url = $items[0]['url'] ?? '')
+    @php($src = $items[0]['src'] ?? $items[0]['poster'] ?? null)
+    @if($url)<a class="nv-ev is-film" data-kind="{{ $kind }}" href="{{ $url }}" target="_blank" rel="noopener">@else<div class="nv-ev is-film" data-kind="{{ $kind }}">@endif
+    @if($src)<img src="{{ $src }}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">@endif<b>{{ $name($items[0]) }}</b><span>{{ $kind === 'seen' ? __('Seen') : $t('Coming soon') }}@if(count($items) > 1), +{{ count($items) - 1 }}@endif</span>@if($url)</a>@else</div>@endif
+    @endif
     @endforeach
-</ul>
-@endforeach
-@php($ahead = collect($media['coming'])->filter(fn ($item) => $dayOf($item['at']) >= 0 && $dayOf($item['at']) <= 5)->groupBy(fn ($item) => $dayOf($item['at'])))
-@if($ahead->isNotEmpty())
-<div class="nv-sv" data-place="nv-ahead">
-    <p><b>{{ $t('Coming soon') }}</b>@if($media['comingUrl'])<a class="nv-go" href="{{ $media['comingUrl'] }}">{{ $t('See the calendar') }}</a>@endif</p>
-    <div class="nv-tr"><ul class="nv-seen is-ahead">@foreach($ahead as $day => $items)<li style="--nv-d: {{ 7 + $day }}"><span><x-print :src="$items[0]['poster']" /><span class="sr-only">{{ now()->addDays((int) $day)->isoFormat('D MMMM') }}: {{ $items->pluck('title')->implode(', ') }}</span>@if(count($items) > 1)<small aria-hidden="true">+{{ count($items) - 1 }}</small>@endif</span></li>@endforeach</ul></div>
 </div>
 @endif
+@endforeach
 @if(($media['stats']['streak'] ?? 0) > 1)<p class="nv-mut" data-place="nv-streak">{{ __(':count days in a row', ['count' => $media['stats']['streak']]) }}</p>@endif
-@if($media['playing'] && $media['streams'])<span data-place="nv-streams">{{ __(':count of :all', ['count' => min(count($media['playing']), $media['streams']), 'all' => $media['streams']]) }}</span>@endif
+@if($media['requests'] !== null)
+<section class="nv-pane" data-place="nv-req" aria-labelledby="nv-asked">
+    <header><h2 id="nv-asked">{{ __('Your requests') }}</h2><a class="nv-go" href="{{ $media['requests']['url'] }}">{{ __('Ask for a title') }}</a></header>
+    @if($media['requests']['mine'])
+    <ul class="nv-asked">@foreach($media['requests']['mine'] as $request)<li><p><b>{{ $request['title'] }}</b><span>{{ $request['text'] }}</span></p>@if($request['steps'] ?? [])<x-channel :steps="$request['steps']" />@endif</li>@endforeach</ul>
+    @else<p class="nv-mut">{{ $t('Missing a movie or a show? Ask for it, and follow it here.') }}</p>@endif
+    @if($media['requests']['left'])<p class="nv-mut nv-left">{{ implode(', ', $media['requests']['left']) }}</p>@endif
+</section>
+@endif
 @if($item = $shelves['continue'][0] ?? null)
 @php($now = $w['item']($item))
 {{-- Without a wide picture the poster stands in, and without that the pane is plain. --}}
@@ -46,9 +47,12 @@
     <div class="nv-stopped-f"><p>{{ implode(', ', array_filter([$now['left'], $item['server'] ?? ''])) }}</p>@if($now['button'])<a class="nv-btn" href="{{ $item['url'] }}" target="_blank" rel="noopener">{{ $now['button'] }}</a>@endif</div>
 </section>
 @endif
+@if(!$item && ($media['states']['plays']['state'] ?? null) === 'away')
+<p class="nv-word">{{ $t('What you have started can\'t all be read right now. Try again shortly.') }}</p>
+@endif
 @if($media['playing'])
 <section class="nv-pane" aria-labelledby="nv-live">
-    <header><h2 id="nv-live">{{ $t('Playing now') }}</h2></header>
+    <header><h2 id="nv-live">{{ $t('Playing now') }}@if($media['streams']) <small>{{ __(':count of :all streams', ['count' => min(count($media['playing']), $media['streams']), 'all' => $media['streams']]) }}</small>@endif</h2>@if(Route::has('extensions.wizarr.devices'))<a class="nv-go" href="{{ route('extensions.wizarr.devices') }}">{{ $t('My devices') }}</a>@endif</header>
     @foreach($media['playing'] as $stream)
     <div class="nv-live"><p><b>{{ $stream['title'] }}</b>@if($stream['episode']) {{ $stream['episode'] }}@endif<small>{{ implode(', ', array_filter([$stream['device'], $stream['server'], $stream['user'], $stream['paused'] ? __('paused') : ''])) }}</small></p>@include('parts.media.stop')<span class="nv-bar" aria-hidden="true"><i style="width: {{ (int) ($stream['percent'] ?? 0) }}%"></i></span></div>
     @endforeach
@@ -61,9 +65,7 @@
 </section>
 @endif
 @php($rows = array_filter(['new' => [__('New on your servers'), $shelves['new']], 'popular' => [$t('Popular now'), $shelves['popular']], 'because' => [$t('Because you watched :title', ['title' => $shelves['because']['title']]), $shelves['because']['items']]], fn ($row) => $row[1]))
-@if($rows || $media['requests'] !== null)
-<div class="nv-grid">
-    @if($rows)
+@if($rows)
     {{-- One row at a time. Radio fields choose which, so it works without a script. --}}
     <section class="nv-pane nv-picks" aria-label="{{ $t('On the server') }}">
         @foreach($rows as [$title, $items])
@@ -71,17 +73,6 @@
         <div class="nv-picked"><x-reel-row :label="$title" :items="$plain($items)" /></div>
         @endforeach
     </section>
-    @endif
-    @if($media['requests'] !== null)
-    <section class="nv-pane" aria-labelledby="nv-asked">
-        <header><h2 id="nv-asked">{{ __('Your requests') }}</h2><a class="nv-go" href="{{ $media['requests']['url'] }}">{{ __('Ask for a title') }}</a></header>
-        @if($media['requests']['mine'])
-        <ul class="nv-asked">@foreach($media['requests']['mine'] as $request)<li data-stage="{{ $request['stage'] }}"><b>{{ $request['title'] }}</b> <span>{{ $request['text'] }}</span></li>@endforeach</ul>
-        @else<p class="nv-mut">{{ $t('Missing a movie or a show? Ask for it, and follow it here.') }}</p>@endif
-        @if($media['requests']['left'])<p class="nv-mut nv-left">{{ implode(', ', $media['requests']['left']) }}</p>@endif
-    </section>
-    @endif
-</div>
 @endif
 @if($month || $followed->isNotEmpty())
 <div class="nv-grid nv-even">
