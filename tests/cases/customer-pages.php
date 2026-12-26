@@ -143,7 +143,7 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
     same('Adgang', $M::menuLabel('Access', 'da'), 'Danish access hub');
     same('Custom', $M::menuLabel('Custom', 'da'), 'unknown labels survive');
     same('Paywarr: Setup and status', $M::groupOf('Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\Pages\\PaywarrStatus'), 'another');
-    same(['Customers', 'Viewing', 'Mail and offers', 'Setup and status'], array_keys($M::GROUPS), 'four groups, in this order');
+    same(['Customers', 'Insights', 'Viewing', 'Mail and offers', 'Setup and status'], array_keys($M::GROUPS), 'five groups, in this order');
     same('Paywarr: Viewing', $M::groupOf('Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\StatsServers'), 'Paywarr Stats\' pages, once');
     same('Paywarr: Mail and offers', $M::groupOf('Paymenter\\Extensions\\Others\\PaywarrSeasons\\Admin\\Pages\\SeasonsCalendar'), 'the Christmas calendar');
     // Paywarr Seasons' pages take their place from the menu through Seasons' own trait (it works without Paywarr too).
@@ -168,7 +168,7 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
         same($hub, $M::hubOf($pages[1]), $hub . ': found by its pages');
     }
     same(count($hubbed), count(array_unique($hubbed)), 'a page in one hub at most');
-    same(10, count($M::HUBS), 'ten items with tabs');
+    same(11, count($M::HUBS), 'eleven items with tabs');
     same(['App\\Admin\\Resources\\ServerResource', 'App\\Admin\\Resources\\ProductResource'], array_values(array_diff($listed, $hubbed)), 'only Paymenter\'s Servers and Products stand alone');
     $trait = (string) file_get_contents(dirname(__DIR__) . '/../extensions/Servers/Paywarr/Admin/InPaywarrMenu.php');
     ok(str_contains($trait, 'PaywarrMenu::navigationItems(static::class') && str_contains($trait, 'PaywarrMenu::subNavigation(static::class)') && str_contains($trait, 'SubNavigationPosition::Top'), 'Paywarr\'s pages: one item per hub, tabs at the top');

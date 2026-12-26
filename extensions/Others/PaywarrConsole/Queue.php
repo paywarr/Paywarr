@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\Ticket;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Pages as Paywarr;
 use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
@@ -39,6 +40,9 @@ final class Queue
             'title' => trans_choice('{1} A background job failed|[2,*] :count background jobs failed', $count), 'text' => __('Mail or provisioning may be missing.'), 'url' => Resources\FailedJobResource::getUrl(), 'action' => __('Look at it')]] : []);
         $add(3, $may(Resources\TicketResource::class), fn () => self::tickets()->map(fn ($ticket) => ['tone' => 'ask', 'icon' => 'ri-chat-3-line',
             'title' => $ticket->subject, 'text' => __(':name is waiting since :when', ['name' => $ticket->user->name ?? __('A customer'), 'when' => $ticket->updated_at->diffForHumans()]), 'url' => Resources\TicketResource::getUrl('edit', ['record' => $ticket]), 'action' => __('Reply')]));
+        // Counted once an hour: the queue does not wait for Seerr, Sonarr or Radarr.
+        $add(4, $may(Paywarr\PaywarrMediaOperations::class), fn () => ($count = (int) (Cache::get('paywarr:flow:counts')['person'] ?? 0)) ? [['tone' => 'ask', 'icon' => 'ri-film-line',
+            'title' => trans_choice('{1} One request needs a person|[2,*] :count requests need a person', $count), 'text' => __('Approve them, or see why they stopped.'), 'url' => Paywarr\PaywarrMediaOperations::getUrl(), 'action' => __('See the requests')]] : []);
         $add(4, $may(Paywarr\PaywarrShopAccess::class), fn () => ($count = (new AdmissionStore)->pendingCount()) ? [['tone' => 'ask', 'icon' => 'ri-user-add-line',
             'title' => trans_choice('{1} One person asks for access|[2,*] :count people ask for access', $count), 'text' => __('Read the answers and decide.'), 'url' => Paywarr\PaywarrShopAccess::getUrl(), 'action' => __('Review')]] : []);
         $add(5, $may(Resources\InvoiceResource::class), fn () => self::late()->map(fn ($invoice) => ['tone' => 'warn', 'icon' => 'ri-bill-line',

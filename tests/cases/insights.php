@@ -1,0 +1,86 @@
+<?php
+
+/**
+ * Insights: what a day's total means, and that a gap is never a zero.
+ */
+
+declare(strict_types=1);
+
+use Paymenter\Extensions\Servers\Paywarr\DailyFigures;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+
+function dayPlay(string $at, string $server, int $minutes, array $more = []): array
+{
+    return $more + ['started_at' => $at, 'server_id' => $server, 'server_name' => 'Server ' . $server, 'server_type' => 'plex', 'duration_ms' => $minutes * 60000, 'watched' => false, 'user' => ['username' => 'anna']];
+}
+
+const DAY_SERVERS = [['server_id' => 'a', 'server_name' => 'Server a', 'server_type' => 'plex'], ['server_id' => 'b', 'server_name' => 'Server b', 'server_type' => 'plex'],
+    ['server_id' => 'old', 'server_name' => 'Server old', 'server_type' => 'plex', 'historical' => true]];
+
+test('insights: a server that answered and was not used is zero, and short plays only count as time', function () {
+    $days = DailyFigures::fromPlays([dayPlay('2026-12-01T10:00:00', 'a', 90), dayPlay('2026-12-01T11:00:00', 'a', 1), dayPlay('2026-12-01T12:00:00', 'a', 1, ['watched' => true]), dayPlay('2026-11-30T12:00:00', 'a', 60)],
+        DAY_SERVERS, '2026-12-01', '2026-12-02', false);
+    same(['2026-12-01', '2026-12-02'], array_keys($days), 'only the days asked for');
+    $of = fn (string $day, string $figure) => array_map(fn ($row) => round($row[1], 2), array_column($days[$day][$figure], null, 0));
+    same(['Server a' => 1.53, 'Server b' => 0.0], $of('2026-12-01', 'hours'), 'hours; imported history is not a server in use');
+    same(['Server a' => 2.0, 'Server b' => 0.0], $of('2026-12-01', 'plays'), 'two minutes, or watched');
+    same(['Server a' => 0.0, 'Server b' => 0.0], $of('2026-12-02', 'hours'), 'a quiet day');
+});
+
+test('insights: two servers with one name stay two, and one server named without its number is still one', function () {
+    $twins = [['server_id' => '1', 'server_name' => 'Home', 'server_type' => 'plex'], ['server_id' => '2', 'server_name' => 'Home', 'server_type' => 'plex']];
+    $day = DailyFigures::fromPlays([dayPlay('2026-12-01T10:00:00', '1', 60, ['server_name' => 'Home']), dayPlay('2026-12-01T10:00:00', '2', 120, ['server_name' => 'Home'])], $twins, '2026-12-01', '2026-12-01', false)['2026-12-01'];
+    same([1.0, 2.0], array_column(array_values($day['hours']), 1), 'not added together');
+    $day = DailyFigures::fromPlays([dayPlay('2026-12-01T10:00:00', '', 60, ['server_name' => 'Server a'])], DAY_SERVERS, '2026-12-01', '2026-12-01', false)['2026-12-01'];
+    same([1.0, 0.0], array_column(array_values($day['hours']), 1), 'found by its name');
+});
+
+test('insights: a list that was cut counts only the days it covers', function () {
+    $days = DailyFigures::fromPlays([dayPlay('2026-12-03T10:00:00', 'a', 60), dayPlay('2026-12-02T20:00:00', 'a', 60)], DAY_SERVERS, '2026-12-01', '2026-12-03', true);
+    same(['2026-12-03'], array_keys($days), 'the day it was cut on is not whole');
+    same([], DailyFigures::fromPlays([dayPlay('2026-12-03T10:00:00', 'a', 60)], DAY_SERVERS, '2026-12-01', '2026-12-03', true), 'no day is whole');
+});
+
+test('insights: a gap in one server is a gap in the sum, a server that came later is not', function () {
+    $sources = ['a' => ['name' => 'A', 'days' => ['2026-12-01' => 1.0, '2026-12-02' => 0.0, '2026-12-03' => 3.0, '2026-12-04' => 4.0]], 'b' => ['name' => 'B', 'days' => ['2026-12-02' => 5.0, '2026-12-04' => 5.0]]];
+    same(['2026-11-30' => null, '2026-12-01' => 1.0, '2026-12-02' => 5.0, '2026-12-03' => null, '2026-12-04' => 9.0], DailyFigures::together($sources, '2026-11-30', '2026-12-04'), 'day by day');
+    same(['2026-12-01' => null], DailyFigures::together([], '2026-12-01', '2026-12-01'), 'nothing counted is not zero');
+});
+
+test('insights: a period is only compared when both are whole', function () {
+    same([6.0, 3.0, 3.0, null], [DailyFigures::whole('sum', [1.0, null, 2.0, 3.0]), DailyFigures::whole('max', [1.0, 3.0, null]), DailyFigures::whole('last', [1.0, 3.0, null]), DailyFigures::whole('sum', [null, null])], 'what is known');
+    same([50, null, null, null], [DailyFigures::change('sum', [1.0, 2.0], [1.0, 1.0]), DailyFigures::change('sum', [1.0, null], [1.0, 1.0]), DailyFigures::change('sum', [1.0, 2.0], [null, 1.0]), DailyFigures::change('sum', [1.0], [0.0])], 'sums');
+    same([-25, null], [DailyFigures::change('last', [null, 3.0], [1.0, 4.0]), DailyFigures::change('last', [3.0, null], [1.0, 4.0])], 'as it stood on the last day');
+});
+
+test('insights: who stayed is counted by customer, and busy hours never point at a few people', function () {
+    same(['start' => 4.0, 'left' => 1.0, 'came' => 2.0], DailyFigures::month([1, 2, 3, 4], [2, 3, 4, 8, 9]), 'one left, two came');
+    $plays = array_map(fn ($name) => dayPlay('2026-12-07T19:00:00', 'a', 60, ['user' => ['username' => $name]]), ['a', 'b', 'c', 'd']);
+    $grid = DailyFigures::busy([...$plays, $plays[0]]);
+    same([7, 8, null], [count($grid), count($grid[1]), $grid[1][6]], 'four people are too few');
+    same(5.0, DailyFigures::busy([...$plays, dayPlay('2026-12-07T18:30:00', 'b', 60, ['user' => ['username' => 'a']])])[1][6], 'five are enough: the same name on another server is another person');
+});
+
+test('insights: settings only take what they know', function () {
+    same(DailyFigures::DEFAULTS, DailyFigures::clean([]), 'as delivered');
+    same(['on' => false, 'off' => ['hours'], 'years' => 2, 'every' => 5], DailyFigures::clean(['on' => 0, 'off' => ['hours', 'nobody'], 'years' => 99, 'every' => 1]), 'cleaned');
+    same(['2025-12-26', '2021-12-26'], [DailyFigures::oldest(1, strtotime('2026-12-26 12:00')), DailyFigures::oldest(5, strtotime('2026-12-26 12:00'))], 'how long it is kept');
+});
+
+test('insights: requests are counted to the last page or not at all', function () {
+    $row = fn (int $id, int $at) => ['id' => $id, 'createdAt' => gmdate('c', $at)];
+    $seerr = new SeerrClient($GLOBALS['STUB'] . '/seerr', 'seerr-key');
+    stub('/_test/set', ['seerr' => ['history_response' => ['results' => [$row(3, 3000), $row(2, 2000), $row(1, 1000)]]]]);
+    same([2, 3], [count($seerr->askedSince(2000)), count($seerr->askedSince(0))], 'since then');
+    foreach ([['results' => [['id' => 1]]], ['nothing' => 1]] as $answer) {
+        stub('/_test/set', ['seerr' => ['history_response' => $answer]]);
+        $said = '';
+        try {
+            $seerr->askedSince(0);
+        } catch (SeerrException $e) {
+            $said = $e->getMessage();
+        }
+        ok($said !== '', 'an answer that is not whole is not counted');
+    }
+});

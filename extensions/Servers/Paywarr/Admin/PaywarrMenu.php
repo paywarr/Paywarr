@@ -30,6 +30,10 @@ final class PaywarrMenu
             [P\PaywarrCustomers::class, P\PaywarrAtRisk::class, P\PaywarrFree::class, P\PaywarrPaid::class, P\PaywarrPrices::class,
                 P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class, P\PaywarrShopAccess::class],
         ],
+        'Insights' => [
+            'Income, customers, requests and viewing day by day; a report for each month.',
+            [P\PaywarrInsights::class, P\PaywarrReports::class],
+        ],
         'Viewing' => [
             'What customers watch: per customer, per server, rankings and trends (Paywarr Stats).',
             [self::STATS . 'StatsCustomers', self::STATS . 'StatsServers', self::STATS . 'StatsTrends'],
@@ -42,11 +46,11 @@ final class PaywarrMenu
                 self::SEASONS . 'SeasonsWinners', self::SEASONS . 'SeasonsEventCards', self::SEASONS . 'SeasonsVotes'],
         ],
         'Setup and status' => [
-            'Connect media servers, choose product libraries and requests; check connections, capacity and downloads; updates, backups and reports.',
+            'Connect media servers, choose product libraries and requests; check connections, capacity and downloads; updates and backups.',
             [ServerResource::class, ProductResource::class, P\PaywarrSettings::class, P\PaywarrLibraries::class,
                 P\PaywarrChecks::class, P\PaywarrPlex::class, P\PaywarrWishes::class, P\PaywarrStatus::class,
                 P\PaywarrNotices::class, P\PaywarrCapacity::class, P\PaywarrMediaOperations::class,
-                P\PaywarrUpdates::class, P\PaywarrBackup::class, P\PaywarrReports::class],
+                P\PaywarrUpdates::class, P\PaywarrBackup::class],
         ],
     ];
 
@@ -58,6 +62,7 @@ final class PaywarrMenu
     public const HUBS = [
         'Customers' => ['ri-group-line', [P\PaywarrCustomers::class, P\PaywarrAtRisk::class, P\PaywarrFree::class, P\PaywarrPaid::class, P\PaywarrPrices::class]],
         'Access' => ['ri-door-open-line', [P\PaywarrInvitations::class, P\PaywarrUsers::class, P\PaywarrSharing::class, P\PaywarrWaitlist::class, P\PaywarrShopAccess::class]],
+        'Insights' => ['ri-line-chart-line', [P\PaywarrInsights::class, P\PaywarrReports::class]],
         'Viewing' => ['ri-bar-chart-2-line', [self::STATS . 'StatsCustomers', self::STATS . 'StatsServers', self::STATS . 'StatsTrends']],
         'Mail' => ['ri-mail-line', [P\PaywarrMails::class, P\PaywarrMailRecipients::class, P\PaywarrMessages::class, P\PaywarrMailSent::class, P\PaywarrMailDesign::class, P\PaywarrHelp::class, P\PaywarrWhatsNew::class]],
         'Offers' => ['ri-coupon-3-line', [P\PaywarrCampaigns::class, P\PaywarrCodes::class, P\PaywarrReferrals::class]],
@@ -65,7 +70,7 @@ final class PaywarrMenu
         'Seasons' => ['ri-snowy-line', [self::SEASONS . 'SeasonsEffects', self::SEASONS . 'SeasonsCalendar', self::SEASONS . 'SeasonsRewards', self::SEASONS . 'SeasonsWinners', self::SEASONS . 'SeasonsEventCards', self::SEASONS . 'SeasonsVotes']],
         'Setup' => ['ri-settings-3-line', [P\PaywarrSettings::class, P\PaywarrLibraries::class, P\PaywarrChecks::class, P\PaywarrPlex::class, P\PaywarrWishes::class]],
         'Status' => ['ri-pulse-line', [P\PaywarrStatus::class, P\PaywarrNotices::class, P\PaywarrCapacity::class, P\PaywarrMediaOperations::class]],
-        'Maintenance' => ['ri-tools-line', [P\PaywarrUpdates::class, P\PaywarrBackup::class, P\PaywarrReports::class]],
+        'Maintenance' => ['ri-tools-line', [P\PaywarrUpdates::class, P\PaywarrBackup::class]],
     ];
 
     /** Where Paywarr Seasons' admin pages are. */
@@ -84,7 +89,7 @@ final class PaywarrMenu
         }
 
         return [
-            'Customers' => 'Kunder', 'Viewing' => 'Afspilning', 'Access' => 'Adgang',
+            'Customers' => 'Kunder', 'Insights' => 'Indsigt', 'Viewing' => 'Afspilning', 'Access' => 'Adgang',
             'Mail and offers' => 'Beskeder og tilbud', 'Mail' => 'Beskeder', 'Offers' => 'Tilbud',
             'Events' => 'Begivenheder', 'Seasons' => 'Sæsoner', 'Setup and status' => 'Opsætning og status',
             'Setup' => 'Opsætning', 'Maintenance' => 'Vedligeholdelse',
@@ -284,6 +289,7 @@ final class PaywarrMenu
 
         return match ($title) {
             'Customers' => 'Administrer adgang, send invitationer og gennemgå mediekonti.',
+            'Insights' => 'Indtægt, kunder, ønsker og afspilning dag for dag; en rapport for hver måned.',
             'Viewing' => 'Se afspilninger pr. kunde og server, ranglister og tendenser i Paywarr Stats.',
             'Mail and offers' => 'Administrer automatiske mails, beskeder, tilbud, julekalender, begivenheder, afstemninger og feedback.',
             'Setup and status' => 'Tilslut servere, vælg biblioteker og indstil anmodninger. Kontrollér forbindelser, kapacitet, downloads, opdateringer og sikkerhedskopier.',

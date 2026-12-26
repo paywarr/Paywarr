@@ -93,6 +93,17 @@ final class Figures
         return $sums;
     }
 
+    public static function subscriptions(): int
+    {
+        return self::recurring()->count();
+    }
+
+    /** Customers with an active recurring subscription. @return list<int> */
+    public static function customers(): array
+    {
+        return self::recurring()->distinct()->orderBy('services.user_id')->toBase()->pluck('services.user_id')->map(fn ($id) => (int) $id)->all();
+    }
+
     public static function perMonth(float $amount, ?string $unit, mixed $period): float
     {
         return $amount / (max(1, (int) $period) * (['day' => 12 / 365, 'week' => 12 * 7 / 365, 'month' => 1, 'year' => 12][$unit ?: 'month'] ?? 1));
