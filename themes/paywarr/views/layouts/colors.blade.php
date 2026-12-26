@@ -17,7 +17,7 @@
         $value = fn (string $key) => $color($prefix . substr($key, 6));
         if ($both) {
             // One accent for light and dark: it is made readable on page and panel (with some to spare: it is also laid on its own tint), and so are the words on it.
-            $accent = $readable($readable($value('night-primary') ?: $color('night-primary'), $value('night-background')), $value('night-background-secondary'), 5.5);
+            $accent = $readable($readable($value('night-primary') ?: $color('night-primary'), $value('night-background')), $value('night-background-secondary'), 5.8);
             $value = fn (string $key) => ['night-primary' => $accent, 'night-on-primary' => $readable($color($prefix . 'on-primary') ?: ($light ? 'hsl(0, 0%, 100%)' : 'hsl(220, 20%, 12%)'), $accent)][$key] ?? $color($prefix . substr($key, 6));
         }
         $hsl = fn (string $key, string $fallback) => str_replace(',', '', preg_replace('/^hsl\((.+)\)$/', '$1', $value($key) ?: $fallback));
