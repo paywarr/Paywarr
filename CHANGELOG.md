@@ -11,6 +11,8 @@ Cinema, Bento or Modern Commerce opens in the new Paywarr Default afterwards; th
 Tracearr, Tautulli, Seerr or the Arr programs, nor on a real iPhone. At most 20,000 plays are read at a time; where that
 cuts a number the page says from which day it counts ([the whole check](docs/next-experience.md#n10-the-whole-check)).
 
+- **Theme Studio** shows what you type while you type it; you no longer have to leave the field first. What you type in one field is still one step for Undo.
+- Crimson shows *Front page: small label above the headline*. Before, the field was there but did nothing.
 - **Free access, At risk and the reminder to customers who watched nothing** no longer take "can't tell" for "watched nothing". When Tracearr or Tautulli is missing, does not answer, does not watch that customer's server, or has more plays than are read, nobody is warned, removed or mailed because of it. Free access shows them as *Can't tell* and At risk says how many there are.
 - **Privacy:** the same parts, and the customer names on Paywarr Stats' overview, go by the user name **and** the server. Before, two customers with the same name on two servers could count as one. This now also goes for *Streams and sharing*, where a rule break could be shown on the wrong customer, and for the viewers in the monthly report.
 - **Challenges:** when a media server can't be read, nobody's progress goes down, and the prizes wait for it for up to three days. *Streams and sharing* and the monthly report say so when something could not be read, or not all of it.

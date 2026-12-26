@@ -155,7 +155,17 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await admin.goto(studio(pack), { waitUntil: 'networkidle' });
     const second = await admin.context().newPage();
     await second.goto(studio(pack), { waitUntil: 'networkidle' });
-    await (await headline(admin)).fill('Draft <b>headline</b>');
+    // The preview follows the typing, and the field keeps what is typed meanwhile.
+    const typing = await headline(admin);
+    await typing.pressSequentially('Typed');
+    await admin.frameLocator('iframe[title="Preview"]').locator('[data-pw-headline]', { hasText: 'Typed' }).waitFor();
+    await typing.pressSequentially(' on', { delay: 450 });
+    await admin.frameLocator('iframe[title="Preview"]').locator('[data-pw-headline]', { hasText: 'Typed on' }).waitFor();
+    assert.equal(await typing.inputValue(), 'Typed on', 'typing on is not undone by the preview');
+    assert.equal(await typing.evaluate((el) => el === document.activeElement), true, 'the field keeps the cursor');
+    await answered(admin, () => button(admin, 'Undo').click());
+    assert.equal(await typing.inputValue(), '', 'what is typed in one field is one step back');
+    await typing.fill('Draft <b>headline</b>');
     await button(admin, 'Save draft').click();
     await said(admin, 'Draft saved');
     assert.deepEqual(await shop(guest), before, 'a draft does not change the shop');

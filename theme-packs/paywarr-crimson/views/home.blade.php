@@ -10,6 +10,7 @@
 <div class="cr-home">
     <section class="cr-wrap cr-hero">
         <div class="cr-txt">
+            @if(theme('hero_badge', ''))<p class="cr-soft">{{ theme('hero_badge') }}</p>@endif
             <h1 data-pw-headline>{!! $own('hero_title', $titleHtml, e(__($o . 'hero_title'))) !!}</h1>
             <div class="cr-lead">{!! $own('home_page_text', $text, e(__($o . 'hero_text'))) !!}</div>
             <div class="cr-row">
