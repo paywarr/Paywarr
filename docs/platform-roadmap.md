@@ -214,6 +214,6 @@ Optional BTC block counter follow-up: use the documented store wallet transactio
 
 ## Paywarr Studio V3
 
-[S0 audit and S1–S10 gates](paywarr-studio-v3.md) · [handover](studio-v3/HANDOVER.md) · [open decisions](studio-v3/DECISIONS.md)
+[S0 audit and S1–S10 gates](paywarr-studio-v3.md) · [handover](studio-v3/HANDOVER.md) · [open decisions](studio-v3/DECISIONS.md) · [designs and recommendation](studio-v3/DESIGN.md) · [specification](studio-v3/SPEC.md) · [implementation](studio-v3/IMPLEMENTATION.md)
 
-S0 documents feasibility on the merged Next Experience views. Extend optional Theme Studio and the six native packs. Prioritize protected regions and concurrent edit safety before broader page editing. Claude owns three prototypes after scope approval. Implementation, visual selection and release remain pending. Keep existing settings and classic admin usable during rollback.
+S0 documents feasibility on the merged Next Experience views. Extend optional Theme Studio and the six native packs. Prioritize protected regions and concurrent edit safety before broader page editing. Three working prototypes and their specifications are ready for the owner's choice (checkpoint 2026-12-26). Implementation, visual selection and release remain pending; S1 can start once the scope gate is answered. Keep existing settings and classic admin usable during rollback.

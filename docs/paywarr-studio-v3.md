@@ -96,6 +96,8 @@ Example partial overlay, with mandatory slots supplied by the page contract:
 
 ## Prioritized gates
 
+S1–S2 design is delivered: [comparison](studio-v3/DESIGN.md), [specification](studio-v3/SPEC.md), and [implementation handover with added acceptance criteria and changes to this proposal](studio-v3/IMPLEMENTATION.md).
+
 Each row ends only when its acceptance checks pass and evidence is recorded. Use failing tests first for runtime work. Move minimal conflict protection ahead of editable persistence and security checks into each phase because draft-only comparisons and unrestricted styles would otherwise reach users before S7/S10.
 
 | Phase and dependency | Scope and acceptance | Required evidence | Rollback |

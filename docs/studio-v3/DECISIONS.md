@@ -7,10 +7,22 @@ S0 constraints from the brief and develop: Paymenter owns business actions. Reta
 | Gate | Recommendation and trade-off |
 |---|---|
 | Before S1 | Approve additive region contracts, Home and Dashboard first, protected native slots elsewhere. This limits free placement in exchange for preserving native flows. Approve prototyping a shared draft with revision conflicts and an always-available published reader. |
-| Before S2 selection | Choose one of three designs. Approve resizable, collapsible workspace panels as a Studio-only exception to the open admin sections convention. Keep Filament forms open. |
+| Before S2 selection | Choose one of three designs. **Claude recommends C, Storyline**, with ready-made ideas from B and resizable panels from A ([why](DESIGN.md#recommendation-c-with-two-loans)). Approve resizable, collapsible workspace panels as a Studio-only exception to the open admin sections convention. Keep Filament forms open. |
 | Before S5 | Choose tokens only or constrained CSS after security review. Default to local raster assets, no external CSS resources. Agree approved external navigation hosts. |
 | Before S6 | Keep previews synthetic unless separately approved real-data access, audit retention and privacy controls are specified. |
+| Before S6 | Approve the six customer stages and which one wins when several fit ([table](IMPLEMENTATION.md#3-customer-stages)). They decide what is shown, never what is allowed. |
 | Before S7 | Approve role mapping, retention (start with 20, pin recovery versions), table versus settings evidence, explicit update adoption and uninstall behavior. Retained versions increase storage. |
 | Before S9–10 | Decide whether scheduling and customer preferences are in scope. Default both off. Agree performance budgets, device/service evidence and release gates before promotion. |
+
+## Design decisions made in S1–S2 (Claude, 2026-12-26)
+
+Reversible until the owner chooses. Reasons in [IMPLEMENTATION.md](IMPLEMENTATION.md#1-changes-to-the-s0-proposal).
+
+- Edits run in the browser; the server validates the whole document on save, import and publish.
+- Changes made in phone view are for all screens unless "Only phone" is chosen.
+- Conflicts are combined per theme value, page and menu; the same page is a choice.
+- Restoring a version goes to the draft, never straight live.
+- Broken CSS can be saved, is not shown and stops publishing.
+- Seasons and effects are chosen in one place and stay owned by Paywarr Seasons.
 
 Record owner, date, evidence and consequences here when resolved. No unmerged PR is a dependency.

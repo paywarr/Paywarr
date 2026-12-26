@@ -12,6 +12,8 @@ If the browser refuses fonts from `file://`, run `python3 -m http.server 8080` i
 
 **Everything is simulated.** No customers, prices, servers or payments are real, and no page makes a request to the outside. Work is kept in the browser's `localStorage`; "Try situations" has "Start over", and `#fresh` after the address does the same.
 
+Comparison and recommendation: [DESIGN.md](../DESIGN.md).
+
 ## Files
 
 - `core/registry.js`: what a server would supply: themes, tokens, widgets, page contracts, variables, customers.

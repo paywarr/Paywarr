@@ -18,6 +18,10 @@ Branch `design/studio-v3-prototypes`, stacked on S0 commit b9f257a (draft PR #29
 | Shared core and prototype A, Professional Canvas | Done | `node docs/studio-v3/prototypes/check.cjs a-canvas`: all passed. Pictures in `screenshots/a-canvas` |
 | Prototype B, Guided Creator | Done | `check.cjs b-guide`: all passed. Pictures in `screenshots/b-guide` |
 | Prototype C, Creative Studio: Storyline | Done | `check.cjs c-storyline`: all passed. Pictures in `screenshots/c-storyline` |
-| Comparison, recommendation, specifications, handover | Next | |
+| Comparison and recommendation (C) | Done | [DESIGN.md](DESIGN.md) |
+| Specification | Done | [SPEC.md](SPEC.md) |
+| Architecture changes, contracts, acceptance | Done | [IMPLEMENTATION.md](IMPLEMENTATION.md) |
 
-To resume: read `prototypes/README.md`. The core (`prototypes/core`) is finished; a new prototype is an `index.html`, one script with `S.view()` and one stylesheet, plus `shots.json`.
+**Stopped here for the owner's review.** Next: the owner answers the gates in [DECISIONS](DECISIONS.md); then Codex starts S1 from [IMPLEMENTATION.md](IMPLEMENTATION.md). S1 is the same whichever prototype is chosen.
+
+Not tested: real people, real phones, Safari, Firefox, a screen reader. No production code, migration, image or release. Known runtime issue for S1: the null-revision overwrite in `Designs`.

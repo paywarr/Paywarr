@@ -1,5 +1,7 @@
 # Claude design handover · Studio V3
 
+> **S1–S2 design is delivered** (2026-12-26). Codex: start with [IMPLEMENTATION.md](IMPLEMENTATION.md), then [SPEC.md](SPEC.md); [DESIGN.md](DESIGN.md) has the comparison, [prototypes/README.md](prototypes/README.md) how to run them. Production work waits for the owner's answers in [DECISIONS](DECISIONS.md). The brief below is kept as the list of tasks the prototypes were checked against.
+
 S0 stops at documentation. After authorization, Claude can explore S2 using the [S1 example and page matrix](../paywarr-studio-v3.md#page-and-component-contracts) while Codex validates contracts. Do not repeat the audit. Review [progress](PROGRESS.md) and [approval gates](DECISIONS.md), confirm the current branch and coordinate files. Reserve docs/studio-v3/prototypes/ for three self-contained interactive demos, local assets, sample data, run instructions and a short comparison. No runtime edits or real requests.
 
 **Design challenge.** Produce three materially different editing workflows. Possible directions are hierarchy-first, canvas-first and command-driven. Keep the same fixtures and tasks so the owner can compare selection, discoverability, error recovery and keyboard effort. Claude owns visual direction and recommends one. Approval precedes production UI.

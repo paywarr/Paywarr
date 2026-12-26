@@ -1,6 +1,6 @@
 /* C: Storyline. You choose a customer, then a page. The strip below is their whole time with the shop, and who sees a part is painted on it. */
 (S => {
-const { ui, icon: I, esc: e } = S; const narrow = () => innerWidth <= 900; Object.assign(ui, { theme: 'dark', view: 'map', lens: 'story', group: null, low: 'story', spine: false, sheet: false, lowOpen: innerWidth > 900, scope: 'theme', device: narrow() ? 'mobile' : 'desktop' });
+const { ui, icon: I, esc: e } = S; const narrow = () => innerWidth <= 900; Object.assign(ui, { theme: 'dark', view: 'map', lens: 'story', group: null, low: 'story', spine: false, sheet: false, lowOpen: innerWidth > 900 && innerHeight > 820, scope: 'theme', device: narrow() ? 'mobile' : 'desktop' });
 S.marks = `.node{outline-offset:5px;cursor:default}.node:hover:not(:has(.node:hover)){outline:2px solid var(--pick)}.slot:hover{outline:2px dotted var(--ink);outline-offset:5px}.node.dim{opacity:.3}`;
 const adv = () => ui.mode === 'advanced', ST = S.STAGES, all = ST.map(s => s.id);
 const reach = (page, st) => { const w = S.PAGES[page].who; return w === 'Everyone' || (w === 'Guests' ? st.id === 'guest' : st.id !== 'guest'); };
