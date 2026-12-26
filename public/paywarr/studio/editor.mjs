@@ -519,12 +519,76 @@ export function mount(root, setup) {
         return sheet
     }
     let pendingPreview
-    function cancel() {
+    function cancel(keepFrame=false) {
         pendingPreview?.abort()
         pendingPreview=undefined
         clearTimeout(hover)
         ++ticket
-        canvas.querySelector('iframe')?.remove()
+        if (keepFrame!==true) canvas.querySelector('iframe')?.remove()
+    }
+    // Copy only passive markup. Template contents never join the admin document.
+    function passive(html) {
+        const template=node('template')
+        template.innerHTML=html
+        for (const el of template.content.querySelectorAll('*')) {
+            if (!/^(DIV|SECTION|ASIDE|P|SPAN|H2|STRONG|A|HR|UL|LI|SUMMARY|DETAILS)$/.test(el.tagName)) {
+                el.remove()
+                continue
+            }
+            for (const attr of Array.from(el.attributes)) {
+                if (!['class','data-node','data-region','open'].includes(attr.name)) el.removeAttribute(attr.name)
+            }
+        }
+        return template
+    }
+    function connectFrame(frame,holder) {
+        const doc=frame.contentDocument
+        if (!doc?.body?.inert || !holder.isConnected) return
+        const outline=node('div',undefined,'frame-selection')
+        outline.hidden=true
+        holder.append(outline)
+        const parts=()=>Array.from(doc.querySelectorAll('[data-node]'))
+        function mark(el) {
+            outline.hidden=!el
+            if (!el) return
+            const r=el.getBoundingClientRect()
+            Object.assign(outline.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})
+        }
+        const selected=()=>mark(parts().find(el=>el.dataset.node===u.selected))
+        // Same inert rectangle hit testing as the classic Theme Studio.
+        function hit(event) {
+            return parts().reverse().find(el=>{
+                const r=el.getBoundingClientRect()
+                return r.width && r.height && event.clientX>=r.left && event.clientX<=r.right &&
+                    event.clientY>=r.top && event.clientY<=r.bottom
+            })
+        }
+        doc.addEventListener('mousemove',e=>mark(hit(e)))
+        doc.addEventListener('click',e=>{
+            e.preventDefault()
+            const id=hit(e)?.dataset.node
+            if (!id || !w.locate(id)) return
+            u.selected=id
+            library()
+            inspector()
+            storyline()
+            selected()
+            openPanel('Tools')
+        })
+        doc.addEventListener('scroll',selected)
+        frame.contentWindow.addEventListener('resize',selected)
+        frame.onmouseleave=selected
+        frame.refresh=template=>{
+            const before=doc.querySelectorAll('body > [data-region]')
+            const after=template.content.querySelectorAll('[data-region]')
+            if (before.length!==after.length || !Array.from(before).every((el,i)=>el.dataset.region===after[i].dataset.region)) return false
+            before.forEach((el,i)=>{
+                if (!el.isEqualNode(after[i])) el.replaceWith(doc.importNode(after[i],true))
+            })
+            selected()
+            return true
+        }
+        selected()
     }
     function frameSource(html,page) {
         const color=(key,fallback)=>{
@@ -541,7 +605,8 @@ export function mount(root, setup) {
         return '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><style>'+style+'</style><body inert>'+header.outerHTML+html
     }
     function preview(tile,page,delay=260) {
-        cancel()
+        const interactive=tile.classList.contains('frame-holder')
+        cancel(interactive)
         const token = ticket
         hover = setTimeout(async()=>{
             try {
@@ -549,18 +614,35 @@ export function mount(root, setup) {
                 pendingPreview=request
                 const html=await setup.preview(w.doc,page,u.stage,request.signal)
                 if (ticket!==token || !tile.isConnected) return
+                const safe=passive(html)
+                const current=tile.querySelector('iframe')
+                if (current?.refresh?.(safe)) return
+                tile.replaceChildren()
                 const frame=node('iframe')
-                frame.setAttribute('sandbox','')
+                frame.setAttribute('sandbox',interactive?'allow-same-origin':'')
+                if (interactive) frame.addEventListener('load',()=>connectFrame(frame,tile),{once:true})
                 frame.setAttribute('referrerpolicy','no-referrer')
                 frame.tabIndex=-1
                 frame.title='Simulated '+w.pages[page].name
-                frame.srcdoc=frameSource(html,page)
+                frame.srcdoc=frameSource(safe.innerHTML,page)
                 tile.append(frame)
-            } catch { if(ticket===token) say('Preview not available') }
+            } catch {
+                if(ticket===token) {
+                    if (interactive) tile.replaceChildren()
+                    say('Preview not available')
+                }
+            }
             finally { if(ticket===token) pendingPreview=undefined }
         },delay)
     }
     function paint() {
+        const current=canvas.querySelector('.frame-holder')
+        const identity=JSON.stringify([u.page,u.stage])
+        if (inspecting && current?.dataset.identity===identity) {
+            canvas.dataset.device=u.device
+            preview(current,u.page,100)
+            return
+        }
         cancel()
         canvas.replaceChildren()
         canvas.dataset.device=u.device
@@ -576,6 +658,7 @@ export function mount(root, setup) {
             }
         } else if (inspecting) {
             const holder=node('div',undefined,'frame-holder')
+            holder.dataset.identity=identity
             canvas.append(holder)
             preview(holder,u.page,0)
         } else canvas.append(outline(u.page,true))

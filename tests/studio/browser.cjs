@@ -18,6 +18,7 @@ async function run(name) {
         page.on('pageerror', e => errors.push(e.message))
         await page.route('https://studio.test/**', route => {
             const file = new URL(route.request().url()).pathname.slice(1)
+            if (file==='forbidden') errors.push('Preview initiated a resource request')
             if (file.includes("woff2")) return route.abort()
             if (!file) return route.fulfill({ contentType: 'text/html', body: '<link rel="stylesheet" href="/editor.css"><div id="studio"></div>' })
             if (!/^[a-z]+\.(m?js|css)$/.test(file)) return route.abort()
@@ -35,7 +36,9 @@ async function run(name) {
                 write: async d => { writes.push(d); return {saved:true} },
                 preview: async (doc,page,stage,signal) => {
                     if (++previews===1) await new Promise(resolve=>signal?.addEventListener('abort',()=>{aborts++;resolve()}))
-                    return '<p>Fixture</p>'
+                    const parts=doc.pages[page]?.regions?.main || []
+                    return '<div data-region="main">'+parts.map(n=>'<p data-node="'+n.id+'">'+n.type+' '+(n.props?.text || '')+'</p>').join('')+
+                        '<img src="/forbidden"><script>parent.executed=true</script></div>'
                 },
             })
         }, setup)
@@ -101,7 +104,18 @@ async function run(name) {
         await page.locator('iframe').waitFor()
         const frame = page.locator('iframe')
         assert.equal(await frame.count(),1)
-        assert.equal(await frame.getAttribute('sandbox'),'')
+        assert.equal(await frame.getAttribute('sandbox'),'allow-same-origin')
+        const child=page.frameLocator('.story iframe')
+        const banner=child.getByText('core.banner')
+        await banner.waitFor()
+        assert.equal(await child.locator('img,script').count(),0)
+        const box=await banner.boundingBox()
+        await page.mouse.click(box.x+8,box.y+6)
+        await page.waitForFunction(()=>editor.locate(editor.ui.selected).node.type==='core.banner')
+        await page.evaluate(()=>window.initialFrame=document.querySelector('.story iframe'))
+        await page.getByLabel('Text',{exact:true}).fill('Updated')
+        await child.getByText('core.banner Updated').waitFor()
+        assert(await page.evaluate(()=>initialFrame===document.querySelector('.story iframe') && !window.executed))
         await press('Back to editing')
         assert.equal(await frame.count(),0)
         await press('Customer')

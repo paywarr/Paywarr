@@ -162,3 +162,5 @@
 .story .miniature:is([data-kind=divider],[data-kind=button]) { align-content:center;grid-template-rows:2px }
 .story .miniature[data-kind=button] { padding-inline:10px;grid-template-rows:10px }
 .story .miniature:is([data-kind=divider],[data-kind=button]) i:not(:first-child) { display:none }
+.story .frame-holder { overflow:hidden }
+.story .frame-selection { position:absolute;pointer-events:none;outline:2px solid var(--accent);box-shadow:0 0 0 3px #10131f }

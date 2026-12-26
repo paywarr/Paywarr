@@ -79,3 +79,5 @@ S3 variants. Only installed pack declarations may enable existing restricted var
 S3 cancellation. Use AbortController per preview. Cancel only the matching Livewire action so any write in the same request remains intact. Ignore late responses via the workspace ticket and omit Livewire page rerenders for preview actions.
 
 S3 preview deltas. Cache one set of synthetic fragments per mounted workspace. Reset on page, customer stage or contract changes. Include empty lists on removal, validate the partial request and independently validate the full document at every write. No browser storage for fragments.
+
+S3 inspection. Reuse classic inert rectangle hit testing. Only the interactive srcdoc permits same-origin parent reads. No scripts, form submissions, messaging or remote resources. Copy only allowlisted passive tags and attributes from a detached template. The parent owns outlines and region replacement. Wall thumbnails keep an opaque origin. Reassess isolation before enabling any new markup or CSS.
