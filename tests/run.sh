@@ -16,3 +16,6 @@ done
 php run.php "$PORT" "$@"
 
 php crypto/run.php
+
+php studio/revisions.php
+php studio/contracts.php

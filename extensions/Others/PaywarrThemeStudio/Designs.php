@@ -11,6 +11,8 @@ use Illuminate\Support\Str;
 use Spatie\Color\Contrast;
 use Spatie\Color\Factory;
 use Throwable;
+use Paywarr\Studio\Documents;
+use Paywarr\Studio\Layout;
 
 /**
  * The designs in themes/, the fields of their theme.php, and their values:
@@ -47,7 +49,7 @@ final class Designs
         $lists = [self::theme($design)['settings'] ?? [], ...array_filter(Event::dispatch(self::EVENT, [$design]) ?? [], 'is_array')];
         foreach (array_merge(...array_map('array_values', $lists)) as $field) {
             // The design's own field wins over an extension's with the same name.
-            if (is_array($field) && in_array($field['type'] ?? '', self::TYPES, true) && preg_match('/^[a-z][a-z0-9_-]{0,60}$/iD', (string) ($field['name'] ?? '')) && !isset($fields[$field['name']])) {
+            if (is_array($field) && !in_array($field['name'] ?? '', ['studio_layout', 'studio_previous'], true) && in_array($field['type'] ?? '', self::TYPES, true) && preg_match('/^[a-z][a-z0-9_-]{0,60}$/iD', (string) ($field['name'] ?? '')) && !isset($fields[$field['name']])) {
                 // A file with a fixed name would replace the published one while it is only in a draft.
                 unset($field['file_name']);
                 $fields[$field['name']] = $field;
@@ -176,23 +178,58 @@ final class Designs
             $draft = self::draft($design);
             $generation = $draft['rev'] ?? self::extension()->settings()->where('key', "generation_$design")->first()?->value;
             $published = self::published($design);
+            $liveId = (int) self::pointer($design, 'studio_layout')?->value;
+            $layoutId = (int) ($draft['layout'] ?? $liveId);
+            $live = self::layout($design, $liveId);
             $active = Setting::whereNull('settingable_type')->where('key', 'theme')->first()?->value;
 
             return [
                 'draft' => $draft,
                 'published' => $published,
-                'revision' => self::revision($design, $generation, $published, $active),
+                'live' => $live, 'layout' => $layoutId === $liveId ? $live : self::layout($design, $layoutId),
+                'revision' => self::revision($design, $generation, [$published, $liveId], $active),
             ];
         });
     }
 
-    /** Keeps the draft and returns its revision; null when someone saved another one after $rev. */
-    public static function saveDraft(string $design, array $values, ?string $rev): ?string
+    private static function pointer(string $design, string $field): ?Setting
     {
-        return self::unchanged($design, $rev, function (Extension $extension) use ($design, $values): string {
+        return Setting::whereNull('settingable_type')->where('key', "theme_{$design}_$field")->first();
+    }
+
+    public static function layout(string $design, int $id): array
+    {
+        require_once base_path('themes/paywarr/data/studio/Documents.php');
+
+        return Documents::read($design, $id);
+    }
+
+    private static function checkLayout(string $design, ?array $document): void
+    {
+        if ($document === null) {
+            return;
+        }
+        require_once base_path('themes/paywarr/data/studio/Documents.php');
+        if (!isset(self::all()[$design]) || (self::theme($design)['contract'] ?? null) !== 1) {
+            throw new \InvalidArgumentException('Design does not support layouts');
+        }
+        Layout::validate($document, $design);
+    }
+
+    /** Keeps the draft and returns its revision; null when someone saved another one after $rev. */
+    public static function saveDraft(string $design, array $values, ?string $rev, ?array $document = null): ?string
+    {
+        self::checkLayout($design, $document);
+
+        return self::unchanged($design, $rev, function (Extension $extension) use ($design, $values, $document): string {
+            $old = self::draft($design)['layout'] ?? null;
+            $layout = $document === null ? $old : Documents::store($design, $document);
+            if ($old && $old !== $layout) {
+                DB::table('paywarr_layouts')->where('design', $design)->where('id', $old)->delete();
+            }
             $new = Str::random(32);
             $extension->settings()->updateOrCreate(['key' => "draft_$design"], ['type' => 'array', 'value' => [
-                'values' => self::clean($design, $values), 'rev' => $new, 'by' => Auth::id(), 'at' => time(),
+                'values' => self::clean($design, $values), 'layout' => $layout, 'rev' => $new, 'by' => Auth::id(), 'at' => time(),
             ]]);
 
             return self::snapshot($design)['revision'];
@@ -201,15 +238,40 @@ final class Designs
 
     public static function discardDraft(string $design, ?string $rev): bool
     {
-        return (bool) self::unchanged($design, $rev, fn (Extension $extension) => $extension->settings()->where('key', "draft_$design")->delete() + 1);
+        return (bool) self::unchanged($design, $rev, function (Extension $extension) use ($design) {
+            self::clearDraft($extension, $design);
+
+            return true;
+        });
+    }
+
+    private static function clearDraft(Extension $extension, string $design): void
+    {
+        $id = self::draft($design)['layout'] ?? null;
+        if ($id) {
+            DB::table('paywarr_layouts')->where('design', $design)->where('id', $id)->delete();
+        }
+        $extension->settings()->where('key', "draft_$design")->delete();
     }
 
     /** Puts the values in Paymenter's settings, as its own Settings page does, keeps them as a version and removes the draft. */
-    public static function publish(string $design, array $values, ?string $rev, bool $activate = false, string $note = ''): bool
+    public static function publish(string $design, array $values, ?string $rev, bool $activate = false, string $note = '', ?array $document = null): bool
     {
+        self::checkLayout($design, $document);
         $values = self::clean($design, $values);
 
-        return (bool) self::unchanged($design, $rev, function (Extension $extension) use ($design, $values, $activate, $note): bool {
+        return (bool) self::unchanged($design, $rev, function (Extension $extension) use ($design, $values, $activate, $note, $document): bool {
+            if ($document === null && !empty(self::draft($design)['layout'])) {
+                return false;
+            }
+            $pointer = self::pointer($design, 'studio_layout');
+            $old = (int) $pointer?->value;
+            $next = $old;
+            if ($document !== null && $document !== self::layout($design, $old)) {
+                $next = Documents::store($design, $document);
+                self::put(self::pointer($design, 'studio_previous'), "theme_{$design}_studio_previous", (string) $old, 'string');
+                self::put($pointer, "theme_{$design}_studio_layout", (string) $next, 'string');
+            }
             $rows = self::rows($design);
             $now = self::published($design);
             $keys = self::keys($design);
@@ -221,14 +283,14 @@ final class Designs
             if ($activate) {
                 self::put(Setting::whereNull('settingable_type')->where('key', 'theme')->first(), 'theme', $design, 'string');
             }
-            if ($values !== $now) {
+            if ($values !== $now || $old !== $next) {
                 if (!self::versions($design)) {
                     // The first time there is nothing to go back to yet: keep what the shop had.
-                    self::keep($extension, $design, 0, $now, '');
+                    self::keep($extension, $design, 0, $now, '', $old);
                 }
-                self::keep($extension, $design, time(), $values, $note);
+                self::keep($extension, $design, time(), $values, $note, $next);
             }
-            $extension->settings()->where('key', "draft_$design")->delete();
+            self::clearDraft($extension, $design);
 
             return true;
         });
@@ -255,11 +317,11 @@ final class Designs
         return $version ? self::clean($design, $version['values'] ?? []) : null;
     }
 
-    private static function keep(Extension $extension, string $design, int $at, array $values, string $note): void
+    private static function keep(Extension $extension, string $design, int $at, array $values, string $note, int $layout): void
     {
         $last = (int) array_key_first(self::versions($design));
         $extension->settings()->create(['key' => sprintf('version:%s:%06d', $design, $last + 1), 'type' => 'array', 'value' => [
-            'values' => $values, 'at' => $at, 'by' => $at ? Auth::id() : null, 'note' => Str::limit(trim($note), 120, ''),
+            'layout' => $layout, 'values' => $values, 'at' => $at, 'by' => $at ? Auth::id() : null, 'note' => Str::limit(trim($note), 120, ''),
         ]]);
         foreach (array_slice(array_keys(self::versions($design)), self::VERSIONS) as $old) {
             $extension->settings()->where('key', "version:$design:$old")->delete();
@@ -303,12 +365,18 @@ final class Designs
                 return null;
             }
             $extension = self::extension();
+            $result = $then($extension);
+            if ($result !== true) {
+                return $result;
+            }
             // Retain a unique baseline when publication or discard removes the draft.
             $extension->settings()->updateOrCreate(['key' => "generation_$design"], [
                 'type' => 'string', 'value' => Str::random(32),
             ]);
 
-            return $then($extension);
+            DB::afterCommit(static fn () => \Illuminate\Support\Facades\Cache::forget('settings'));
+
+            return true;
         }, 3);
     }
 

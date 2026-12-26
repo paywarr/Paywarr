@@ -1,6 +1,6 @@
 # Claude design handover · Studio V3
 
-Production supersedes the S0 stop. S1a checkpoint on feature/studio-v3. S1b added registry, validator and markers. Next connect Designs draft, version and publication to the layout and test app rendering. Verify two writers on both databases. See PROGRESS.md.
+Production supersedes the S0 stop. S1a checkpoint on feature/studio-v3. S1b added registry, validator and markers. S1c connects Designs to immutable published bodies. Check #294 Console overlays for race and lifecycle results, then test full page comparison. Continue S3 operations and opt-in Studio on this stack. See PROGRESS.md.
 
 > **Design approved, production handed to Codex** (2026-12-26). The owner chose C, Storyline, with the resizable panels and advanced tools of A and the guided setup and ready-made ideas of B.
 >

@@ -82,6 +82,10 @@ elif [ "$what" = console ] || [ "$what" = setup ]; then
   theme_content
   docker cp "$ROOT/tests/console" "$NAME:/tmp/console" >/dev/null
   test "$(artisan tinker --execute='require "/tmp/console/fixtures.php";' | tail -n 1)" = console-ready
+  if [ "$what" = console ]; then
+    source "$ROOT/tests/studio/race.sh"
+    artisan tinker --execute='require "/pw-source/tests/studio/lifecycle.php";' | tee /dev/stderr | grep -Fx studio-lifecycle-ok
+  fi
   if [ "$what" = setup ]; then
     # The services it connects to: tests/stub_server.py on this container network's own address, which only it reaches.
     gateway="$(docker network inspect "$NAME" --format '{{(index .IPAM.Config 0).Gateway}}')"
