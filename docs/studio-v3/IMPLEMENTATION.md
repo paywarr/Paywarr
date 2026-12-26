@@ -144,11 +144,11 @@ The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demo
 
 | Requirement | Specified | Shown | Phase |
 |---|---|---|---|
-| Choose page and theme, page hierarchy, choose sections | SPEC 1, 2 | A, B, C | S3 partial |
+| Choose page and theme, page hierarchy, choose sections | SPEC 1, 2 | A, B, C | S3 eight outlines, two editable, S9 remaining |
 | Free change between customer, all pages, focused editing | SPEC 2, Three views | C | S3 shared state, visible counts and preview cancellation tested, parity partial |
 | Sections, containers, columns, grids, widgets; duplicate and remove | SPEC 2, 4 | A, B, C | S1 regions tested with active Seasons card, ten content and layout widgets, S3 pending |
 | Drag and drop with drop targets, outlines, handles, lines, empty places, refusals; keyboard and list instead | SPEC 2, Placing | A, B, C | S3 placement feedback, automated mouse, emulated touch and key ordering |
-| Fixed and locked parts | section 2, Page areas | A, B, C (system locks). An owner's own lock on a part is not shown | S3 partial |
+| Fixed and locked parts | section 2, Page areas | A, B, C (system locks). An owner's own lock on a part is not shown | S3 protected explanations and server refusals tested, S9 editable regions pending |
 | Reusable sections, global components | SPEC 2, Widgets | A, B, C | S7 |
 | Who sees a part: customer states, screens, capabilities; also product and category | section 3 | A, B, C, without product and category | Stage subset in S3, S6 pending |
 | Widget library: search, categories, pictures, variants, unavailable, extensions | SPEC 2, 4 | A, B, C | S3 grouped search, miniatures, typed fields, variant fallback, availability partial, S8 pending |

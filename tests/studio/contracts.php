@@ -103,3 +103,21 @@ try {
     throw new RuntimeException('Section nested inside grid');
 } catch (InvalidArgumentException $expected) {
 }
+
+checkStudio(count(Layout::pages()) === 8, 'Eight lightweight page outlines');
+foreach (Layout::pages() as $page => $contract) {
+    foreach ($contract['layout'] as $entry) {
+        if (!isset($entry['slot'])) {
+            continue;
+        }
+        checkStudio(!empty($entry['reason']), 'Protected area needs an explanation');
+        $doc = Layout::blank('paywarr-default');
+        $doc['pages'][$page]['regions'][$entry['slot']] = [$text];
+        try {
+            Layout::validate($doc, 'paywarr-default');
+            throw new RuntimeException("Writable protected area on $page");
+        } catch (InvalidArgumentException $expected) {
+            checkStudio($expected->getMessage() === $entry['reason'], 'Placement messages disagree');
+        }
+    }
+}

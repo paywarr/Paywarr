@@ -23,12 +23,35 @@ final class Layout
         $region = static fn (string $id, string $page) => ['region' => $id, 'limit' => 12,
             'only' => array_keys(array_filter($widgets, fn ($widget) => in_array($page, $widget['pages'], true)))];
 
+        $slot = static fn (string $slot, string $label, string $reason) => compact('slot', 'label', 'reason');
+        $outline = static fn (string $name, string $audience, array $layout) => compact('name', 'audience', 'layout') + ['readOnly' => true];
+
         return [
             'home' => ['name' => 'Front page', 'layout' => [
-                ['slot' => 'access'], $region('hero', 'home'), $region('main', 'home'), $region('end', 'home'),
+                $slot('access', 'Shop access', 'The shop controls who may see the catalogue.'), $region('hero', 'home'), $region('main', 'home'), $region('end', 'home'),
             ]],
-            'dashboard' => ['name' => 'Dashboard', 'layout' => [
-                ['slot' => 'membership'], $region('main', 'dashboard'), ['slot' => 'extensions'], $region('end', 'dashboard'),
+            'shop' => $outline('Shop', 'all', [
+                $slot('products', 'Products and prices', 'Only the catalogue can set prices and stock.'),
+            ]),
+            'checkout' => $outline('Checkout', 'all', [
+                $slot('cart', 'Cart and options', 'Customers must be able to review and change their order.'),
+                $slot('totals', 'Total and tax', 'The price must be visible before anyone pays.'),
+                $slot('payment', 'Payment', 'The payment provider controls this step.'),
+            ]),
+            'watch' => $outline('Watch', 'signed', [
+                $slot('player', 'Media access', 'Playback requires an authorized media service.'),
+            ]),
+            'subscriptions' => $outline('Subscriptions', 'signed', [
+                $slot('services', 'Subscriptions', 'Customers must always be able to manage their services.'),
+            ]),
+            'billing' => $outline('Billing', 'signed', [
+                $slot('invoices', 'Invoices', 'Customers must always be able to access their invoices.'),
+            ]),
+            'login' => $outline('Sign in', 'guest', [
+                $slot('form', 'Sign-in form', 'Authentication is controlled by the shop.'),
+            ]),
+            'dashboard' => ['name' => 'Dashboard', 'audience' => 'signed', 'layout' => [
+                $slot('membership', 'Membership and notices', 'Access, outages and payment notices must remain visible.'), $region('main', 'dashboard'), $slot('extensions', 'From extensions', 'Installed extensions control this area.'), $region('end', 'dashboard'),
             ]],
         ];
     }
@@ -130,9 +153,15 @@ final class Layout
             self::fields($data, ['regions']);
             $regions = [];
             foreach ($pages[$page]['layout'] as $entry) {
+                if (isset($entry['slot']) && is_array($data['regions'] ?? null) && array_key_exists($entry['slot'], $data['regions'])) {
+                    throw new InvalidArgumentException($entry['reason']);
+                }
                 if (isset($entry['region'])) {
                     $regions[$entry['region']] = $entry;
                 }
+            }
+            if (!empty($pages[$page]['readOnly'])) {
+                throw new InvalidArgumentException('Not editable yet');
             }
             self::fields($data['regions'] ?? null, array_keys($regions));
             $count = 0;

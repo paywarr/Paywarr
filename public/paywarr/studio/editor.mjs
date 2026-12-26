@@ -273,7 +273,7 @@ export function mount(root, setup) {
                 over=next
                 if (!over) return say('Drop on a part or inside a region')
                 const {parent,index}=targets.get(over)
-                const reason=w.refusal(value,parent,index)
+                const reason=targets.get(over).reason || w.refusal(value,parent,index)
                 const inside=index===undefined
                 const source=value.id && w.locate(value.id)
                 const after=source && source.parent===parent && source.at<index
@@ -289,6 +289,7 @@ export function mount(root, setup) {
                 main.addEventListener('click',block,{capture:true,once:true})
                 setTimeout(()=>main.removeEventListener('click',block,true),0)
                 if (!end) return say('Drop on a part or inside a region')
+                if (targets.get(end).reason) return say(targets.get(end).reason)
                 const {parent,index} = targets.get(end)
                 edit(()=>value.id ? w.move(value.id,parent,index) : w.add(value.type,parent,index))
             }
@@ -303,12 +304,21 @@ export function mount(root, setup) {
         for (let i=0;i<4;i++) sample.append(node('i'))
         return sample
     }
+    function fixed(area) {
+        const item=button('🔒 '+area.label,()=>say(area.reason))
+        item.className='slot'
+        item.dataset.slot=area.slot
+        item.title=area.reason
+        item.setAttribute('aria-description',area.reason)
+        targets.set(item,{reason:area.reason})
+        return item
+    }
     function library() {
         left.replaceChildren(node('h2','Structure'))
         const rows = w.entries()
         for (const entry of w.pages[u.page].layout) {
             if (entry.slot) {
-                left.append(node('p','🔒 '+entry.slot,'slot'))
+                left.append(fixed(entry))
                 continue
             }
             const group = button(entry.region,()=>{ u.region=entry.region; u.selected=null; render() },u.region===entry.region)
@@ -477,6 +487,7 @@ export function mount(root, setup) {
         menu.append(node('strong',setup.designs[setup.design]),node('span','Home'),node('span','Shop'),node('span','Account'))
         sheet.append(menu)
         if (!editable) sheet.append(node('h2',w.pages[page].name))
+        if (w.pages[page].readOnly) sheet.append(node('p','Not editable yet'))
         const draw = (parent,list,key) => {
             if (editable) target(parent,key)
             list.forEach((n,i)=>{
@@ -507,8 +518,13 @@ export function mount(root, setup) {
         }
         for(const area of w.pages[page].layout) {
             if (area.slot) {
-                if (['access','membership'].includes(area.slot)) sheet.append(sample(page))
-                else sheet.append(node('div','Extensions · Simulated','slot'))
+                if (['access','membership'].includes(area.slot)) {
+                    const mock=sample(page)
+                    targets.set(mock,{reason:area.reason})
+                    mock.onclick=()=>say(area.reason)
+                    sheet.append(mock)
+                }
+                sheet.append(editable ? fixed(area) : node('div','🔒 '+area.label,'slot'))
             }
             else {
                 const region=node('div',undefined,'area')
@@ -653,6 +669,10 @@ export function mount(root, setup) {
                 const tile=button('',()=>choose(page,'edit'))
                 tile.className='tile'
                 tile.append(outline(page,false))
+                if (w.pages[page].readOnly) {
+                    canvas.append(tile)
+                    continue
+                }
                 tile.onpointerenter=e=>{ if(e.pointerType!=='touch') preview(tile,page) }
                 tile.onfocus=()=>preview(tile,page)
                 tile.onblur=tile.onpointerleave=cancel
@@ -672,10 +692,11 @@ export function mount(root, setup) {
             for(const [id,page] of Object.entries(w.pages)) {
                 strip.append(node('span',page.name))
                 for(const stage of Object.keys(stages)) {
-                    const reachable = !(id==='dashboard' && stage==='guest')
-                    const cell = button(reachable?String(w.count(id,stage)):'Sign in required',()=>{dismiss();u.stage=stage;choose(id,'customer')})
+                    const reachable = page.audience==='signed' ? stage!=='guest' : page.audience!=='guest' || stage==='guest'
+                    const denial=page.audience==='guest'?'Guests only':'Sign in required'
+                    const cell = button(reachable?String(w.count(id,stage)):denial,()=>{dismiss();u.stage=stage;choose(id,'customer')})
                     cell.disabled = !reachable
-                    cell.title=reachable?'Visible parts':'This page requires a signed-in customer'
+                    cell.title=reachable?'Visible parts':denial
                     cell.setAttribute('aria-label',page.name+' for '+stages[stage])
                     strip.append(cell)
                 }
@@ -729,6 +750,7 @@ export function mount(root, setup) {
     }
     function render() {
         if (!u.region || !w.pages[u.page].layout.some(a=>a.region===u.region)) u.region='main'
+        if (w.pages[u.page].readOnly) inspecting=false
         main.dataset.stage = u.stage
         main.dataset.view = u.view
         main.classList.toggle('full',fullscreen)
@@ -747,7 +769,7 @@ export function mount(root, setup) {
             location.assign(next)
         }),select('Page',picks,u.page,p=>choose(p)))
         for (const [id,name] of Object.entries(devices)) bar.append(button(name,()=>{u.device=id;render()},u.device===id))
-        if(u.view!=='pages') bar.append(button(inspecting?'Back to editing':'Preview',()=>{inspecting=!inspecting;render()}))
+        if(u.view!=='pages' && !w.pages[u.page].readOnly) bar.append(button(inspecting?'Back to editing':'Preview',()=>{inspecting=!inspecting;render()}))
         bar.append(button(u.mode==='simple'?'Advanced':'Simple',()=>{u.mode=u.mode==='simple'?'advanced':'simple';render()}),
             button('Undo',()=>edit(()=>w.undo())),button('Redo',()=>edit(()=>w.undo(1))),
             button(fullscreen?'Exit full screen':'Full screen',()=>{fullscreen=!fullscreen;render()}),

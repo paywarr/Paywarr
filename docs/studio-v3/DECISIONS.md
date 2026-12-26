@@ -83,3 +83,5 @@ S3 preview deltas. Cache one set of synthetic fragments per mounted workspace. R
 S3 inspection. Reuse classic inert rectangle hit testing. Only the interactive srcdoc permits same-origin parent reads. No scripts, form submissions, messaging or remote resources. Copy only allowlisted passive tags and attributes from a detached template. The parent owns outlines and region replacement. Wall thumbnails keep an opaque origin. Reassess isolation before enabling any new markup or CSS.
 
 Wall counts. Walk the same visibility predicate as the page outline, skipping hidden subtrees. Count editable components only. No provider or preview calls to compute totals.
+
+S3 fixed areas. Expose read-only page outlines before adding editing regions. Exclude these pages from preview requests. Keep fixed areas outside configuration and use the same contract for drop refusals and server errors.

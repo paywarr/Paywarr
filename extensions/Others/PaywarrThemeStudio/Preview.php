@@ -33,7 +33,7 @@ final class Preview
         $html = [];
         foreach ($pages[$page]['layout'] as $entry) {
             if (isset($entry['slot'])) {
-                $html[$entry['slot']] = '<div class="slot">' . e(__(ucfirst($entry['slot']))) . '</div>';
+                $html[$entry['slot']] = '<div class="slot">' . e(__($entry['label'])) . '</div>';
                 continue;
             }
             $region = $entry['region'];
