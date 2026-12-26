@@ -46,12 +46,12 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] {
 .mr-link[aria-current] { color: var(--mr-brass); box-shadow: inset 2px 0 0 var(--mr-brass); background: hsl(var(--color-primary) / .08); }
 .mr-link.is-child { margin-inline-start: 14px; font-size: .92rem; }
 
-.mr-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; padding: 28px clamp(16px, 4vw, 64px); color: var(--mr-muted); font-size: .86rem; }
+.mr-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; width: 100%; max-width: var(--pw-page, 1360px); margin-inline: auto; padding: 28px clamp(16px, 5vw, 80px); color: var(--mr-muted); font-size: .86rem; }
 .mr-footer a:hover { color: var(--mr-brass); }
 .mr-door { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 24px clamp(16px, 4vw, 64px) 0; }
 .mr-door-brand { display: flex; align-items: center; gap: 12px; font-family: var(--mr-display); font-size: 1.5rem; }
 .mr-door-tools { display: flex; align-items: center; gap: 14px; min-height: 40px; }
-.mr-page, .wh-v2 .hub { max-width: var(--pw-page, 2400px); margin: 0; padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; overflow-wrap: anywhere; }
+.mr-page, .wh-v2 .hub { width: 100%; max-width: var(--pw-page, 1360px); margin: 0 auto; padding: clamp(24px, 4vw, 52px) clamp(16px, 4vw, 64px) 72px; overflow-wrap: anywhere; }
 
 .is-private .mr-page, .is-private .hub { margin-inline: auto; }
 
@@ -195,8 +195,8 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] {
 }
 
 /* Pages of Paymenter and the extensions */
-body.wh-v2[data-paywarr-theme="paywarr-meridian"] { --pw-modal-radius: 4px; --pw-plain-width: var(--pw-page, 2400px); --pw-plain-padding: clamp(24px, 4vw, 52px) clamp(16px, 5vw, 80px) 72px; --pw-plain-title: clamp(2.1rem, 4.6vw, 3.4rem); }
-.wh-v2 main > .container.mt-14 { margin-inline: 0; } .is-private main > .container.mt-14 { margin-inline: auto !important; }
+body.wh-v2[data-paywarr-theme="paywarr-meridian"] { --pw-modal-radius: 4px; --pw-plain-width: var(--pw-page, 1360px); --pw-plain-padding: clamp(24px, 4vw, 52px) clamp(16px, 5vw, 80px) 72px; --pw-plain-title: clamp(2.1rem, 4.6vw, 3.4rem); }
+.wh-v2 main > .container.mt-14 { margin-inline: auto; }
 .wh-v2 main > .container.mt-14 > :is(h1, h2), .wh-v2 .mr-native :is(h1, h2, h4, h5) { font-family: var(--mr-display); font-weight: 500 !important; }
 .wh-v2 main > .container.mt-14 > details { background: none; border-top: 1px solid var(--mr-line); border-radius: 0 !important; margin: 0 !important; padding: 14px 0 !important; } .wh-v2 main > .container.mt-14 > details:hover summary { color: var(--mr-brass); }
 .wh-v2 main > .container.mt-14 > .bg-background-secondary:not(details, input) { border: 1px solid var(--mr-line); }
@@ -278,7 +278,7 @@ html:not(.dark) .mr-ambient span { opacity: .1; }
 @media (min-width: 1024px) {
     .is-visitor .mr-side { display: none; }
     .is-visitor .mr-top, .is-visitor .mr-stage { margin-inline-start: 0; }
-    .is-visitor .mr-top { position: sticky; padding-inline: clamp(24px, 5vw, 80px); }
+    .is-visitor .mr-top { position: sticky; padding-inline: max(clamp(24px, 5vw, 80px), 50% - var(--pw-page, 1360px) / 2 + 80px); }
     .is-visitor .mr-top-brand { display: block; }
     .mr-top-links { display: flex; gap: 4px; align-items: center; margin-inline-start: 28px; }
     .mr-top-links .mr-link { padding: 8px 12px; font-size: .94rem; color: var(--mr-muted); }
@@ -290,7 +290,7 @@ html:not(.dark) .mr-ambient span { opacity: .1; }
 .mr-link:hover, .mr-group > summary:hover { color: hsl(var(--color-base)); background: hsl(var(--color-base) / .05); }
 .mr-link[aria-current] { color: hsl(var(--color-base)); background: hsl(var(--color-base) / .07); box-shadow: inset 2px 0 0 var(--mr-brass); }
 .mr-footer { border-top: 1px solid var(--mr-line); }
-.mr-page, .wh-v2 .hub { padding-inline: clamp(16px, 5vw, 80px); max-width: var(--pw-page, 2400px); }
+.mr-page, .wh-v2 .hub { padding-inline: clamp(16px, 5vw, 80px); max-width: var(--pw-page, 1360px); }
 .is-visitor .mr-page { margin-inline: auto; }
 
 /* Type and controls */
@@ -902,6 +902,8 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"]:not(.dark) .mr-ambient::after 
 .mr-moons { margin: 0; } .mr-moon.is-read { outline: 1.5px solid hsl(var(--color-base)); outline-offset: 2px; } .mr-panel-head small { color: var(--mr-muted); font-size: .9rem; font-weight: 400; }
 .mr-said { display: grid; gap: 12px; margin-bottom: 16px; } .mr-said p { padding-inline-start: 16px; border-inline-start: 1px solid var(--mr-line-strong); overflow-wrap: anywhere; } .mr-said .is-mine { border-color: var(--mr-brass); } .mr-said small { display: block; color: var(--mr-muted); font-size: .86rem; }
 @media (min-width: 60rem) { .mr-greeting:has(.mr-sky) { grid-template-columns: minmax(0, 1fr) minmax(0, 52%); gap: clamp(28px, 4vw, 64px); } }
+/* No date to draw a sky from: the subscriptions side by side as cards instead of lines across the page. */
+@media (min-width: 48rem) { .mr-greeting:not(:has(.mr-sky)) .mr-bodies { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: 16px; } .mr-greeting:not(:has(.mr-sky)) .mr-bodies li { padding: 20px 22px; border: 1px solid var(--mr-line); border-radius: var(--mr-r-lg); background: color-mix(in oklab, var(--mr-sheet) 75%, transparent); } .mr-greeting:not(:has(.mr-sky)) .mr-bodies li:only-child { max-width: 36rem; } }
 @media (max-width: 47.99rem) { .mr-sky { max-width: 400px; order: -1; padding: 0 22px; } .mr-sky .pw-scrub-top { inset: 0 22px; padding: 0 26%; } .mr-sky text { font-size: 16px; } .mr-bodies li { grid-template-columns: 18px minmax(0, 1fr); } .mr-bodies .mr-button { grid-column: 2; justify-self: start; } .mr-discs { grid-auto-columns: 138px; gap: 16px; } .mr-over { display: none; } .mr-asked li { grid-template-columns: minmax(0, 1fr); padding-bottom: 12px; } .mr-cross { height: 40px; } }
 @media (prefers-reduced-motion: no-preference) { .ag-motion [data-mr-effects="full"] .mr-arc { animation: mr-reach 1100ms var(--mr-ease) both; } }
 @keyframes mr-reach { from { stroke-dasharray: 0 200; } }

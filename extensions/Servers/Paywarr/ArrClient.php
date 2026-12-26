@@ -202,13 +202,13 @@ class ArrClient
         ]);
     }
 
-    /** The poster of a title as Radarr or Sonarr names it, small; only from the two sites they use. */
+    /** The poster of a title as Radarr or Sonarr names it, in the size of a card; only from the two sites they use. */
     public static function poster(array $title): ?string
     {
         foreach ((array) ($title['images'] ?? []) as $image) {
             $url = is_array($image) && ($image['coverType'] ?? '') === 'poster' ? (string) ($image['remoteUrl'] ?? '') : '';
             if (preg_match('~^https://(?:image\.tmdb\.org|artworks\.thetvdb\.com)/[A-Za-z0-9/._-]+$~D', $url)) {
-                return str_replace('image.tmdb.org/t/p/original/', 'image.tmdb.org/t/p/w185/', $url);
+                return str_replace('image.tmdb.org/t/p/original/', 'image.tmdb.org/t/p/w342/', $url);
             }
         }
 
