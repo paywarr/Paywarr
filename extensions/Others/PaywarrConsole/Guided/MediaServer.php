@@ -131,6 +131,7 @@ trait MediaServer
     private function suggest(array $names): array
     {
         $fields = [];
+        $said = false;
         foreach (array_intersect_key(array_replace(array_flip($names), $this->offers), array_flip($names)) as $name => $offer) {
             if (!is_array($offer)) {
                 continue;
@@ -145,6 +146,10 @@ trait MediaServer
             if ($words = Explain::setting($name, $this->kind() === 'silo')) {
                 $field->helperText($words);
             }
+            if (!$said) {
+                $fields[] = Text::make(__('New products on this server start with what you choose below. The product\'s own setting is what counts, and you can change it on the product.'))->columnSpanFull();
+                $said = true;
+            }
             $fields[] = $field->dehydrated(false);
         }
 
@@ -157,7 +162,7 @@ trait MediaServer
         $many = count($this->behind) > 1;
 
         return array_map(fn (int $id) => TextInput::make("room.$id")->label($many ? __('Customers at most on server :id', ['id' => $id]) : 'Customers at most')->integer()->minValue(0)->maxValue(100000)->dehydrated(false)
-            ->placeholder('No limit')->helperText('When it is full, its products show as sold out and new customers can join the waiting list. 0 takes no new customers.'), $this->behind);
+            ->placeholder('No limit')->helperText('For the whole server, all products together. When it is full, its products show as sold out and new customers can join the waiting list. 0 takes no new customers.'), $this->behind);
     }
 
     private function seerr(?Component $field): ?Component
