@@ -8,6 +8,12 @@
 - A connection to a service is a type in `Connections` (or its event), never a new settings page: read it with
   `Connections::working()`, and expect several. What a product can be is in `ProductKinds`. A guided page extends Paymenter's
   page and never saves on its own; a setting it does not show goes along as `Hidden`, or Paymenter empties it.
+- Customer pages, My stats, media operations and integrations follow [Next Experience](docs/next-experience.md) (approved 2026-12-25): a customer page is a
+  view any design can replace, a redesigned page needs an approved browser prototype first, a stage or figure no source reports is "unknown", never zero,
+  and plays per person are not stored.
+- Six customer designs are supported: Paywarr Default (new, not built yet), Meridian, Nova, Ember, Jade and Crimson. Bento, Cinema, Modern Commerce and
+  Premium Portal are being retired: no new work on them, and no removal before the move of their shops is verified
+  ([plan](docs/next-experience.md#the-new-default-and-the-retired-designs)). `themes/paywarr` is also what every design is built on, and stays.
 - Small screens: the console's shared rules (end of `public/paywarr-console/console.css`) cover every admin page. Do not add phone styles
   to a page; put something fixed to the bottom at `bottom: var(--c-dock, 0px)`.
 - What a shop owner can change in a design is a field in `theme.php` or `themes/paywarr/data/look-fields.php`, with the

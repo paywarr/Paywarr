@@ -4,6 +4,12 @@ A customer design in `theme-packs/` is a native Paymenter theme with its own
 version of every customer page. This page describes what a design brings, what
 it shares with the others, and what happens when something is missing.
 
+## Supported designs
+
+Six designs are supported from the [Next Experience](next-experience.md#the-new-default-and-the-retired-designs) on: Paywarr Default, Meridian, Nova, Ember, Jade
+and Crimson. Paywarr Default is not built yet; until it is, Paywarr V2 is the default. When it is, it is the reference for how a design uses each
+shared part. Bento, Cinema, Modern Commerce and Premium Portal follow this contract until they are retired, and get nothing new.
+
 ## Audit of the customer pages
 
 Read from Paymenter v1.5.9's routes, its default theme and Paywarr's extensions.
