@@ -522,6 +522,10 @@ namespace App\Helpers {
     }
 }
 
+namespace Illuminate\Contracts\Debug {
+    interface ShouldntReport {}
+}
+
 namespace Illuminate\Support\Facades {
     class DB
     {
@@ -674,6 +678,28 @@ namespace Illuminate\Support\Facades {
         public static function remember($key, $ttl, \Closure $callback)
         {
             return self::$store[$key] ??= $callback();
+        }
+
+        /** What runs after the page: call them to send it. */
+        public static array $later = [];
+
+        public static function flexible($key, array $ttl, \Closure $callback)
+        {
+            $at = 'illuminate:cache:flexible:created:' . $key;
+            $ask = function () use ($key, $at, $callback) {
+                $value = $callback();
+                self::$store[$at] = time();
+
+                return self::$store[$key] = $value;
+            };
+            if (!isset(self::$store[$key], self::$store[$at]) || self::$store[$at] <= time() - $ttl[1]) {
+                return $ask();
+            }
+            if (self::$store[$at] <= time() - $ttl[0]) {
+                self::$later[$key] = $ask;
+            }
+
+            return self::$store[$key];
         }
     }
 

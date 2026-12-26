@@ -81,9 +81,10 @@ trait Settings
     /** After a connection changed: what was read from it is asked for again. */
     public static function forgetConnectionCaches(): void
     {
-        foreach (['wizarr:coming-on', 'paywarr:coming:30', 'paywarr:catalog-tracearr-servers'] as $key) {
+        foreach (['wizarr:coming-on', 'paywarr:catalog-tracearr-servers'] as $key) {
             Cache::forget($key);
         }
+        \Paymenter\Extensions\Servers\Paywarr\Shared::forget();
     }
 
     /** The settings kept encrypted: keys, secrets, tokens, the alert webhook. */
@@ -111,8 +112,16 @@ trait Settings
             }
             $stored[$key] = in_array($key, $secret, true) && $value !== '' ? 'enc:' . self::encryptSetting($value) : $value;
         }
+        $before = (array) self::storeGet('settings', []);
         self::storePut('settings', $stored);
         self::forgetGlobalSettings();
+        // Another service, or another address of it: what the old one answered is not shown any more.
+        foreach (array_keys($before + $stored) as $key) {
+            if (($key === 'play_source' || str_ends_with($key, '_url')) && ($before[$key] ?? '') !== ($stored[$key] ?? '')) {
+                self::forgetConnectionCaches();
+                break;
+            }
+        }
     }
 
     /** Changes some shop-wide settings and keeps the rest; an empty secret keeps the stored one. */

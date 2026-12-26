@@ -29,6 +29,7 @@ require __DIR__ . '/../extensions/Servers/Paywarr/SeerrException.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SeerrClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/PlaySource.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/PlaySources.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Shared.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Connections.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/MediaServers.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/ProductKinds.php';
@@ -141,9 +142,9 @@ function test(string $name, callable $fn): void
 {
     global $results;
     stub('/_test/reset');
-    \Illuminate\Support\Facades\Cache::$store = [];
+    \Illuminate\Support\Facades\Cache::$store = \Illuminate\Support\Facades\Cache::$later = [];
     // Paywarr -> Settings: each test starts with the settings on its server.
-    \App\Models\Property::$rows = array_values(array_filter(\App\Models\Property::$rows, fn ($r) => !in_array($r['key'] ?? '', ['settings', 'connections', 'connection-health'], true)));
+    \App\Models\Property::$rows = array_values(array_filter(\App\Models\Property::$rows, fn ($r) => !in_array($r['key'] ?? '', ['settings', 'connections', 'connection-health', 'connection-about'], true)));
     \Paymenter\Extensions\Servers\Paywarr\Paywarr::forgetGlobalSettings();
     NotificationHelper::$sent = [];
     NotificationHelper::$fail = false;

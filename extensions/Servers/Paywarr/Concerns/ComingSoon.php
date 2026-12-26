@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Servers\Paywarr\ArrClient;
+use Paymenter\Extensions\Servers\Paywarr\Shared;
 use Throwable;
 
 /**
@@ -71,25 +72,36 @@ trait ComingSoon
     /** What's coming in the next $days days, soonest first (kept 30 minutes). */
     public function comingSoon(int $days = 30): array
     {
-        return Cache::remember('paywarr:coming:' . $days, 1800, function () use ($days) {
-            $now = time();
-            $items = [];
-            foreach ($this->arrConnections() as $arr) {
-                $sonarr = $arr['type'] === 'sonarr';
-                try {
-                    $rows = (new ArrClient($arr['url'], $arr['key']))->calendar($now - ($sonarr ? 6 * 3600 : 86400), $now + $days * 86400);
-                    foreach ($sonarr ? self::comingFromSonarr($rows, $now) : self::comingFromRadarr($rows, $now) as $item) {
+        $now = time();
+        $items = [];
+        Cache::put('paywarr:coming:asked', true, 86400);
+        foreach ($this->arrConnections() as $arr) {
+            $past = $now - ($arr['type'] === 'sonarr' ? 6 * 3600 : 86400);
+            try {
+                $coming = Shared::get(self::comingKey($arr, $days), 1800, function () use ($arr, $days, $past, $now) {
+                    $rows = (new ArrClient($arr['url'], $arr['key']))->calendar($past, $now + $days * 86400);
+
+                    return $arr['type'] === 'sonarr' ? self::comingFromSonarr($rows, $now) : self::comingFromRadarr($rows, $now);
+                });
+                foreach ($coming as $item) {
+                    if ($item['at'] >= $past) {
                         // The same title for 1080p and for 4K is one title to a customer.
                         $items[$item['type'] . '|' . $item['title'] . '|' . date('Y-m-d', $item['at'])] ??= $item;
                     }
-                } catch (Throwable $e) {
-                    Log::info('Paywarr: ' . $arr['name'] . ' calendar not read: ' . $e->getMessage());
                 }
+            } catch (Throwable $e) {
+                Log::info('Paywarr: ' . $arr['name'] . ' calendar not read: ' . $e->getMessage());
             }
-            usort($items, fn ($a, $b) => $a['at'] <=> $b['at']);
+        }
+        usort($items, fn ($a, $b) => $a['at'] <=> $b['at']);
 
-            return $items;
-        });
+        return $items;
+    }
+
+    /** Each Sonarr and Radarr on its own, so one that is down takes nothing from the others. A new address is a new list. */
+    private static function comingKey(array $arr, int $days): string
+    {
+        return "paywarr:coming:$days:" . $arr['type'] . ':' . $arr['n'] . ':' . substr(hash('sha256', $arr['url']), 0, 12);
     }
 
     public function comingSoonForVisitors(): bool

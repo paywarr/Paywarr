@@ -171,6 +171,13 @@ is not set up. A saved key never goes to the browser: the field says that it is 
 It goes only to the address it was saved for: a new machine or port asks for the key again, for a test and for saving, also
 in the classic admin. For another extension's type that holds for a needed field whose name ends in `url`, `host` or `address`.
 
+**What a connection is and can** is kept beside it (`connection-about`): `Connections::about($id)` has a `uid`, the version
+and the abilities the last answered test saw. The number in `sonarr:2` is used again after a connection is deleted; the
+`uid` never is, so anything kept about a connection is kept by that. `Connections::can($id, 'history')` is true, false or
+null, and null means not known: show a part only on true, and say "cannot" only on false. A service that is down keeps
+what is known; a new machine or port forgets it. Shops from before get a `uid` at the hourly check. An older Paywarr does
+not read any of this.
+
 **Another extension** adds a type of its own; it gets the gallery, the steps, the test and several connections with no
 page of its own. It cannot replace Paywarr's:
 
@@ -185,7 +192,8 @@ Event::listen('paywarr.connection-types', fn () => [
             ['name' => 'printer_key', 'label' => 'Key', 'type' => 'password', 'encrypted' => true],
         ],
         // Says what it found, or throws what is wrong. "options" become lists to choose from.
-        'test' => fn (array $values): array => ['text' => 'The printer answers.'],
+        // "version" and "can" are kept, and may be left out: name only abilities the test has seen (true) or was refused (false).
+        'test' => fn (array $values): array => ['text' => 'The printer answers.', 'version' => '2.1', 'can' => ['colour' => true]],
     ],
 ]);
 ```

@@ -281,10 +281,10 @@ class TracearrClient implements PlaySource
         }
         $status = $response->status();
         if ($status === 401 || $status === 403) {
-            throw new WizarrException('Tracearr rejected the API key (' . $status . '). Make one in Tracearr under Settings -> Data & API; it starts with "trr_pub_".');
+            throw new WizarrException('Tracearr rejected the API key (' . $status . '). Make one in Tracearr under Settings -> Data & API; it starts with "trr_pub_".', $status);
         }
         if ($status < 200 || $status >= 300) {
-            throw new WizarrException('Tracearr answered ' . $status . ' for ' . strtoupper($method) . ' ' . $path . '.');
+            throw new WizarrException('Tracearr answered ' . $status . ' for ' . strtoupper($method) . ' ' . $path . '.', $status);
         }
         $body = $response->json();
         if ($method === 'get' && $rows && !is_array($body['data'] ?? null)) {

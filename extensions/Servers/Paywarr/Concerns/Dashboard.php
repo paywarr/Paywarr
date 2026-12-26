@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\Shared;
 use Throwable;
 
 /**
@@ -601,8 +602,8 @@ HTML;
                 return [];
             }
             $owners = array_fill_keys(array_keys($accounts), (int) $user->id); // $plays has only the customer's own, below
-            $episodes = Cache::remember('paywarr:dash:new-episodes', 1800, fn () => $source->recentlyAddedEpisodes(time() - 7 * 86400, 1000));
-            $plays = Cache::remember('paywarr:recs:v2:plays', 6 * 3600, fn () => $source->history(time() - 90 * 86400, 20000));
+            $episodes = Shared::get(Shared::EPISODES, 1800, fn () => $source->recentlyAddedEpisodes(time() - 7 * 86400, 1000));
+            $plays = Shared::get(Shared::PLAYS_90, 6 * 3600, fn () => $source->history(time() - 90 * 86400, 20000));
 
             $plays = array_filter($plays, fn ($p) => self::ownsDeviceRow($accounts, $p, (string) ($p['user']['username'] ?? '')));
 

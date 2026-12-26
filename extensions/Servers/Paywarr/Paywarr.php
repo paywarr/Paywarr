@@ -1464,6 +1464,7 @@ class Paywarr extends Server
                 $this->recordMissingUserIdsQuietly();
                 $this->sampleArrOperations();
                 Connections::checkAll();
+                $this->renewShared();
                 $this->reportHealth($retry);
             })
                 ->hourly()

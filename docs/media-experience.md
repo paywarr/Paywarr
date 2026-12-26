@@ -53,6 +53,17 @@ come, and bring `views/media/more.blade.php`, which gets `$media`:
 | `library`, `libraries` | What is in the libraries the subscription gives access to | Tracearr |
 | `coming`, `comingUrl` | What comes out soon | Sonarr or Radarr |
 | `stats` | The last 30 days, day by day, series and streak | Paywarr Stats |
+| `states` | How far `playing`, `plays` (the shelves) and `coming` can be trusted: see below | Nothing |
+
+Each of `states` has `state` and `at` (a time, or null):
+
+| State | Means | Say |
+| --- | --- | --- |
+| `ready` | A fresh answer | Nothing |
+| `old` | The service does not answer now; this is its last good answer, from `at` | From when it is |
+| `away` | It does not answer and nothing is kept, or one of several is missing | Not known right now. Never "nothing" or 0 |
+| `none` | No service is connected for it | Leave the part out |
+| null | Not asked yet | Nothing |
 
 A part that belongs higher up on the page carries `data-place="ID"`: it takes over what the element with that ID holds.
 Put something there with the page that is true without it, such as the next renewal, so nothing jumps and nothing is empty.
@@ -110,10 +121,20 @@ same in every design. A part that is off is not asked for. A design does nothing
 | --- | --- |
 | Everything with the page | Never: only what Paywarr has kept |
 | Everyone's plays of the last 30 days | Once in 5 minutes for all customers together |
+| New and popular titles | Once an hour |
+| What comes out soon | Once in 30 minutes for each Sonarr and Radarr |
 | What plays now | Once in 15 seconds for all customers together |
 | Which servers the play source watches | Once in 5 minutes |
 
-A part that fails or takes too long is left out and logged; the others are shown.
+These answers are shared (`Shared.php`). An answer that got old is shown at once and asked for again after the page is
+sent, so a slow service does not delay a page that has something to show. When a service does not answer, its last good
+answer stays for a day (what plays now: a minute) and the service is left alone for a minute. What customers used within
+a day is also renewed every hour. A new address or source drops what the old one said. The very first question, with
+nothing kept, is asked while the customer waits for the second part of the page. Whose a row is, is checked each time it
+is read, never when it is kept.
+
+A part that fails or takes too long is left out and logged; the others are shown. Several Tautulli count as one: when one
+of them is down, all keep the last good answer.
 
 ## What the servers cannot do
 
