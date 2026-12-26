@@ -47,3 +47,5 @@ S1b keeps the reader and typed component registry in the shared base outside opt
 S1c: Paymenter v1.6.1 settings.value is TEXT and SettingsProvider caches all global values. Use indexed design-bound LONGTEXT bodies in the existing server migration path for 400 kB documents. Native settings hold current and previous IDs. Draft and history references stay in Designs. Never load a draft through a URL parameter.
 
 S1 acceptance evidence uses real Blade on empty commerce fixtures with a synthetic customer and temporary DB transactions. Check independent SQLite and MariaDB writers. Never run these fixtures against a live shop.
+
+Keep exact native output assertions, including the Seasons stylesheet. Reset request-scoped test state, never filter output.

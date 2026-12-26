@@ -146,7 +146,7 @@ The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demo
 |---|---|---|---|
 | Choose page and theme, page hierarchy, choose sections | SPEC 1, 2 | A, B, C | S3 |
 | Free change between customer, all pages, focused editing | SPEC 2, Three views | C | S3 |
-| Sections, containers, columns, grids, widgets; duplicate and remove | SPEC 2, 4 | A, B, C | S1 partial (regions and four widget types), S3 pending |
+| Sections, containers, columns, grids, widgets; duplicate and remove | SPEC 2, 4 | A, B, C | S1 regions tested with active Seasons card, four widget types, S3 pending |
 | Drag and drop with drop targets, outlines, handles, lines, empty places, refusals; keyboard and list instead | SPEC 2, Placing | A, B, C | S3 |
 | Fixed and locked parts | section 2, Page areas | A, B, C (system locks). An owner's own lock on a part is not shown | S3 |
 | Reusable sections, global components | SPEC 2, Widgets | A, B, C | S7 |

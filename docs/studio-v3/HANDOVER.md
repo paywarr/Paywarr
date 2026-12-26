@@ -26,3 +26,5 @@ S0 stops at documentation. After authorization, Claude can explore S2 using the 
 2. Change a grid from two columns to one on mobile. Build a nested menu, reject an unsafe link and preserve required actions. Offer sidebar, top, bottom, dock, collapsible and supported hybrid presets.
 3. Bind renewal date with fallback, compare missing and stale media, choose Calm and show reduced motion. Show a rejected CSS import and a recovery path.
 4. Save, simulate a concurrent publication, preserve local work, compare a diff and restore a historical version to draft. Simulate publisher and editor-only permissions. Record interaction gaps and trade-offs for owner selection.
+
+When rerunning views.php include the active Seasons card fixture. Each comparison represents a new request. Continue S3 behind the optional editor entry.

@@ -9,6 +9,13 @@ use Qirolab\Theme\Theme;
 
 require_once base_path('themes/paywarr/data/studio/Documents.php');
 auth()->setUser(new App\Models\User(['first_name' => 'Sam', 'last_name' => 'Test']));
+// Seasons emits its card stylesheet once per request. Each comparison here
+// represents a separate request in the same CLI process.
+$freshRequest = static function (): void {
+    foreach (['styled', 'shownOnTop'] as $name) {
+        (new ReflectionProperty(\Paymenter\Extensions\Others\PaywarrSeasons\EventHooks::class, $name))->setValue(null, false);
+    }
+};
 DB::beginTransaction();
 try {
     $checked = 0;
@@ -25,7 +32,9 @@ try {
             $view = view($file, $data);
             $source = file_get_contents($view->getPath());
             $native = preg_replace("~\\{!! \\(require base_path\\('themes/paywarr/data/region.php'\\)\\)\\('[a-z.]+'\\) !!}~", '', $source);
+            $freshRequest();
             $original = app('blade.compiler')::render($native, $data);
+            $freshRequest();
             if ($original !== $view->render()) {
                 throw new RuntimeException("Changed native output in $design $file");
             }
@@ -38,6 +47,7 @@ try {
                 }
             }
             $settings->put($pointer, (string) Documents::store($design, $doc));
+            $freshRequest();
             $html = view($file, $data)->render();
             foreach ($doc['pages'][$page]['regions'] as $key => $_) {
                 $marker = "<p data-node=\"$key\">fixture-$key</p>";
