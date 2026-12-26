@@ -199,6 +199,8 @@ trait Health
             if (empty($server['up'])) {
                 $problems[] = ($server['name'] ?? 'A server') . ' is down' . (!empty($server['since']) ? ' since ' . date('M j, H:i', (int) $server['since']) : '')
                     . (($server['reason'] ?? '') !== '' ? ': ' . $this->shorten((string) $server['reason']) : '') . '.';
+            } elseif (!empty($server['doubted'])) {
+                $problems[] = $server['name'] . ' answers Paywarr, but the program with your statistics (Tracearr or Tautulli) says it is down. Check the server\'s address and sign-in there, or plays are not counted.';
             }
         }
         foreach (array_filter(self::challenges(), fn ($c) => self::challengeWaits($c, $now)) as $challenge) {

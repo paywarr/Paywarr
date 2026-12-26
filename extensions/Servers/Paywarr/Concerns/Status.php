@@ -25,6 +25,8 @@ trait Status
     /** Checks in a row before a server counts as down. */
     private const DOWN_AFTER = 2;
 
+    private const GONE_AFTER_SECONDS = 600;
+
     /** All notices, newest first: id, title, text, kind (outage, maintenance, info), servers (Paymenter server IDs, [] = all), types (media server types), starts, ends, auto, key. */
     public static function notices(): array
     {
@@ -113,24 +115,37 @@ trait Status
      * Every minute: Tracearr's media servers and every Silo. A server down
      * twice in a row gets a notice (and a post); up again, the notice ends
      * (and a post). Returns the servers' state: key => name, type, up, since.
+     * What the play source calls down but answers Paywarr itself, is up: then
+     * it is the play source that lost its connection. $answers: [type, name] => bool, ownAnswers().
      */
-    public function monitorStatus(?int $now = null, ?array $tracearrServers = null, ?array $siloUp = null): array
+    public function monitorStatus(?int $now = null, ?array $tracearrServers = null, ?array $siloUp = null, ?callable $answers = null): array
     {
         $now ??= time();
         $state = self::storeGet('status_servers', []);
         $seen = [];
+        $answers ??= $this->ownAnswers(...);
+        $silent = false;
         if ($tracearrServers === null && ($source = $this->playSource()) !== null) {
             try {
                 $tracearrServers = $source->servers();
             } catch (Throwable $e) {
-                $tracearrServers = null; // Tracearr itself is away: nothing to say about the servers
+                $silent = true; // Tracearr itself is away: nothing to say about the servers
             }
         }
         foreach ($tracearrServers ?? [] as $server) {
-            if (!empty($server['historical']) || ($server['status'] ?? '') === 'unknown') {
+            if (!empty($server['historical'])) {
                 continue;
             }
-            $seen['tracearr:' . $server['server_name']] = ['name' => (string) $server['server_name'], 'type' => strtolower((string) ($server['server_type'] ?? '')), 'up' => ($server['status'] ?? '') !== 'down', 'servers' => [],
+            $key = 'tracearr:' . $server['server_name'];
+            $status = $server['status'] ?? '';
+            $type = strtolower((string) ($server['server_type'] ?? ''));
+            $doubted = ($status === 'down' || ($status === 'unknown' && empty($state[$key]['up'] ?? true))) && $answers($type, (string) $server['server_name']);
+            if ($status === 'unknown' && !$doubted) {
+                $silent = true;
+
+                continue;
+            }
+            $seen[$key] = ['name' => (string) $server['server_name'], 'type' => $type, 'up' => $status !== 'down' || $doubted, 'servers' => [], 'doubted' => $doubted,
                 'reason' => mb_substr(trim((string) ($server['reason'] ?? '')), 0, 200)];
         }
         $tracearrSilo = array_filter($tracearrServers ?? [], fn ($s) => strtolower((string) ($s['server_type'] ?? '')) === 'silo');
@@ -196,6 +211,20 @@ trait Status
                 Log::info('Paywarr: ' . $server['name'] . ' is back up.');
             }
         }
+        // Taken away in the play source, or the play source itself: nobody will say that it is back.
+        foreach ($state as $key => $server) {
+            if (isset($seen[$key]) || ($silent && str_starts_with($key, 'tracearr:')) || $now - ($server['checked'] ?? 0) < self::GONE_AFTER_SECONDS) {
+                continue;
+            }
+            unset($state[$key]);
+            foreach ($notices as &$notice) {
+                if (!empty($notice['auto']) && ($notice['key'] ?? '') === $key && empty($notice['ends'])) {
+                    $notice['ends'] = $now;
+                    $changed = true;
+                }
+            }
+            unset($notice);
+        }
         self::storePut('status_servers', $state);
         $this->recordUptime($seen, $now);
         if ($changed) {
@@ -203,6 +232,26 @@ trait Status
         }
 
         return $state;
+    }
+
+    /** Whether a media server Paywarr itself connects to calls itself this, and answers now. */
+    private function ownAnswers(string $type, string $name): bool
+    {
+        foreach ($this->shopServers() as $server) {
+            if ($server['type'] !== $type) {
+                continue;
+            }
+            try {
+                $answer = $this->instanceForServer($server['record'])->ownClient()?->status();
+                if ($answer !== null && strcasecmp(trim((string) $answer['name']), trim($name)) === 0) {
+                    return true;
+                }
+            } catch (Throwable) {
+                // It does not answer Paywarr either.
+            }
+        }
+
+        return false;
     }
 
     /** Counts each check per server per day (90 days kept): [checks, down]. */

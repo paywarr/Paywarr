@@ -22,9 +22,11 @@ class EditServer extends EditRecord
             DeleteAction::make()
                 ->before(function (DeleteAction $action, Model $record) {
                     abort_unless(ServerResource::canDelete($record), 403);
-                    if (\App\Models\Product::where('server_id', $record->id)->exists()) {
+                    $products = \App\Models\Product::where('server_id', $record->id)->pluck('name');
+                    if ($products->isNotEmpty()) {
                         \Filament\Notifications\Notification::make()->warning()
                             ->title(app()->getLocale() === 'da' ? 'Flyt først de tilknyttede produkter.' : 'Move linked products to another server first.')
+                            ->body(e($products->take(10)->implode(', ') . ($products->count() > 10 ? ' …' : '')))
                             ->send();
                         $action->halt();
                     }

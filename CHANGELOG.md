@@ -15,6 +15,9 @@ cuts a number the page says from which day it counts ([the whole check](docs/nex
 - Home asks for the next invoice once, not twice, and the season's on/off button no longer covers *Admin* in the menu of Meridian and
   Paywarr Default, nor the menu at the bottom of a phone.
 - **Crimson:** a long shop name beside the menu takes two lines instead of being cut, and the servers at the top have an icon beside their light.
+- **Service status:** customers are no longer told that a media server is down when it answers Paywarr itself and only Tautulli or Tracearr
+  lost its connection; the shop's alerts say so instead. The notice also ends when the server is no longer in Tautulli or Tracearr.
+- A media server that cannot be deleted says which products use it.
 - After a change of language, *Open* and *Create your user* no longer keep the language from before for some minutes.
 - The README is shorter, with new pictures of the shop, the customer's page, the admin and the six designs.
 - **Meridian is new all the way through:** the front page shows the plans as orbits around the one you put forward, Subscriptions has the same circle of days as Home, Billing lists what is coming beside what was paid, and an empty page says what to do next. A subscription without an end date is a closed ring. On a phone it has a bar at the bottom. The closed shop's welcome has the ways in inside the ring, and nothing crosses its text any more.
