@@ -364,10 +364,8 @@ class PaywarrStats extends Extension
             $overview = null;
         }
 
-        return view('layouts.app', [
-            'slot' => new HtmlString($this->adminHtml($overview, rtrim(route('extensions.paywarr-stats.admin'), '/') . '/poster/', (int) Auth::id())),
-            'title' => self::t('Stats overview'),
-        ]);
+        return $this->customerPage('stats-overview', self::t('Stats overview'),
+            $this->adminHtml($overview, rtrim(route('extensions.paywarr-stats.admin'), '/') . '/poster/', (int) Auth::id()), ['overview' => $overview]);
     }
 
     /** GET /stats/admin/poster/{number} */
@@ -746,10 +744,17 @@ class PaywarrStats extends Extension
         $base = rtrim(route('extensions.paywarr-stats'), '/');
         $days = request()->query('days') === '30' ? 30 : 7;
 
-        return view('layouts.app', [
-            'slot' => new HtmlString($this->pageHtml($stats, $base . '/poster/', (string) ($user->first_name ?? ''), $year, $days, $base)),
-            'title' => self::t('My stats'),
-        ]);
+        return $this->customerPage('stats', self::t('My stats'), $this->pageHtml($stats, $base . '/poster/', (string) ($user->first_name ?? ''), $year, $days, $base),
+            ['stats' => $stats, 'year' => $year, 'days' => $days, 'base' => $base]);
+    }
+
+    /** One of these pages in the shop's layout. A design may draw it itself, as views/customer/<page>.blade.php, with the same data (docs/theme-contract.md). */
+    private function customerPage(string $page, string $title, string $body, array $data)
+    {
+        $html = view()->exists('customer.' . $page)
+            ? view('customer.' . $page, $data + ['title' => $title, 'body' => $body, 't' => fn (string $text, array $replace = []) => self::t($text, $replace)])->render() : $body;
+
+        return view('layouts.app', ['slot' => new HtmlString($html), 'title' => $title]);
     }
 
     /** GET /stats/poster/{number}: a poster of the customer's own "Recently watched". */

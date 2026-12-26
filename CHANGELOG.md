@@ -4,6 +4,7 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- A design can now draw each of Paywarr's own customer pages itself: status, devices, requests, My stats, help and the rest. Nothing looks different until one does ([how](docs/theme-contract.md#drawing-one-of-them-yourself)).
 - **Shops on SQLite:** a checkout, the queue and the scheduler no longer fail with "database is locked" when they write at the same moment. Each waits for its turn ([how](docs/sqlite.md)). MariaDB is not affected, and nothing in the database changes.
 - A ninth optional shop design under Settings → Theme: Crimson, graphite and white with one red, made for media servers and complete for any other shop. The dashboard opens with the subscription in use: its servers and their state, how many can watch at once, the days left and the way in. After it come what to continue watching, what plays now, the month day by day, series, requests and what comes soon, each only where the shop's integrations give it. A Bitcoin or Monero payment is a gate with one door for each confirmation, which opens when the server has recorded the payment. Depth, light and movement (Full, Calm or Off) are set in Theme Studio. The current theme stays selected.
 - Jade draws the media servers itself: a key and a plate for each server, a needle where the customer stopped, gauges for the last 30 days and the streams in use, and requests as three bolts. Shops without media servers see no difference.

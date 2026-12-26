@@ -25,13 +25,13 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionRegistration;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
 use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
@@ -140,16 +140,13 @@ trait Discord
             }
         }
 
-        $content = view('wizarr::discord', [
+        return CustomerPage::show('discord', 'Discord', [
             'connected' => (bool) $discordId,
             'name' => $this->propertyValue($user, self::PROP_DISCORD_NAME),
             'member' => $member,
             'error' => $error,
             'inviteUrl' => trim((string) $this->config('discord_invite_url')),
-            't' => fn (string $text, array $replace = []) => self::t($text, $replace),
-        ])->render();
-
-        return view('layouts.app', ['slot' => new HtmlString($content), 'title' => 'Discord']);
+        ], 'wizarr::discord');
     }
 
     /** GET /paywarr/discord/connect - off to Discord to log in. */

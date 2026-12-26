@@ -6,7 +6,7 @@ use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -308,26 +308,14 @@ trait Challenges
     public function challengePage()
     {
         $user = Auth::user();
-        $e = fn ($v) => e((string) $v);
-        $html = '';
-        $list = self::visibleChallenges();
-        if (!$list) {
-            $html .= '<p style="opacity:.8">' . $e(self::t('No challenge is running right now. We tell you when the next one starts.')) . '</p>';
-        }
-        foreach ($list as $c) {
+        $challenges = array_map(function ($c) use ($user) {
             $mine = (float) ($c['progress'][$user->id] ?? 0);
-            $pct = min(100, (int) round($mine / max(1, $c['goal']) * 100));
-            $html .= '<div class="bg-background-secondary" style="border-radius:1rem;padding:1.2rem 1.4rem;margin-bottom:1rem">'
-                . '<div style="font-size:1.3rem;font-weight:800">🏆 ' . $e($c['title']) . '</div>'
-                . '<p style="opacity:.85;margin:.2rem 0 .8rem">' . $e($this->challengeGoalText($c)) . ' ' . $e(self::t('Prize: :prize', ['prize' => $this->prizeText($c)])) . '</p>'
-                . '<div style="display:flex;justify-content:space-between;font-weight:600"><span>' . $e(self::t('You: :value of :goal', ['value' => $mine, 'goal' => $c['goal']])) . '</span><span>' . $pct . '%</span></div>'
-                . '<div style="height:.7rem;border-radius:1rem;background:rgba(127,127,127,.25);margin:.4rem 0 1rem;overflow:hidden"><div style="height:100%;width:' . $pct . '%;background:linear-gradient(90deg,#2563eb,#0891b2)"></div></div>'
-                . ($mine >= $c['goal'] ? '<p style="font-weight:700;margin-bottom:.8rem">' . $e(!empty($c['awarded']) ? self::t('You made it, and the prize is yours!') : self::t('You made it! The prize comes when the challenge ends.')) . '</p>' : '')
-                . '<div style="font-weight:700;margin-bottom:.3rem">' . $e(self::t('Leaderboard')) . '</div><div style="white-space:pre-line;opacity:.9">' . $e($this->leaderboardText($c) ?: self::t('Nobody yet. Be the first!')) . '</div>'
-                . ($c['progress_at'] ? '<div style="opacity:.6;font-size:.85rem;margin-top:.6rem">' . $e(self::t('Updated :time', ['time' => date('H:i', (int) $c['progress_at'])])) . '</div>' : '')
-                . '</div>';
-        }
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Challenge'), $html)), 'title' => self::t('Challenge')]);
+            return ['title' => $c['title'], 'goal_text' => $this->challengeGoalText($c), 'prize' => $this->prizeText($c), 'goal' => $c['goal'], 'mine' => $mine,
+                'percent' => min(100, (int) round($mine / max(1, $c['goal']) * 100)), 'done' => $mine >= $c['goal'], 'awarded' => !empty($c['awarded']),
+                'leaderboard' => $this->leaderboardText($c), 'updated' => (int) $c['progress_at']];
+        }, self::visibleChallenges());
+
+        return CustomerPage::show('challenge', self::t('Challenge'), ['challenges' => $challenges]);
     }
 }

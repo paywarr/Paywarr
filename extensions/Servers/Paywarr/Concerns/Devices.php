@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -425,36 +425,7 @@ trait Devices
             }
         }
 
-        $e = fn ($v) => e((string) $v);
-        $card = fn (string $title, string $body) => '<div class="bg-background-secondary" style="border-radius:1rem;padding:1.1rem 1.3rem;margin-bottom:1rem"><div style="font-weight:700;font-size:1.1rem;margin-bottom:.6rem">' . $e($title) . '</div>' . $body . '</div>';
-        $line = 'display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.6rem 0;border-top:1px solid rgba(127,127,127,.2)';
-
-        $now = '';
-        foreach ($streams as $s) {
-            $title = trim((string) ($s['show_title'] ?? '')) !== '' ? $s['show_title'] . ' · ' . ($s['media_title'] ?? '') : (string) ($s['media_title'] ?? '');
-            $now .= '<div style="' . $line . '"><div><div style="font-weight:600">' . $e($title) . '</div><div style="opacity:.7;font-size:.9rem">'
-                . $e(trim(($s['device'] ?? '') . ' · ' . ($s['player'] ?? ''), ' ·')) . (trim((string) ($s['profile'] ?? '')) !== '' ? ' · ' . $e(self::t('profile :name', ['name' => $s['profile']])) : '') . ' · ' . $e(self::t('since :time', ['time' => date('H:i', strtotime((string) ($s['started_at'] ?? 'now')))])) . '</div></div>'
-                . '<form method="post">' . csrf_field() . '<input type="hidden" name="stop" value="' . $e($s['id']) . '"><button type="submit" class="border border-neutral rounded-lg px-3 py-1">' . $e(self::t('Stop')) . '</button></form></div>';
-        }
-        $html = $card(self::t('Playing now'), $now !== '' ? $now . '<p style="opacity:.7;font-size:.85rem;margin-top:.6rem">' . $e(self::t('Something you don\'t recognise? Stop it and choose a new password below.')) . '</p>'
-            : '<p style="opacity:.8">' . $e($source ? self::t('Nothing is playing on your users right now.') : self::t('This isn\'t available on this server.')) . '</p>');
-
-        $list = '';
-        foreach (array_slice($devices, 0, 30) as $d) {
-            $list .= '<div style="' . $line . '"><div><div style="font-weight:600">' . $e($d['device']) . '</div><div style="opacity:.7;font-size:.9rem">' . $e(trim($d['player'] . ' · ' . $d['server'], ' ·'))
-                . (!empty($d['profiles']) ? ' · ' . $e(self::t('profiles: :list', ['list' => implode(', ', array_keys($d['profiles']))])) : '') . '</div></div>'
-                . '<div style="text-align:right;opacity:.8;font-size:.9rem">' . $e(date(self::t('M j, H:i'), $d['last'])) . '<br>' . $e($d['plays'] === 1 ? self::t('1 play') : self::t(':count plays', ['count' => $d['plays']])) . '</div></div>';
-        }
-        $html .= $card(self::t('Devices, last 30 days'), $list !== '' ? $list : '<p style="opacity:.8">' . $e(self::t('No plays in the last 30 days.')) . '</p>');
-
-        $pw = '';
-        foreach ($services as $service) {
-            $pw .= '<div style="' . $line . '"><div style="font-weight:600">' . $e($service->product->name ?? '') . '</div><form method="post">' . csrf_field()
-                . '<input type="hidden" name="password" value="' . (int) $service->id . '"><button type="submit" class="bg-primary text-white font-semibold rounded-lg px-3 py-1">' . $e(self::t('Choose a new password')) . '</button></form></div>';
-        }
-        $html .= $card(self::t('Password'), '<p style="opacity:.8;margin-bottom:.4rem">' . $e(self::t('Opens a page where you choose a new password for your user (Jellyfin and Emby). Devices then need to log in again. On Plex, change the password of your Plex account.')) . '</p>'
-            . ($pw !== '' ? $pw : '<p style="opacity:.8">' . $e(self::t('No subscription yet.')) . '</p>'));
-
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('My devices'), $html, $notice, $error)), 'title' => self::t('My devices')]);
+        return CustomerPage::show('devices', self::t('My devices'), ['streams' => $streams, 'devices' => $devices, 'services' => $services,
+            'available' => $source !== null, 'notice' => $notice, 'error' => $error]);
     }
 }

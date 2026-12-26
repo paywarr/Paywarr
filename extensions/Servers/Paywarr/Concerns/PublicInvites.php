@@ -14,7 +14,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 trait PublicInvites
@@ -176,15 +176,12 @@ trait PublicInvites
         }
         $guidance = self::inviteGuidance(!$available && $state === 'active' ? 'unavailable' : $state, $provider);
 
-        return response()->view('layouts.app', [
-            'title' => self::t('Shared invitation'),
-            'slot' => new HtmlString(view('wizarr::client.public-invite', [
-                'submitScript' => file_get_contents(__DIR__ . '/../resources/views/client/submit.js'),
-                'code' => $code, 'product' => $product?->name, 'available' => $available,
-                'expires' => (int) $invite['expires'], 'guidance' => $guidance, 'account' => $user->email,
-                'server' => $product?->server?->name, 'error' => session('public_invite_error'),
-            ])->render()),
-        ])->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
+        return response(CustomerPage::show('public-invite', self::t('Shared invitation'), [
+            'submitScript' => file_get_contents(__DIR__ . '/../resources/views/client/submit.js'),
+            'code' => $code, 'product' => $product?->name, 'available' => $available,
+            'expires' => (int) $invite['expires'], 'guidance' => $guidance, 'account' => $user->email,
+            'server' => $product?->server?->name, 'error' => session('public_invite_error'),
+        ], 'wizarr::client.public-invite'))->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
     }
 
     public function publicInviteSubmit(string $code)

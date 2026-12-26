@@ -6,6 +6,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Servers\Paywarr\ArrClient;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -117,16 +118,11 @@ trait ComingSoon
         if (!$this->comingSoonConfigured() || (!auth()->check() && !$this->comingSoonForVisitors())) {
             abort(404);
         }
-        $e = fn ($v) => e((string) $v);
         $byDay = [];
         foreach ($this->comingSoon(30) as $item) {
             $byDay[date('Y-m-d', $item['at'])][] = $item;
         }
-        $html = '<div class="container mt-14" style="max-width:72rem"><h1 style="font-size:2rem;font-weight:800;margin-bottom:.3rem">' . $e(self::t('Coming soon')) . '</h1>'
-            . '<p style="opacity:.75;margin-bottom:1.5rem">' . $e(self::t('New episodes and movies on their way to the server in the next 30 days. Dates can move a little.')) . '</p>';
-        if (!$byDay) {
-            $html .= '<p style="opacity:.8">' . $e(self::t('Nothing planned right now. Have a look again soon.')) . '</p>';
-        }
+        $days = [];
         foreach ($byDay as $day => $items) {
             $ts = strtotime($day);
             try {
@@ -135,22 +131,10 @@ trait ComingSoon
                 $date = date('l, M j', $ts);
             }
             $label = $day === date('Y-m-d') ? self::t('Today') : ($day === date('Y-m-d', strtotime('+1 day')) ? self::t('Tomorrow') : ucfirst($date));
-            $html .= '<h2 style="font-size:1.15rem;font-weight:700;margin:1.6rem 0 .7rem">' . $e($label) . '</h2><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(8.5rem,1fr));gap:.9rem">';
-            foreach ($items as $item) {
-                $sub = $item['type'] === 'movie' ? self::t('Movie') . ($item['year'] ? ' · ' . $item['year'] : '') : self::episodeLabel($item);
-                $html .= '<div>' . ($item['poster'] !== ''
-                        ? '<img src="' . $e($item['poster']) . '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.visibility=\'hidden\'" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:.8rem;background:rgba(127,127,127,.18)">'
-                        : '<div style="width:100%;aspect-ratio:2/3;border-radius:.8rem;background:rgba(127,127,127,.18)"></div>')
-                    . '<div style="font-weight:600;margin-top:.4rem;line-height:1.25">' . $e($item['title']) . '</div><div style="opacity:.7;font-size:.85rem">' . $e($sub) . '</div></div>';
-            }
-            $html .= '</div>';
+            $days[$label] = array_map(fn ($item) => ['sub' => $item['type'] === 'movie' ? self::t('Movie') . ($item['year'] ? ' · ' . $item['year'] : '') : self::episodeLabel($item)] + $item, $items);
         }
-        if (!auth()->check()) {
-            $html .= '<div style="text-align:center;margin:2.5rem 0"><a href="' . $e($this->shopUrl()) . '" class="bg-primary text-white font-semibold rounded-lg px-5 py-3">' . $e(self::t('See subscriptions')) . '</a></div>';
-        }
-        $html .= '</div>';
 
-        return view('layouts.app', ['slot' => new HtmlString($html), 'title' => self::t('Coming soon')]);
+        return CustomerPage::show('coming-soon', self::t('Coming soon'), ['days' => $days, 'shop' => auth()->check() ? null : $this->shopUrl()]);
     }
 
     /** On the front page, for visitors (when on): the next two weeks as a row of posters. */

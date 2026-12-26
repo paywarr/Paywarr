@@ -113,6 +113,23 @@ gives them, the modals and Paymenter's framed pages one structure; a design sets
 - `.pw-subtabs`: the links between the account pages, from `<x-navigation.account-tabs />`. Every design shows them,
   in its frame for `kind="account"` and on `client/account/index`, where its menu does not.
 
+### Drawing one of them yourself
+
+Each of Paywarr's own customer pages goes through one place (`CustomerPage`, and `customerPage()` in Paywarr Stats).
+A design draws a page itself with a view of that name, `views/customer/<page>.blade.php`; without one the shared view
+is used. `views/customer/frame.blade.php` changes the heading, notices and width around most of them at once.
+
+The view gets the data in the comment at the top of the shared view (`extensions/Servers/Paywarr/resources/views/customer/`),
+with `$title`, `$notice`, `$error`, and `$t()` for texts. Where the shared page is still made in PHP it also gets `$body`, ready
+to print. Keep every form's method, fields and `@csrf`. Who may open a page and what an answer does is decided before the
+view, never in it.
+
+| Made of | Pages |
+| --- | --- |
+| Data | `status`, `devices`, `challenge`, `movie-night`, `yearly`, `gift`, `coming-soon`, `catalog`, `score`, `mail-settings`, `message`, `bad-link`, `discord`, `report`, `direct-requests`, `public-invite`, `shop-access`, `shop-buy` |
+| Data and `$body` | `requests`, `stats`, `stats-history`, `stats-playback`, `stats-overview` |
+| `$body` | `help`, `guide`, `whats-new`, `pause`, `invite`, `friend-pass`, `switch-server`, `join`, `maintenance` |
+
 ## What the shop owner can change
 
 `themes/paywarr/data/design-fields.php` holds the fields the designs share under Settings → Theme:

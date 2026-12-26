@@ -5,7 +5,6 @@ namespace Paymenter\Extensions\Others\PaywarrStats\Concerns;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\HtmlString;
 use Throwable;
 
 /**
@@ -38,10 +37,9 @@ trait History
             $history = null;
         }
 
-        return view('layouts.app', [
-            'slot' => new HtmlString($this->historyHtml($history, $history === null ? null : $this->historyView($history, request()->query()), $base)),
-            'title' => self::t('Everything you watched'),
-        ]);
+        $view = $history === null ? null : $this->historyView($history, request()->query());
+
+        return $this->customerPage('stats-history', self::t('Everything you watched'), $this->historyHtml($history, $view, $base), ['history' => $history, 'view' => $view, 'base' => $base]);
     }
 
     private function historyForUser($user): array

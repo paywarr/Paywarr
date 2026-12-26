@@ -267,6 +267,9 @@ test('languages: no Danish translation is left over (new texts may stay English:
     foreach (glob(dirname(__DIR__) . '/../extensions/Servers/Paywarr/Concerns/*.php') as $concern) {
         $files[] = 'Concerns/' . basename($concern);
     }
+    foreach (glob($dir . '/resources/views/customer/*.blade.php') as $view) {
+        $files[] = 'resources/views/customer/' . basename($view);
+    }
     foreach ($files as $file) {
         $code .= file_get_contents($dir . '/' . $file);
     }

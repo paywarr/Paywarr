@@ -5,7 +5,7 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -165,7 +165,7 @@ trait Help
         $html = $html ?: '<p>' . $e(self::t('No guide here yet.')) . '</p>';
         $title = $type === 'all' ? self::t('Getting started on your devices') : self::t(':server guides', ['server' => self::GUIDE_TYPES[$type]]);
 
-        return response()->view('layouts.app', ['slot' => new HtmlString($this->pageFrame($title, $html)), 'title' => $title])->header('X-Robots-Tag', 'noindex');
+        return response(CustomerPage::show('guide', $title, ['body' => $html], 'wizarr::customer.body'))->header('X-Robots-Tag', 'noindex');
     }
 
     /** GET /paywarr/help */
@@ -204,7 +204,7 @@ trait Help
             . 'document.querySelectorAll(".wh-item").forEach(function(i){var hit=!q||i.dataset.text.indexOf(q)>=0;i.style.display=hit?"":"none";if(hit)n++;if(q&&hit)i.open=true;});'
             . 'document.querySelectorAll(".wh-head").forEach(function(h){h.style.display=q?"none":"";});document.getElementById("wh-none").style.display=n?"none":"";});})();</script>';
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Help'), $html)), 'title' => self::t('Help')]);
+        return CustomerPage::show('help', self::t('Help'), ['body' => $html], 'wizarr::customer.body');
     }
 
     private function routeOr(string $name, string $path): string

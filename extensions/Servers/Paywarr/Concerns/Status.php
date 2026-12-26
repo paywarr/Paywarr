@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -374,54 +375,21 @@ trait Status
     /** GET /status: every media server, up or down, and the notices; for everyone. */
     public function statusPage()
     {
-        $e = fn ($v) => e((string) $v);
-        $state = self::storeGet('status_servers', []);
-        $active = self::activeNotices();
-        $html = '';
-        foreach ($active as $n) {
-            $html .= '<div style="padding:1rem 1.2rem;border-radius:.9rem;margin-bottom:.8rem;background:' . ($n['kind'] === 'outage' ? 'rgba(239,68,68,.14)' : 'rgba(245,158,11,.14)') . '">'
-                . '<div style="font-weight:700">' . $e($n['title']) . '</div><div style="opacity:.85;white-space:pre-line">' . $e($n['text']) . '</div>'
-                . '<div style="opacity:.6;font-size:.85rem;margin-top:.3rem">' . $e(self::t('Since :date', ['date' => date(self::t('M j, H:i'), $n['starts'])])) . ($n['ends'] ? ' · ' . $e(self::t('until :date', ['date' => date(self::t('M j, H:i'), $n['ends'])])) : '') . '</div></div>';
-        }
-        if (!$active) {
-            $html .= '<p style="padding:1rem 1.2rem;border-radius:.9rem;background:rgba(34,197,94,.12);margin-bottom:.8rem">' . $e(self::t('Everything is running.')) . '</p>';
-        }
         $now = time();
         $planned = array_filter(self::notices(), fn ($n) => $n['kind'] === 'maintenance' && $n['starts'] > $now && $n['starts'] <= $now + 14 * 86400);
         usort($planned, fn ($a, $b) => $a['starts'] <=> $b['starts']);
-        if ($planned) {
-            $html .= '<h2 style="font-size:1.1rem;font-weight:700;margin:1.4rem 0 .6rem">' . $e(self::t('Planned maintenance')) . '</h2>';
-            foreach ($planned as $n) {
-                $html .= '<div style="padding:.8rem 1.2rem;border-radius:.9rem;margin-bottom:.6rem;background:rgba(245,158,11,.10)">'
-                    . '<div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap"><span style="font-weight:700">' . $e($n['title']) . '</span>'
-                    . '<span data-paywarr-in="' . ($n['starts'] - $now) . '" style="opacity:.8">' . $e(self::timeUntil($n['starts'] - $now)) . '</span></div>'
-                    . '<div style="opacity:.7;font-size:.9rem">' . $e(self::maintenanceWhen($n)) . (!empty($n['mode']) ? ' · ' . $e(self::t('the client area and the shop are closed')) : '') . '</div>'
-                    . ($n['text'] !== '' ? '<div style="opacity:.85;white-space:pre-line;margin-top:.3rem">' . $e($n['text']) . '</div>' : '') . '</div>';
-            }
-            $html .= self::countdownScript();
-        }
-        if ($state) {
-            $uptime = self::uptime(30);
-            $html .= '<div style="display:grid;gap:.5rem;margin:1.2rem 0">';
-            foreach ($state as $key => $server) {
-                $u = $uptime[$key] ?? null;
-                $html .= '<div style="padding:.7rem 1rem;border-radius:.7rem" class="bg-background-secondary"><div style="display:flex;justify-content:space-between;gap:1rem">'
-                    . '<span>' . $e($server['name']) . '</span><span><span style="opacity:.7;font-size:.9rem;margin-right:.8rem">' . ($u && $u['percent'] !== null ? $e(self::t(':percent% up, 30 days', ['percent' => $u['percent']])) : '') . '</span>'
-                    . '<span style="font-weight:600;color:' . ($server['up'] ? '#22c55e' : '#ef4444') . '">' . $e($server['up'] ? self::t('Running') : self::t('Down')) . '</span></span></div>'
-                    . ($u ? self::uptimeBars($u['days']) : '') . '</div>';
-            }
-            $html .= '</div>';
-        }
-        $past = array_filter(self::notices(), fn ($n) => !empty($n['ends']) && $n['ends'] <= time() && $n['ends'] > time() - 14 * 86400);
-        if ($past) {
-            $html .= '<h2 style="font-size:1.1rem;font-weight:700;margin:1.4rem 0 .6rem">' . $e(self::t('The last 14 days')) . '</h2>';
-            foreach ($past as $n) {
-                $html .= '<div style="padding:.5rem 0;border-top:1px solid rgba(127,127,127,.2)"><span style="font-weight:600">' . $e($n['title']) . '</span> <span style="opacity:.6;font-size:.9rem">· '
-                    . $e(date(self::t('M j, H:i'), $n['starts']) . ' – ' . date(self::t('M j, H:i'), $n['ends'])) . '</span></div>';
-            }
+        $uptime = self::uptime(30);
+        $servers = [];
+        foreach (self::storeGet('status_servers', []) as $key => $server) {
+            $servers[] = ['name' => $server['name'], 'up' => (bool) $server['up'], 'percent' => $uptime[$key]['percent'] ?? null, 'days' => $uptime[$key]['days'] ?? null];
         }
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Service status'), $html)), 'title' => self::t('Service status')]);
+        return CustomerPage::show('status', self::t('Service status'), [
+            'active' => self::activeNotices(),
+            'planned' => array_map(fn ($n) => ['in' => $n['starts'] - $now, 'when' => self::maintenanceWhen($n)] + $n, $planned),
+            'servers' => $servers,
+            'past' => array_filter(self::notices(), fn ($n) => !empty($n['ends']) && $n['ends'] <= $now && $n['ends'] > $now - 14 * 86400),
+        ]);
     }
 
     private function statusPageUrl(): string
