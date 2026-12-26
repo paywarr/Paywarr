@@ -19,4 +19,4 @@
 @includeWhen($part === 'calendar', 'media.todo')
 @endforeach
 @include('media.later')
-<div class="pd-hook">{!! hook('pages.dashboard.paywarr') !!}</div>
+{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.main') !!}<div class="pd-hook">{!! hook('pages.dashboard.paywarr') !!}</div>{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.end') !!}

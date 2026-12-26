@@ -27,4 +27,4 @@
     @endif
 </div>
 @include('dashboard.account-summary')
-<div class="nv-hook">{!! hook('pages.dashboard.paywarr') !!}</div>
+{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.main') !!}<div class="nv-hook">{!! hook('pages.dashboard.paywarr') !!}</div>{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.end') !!}

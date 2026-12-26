@@ -3,7 +3,7 @@
 @php($talk = (require base_path('themes/paywarr/data/talk.php'))())
 @include('media.board')
 @include('dashboard.account-summary')
-<div class="mr-hook">{!! hook('pages.dashboard.paywarr') !!}</div>
+{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.main') !!}<div class="mr-hook">{!! hook('pages.dashboard.paywarr') !!}</div>{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.end') !!}
 <div class="mr-dashboard">
     <section class="mr-panel mr-rise" style="--i: 2" aria-labelledby="mr-billing">
         <header class="mr-panel-head"><h2 id="mr-billing">{{ __($o . 'billing') }}</h2><a class="mr-text-link" href="{{ route('invoices') }}" wire:navigate>{{ __('dashboard.view_all') }}</a></header>

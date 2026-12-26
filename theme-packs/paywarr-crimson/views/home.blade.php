@@ -40,7 +40,7 @@
         </div>
         @endif
     </section>
-    <div class="cr-wrap cr-hook">{!! hook('pages.home.top') !!}</div>
+{!! (require base_path('themes/paywarr/data/region.php'))('home.hero') !!}    <div class="cr-wrap cr-hook">{!! hook('pages.home.top') !!}</div>{!! (require base_path('themes/paywarr/data/region.php'))('home.main') !!}
     @foreach($blocks as $block)
     @if($block === 'plans')
     @if($shelves)
@@ -74,5 +74,5 @@
     </section>
     @endif
     @endforeach
-    <div class="cr-wrap cr-hook">{!! hook('pages.home') !!}</div>
+    <div class="cr-wrap cr-hook">{!! hook('pages.home') !!}</div>{!! (require base_path('themes/paywarr/data/region.php'))('home.end') !!}
 </div>

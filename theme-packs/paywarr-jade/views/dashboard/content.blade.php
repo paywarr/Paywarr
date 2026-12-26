@@ -20,4 +20,4 @@
     @endif
 </div>
 @include('dashboard.account-summary')
-<div class="jd-hook">{!! hook('pages.dashboard.paywarr') !!}</div>
+{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.main') !!}<div class="jd-hook">{!! hook('pages.dashboard.paywarr') !!}</div>{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.end') !!}

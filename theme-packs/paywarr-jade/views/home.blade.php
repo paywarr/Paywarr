@@ -40,7 +40,7 @@
         </div>
         @endif
     </section>
-    {!! hook('pages.home.top') !!}
+{!! (require base_path('themes/paywarr/data/region.php'))('home.hero') !!}    {!! hook('pages.home.top') !!}{!! (require base_path('themes/paywarr/data/region.php'))('home.main') !!}
     @foreach($blocks as $block)
     @if($block === 'plans')
     @if($shelves)
@@ -61,5 +61,5 @@
     <section data-pw-block="faq" class="jd-sect jd-ask"><h2>{{ __($h . 'faq_title') }}</h2><div>@foreach($faq as $item)<details @if($loop->first) open @endif><summary>{{ $item['question'] }}<x-ri-add-line aria-hidden="true" /></summary><p>{{ $item['answer'] }}</p></details>@endforeach</div></section>
     @endif
     @endforeach
-    {!! hook('pages.home') !!}
+    {!! hook('pages.home') !!}{!! (require base_path('themes/paywarr/data/region.php'))('home.end') !!}
 </div>

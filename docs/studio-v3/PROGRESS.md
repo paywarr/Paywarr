@@ -33,3 +33,5 @@ Not tested: real people, real phones, Safari, Firefox, a screen reader. No produ
 Owner authorized production. Base #293 9998602d includes #292 b9f257a and develop 1e1e6d11. Both draft gates passed on those heads. Keep the stack unmerged. Current tip and CI on the implementation PR.
 
 S1a: Designs.php and ThemeStudio.php load and check a snapshot even without a draft. Updated docker/smoke-test.sh stale publish/save coverage. php tests/studio/revisions.php failed before revision() existed, now passes with PHP 8.4.28. PHP lint and bash -n docker/smoke-test.sh pass. Smoke and concurrent database tests still required. Local CLI in /workspace/scratch/php outside Git.
+
+S1b after 143dddd · PR #294. Shared themes/paywarr/data/studio/Layout.php, region.php and common grid styles, Home and Dashboard in six packs. php tests/studio/contracts.php initially failed without Layout, now passes 30 marker checks and 15 invalid cases. Initial PHP lacked curl, staged the matching extension outside Git. PATH=/workspace/scratch:$PATH bash tests/run.sh theme passed 27/27 and crypto checks. Real Blade equivalence and writer integration pending.

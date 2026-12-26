@@ -16,4 +16,4 @@
     @if($support)<x-talk />@endif
 </div>
 @include('dashboard.account-summary')
-<div class="cr-hook">{!! hook('pages.dashboard.paywarr') !!}</div>
+{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.main') !!}<div class="cr-hook">{!! hook('pages.dashboard.paywarr') !!}</div>{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.end') !!}

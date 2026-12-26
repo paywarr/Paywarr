@@ -30,7 +30,7 @@
         @if($front)<img class="em-front" src="{{ $front }}" alt="" decoding="async">@endif
     </section>
     <div class="em-page">
-        {!! hook('pages.home.top') !!}
+{!! (require base_path('themes/paywarr/data/region.php'))('home.hero') !!}        {!! hook('pages.home.top') !!}{!! (require base_path('themes/paywarr/data/region.php'))('home.main') !!}
         @foreach($blocks as $block)
         {{-- Side by side when they follow each other. --}}
         @if($pair && $block !== 'plans' && ($loop->first || $blocks[$loop->index - 1] === 'plans'))<div class="em-pair">@endif
@@ -54,6 +54,6 @@
         @endif
         @if($pair && $block !== 'plans' && ($loop->last || $blocks[$loop->index + 1] === 'plans'))</div>@endif
         @endforeach
-        {!! hook('pages.home') !!}
+        {!! hook('pages.home') !!}{!! (require base_path('themes/paywarr/data/region.php'))('home.end') !!}
     </div>
 </div>

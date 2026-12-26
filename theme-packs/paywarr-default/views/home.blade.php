@@ -32,7 +32,7 @@
         </div>
         @endif
     </section>
-    {!! hook('pages.home.top') !!}
+{!! (require base_path('themes/paywarr/data/region.php'))('home.hero') !!}    {!! hook('pages.home.top') !!}{!! (require base_path('themes/paywarr/data/region.php'))('home.main') !!}
     @foreach($blocks as $block)
     @if($block === 'plans')
     @if($shelves)
@@ -64,5 +64,5 @@
     </section>
     @endif
     @endforeach
-    {!! hook('pages.home') !!}
+    {!! hook('pages.home') !!}{!! (require base_path('themes/paywarr/data/region.php'))('home.end') !!}
 </div>

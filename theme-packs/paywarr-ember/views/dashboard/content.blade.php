@@ -21,4 +21,4 @@
     @endif
 </div>
 <section class="em-sec">@include('dashboard.account-summary')</section>
-<div class="em-hook">{!! hook('pages.dashboard.paywarr') !!}</div>
+{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.main') !!}<div class="em-hook">{!! hook('pages.dashboard.paywarr') !!}</div>{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.end') !!}

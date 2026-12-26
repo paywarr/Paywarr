@@ -41,3 +41,5 @@ Record owner, date, evidence and consequences here when resolved. No unmerged PR
 ### Production authorization
 
 The owner's subsequent production request approves the architecture and all phases, including S1 regions and constrained CSS subject to security review. It supersedes earlier phase stops. No merge or release. S1a retains the write-first Designs transaction and changes the edit guard to include the active design, published values and a persistent random generation when no draft exists. Null tokens fail closed. Legacy draft rows remain readable.
+
+S1b keeps the reader and typed component registry in the shared base outside optional Studio. Slots are never part of the stored tree. Unknown content is rejected before rendering. Add schemas before enabling additional widgets.
