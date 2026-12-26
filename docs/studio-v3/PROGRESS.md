@@ -17,7 +17,7 @@ Branch `design/studio-v3-prototypes`, stacked on S0 commit b9f257a (draft PR #29
 |---|---|---|
 | Shared core and prototype A, Professional Canvas | Done | `node docs/studio-v3/prototypes/check.cjs a-canvas`: all passed. Pictures in `screenshots/a-canvas` |
 | Prototype B, Guided Creator | Done | `check.cjs b-guide`: all passed. Pictures in `screenshots/b-guide` |
-| Prototype C, Creative Studio: Storyline | Next | |
-| Comparison, recommendation, specifications, handover | Open | |
+| Prototype C, Creative Studio: Storyline | Done | `check.cjs c-storyline`: all passed. Pictures in `screenshots/c-storyline` |
+| Comparison, recommendation, specifications, handover | Next | |
 
 To resume: read `prototypes/README.md`. The core (`prototypes/core`) is finished; a new prototype is an `index.html`, one script with `S.view()` and one stylesheet, plus `shots.json`.

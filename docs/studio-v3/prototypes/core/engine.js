@@ -66,7 +66,7 @@ S.undoList = () => undo; S.redoList = () => redo; const newId = () => 'x' + (++f
 S.change = (label, fn, group = '') => {
   const before = JSON.stringify(S.doc), sel = S.ui.sel, out = fn(S.doc);
   if (out === false || JSON.stringify(S.doc) === before) return false;
-  const now = Date.now(); if (!(group && last[0] === group && now - last[1] < 900)) undo.push({ label, json: before, sel, page: S.ui.page }); last = [group, now];
+  const now = Date.now(); if (!(group && last[0] === group && (group[0] === '!' || now - last[1] < 900))) undo.push({ label, json: before, sel, page: S.ui.page }); last = [group, now];
   if (undo.length > 60) undo.shift(); redo = []; dirty(); S.changed('doc'); return true;
 };
 const dirty = () => { clearTimeout(timer); S.save = { state: 'dirty' }; timer = setTimeout(() => S.saveNow(), 1100); };
@@ -96,7 +96,7 @@ const holder = (d, scope, id) => scope === 'theme' ? d : scope === 'page' ? d.pa
 S.setToken = (scope, id, key, value, dev = S.target(scope, id, key)) => S.change(`${S.TOKENS.find(t => t.id === key).name}: ${value}`, d => { const h = holder(d, scope, id), f = scope === 'node' ? 'style' : 'tokens'; const box = dev === 'desktop' ? h : ((h.at ??= {})[dev] ??= {}); (box[f] ??= {})[key] = value; }, scope + id + key + dev);
 S.resetToken = (scope, id, key, dev = S.target(scope, id, key)) => { S.change(`Reset ${S.TOKENS.find(t => t.id === key).name.toLowerCase()}`, d => { const h = holder(d, scope, id), f = scope === 'node' ? 'style' : 'tokens'; delete (dev === 'desktop' ? h : h.at?.[dev])?.[f]?.[key]; }); S.say(`Now follows ${S.value(scope, id, key).from}`); };
 S.resetPart = id => S.edit(id, 'Reset all settings', n => { delete n.style; delete n.at; n.props = clone(S.WIDGETS[n.type].defaults || {}); n.variant = S.WIDGETS[n.type].variants[0][0]; });
-S.setWhen = (id, key, value, all) => S.edit(id, 'Change who sees it', n => { n.when ??= {}; if (value.length === all) delete n.when[key]; else n.when[key] = value; if (!Object.keys(n.when).length) delete n.when; });
+S.setWhen = (id, key, value, all) => S.edit(id, 'Change who sees it', n => { n.when ??= {}; if (value.length === all) delete n.when[key]; else n.when[key] = value; if (!Object.keys(n.when).length) delete n.when; }, S.painting || '');
 S.applyPreset = id => { const p = S.PRESETS.find(x => x.id === id); S.change(`Style: ${p.name}`, d => { ['space', 'radius', 'scale', 'weight', 'border', 'shadow'].forEach(k => delete d.tokens[k]); Object.assign(d.tokens, p.tokens); }); };
 S.preset = () => S.PRESETS.find(p => same(p.tokens, Object.fromEntries(Object.entries(S.doc.tokens).filter(([k]) => ['space', 'radius', 'scale', 'weight', 'border', 'shadow'].includes(k)))))?.id;
 S.setParent = id => { if (id === S.doc.parent) return; S.change(`Build on ${S.THEMES[id].name}`, d => { d.parent = id; Object.keys(d.pages).forEach(p => S.walk(p, n => { const v = S.WIDGETS[n.type]?.variants.find(v => v[0] === n.variant); if (v?.[2] && !v[2].includes(id)) n.variant = S.WIDGETS[n.type].variants[0][0]; }, d)); }); S.toast(`Built on ${S.THEMES[id].name}. Your own changes are kept.`); };

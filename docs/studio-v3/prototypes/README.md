@@ -6,7 +6,7 @@ Three ways to edit the same theme. Open an `index.html` in a browser; there is n
 |---|---|---|---|
 | A | [Professional Canvas](a-canvas/index.html) | the structure and the settings | Done |
 | B | [Guided Creator](b-guide/index.html) | what you want to achieve | Done |
-| C | [Creative Studio: Storyline](c-storyline/index.html) | the customer you design for | In progress |
+| C | [Creative Studio: Storyline](c-storyline/index.html) | the customer you design for | Done |
 
 If the browser refuses fonts from `file://`, run `python3 -m http.server 8080` in this folder and open `http://localhost:8080/a-canvas/`.
 
