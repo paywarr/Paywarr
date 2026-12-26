@@ -32,6 +32,21 @@ const pass = (what) => console.log(`  ok    ${what}`);
     const page = await context.newPage();
     watch(page, 'customer');
     await signIn(page, 'calendar@example.com');
+    if (process.env.THEMED) {
+      // Paywarr's own design: the card at the top, and the number of doors in the menu, drawn by the built stylesheet.
+      await page.goto(base + '/dashboard', { waitUntil: 'networkidle' });
+      if (december) {
+        const card = page.locator('a[data-seasons-calendar]');
+        assert.equal(await card.count(), 1, 'one card for the calendar');
+        assert.match(await card.innerText(), /\d+ door\(s\) ready to open/);
+        const count = page.locator('a[href$="/christmas-calendar"] .pw-count').first();
+        assert.match(await count.textContent(), /\d+ door\(s\) ready to open/, 'the menu says how many doors are ready');
+        assert.equal(await count.evaluate((el) => getComputedStyle(el).minWidth), '20px', 'the shared stylesheet has the number\'s look');
+      }
+      assert.deepEqual(errors, []);
+      pass('in Paywarr\'s own design: the calendar\'s card and its number in the menu');
+      return;
+    }
     await page.goto(base + '/christmas-calendar', { waitUntil: 'networkidle' });
     // Paywarr asks a new customer about mail in the bottom corner: answer it first.
     const ask = page.locator('#paywarr-ask button[data-on="0"]');
@@ -133,12 +148,7 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await toggle.waitFor();
     assert.equal(await page.locator('.xc-festive, .xc-scene').count(), 0, 'Christmas decoration stays on its page');
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false', 'turned off stays off on the next page');
-    if (december) {
-      const card = page.locator('a[data-seasons-calendar]');
-      assert.equal(await card.count(), 1, 'the calendar has one card on the dashboard');
-      assert.match(await card.innerText(), /\d+ door\(s\) ready to open/);
-      assert.match(await page.locator('a[href$="/christmas-calendar"] .pw-count').first().textContent(), /\d+ door\(s\) ready to open/, 'and its number in the menu');
-    }
+    if (december) assert.equal(await page.locator('a[data-seasons-calendar]').count(), 1, 'the calendar has one card on the dashboard');
     await toggle.click();
     pass('the effect script is its own file, kept a year; turning it off is remembered');
 

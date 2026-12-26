@@ -58,7 +58,7 @@ if [ "$DB" = mariadb ]; then
   db=(-e DB_HOST="$NAME-db" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=paymenter-pass-it)
 fi
 docker run -d --entrypoint /bin/ash -e PAYWARR_IDENTITY_FIXTURE=1 -v "$ROOT:/pw-source:ro" --name "$NAME" --network "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Calendar test' "${db[@]}" \
-  -v "$ROOT/themes/paywarr:/app/themes/paywarr:ro" \
+  -v "$ROOT/themes/paywarr:/app/themes/paywarr:ro" -v "$ROOT/public/paywarr:/app/public/paywarr:ro" \
   -v "$HERE:/it:ro" "$IMAGE" /pw-source/tests/identity-fixture-entrypoint.sh >/dev/null
 for _ in $(seq 1 90); do
   docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
@@ -238,6 +238,7 @@ store_at="$(grep -bo 'id="subscriptions"' <<<"$home" | sed -n '1s/:.*//p')"
 [ -n "$card_at" ] && [ -n "$store_at" ] && [ "$card_at" -lt "$store_at" ] && [ "$(grep -o 'pws-event-shop' <<<"$home" | wc -l)" = 1 ] \
   || fail "Paywarr's theme: one event card, above the subscriptions ($card_at, $store_at)"
 pass "Paywarr's theme: the event card once, right under the top of the front page"
+BASE="$BASE" THEMED=1 node "$HERE/browser.cjs" || fail "the calendar in Paywarr's theme (above)"
 
 if docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "\.ERROR\|discount not given" | grep -v "api.paymenter.org\|cURL error\|Could not resolve" | sed -n '1,5p' | grep .; then
   fail "errors in Paymenter's log (above)"

@@ -20,6 +20,7 @@ cuts a number the page says from which day it counts ([the whole check](docs/nex
 - **The Christmas calendar is easier to find:** with doors to open, its card is at the top of the customer's page and on the front page, and the menu shows how many doors are ready.
 - **Requests:** what a customer finds in Radarr or Sonarr now shows its poster, and the text on the buttons is readable in every design.
 - **Crimson:** what a plan includes is a plain list with ticks, on its page and on the front page. Before, it looked like empty buttons in a box.
+- **The shared stylesheet is built again.** Rules added since 18 December were missing in the Dev images: *When you watch* and the other charts under My stats fell apart under the pointer, and the numbers in the menu had no look.
 - *Stop movement* also stops the effects of Paywarr Seasons, in Crimson, Ember, Jade and Nova.
 - The menu says *Sign in*, as the button on the page does. The access page's text for existing accounts no longer speaks of a code, unless the shop wrote its own. Watch explains an empty page also to someone without a user yet.
 - Crimson shows *Front page: small label above the headline*. Before, the field was there but did nothing.
