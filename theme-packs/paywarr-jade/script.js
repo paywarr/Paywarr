@@ -35,10 +35,6 @@ addEventListener('resize', () => { rest = null; lens(); });
 let under = null, waiting = 0;
 document.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return;
-    if (event.target.matches?.(instrument)) {
-        const field = event.target, box = field.getBoundingClientRect();
-        read(field, Math.min(Number(field.max), Math.max(0, Math.floor(((event.clientX - box.left) / box.width) * (Number(field.max) + 1)))));
-    }
     if (waiting) return;
     waiting = requestAnimationFrame(() => {
         waiting = 0;
@@ -54,7 +50,7 @@ document.addEventListener('pointermove', (event) => {
 }, { passive: true });
 
 /* From page to page: the large plate of the new page grows out of the one before it */
-const large = '.jd-gear, .jd-films, .jd-ident, .jd-term, .jd-gate, .jd-blades, .jd-rack, .jd-sheet, .pw-monero__card, .jd-main .jd-plate';
+const large = '.jd-gear, .jd-ident, .jd-term, .jd-gate, .jd-blades, .jd-rack, .jd-sheet, .pw-monero__card, .jd-main .jd-plate';
 let left = null;
 document.addEventListener('livewire:navigating', () => {
     unwatch();

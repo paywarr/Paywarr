@@ -230,7 +230,7 @@ body[data-paywarr-theme="paywarr-jade"] .pw-crypto-checkout .pw-monero__progress
 @media (max-width: 1180px) { .jd-term, .jd-cols { grid-template-columns: minmax(0, 1fr) 310px; } }
 @media (max-width: 860px) {
     body.wh-v2[data-paywarr-theme="paywarr-jade"] { --jd-gap: 14px; --pw-header: 58px; } .jd-page, .wh-v2 .jd-main .hub { padding: 16px var(--jd-side) 36px; } .jd-bar { gap: 8px; }
-    .jd-cols, .jd-cols.is-wide, .jd-term, .jd-hero, [data-pw-hero="mirrored"] .jd-hero, .jd-lockup, .jd-ask, .jd-fields.is-pairs, .jd-open { padding-block: 10px; }
+    .jd-cols, .jd-cols.is-wide, .jd-term, .jd-hero, [data-pw-hero="mirrored"] .jd-hero, .jd-lockup, .jd-ask, .jd-fields.is-pairs { grid-template-columns: minmax(0, 1fr); } .jd-open { padding-block: 10px; }
      .jd-acts .jd-btn, .jd-slip.is-due .jd-btn { flex: 1 1 auto; }
     .jd-slot { width: 3px; height: 120px; } .jd-slot i { left: -8px; width: 19px; } .jd-faders label:nth-child(even) small { visibility: hidden; } .jd-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .jd-figs > div { box-shadow: none !important; padding-inline: 18px; } .jd-bill { grid-template-columns: minmax(0, 1fr) auto; } .jd-bill .jd-state { grid-area: 2 / 2; justify-self: end; font-size: .875rem; } .jd-bill > span:first-child { grid-row: 1 / 3; }
     

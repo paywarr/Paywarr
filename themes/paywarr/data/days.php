@@ -18,25 +18,12 @@ return function (int $from, int $to): array {
         $at = (int) now()->startOfDay()->diffInDays($payment->created_at->copy()->startOfDay());
         $days[$at][] = ['paid', (string) new Price(['price' => $payment->amount, 'currency' => $payment->invoice->currency]), __('paywarr-theme::overview.paid'), route('invoices.show', $payment->invoice)];
     }
-    foreach ((require __DIR__ . '/calendar.php')()['rows'] as $row) {
-        if ($row['end'] === null) {
-            continue;
-        }
-        if ($row['late']) {
-            if ($row['stops'] !== null) {
-                $days[max(0, $row['stops'])][] = ['stops', $row['name'], $t('on_stops', ['name' => $row['name']]), $row['pay']['url'] ?? $row['url']];
-            }
-            continue;
-        }
-        $repeats = $row['len'] && !$row['ends'];
-        for ($at = $row['end']; $at <= $to; $at += $row['len']) {
-            $kind = !$repeats ? 'ends' : ($row['amount'] > 0 ? 'pay' : 'goes');
-            $days[$at][] = [$kind, $kind === 'pay' ? $row['price'] : $row['name'], $kind === 'pay' ? $row['name'] : $t($kind === 'ends' ? 'on_ends' : 'on_goes', ['name' => $row['name']]), $row['url']];
-            if (!$repeats) {
-                break;
-            }
+    foreach ((require __DIR__ . '/due.php')((require __DIR__ . '/calendar.php')()['rows'], $from, $to) as $at => $events) {
+        foreach ($events as [$kind, $row]) {
+            $days[$at][] = $kind === 'pay' ? [$kind, $row['price'], $row['name'], $row['url']]
+                : [$kind, $row['name'], $t("on_$kind", ['name' => $row['name']]), $kind === 'stops' ? $row['pay']['url'] ?? $row['url'] : $row['url']];
         }
     }
 
-    return array_filter($days, fn (int $at): bool => $at >= $from && $at <= $to, ARRAY_FILTER_USE_KEY);
+    return $days;
 };
