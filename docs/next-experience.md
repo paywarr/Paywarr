@@ -1,7 +1,7 @@
 # Paywarr Next Experience
 
 Status: **approved by the owner 2026-12-25, with the additions in [section 6](#6-decisions). N0 (#262), N1 (#264, #265) and N2 (#263) wait for review;
-N3 (#273), Paywarr Default (#274), N6 My stats (#275), N5 Watch (#276), N4 (#277), N7 (#278), N8 Media operations (#279; without Lidarr, Prowlarr, Bazarr and Uptime Kuma), N9 Insights (#280) and the move from the retired designs (#281) are drafts. The look of all seven designs was approved 2026-12-26.** Known faults with an issue of their own: #266 to #271. Baseline: `develop` at `bc70930`,
+N3 (#273), Paywarr Default (#274), N6 My stats (#275), N5 Watch (#276), N4 (#277), N7 (#278), N8 Media operations (#279), N9 Insights (#280), the move from the retired designs (#281) and Lidarr, Prowlarr, Bazarr and Uptime Kuma on Media operations (#282) are drafts. The look of all seven designs was approved 2026-12-26.** Known faults with an issue of their own: #266 to #271. Baseline: `develop` at `bc70930`,
 Paymenter 1.6.1. The order of work and its gates are in the [platform roadmap](platform-roadmap.md); this page holds the
 evidence and the plan. Rules that already apply are not repeated: [media data](media-experience.md),
 [designs](theme-contract.md), [console](admin-console.md), [CI](ci-cd.md).
@@ -299,7 +299,8 @@ set, when asked for.
 version, also after one was renamed, and one was added, in the other version. N1 has no migration. It writes one new record,
 `connection-about`, which the older version leaves alone; the stable IDs were the same when N1 came back. Answers kept by one
 version were read by the other. 48 pages for customers and staff opened in each of the six steps, with no error logged. **Not
-covered:** the upgrade from the 2.28.0 image, which the image gates run when a PR is marked ready, and real services.
+covered:** real services. The upgrade from the 2.28.0 image, and back to it from the backup, passed on SQLite and MariaDB with an image
+of #281 at `9faa003` that was not published (2026-12-26, run 51903449094); the image gates run it again for every image.
 
 N2 can run beside N0 and N1. N4 to N7 can change order. N8 does not wait for the customer pages.
 
