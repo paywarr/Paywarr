@@ -1185,6 +1185,15 @@ trait Admin
         } catch (\Throwable $e) {
             $missingTheme = null;
         }
+        try {
+            $moved = class_exists(\Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::class) ? \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::moved() : null;
+        } catch (\Throwable $e) {
+            $moved = null;
+        }
+        if ($moved !== null && $moved['at'] > time() - 30 * 86400) {
+            $add('warning', 'The shop has a new design: Paywarr Default',
+                'It replaces ' . \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::RETIRED_DESIGNS[$moved['from']][0] . ', which is retired. Texts, logo, pictures, layout and accent came along; other colors did not. Look the shop over. The old design can still be chosen under Settings → Theme until it is removed. This note goes away 30 days after the change.', 'page:settings');
+        }
         if ($missingTheme !== null) {
             $add('error', 'The theme "' . $missingTheme . '" is not installed',
                 'The shop shows Paymenter\'s default theme until it is; then it is chosen again by itself at the next start. Put the theme in themes/ or choose another one under Settings → Theme.', 'page:settings');

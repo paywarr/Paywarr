@@ -67,6 +67,11 @@ test "$(artisan tinker --execute='
   }
   if (!\App\Models\Server::exists()) \App\Models\Server::create(["name" => "Media", "extension" => "Paywarr", "type" => "server", "enabled" => true]);
   echo "test-accounts-ready";' | tail -n 1)" = test-accounts-ready
+if [ "$what" = pages ] || [ "$what" = console ]; then
+  # Moving a shop from a retired design, in this database; it leaves the settings as they were, and its note that it was done.
+  docker cp "$ROOT/tests/overlay/retired-designs.php" "$NAME:/tmp/retired-designs.php" >/dev/null
+  test "$(artisan tinker --execute='require "/tmp/retired-designs.php";' | tail -n 1)" = retired-designs-moved
+fi
 if [ "$what" = pages ]; then
   node "$ROOT/docker/smoke-test.cjs"
 elif [ "$what" = console ] || [ "$what" = setup ]; then
