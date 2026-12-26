@@ -64,7 +64,7 @@ return function (bool $bar = false): array {
             [$sections[$at]['links'], $rest] = collect($section['links'])->partition($stays);
             foreach ($rest as $link) {
                 if ($address($link) !== '' && rtrim($address($link), '/') !== $usual[0]) {
-                    $more[] = ['name' => $link['name'], 'url' => $address($link), 'spa' => $link['spa'] ?? true, 'active' => $link['active'] ?? false, 'count' => $link['count'] ?? 0];
+                    $more[] = ['name' => $link['name'], 'url' => $address($link), 'spa' => $link['spa'] ?? true, 'active' => $link['active'] ?? false, 'count' => $link['count'] ?? 0, 'count_says' => $link['count_says'] ?? null];
                 }
             }
         }

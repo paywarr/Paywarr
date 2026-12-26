@@ -111,3 +111,11 @@ test('checkout: what is paid later is said for every plan that repeats, before t
         ok(str_contains((string) file_get_contents($views . '/tickets/create.blade.php'), "@include('parts.ticket.first')"), $views . ': what is known first');
     }
 });
+test('the shared stylesheets in public/ are built from the ones here', function () {
+    $root = dirname(__DIR__, 2) . '/';
+    $source = hash('sha256', file_get_contents($root . 'themes/paywarr/css/app.css') . file_get_contents($root . 'themes/paywarr/css/v2.css'));
+    same($source, trim((string) file_get_contents($root . 'public/paywarr/assets/source.sha256')), 'changed since they were built: see docs/theme.md, "Changing the stylesheet"');
+    foreach (json_decode((string) file_get_contents($root . 'public/paywarr/manifest.json'), true) as $entry) {
+        ok(is_file($root . 'public/paywarr/' . $entry['file']), $entry['file'] . ' is there');
+    }
+});

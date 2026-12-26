@@ -60,6 +60,9 @@ class ChristmasCalendar
 
     private static bool $registered = false;
 
+    /** The card stood at the top of the dashboard, so it is not shown again below. */
+    private static bool $onTop = false;
+
     /** From PaywarrSeasons::boot(): the page, the menu item, the card and the discount. */
     public static function register(PaywarrSeasons $extension): void
     {
@@ -80,9 +83,15 @@ class ChristmasCalendar
             'route' => 'seasons.calendar',
             'icon' => 'ri-gift',
             'priority' => 25,
-            'condition' => Auth::check() && self::showFor(Auth::user()),
+            'condition' => ($ready = self::ready()) !== null,
+            // Paywarr's designs draw this number at the link.
+            'count' => (int) $ready,
+            'count_says' => PaywarrSeasons::t(':n door(s) ready to open.', ['n' => (int) $ready]),
         ]);
-        Event::listen('pages.dashboard', fn () => self::card());
+        // Doors to open: at the top of the customer's own page and of the front page. Else, and in other themes, where cards usually are.
+        Event::listen('pages.dashboard.top', fn () => self::ready() ? self::card(true) : []);
+        Event::listen('pages.home.top', fn () => self::ready() ? self::card() : []);
+        Event::listen('pages.dashboard', fn () => self::$onTop ? [] : self::card());
 
         // The next invoice of a customer with a discount from a door is cheaper, once. Never stops the invoice.
         Event::listen(InvoiceItemCreating::class, function (InvoiceItemCreating $event) {
@@ -1323,28 +1332,44 @@ HTML;
 HTML;
     }
 
-    /** The card on the dashboard (hook "pages.dashboard"), in December for subscribers. */
-    private static function card(): array
+    /** How many doors the visitor can open now; null when the calendar is not for them. Read once per request. */
+    private static function ready(): ?int
     {
-        try {
-            $user = Auth::user();
-            if (!self::showFor($user)) {
-                return [];
+        $key = 'paywarr.seasons.ready';
+        if (!request()->attributes->has($key)) {
+            $ready = null;
+            try {
+                if (self::showFor($user = Auth::user())) {
+                    $now = self::now();
+                    $opened = self::opened($user, (int) $now->format('Y'));
+                    $catchUp = self::rules()['catch_up'];
+                    $ready = count(array_filter(range(1, 24), fn ($day) => !isset($opened[$day]) && Calendar::canOpen($day, $now, $catchUp)));
+                }
+            } catch (Throwable $e) {
+                // The calendar never stops a page.
             }
-            $now = self::now();
-            $opened = self::opened($user, (int) $now->format('Y'));
-            $catchUp = self::rules()['catch_up'];
-            $ready = count(array_filter(range(1, 24), fn ($day) => !isset($opened[$day]) && Calendar::canOpen($day, $now, $catchUp)));
-        } catch (Throwable $e) {
+            request()->attributes->set($key, $ready);
+        }
+
+        return request()->attributes->get($key);
+    }
+
+    /** The card on the dashboard and the front page, in December for those who may open doors. */
+    private static function card(bool $top = false): array
+    {
+        $ready = self::ready();
+        if ($ready === null) {
             return [];
         }
+        self::$onTop = self::$onTop || $top;
         $e = fn ($v) => e((string) $v);
         $text = $ready > 0
             ? PaywarrSeasons::t(':n door(s) ready to open.', ['n' => $ready])
             : PaywarrSeasons::t('All doors so far are open. See you tomorrow!');
 
-        return ['view' => new HtmlString('<a href="' . $e(route('seasons.calendar')) . '" class="bg-background-secondary border border-neutral" style="display:flex;gap:1rem;align-items:center;border-radius:1rem;padding:1rem 1.3rem;margin-top:1.5rem">'
-            . '<span style="font-size:2rem">🎄</span><span><span style="display:block;font-weight:700;font-size:1.1rem">' . $e(PaywarrSeasons::t('Christmas calendar')) . '</span>'
-            . '<span style="opacity:.8">' . $e($text) . '</span></span></a>')];
+        return ['view' => new HtmlString('<a href="' . $e(route('seasons.calendar')) . '" data-seasons-calendar class="bg-background-secondary border ' . ($ready > 0 ? 'border-primary' : 'border-neutral') . '" style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;border-radius:var(--wh-radius,1rem);padding:1rem 1.3rem;margin:1.5rem 0">'
+            . '<span style="font-size:2rem" aria-hidden="true">🎄</span><span style="flex:1 1 12rem"><span style="display:block;font-weight:700;font-size:1.1rem">' . $e(PaywarrSeasons::t('Christmas calendar')) . '</span>'
+            . '<span style="opacity:.8">' . $e($text) . '</span></span>'
+            . ($ready > 0 ? '<span class="button-primary bg-primary text-white" style="padding:.55rem 1rem;border-radius:.7rem;font-weight:600">' . $e(PaywarrSeasons::t('Open')) . '</span>' : '') . '</a>')];
     }
 }

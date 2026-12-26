@@ -34,7 +34,7 @@
             @foreach($under as $one)<a class="cr-lay" style="--cr-k: {{ $loop->iteration }}" href="{{ $one['url'] }}" wire:navigate><span>{{ $one['name'] }}</span><b><span class="cr-num">{{ $one['price'] }}</span> <small>{{ $one['period'] }}</small></b></a>@endforeach
             <div class="cr-face cr-pane cr-d1">
                 <div class="cr-hd"><h2>{{ $face['name'] }}</h2><p class="cr-soft"><span class="cr-num">{{ $face['price'] }}</span> {{ $face['period'] }}</p></div>
-                @if($face['features'])<div class="cr-well"><ul class="cr-bay">@foreach($face['features'] as $feature)<li style="--cr-i: {{ $loop->index }}"><span>{{ $feature }}</span></li>@endforeach</ul></div>@endif
+                @if($face['features'])<ul class="cr-has">@foreach($face['features'] as $feature)<li><x-ri-check-line aria-hidden="true" />{{ $feature }}</li>@endforeach</ul>@endif
                 <a class="cr-btn" href="{{ $face['url'] }}" wire:navigate>{{ __($h . 'details') }}<span class="sr-only"> {{ $face['name'] }}</span></a>
             </div>
         </div>

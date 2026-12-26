@@ -57,6 +57,8 @@
 #paywarr-stats .ps-bars .is-open i { height: 100%; border-radius: 0; background: repeating-linear-gradient(135deg, hsl(var(--color-neutral)) 0 1px, transparent 1px 7px); }
 #paywarr-stats .pw-needle { box-shadow: 0 0 0 2px hsl(var(--color-base)); border-radius: 3px; }
 #paywarr-stats .ps-bars .pw-needle { box-shadow: none; background: hsl(var(--color-base) / .1); }
+/* On a phone the longest reading takes three lines; the bars stay where they are. */
+@media (max-width: 640px) { #paywarr-stats .pw-scrub:has(.has-before) .pw-scrub-says { min-height: 4.6em; } }
 #paywarr-stats .ps-foot-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem 1rem; }
 #paywarr-stats .ps-key { display: inline-flex; align-items: center; gap: .5rem; color: hsl(var(--color-muted, var(--color-base))); font-size: .85rem; }
 #paywarr-stats .ps-key::before { width: 1rem; height: 2px; background: hsl(var(--color-base)); opacity: .55; content: ""; }

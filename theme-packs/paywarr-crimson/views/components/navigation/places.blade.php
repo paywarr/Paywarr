@@ -21,7 +21,7 @@
 </nav>
 @else
 @php($known = [$home, rtrim(route('home'), '/'), ...$dashboardUrls])
-@php($more = $places->slice(5)->map(fn ($place) => ['name' => $place['name'], 'url' => $place['to'], 'spa' => $place['spa'] ?? true, 'active' => $place['active'], 'count' => $place['count'] ?? 0])
+@php($more = $places->slice(5)->map(fn ($place) => ['name' => $place['name'], 'url' => $place['to'], 'spa' => $place['spa'] ?? true, 'active' => $place['active'], 'count' => $place['count'] ?? 0, 'count_says' => $place['count_says'] ?? null])
     ->concat($more)
     ->concat(collect($topLinks)->flatMap(fn ($link) => $link['children'] ?? [] ?: [$link])->filter(fn ($link) => !empty($link['url']) && ($link['condition'] ?? true) && !in_array(rtrim($link['url'], '/'), $known, true)))
     ->when($staff['staffPanel'] ?? false, fn ($links) => $links->push(['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false]))

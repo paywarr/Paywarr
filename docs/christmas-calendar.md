@@ -58,8 +58,11 @@ changed.
   customer (a lock and a database transaction), so clicking twice doesn't give
   twice, and if something fails while a door opens, neither the gift nor the
   open door is kept: the customer can just try again.
-- Customers find it at `/christmas-calendar`, in the dashboard menu and as a
-  card on the dashboard (in December).
+- Customers find it at `/christmas-calendar`, and in December in the menu and as
+  a card on the dashboard. While there are doors to open, the card is at the top
+  of the dashboard and on the front page, and the menu shows how many. Other
+  themes than Paywarr's show the card where the dashboard's cards are.
+- Only customers who may open doors see the menu item and the cards.
 
 ## The gifts
 

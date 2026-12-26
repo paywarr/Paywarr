@@ -202,6 +202,19 @@ class ArrClient
         ]);
     }
 
+    /** The poster of a title as Radarr or Sonarr names it, small; only from the two sites they use. */
+    public static function poster(array $title): ?string
+    {
+        foreach ((array) ($title['images'] ?? []) as $image) {
+            $url = is_array($image) && ($image['coverType'] ?? '') === 'poster' ? (string) ($image['remoteUrl'] ?? '') : '';
+            if (preg_match('~^https://(?:image\.tmdb\.org|artworks\.thetvdb\.com)/[A-Za-z0-9/._-]+$~D', $url)) {
+                return str_replace('image.tmdb.org/t/p/original/', 'image.tmdb.org/t/p/w185/', $url);
+            }
+        }
+
+        return null;
+    }
+
     public function series(string $term): array
     {
         return array_values(array_filter($this->call('get', 'series'),

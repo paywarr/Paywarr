@@ -291,7 +291,8 @@ so a browser fetches them again only when their content changed.
 ## Changing the stylesheet
 
 The theme's stylesheets (`css/app.css` and `css/v2.css`) are prebuilt against
-Paymenter **v1.5.9**, with a content hash in their names. After a change,
+Paymenter **v1.6.1**, with a content hash in their names. The image takes them
+as they are in `public/paywarr`; it does not build them. After a change,
 rebuild them in a Paymenter checkout with the theme in `themes/paywarr`
 (Node 22):
 
@@ -299,7 +300,8 @@ rebuild them in a Paymenter checkout with the theme in `themes/paywarr`
 npm ci && npm run build paywarr
 ```
 
-and copy `public/paywarr` back. The theme uses the default theme's JavaScript
+and copy `public/paywarr` back (remove the files with the old hashes). `assets/source.sha256`
+says which stylesheets were built; a test fails when they were changed since. The theme uses the default theme's JavaScript
 (`public/default`), which a normal install has.
 
 [← Paywarr](../README.md)
