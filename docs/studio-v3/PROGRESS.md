@@ -22,6 +22,8 @@ Branch `design/studio-v3-prototypes`, stacked on S0 commit b9f257a (draft PR #29
 | Specification | Done | [SPEC.md](SPEC.md) |
 | Architecture changes, contracts, acceptance | Done | [IMPLEMENTATION.md](IMPLEMENTATION.md) |
 
-**Stopped here for the owner's review.** Next: the owner answers the gates in [DECISIONS](DECISIONS.md); then Codex starts S1 from [IMPLEMENTATION.md](IMPLEMENTATION.md). S1 is the same whichever prototype is chosen.
+**Approved by the owner on 2026-12-26:** C, Storyline, with panels and advanced tools from A and guided setup and ideas from B ([decisions](DECISIONS.md#owner-decisions-made)). Prototype C then got the view switch Customer, Pages, Edit and light page outlines with one real preview at a time; `check.cjs` covers both.
+
+**Design is finished. Codex takes over production** at S1 in [IMPLEMENTATION.md](IMPLEMENTATION.md#5-phases-with-acceptance), after reading the gates still open in [DECISIONS](DECISIONS.md#owner-decisions-still-open). No merge, Docker build or release is approved.
 
 Not tested: real people, real phones, Safari, Firefox, a screen reader. No production code, migration, image or release. Known runtime issue for S1: the null-revision overwrite in `Designs`.

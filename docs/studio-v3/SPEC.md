@@ -1,12 +1,13 @@
 # Studio V3 specification: Storyline
 
-For prototype C, recommended in [DESIGN.md](DESIGN.md) and awaiting the owner's choice. Behaviour marked **shared** holds for A and B too. The prototype is the reference for look and feel; this page wins where they differ, and [IMPLEMENTATION.md](IMPLEMENTATION.md) wins on security.
+**Approved by the owner on 2026-12-26**: prototype C, with loans from A and B. Behaviour marked **shared** is the same in all three prototypes. Reference for look and feel: C for everything, except the panel handles, layer tree and CSS drawer (A) and the guided setup and ready-made ideas (B), which take C's colours and type; this page wins where they differ, and [IMPLEMENTATION.md](IMPLEMENTATION.md) wins on security.
 
 ## 1. Information architecture
 
 ```
 Studio
-├─ All pages (the wall)         every page as one customer meets it
+├─ Guided setup                 first visit, and any time from Story
+├─ All pages (the wall)         every page as one customer meets it, as outlines
 │  ├─ Before they buy           front page, shop, sign in, checkout
 │  └─ As a customer             home, watch, subscriptions, billing
 └─ One page (the canvas)
@@ -16,7 +17,7 @@ Studio
    │  ├─ nothing chosen         Story · Design · Menu · Movement · CSS (Advanced)
    │  └─ a part chosen          Content · Look · Style · Who · Movement, CSS (Advanced)
    └─ Strip, bottom             Storyline (who sees what) or Widgets
-Always there: page, find (Ctrl K), device, Simple/Advanced, undo, redo, Publish
+Always there: Customer | Pages | Edit, page, find (Ctrl K), device, Simple/Advanced, undo, redo, Publish
 Dialogs: Publish, History, Conflict, Theme, Import, Move to, Details, Reusable parts, Templates, Situations, Keys
 ```
 
@@ -24,13 +25,42 @@ One place per job. Seasons and effects live in Movement only and write the setti
 
 ## 2. Interaction
 
+### Three views of one draft
+A switch at the top, always visible and always free to use:
+
+| View | Shows | Use it to |
+|---|---|---|
+| **Customer** | One page as one customer, the storyline strip open, Story or "Who" on the right | Follow a customer, decide who sees what |
+| **Pages** | The wall: every page as an outline, for the customer in view | Get the whole shop in view, go somewhere |
+| **Edit** | One page, the strip closed, the largest canvas, Design or the part's settings on the right | Work undisturbed on one page |
+
+- Any view leads to any other in one press, also with unsaved changes. There is no "leave without saving?".
+- Customer, page, device, chosen part, Simple/Advanced, draft and undo are the same in all three. After a visit to Pages the part is chosen again if you return to the same page.
+- A tile opens Edit. A square in the strip opens Customer as that customer. Opening the strip by hand in Edit is the same as pressing Customer; opening Widgets stays in Edit.
+- The view is kept in the address, so Back and a reload return to it (production; the prototype does not).
+
+### The wall
+- Tiles are **outlines drawn from the draft in the browser**: menu, fixed areas, parts with icon and name, in the shop's colours, without what this customer does not see. No request to the server.
+- Resting on a tile for 0.26 s, or reaching it with the keyboard, loads the real preview **of that one page**. Moving on puts the outline back. On touch a press opens the page.
+- Loading keeps the outline until the preview is ready; if it fails the outline stays and says "Preview not available".
+
+### Guided setup (from B)
+- Offered on the first visit and always from the Story panel. Five goals: look, menu, pages, movement and seasons, publish. Each asks a few questions with the current answer filled in, and shows the result in the same preview.
+- It writes ordinary changes to the ordinary draft. You can leave at any question and carry on in any view; nothing is a separate mode or a separate configuration.
+- **Ready-made ideas** ("Something for them") are suggested for the customer in view. Each is one undo step, shows its result at once, and says what it needs when it cannot be used. An idea is a template with a stage; extensions may add them.
+
+### Panels and advanced tools (from A)
+- Spine, tools and strip have handles: drag, or arrow keys on the handle; double-click restores. Limits: spine 48–360, tools 280–520, strip 120–420 px; the canvas never gets below 480 px. Sizes are kept per person. No handles below 900 px.
+- Spine and tools can be hidden for the canvas alone.
+- Advanced opens CSS as a drawer under the canvas, so page and code are seen together, and the full layer tree with drag, hide and move.
+
 ### The customer
 - Six customers: Guest, New, Active, Several, Unpaid, Expired. Exactly one is in view. Choosing one changes the preview, the accent and the Story panel together. It never changes the document.
 - **On the wall** the strip shows how many parts each customer sees on each page. A square opens that page as that customer. Pages they never reach are dimmed and say so.
 - **On a page** the strip has a row for the chosen part and every part that is not for everyone; Advanced shows all top-level parts. A square is a toggle. Press and draw across squares to paint; one stroke is one undo step.
 - Hatched squares cannot be chosen (a guest has no invoices) and say why.
 - All squares on means "everyone" and stores nothing.
-- The strip starts closed when the window is lower than 820 px.
+- When the window is lower than 820 px or narrower than 900, Pages starts with the strip closed; pressing Customer opens it.
 
 ### Choosing and changing (shared)
 - One click chooses the innermost part; the name above the panel's heading chooses its container. Links and buttons in the preview do nothing.
@@ -52,7 +82,7 @@ One place per job. Seasons and effects live in Movement only and write the setti
 
 ### Menu (shared)
 - A preset for each kind of screen: sidebar, folding sidebar, top bar, floating dock, bottom bar, top and bottom. Changing preset never drops an item; what does not fit goes under More.
-- Items: page or address, own label and icon, order, one level of groups, who sees it.
+- Items: page or address, own label and icon, order, one level of groups, who sees it (screens and customers; the prototype shows screens only).
 - Home, Billing and Account cannot be removed. A refused address says what is wrong and stays in the field.
 
 ### Simple and Advanced (shared)
@@ -108,7 +138,8 @@ Presets (as the theme, calm, compact, bold) set shape and room, never colours.
 
 | Component | Must have |
 |---|---|
-| Wall tile | live miniature (inert), name, number of parts, "They do not come here"; the whole tile is one button; hover moves the picture, not the button |
+| View switch | Customer, Pages, Edit as three toggle buttons with icon and name; only icons on small screens |
+| Wall tile | outline, or one live preview at a time (both inert), name, number of parts, "They do not come here"; the whole tile is one button; hover moves the picture, not the button |
 | Storyline strip | six customers as toggle buttons, rows of toggles named "Banner for Unpaid", hatched when impossible |
 | Part toolbar | handle, one button per group, More; sits above the part, inside it when there is no room; labels fold to icons but the open one keeps its name |
 | Tools panel | heading, where it lies, "Changes are for", fields; own scroll |
@@ -141,6 +172,7 @@ Nothing scrolls sideways at 320 px. Touch targets are at least 40 px on small sc
 - Errors are tied to their field with `aria-describedby`.
 - Dialogs hold the focus and return it. Esc always goes one step back.
 - Order on screen is order in the document. Zoom to 200% works like a narrower window.
+- The view switch is a named group; the change is announced ("Pages").
 - Icons alone carry a name. Miniatures are `inert` and hidden from assistive technology.
 - Unreadable colour choices for the shop are caught before publishing.
 

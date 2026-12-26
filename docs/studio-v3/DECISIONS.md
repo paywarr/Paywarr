@@ -2,12 +2,23 @@
 
 S0 constraints from the brief and develop: Paymenter owns business actions. Retain all six packs and their shared layer, optional Studio and Console, installed extension events, SQLite and MariaDB. Simple and Advanced share one document. Presentation never grants access. No implementation authorized.
 
+## Owner decisions made
+
+| Date | Decision | Consequence |
+|---|---|---|
+| 2026-12-26 | **C, Storyline, is the primary design** (gate S2), with the resizable panels and advanced editing tools of A and the guided setup and ready-made ideas of B | [SPEC.md](SPEC.md) is the approved design. This also settles resizable, collapsible panels as a Studio-only exception to the open-sections rule. Filament forms stay open |
+| 2026-12-26 | All functional requirements of the brief stay | Traced in [IMPLEMENTATION.md](IMPLEMENTATION.md#7-every-requirement-and-where-it-lands) |
+| 2026-12-26 | Staff change freely between customer, all pages and focused editing of one page | One draft and one state behind three views |
+| 2026-12-26 | All pages are shown as light outlines with lazy loading, never eight full previews at once | At most one real preview at a time |
+| 2026-12-26 | Codex takes over production implementation; Claude does not start it. No merge, Docker build or release | Each of those needs its own approval |
+
+Evidence: the owner's message in the design session of 2026-12-26; prototypes and CI on draft PR #293.
+
 ## Owner decisions still open
 
 | Gate | Recommendation and trade-off |
 |---|---|
 | Before S1 | Approve additive region contracts, Home and Dashboard first, protected native slots elsewhere. This limits free placement in exchange for preserving native flows. Approve prototyping a shared draft with revision conflicts and an always-available published reader. |
-| Before S2 selection | Choose one of three designs. **Claude recommends C, Storyline**, with ready-made ideas from B and resizable panels from A ([why](DESIGN.md#recommendation-c-with-two-loans)). Approve resizable, collapsible workspace panels as a Studio-only exception to the open admin sections convention. Keep Filament forms open. |
 | Before S5 | Choose tokens only or constrained CSS after security review. Default to local raster assets, no external CSS resources. Agree approved external navigation hosts. |
 | Before S6 | Keep previews synthetic unless separately approved real-data access, audit retention and privacy controls are specified. |
 | Before S6 | Approve the six customer stages and which one wins when several fit ([table](IMPLEMENTATION.md#3-customer-stages)). They decide what is shown, never what is allowed. |
@@ -16,7 +27,7 @@ S0 constraints from the brief and develop: Paymenter owns business actions. Reta
 
 ## Design decisions made in S1–S2 (Claude, 2026-12-26)
 
-Reversible until the owner chooses. Reasons in [IMPLEMENTATION.md](IMPLEMENTATION.md#1-changes-to-the-s0-proposal).
+Part of the approved design. Reasons in [IMPLEMENTATION.md](IMPLEMENTATION.md#1-changes-to-the-s0-proposal).
 
 - Edits run in the browser; the server validates the whole document on save, import and publish.
 - Changes made in phone view are for all screens unless "Only phone" is chosen.

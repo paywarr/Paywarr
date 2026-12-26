@@ -1,6 +1,6 @@
 # Studio V3: three designs and a recommendation
 
-Three working prototypes of the same editor job, with the same shop, tasks and rules. [How to open them](prototypes/README.md). Owner chooses one (gate S2). The [specification](SPEC.md) describes the recommended one; [the implementation handover](IMPLEMENTATION.md) covers what is the same whichever is chosen.
+Three working prototypes of the same editor job, with the same shop, tasks and rules. [How to open them](prototypes/README.md). **The owner chose C, Storyline, on 2026-12-26**, with the resizable panels and advanced tools from A and the guided setup and ready-made ideas from B. The comparison below is kept as the reason. The [specification](SPEC.md) describes the approved design; [the implementation handover](IMPLEMENTATION.md) covers what is the same whichever is chosen.
 
 ## The three
 
@@ -10,11 +10,11 @@ Three working prototypes of the same editor job, with the same shop, tasks and r
 | Way of working | Tree, canvas and settings side by side; everything visible | Answer questions, use ready-made ideas; the page is a stack you rearrange | Pick a customer, see the whole shop as they meet it, zoom into a page, paint who sees each part |
 | Looks like | Dense, square, neutral greys, one blue | Warm and roomy, spruce green, butter yellow | Ink blue; the only colour is the customer's, and it follows you everywhere |
 | Best for | Someone who edits weekly and thinks in structure | The first hour, and owners who only change a little | Shops whose customers need different things: before buying, while paying, when it ends |
-| Weak at | First visit: many panels at once | Fine control takes more steps | Miniatures of every page cost server work; one new idea to learn |
+| Weak at | First visit: many panels at once | Fine control takes more steps | One new idea to learn |
 
 ![A](screenshots/a-canvas/a01-canvas-advanced-inspector.png)
 ![B](screenshots/b-guide/b01-overview-and-ideas.png)
-![C: a part in hand](screenshots/c-storyline/c03-page-part-in-hand.png)
+![C: a part in hand](screenshots/c-storyline/c04-page-part-in-hand.png)
 ![C: the wall](screenshots/c-storyline/c01-wall-active-customer.png)
 
 ## Measured on the same tasks
@@ -25,7 +25,7 @@ Clicks from the first screen, counted by a script with a real mouse, not a study
 |---|---:|---:|---:|
 | Change the heading of a part | 2 | 2 | 3 |
 | Change the theme's corners | 2 | 2 | 2 |
-| Add an offer only ended customers see | 7 | 1 (ready-made) | 3 |
+| Add an offer only expired customers see | 7 | 1 (ready-made) | 2 |
 | Give phones a floating dock | 3 | 3 | 3 |
 | See the page as an unpaid customer | 2 | 2 | 1 |
 | Size of the shop on a 1600 × 1000 screen | 67% | 81% | 87% |
@@ -48,7 +48,7 @@ Borrow:
 
 Do not build two editors. Simple and Advanced are the same screen with more or fewer fields.
 
-**What speaks against C, and what to do about it.** The wall draws up to eight pages at once. Production must load miniatures one or two at a time and reuse them ([budget](IMPLEMENTATION.md#preview)); if that proves too slow, the wall can show a drawn outline of each page and nothing else in C changes. If you would rather have the most familiar tool, choose A: it is the least risky to learn for anyone who knows Webflow or Shopify. Contracts, engine and tests are the same for all three, so choosing late costs only the shell.
+**What speaks against C, and what to do about it.** Drawing eight whole pages at once would be slow. **Settled by the owner:** the wall shows light outlines, and a real preview is loaded for one page at a time ([rules](IMPLEMENTATION.md#preview)). Prototype C now works this way. If you would rather have the most familiar tool, choose A: it is the least risky to learn for anyone who knows Webflow or Shopify. Contracts, engine and tests are the same for all three, so choosing late costs only the shell.
 
 ## What the prototypes do not prove
 

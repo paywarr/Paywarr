@@ -1,6 +1,7 @@
 [
 {"name":"wall-active-customer"},
 {"name":"wall-guest","do":["set stage guest"]},
+{"name":"focused-edit","do":["page dashboard","look edit","sel @1","group style"]},
 {"name":"page-part-in-hand","do":["page dashboard","sel @1","group look"]},
 {"name":"paint-who-sees-it","do":["page dashboard","set stage expired","onlyFor expired"]},
 {"name":"widgets-dragged-up","do":["page dashboard","low widgets"],"drag":["[data-key='w-core.text']",1]},

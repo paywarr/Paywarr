@@ -1,5 +1,7 @@
 # Studio V3: implementation handover
 
+**Approved direction (owner, 2026-12-26):** C, Storyline, as the primary design, with the resizable panels and advanced editing tools of A and the guided setup and ready-made ideas of B. All functional requirements of the owner's brief stay in force; [section 7](#7-every-requirement-and-where-it-lands) traces them. Codex owns production; Claude does not start it. No merge, Docker build or release without a new approval.
+
 For Codex. Builds on [the S0 proposal](../paywarr-studio-v3.md#proposed-architecture-and-contracts), which still holds except where section 1 says otherwise. Nothing here is built yet; no production file was touched in S1–S2. Prototype code shows behaviour and is not to be copied: it draws a likeness, trusts the browser and stores in `localStorage`.
 
 ## 1. Changes to the S0 proposal
@@ -11,7 +13,7 @@ For Codex. Builds on [the S0 proposal](../paywarr-studio-v3.md#proposed-architec
 | **Document gains** `variant`, `style`, `when`, `hidden`, `name`, `shared`, `templates`, `css`, `season` | Needed by the required features; the S0 example had none of them. See section 2 |
 | **`motion` stays one value and `season` points to Paywarr Seasons** | One owner for each effect, no copied settings |
 | **Conflicts are combined by unit** (each theme value, each page, the menu), not by whole draft | Two people on two pages should not have to choose. Two on the same page do: finer merging risks a page nobody designed |
-| **Wall previews are fetched lazily and cached by draft revision** | Eight live pages at once would be the slowest screen in the admin |
+| **The wall draws light outlines; a real preview is loaded for one page at a time** | Owner's decision. Eight live pages at once would be the slowest screen in the admin |
 
 Unchanged: closed page contracts, protected slots outside the document, one shared read-only renderer, native view when no overlay fits, the existing `Designs` transaction, CSS off at first, synthetic preview data.
 
@@ -89,13 +91,14 @@ Unpaid comes before active because that customer has something to do. To settle 
 | Fields | `Designs::fields` / `parts`, unchanged source of what a design offers |
 | Shell | the existing Theme Studio page, behind an opt-in switch, listed in the console's `Map.php`; the current editor stays until S10 |
 
-Front end: plain ES modules and CSS, as in the prototype; no new framework. Livewire carries `load`, `save`, `publish`, `restore`, `import`, `preview`, not individual edits. Order of files to write: rules → document and undo → preview bridge → canvas selection → panel fields → strip → wall.
+Front end: plain ES modules and CSS, as in the prototype; no new framework. Livewire carries `load`, `save`, `publish`, `restore`, `import`, `preview`, not individual edits. Order of files to write: rules → document and undo → preview bridge → canvas selection → panel fields → view switch → strip → wall → guided setup.
 
 ### Preview
 - One iframe on the canvas with the real page and synthetic customers. After an edit, send the changed region only; reload when the structure outside regions changes. Messages carry origin, session mark and schema.
 - Selection outlines are drawn by the editor over the frame; the frame reports rectangles of `data-node`. No editor markup in published pages.
-- **Wall:** the tile's document is drawn once per (draft revision, page, stage, device), at most two at a time, only when in view, and kept for the session. Show the outline of the page's areas until it arrives.
-- Proposed budgets, to be confirmed by measuring in S3: an edit visible within 100 ms, a tile within 1.5 s, the wall complete within 5 s, saving within 500 ms, no request to a connected service from any preview.
+- **Wall:** outlines are drawn in the browser from the draft and the contracts, with no request. A real preview is requested only for the tile someone rests on or focuses, **never more than one at a time**; leaving cancels the request (`AbortController`). A finished one may be kept for the session by (draft revision, page, stage, device), at most eight. Never load all pages, not even one after another.
+- **View switch:** one state object (`page, stage, device, selected, mode, view`) over one document. Changing view must not reload the document, save, or touch undo.
+- Proposed budgets, to be confirmed by measuring in S3: an edit visible within 100 ms, the wall drawn within 200 ms with no request, one real tile within 1.5 s, saving within 500 ms, no request to a connected service from any preview.
 
 ### CSS
 As S0: off until reviewed. The prototype's targets are the proposal: `:part, .card, .heading, .text, .button, .picture`, each with `:hover`, and spacing, colour, border, corner, shadow and type properties. Parse, check, write again from the parsed form. Refuse at-rules, `url()`, `var()`, `!important`, position, display and visibility. Scope is added by the server. Broken CSS may be saved in a draft, is left out of the preview and stops publishing.
@@ -113,14 +116,14 @@ Gates and rollback stay as in [S0](../paywarr-studio-v3.md#prioritized-gates). A
 | Phase | Done when |
 |---|---|
 | S1 contracts | Six designs draw Home and Dashboard byte-for-byte as before with an empty document. A changed document appears in the right region in all six. Two simultaneous first saves: one wins, the other is told. SQLite and MariaDB |
-| S2 choice | The owner has chosen; two or three people have tried the four tasks; findings are in DECISIONS |
-| S3 editing | The steps of `check.cjs` named 1 pass against the real editor. A part moved by mouse and by keys gives the same document. A refused place gives the same reason in browser and server. Budgets above measured |
+| S2 choice | **Chosen 2026-12-26.** Still recommended before S3 is finished: two or three shop owners try the four tasks, findings in DECISIONS |
+| S3 editing | The steps of `check.cjs` named 1 pass against the real editor. A part moved by mouse and by keys gives the same document. A refused place gives the same reason in browser and server. Budgets above measured. The view switch keeps customer, page, part, device, draft and undo in every direction. The wall sends no request by itself and never has more than one preview. Panels resize by mouse and keys and remember their size |
 | S4 menu | Every preset on every screen keeps every item. Required links cannot be removed by a hand-made save. Bad-address list from the prototype refused on the server |
 | S5 design, CSS, movement | Every value shows its source and resets. "All screens / Only phone" tested. A page with reduced movement has no running animation |
 | S6 details and stages | One test per row of the stage table, plus two customers on one shop never seeing each other's text. Missing, old and refused data show words, never zero |
-| S7 safety and reuse | Colliding publishes keep both people's work. Restore goes to the draft. Import of a damaged, foreign or too large file changes nothing. "Something for them" offers templates for the stage in view |
+| S7 safety and reuse | Colliding publishes keep both people's work. Restore goes to the draft. Import of a damaged, foreign or too large file changes nothing. "Something for them" offers templates for the stage in view, each one undo step. Guided setup can be left at any question and continued in Edit with the same draft |
 | S8 extensions | A test extension adds a widget, a variant, a detail, a menu page and an effect without a change in Studio; turning it off keeps its settings and hides it |
-| S9 more pages | Remaining page areas, wall complete |
+| S9 more pages | Remaining page areas. Pages without a contract yet show an outline marked "Not editable yet" |
 | S10 finish | Keyboard-only run of all tasks, screen reader by ear, Safari and Chrome on real phones, both databases, Studio off and on, old editor removed after owner approval |
 
 Keep `check.cjs` as the list of behaviours: port each step, do not reuse its selectors.
@@ -134,3 +137,33 @@ Keep `check.cjs` as the list of behaviours: port each step, do not reuse its sel
 - Replacing the DOM while someone types loses focus and caret. Patch, never replace.
 - An imported number field accepted text, which was then drawn unescaped. Check the type of every value, not only its limits, and escape where it is drawn as well.
 - A stroke across squares must be one undo step.
+
+## 7. Every requirement and where it lands
+
+The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demonstrate it; nothing below is built in production.
+
+| Requirement | Specified | Shown | Phase |
+|---|---|---|---|
+| Choose page and theme, page hierarchy, choose sections | SPEC 1, 2 | A, B, C | S3 |
+| Free change between customer, all pages, focused editing | SPEC 2, Three views | C | S3 |
+| Sections, containers, columns, grids, widgets; duplicate and remove | SPEC 2, 4 | A, B, C | S3 |
+| Drag and drop with drop targets, outlines, handles, lines, empty places, refusals; keyboard and list instead | SPEC 2, Placing | A, B, C | S3 |
+| Fixed and locked parts | section 2, Page areas | A, B, C (system locks). An owner's own lock on a part is not shown | S3 |
+| Reusable sections, global components | SPEC 2, Widgets | A, B, C | S7 |
+| Who sees a part: customer states, screens, capabilities; also product and category | section 3 | A, B, C, without product and category | S6 |
+| Widget library: search, categories, pictures, variants, unavailable, extensions | SPEC 2, 4 | A, B, C | S3, S8 |
+| Navigation Builder: sidebar, top, bottom, dock, folding, hybrid; groups, labels, icons, links, order, per screen, who sees it; protected items | SPEC 2, Menu | A, B, C, visibility per screen only | S4 |
+| Simple and Advanced over one configuration | SPEC 2 | A, B, C | S3 |
+| Design for theme, page, part; inheritance shown; reset | SPEC 3 | A, B, C | S5 |
+| Custom CSS: colours, scopes, live, checked, reset, draft and publish, recovery; no JS or PHP | section 4, CSS | A, B, C | S5 |
+| Details with search, categories, availability, fallback, format | section 2 | A, B, C | S6 |
+| Motion Studio with Seasons, Full/Calm/Off, effects, reduced motion | SPEC 7 | A, B, C | S5 |
+| Six themes; duplicate, name, manage, inherit improvements, reset; templates; import and export | section 2, S0 | A, B, C. Adopting a changed parent is not shown | S5, S7 |
+| Ordinary shops and media hosting | SPEC 2 | A, B, C | S3, S6 |
+| Autosave, drafts, preview, publish, undo, history, summaries, bringing back, conflicts, recovery | SPEC 2, section 4 | A, B, C | S1, S7 |
+| Desktop, tablet, phone and 320 px previews; full screen | SPEC 5 | A, B, C | S3 |
+| Editor in light and dark, on small screens, WCAG 2.2 AA | SPEC 3, 5, 6 | A, B, C | S3, S10 |
+| Resizable panels, layer tree, CSS drawer | SPEC 2, Panels | A | S3, S5 |
+| Guided setup and ready-made ideas | SPEC 2, Guided setup | B | S7 |
+
+Dropping or postponing a row needs the owner's decision, recorded in [DECISIONS](DECISIONS.md).

@@ -1,6 +1,13 @@
 # Claude design handover · Studio V3
 
-> **S1–S2 design is delivered** (2026-12-26). Codex: start with [IMPLEMENTATION.md](IMPLEMENTATION.md), then [SPEC.md](SPEC.md); [DESIGN.md](DESIGN.md) has the comparison, [prototypes/README.md](prototypes/README.md) how to run them. Production work waits for the owner's answers in [DECISIONS](DECISIONS.md). The brief below is kept as the list of tasks the prototypes were checked against.
+> **Design approved, production handed to Codex** (2026-12-26). The owner chose C, Storyline, with the resizable panels and advanced tools of A and the guided setup and ready-made ideas of B.
+>
+> 1. Read [DECISIONS](DECISIONS.md), [IMPLEMENTATION.md](IMPLEMENTATION.md), then [SPEC.md](SPEC.md). Open the [prototypes](prototypes/README.md); C is the main reference.
+> 2. Start with S1: failing tests for the two simultaneous first saves and for all six designs drawing unchanged, then region contracts for Home and Dashboard.
+> 3. Keep three things in every phase: staff can always change between customer, all pages and one page without losing anything; the page overview uses outlines and at most one real preview; no row of [the requirements](IMPLEMENTATION.md#7-every-requirement-and-where-it-lands) is dropped without the owner.
+> 4. Work on a new branch. No merge, Docker build or release without a new approval. Design questions go back to Claude.
+>
+> The brief below is kept as the list of tasks the prototypes were checked against.
 
 S0 stops at documentation. After authorization, Claude can explore S2 using the [S1 example and page matrix](../paywarr-studio-v3.md#page-and-component-contracts) while Codex validates contracts. Do not repeat the audit. Review [progress](PROGRESS.md) and [approval gates](DECISIONS.md), confirm the current branch and coordinate files. Reserve docs/studio-v3/prototypes/ for three self-contained interactive demos, local assets, sample data, run instructions and a short comparison. No runtime edits or real requests.
 
