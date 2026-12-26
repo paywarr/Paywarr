@@ -1,0 +1,61 @@
+<?php
+
+// Render the pack views in Paymenter using empty commerce fixtures. Compare against
+// the same Blade source without the additive markers, including whitespace.
+use Illuminate\Support\Facades\DB;
+use Paywarr\Studio\Documents;
+use Paywarr\Studio\Layout;
+use Qirolab\Theme\Theme;
+
+require_once base_path('themes/paywarr/data/studio/Documents.php');
+auth()->setUser(new App\Models\User(['first_name' => 'Sam', 'last_name' => 'Test']));
+DB::beginTransaction();
+try {
+    $checked = 0;
+    foreach (glob(base_path('themes/paywarr-*')) as $pack) {
+        $design = basename($pack);
+        $settings = collect(config('settings'))->put('theme', $design);
+        $pointer = "theme_{$design}_studio_layout";
+        config(['settings' => $settings]);
+        Theme::set($design, 'default');
+        app('view')->getFinder()->flush();
+        foreach (['home' => 'home', 'dashboard' => 'dashboard.content'] as $page => $file) {
+            $settings->put($pointer, '0');
+            $data = ['categories' => collect(), 'active' => 0, 'pending' => 0, 'support' => false, 'tickets' => 0];
+            $view = view($file, $data);
+            $source = file_get_contents($view->getPath());
+            $native = preg_replace("~\\{!! \\(require base_path\\('themes/paywarr/data/region.php'\\)\\)\\('[a-z.]+'\\) !!}~", '', $source);
+            $original = app('blade.compiler')::render($native, $data);
+            if ($original !== $view->render()) {
+                throw new RuntimeException("Changed native output in $design $file");
+            }
+            $doc = Layout::blank($design);
+            foreach (Layout::pages()[$page]['layout'] as $area) {
+                if (isset($area['region'])) {
+                    $key = $area['region'];
+                    $doc['pages'][$page]['regions'][$key][] = ['type' => 'core.text', 'version' => 1,
+                        'id' => $key, 'props' => ['text' => "fixture-$key"]];
+                }
+            }
+            $settings->put($pointer, (string) Documents::store($design, $doc));
+            $html = view($file, $data)->render();
+            foreach ($doc['pages'][$page]['regions'] as $key => $_) {
+                $marker = "<p data-node=\"$key\">fixture-$key</p>";
+                if (substr_count($html, $marker) !== 1) {
+                    throw new RuntimeException("Missing region in $design $file $key");
+                }
+                $html = str_replace($marker, '', $html);
+            }
+            if ($original !== $html) {
+                throw new RuntimeException("Native content lost in $design $file");
+            }
+            $checked++;
+        }
+    }
+    if ($checked !== 12) {
+        throw new RuntimeException('Unexpected design count');
+    }
+    echo "studio-views-ok\n";
+} finally {
+    DB::rollBack();
+}

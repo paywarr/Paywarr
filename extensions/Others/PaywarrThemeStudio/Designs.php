@@ -157,7 +157,7 @@ final class Designs
         return $found;
     }
 
-    /** @return array{values: array<string, mixed>, rev: string, by: int, at: int}|null */
+    /** @return array{values: array<string, mixed>, layout?: ?int, rev: string, by: int, at: int}|null */
     public static function draft(string $design): ?array
     {
         $draft = self::extension()->settings()->where('key', "draft_$design")->first()?->value;
@@ -296,7 +296,7 @@ final class Designs
         });
     }
 
-    /** The published versions, newest first; "at" is 0 for what the shop had before the first one. @return array<string, array{values: array<string, mixed>, at: int, by: ?int, note: string}> */
+    /** The published versions, newest first; "at" is 0 for what the shop had before the first one. @return array<string, array{values: array<string, mixed>, layout?: int, at: int, by: ?int, note: string}> */
     public static function versions(string $design): array
     {
         $versions = [];

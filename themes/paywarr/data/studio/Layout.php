@@ -145,6 +145,7 @@ final class Layout
                 'core.banner' => $text === '' ? '' : "<aside $id>" . ($variant === 'strong' ? "<strong>$text</strong>" : $text) . '</aside>',
                 'core.divider' => "<hr $id>",
                 'core.columns' => "<div $id class=\"pw-studio-grid pw-studio-$columns\">" . self::draw($node['children']) . '</div>',
+                default => throw new InvalidArgumentException('No renderer for component'),
             };
         }
 

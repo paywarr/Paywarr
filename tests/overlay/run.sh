@@ -85,6 +85,7 @@ elif [ "$what" = console ] || [ "$what" = setup ]; then
   if [ "$what" = console ]; then
     source "$ROOT/tests/studio/race.sh"
     artisan tinker --execute='require "/pw-source/tests/studio/lifecycle.php";' | tee /dev/stderr | grep -Fx studio-lifecycle-ok
+    artisan tinker --execute='require "/pw-source/tests/studio/views.php";' | tee /dev/stderr | grep -Fx studio-views-ok
   fi
   if [ "$what" = setup ]; then
     # The services it connects to: tests/stub_server.py on this container network's own address, which only it reaches.
