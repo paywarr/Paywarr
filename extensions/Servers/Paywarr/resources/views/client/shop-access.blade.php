@@ -37,8 +37,17 @@
 @media(prefers-reduced-motion:reduce){.pw-entry *{animation:none!important;transition:none!important}}
 @media(max-width:720px){.pw-entry-hero{grid-template-columns:minmax(0,1fr)}.pw-entry .pw-entry-panel{gap:1rem}.pw-entry .pw-entry-links{gap:.15rem .85rem}}
 </style>
+{{-- Where the visitor stands on the way in; only for the way that starts with an application. --}}
+@php($at = match (true) {
+    $mode !== 'application' => 0,
+    $screen === 'invitation' || $status === 'invited' => 3,
+    $status === 'pending' || session()->has('shop_access_notice') => 2,
+    $screen === 'apply' => 1,
+    default => 0,
+})
 <div class="pw-entry" data-shop-access data-entry-screen="{{ $screen }}">
     <section class="pw-entry-panel @if($screen !== 'home') pw-entry-detail @endif" aria-labelledby="entry-heading">
+        @if($at)@include('wizarr::client.shop-progress', ['step' => $at, 'way' => ['way_apply', 'way_answer', 'way_invitation', 'way_shop']])@endif
         @if($screen === 'apply')
             <a class="pw-entry-back" href="{{ route('extensions.wizarr.shop-access') }}">{{ $copy['buy_back'] }}</a>
             <header><h1 id="entry-heading">{{ $copy['application_heading'] }}</h1></header>

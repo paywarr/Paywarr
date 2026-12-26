@@ -42,4 +42,5 @@
         </article>
         @endforeach
     </div>
+    @include('parts.shop.compare')
 </div>

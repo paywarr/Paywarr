@@ -7,8 +7,8 @@
 .wh-v2 main:has(>.pw-native-progress) .hub-order-heading .hub-flow{display:none}
 </style>
 @php($steps = \Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionCopy::texts())
-<ol class="pw-progress" aria-label="{{ $steps['buy_heading'] }}">
-    @foreach(['product', 'account', 'verify', 'payment'] as $label)
-        <li @if($loop->iteration === $step) aria-current="step" @endif>{{ $loop->iteration }}. {{ $steps['buy_step_' . $label] }}</li>
+<ol class="pw-progress" aria-label="{{ $steps[isset($way) ? 'application_heading' : 'buy_heading'] }}">
+    @foreach($way ?? ['buy_step_product', 'buy_step_account', 'buy_step_verify', 'buy_step_payment'] as $label)
+        <li @if($loop->iteration === $step) aria-current="step" @endif>{{ $loop->iteration }}. {{ $steps[$label] }}</li>
     @endforeach
 </ol>

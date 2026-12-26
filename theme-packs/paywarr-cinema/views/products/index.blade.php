@@ -15,4 +15,5 @@
             @foreach($products as $item)<x-poster :product="$card($item, $category)" />@endforeach
         </div>
     </div>
+    @include('parts.shop.compare')
 </div>

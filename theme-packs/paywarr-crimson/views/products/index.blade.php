@@ -18,4 +18,5 @@
     @elseif(!$plans)
     <x-blank :title="__('Nothing here yet')"><a class="cr-btn" href="{{ route('home') }}" wire:navigate>{{ __('navigation.home') }}</a></x-blank>
     @endif
+    @include('parts.shop.compare')
 </div>

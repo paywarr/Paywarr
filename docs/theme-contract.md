@@ -54,6 +54,9 @@ A view **arranges**. It may not act, ask the database or decide: no
 
 - **Parts** (`themes/paywarr/views/parts/`): forms, buttons and payment, with
   their Livewire calls. `@include('parts.checkout.submit')`.
+  `parts.shop.compare` belongs at the end of a category, `parts.ticket.first` above the
+  ticket form. A design with a bar at the bottom of a phone gives its height as
+  `--pw-dock` on `body`, so the running total stays above it.
 - **Data** (`themes/paywarr/data/`): a product's price and features, the front
   page's texts, the menu's sections, the rows of a list.
 - **Hooks**: the places other extensions fill. A design keeps all of them.
@@ -121,6 +124,7 @@ Mark the menu with `data-pw-places`.
 | `data/calendar.php` | The customer's subscriptions on one line of days: used, left, what comes next, when each stops without a payment, and what to pay until a day. Of any trade. Read from Paymenter's own dates and settings |
 | `data/timeline.php` | The arithmetic behind it, for any rows with days |
 | `data/days.php` | The customer's days with something on them: paid, to be paid again, a new period, ends or stops, from a day to a day. `data/due.php` is the arithmetic behind it |
+| `data/compare.php` | What differs between the products of a page, drawn by `parts/shop/compare`; empty when nothing does |
 | `<x-scrub>` | A drawing that is read point by point, along a line, in rows (`cols`) or in a circle (`round`). One native slider lies over it, so pointer, touch, arrow keys and screen readers all work, and there is a table |
 | `<x-state>` | What to say instead of a figure that is not there: loading, empty, old, away, partial, none, unsupported. Never a zero |
 | `data/movement.php` | `full`, `calm` or `off`, from the design's own field or a shared `movement` |

@@ -1341,6 +1341,8 @@ class Paywarr extends Server
         app()->bind('wizarr.showcase', fn () => $this->showcaseImages(8));
         // Everything of the signed-in customer's media servers, for a design that draws it (docs/media-experience.md).
         app()->bind('wizarr.media', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->mediaExperience(\Illuminate\Support\Facades\Auth::user()) : []);
+        // Shown before a ticket is written: what is known to be wrong for this customer, and the quicker ways to an answer.
+        app()->bind('paywarr.support', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->supportFirst(\Illuminate\Support\Facades\Auth::user()) : []);
         app()->bind('wizarr.watchLinks', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->navWatchLinks(\Illuminate\Support\Facades\Auth::user()) : []);
 
         // The dashboard shortcuts are separate from the site links, which the mobile drawer also shows.

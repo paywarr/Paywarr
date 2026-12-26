@@ -286,3 +286,5 @@ body[data-paywarr-theme="paywarr-ember"] .pw-crypto__signal { background: var(--
 @media (max-width: 1000px) { .em-duo { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) { .em-carry { padding: 14px 18px; } .em-carry.is-open { padding: 18px 18px 22px; } .em-days { gap: 2px; } .em-stub { grid-template-columns: minmax(0, 1fr) 88px; } .em-stub-a > img { width: 82px; } .em-stub-a > span { padding: 10px 12px; } .em-asks li { grid-template-columns: minmax(0, 1fr); } }
 @media (scripting: none) { body.wh-v2[x-cloak] { display: block !important; } .em-foot button, .em-find { display: none; } }
+/* Checkout on a phone */
+@media (max-width: 760px) { body:has(.em-shell.is-member) { --pw-dock: 88px; } }

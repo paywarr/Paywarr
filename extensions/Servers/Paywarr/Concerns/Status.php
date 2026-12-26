@@ -270,6 +270,28 @@ trait Status
         return array_values(array_filter($active, fn ($n) => self::concerns($n, $servers, $types)));
     }
 
+    /** @return array{}|array{known: list<array{title: string, text: string}>, ways: list<array{name: string, url: string}>} */
+    public function supportFirst($user): array
+    {
+        try {
+            $known = $this->noticesFor($user);
+            $report = Cache::remember('wizarr:can-report:' . $user->id, 300, fn () => $this->reportSources($user) !== []);
+        } catch (Throwable $e) {
+            report($e);
+
+            return []; // not known is not "no faults"
+        }
+
+        return [
+            'known' => array_map(fn (array $n): array => ['title' => (string) $n['title'], 'text' => mb_substr((string) $n['text'], 0, 240)], array_slice($known, 0, 3)),
+            'ways' => array_filter([
+                ['name' => self::t('Service status'), 'url' => $this->statusPageUrl()],
+                ['name' => self::t('Help'), 'url' => $this->routeOr('extensions.wizarr.help', '/paywarr/help')],
+                $report ? ['name' => self::t('Report a problem'), 'url' => route('extensions.wizarr.report')] : null,
+            ]),
+        ];
+    }
+
     private static function concerns(array $notice, array $servers, array $types): bool
     {
         return (!$notice['servers'] && !$notice['types']) || array_intersect($notice['servers'], $servers) || array_intersect($notice['types'], $types);

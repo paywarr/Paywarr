@@ -13,4 +13,5 @@
     <div class="jd-doors">@foreach($childCategories as $child)<x-door :name="$child->name" :text="theme('show_category_description', true) ? strip_tags($child->description) : ''" :url="route('category.show', ['category' => $child->slug])" />@endforeach</div>
     @endif
     @if($cards)<x-plans :count="count($cards)">@foreach($cards as $product)<x-plan data-pw-product :$product :among="$cards" group="shop" :level="2" />@endforeach</x-plans>@endif
+    @include('parts.shop.compare')
 </div>
