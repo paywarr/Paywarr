@@ -1,4 +1,6 @@
-{{-- What a customer watched in a period. $mine: MyStats::of(), null when nothing could be read. A design may draw it itself as customer/stats-period. --}}
+{{-- What a customer watched in a period. $mine: MyStats::of(), null when nothing could be read. A design may draw it itself as customer/stats-period.
+    $parts: which parts, in the order the shop owner chose. $base: the address of My stats. $empty: nothing watched yet. $duration(ms): as words.
+    null in $mine is "not known" (say so, or leave the part out), never zero. --}}
 @php
     $date = fn (int $at, bool $year = false) => \Carbon\Carbon::createFromTimestamp($at, config('app.timezone'))->isoFormat($year ? 'll' : 'D MMM');
     $long = fn (int $at) => \Carbon\Carbon::createFromTimestamp($at, config('app.timezone'))->isoFormat('dddd D MMMM');
@@ -13,6 +15,7 @@
             return new \Illuminate\Support\HtmlString(view('components.scrub', ['label' => $label, 'says' => $says, 'at' => $at, 'cols' => $cols, 'head' => new \Illuminate\Support\HtmlString($head), 'table' => $table,
                 'slot' => new \Illuminate\Support\HtmlString($drawing), 'attributes' => new \Illuminate\View\ComponentAttributeBag])->render());
         }
+        $drawing = str_replace('<b class="pw-needle"></b>', '', $drawing);
         $rows = $table ? implode('', array_map(fn ($row) => '<tr><th scope="row">' . e($row[0]) . '</th><td>' . e(trim($row[1] . ' ' . ($row[2] ?? ''))) . '</td></tr>', $says)) : '';
 
         return new \Illuminate\Support\HtmlString($drawing . ($rows !== '' ? '<details class="ps-table"><summary>' . e($label) . '</summary><table>' . $rows . '</table></details>' : ''));
@@ -43,7 +46,7 @@
             </div>
         </div>
         @foreach($mine['missing'] as $source)<p class="ps-say">{{ $t(':source can\'t be reached right now, so its plays are missing here.', ['source' => $source]) }}</p>@endforeach
-        @if(!$mine['whole'])<p class="ps-say">{{ $t('What you watched is known from :date. Days before it are left open, not counted as nothing.', ['date' => $date($mine['since'], true)]) }}</p>@endif
+        @if(!$mine['whole'])<p class="ps-say">{{ $t('What you watched is known from :date. Days before it are left open, not counted as nothing.', ['date' => $date($mine['since'], true)]) }}@if($mine['further']) <a class="ps-more" href="{{ $url('/history', ['all' => 1]) }}">{{ $t('Read further back') }}</a>@endif</p>@endif
         @php
             $drawing = '<div class="ps-bars' . ($before ? ' has-before' : '') . '" style="--n: ' . count($points) . '" aria-hidden="true">'
                 . implode('', array_map(fn ($point) => '<span' . ($point['ms'] === null ? ' class="is-open"' : '') . ' style="--h: ' . round(100 * ($point['ms'] ?? 0) / $most, 1) . '%"><i></i>' . ($point['before'] !== null ? '<u style="--h: ' . round(100 * $point['before'] / $most, 1) . '%"></u>' : '') . '</span>', $points))

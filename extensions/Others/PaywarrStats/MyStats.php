@@ -43,7 +43,7 @@ final class MyStats
 
         return [
             'days' => $days, 'server' => $server, 'servers' => $servers,
-            'from' => $from, 'to' => $now, 'since' => $since, 'whole' => $whole, 'missing' => $history['missing'], 'at' => $history['at'] ?? $now,
+            'from' => $from, 'to' => $now, 'since' => $since, 'further' => ($history['max'] ?? PaywarrStats::HISTORY_ALL_PLAYS) < PaywarrStats::HISTORY_ALL_PLAYS, 'whole' => $whole, 'missing' => $history['missing'], 'at' => $history['at'] ?? $now,
             'total' => self::sum($in), 'before' => $compared ? self::sum($before) : null,
             'chart' => self::chart($in, $compared ? $before : null, $days, $day, $since),
             'movies' => self::titles($in, 'movie'), 'series' => self::titles($in, 'episode'),

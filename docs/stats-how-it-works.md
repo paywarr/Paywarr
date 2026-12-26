@@ -80,13 +80,19 @@ Where the numbers come from, and what to do when they don't show.
   line under the heading says which source and from when.
 - **See all** (`/stats/history`, linked from "Recently watched"): every play
   of the customer's own media server users, newest first, up to the latest
-  2,000 per user (the page says so when there are more). Search by title or
-  show, the last 7, 30 or 90 days or 12 months, one server, movies or
+  2,000 per user (the page says so when there are more, and **Read further back**
+  reads up to 10,000: once in five minutes, kept an hour). Search by title or
+  show, the last 7, 30 or 90 days or 12 months or dates of your own, one server, movies or
   episodes; 25 to a page. The plays are read once and kept 10 minutes (a
   minute when a source is down); searching and paging use those. A source
   that is down is named and the rest shown. Only the customer's own plays,
   the same way as on My stats (also from an identity Tracearr shares with
   someone else). Throttled to 60 a minute per customer.
+- **The period on My stats** (`/stats/period`) is worked out from the same
+  plays, so its sums are the sums of See all. The page shows first and asks for
+  it after, when the plays are not kept already. Days are the shop's time zone;
+  a play counts on the day and hour it started. Not kept anywhere else: Paywarr
+  has no watch history of its own.
 - **Check my playback** (`/stats/playback`, linked at the top of My stats):
   the customer starts something and presses **Check**. For each of their own
   streams playing right now: *Direct play* or *Direct stream* (full

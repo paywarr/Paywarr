@@ -177,7 +177,7 @@ trait Wrapped
         if (($year['profile'] ?? null) !== null) {
             $facts[] = [self::t('Watched the most'), $year['profile'] !== '' ? $year['profile'] : self::t('Main profile')];
         }
-        $html = '<section id="wrapped" class="ps-card ps-wrapped" style="scroll-margin-top:5rem;"margin-bottom:1.25rem;background:linear-gradient(135deg,hsl(var(--color-primary)/.28),hsl(var(--color-primary)/.06));border-color:hsl(var(--color-primary)/.4)">'
+        $html = '<section id="wrapped" class="ps-card ps-wrapped" style="scroll-margin-top:5rem;margin-bottom:1.25rem;background:linear-gradient(135deg,hsl(var(--color-primary)/.28),hsl(var(--color-primary)/.06));border-color:hsl(var(--color-primary)/.4)">'
             . '<div class="ps-label">' . $e(self::t('Your :year', ['year' => $year['year']])) . '</div>'
             . '<div class="ps-big" style="margin:.2rem 0 .8rem">' . $e(self::t(':hours hours of watching', ['hours' => number_format($year['ms'] / 3600000, 0, '', self::t(','))])) . '</div>'
             . '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.8rem;margin-bottom:1rem">';

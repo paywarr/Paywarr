@@ -2062,6 +2062,27 @@ test('patterns and streaks: the page says which days they are from; with Tautull
         'shows' => [], 'recent' => [], 'posters' => [], 'insights' => ['profiles' => ['Kids' => 1]] + $insights]), 'Dec 30, 2025 – Jan 2, 2026'), 'both years named');
 });
 
+test('history: "Read further back" reads the rest once, and says when that is not all either', function () {
+    global $STUB;
+    $now = time();
+    $plays = array_map(fn ($n) => ['user_id' => 7, 'user' => 'mette', 'started' => $now - $n * 3600, 'date' => $now - $n * 3600, 'media_type' => 'movie', 'title' => "Film $n", 'rating_key' => $n, 'play_duration' => 1800, 'percent_complete' => 100], range(1, 2100));
+    stub('/_test/tautulli', ['users' => [['user_id' => 7, 'username' => 'mette', 'is_active' => 1]], 'history' => $plays]);
+    paywarrSettings(['play_source' => 'tautulli', 'tautulli_url' => $STUB . '/tautulli', 'tautulli_api_key' => 'tau_test']);
+    \App\Models\Service::$rows = [(object) ['user_id' => 1, 'status' => 'active', 'product' => (object) ['server' => (object) ['extension' => 'Paywarr']], 'properties' => new \App\Models\PropertyList(['wizarr_users:1' => '1:mette:plex'])]];
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $read = fn (bool $all = false) => (new ReflectionMethod(PaywarrStats::class, 'historyForUser'))->invoke(new PaywarrStats([]), (object) ['id' => 1], $all);
+    $page = fn (array $history) => (new PaywarrStats([]))->historyHtml($history, (new PaywarrStats([]))->historyView($history, []), '/stats');
+    $first = $read();
+    same([2000, true, $now - 2000 * 3600], [count($first['plays']), $first['cut'], $first['since']], 'the latest 2,000, whole from the oldest of them');
+    ok(str_contains($page($first), 'href="/stats/history?all=1"') && \Paymenter\Extensions\Others\PaywarrStats\MyStats::of($first, [], $now)['further'], 'more can be asked for');
+    $all = $read(true);
+    same([2100, false, null], [count($all['plays']), $all['cut'], $all['since']], 'all of them');
+    same(2100, count($read()['plays']), 'kept for the pages after it');
+    ok(!str_contains($page($all), 'all=1') && str_contains($page(['cut' => true, 'max' => 10000, 'since' => $now] + $all), 'latest 10,000 plays'), 'nothing more to ask for');
+    \App\Models\Service::$rows = [];
+    paywarrSettings(null);
+});
+
 test('Tautulli: posters only by a title ID, and the key never in an error', function () {
     global $STUB;
     $client = new \Paymenter\Extensions\Servers\Paywarr\TautulliClient($STUB . '/tautulli', 'tau_test');

@@ -47,7 +47,7 @@ test('crimson: effects setting, reduced motion and accessible shell', function (
     foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($pack . '/views', FilesystemIterator::SKIP_DOTS)) as $file) {
         $view = (string) file_get_contents((string) $file);
         // What a shop with media servers adds; the shared data is empty without them, and so are these.
-        $views .= preg_match('#/views/(media/|components/(servers|running|ways-in|unit|frame|poster|bays|stops|scrub)\\.)#', (string) $file) ? '' : $view;
+        $views .= preg_match('#/views/(media/|components/(servers|running|ways-in|unit|frame|poster|bays|stops|progress-bar)\\.)#', (string) $file) ? '' : $view;
         ok(!preg_match('/\bconfirmations\b/i', $view), basename((string) $file) . ' says nothing about confirmations');
     }
     $views = preg_replace(['/\{\{--.*?--\}\}/s', '/^@php\(.*\)$/m'], '', $views);

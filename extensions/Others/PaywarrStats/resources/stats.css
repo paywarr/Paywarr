@@ -85,7 +85,8 @@
 #paywarr-stats .ps-table td { text-align: end; }
 @media (max-width: 520px) {
     #paywarr-stats .ps-choose, #paywarr-stats .ps-choose .ps-switch { width: 100%; }
-    #paywarr-stats .ps-choose .ps-switch a { flex: 1 1 auto; justify-content: center; padding-inline: .45rem; font-size: .85rem; }
+    #paywarr-stats .ps-choose .ps-switch:first-child { display: grid; grid-template-columns: repeat(4, auto); }
+    #paywarr-stats .ps-choose .ps-switch a { flex: 1 1 auto; justify-content: center; padding-inline: .3rem; font-size: .82rem; text-align: center; }
     #paywarr-stats.ps-personal .ps-periods {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: .65rem;

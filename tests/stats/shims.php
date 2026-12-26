@@ -222,6 +222,11 @@ namespace Illuminate\Support\Facades {
             return self::$store[$key] ??= $callback();
         }
 
+        public static function add($key, $value, $ttl = null): bool
+        {
+            return isset(self::$store[$key]) ? false : (bool) self::$store[$key] = $value;
+        }
+
         public static function get($key, $default = null)
         {
             return self::$store[$key] ?? $default;
