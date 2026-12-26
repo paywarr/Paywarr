@@ -58,7 +58,7 @@ class PaywarrMediaOperations extends Page implements HasTable
         }
         $this->flow = (new Paywarr([]))->mediaPipeline();
         // Who asked is personal data: only for those who may open the customers.
-        if (!Auth::user()?->hasPermission('admin.users.view')) {
+        if (!Auth::user()?->hasPermission('admin.users.viewAny')) {
             $this->flow['rows'] = array_map(fn (array $row) => ['person' => null, 'user_name' => ''] + $row, $this->flow['rows']);
         }
 
@@ -110,7 +110,7 @@ class PaywarrMediaOperations extends Page implements HasTable
                 TextColumn::make('problems')->label('What is said')->wrap()->state(fn (array $record) => [...$record['problems'], ...$record['notes']])->listWithLineBreaks()->placeholder('—'),
                 TextColumn::make('person')->label('Customer')->state(fn (array $record) => $record['person']['name'] ?? (($record['user_name'] ?? '') !== '' ? $record['user_name'] . ' (not linked)' : null))->placeholder('—')
                     ->url(fn (array $record) => $record['person'] && PaywarrCustomers::canAccess() ? PaywarrCustomers::getUrl(['customer' => $record['person']['id']]) : null)
-                    ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.users.view')),
+                    ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.users.viewAny')),
                 TextColumn::make('asked')->label('Asked for')->formatStateUsing(fn ($state) => \Carbon\Carbon::createFromTimestamp((int) $state)->diffForHumans())->placeholder('—'),
             ])
             ->filters([

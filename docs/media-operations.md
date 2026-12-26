@@ -34,5 +34,5 @@ title, such as one for 4K, it is there when all of them have the file.
 ## Who may do what
 
 The page needs `admin.servers.view`. Approve, decline, send again and search again need `admin.servers.update` and are
-written to the log with who did it. Who asked is shown only to staff with `admin.users.view`. The state of a request is read
+written to the log with who did it. Who asked is shown only to staff with `admin.users.viewAny`. The state of a request is read
 again before it is changed, so two people can't answer the same one twice.
