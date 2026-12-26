@@ -66,3 +66,28 @@ test('states: each has a text, and none of them is a figure', function () use ($
     same(['loading', 'empty', 'old', 'away', 'partial', 'none', 'unsupported'], array_keys($texts), 'the states of components/state');
     ok(!preg_match('/\d/', implode($texts)), 'no zero');
 });
+
+test('days: what is due stands on its day, again for each period, and never after a cancellation or a stop', function () {
+    $due = require __DIR__ . '/../../themes/paywarr/data/due.php';
+    $row = fn (array $with) => $with + ['name' => 'A', 'end' => 3, 'len' => 7, 'late' => false, 'ends' => false, 'stops' => 5, 'amount' => 10.0];
+    $kinds = fn (array $rows) => array_map(fn ($events) => array_column($events, 0), $due($rows, -7, 28));
+    same([3 => ['pay'], 10 => ['pay'], 17 => ['pay'], 24 => ['pay']], $kinds([$row([])]), 'a weekly one comes four times');
+    same([3 => ['ends']], $kinds([$row(['ends' => true])]), 'a cancelled one ends once');
+    same([3 => ['ends']], $kinds([$row(['len' => 0])]), 'one without a new period ends once');
+    same([28 => ['goes']], $kinds([$row(['end' => 28, 'len' => 30, 'amount' => 0.0])]), 'a free one goes on; the last day counts');
+    same([1 => ['stops']], $kinds([$row(['end' => -1, 'late' => true, 'stops' => 1])]), 'an unpaid one shows the day it stops, not the day it ended');
+    same([0 => ['stops']], $kinds([$row(['end' => -9, 'late' => true, 'stops' => -2])]), 'overdue to stop: today');
+    same([], $kinds([$row(['late' => true, 'stops' => null]), $row(['end' => null]), $row(['end' => 40])]), 'stopped, endless or too far ahead: nothing');
+});
+
+test('media words: the steps of a request are one sentence, and one nobody reported says so', function () {
+    $words = require __DIR__ . '/../../themes/paywarr/data/media-words.php';
+    $step = fn (string $name, string $state, string $text = '') => ['name' => $name, 'state' => $state, 'text' => $text];
+    $says = $words['steps']([$step('Asked for', 'done'), $step('Download', 'now', '40 %'), $step('Added', 'unknown'), $step('Ready', 'todo')]);
+    same('Asked for: done. Download: 40 %. Added: Not reported. Ready: not yet', $says, 'in words');
+});
+
+test('scrub: the drawing in a circle reads its points by the angle, the others by the width', function () {
+    $view = (string) file_get_contents(__DIR__ . '/../../themes/paywarr/views/components/scrub.blade.php');
+    ok(str_contains($view, "'round' => false") && str_contains($view, 'Math.atan2(e.clientX') && substr_count($view, 'move(e)') === 2, 'one mover for each');
+});

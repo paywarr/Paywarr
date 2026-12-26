@@ -18,34 +18,11 @@
     @endforeach
 </section>
 @endif
-@if($shelves['continue'])
-<section class="cr-sec" aria-labelledby="cr-keep">
-    <header class="cr-sec-h"><h2 class="cr-h" id="cr-keep">{{ $t('Continue watching') }}</h2>@if($media['stats'])<a class="cr-link" href="{{ $media['stats']['url'] }}">{{ __('Everything you have seen') }}</a>@endif</header>
-    {{-- One is open, as a player; the others wait beside it. Radio fields, so it works without a script. --}}
-    <ul class="cr-shelf">
-        @foreach(array_slice($shelves['continue'], 0, 6) as $item)
-        @php($name = $item['show'] ?? '' ?: $item['title'])
-        @php($part = isset($item['season'], $item['episode']) ? sprintf('S%02dE%02d', $item['season'], $item['episode']) : '')
-        @php($percent = (int) ($item['percent'] ?? 0))
-        <li class="cr-fr">
-            <label class="cr-n"><input type="radio" name="cr-shelf" autocomplete="off" @checked($loop->first)><x-poster :src="$item['src']" /><b>{{ $name }}</b><span class="cr-pc">{{ $percent }} %<span class="sr-only"> {{ __('seen') }}</span></span><x-progress-bar :$percent /></label>
-            <div class="cr-o">
-                <x-poster :src="$item['src']" />
-                <div class="cr-in-t">
-                    @if($part || $name !== $item['title'])<p class="cr-ep"><b>{{ $part }}</b> {{ $name !== $item['title'] ? $item['title'] : '' }}</p>@endif
-                    <h3 @class(['cr-long' => mb_strlen($name) > 22])>{{ $name }}</h3>
-                    <div class="cr-player">
-                        {{-- "Continue" only where the link opens the title itself; else the server's own start page, and it says so. --}}
-                        @if($item['url'])<a class="cr-btn cr-lit" href="{{ $item['url'] }}" target="_blank" rel="noopener"><x-ri-play-fill aria-hidden="true" />{{ $item['direct'] ? __('Continue in :server', ['server' => ucfirst($item['server_type'])]) : __('Open :server', ['server' => ucfirst($item['server_type'])]) }}</a>@endif
-                        <x-progress-bar :$percent />
-                        <span class="cr-soft">{{ ($item['left'] ?? 0) > 0 ? __(':time left', ['time' => $hours((int) $item['left'])]) : __(':percent % seen', ['percent' => $percent]) }}</span>
-                    </div>
-                </div>
-            </div>
-        </li>
-        @endforeach
-    </ul>
-</section>
+@if($lit = array_slice($shelves['continue'], 0, 5))
+<div data-place="cr-hero">@include('media.started', ['items' => $lit, 'title' => $t('Continue watching')])</div>
+@endif
+@if(($media['states']['plays']['state'] ?? null) === 'away')
+<p class="cr-note"><x-ri-time-line aria-hidden="true" /><span>{{ __('What you have started can\'t all be read right now. Try again shortly.') }}</span></p>
 @endif
 @if($month && $month['plays'] > 0 || $followed->isNotEmpty())
 <div @class(['cr-sec', 'cr-half' => $month && $month['plays'] > 0 && $followed->isNotEmpty()])>
@@ -74,7 +51,7 @@
     <section class="cr-pane" aria-labelledby="cr-req">
         <header class="cr-sec-h"><h2 class="cr-h" id="cr-req">{{ $t('Requests') }}</h2><a class="cr-link" href="{{ $media['requests']['url'] }}">{{ __('Ask for a title') }}</a></header>
         @if($media['requests']['mine'])
-        <ul class="cr-req">@foreach($media['requests']['mine'] as $request)<li data-stage="{{ $request['stage'] }}"><span class="cr-t">{{ $request['title'] }}@if($request['year']) <span class="cr-mute">{{ $request['year'] }}</span>@endif</span><span class="cr-s">{{ $request['text'] }}</span><x-way3 :stage="$request['stage']" /></li>@endforeach</ul>
+        <ul class="cr-asked">@foreach($media['requests']['mine'] as $request)<li><x-poster :src="$request['poster'] ?? null" /><div><b>{{ $request['title'] }}@if($request['year']) <span class="cr-mute">{{ $request['year'] }}</span>@endif</b><span class="cr-soft">{{ $request['text'] }}</span>@if($request['steps'] ?? [])<x-reached :steps="$request['steps']" />@endif</div></li>@endforeach</ul>
         @else
         <p class="cr-soft">{{ $t('Missing a movie or a show? Ask for it, and follow it here.') }}</p>
         @endif

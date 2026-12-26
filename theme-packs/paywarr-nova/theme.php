@@ -24,7 +24,7 @@ array_push(
     $switch('nova_light', 'The northern light moves behind the pages', 'Slowly, and only with full movement.'),
     $switch('nova_pages', 'Pages open from the side', 'A line of light crosses the page, forwards or back.'),
     $switch('nova_cards', 'Panels catch the light under the pointer', 'Only with a mouse, and only with full movement.'),
-    $switch('nova_drift', 'The strands of light move', 'On the time line, the chosen subscription and a payment under way.'),
+    $switch('nova_drift', 'The strands of light move', 'On the chosen subscription and a payment under way.'),
 );
 
 // Slate and ice. White is the next step, ice blue is what is chosen or in focus, turquoise is what runs.

@@ -20,10 +20,10 @@ the entire storefront and member area.
 | Cinema | `paywarr-cinema` | Wide media shelves, larger artwork and a separate account section |
 | Bento | `paywarr-bento` | Compact summary tiles and a responsive board of member tasks |
 | Modern Commerce | `paywarr-modern-commerce` | Billing and services first, followed by member activity |
-| Meridian | `paywarr-meridian` | A renewal dial and key figures, then member activity, renewals and billing |
-| Nova | `paywarr-nova` | The member's subscriptions as lanes in time, then payments month by month, the next renewal, billing and support |
-| Ember | `paywarr-ember` | The next renewal day by day, then member activity, renewals, subscriptions and billing |
-| Jade | `paywarr-jade` | One key for each subscription, invoice and conversation beside an instrument that shows the chosen one, then payments month by month and billing |
+| Meridian | `paywarr-meridian` | A dial of the days ahead with a ring for each service, then member activity, billing and the latest conversation |
+| Nova | `paywarr-nova` | A river with a column for each day, each service as a stream that runs dry until it is paid again, payments month by month, billing and support |
+| Ember | `paywarr-ember` | A wallet with a card for each service, punched for each day used, then member activity, billing and support |
+| Jade | `paywarr-jade` | A rack with a unit for each service: a gauge for the days left, its servers and the ways in, then billing and support |
 | Crimson | `paywarr-crimson` | The chosen subscription in front of a rack of the others, with its servers and ways in, then what to continue watching, the month, requests and what comes soon; an ordinary shop has its renewals, payments and support there |
 
 Paywarr Default is for any trade: hosting, game servers, mail, memberships, media or ordinary goods. It is neutral, with one
@@ -40,24 +40,21 @@ grain) or *Off* (plain surfaces). Colors, logo, pictures, layout and the shared
 motion switch work as in the other designs, and a light background color gives a
 light design. Movement stops for visitors who ask their device for less motion.
 
-In a shop with media servers the ring is a disc: the title to go on with, eclipsed as far as it is seen. Under it come a
-ring for each server, the streams and the renewal, what is started with a moon for what is left, the last 30 evenings as
-moons, and requests as three stations on a line. Until the servers have answered, and with nothing to go on with, the
-renewal dial stands there as in any other shop.
+On Home the ring is a dial of the days ahead, with an arc for each service that ends at its renewal; the pointer or the
+arrow keys read it day by day. A service's own page shows its paid period the same way. In a shop with media servers the
+started titles stand under it as discs, in shadow as far as they are seen, requests cross a line for each step, and the
+last 30 evenings are moons.
 
 Nova is slate blue with ice blue, turquoise and northern light, and always dark:
 its background colors must stay below 41 % lightness. It names no trade and
 brings no pictures; pictures the shop uploads are still shown. Time runs from
-left to right everywhere: on the dashboard each subscription is a lane from the
-start of its period to its renewal, and a day can be dragged along the lanes (or
-moved with the arrow keys) to read what holds on that day. It only reads the
-dates the page came with and changes nothing. On the shop pages the chosen
-subscription opens beside the others.
+left to right everywhere: Home is a river of days, from last week to four weeks ahead, and
+what was paid, renews, ends or stops stands on its day. Each service is a stream as wide as there is time left of what is
+paid; on its own page the stream is read day by day. It only reads the shop's own dates and changes nothing. On the shop
+pages the chosen subscription opens beside the others.
 
-In a shop with media servers each server is a lane too: a week back and five days
-ahead, with a poster on the day a title was watched and what comes out. Beside the
-renewal stands the title to go on with, its strand as long as it is seen. On a
-phone the lanes scroll sideways and open at today.
+In a shop with media servers what was seen and what comes stand on their days in the river too. The title to go on with has
+its strand as long as it is seen, and a request is a channel with a lock for each step.
 
 Members have the *deck* at the bottom of the screen: their pages, everything
 else under **More**, and the next step, such as an unpaid invoice or the next
@@ -88,9 +85,10 @@ the shop's own colors under **Colors**. Members have the main pages in a rail
 (a dock on phones), the rest under **More** and in the menu, and **Find a page**
 with Ctrl + K or Cmd + K.
 
-In a shop with media servers heat is time spent: a poster is warm from below as far as it is seen, and a weekday as much
-as was watched on it. Each server the customer has a user on is a metal plate; one without is still unworked. Until the
-servers have answered, and with nothing to go on with, the next renewal stands first.
+Home is a wallet with a card for each service. The open one has a hole punched for each day used and a ring for each that
+is left; on the service's own page the days are read one by one. In a shop with media servers each started title is a
+ticket with what is left of it on the stub, a request gets a stamp for each step, and four weeks glow as coals, each
+evening as hot as much was watched.
 
 The group **Light and movement** has:
 
@@ -114,15 +112,11 @@ movement with **Stop movement**, as in Nova.
 Jade is graphite, coal grey and silver metal with a thin green light, and always
 dark: its background colors must stay at or below 30 % lightness. Green marks only what is
 chosen, pressed or running. It names no trade and has no pictures of its own;
-pictures the shop uploads are still shown. On the dashboard a key is pressed for
-each subscription, and the plate beside it shows the days that are left; sliding
-over them reads each day. Subscriptions stand as blades in one rack, and the
-chosen one slides out. Streams and extra users are measured only where the shop
-sells them.
+pictures the shop uploads are still shown. Home is a rack with a unit for each service: a gauge for the days that are
+left, its servers and the ways in. On its own page a slider reads each day of the period. Subscriptions stand as blades
+in one rack, and the chosen one slides out. Streams and extra users are measured only where the shop sells them.
 
-In a shop with media servers each server is a key before the subscriptions. Its plate shows the title to go on with, with
-a needle where the customer stopped, and the knob turns to the next started title on that server. With nothing started the
-plate shows the server itself.
+In a shop with media servers the started titles have one deck, and a request is a row of lamps, one for each step.
 
 The group **Metal and movement** has:
 

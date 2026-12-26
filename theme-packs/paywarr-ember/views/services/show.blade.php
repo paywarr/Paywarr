@@ -2,16 +2,19 @@
 @php(require base_path('themes/paywarr/data/texts.php'))
 <div class="em-page">
     <a class="em-back" href="{{ route('services') }}" wire:navigate><x-ri-arrow-left-line aria-hidden="true" />{{ __('services.services') }}</a>
+    @php($calendar = in_array($service->status, ['active', 'suspended'], true) ? (require base_path('themes/paywarr/data/calendar.php'))($service) : null)
+    @php($paid = $calendar['rows'][0] ?? null)
+    <section @class(['em-carry', 'is-open', 'is-off' => $row['tone'] !== 'success'])>
+        <header><h1>{{ $row['title'] }}</h1><span>{{ $row['status'] }}</span></header>
+        <p>{{ $row['price'] }} {{ $row['period'] }}</p>
+        @if($paid && $paid['end'] !== null)
+        <p><b>{{ $paid['state'] }}.</b> {{ $paid['then'] }}</p>
+        <x-punched :$calendar />
+        @if($paid['pay'])<p class="em-carry-to"><a class="em-btn {{ $paid['late'] ? '' : 'is-quiet' }}" href="{{ $paid['pay']['url'] }}" wire:navigate>{{ __('paywarr-theme::overview.calendar.pay', ['amount' => $paid['pay']['amount']]) }}</a></p>@endif
+        @endif
+    </section>
     <div class="em-cols">
         <div class="em-col">
-            <section class="em-card em-item">
-                <div class="em-id"><x-mark class="is-big" :name="$row['title']" :src="$row['image']" :key="$row['product']" /><div><h1>{{ $row['title'] }}</h1><p class="em-st" data-tone="{{ $row['tone'] }}">{{ $row['status'] }}</p></div></div>
-                @if($row['progress'] !== null && $row['renews'])
-                <div class="em-span" style="--em-v: {{ $row['progress'] * 100 }}"><p>{{ Str::ucfirst(trim(trans_choice('paywarr-theme::overview.in_days', $row['days'], ['count' => $row['days']]))) }}</p><i aria-hidden="true"></i><p><small>{{ $row['price'] }} {{ $row['period'] }}</small><small>{{ __('services.renews_on') }} {{ $row['renews'] }}</small></p></div>
-                @else
-                <p class="em-price"><b>{{ $row['price'] }}</b> <small>{{ $row['period'] }}</small></p>
-                @endif
-            </section>
             @include('parts.service.alert')
             @if(count($views) > 0)<section class="em-card em-access">@include('parts.service.extension')</section>@endif
         </div>

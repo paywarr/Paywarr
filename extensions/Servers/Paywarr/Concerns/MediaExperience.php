@@ -75,6 +75,8 @@ trait MediaExperience
             'planned' => $quietly(fn () => $this->upcomingFor($user, $now)),
             'community' => !$this->showsMedia('community') ? [] : $quietly(fn () => $this->dashboardCommunity($user)),
             'links' => $quietly(fn () => $this->mediaLinks($user)),
+            // From the last answer that was kept: true, false, or null when nobody has asked lately.
+            'started' => is_array($kept = Cache::get('paywarr:plays:v2:' . $user->id)) ? ($kept['continue'] ?? []) !== [] : null,
             'later' => $running !== [] ? $this->routeOr('extensions.wizarr.dashboard.more', '/paywarr/dashboard/more') : null,
         ];
     }

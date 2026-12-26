@@ -61,25 +61,6 @@ function wake(element) {
     setTimeout(() => element.classList.remove('cr-wake'), 1800);
 }
 
-/* The rack: the slab you choose grows from its place, and the others move down behind it */
-let places = new Map();
-const settle = () => { places = new Map($$('.cr-rack .cr-box').map((box) => { const part = $('input:checked', box) ? $('.cr-unit', box) : $('.cr-slot', box); return [box, part?.getBoundingClientRect().height ? { top: part.getBoundingClientRect().top - box.parentElement.getBoundingClientRect().top, height: part.offsetHeight } : null]; })); };
-function bring(field) {
-    const chosen = field.closest('.cr-box'), rack = chosen.parentElement, was = places, unit = $('.cr-unit', chosen);
-    if (rack.getBoundingClientRect().top < 60) scrollBy({ top: rack.getBoundingClientRect().top - 140 });
-    settle();
-    if (level() === 'off') return;
-    if (level() === 'calm') { unit.animate([{ opacity: 0.2 }, { opacity: 1 }], { duration: 200 }); return; }
-    places.forEach((now, box) => {
-        const old = was.get(box);
-        if (!old || !now) return;
-        const part = box === chosen ? unit : $('.cr-slot', box), by = old.top - now.top;
-        if (box === chosen) part.animate([{ transform: `translateY(${by}px)`, clipPath: `inset(0 0 ${Math.max(0, now.height - old.height)}px 0 round 12px)`, opacity: 0.4 }, { opacity: 1, offset: 0.35 }, { transform: 'none', clipPath: 'inset(-60px)' }], { duration: 460, easing: glide });
-        else part.animate([{ transform: `translateY(${by}px)`, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 460, easing: glide });
-    });
-    wake(unit);
-    trace(unit, 420);
-}
 /* A plan: what it changes lights up row by row */
 function choose(field) {
     const plan = field.closest('.cr-plan');
@@ -89,31 +70,12 @@ function choose(field) {
     trace(plan, innerWidth > 860 ? 380 : 0, 800);
     setTimeout(() => plan.classList.remove('cr-told'), 1700);
 }
-/* The open frame's own width, so what is in it stands still while the frame grows */
-function openWidth() {
-    const shelf = $('.cr-shelf');
-    if (!shelf) return;
-    const others = $$('.cr-fr', shelf).length - 1;
-    shelf.style.setProperty('--cr-ow', `${((shelf.clientWidth - others * 10) * 5.4) / (others + 5.4)}px`);
-}
-function play(field) {
-    if (level() === 'off') return;
-    const frame = field.closest('.cr-fr');
-    $$('.cr-o .cr-scrub', frame).forEach((line) => {
-        const at = line.style.getPropertyValue('--cr-p'), run = { duration: 900, delay: 160, easing: glide, fill: 'backwards' };
-        $('i', line).animate([{ transform: 'scaleX(0)' }, { transform: `scaleX(${at})` }], run);
-        $('b', line).animate([{ left: 0 }, { left: `${at * 100}%` }], run);
-    });
-}
 document.addEventListener('change', (event) => {
     const field = event.target;
-    if (field.name === 'cr-rack') bring(field);
-    else if (field.name?.startsWith('cr-plan-')) choose(field);
-    else if (field.name === 'cr-shelf') play(field);
+    if (field.name?.startsWith('cr-plan-')) choose(field);
 });
 document.addEventListener('toggle', (event) => { if (event.target.matches?.('.cr-svc') && event.target.open && ready) { wake(event.target); trace(event.target, 120); } }, true);
 document.addEventListener('paywarr:media', () => {
-    openWidth();
     // How many of the screens are in use is only known for certain when there is one service.
     const now = Number($('[data-cr-playing]')?.dataset.crPlaying ?? 0), units = $$('.cr-unit');
     if (units.length === 1) $$('.cr-scr li', units[0]).forEach((screen, index) => screen.classList.toggle('cr-now', index < now));
@@ -199,7 +161,7 @@ function arrive() {
     const main = $('.cr-main'), was = left;
     left = false;
     if (main && was && allowed('crPages')) main.animate(level() === 'calm' ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: level() === 'calm' ? 160 : 420, easing: glide });
-    if (was || !ready) wake($('.cr-rack .cr-box:has(:checked) .cr-unit, .cr-rack .cr-unit'));
+    if (was || !ready) wake($('.cr-unit'));
 }
 
 /*
@@ -350,13 +312,11 @@ function start() {
     }
     entry();
     pass();
-    openWidth();
-    settle();
     arrive();
     requestAnimationFrame(() => { ready = true; });
 }
 let wide = innerWidth;
-addEventListener('resize', () => { if (innerWidth === wide) return; wide = innerWidth; tick(true); openWidth(); settle(); pass(); });
-document.fonts?.ready.then(() => { tick(true); settle(); pass(); });
+addEventListener('resize', () => { if (innerWidth === wide) return; wide = innerWidth; tick(true); pass(); });
+document.fonts?.ready.then(() => { tick(true); pass(); });
 document.addEventListener('livewire:navigated', start);
 start(); // a module runs when the page is read, also when Livewire has already said so

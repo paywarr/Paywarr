@@ -31,36 +31,10 @@ document.addEventListener('pointerover', (event) => { const way = event.target.c
 document.addEventListener('pointerout', (event) => { if (event.target.closest?.('.jd-ways') && !event.relatedTarget?.closest?.('.jd-ways')) lens(); });
 addEventListener('resize', () => { rest = null; lens(); });
 
-/* The instrument: a day can be read by sliding over it. It only shows the words the page came with. */
-function read(field, at = Number(field.value)) {
-    const box = field.closest('.jd-instr'), tip = $('.jd-tip', box), bars = $$('.jd-levels > i', box), says = JSON.parse(box.dataset.jdDays);
-    field.setAttribute('aria-valuetext', says[at]);
-    tip.textContent = says[at];
-    tip.classList.add('is-on');
-    bars.forEach((bar, index) => bar.classList.toggle('is-near', index === at));
-    const room = field.clientWidth, middle = ((at + 0.5) / bars.length) * room;
-    tip.style.transform = `translateX(${Math.max(0, Math.min(room - tip.offsetWidth, middle - tip.offsetWidth / 2))}px)`;
-    box.style.setProperty('--jd-at', ((at + 0.5) / bars.length) * 100);
-}
-function release(field) {
-    read(field);
-    if (field.matches(':focus-visible')) return;
-    $$('.is-near', field.parentElement).forEach((bar) => bar.classList.remove('is-near'));
-    $('.jd-tip', field.closest('.jd-instr')).classList.remove('is-on');
-}
-const instrument = '.jd-levels > input';
-document.addEventListener('input', (event) => event.target.matches?.(instrument) && read(event.target));
-document.addEventListener('focusout', (event) => event.target.matches?.(instrument) && release(event.target));
-document.addEventListener('pointerout', (event) => event.target.matches?.(instrument) && release(event.target));
-
 /* Edges catch the light under the pointer */
 let under = null, waiting = 0;
 document.addEventListener('pointermove', (event) => {
     if (event.pointerType !== 'mouse') return;
-    if (event.target.matches?.(instrument)) {
-        const field = event.target, box = field.getBoundingClientRect();
-        read(field, Math.min(Number(field.max), Math.max(0, Math.floor(((event.clientX - box.left) / box.width) * (Number(field.max) + 1)))));
-    }
     if (waiting) return;
     waiting = requestAnimationFrame(() => {
         waiting = 0;
@@ -76,7 +50,7 @@ document.addEventListener('pointermove', (event) => {
 }, { passive: true });
 
 /* From page to page: the large plate of the new page grows out of the one before it */
-const large = '.jd-desk, .jd-ident, .jd-term, .jd-gate, .jd-blades, .jd-rack, .jd-sheet, .pw-monero__card, .jd-main .jd-plate';
+const large = '.jd-gear, .jd-ident, .jd-term, .jd-gate, .jd-blades, .jd-rack, .jd-sheet, .pw-monero__card, .jd-main .jd-plate';
 let left = null;
 document.addEventListener('livewire:navigating', () => {
     unwatch();
@@ -320,12 +294,6 @@ function rings(canvas, box, x0, y0, r0) {
     };
     frame(start);
 }
-
-/* The servers have answered: the key of the title to go on with is pressed, unless the customer has pressed another */
-document.addEventListener('paywarr:media', () => {
-    const keys = $$('.jd-key > input'), at = $$('.jd-stage').indexOf($('[data-jd-first]')?.closest('.jd-stage'));
-    if (keys[0]?.checked && keys[at]) keys[at].checked = true;
-});
 
 function start() {
     if (!shell()) return;

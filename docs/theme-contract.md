@@ -120,7 +120,8 @@ Mark the menu with `data-pw-places`.
 | --- | --- |
 | `data/calendar.php` | The customer's subscriptions on one line of days: used, left, what comes next, when each stops without a payment, and what to pay until a day. Of any trade. Read from Paymenter's own dates and settings |
 | `data/timeline.php` | The arithmetic behind it, for any rows with days |
-| `<x-scrub>` | A drawing that is read point by point. One native slider lies over it, so pointer, touch, arrow keys and screen readers all work, and there is a table |
+| `data/days.php` | The customer's days with something on them: paid, to be paid again, a new period, ends or stops, from a day to a day. `data/due.php` is the arithmetic behind it |
+| `<x-scrub>` | A drawing that is read point by point, along a line, in rows (`cols`) or in a circle (`round`). One native slider lies over it, so pointer, touch, arrow keys and screen readers all work, and there is a table |
 | `<x-state>` | What to say instead of a figure that is not there: loading, empty, old, away, partial, none, unsupported. Never a zero |
 | `data/movement.php` | `full`, `calm` or `off`, from the design's own field or a shared `movement` |
 
@@ -192,8 +193,8 @@ so a design mostly follows them in its stylesheet. An empty field is the design'
 
 ## Drawings and motion
 
-Nova brings no pictures: its strands of light and northern light are drawn on a canvas by its own `script.js`, on the time
-line, the chosen subscription, the front page and a payment under way. Meridian and Ember draw no films and name no trade: Meridian's ring of light is CSS in its own stylesheet, and Ember's
+Nova brings no pictures: its strands of light and northern light are drawn on a canvas by its own `script.js`, on
+the chosen subscription, the front page and a payment under way. Meridian and Ember draw no films and name no trade: Meridian's ring of light is CSS in its own stylesheet, and Ember's
 metal is too (`x-mark`, `x-plate`), with a script for what follows the pointer, the page and a payment. Jade's metal is CSS as well, with one small
 grain in `art/`, and its script draws the lock of a payment on one canvas that is painted only when the count changes. Crimson has no picture either: its slabs and light are CSS, and its script moves them and
 draws the gate of a payment from plain elements. The others are places

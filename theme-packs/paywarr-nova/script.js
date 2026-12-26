@@ -119,9 +119,9 @@ function bring(canvas, goal, time = 700) {
     });
     wake();
 }
-/* On a phone the lanes of the servers are wider than the screen: today comes into sight first */
-function reel() {
-    $$('[data-nv-reel]').forEach((box) => { box.scrollLeft = (box.scrollWidth - box.clientWidth) * 0.62; });
+/* The days are wider than the screen: today comes into sight first, with a little of what was */
+function river() {
+    $$('[data-nv-river]').forEach((box) => { const now = $('.is-now', box); box.scrollLeft = now.offsetLeft - Math.min(box.clientWidth * 0.33, 420); });
 }
 function light() {
     readColors();
@@ -144,32 +144,8 @@ document.addEventListener('change', (event) => {
     bring(canvas, { p: 1 }, 1300);
 });
 
-/* The time line: the day can be moved, and the page says what holds on that day. It only reads the dates the page came with. */
-function readDay(guide) {
-    const field = $('.nv-day', guide), title = $('[data-nv-title]'), say = $('[data-nv-say]'), data = guide.dataset;
-    const day = Number(field.value), names = JSON.parse(data.days), put = (element, text) => {
-        if (!element) return;
-        element.dataset.nvWas ??= element.textContent;
-        element.textContent = text ?? element.dataset.nvWas;
-    };
-    const today = day === 0, due = [];
-    for (const lane of $$('[data-nv-lane]', guide)) {
-        const left = Number(lane.dataset.to) - day, early = lane.dataset.from !== undefined && day < Number(lane.dataset.from);
-        if (left < 0) due.push(words($('.nv-who b', lane)));
-        lane.classList.toggle('is-over', left < 0);
-        put($('[data-nv-left]', lane), today ? null : early ? data.before : left < 0 ? data.due.replace(':date', lane.dataset.until) : left === 0 ? data.last : left === 1 ? data.leftOne : data.left.replace(':count', left));
-    }
-    guide.style.setProperty('--nv-at', `${((day - field.min) / (field.max - field.min)) * 100}%`);
-    field.setAttribute('aria-valuetext', names[day - Number(data.first)]);
-    $('.nv-today', guide).hidden = today;
-    put(title, today ? null : names[day - Number(data.first)]);
-    put(say, today ? null : due.length ? data.dueOne.replace(':names', due.join(', ')) : day < 0 ? data.then : data.on);
-}
-document.addEventListener('input', (event) => event.target.matches?.('.nv-day') && readDay(event.target.form));
-document.addEventListener('reset', (event) => event.target.matches?.('[data-nv-guide]') && setTimeout(() => { readDay(event.target); $('.nv-day', event.target).focus({ preventScroll: true }); }));
-
 /* Light in a panel follows the pointer from side to side */
-const surfaces = '.nv-pane, .nv-plan, .nv-dial, .nv-bubble, .nv-sub, .nv-door, .nv-order, .nv-item, .nv-reach, .nv-talks a';
+const surfaces = '.nv-pane, .nv-plan, .nv-sub, .nv-door, .nv-order, .nv-item, .nv-talks a';
 let under = null, waiting = 0;
 document.addEventListener('pointermove', (event) => {
     if (waiting || event.pointerType !== 'mouse') return;
@@ -300,9 +276,8 @@ function start() {
     all.clear();
     before = scrollY;
     light();
-    reel();
+    river();
     look.observe(shell(), { attributes: true, attributeFilter: ['data-nv-effects', 'data-nv-drift'] });
-    $$('[data-nv-guide]').forEach(readDay);
     $$('.nv-beam').forEach((old) => old.remove());
     const page = $('.pw-crypto-checkout'), bar = $('progress', page);
     if (page) {

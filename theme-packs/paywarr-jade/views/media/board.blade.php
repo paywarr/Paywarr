@@ -1,16 +1,8 @@
-{{-- What a shop with media servers adds under the desk (docs/media-experience.md). Without them each part is empty and nothing is drawn. --}}
+{{-- What a shop with media servers adds under the rack (docs/media-experience.md). Without them each part is empty and nothing is drawn. --}}
 @php($t = '\Paymenter\Extensions\Servers\Paywarr\Paywarr::t')
 @php($media = (require base_path('themes/paywarr/data/media.php'))())
-@if(empty($around))
-{{-- In the shop's own arrangement the desk has the servers alone. --}}
-@php($servers = collect($media['services'])->reject(fn ($row) => $row['extra'])->flatMap(fn ($row) => $row['servers'])->take(6))
-@if($servers->isNotEmpty())
-<div class="jd-desk jd-well has-servers">
-    <div class="jd-keys" role="radiogroup" aria-label="{{ __('Your servers') }}">@include('media.keys')</div>
-    <div class="jd-stages">@include('media.stages')</div>
-</div>
-@endif
-@endif
+{{-- Where media/more puts what is started. --}}
+<div id="jd-deck"></div>
 @foreach(array_slice($media['notices'], 0, 2) as $notice)
 <p class="jd-plate jd-word" data-tone="warning"><x-mark tone="warning" /><span><b>{{ $notice['title'] }}</b> {{ Str::limit($notice['text'], 160) }}</span></p>
 @endforeach

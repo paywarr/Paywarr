@@ -31,6 +31,7 @@ A design never asks a server, reads a connection or decides who may see somethin
 | `actions`, `checklist`, `notices`, `planned` | What needs doing, the first steps, messages and planned maintenance |
 | `links` | `requests`, `stats`, `devices`, `help`, `report`, `discord`: each `[label, address]`, only where it works |
 | `community` | Invitations, gifts, challenges and the like |
+| `started` | Whether the customer has something to go on with: true, false, or null when that is not known yet. For what stands there until the second part is in |
 | `later` | The address of the second part, or null when there is nothing to wait for |
 
 `up` is null when the monitor has not looked lately. Say nothing then; it does not mean "running".
@@ -161,12 +162,12 @@ Playing itself always happens in the media server's own app.
 
 | Design | Media parts |
 | --- | --- |
-| Crimson | Its own, all of them |
+| Crimson | Its own, all of them: a cinema with the started title across the screen, and a wall of the others |
 | Paywarr Default | Its own, all of them |
-| Meridian | Its own, all of them: a disc eclipsed as far as a title is seen, and moons |
-| Nova | Its own, all of them: a lane in time for each server, with the week's titles and what comes |
-| Ember | Its own, all of them: a metal plate for each server, and posters warm as far as they are seen |
-| Jade | Its own, all of them: a key and a plate for each server, with a needle where the customer stopped |
+| Meridian | Its own, all of them: started titles as discs in shadow as far as they are seen, requests that cross a line for each step, and moons |
+| Nova | Its own, all of them: what was seen and what comes stand on their days in one river of days, and a request is a channel with a lock for each step |
+| Ember | Its own, all of them: started titles as tickets with what is left on the stub, a stamp for each step of a request, and four weeks as coals |
+| Jade | Its own, all of them: one deck for the started titles, a lamp for each step of a request, and the servers in their subscription's unit |
 | Every other design | Paywarr's classic cards, from the same data |
 
 ## Plan for the other designs
@@ -176,14 +177,12 @@ from what the design already is. None gets Crimson's rack, shelf, cells or dock.
 
 | | Meridian ("Eclipse") | Nova | Ember | Jade |
 | --- | --- | --- | --- | --- |
-| The idea | Watching is light passing a disc | Watching is an evening on the time line | What was watched last is still warm | The servers are an instrument you operate |
-| Servers and state | Small rings around the renewal dial, closed when a server runs and open when not | A strand for each server above the lanes, broken where it was down | Metal plates with the server's mark, polished when it runs | A key for each server; its plate shows the state and the way in |
-| Keep watching | One large disc with the poster, eclipsed as far as it is watched; the next ones wait as thin crescents | The strand stops where the customer stopped, with the poster at its end | A row of posters lit from below, as far up as they are watched | A slot with one poster; a dial turns to the next |
-| Playing now | The ring moves | The strand moves with the time | The plate glows | The needle stands at the minute |
-| History | The month as phases of a moon | The evenings on the lanes, day by day, under the same handle as today | Warm and cold weekdays | A gauge for hours and one for the streak |
-| Requests | Three stations on an orbit | Marks ahead on the time line, beside what comes out soon | A stamp on a pass for each step | Three bolts, one for each step |
-| Phone | The disc first, then the ways in | The time line on its side, one evening at a time | The dock gets the server the customer uses most | One plate at a time, keys under it |
-| Stays | Top menu, champagne, rings | Deck, northern light, lanes | Rail and page finder, copper | Plates, seams, silver |
+| The idea | The days ahead are a night sky | Time is a place you scroll through | What you have is what you carry | Your services are instruments in a rack |
+| Services and servers | A ring for each service in one dial | A stream for each, narrower the less is left | A card in a wallet, punched for each day used | A unit with a gauge, its servers and the ways in |
+| Keep watching | Discs in shadow as far as they are seen | One title with its strand; what was seen stands on its evening | A ticket each, with what is left on the stub | One deck |
+| Requests | A line that crosses a meridian for each step | A channel with a lock for each step | A stamp for each step | A lamp for each step |
+| History | The last 30 evenings as moons | The last week in the river | Four weeks as coals | Gauges |
+| Stays | Top menu, champagne, rings | Deck, northern light, strands | Rail and page finder, copper | Plates, seams, silver |
 
 ### Phases
 
