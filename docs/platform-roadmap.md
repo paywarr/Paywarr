@@ -46,7 +46,7 @@ Remove or revise proposed roadmap components if the audit shows they are redunda
 | 6 – Plugin Ecosystem | Versioned SDK, compatibility manifest, extension points, example plugins, lifecycle/update checks; curated catalog later | Compatibility tests, permission/secret model, integrity checks, disable/uninstall/recovery; no arbitrary untrusted code execution promise |
 | 7 – Optional expansion | General digital-service providers, multi-store/tenant evaluation and mobile/PWA enhancements | Separate product decision and threat model; tenant isolation before multi-tenant launch |
 
-Priority: phases 0–1, followed by Action Center (4), Automation Engine (3), Customer Experience (5) and Plugin Ecosystem (6). The former phase 2 is withdrawn; phase numbers are retained for existing handoff references. Read-only Action Center improvements can proceed before the durable Service Engine journal. Start from the verified v2.29.0 stable baseline; all existing releases remain intact. Parallel work is allowed for independent tests, documentation and UI discovery, not for incompatible changes to the same payment/access path.
+Priority (changed 2026-12-25): Customer Experience (5) first, see [Next Experience](#next-experience-approved-2026-12-25). Then phases 0–1, followed by Action Center (4), Automation Engine (3) and Plugin Ecosystem (6). The former phase 2 is withdrawn; phase numbers are retained for existing handoff references. Read-only Action Center improvements can proceed before the durable Service Engine journal. Start from the verified v2.29.0 stable baseline; all existing releases remain intact. Parallel work is allowed for independent tests, documentation and UI discovery, not for incompatible changes to the same payment/access path.
 
 ## Bitcoin gateway — completion plan (2026-12-20)
 
@@ -142,6 +142,18 @@ Reused: Paymenter's servers, products, categories, options, plans and policies, 
 no migration. Left out, because Paymenter has nothing behind it: icons, a switch and access rules for a category.
 
 Open: Safari on a real iPhone; real Plex, Emby and Silo servers in the new flow (tested against stand-ins).
+
+### Next Experience (approved 2026-12-25)
+
+Audit, integration matrix, structure, decisions and steps N0 to N10 with their gates: [Paywarr Next Experience](next-experience.md).
+By decision D1, phase 5 (Customer Experience) now comes before phases 0–1.
+
+| Step | State |
+| --- | --- |
+| N0 Repairs, N1 Foundation, N2 Views | Under way, each in its own pull request |
+| NP Prototypes | Next, the new Paywarr Default first; the owner approves them before a page is redesigned |
+| ND Paywarr Default, NR Retire the old designs | Approved 2026-12-25: six supported designs instead of ten. Not started; the present default stays until the new one is verified |
+| N3 to N10 | Not started |
 
 ### Evidence: real server and sandbox (updated 2026-12-21)
 

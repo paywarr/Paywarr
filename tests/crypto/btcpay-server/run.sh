@@ -26,6 +26,7 @@ cleanup() {
   rm -rf "$TMP"
 }
 trap cleanup EXIT
+trap 'echo "== line $LINENO stopped the test: $BASH_COMMAND" >&2' ERR
 source "$ROOT/tools/ci-pull-image.sh"
 for i in "$SHOP" "$BTCPAY" "$NBX" "$BITCOIN" postgres:18-alpine caddy:2-alpine; do ci_pull_image "$i" >/dev/null & done; wait
 
@@ -76,7 +77,16 @@ KEY="$(api POST /api-keys "$(jq -nc --arg s "$STORE" '{label:"shop",permissions:
 LIMITED_KEY="$(api POST /api-keys "$(jq -nc --arg s "$STORE" '{label:"shop-no-wallet",permissions:(["canviewstoresettings","canviewinvoices","cancreateinvoice"]|map("btcpay.store."+.+":"+$s))}')" | jq -r .apiKey)"
 HOOK="$(api POST "/stores/$STORE/webhooks" '{"url":"http://shop/btcpay/webhook/test","enabled":true,"automaticRedelivery":true,"secret":"regtest-webhook-secret","authorizedEvents":{"everything":true}}' | jq -r .id)"
 
-shop() { docker exec -w /app -e IT_ARGS="$(jq -nc '$ARGS.positional' --args -- "$@")" "$N-shop" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/shop.php\";"' | sed -n 's/^RESULT //p'; }
+# The shop's answer is its RESULT line. Without one, what it printed instead is the only trace of why (issue #270).
+shop() {
+  local said rc=0
+  said="$(docker exec -w /app -e IT_ARGS="$(jq -nc '$ARGS.positional' --args -- "$@")" "$N-shop" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan tinker --execute="require \"/it/shop.php\";"')" || rc=$?
+  if (( rc != 0 )) || ! grep -q '^RESULT ' <<<"$said"; then
+    printf '== shop %s: exit %s and no usable answer. It said:\n%s\n' "$1" "$rc" "$(tail -c 4000 <<<"$said")" >&2
+    return 1
+  fi
+  sed -n 's/^RESULT //p' <<<"$said"
+}
 field() { jq -r "$2" <<<"$1"; }
 # is: what the customer's page answers, which also makes the shop look. stored: only what is saved, so
 # with the scheduler stopped nothing but BTCPay Server's own webhook can have put it there.
