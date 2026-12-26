@@ -163,7 +163,7 @@ The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demo
 | Autosave, drafts, preview, publish, undo, history, summaries, bringing back, conflicts, recovery | SPEC 2, section 4 | A, B, C | S1 local DB tests passed (snapshot guard, document persistence and history), S3 synthetic preview partial, S7 pending |
 | Desktop, tablet, phone and 320 px previews; full screen | SPEC 5 | A, B, C | S3 partial, editor widths tested |
 | Editor in light and dark, on small screens, WCAG 2.2 AA | SPEC 3, 5, 6 | A, B, C | S3, S10 |
-| Resizable panels, layer tree, CSS drawer | SPEC 2, Panels | A | S3, S5 |
+| Resizable panels, layer tree, CSS drawer | SPEC 2, Panels | A | S3 panel controls tested in Chromium and WebKit, layer tree partial, CSS S5 |
 | Guided setup and ready-made ideas | SPEC 2, Guided setup | B | S7 |
 
 Dropping or postponing a row needs the owner's decision, recorded in [DECISIONS](DECISIONS.md).

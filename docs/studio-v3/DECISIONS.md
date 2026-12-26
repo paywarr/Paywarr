@@ -65,3 +65,5 @@ S3 media. Project only titles, own requests and watched minutes from the existin
 S3 plans. The storefront supplies already filtered shelves in request attributes. Missing live shelves fail closed. Only synthetic previews use sample products. Cache immutable widget schemas in PHP, never customer data.
 
 S3 spending. Sum successful transactions on paid invoices from the start of the calendar year through now, net of recorded refunds. Show every currency separately. Use the authenticated owner relationship and request-local memoization.
+
+S3 separators. Use axis-specific arrows, Home and End to move to limits, and retain per-user sizes across workspace modes.

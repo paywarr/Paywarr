@@ -143,7 +143,12 @@ export function mount(root, setup) {
         apply(Number(localStorage.getItem(key)) || initial)
         splitter.ondblclick = () => apply(initial)
         splitter.onkeydown = e => {
-            const delta = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-1,ArrowDown:1}[e.key]
+            if (e.key==='Home' || e.key==='End') {
+                e.preventDefault()
+                apply(e.key==='Home' ? min : max)
+                return
+            }
+            const delta = (horizontal ? {ArrowLeft:-1,ArrowRight:1} : {ArrowUp:-1,ArrowDown:1})[e.key]
             if (delta) { e.preventDefault(); apply(size+10*sign*delta) }
         }
         splitter.onpointerdown = e => {

@@ -59,3 +59,5 @@ S3f. Draft gate green at 41c81ea (51970612900). Added six dashboard media widget
 S3g. Home plans reuse filtered storefront cards. Nested count, escaping and empty shelves tested. Local theme suite and Paymenter SQLite views, preview and isolation passed. PHP-only validate/render p95 0.035/0.164/0.329 ms for 1/20/60 nodes (500 runs, no HTTP or DB). Check #294 CI. Next add paid totals, verify browser behavior and remaining S3 parity.
 
 S3h. Paid this year scoped to active identity and grouped by currency. SQLite and MariaDB isolation tests passed with separate owners, failed payments, refunds, previous year and repeated reads. Local theme suite passed. Earlier CI superseded by pushes. Next verify panel behavior, editor budgets and current CI.
+
+S3i. All three grips tested by mouse and keyboard including limits and persisted preferences on Chromium and WebKit, mocked transport, 320–1440px workspace. Firefox awaits CI. No device or screen reader verification. Next measure live Paymenter timings and address editor parity.
