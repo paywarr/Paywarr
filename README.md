@@ -11,20 +11,50 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT license"></a>
 </p>
 
-<p align="center"><img src="screenshots/front-page.jpg" alt="A shop's front page with the Paywarr theme" width="880"></p>
-
-Paywarr is a shop built on [Paymenter](https://paymenter.org). Paywarr connects directly to your media server. It invites a customer when they pay, pauses access when a payment is late, and removes it when the subscription ends.
+<p align="center"><img src="screenshots/dashboard.jpg" alt="A customer's home page: the subscription, when it is paid until, and what to go on watching" width="880"></p>
 
 ## How it works
 
-1. **The customer picks a subscription** in your shop and pays.
-2. **Paywarr sends an invitation** to your media server by email.
-3. **The customer presses Open** on their dashboard and starts watching.
-4. **Access follows the payment.** Late: paused. Ended: removed.
+1. **The customer picks a plan** in your shop and pays.
+2. **Paywarr sends an invitation** to your media server.
+3. **The customer presses Open** and starts watching.
+4. **Access follows the payment.** Paid late: paused. Ended: removed.
+
+You do nothing by hand. Paywarr is built on [Paymenter](https://paymenter.org), which takes care of plans, invoices and payments.
+
+## See it
+
+**Your shop.** Visitors see your plans and prices.
+
+<img src="screenshots/front-page.jpg" alt="The front page of a shop with three plans" width="880">
+
+**Your admin.** Money, renewals and what waits for you, on one page. This is the optional [Paywarr Console](docs/admin-console.md).
+
+<img src="screenshots/admin.jpg" alt="The admin's dashboard: money received, what is expected, and who waits for an answer" width="880">
+
+**On a phone.** Everything works there too.
+
+<img src="screenshots/phone.jpg" alt="The customer's home page on a phone, in two designs" width="520">
+
+**Six designs.** Choose one and make it yours in [Theme Studio](docs/theme-studio.md): colors, logo, pictures and texts.
+
+<img src="screenshots/designs.jpg" alt="The same home page in Paywarr Default, Meridian, Nova, Ember, Jade and Crimson" width="880">
+
+<sub>Row by row: Paywarr Default, Meridian, Nova, Ember, Jade, Crimson. A demo shop with made-up customers. Film pictures: Blender Studio's open films, CC BY.</sub>
+
+## What you get
+
+- 🔑 **Automatic access** to Plex, Jellyfin, Emby and Silo
+- 🛒 **A shop** with trials, gift cards, refunds and invite-a-friend codes
+- 🙋 **A page for each customer** with their subscription, invoices, help and a new link or password
+- 🎬 **Requests** for movies and shows, through Seerr, Silo, Sonarr or Radarr
+- 📊 **Stats** for the customer and for you
+- 💬 **Discord** sign-in and roles
+- 🎄 **Seasons** with snow, leaves and a Christmas calendar
 
 ## Install
 
-You need a media server and a reverse proxy with HTTPS for the shop's address.
+You need two things: a media server, and an address with HTTPS for your shop (a reverse proxy).
 
 ### Unraid
 
@@ -40,8 +70,9 @@ You need a media server and a reverse proxy with HTTPS for the shop's address.
 2. Go to **Docker → Add Container** and choose **Paywarr**.
 3. Set **Address (APP_URL)** to your shop's address, e.g. `https://shop.example.com`, and press **Apply**.
 4. Open the container's **Console** and type `paywarr-admin` to make your admin account.
+5. Sign in, choose **Add a media server** and make your first product.
 
-Then sign in, choose **Add a media server** on the dashboard and create your first product. The [setup guide](docs/setup.md) walks you through it.
+Stuck? The [setup guide](docs/setup.md) shows every step.
 
 ### Docker Compose
 
@@ -66,31 +97,6 @@ SQLite is built in; MariaDB is optional. More in [docker/README.md](docker/READM
 git clone https://github.com/paywarr/Paywarr.git /opt/paywarr
 bash /opt/paywarr/install.sh /opt/paymenter
 ```
-
-## What you get
-
-| | |
-|---|---|
-| 🔑 **Access that follows payment** | Invitations per server, paused when unpaid, removed when ended, retried when a server is away. |
-| 🛒 **A shop that sells** | Price cards, trials, gift cards, refunds and invite-a-friend codes. Seven [designs](docs/theme.md) to choose from, each set up in Theme Studio. |
-| 🙋 **A dashboard for customers** | Open buttons, help per device, a new link or password on their own, pausing instead of cancelling. |
-| 🎬 **Requests** | Through Seerr, Silo or Sonarr/Radarr, with optional request packages. |
-| 💬 **Discord** | Sign in with Discord, roles that follow the subscription, commands. |
-| 📊 **Stats** | "My stats" for customers and a viewing overview for you. |
-| 🎄 **Seasons** | Snow, leaves and fireworks through the year, and a Christmas calendar. |
-| 🧭 **An admin that helps** | Customers, invitations, mails, reports, checks and updates in one place. Or all of the shop in one admin with the optional [Paywarr Console](docs/admin-console.md), off until you install it. |
-
-<details>
-<summary><b>Screenshots</b></summary>
-
-| Price cards | Customer dashboard |
-|---|---|
-| [![Price cards](screenshots/price-cards.jpg)](screenshots/price-cards.jpg) | [![Customer dashboard](screenshots/dashboard.jpg)](screenshots/dashboard.jpg) |
-| **Admin Control Center** | **Customers in the admin** |
-| [![Control Center](screenshots/admin.jpg)](screenshots/admin.jpg) | [![Customers](screenshots/admin-customers.jpg)](screenshots/admin-customers.jpg) |
-
-A demo shop with made-up customers.
-</details>
 
 ## Updating
 

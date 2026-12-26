@@ -12,6 +12,7 @@ Tracearr, Tautulli, Seerr or the Arr programs, nor on a real iPhone. At most 20,
 cuts a number the page says from which day it counts ([the whole check](docs/next-experience.md#n10-the-whole-check)).
 
 - **One menu in every design:** Home, Watch, My stats, Subscriptions, Billing, Support and Shop, with the rest under *More*. Before, only Paywarr Default had it. The pages have the same names as the menu, and show the other pages of their place. Unpaid invoices are counted at Billing. *Menu on a computer* and *Short menu* are gone from Theme Studio, as there is nothing left to choose; *Links to leave out of every menu* works as before.
+- The README is shorter, with new pictures of the shop, the customer's page, the admin and the six designs.
 - **Meridian is new all the way through:** the front page shows the plans as orbits around the one you put forward, Subscriptions has the same circle of days as Home, Billing lists what is coming beside what was paid, and an empty page says what to do next. A subscription without an end date is a closed ring. On a phone it has a bar at the bottom.
 - **Theme Studio** shows what you type while you type it; you no longer have to leave the field first. What you type in one field is still one step for Undo.
 - **Integration Center:** choosing Plex, Jellyfin, Emby or Silo opens the connection at once; it no longer asks for the type a second time. *Back* still changes it. Its page now says which limits are for the whole server and which are only what new products start with.
