@@ -328,10 +328,24 @@ class SeerrClient
                     $media === 3 => 'processing',
                     default => 'approved',
                 },
+                'downloads' => self::downloadsOf($request),
             ];
         }
 
         return $mine;
+    }
+
+    /** What Seerr last saw in Sonarr's or Radarr's queue for this request (its own seasons only); null when it says nothing. */
+    private static function downloadsOf(array $request): ?array
+    {
+        $rows = $request['media'][!empty($request['is4k']) ? 'downloadStatus4k' : 'downloadStatus'] ?? null;
+        if (!is_array($rows)) {
+            return null;
+        }
+        $seasons = array_map(fn ($s) => (int) ($s['seasonNumber'] ?? -1), (array) ($request['seasons'] ?? []));
+        $rows = array_filter($rows, fn ($row) => is_array($row) && ($seasons === [] || !isset($row['episode']['seasonNumber']) || in_array((int) $row['episode']['seasonNumber'], $seasons, true)));
+
+        return array_values(array_map(fn ($row) => ['status' => (string) ($row['status'] ?? ''), 'size' => $row['size'] ?? 0, 'left' => $row['sizeLeft'] ?? 0], $rows));
     }
 
     /**

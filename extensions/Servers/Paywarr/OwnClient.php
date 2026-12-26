@@ -91,6 +91,35 @@ class OwnClient implements MediaAccessClient
         }
     }
 
+    /** A title's poster; null when there is none. */
+    public function cover(string $id): ?array
+    {
+        try {
+            return self::picture($this->send('GET', '/Items/' . rawurlencode($id) . '/Images/Primary?maxWidth=600&quality=85'));
+        } catch (WizarrException) {
+            return null;
+        }
+    }
+
+    /**
+     * What one user has started ("resume") and the next episode of the series they follow ("next"), as Jellyfin itself
+     * keeps them. Both only hold what that user may see. Read from the source of Jellyfin 10.9 to 12.4; an older one
+     * answers 404 and gives nothing. Not asked of Emby: its answers have not been seen by us.
+     */
+    public function watching(int $user, int $limit = 20): array
+    {
+        if ($this->type !== 'jellyfin') {
+            return ['resume' => [], 'next' => []];
+        }
+        $id = rawurlencode($this->remoteId('users', $user));
+        $rows = fn (string $path) => array_values(array_filter((array) ($this->json('GET', $path)['Items'] ?? []), fn ($item) => is_array($item) && preg_match('/^[A-Za-z0-9-]{1,64}$/', (string) ($item['Id'] ?? '')) === 1));
+
+        return [
+            'resume' => $rows("/UserItems/Resume?userId=$id&limit=$limit&includeItemTypes=Movie,Episode&enableTotalRecordCount=false"),
+            'next' => $rows("/Shows/NextUp?userId=$id&limit=$limit&enableResumable=false&enableTotalRecordCount=false"),
+        ];
+    }
+
     /** An answer as a picture; null when it is something else, or a drawing that could carry a script. */
     public static function picture($response): ?array
     {

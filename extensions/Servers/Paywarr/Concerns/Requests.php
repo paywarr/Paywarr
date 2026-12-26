@@ -35,6 +35,7 @@ use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
 use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
 use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\RequestSteps;
 use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
 use Paymenter\Extensions\Servers\Paywarr\SeerrException;
 use Paymenter\Extensions\Servers\Paywarr\ShopGate;
@@ -586,7 +587,7 @@ trait Requests
         $combined = $data['kind'] === 'combined';
         $history = $this->requestHistory($data['mine'] ?? [], $data['history_filter'] ?? null);
         $cover = $data['results'][array_key_first($data['results'])]['poster'] ?? $data['rows'][0]['items'][0]['poster'] ?? null;
-        $html = '<div id="paywarr-requests" class="container mt-14"><style>' . $this->requestsCss() . $this->requestWorkspaceCss() . '</style>'
+        $html = '<div id="paywarr-requests" class="container mt-14"><style>' . $this->requestsCss() . $this->requestWorkspaceCss() . RequestSteps::CSS . '</style>'
             . '<script>' . file_get_contents(__DIR__ . '/../resources/views/client/submit.js') . '</script>'
             . '<header class="pr-head pr-hero">'
             . ($cover ? '<img class="pr-hero-art" alt="" referrerpolicy="no-referrer" src="' . $e($cover) . '">' : '')
@@ -679,7 +680,8 @@ trait Requests
                     $html .= '<div class="pr-line"><span class="pr-thumb"><span class="pr-letter">' . $e(mb_strtoupper(mb_substr($request['title'] ?: '?', 0, 1))) . '</span>'
                         . ($request['poster'] ? '<img loading="lazy" alt="" referrerpolicy="no-referrer" src="' . $e($request['poster']) . '" onerror="this.remove()">' : '') . '</span>'
                         . '<div class="pr-grow"><div class="pr-title">' . $e($request['title']) . ($request['year'] ? ' <span class="pr-muted">(' . $e($request['year']) . ')</span>' : '') . '</div>'
-                        . '<div class="pr-muted pr-tiny">' . $e(implode(' · ', array_filter([$request['library_label'] ?? null, $what, $when, $refund]))) . '</div></div>' . $badge($request['status']) . '</div>';
+                        . '<div class="pr-muted pr-tiny">' . $e(implode(' · ', array_filter([$request['library_label'] ?? null, $what, $when, $refund]))) . '</div>'
+                        . (in_array($request['status'], ['available', 'declined', 'cancelled'], true) ? '' : RequestSteps::html(RequestSteps::of($request))) . '</div>' . $badge($request['status']) . '</div>';
                 }
                 $html .= '</div>';
             }

@@ -1,0 +1,97 @@
+<?php
+
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\RequestSteps;
+
+/** Watch: how far a request is, and what Jellyfin itself keeps for a user (docs/media-experience.md). */
+
+test('request steps: only what the services said, and a step nobody reported says so', function () {
+    $of = fn (array $request) => array_column(array_map(fn ($s) => [$s['key'], $s['state'] . ($s['text'] !== '' ? ': ' . $s['text'] : '')], RequestSteps::of($request)), 1, 0);
+    $rest = ['handled' => 'todo', 'download' => 'todo', 'import' => 'todo', 'ready' => 'todo'];
+    same(['asked' => 'done', 'approved' => 'now: Waiting for approval'] + $rest, $of(['status' => 'pending']), 'waiting');
+    same(['asked' => 'done', 'approved' => 'unknown: Not reported'] + $rest, $of(['status' => 'something new']), 'a status nobody knows is not taken for waiting');
+    same(['asked' => 'done', 'approved' => 'failed: Declined'], $of(['status' => 'declined']), 'nothing after a no');
+    same(['asked' => 'done', 'approved' => 'done', 'handled' => 'failed: Could not be added'], $of(['status' => 'failed']), 'it stopped there');
+    same(['asked' => 'done', 'ready' => 'done'], $of(['status' => 'available', 'downloads' => []]), 'there: how is not known, and not made up');
+    foreach ([null, []] as $none) {
+        same(['asked' => 'done', 'approved' => 'done', 'handled' => 'done', 'download' => 'unknown: Not reported', 'import' => 'unknown: Not reported', 'ready' => 'todo'], $of(['status' => 'processing', 'downloads' => $none]), 'no word of a download');
+    }
+    same('unknown: Not reported', $of(['status' => 'approved'])['handled'], 'approved, and not heard of since');
+    same('now: Partly ready', $of(['status' => 'partial'])['ready'], 'some of it');
+
+    $load = fn (array ...$rows) => ['status' => 'processing', 'downloads' => array_map(fn ($r) => ['status' => $r[0], 'size' => $r[1], 'left' => $r[2]], $rows)];
+    same('now: 25 % downloaded', $of($load(['downloading', 100, 60], ['queued', 100, 90]))['download'], 'all its files together');
+    same('now: 99 % downloaded', $of($load(['downloading', 1000000, 1]))['download'], 'never whole by rounding');
+    same(['done', 'now: Being added now', 'todo'], array_values(array_slice($of($load(['completed', 100, 0])), 3)), 'down, and not in the library yet');
+    same('now: In the queue', $of($load(['queued', 100, 100]))['download'], 'not begun');
+    same('now: On hold', $of($load(['warning', 100, 40], ['paused', 10, 10]))['download'], 'held up');
+    same('failed: The download failed', $of($load(['failed', 100, 40]))['download'], 'failed');
+    same('now: Downloading', $of($load(['downloading', 0, 0]))['download'], 'no size: no percent');
+    $html = RequestSteps::html(RequestSteps::of($load(['downloading', 100, 60])));
+    ok(substr_count($html, 'aria-current="step"') === 1 && substr_count($html, '<li') === 6, 'one step is the current one');
+});
+
+test('request steps: Seerr\'s own rows, for the seasons asked for, and no name of a release', function () {
+    [$service] = seerrTabCustomer('10/30');
+    $source = tabSource($service);
+    $row = fn (array $more, array $media) => $more + ['id' => 7, 'status' => 2, 'requestedBy' => ['id' => $source['user']], 'media' => $media + ['mediaType' => 'tv', 'tmdbId' => 1399, 'status' => 3]];
+    $file = fn (int $season, int $left) => ['status' => 'downloading', 'size' => 100, 'sizeLeft' => $left, 'title' => 'Secret.Release.S0' . $season, 'downloadId' => 'abc', 'episode' => ['seasonNumber' => $season]];
+    try {
+        stub('/_test/set', ['seerr' => ['history_response' => ['results' => [
+            $row(['seasons' => [['seasonNumber' => 2]]], ['downloadStatus' => [$file(1, 0), $file(2, 80)]]),
+            $row(['is4k' => true], ['downloadStatus' => [$file(1, 0)], 'downloadStatus4k' => [$file(1, 50)]]),
+            $row([], []),
+        ]]]]);
+        $mine = ext()->requestsData($source, view: 'mine')['mine'];
+        same([[['status' => 'downloading', 'size' => 100, 'left' => 80]], [['status' => 'downloading', 'size' => 100, 'left' => 50]], null], array_column($mine, 'downloads'), 'season 2 only, the 4K one, and one nobody reports');
+        ok(!str_contains((string) json_encode($mine), 'Secret'), 'names of releases stay out');
+    } finally {
+        stub('/_test/reset');
+    }
+});
+
+test('watch: Jellyfin tells what one user started and what comes next, by its own ID for them', function () {
+    global $STUB;
+    $ticks = fn (int $minutes) => $minutes * 600000000;
+    $settings = ['backend' => 'own', 'media_type' => 'jellyfin', 'host' => $STUB . '/jellyfin', 'public_url' => 'https://watch.example.com', 'api_key' => 'jf-key'];
+    try {
+        $user = fn (string $id, string $name) => ['Id' => $id, 'Name' => $name, 'Policy' => ['IsAdministrator' => false]];
+        stub('/_test/set', ['jellyfin' => ['users' => [$user('u-anna', 'anna'), $user('u-bo', 'bo')], 'resume' => ['u-anna' => [
+            ['Id' => 'm1', 'Name' => 'Harbour', 'Type' => 'Movie', 'ProductionYear' => 2021, 'RunTimeTicks' => $ticks(100), 'UserData' => ['PlaybackPositionTicks' => $ticks(40), 'LastPlayedDate' => gmdate('c', time() - 3600)]],
+            ['Id' => '../System', 'Name' => 'No ID', 'Type' => 'Movie'],
+        ], 'u-bo' => [['Id' => 'm9', 'Name' => 'Someone else\'s', 'Type' => 'Movie', 'RunTimeTicks' => $ticks(100), 'UserData' => ['PlaybackPositionTicks' => $ticks(40)]]]],
+            'next' => ['u-anna' => [['Id' => 'e3', 'Name' => 'The Third', 'Type' => 'Episode', 'SeriesId' => 's1', 'SeriesName' => 'Tides', 'ParentIndexNumber' => 1, 'IndexNumber' => 3, 'RunTimeTicks' => $ticks(50)]]]]]);
+        \TestWizarr::$additionalServers = [(object) ['id' => 9, 'name' => 'North', 'extension' => 'Paywarr', 'settings' => settings($settings)]];
+        $ext = own();
+        $client = (new ReflectionMethod(Paywarr::class, 'ownClient'))->invoke($ext);
+        $local = array_column($client->users(), 'id', 'username');
+        $service = viewer(1, 'North');
+        $service->product->server->settings = settings($settings);
+        $service->properties()->updateOrCreate(['key' => 'wizarr_users:1'], ['name' => 'users', 'value' => $local['anna'] . ':anna:jellyfin']);
+        $found = mediaCall($ext, 'ownWatching', [$service]);
+        same([['Harbour', 40.0, 3600000, 'cover:9:m1', 'art:9:m1']], array_map(fn ($p) => [$p['title'], round($p['percent'], 1), $p['left'], $p['path'], $p['art']], $found['resume']), 'hers, not Bo\'s, and nothing with an ID that is none');
+        same([['Tides', 'The Third', 1, 3, 'cover:9:s1', 'e3']], array_map(fn ($p) => [$p['show'], $p['title'], $p['season'], $p['episode'], $p['path'], $p['id']], $found['next']), 'the series\' poster, the episode\'s own link');
+
+        $older = ['title' => 'Harbour', 'show' => '', 'percent' => 12.0, 'watched' => false, 'path' => '/p', 'at' => time() - 7200];
+        $plays = [$found['resume'][0], $older];
+        same([[40, 'cover:9:m1']], array_map(fn ($p) => [(int) $p['percent'], $p['path']], Paywarr::continueTitles($plays)), 'one title, where it was left last');
+        same([], Paywarr::continueTitles([['percent' => 100.0, 'watched' => true, 'at' => time()] + $older, ...$plays]), 'seen to the end elsewhere since: not to go on with');
+
+        $service->status = 'suspended';
+        same(['resume' => [], 'next' => [], 'unread' => false], mediaCall($ext, 'ownWatching', [$service]), 'a paused subscription is not asked for');
+        $service->status = 'active';
+        $service->loadedProperties = null;
+        $service->properties()->updateOrCreate(['key' => 'wizarr_users:1'], ['name' => 'users', 'value' => '99999:anna:jellyfin']);
+        same(['resume' => [], 'next' => [], 'unread' => false], mediaCall($ext, 'ownWatching', [$service]), 'a user the server does not know: nothing, and never by the name');
+        $service->loadedProperties = null;
+        $service->properties()->updateOrCreate(['key' => 'wizarr_users:1'], ['name' => 'users', 'value' => $local['anna'] . ':anna:jellyfin']);
+        stub('/_test/set', ['jellyfin' => ['resume' => ['u-anna' => 'broken']]]);
+        same([], mediaCall($ext, 'ownWatching', [$service])['resume'], 'an answer that is none: nothing');
+        \TestWizarr::$additionalServers = [(object) ['id' => 9, 'name' => 'North', 'extension' => 'Paywarr', 'settings' => settings(['api_key' => 'changed'] + $settings)]];
+        same(['resume' => [], 'next' => [], 'unread' => true], mediaCall(own('jellyfin', ['api_key' => 'changed']), 'ownWatching', [$service]), 'refused: not known, which is not "nothing started"');
+        same(['resume' => [], 'next' => []], (new ReflectionMethod(Paywarr::class, 'ownClient'))->invoke(own('emby'))->watching(1), 'Emby is not asked');
+    } finally {
+        \TestWizarr::$additionalServers = [];
+        stub('/_test/reset');
+    }
+});

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\RequestSteps;
 use Paymenter\Extensions\Servers\Paywarr\Shared;
 use Throwable;
 
@@ -498,16 +499,19 @@ HTML;
         }
         $mine = [];
         $left = [];
+        $unread = false;
         foreach (array_slice($this->requestsSources($user), 0, 3) as $source) {
             $data = Cache::remember('paywarr:dash:requests:' . $user->id . ':' . $source['key'], 300, fn () => array_intersect_key($this->requestsData($source, '', null, 'mine'), ['mine' => 1, 'quota' => 1]));
+            $unread = $unread || (array_key_exists('mine', $data) && $data['mine'] === null);
             array_push($mine, ...array_slice((array) ($data['mine'] ?? []), 0, 4));
             foreach (self::requestsLeftTexts($data['quota'] ?? null) as $text) {
                 $left[$text] = true;
             }
         }
 
-        return ['mine' => array_map(fn ($r) => ['title' => (string) ($r['title'] ?? ''), 'year' => (int) ($r['year'] ?? 0) ?: null, 'status' => (string) ($r['status'] ?? '')] + self::requestStage((string) ($r['status'] ?? '')), array_slice($mine, 0, 4)),
-            'left' => array_keys($left), 'url' => $this->routeOr('extensions.wizarr.requests', '/paywarr/requests')];
+        return ['mine' => array_map(fn ($r) => ['title' => (string) ($r['title'] ?? ''), 'year' => (int) ($r['year'] ?? 0) ?: null, 'status' => (string) ($r['status'] ?? ''), 'poster' => $r['poster'] ?? null, 'type' => (string) ($r['type'] ?? ''), 'steps' => RequestSteps::of($r)] + self::requestStage((string) ($r['status'] ?? '')), array_slice($mine, 0, 4)),
+            // A service that did not answer: what is in "mine" is not all of it.
+            'unread' => $unread, 'left' => array_keys($left), 'url' => $this->routeOr('extensions.wizarr.requests', '/paywarr/requests')];
     }
 
     /** A request's status in words, its icon, and how far it is: 1 asked, 2 on its way, 3 ready; 0 refused or failed. */

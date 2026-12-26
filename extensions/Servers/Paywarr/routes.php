@@ -124,6 +124,12 @@ $registerPaywarrRoutes = static function (string $prefix, bool $legacy = false):
     Route::get("$prefix/dashboard/more", [Paywarr::class, 'dashboardMore'])
         ->middleware(['web', 'auth', 'throttle:30,1,paywarr-dashboard-more'])->name("$names.dashboard.more");
 
+    // Watch: go on, what comes next, requests, servers and what is new; the second one asks the media servers.
+    Route::get("$prefix/watch", [Paywarr::class, 'watchPage'])
+        ->middleware(['web', 'auth'])->name("$names.watch");
+    Route::get("$prefix/watch/more", [Paywarr::class, 'watchMore'])
+        ->middleware(['web', 'auth', 'throttle:30,1,paywarr-watch-more'])->name("$names.watch.more");
+
     // Posters Paywarr has listed (My page, the front page, /catalog). Public: no titles in the address.
     Route::get("$prefix/poster/{key}", [Paywarr::class, 'posterImage'])
         ->middleware(['web', 'throttle:300,1,paywarr-poster'])->where('key', '[0-9a-f]{16}')->name("$names.poster");

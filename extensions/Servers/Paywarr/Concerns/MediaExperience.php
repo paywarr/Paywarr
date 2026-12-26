@@ -4,8 +4,10 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Paymenter\Extensions\Servers\Paywarr\Shared;
 use Throwable;
 
@@ -75,6 +77,28 @@ trait MediaExperience
             'links' => $quietly(fn () => $this->mediaLinks($user)),
             'later' => $running !== [] ? $this->routeOr('extensions.wizarr.dashboard.more', '/paywarr/dashboard/more') : null,
         ];
+    }
+
+    /** GET /paywarr/watch: everything to watch in one place. The page asks no media server; /paywarr/watch/more does, once it shows. */
+    public function watchPage()
+    {
+        $media = $this->mediaExperience(Auth::user());
+
+        return CustomerPage::show('watch', self::t('Watch'), ['media' => $media, 'more' => $media['later'] !== null ? route('extensions.wizarr.watch.more') : null,
+            'shop' => $this->shopUrl(), 'search' => $media['links']['requests'][1] ?? null]);
+    }
+
+    /** GET /paywarr/watch/more: the parts of Watch that ask the media servers, for the customer signed in only. */
+    public function watchMore()
+    {
+        try {
+            $html = (string) CustomerPage::html('watch-more', ['media' => $this->mediaMore(Auth::user())]);
+        } catch (Throwable $e) {
+            Log::info('Paywarr: Watch was not read for user ' . Auth::id() . ': ' . $e->getMessage());
+            abort(503);
+        }
+
+        return response($html, 200, ['Content-Type' => 'text/html; charset=UTF-8', 'Cache-Control' => 'private, no-store', 'X-Robots-Tag' => 'noindex']);
     }
 
     /** One subscription: its state, how many may watch, and each media server with the way in. */
@@ -178,7 +202,7 @@ trait MediaExperience
 
     /**
      * What the media servers and the play source know, for after the page:
-     * streams, servers, playing, shelves (continue, seen, because, new, popular), episodes, requests,
+     * streams, servers, playing, shelves (continue, next, seen, because, new, popular), episodes, requests,
      * library, libraries, coming and stats. Each part is empty when nothing gives it.
      */
     public function mediaMore($user): array
@@ -206,6 +230,12 @@ trait MediaExperience
         $catalog = $quietly(fn () => $this->catalogLibrariesForTargets($targets));
         $links = $quietly(fn () => $this->navWatchLinks($user));
 
+        $shelves = $quietly(fn () => $this->posterShelves($user, $links, $catalog, array_column($targets, 'type', 'connection')));
+        $states = $quietly(fn () => $this->mediaStates());
+        if (!empty($shelves['unread']) && in_array($states['plays']['state'] ?? 'none', ['none', 'ready'], true)) {
+            $states['plays'] = ['state' => 'away', 'at' => null];
+        }
+
         return [
             'open' => $links,
             'streams' => count($streams = array_filter(array_map(fn ($service) => (int) (ExtensionHelper::settingsToArray($service->product->settings ?? [])['max_streams'] ?? 0), [...$services]))) === 1 ? reset($streams) : 0,
@@ -213,7 +243,7 @@ trait MediaExperience
             'servers' => $on('servers', fn () => array_values(array_unique(array_merge([], ...array_map(fn ($service) => array_map(fn ($server) => ['name' => $server['name'], 'type' => $server['type']],
                 $this->mediaServers($service, ExtensionHelper::getServiceProperties($service), [], [], [], time())), [...$services])), SORT_REGULAR))),
             'playing' => $on('playing', fn () => $this->mediaPlaying($user)),
-            'shelves' => $quietly(fn () => $this->posterShelves($user, $links, $catalog, array_column($targets, 'type', 'connection'))),
+            'shelves' => $shelves,
             'episodes' => $on('episodes', fn () => $this->myNewEpisodes($user, $services)),
             'requests' => $on('requests', fn () => $this->dashboardRequests($user), null),
             'library' => $on('library', fn () => self::libraryTotals($catalog)),
@@ -221,7 +251,7 @@ trait MediaExperience
             'coming' => $on('coming', fn () => $this->dashboardComing()),
             'comingUrl' => $on('coming', fn () => $this->comingSoonConfigured() ? $this->comingUrl() : null, null),
             // Paywarr Stats answers with the customer's own numbers; without it, null.
-            'states' => $quietly(fn () => $this->mediaStates()),
+            'states' => $states,
             'stats' => $on('stats', fn () => function_exists('event') ? (array_values(array_filter((array) event('paywarr.media.stats', [$user])))[0] ?? null) : null, null),
         ];
     }
