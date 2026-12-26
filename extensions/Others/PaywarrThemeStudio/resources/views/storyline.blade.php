@@ -7,13 +7,13 @@
     (async () => {
         const root = $wire.$el;
         try {
-            const {mount} = await import(@js(asset('paywarr/studio/editor.mjs')));
+            const {mount,previewTransport} = await import(@js(asset('paywarr/studio/editor.mjs')));
             const setup = await $wire.openWorkspace();
             if (!root.isConnected) return;
             mount(root, {
                 ...setup, designs: @js($designs),
                 write: (document, publish, note) => $wire.writeWorkspace(document, publish, note),
-                preview: (document, page, stage) => $wire.studioPreview(document, page, stage),
+                preview: previewTransport($wire),
             });
         } catch {
             root.querySelector('[role=status]').textContent = @js(__('Studio could not open. Return to Theme Studio to recover your draft.'));

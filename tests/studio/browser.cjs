@@ -28,11 +28,15 @@ async function run(name) {
             const { mount } = await import('/editor.mjs')
             window.writes = []
             window.previews = 0
+            window.aborts = 0
             window.editor = mount(document.querySelector('#studio'), {
                 ...setup, design:'paywarr-default', user:1, canPublish:true,
                 designs:{'paywarr-default':'Paywarr Default'},
                 write: async d => { writes.push(d); return {saved:true} },
-                preview: async () => { previews++; return '<p>Fixture</p>' },
+                preview: async (doc,page,stage,signal) => {
+                    if (++previews===1) await new Promise(resolve=>signal?.addEventListener('abort',()=>{aborts++;resolve()}))
+                    return '<p>Fixture</p>'
+                },
             })
         }, setup)
         const press = name => page.getByRole('button',{name,exact:true}).first().click()
@@ -66,8 +70,10 @@ async function run(name) {
         await press('Pages')
         assert.equal(await page.locator('iframe').count(),0)
         await page.locator('.tile').first().focus()
-        await page.locator('iframe').waitFor()
+        await page.waitForFunction(()=>window.previews===1)
         await page.locator('.tile').last().focus()
+        assert.equal(await page.evaluate(()=>window.aborts),1)
+        await page.locator('iframe').waitFor()
         await page.waitForTimeout(320)
         assert.equal(await page.locator('iframe').count(),1)
         await press('Edit')

@@ -75,3 +75,5 @@ Touch input. Start a touch reorder only from a 40px handle, leaving the rest of 
 S3 placement. Run a dry run on a cloned document for hover and Move to. Show the denial reason before a user makes the change. PHP independently enforces the same placement limits.
 
 S3 variants. Only installed pack declarations may enable existing restricted variants. Ignore unsupported values. Use the first registered variant on other packs without deleting the original selection. Native packs and synthetic preview share the repository-owned component stylesheet.
+
+S3 cancellation. Use AbortController per preview. Cancel only the matching Livewire action so any write in the same request remains intact. Ignore late responses via the workspace ticket and omit Livewire page rerenders for preview actions.

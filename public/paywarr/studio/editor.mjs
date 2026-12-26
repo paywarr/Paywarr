@@ -23,6 +23,20 @@ function select(label, options, value, change) {
     return s
 }
 
+// Livewire may batch a preview with a save. Only cancel our preview action.
+export function previewTransport(wire) {
+    return (document,page,stage,signal)=>{
+        signal.throwIfAborted()
+        const stop=wire.$interceptAction('studioPreview',({action,onFinish})=>{
+            const abort=()=>action.cancel()
+            signal.addEventListener('abort',abort,{once:true})
+            onFinish(()=>signal.removeEventListener('abort',abort))
+        })
+        try { return wire.studioPreview(document,page,stage) }
+        finally { stop() }
+    }
+}
+
 export function mount(root, setup) {
     const w = new Workspace(setup), u = w.ui
     const pref = 'paywarr.studio.' + setup.user
@@ -477,7 +491,10 @@ export function mount(root, setup) {
         }
         return sheet
     }
+    let pendingPreview
     function cancel() {
+        pendingPreview?.abort()
+        pendingPreview=undefined
         clearTimeout(hover)
         ++ticket
         canvas.querySelector('iframe')?.remove()
@@ -501,7 +518,9 @@ export function mount(root, setup) {
         const token = ticket
         hover = setTimeout(async()=>{
             try {
-                const html=await setup.preview(w.doc,page,u.stage)
+                const request=new AbortController()
+                pendingPreview=request
+                const html=await setup.preview(w.doc,page,u.stage,request.signal)
                 if (ticket!==token || !tile.isConnected) return
                 const frame=node('iframe')
                 frame.setAttribute('sandbox','')
@@ -511,6 +530,7 @@ export function mount(root, setup) {
                 frame.srcdoc=frameSource(html,page)
                 tile.append(frame)
             } catch { if(ticket===token) say('Preview not available') }
+            finally { if(ticket===token) pendingPreview=undefined }
         },delay)
     }
     function paint() {
