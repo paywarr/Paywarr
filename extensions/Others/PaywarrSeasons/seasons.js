@@ -843,6 +843,7 @@
         const host = footer || document.body;
         if (button.parentNode !== host) host.appendChild(button);
         button.style.position = footer ? 'static' : 'fixed';
+        button.style.zIndex = footer ? 'auto' : '31'; // In the footer it goes under a menu at the bottom of the screen.
         button.style.margin = footer ? '0 max(0px, calc((100% - 100vw + 32px) / 2)) 8px' : '';
     };
     small.addEventListener?.('change', () => button?.isConnected && place());

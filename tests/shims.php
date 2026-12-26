@@ -247,6 +247,11 @@ namespace App\Models {
             return $this;
         }
 
+        public function orderBy($column, $direction = 'asc'): static
+        {
+            return $this;
+        }
+
         public function find($id): ?Service
         {
             foreach (Service::$all as $service) {

@@ -283,7 +283,7 @@ html:not(.dark) .mr-ambient span { opacity: .1; }
 .mr-link, .mr-group > summary { border-radius: var(--mr-r-sm); padding: 9px 12px; font-size: .94rem; transition: background var(--mr-fast), color var(--mr-fast); }
 .mr-link:hover, .mr-group > summary:hover { color: hsl(var(--color-base)); background: hsl(var(--color-base) / .05); }
 .mr-link[aria-current] { color: hsl(var(--color-base)); background: hsl(var(--color-base) / .07); box-shadow: inset 2px 0 0 var(--mr-brass); }
-.mr-footer { border-top: 1px solid var(--mr-line); }
+.mr-footer { background: linear-gradient(var(--mr-line) 0 0) top / calc(100% - 2 * clamp(16px, 5vw, 80px)) 1px no-repeat; }
 .mr-page, .wh-v2 .hub { padding-inline: clamp(16px, 5vw, 80px); max-width: var(--pw-page, 1360px); }
 .is-visitor .mr-page { margin-inline: auto; }
 
@@ -844,6 +844,9 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"]:not(.dark) .mr-ambient::after 
 /* The menu: places first, larger and with air; the pages of the place you are in hang under it on a thin line. */
 .mr-side .mr-side-links > .mr-link:not(.is-child) { padding-block: 11px; font-size: 1.02rem; font-weight: 400; } .mr-side .mr-side-links > .mr-link:not(.is-child)::before { width: 9px; height: 9px; background: none; border: 1.5px solid hsl(var(--color-base) / .42); } .mr-side .mr-side-links > .mr-link:not(.is-child)[aria-current]::before { background: var(--mr-brass); border-color: var(--mr-brass); }
 .mr-side .mr-link.is-child { margin-inline-start: 16px; padding: 7px 12px 7px 18px; border-inline-start: 1px solid var(--mr-line-strong); border-radius: 0; font-size: .92rem; } .mr-side .mr-link.is-child::before, .mr-side .mr-link.is-child[aria-current]::after { content: none; } .mr-side .mr-link.is-child[aria-current] { border-color: var(--mr-brass); background: none; }
+.mr-side .mr-side-links > .pw-more > summary { padding-block: 11px; font-size: 1.02rem; } .mr-side .pw-more > summary::before { width: 9px; height: 9px; background: none; border: 1.5px solid hsl(var(--color-base) / .42); } .mr-side .pw-more > summary > .pw-count { margin-inline-start: auto; }
+/* The season's on/off button stands under the links, not on them. */
+body:has(.paywarr-seasons-toggle) .mr-side { padding-bottom: 68px; }
 .mr-side-staff { padding: 12px 16px 24px; border-top: 1px solid var(--mr-line); } .mr-side .mr-link > .pw-count { margin-inline-start: auto; }
 /* Every page as Home: a thin headline, hairlines instead of boxes, round buttons. */
 .mr-head { margin-bottom: 30px; padding-bottom: 22px; } .mr-head::after { background: var(--mr-line); }
@@ -865,7 +868,7 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"]:not(.dark) .mr-ambient::after 
 .mr-orbit article { position: relative; display: grid; justify-items: center; gap: 6px; width: 46%; text-align: center; } .mr-orbit h2 { font-size: 1.15rem; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; } .mr-orbit .mr-amount { display: grid; justify-items: center; } .mr-orbit .mr-amount strong { font-size: clamp(1.9rem, 1.3rem + 1.9vw, 3rem); font-weight: 300; line-height: 1.1; } .mr-orbit .mr-button { min-height: 44px; margin-top: 8px; }
 .mr-orbits { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 0 32px; } .mr-orbits a { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 14px; align-items: center; min-height: 64px; border-top: 1px solid var(--mr-line); } .mr-orbits a:hover span { color: var(--mr-brass); } .mr-orbits i { width: 14px; height: 14px; border-radius: 50%; background: var(--ring); } .mr-orbits span { overflow-wrap: anywhere; } .mr-orbits b { font-weight: 500; text-align: end; } .mr-orbits small { display: block; color: var(--mr-muted); font-weight: 400; }
 @media (prefers-reduced-motion: no-preference) { .ag-motion [data-mr-effects="full"] .mr-orbit g { animation: mr-turn var(--t) linear infinite; } }
-.mr-head p { color: var(--mr-muted); } .mr-head + .mr-split .mr-list li:first-child, .pw-subtabs + .mr-split .mr-list li:first-child { border-top: 0; }
+.mr-head p { color: var(--mr-muted); } .mr-head + .mr-split .mr-list li:first-child, .pw-subtabs + .mr-split .mr-list li:first-child, .mr-head + .mr-list li:first-child, .pw-subtabs + .mr-list li:first-child { border-top: 0; }
 /* The bar at the thumb */
 .mr-dock { display: none; }
 @media (max-width: 1023px) {

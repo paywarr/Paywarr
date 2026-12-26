@@ -57,6 +57,7 @@ body.wh-v2[data-paywarr-theme="paywarr-default"] {
 .pd-count { display: grid; place-items: center; min-width: 21px; height: 21px; margin-inline-start: auto; padding: 0 6px; border-radius: 11px; background: var(--pd-ink); color: var(--pd-canvas); font-size: .78rem; font-weight: 700; }
 .pd-side .pw-more > div { position: static; max-height: none; padding: 0; padding-inline-start: 33px; border: 0; background: none; box-shadow: none; }
 @media (min-width: 768px) {
+    body:has(.paywarr-seasons-toggle) .pd-side { padding-bottom: 68px; }
     .is-member { --pd-w: var(--pd-side); padding-inline-start: var(--pd-w); } .is-member .pd-side { display: flex; }
 }
 @media (min-width: 1024px) { .is-member .pd-top-brand { display: none; } }

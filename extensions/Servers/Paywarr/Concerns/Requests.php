@@ -155,10 +155,11 @@ trait Requests
         }
         // A customer whose user isn't created yet gets the link within a minute of creating it.
         $key = 'wizarr:nav-watch:' . $user->id;
-        $links = Cache::get($key);
-        if (!is_array($links) || isset($links['url'])) { // isset: one link, as kept before 1.29.1
+        $locale = app()->getLocale(); // The labels are in the language of the page that asked.
+        $links = Cache::get($key)[$locale] ?? null;
+        if (!is_array($links)) {
             $links = $find();
-            Cache::put($key, $links, $links ? 600 : 60);
+            Cache::put($key, [$locale => $links], $links ? 600 : 60);
         }
 
         return $links;
@@ -200,7 +201,10 @@ trait Requests
             return [];
         }
 
-        return Cache::remember('wizarr:nav-invite:' . $user->id, 60, function () use ($user) {
+        $key = 'wizarr:nav-invite:' . $user->id;
+        $locale = app()->getLocale();
+        $links = Cache::get($key)[$locale] ?? null;
+        if (!is_array($links)) {
             $links = [];
             $create = self::t('Create your user');
             foreach (Service::where('user_id', $user->id)->where('status', 'active')->with(['product.server', 'product.settings', 'properties'])->orderBy('id')->get() as $service) {
@@ -220,8 +224,10 @@ trait Requests
                 }
             }
 
-            return $links;
-        });
+            Cache::put($key, [$locale => $links], 60);
+        }
+
+        return $links;
     }
 
     public function requestsSources($user, ?iterable $services = null): array

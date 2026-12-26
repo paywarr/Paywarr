@@ -112,10 +112,10 @@ test('customer menu: the Watch dropdown disables SPA navigation for external med
     $user = service()->user;
     $cache = \Illuminate\Support\Facades\Cache::class;
     $cache::put('wizarr:has-subscription:' . $user->id, true);
-    $cache::put('wizarr:nav-watch:' . $user->id, [
+    $cache::put('wizarr:nav-watch:' . $user->id, ['en' => [
         ['label' => 'Open Silo', 'url' => 'https://silo.example.com'],
         ['label' => 'Open Plex', 'url' => 'https://app.plex.tv'],
-    ]);
+    ]]);
 
     \Illuminate\Support\Facades\Auth::$user = $user;
     try {

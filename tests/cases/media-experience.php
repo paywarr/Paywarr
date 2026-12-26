@@ -395,3 +395,13 @@ test('challenges: with more plays than can be read, staff give the prizes, once'
     tellsCustomer(fn () => mediaExt(plays([]))->settleChallenge('c1'), 'does not wait for you', 'only once');
     (new ReflectionMethod(Paywarr::class, 'putChallenges'))->invoke(null, []);
 });
+
+test('media: the kept ways in are in the language of the page, not of the one before', function () {
+    $user = service()->user;
+    $links = fn (string $label) => ['da' => [['label' => $label, 'url' => 'https://silo.example.com', 'services' => [1]]]];
+    foreach (['wizarr:nav-watch:' => 'watchLinksOf', 'wizarr:nav-invite:' => 'navInviteLinks'] as $key => $method) {
+        Cache::put($key . $user->id, $links('Åbn Silo'));
+        same(['Åbn Silo'], inLocale('da', fn () => array_column(mediaCall(ext(), $method, $user), 'label')), "$method: kept in Danish");
+        ok(!in_array('Åbn Silo', array_column(mediaCall(ext(), $method, $user), 'label'), true), "$method: not shown on an English page");
+    }
+});
