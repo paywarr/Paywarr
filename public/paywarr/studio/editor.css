@@ -102,3 +102,10 @@
 .story .part>.display-button{border:1px solid currentColor;width:auto}
 .story .part>.display-divider{border-bottom:1px solid var(--line)}
 .story .movable{cursor:grab;user-select:none}.story .movable:active{cursor:grabbing}
+.story footer{display:grid;grid-template-columns:minmax(158px,1.3fr) repeat(6,minmax(96px,1fr));align-content:start;justify-content:start}
+.story footer button{min-width:0}
+.story footer [data-part]{touch-action:none;user-select:none;min-height:32px;padding:4px}
+.story :disabled{opacity:.55;cursor:not-allowed}
+.story footer [data-part]:disabled{background:repeating-linear-gradient(45deg,var(--field),var(--field) 5px,var(--line) 5px,var(--line) 6px);color:var(--muted)}
+.story footer [data-part][aria-pressed=true]:enabled{background:color-mix(in srgb,var(--accent) 18%,var(--field));color:var(--accent)}
+@media(max-width:900px){.story footer{max-height:160px}.story footer [data-part]{min-height:40px}}

@@ -55,3 +55,5 @@ S3a uses plain modules, one reversible browser document and the existing Livewir
 Existing single, rail and board dashboards bypass pack content, so they also need additive markers. Keep their mandatory membership hook intact. Server roles gate editing a layout-bearing draft even via the older editor.
 
 S3c exposes existing local theme raster assets by allowlisted field ID only. Free-form URLs remain unavailable until the S4 link policy. Missing alt text may be drafted but is rejected on publish.
+
+S3 needs stage selection and visibility editing. Use the S6 server predicate early, with pending-only service histories classified as new and only due pending invoices counted. Suspensions without a reliable cause do not prove nonpayment. Revisit this against evidence before S6 acceptance. Request-local data is keyed by principal. Simulated customers have no live reader.

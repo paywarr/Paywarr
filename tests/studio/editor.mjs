@@ -68,3 +68,16 @@ test('oversized trees and locked descendants fail atomically', () => {
     w.change(parent,{locked:true})
     assert.throws(()=>w.remove(w.entries()[0].node.id))
 })
+
+test('one stroke across customer stages is one reversible operation', () => {
+    const w=open()
+    w.add('text','main')
+    const id=w.ui.selected
+    w.paint([{id,stage:'active',visible:false},{id,stage:'expired',visible:false}])
+    assert.deepEqual(w.locate(id).node.when.stages,['guest','new','many','unpaid'])
+    w.undo()
+    assert.equal(w.locate(id).node.when,undefined)
+    w.undo(1)
+    w.paint([{id,stage:'active',visible:true},{id,stage:'expired',visible:true}])
+    assert.equal(w.locate(id).node.when,undefined)
+})

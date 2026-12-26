@@ -1,5 +1,6 @@
 <?php
 
+use Paywarr\Studio\Audience;
 use Paywarr\Studio\Documents;
 use Paywarr\Studio\Layout;
 
@@ -18,7 +19,9 @@ return static function (string $area): string {
                 $attributes->set($key, Documents::read($design, $id));
             }
 
-            return Layout::render($attributes->get($key), $design, $area);
+            $audience = $attributes->has('theme-studio') ? Audience::sample('active') : Audience::current();
+
+            return Layout::render($attributes->get($key), $design, $area, $audience);
         } catch (InvalidArgumentException|Illuminate\Database\QueryException $error) {
             report($error);
         }

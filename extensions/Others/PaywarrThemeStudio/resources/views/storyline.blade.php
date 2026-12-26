@@ -13,7 +13,7 @@
             mount(root, {
                 ...setup, designs: @js($designs),
                 write: (document, publish, note) => $wire.writeWorkspace(document, publish, note),
-                preview: (document, page) => $wire.studioPreview(document, page),
+                preview: (document, page, stage) => $wire.studioPreview(document, page, stage),
             });
         } catch {
             root.querySelector('[role=status]').textContent = @js(__('Studio could not open. Return to Theme Studio to recover your draft.'));

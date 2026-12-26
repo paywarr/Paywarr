@@ -85,6 +85,7 @@ elif [ "$what" = console ] || [ "$what" = setup ]; then
   if [ "$what" = console ]; then
     source "$ROOT/tests/studio/race.sh"
     artisan tinker --execute='require "/pw-source/tests/studio/access.php";' | grep -Fx studio-policy-ok
+    artisan tinker --execute='require "/pw-source/tests/studio/isolation.php";' | grep -Fx studio-isolation-ok
     artisan tinker --execute='require "/pw-source/tests/studio/lifecycle.php";' | tee /dev/stderr | grep -Fx studio-lifecycle-ok
     artisan tinker --execute='require "/pw-source/tests/studio/views.php";' | tee /dev/stderr | grep -Fx studio-views-ok
   fi

@@ -4,6 +4,8 @@ namespace Paywarr\Studio;
 
 use InvalidArgumentException;
 
+require_once __DIR__ . '/Audience.php';
+
 /** Shared by the optional editor and native customer views. No dependency on Livewire. */
 final class Layout
 {
@@ -37,6 +39,8 @@ final class Layout
         ];
         $base = ['version' => 1, 'category' => 'Content', 'children' => 0, 'capabilities' => [], 'sources' => [],
             'policy' => 'public', 'responsive' => 'fluid', 'states' => ['empty' => 'omit']];
+        $commerce = ['category' => 'Commerce', 'policy' => 'owner', 'fields' => [$title], 'variants' => ['list', 'card'],
+            'states' => ['empty' => 'No records', 'denied' => 'omit', 'unavailable' => 'Unavailable']] + $base;
         $box = ['category' => 'Layout', 'children' => 12] + $base;
         $grid = ['fields' => [['type' => 'range', 'id' => 'columns', 'name' => 'Columns', 'min' => 1, 'max' => 4, 'default' => 2]]] + $box;
 
@@ -57,6 +61,10 @@ final class Layout
                 'fields' => [$choice('align', 'Alignment', ['start' => 'Start', 'center' => 'Center', 'end' => 'End'])]] + $box,
             'core.columns' => ['name' => 'Columns', 'variants' => ['equal', 'lead']] + $grid,
             'core.grid' => ['name' => 'Grid', 'variants' => ['equal', 'compact']] + $grid,
+            'shop.subscriptions' => ['name' => 'Subscriptions', 'sources' => ['own.services']] + $commerce,
+            'shop.invoices' => ['name' => 'Invoices', 'sources' => ['own.invoices']] + $commerce,
+            'shop.credit' => ['name' => 'Account credit', 'sources' => ['own.credits']] + $commerce,
+            'shop.renewal' => ['name' => 'Next renewal', 'sources' => ['own.services']] + $commerce,
         ];
     }
 
@@ -102,7 +110,7 @@ final class Layout
         }
         $widgets = self::widgets();
         foreach ($nodes as $node) {
-            self::fields($node, ['id', 'type', 'version', 'variant', 'props', 'children', 'hidden', 'locked']);
+            self::fields($node, ['id', 'type', 'version', 'variant', 'props', 'children', 'hidden', 'locked', 'when']);
             $id = $node['id'] ?? null;
             if (++$count > 60 || !is_string($id) || !preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/D', $id)
                 || isset($ids[$id]) || !in_array($node['type'] ?? null, $region['only'], true)) {
@@ -120,6 +128,18 @@ final class Layout
             foreach (['locked', 'hidden'] as $flag) {
                 if (array_key_exists($flag, $node) && !is_bool($node[$flag])) {
                     throw new InvalidArgumentException('Invalid component flag');
+                }
+            }
+            if (array_key_exists('when', $node)) {
+                self::fields($node['when'], ['stages']);
+                $stages = $node['when']['stages'] ?? null;
+                if (!is_array($stages) || !array_is_list($stages) || count($stages) > count(Audience::STAGES)) {
+                    throw new InvalidArgumentException('Invalid customer stages');
+                }
+                foreach ($stages as $stage) {
+                    if (!in_array($stage, Audience::STAGES, true)) {
+                        throw new InvalidArgumentException('Unknown customer stage');
+                    }
                 }
             }
             $node += ['props' => [], 'children' => []];
@@ -144,12 +164,12 @@ final class Layout
         }
     }
 
-    public static function render(array $document, string $design, string $area): string
+    public static function render(array $document, string $design, string $area, ?Audience $audience = null): string
     {
         self::validate($document, $design);
         [$page, $region] = explode('.', $area, 2);
 
-        return self::draw($document['pages'][$page]['regions'][$region] ?? []);
+        return self::draw($document['pages'][$page]['regions'][$region] ?? [], $audience ?? Audience::sample('guest'));
     }
 
     /** Only raster files already configured by the native design, never a document-supplied path. */
@@ -168,11 +188,11 @@ final class Layout
         return '<img ' . $id . ' loading="lazy" class="pw-studio-' . $variant . '" alt="' . htmlspecialchars($alt, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '" src="' . $src . '">';
     }
 
-    private static function draw(array $nodes): string
+    private static function draw(array $nodes, Audience $audience): string
     {
         $html = '';
         foreach ($nodes as $node) {
-            if ($node['hidden'] ?? false) {
+            if (($node['hidden'] ?? false) || (isset($node['when']) && !in_array($audience->stage(), $node['when']['stages'], true))) {
                 continue;
             }
             $id = 'data-node="' . $node['id'] . '"';
@@ -183,6 +203,19 @@ final class Layout
             $link = $node['props']['link'] ?? '/';
             $open = $variant === 'open' ? ' open' : '';
             $columns = $node['props']['columns'] ?? 2;
+            if (str_starts_with($node['type'], 'shop.')) {
+                $rows = $audience->rows($node['type']);
+                if ($rows === null) {
+                    continue;
+                }
+                $heading = $title ?: htmlspecialchars(__(self::widgets()[$node['type']]['name']), ENT_QUOTES, 'UTF-8');
+                $html .= "<section $id class=\"pw-studio-$variant\"><h2>$heading</h2><ul>";
+                foreach ($rows ?: [__('No records')] as $value) {
+                    $html .= '<li>' . htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</li>';
+                }
+                $html .= '</ul></section>';
+                continue;
+            }
             $html .= match ($node['type']) {
                 'core.text' => $text === '' ? '' : ($variant === 'heading' ? "<h2 $id>$text</h2>" : "<p $id>$text</p>"),
                 'core.banner' => $text === '' ? '' : "<aside $id>" . ($variant === 'strong' ? "<strong>$text</strong>" : $text) . '</aside>',
@@ -191,8 +224,8 @@ final class Layout
                 'core.button' => $text === '' ? '' : "<a $id class=\"pw-studio-button pw-studio-$variant\" href=\"$link\">$text</a>",
                 'core.faq' => $title === '' ? '' : "<details $id$open><summary>$title</summary><p>$text</p></details>",
                 'core.image' => self::image($node['props'] ?? [], $variant, $id),
-                'core.section' => "<section $id class=\"pw-studio-$align pw-studio-$variant\">" . self::draw($node['children'] ?? []) . '</section>',
-                'core.grid', 'core.columns' => "<div $id class=\"pw-studio-grid pw-studio-$columns pw-studio-$variant\">" . self::draw($node['children'] ?? []) . '</div>',
+                'core.section' => "<section $id class=\"pw-studio-$align pw-studio-$variant\">" . self::draw($node['children'] ?? [], $audience) . '</section>',
+                'core.grid', 'core.columns' => "<div $id class=\"pw-studio-grid pw-studio-$columns pw-studio-$variant\">" . self::draw($node['children'] ?? [], $audience) . '</div>',
                 default => throw new InvalidArgumentException('No renderer for component'),
             };
         }

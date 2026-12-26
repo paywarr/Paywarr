@@ -144,11 +144,11 @@ class ThemeStudio extends Page implements HasForms
         ];
     }
 
-    public function studioPreview(array $document, string $page): string
+    public function studioPreview(array $document, string $page, string $stage): string
     {
         $this->authorizeStudio();
 
-        return Preview::regions($this->design, $document, $page);
+        return Preview::regions($this->design, $document, $page, $stage);
     }
 
     public function writeWorkspace(array $document, bool $publish = false, string $note = ''): array

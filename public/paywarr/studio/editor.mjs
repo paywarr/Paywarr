@@ -1,6 +1,5 @@
-import { Workspace } from './workspace.mjs'
+import { Workspace, stages } from './workspace.mjs'
 
-const stages = { guest:'Guest', new:'New', active:'Active', many:'Several', unpaid:'Unpaid', expired:'Expired' }
 const devices = { desktop:'Desktop', tablet:'Tablet', mobile:'Phone', small:'320 px' }
 const node = (tag, text, cls) => {
     const element = document.createElement(tag)
@@ -290,6 +289,14 @@ export function mount(root, setup) {
             ['Remove',()=>w.remove(n.id)]
         ]) controls.append(button(title,()=>edit(action)))
         right.append(controls,button(n.locked?'Unlock':'Lock',()=>edit(()=>w.change(n.id,{locked:!n.locked}))))
+        right.append(node('h2','Who sees it'))
+        for (const [stage,name] of Object.entries(stages)) {
+            const visible = !n.when || n.when.stages.includes(stage)
+            const item=button(name,()=>edit(()=>w.paint([{id:n.id,stage,visible:!visible}])),visible)
+            item.setAttribute('aria-label',schema.name+' for '+name)
+            item.disabled=!!(row.locked || n.locked || (stage==='guest' && schema.policy==='owner'))
+            right.append(item)
+        }
         if (u.mode==='advanced') right.append(node('p',row.region+' / '+n.type+' · v'+n.version))
     }
     function sample(page) {
@@ -320,7 +327,7 @@ export function mount(root, setup) {
         const draw = (parent,list,key) => {
             if (editable) target(parent,key)
             list.forEach((n,i)=>{
-                if (n.hidden) return
+                if (n.hidden || (n.when && !n.when.stages.includes(u.stage)) || (w.widgets[n.type].policy==='owner' && u.stage==='guest')) return
                 const part=node('div',undefined,'part')
                 const title=[n.props?.title,n.props?.text,n.props?.alt].filter(Boolean).join('\n') || w.widgets[n.type].name
                 if (editable) {
@@ -367,7 +374,7 @@ export function mount(root, setup) {
         const token = ticket
         hover = setTimeout(async()=>{
             try {
-                const html=await setup.preview(w.doc,page)
+                const html=await setup.preview(w.doc,page,u.stage)
                 if (ticket!==token || !tile.isConnected) return
                 const frame=node('iframe')
                 frame.setAttribute('sandbox','')
@@ -394,6 +401,59 @@ export function mount(root, setup) {
             }
         } else canvas.append(outline(u.page,true))
     }
+    function storyline() {
+        strip.replaceChildren(vertical,node('strong','Simulated customer'))
+        for(const [id,name] of Object.entries(stages)) strip.append(button(name,()=>{u.stage=id;render()},id===u.stage))
+        if (u.view==='pages') {
+            for(const [id,page] of Object.entries(w.pages)) {
+                strip.append(node('span',page.name))
+                for(const stage of Object.keys(stages)) {
+                    const reachable = !(id==='dashboard' && stage==='guest')
+                    const cell = button(reachable?'View':'Signed out',()=>{u.stage=stage;choose(id,'customer')})
+                    cell.disabled = !reachable
+                    cell.setAttribute('aria-label',page.name+' for '+stages[stage])
+                    strip.append(cell)
+                }
+            }
+            return
+        }
+        if(u.view!=='customer') return
+        let stroke
+        const enter = cell => {
+            if (!cell?.dataset.part || cell.disabled) return
+            const id=cell.dataset.part, stage=cell.dataset.stage
+            stroke.cells.set(id+':'+stage,{id,stage,visible:stroke.visible})
+            cell.setAttribute('aria-pressed',String(stroke.visible))
+            cell.textContent=stroke.visible?'✓':'–'
+        }
+        for(const row of w.entries()) {
+            const n=row.node, spec=w.widgets[n.type]
+            strip.append(button(spec.name,()=>pick(n.id),n.id===u.selected))
+            for(const [stage,name] of Object.entries(stages)) {
+                const visible=!n.when || n.when.stages.includes(stage)
+                const cell=button(visible?'✓':'–',e=>{ if(e.detail===0) edit(()=>w.paint([{id:n.id,stage,visible:!visible}])) },visible)
+                cell.dataset.part=n.id
+                cell.dataset.stage=stage
+                cell.disabled=!!(n.locked || row.locked || (stage==='guest' && spec.policy==='owner'))
+                cell.setAttribute('aria-label',spec.name+' visibility for '+name)
+                cell.onpointerdown=e=>{
+                    if (e.button!==0) return
+                    stroke={cells:new Map(),visible:!visible}
+                    cell.setPointerCapture(e.pointerId)
+                    enter(cell)
+                }
+                cell.onpointermove=e=>{if(stroke) enter(document.elementFromPoint(e.clientX,e.clientY))}
+                cell.onpointerup=()=>{
+                    if(!stroke) return
+                    const edits=[...stroke.cells.values()]
+                    stroke=null
+                    edit(()=>w.paint(edits))
+                }
+                cell.onpointercancel=()=>{stroke=null;render()}
+                strip.append(cell)
+            }
+        }
+    }
     function render() {
         if (!u.region || !w.pages[u.page].layout.some(a=>a.region===u.region)) u.region='main'
         main.dataset.stage = u.stage
@@ -419,8 +479,7 @@ export function mount(root, setup) {
                 localStorage.setItem(pref+'.theme',main.dataset.theme)
                 render()
             }),status,button('Save draft',()=>save()),button('Publish',review))
-        strip.replaceChildren(vertical,node('strong','Simulated customer'))
-        for(const [id,name] of Object.entries(stages)) strip.append(button(name,()=>{u.stage=id;render()},id===u.stage))
+        storyline()
         library()
         inspector()
         paint()

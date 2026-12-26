@@ -1,4 +1,5 @@
 // Only the document is persisted. Selection and viewport are independent of history.
+export const stages = { guest:'Guest', new:'New', active:'Active', many:'Several', unpaid:'Unpaid', expired:'Expired' }
 const uid = () => 'n' + crypto.randomUUID().replaceAll('-', '')
 const renew = node => {
     node.id = uid()
@@ -121,6 +122,20 @@ export class Workspace {
             if (containsLock(list[at])) throw Error("Unlock the parts inside first")
             list.splice(at, 1)
             return null
+        })
+    }
+
+    paint(stroke) {
+        this.edit(doc => {
+            const all = Object.keys(stages)
+            for (const {id,stage,visible} of stroke) {
+                const {node} = this.editable(doc,id)
+                const values = new Set(node.when?.stages || all)
+                if (visible) values.add(stage)
+                else values.delete(stage)
+                if (values.size === all.length) delete node.when
+                else node.when = {stages:all.filter(key=>values.has(key))}
+            }
         })
     }
 

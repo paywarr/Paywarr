@@ -23,15 +23,16 @@ final class Preview
     public const QUERY = 'theme-studio';
 
     /** A synthetic frame must never dispatch a customer route or invoke a real integration. */
-    public static function regions(string $design, array $document, string $page): string
+    public static function regions(string $design, array $document, string $page, string $stage): string
     {
         require_once base_path('themes/paywarr/data/studio/Layout.php');
+        $audience = \Paywarr\Studio\Audience::sample($stage);
         $pages = \Paywarr\Studio\Layout::pages();
         abort_unless(isset($pages[$page]), 404);
         $html = '';
         foreach ($pages[$page]['layout'] as $entry) {
             $html .= isset($entry['slot']) ? '<div class="slot">' . e(__(ucfirst($entry['slot']))) . '</div>'
-                : \Paywarr\Studio\Layout::render($document, $design, $page . '.' . $entry['region']);
+                : \Paywarr\Studio\Layout::render($document, $design, $page . '.' . $entry['region'], $audience);
         }
 
         return $html;

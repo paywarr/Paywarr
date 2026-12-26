@@ -19,3 +19,4 @@ php crypto/run.php
 
 php studio/revisions.php
 php studio/contracts.php
+php studio/audience.php
