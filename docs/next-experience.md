@@ -53,6 +53,15 @@ Small, separate from the redesign, and first in the plan.
 | F3 | Monthly income is computed in two ways: a week is 7/30 of a month in Stats and 84/365 in the console | A plan of 10.00 a week shows as 42.86 in one place and 43.45 in the other |
 | F4 | Outgoing calls do not follow the same rules in every client (redirects, keys in headers) | To be made equal; no known misuse |
 
+**Checked against the code of N0 on 2026-12-26**, call by call, not against its description:
+
+| # | Resolved | What the check found, and what is left |
+| --- | --- | --- |
+| F1, F1b | Yes | Also fixed in N0 after the check: a Silo that did not answer lowered progress in a challenge, which could decide a prize; *Streams and sharing* showed "nothing" when rule breaks could not be read; the monthly report did not say that its list of plays was cut. **Left:** a challenge in a shop with more than 20,000 plays in its period counts the newest 20,000 only. The daily figures of N7 remove that limit |
+| F2 | Yes | Also fixed after the check: a rule break in *Streams and sharing* was matched by name only, and could stand on the wrong customer; viewers in the monthly report. **Left:** the public "server year" text counts two people with one name on two servers as one viewer. It names nobody |
+| F3 | Yes | One formula. The two pages may still show different sums, because they count different things: Stats counts Paywarr subscriptions without trials, the console every active recurring subscription. N7 gives them different names |
+| F4 | Yes | Every client, the gateways included, refuses redirects; a test reads the source for it. Tautulli takes its key only in the address: its errors and logs leave the address out. Release checks on GitHub follow redirects and carry no key |
+
 ### Reuse
 
 **Unchanged:** Paymenter's services, invoices, checkout, credits, notifications and policies; `Connections`;
@@ -284,6 +293,13 @@ set, when asked for.
 | **N8 Media Operations Center** | The stages above; health and missing from Sonarr and Radarr; Lidarr, Uptime Kuma, then Prowlarr and Bazarr | N1 | A request can be followed to the end or to the exact place it stopped; unknown stages say so; the same title in two instances stays apart; keys and paths never reach a customer page |
 | **N9 Figures and insights** | Daily record and its settings, retention, watching, one list of what needs a person | N1, N8 | Definitions above tested, with several currencies, two sources for one server, and gaps in the data |
 | **N10 Whole check** | Six designs, both databases, Chromium and WebKit, 320 px and up, speed, access | All | [Release readiness](release-readiness.md); then one Dev image after approval |
+
+**N1, upgrade and rollback, 2026-12-26.** develop, N1, develop, N1 on one database and one cache, on SQLite and on MariaDB
+11.4.9, with a simulated Tautulli. The connections, their IDs, names, switches and keys were the same after each change of
+version, also after one was renamed, and one was added, in the other version. N1 has no migration. It writes one new record,
+`connection-about`, which the older version leaves alone; the stable IDs were the same when N1 came back. Answers kept by one
+version were read by the other. 48 pages for customers and staff opened in each of the six steps, with no error logged. **Not
+covered:** the upgrade from the 2.28.0 image, which the image gates run when a PR is marked ready, and real services.
 
 N2 can run beside N0 and N1. N4 to N7 can change order. N8 does not wait for the customer pages.
 
