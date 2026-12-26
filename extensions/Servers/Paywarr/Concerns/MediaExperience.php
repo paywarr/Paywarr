@@ -6,6 +6,7 @@ use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Servers\Paywarr\Shared;
 use Throwable;
 
 /**
@@ -220,6 +221,7 @@ trait MediaExperience
             'coming' => $on('coming', fn () => $this->dashboardComing()),
             'comingUrl' => $on('coming', fn () => $this->comingSoonConfigured() ? $this->comingUrl() : null, null),
             // Paywarr Stats answers with the customer's own numbers; without it, null.
+            'states' => $quietly(fn () => $this->mediaStates()),
             'stats' => $on('stats', fn () => function_exists('event') ? (array_values(array_filter((array) event('paywarr.media.stats', [$user])))[0] ?? null) : null, null),
         ];
     }
@@ -241,7 +243,7 @@ trait MediaExperience
         }
 
         // One question to the play source for everyone who opens their dashboard in the same quarter minute.
-        return array_map(fn (array $s) => self::playingRow($s), self::streamsFor(Cache::remember('paywarr:streams:now', 15, fn () => $source->streams()), $accounts));
+        return array_map(fn (array $s) => self::playingRow($s), self::streamsFor(Shared::get(Shared::PLAYING, 15, fn () => $source->streams(), 60), $accounts));
     }
 
     public static function playingRow(array $s): array
@@ -265,11 +267,42 @@ trait MediaExperience
         return implode(' · ', array_filter([$number, trim((string) ($play['media_title'] ?? ''))]));
     }
 
+    /**
+     * How far the parts can be trusted: playing, plays (shelves) and coming, each with "state" and "at" (see Shared::state()).
+     * "none": no service is connected for it. A part that is "away" is not known; that is not the same as empty.
+     */
+    private function mediaStates(): array
+    {
+        $none = ['state' => 'none', 'at' => null];
+        $watch = $this->playSource() !== null;
+        $coming = array_map(fn (array $arr) => Shared::state(self::comingKey($arr, 30), 1800), $this->arrConnections());
+        $worst = fn (string $state) => array_filter($coming, fn (array $c) => $c['state'] === $state);
+
+        return [
+            'playing' => $watch ? Shared::state(Shared::PLAYING, 15) : $none,
+            'plays' => $watch ? Shared::state(Shared::PLAYS, 300) : $none,
+            // One Sonarr away while another answers: the list is there, and not complete.
+            'coming' => $coming === [] ? $none : (array_values($worst('away') ?: $worst('old'))[0] ?? reset($coming)),
+        ];
+    }
+
+    /** Every hour: what a customer asked for within a day is asked for again, so the first one of the day does not see yesterday's. */
+    private function renewShared(): void
+    {
+        foreach ([Shared::PLAYS => fn () => $this->recentPlays(), Shared::SHELVES => fn () => $this->shelves(), 'paywarr:coming:asked' => fn () => $this->comingSoon()] as $key => $read) {
+            try {
+                Cache::get($key) === null ?: $read();
+            } catch (Throwable) {
+                // Shared has noted why.
+            }
+        }
+    }
+
     /** Everyone's plays of the last 30 days, asked once for all customers; every reader filters with ownsDeviceRow(). */
     private function recentPlays(): array
     {
         $source = $this->playSource();
 
-        return $source === null ? [] : Cache::remember('paywarr:plays:30', 300, fn () => $source->history(time() - 30 * 86400, 3000));
+        return $source === null ? [] : Shared::get(Shared::PLAYS, 300, fn () => $source->history(time() - 30 * 86400, 3000));
     }
 }

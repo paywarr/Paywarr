@@ -28,12 +28,15 @@ final class Connections
 
     private const HEALTH = 'connection-health';
 
+    /** Beside the settings, so an older Paywarr that saves a connection does not meet it. */
+    private const ABOUT = 'connection-about';
+
     private static ?array $kept = null;
 
     /**
      * several: more than one makes sense; keys: the settings, by the name of the first connection's; needs: what must be
      * filled in; start: what the first step asks for, the needs unless said; more: what only a few shops need; test: tries the values and says what it found, or throws. Its answer: text, and options for the
-     * fields that can be chosen instead of typed. watch: a source of watch data, of which one kind is read.
+     * fields that can be chosen instead of typed; version, and can (ability => whether this one has it), only what the test saw. watch: a source of watch data, of which one kind is read.
      */
     private static function own(): array
     {
@@ -48,7 +51,7 @@ final class Connections
                         throw new SeerrException('Seerr answers, but no media server is connected to it. Finish the setup in Seerr first.');
                     }
 
-                    return ['text' => 'Seerr :version answers, for :server.', 'with' => ['version' => $version, 'server' => ucfirst($type)], 'serves' => $type];
+                    return ['text' => 'Seerr :version answers, for :server.', 'with' => ['version' => $version, 'server' => ucfirst($type)], 'serves' => $type, 'version' => $version];
                 }],
             'sonarr' => ['name' => 'Sonarr', 'icon' => 'ri-tv-2-line', 'group' => 'requests', 'several' => true, 'about' => 'Series on their way, and episode requests.',
                 'keys' => ['sonarr_url', 'sonarr_api_key'], 'needs' => ['sonarr_url', 'sonarr_api_key'],
@@ -325,6 +328,7 @@ final class Connections
                 $more['off'] = !$change['on'];
             }
             $kept[$id] = array_filter($more);
+            $moved = $before !== null && array_filter($about['needs'], fn (string $key) => preg_match('/(url|host|address)$/', $key) && self::elsewhere($before['values'][$key] ?? null, $change['values'][$key] ?? null)) !== [];
             $name = ($more['name'] ?? '') ?: $about['name'] . ($n > 1 ? " $n" : '');
             foreach (self::all() as $other) {
                 if ($other['id'] !== $id && mb_strtolower($other['name']) === mb_strtolower($name)) {
@@ -338,6 +342,9 @@ final class Connections
             if ($settings !== []) {
                 Paywarr::updateGlobalSettings($settings);
             }
+
+            // Another machine: what the old one could says nothing about it.
+            self::note($id, $moved ? ['version' => null, 'can' => [], 'at' => null] : []);
 
             return [$kept, $id];
         });
@@ -391,6 +398,7 @@ final class Connections
         $health = Paywarr::storeGet(self::HEALTH, []);
         unset($health[$id]);
         Paywarr::storePut(self::HEALTH, $health);
+        self::note($id, null);
     }
 
     /**
@@ -513,6 +521,39 @@ final class Connections
     public static function remember(string $id, array $answer): void
     {
         Paywarr::storePut(self::HEALTH, [$id => ['ok' => $answer['ok'], 'text' => $answer['text'], 'with' => $answer['with'], 'at' => time()]] + Paywarr::storeGet(self::HEALTH, []));
+        // No answer says nothing about what it can: the last that is known stays.
+        if ($answer['ok'] && isset(self::types()[strtok($id, ':')])) {
+            self::note($id, ['version' => ($answer['version'] ?? '') ?: null, 'can' => array_filter((array) ($answer['can'] ?? []), 'is_bool'), 'at' => time()]);
+        }
+    }
+
+    /**
+     * What is known of a connection itself. uid: never used again, unlike its number, so what is kept about it cannot
+     * end up at another connection. version and can: from the last test that was answered, at that time.
+     *
+     * @return array{uid: ?string, version: ?string, can: array<string, bool>, at: ?int}
+     */
+    public static function about(string $id): array
+    {
+        return (Paywarr::storeGet(self::ABOUT, [])[$id] ?? []) + ['uid' => null, 'version' => null, 'can' => [], 'at' => null];
+    }
+
+    /** Whether this connection has an ability; null: not known, which is not "no". */
+    public static function can(string $id, string $ability): ?bool
+    {
+        return self::about($id)['can'][$ability] ?? null;
+    }
+
+    private static function note(string $id, ?array $facts): void
+    {
+        Cache::lock('paywarr:connections:about', 10)->block(5, function () use ($id, $facts): void {
+            $about = Paywarr::storeGet(self::ABOUT, []);
+            $before = $about[$id] ?? [];
+            $about[$id] = $facts === null ? null : $facts + $before + ['uid' => bin2hex(random_bytes(8))];
+            if ($about[$id] !== $before) {
+                Paywarr::storePut(self::ABOUT, array_filter($about));
+            }
+        });
     }
 
     /** The last answer of each connection. @return array<string, array{ok: bool, text: string, with: array, at: int}> */
@@ -527,6 +568,9 @@ final class Connections
         foreach (self::all() as $id => $connection) {
             if ($connection['on'] && $connection['ready']) {
                 self::check($id);
+            }
+            if (self::about($id)['uid'] === null) {
+                self::note($id, []); // From before connections had one, or without a test.
             }
         }
     }
@@ -578,7 +622,7 @@ final class Connections
             });
         }
 
-        return ['text' => ':name :version answers.', 'with' => ['name' => $name, 'version' => (string) ($status['version'] ?? '')]];
+        return ['text' => ':name :version answers.', 'with' => ['name' => $name, 'version' => (string) ($status['version'] ?? '')], 'version' => (string) ($status['version'] ?? '')];
     }
 
     private static function watched(PlaySource $source): array
@@ -588,6 +632,26 @@ final class Connections
             throw new \RuntimeException($source->name() . ' answers, but watches no media server yet. Add one there first.');
         }
 
-        return ['text' => ':name answers and watches :servers.', 'with' => ['name' => $source->name(), 'servers' => implode(', ', $servers)]];
+        return ['text' => ':name answers and watches :servers.', 'with' => ['name' => $source->name(), 'servers' => implode(', ', $servers)], 'can' => array_filter([
+            'streams' => self::allowed(fn () => $source->streams()),
+            'history' => self::allowed(fn () => $source->history(time() - 86400, 1)),
+            'libraries' => self::allowed(fn () => $source->libraries()),
+            // Tautulli has no sharing rules at all, and its client says so with an empty list.
+            'rules' => $source instanceof TracearrClient ? self::allowed(fn () => $source->violations(time() - 86400, 1)) : false,
+        ], 'is_bool')];
+    }
+
+    /** true: it answered; false: it refused, or does not know the question; null: nothing was learned. */
+    private static function allowed(\Closure $ask): ?bool
+    {
+        try {
+            $ask();
+
+            return true;
+        } catch (WizarrException $e) {
+            return in_array($e->status, [401, 403, 404, 405, 501], true) ? false : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 }

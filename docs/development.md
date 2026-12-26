@@ -162,6 +162,7 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `extensions/Servers/Paywarr/SiloClient.php` | The calls to Silo, for Paywarr Stats too |
 | `extensions/Servers/Paywarr/SeerrClient.php` | The calls to Seerr (import, permissions, deletion) |
 | `extensions/Servers/Paywarr/PlaySource.php` | What Paywarr and Paywarr Stats ask of the watch data (Tracearr or Tautulli), in Tracearr's field names |
+| `extensions/Servers/Paywarr/Shared.php` | Answers all customers share: the last good one at once, renewed after the page |
 | `extensions/Servers/Paywarr/TracearrClient.php` | The calls to Tracearr, for Paywarr Stats too (streams, stopping one, rule breaks, recently added, people and their plays) |
 | `extensions/Servers/Paywarr/TautulliClient.php` | The same from Tautulli (Plex), translated to Tracearr's fields; `tests/stub_tautulli.py` and `tests/stats/stub_tautulli.py` stand in for it |
 | `extensions/Servers/Paywarr/SeerrException.php` | Error type |

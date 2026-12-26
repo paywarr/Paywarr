@@ -10,6 +10,7 @@ use Paymenter\Extensions\Servers\Paywarr\OwnClient;
 use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
 use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
+use Paymenter\Extensions\Servers\Paywarr\Shared;
 use Throwable;
 
 /**
@@ -228,7 +229,7 @@ trait Posters
                 return ['seed' => null, 'items' => []];
             }
             try {
-                $plays = Cache::remember('paywarr:recs:v2:plays', 6 * 3600, fn () => $source->history(time() - 90 * 86400, 20000));
+                $plays = Shared::get(Shared::PLAYS_90, 6 * 3600, fn () => $source->history(time() - 90 * 86400, 20000));
             } catch (Throwable $e) {
                 return ['seed' => null, 'items' => []];
             }
@@ -271,9 +272,10 @@ trait Posters
     /** New and popular titles for everyone, kept an hour. */
     public function shelves(): array
     {
-        return Cache::remember('paywarr:shelves:v3', 3600, function () {
+        $ask = function () {
             $new = [];
             $popular = [];
+            $failed = [];
             $source = $this->playSource();
             if ($source !== null) {
                 try {
@@ -285,17 +287,25 @@ trait Posters
                         }
                     }
                 } catch (Throwable $e) {
-                    // Without new titles.
+                    $failed[] = $e; // Without new titles.
                 }
                 try {
                     $popular = self::popularTitles($source->history(time() - 7 * 86400, 3000));
                 } catch (Throwable $e) {
-                    // Without popular titles.
+                    $failed[] = $e; // Without popular titles.
+                }
+                if (count($failed) === 2) {
+                    throw $failed[0];
                 }
             }
 
             return ['new' => self::keyPosters($new), 'popular' => self::keyPosters($popular)];
-        });
+        };
+        try {
+            return Shared::get(Shared::SHELVES, 3600, $ask);
+        } catch (Throwable) {
+            return ['new' => [], 'popular' => []];
+        }
     }
 
     /** The customer's half-watched titles. */
