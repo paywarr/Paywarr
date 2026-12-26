@@ -17,6 +17,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Paymenter\Extensions\Servers\Paywarr\DailyFigures;
 
 /**
  * Read-only sums for the console, worked out by the database. Amounts are kept per currency and never added
@@ -106,7 +107,7 @@ final class Figures
 
     public static function perMonth(float $amount, ?string $unit, mixed $period): float
     {
-        return $amount / (max(1, (int) $period) * (['day' => 12 / 365, 'week' => 12 * 7 / 365, 'month' => 1, 'year' => 12][$unit ?: 'month'] ?? 1));
+        return DailyFigures::perMonth($amount, $unit, (int) $period);
     }
 
     /** Products by what they bring in a month, in the shop's own currency. @return list<array{name: string, people: int, total: float}> */

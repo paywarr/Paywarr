@@ -7,6 +7,7 @@
 declare(strict_types=1);
 
 use Paymenter\Extensions\Servers\Paywarr\DailyFigures;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
 use Paymenter\Extensions\Servers\Paywarr\SeerrException;
 
@@ -83,4 +84,11 @@ test('insights: requests are counted to the last page or not at all', function (
         }
         ok($said !== '', 'an answer that is not whole is not counted');
     }
+});
+
+test('insights: one rule for whether a list of plays was cut, and one for a price per month', function () {
+    $plays = [dayPlay('2026-12-03T10:00:00', 'a', 60), dayPlay('2026-12-02T10:00:00', 'a', 60)];
+    same([null, strtotime('2026-12-02T10:00:00'), null], [PlaySources::reach($plays, 3), PlaySources::reach($plays, 2), PlaySources::reach([], 0)], 'fewer than asked for is all of them; else back to the oldest');
+    same([10.0, 10.0, 52.14, 30.42, 5.0], array_map(fn ($p) => round(DailyFigures::perMonth(...$p), 2),
+        [[10.0, 'month', 1], [120.0, 'year', 1], [12.0, 'week', 1], [1.0, 'day', 1], [15.0, 'month', 3]]), 'a month, a year, a week, a day, a quarter');
 });

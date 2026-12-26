@@ -3,6 +3,7 @@
 namespace Paymenter\Extensions\Others\PaywarrStats;
 
 use Paymenter\Extensions\Servers\Paywarr\PlaySource;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\SiloClient;
 use Throwable;
 
@@ -144,8 +145,7 @@ class AdminOverview
             });
             $attempt($this->tracearr->name(), function () use (&$titles, &$people, &$days, &$servers, $server, $customers, $now) {
                 $history = $this->tracearr->history($now - 30 * 86400, self::OVERVIEW_MAX_PLAYS);
-                if (count($history) >= self::OVERVIEW_MAX_PLAYS) {
-                    $back = min(array_map(fn ($play) => (int) strtotime((string) ($play['started_at'] ?? '')), $history));
+                if (($back = PlaySources::reach($history, self::OVERVIEW_MAX_PLAYS)) !== null) {
                     $this->incomplete = $this->tracearr->name() . ' had more than ' . number_format(self::OVERVIEW_MAX_PLAYS)
                         . ' plays in 30 days: the numbers below are only complete from ' . date('M j', $back) . '.';
                 }
@@ -175,7 +175,7 @@ class AdminOverview
                     $title = $show !== '' ? $show : (string) ($play['media_title'] ?? '') . (($play['media_type'] ?? '') === 'movie' && !empty($play['year']) ? ' (' . $play['year'] . ')' : '');
                     $poster = (string) ($play['poster_url'] ?? '');
                     $this->addTitle($titles, $title, $show !== '' ? 'show' : (string) ($play['media_type'] ?? ''), 1, $ms,
-                        PaywarrStats::isPosterPath($poster) ? $poster : '', $name, $who['name'] ?? $username, TitleKey::ofPlay($play));
+                        PaywarrStats::isPosterPath($poster) ? $poster : '', $name, $who['name'] ?? $username, TitleKey::ofPlay($play), $who ? 'c|' . strtolower($who['email'] ?? '') : 'u|' . strtolower($type . '|' . $name . '|' . $username));
                 }
             });
             $attempt($this->tracearr->name(), function () use (&$servers, $names, $customers) {
@@ -200,7 +200,7 @@ class AdminOverview
         uasort($people, fn ($a, $b) => [$b['watch_ms'], $b['plays']] <=> [$a['watch_ms'], $a['plays']]);
         $titles = array_slice(array_values($titles), 0, 12);
         foreach ($titles as &$title) {
-            $title['viewers'] = array_keys($title['viewers']);
+            $title['viewers'] = array_values($title['viewers']);
             $title['servers'] = array_keys($title['servers']);
         }
         unset($title);
@@ -391,7 +391,7 @@ class AdminOverview
     }
 
     /** $key: the title's TitleKey; without one (Silo), by name. */
-    private function addTitle(array &$titles, string $title, string $type, int $plays, int $ms, string $poster, string $server = '', string $viewer = '', string $key = ''): void
+    private function addTitle(array &$titles, string $title, string $type, int $plays, int $ms, string $poster, string $server = '', string $viewer = '', string $key = '', string $person = ''): void
     {
         if ($title === '') {
             return;
@@ -407,7 +407,7 @@ class AdminOverview
             $titles[$key]['servers'][$server] = true;
         }
         if ($viewer !== '') {
-            $titles[$key]['viewers'][$viewer] = true;
+            $titles[$key]['viewers'][$person ?: $viewer] = $viewer; // two people can have one name
         }
     }
 

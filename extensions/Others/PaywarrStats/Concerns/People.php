@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Paymenter\Extensions\Others\PaywarrStats\PeopleStats;
 use Paymenter\Extensions\Others\PaywarrStats\TitleKey;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Throwable;
 
 /**
@@ -97,22 +98,14 @@ trait People
         $since = $now - self::PEOPLE_DAYS * PeopleStats::DAY;
         $plays = [];
         $cut = [];
-        // Back to when $rows reach, when there were more than could be read.
-        $reach = fn (array $rows, callable $started): ?int => count($rows) >= self::PEOPLE_MAX_PLAYS
-            ? min(array_map($started, $rows)) : null;
         if ($this->watchConfigured()) {
             $source = [];
             try {
                 $history = $this->client()->history($since, self::PEOPLE_MAX_PLAYS);
-                if (($back = $reach($history, fn ($play) => (int) strtotime((string) ($play['started_at'] ?? '')))) !== null) {
+                if (($back = PlaySources::reach($history, self::PEOPLE_MAX_PLAYS)) !== null) {
                     $cut[$this->watchName()] = $back;
                 }
-                // How many servers each name played on here: a name on two of them is only matched by its server.
-                $serversOf = [];
-                foreach ($history as $play) {
-                    $serversOf[strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? ''))][strtolower((string) ($play['server_name'] ?? ''))] = true;
-                }
-                $hints = ['servers_of' => array_map('count', $serversOf), 'servers' => $this->peopleServerNames(), 'externals' => $this->peopleExternalIds()];
+                $hints = $this->peopleHints($history);
                 foreach ($this->normalizeTracearr($history) as $play) {
                     $source[] = $this->peopleTracearrPlay($play, $owners, $hints);
                 }
@@ -131,7 +124,7 @@ trait People
                 }
                 try {
                     $history = $this->silo()->history(substr($key, 5), self::PEOPLE_MAX_PLAYS, $since);
-                    if (($back = $reach($history, fn ($play) => (int) strtotime((string) ($play['started_at'] ?? '')))) !== null) {
+                    if (($back = PlaySources::reach($history, self::PEOPLE_MAX_PLAYS)) !== null) {
                         $cut['Silo'] = max($cut['Silo'] ?? 0, $back);
                     }
                     foreach ($history as $play) {
@@ -235,6 +228,8 @@ trait People
 
         return [
             'who' => $owner['who'] ?? null,
+            // Who it is without a customer: the server's own user ID, on that server; the name where the source has no ID.
+            'account' => strtolower($type . '|' . (($play['server_id'] ?? '') ?: ($play['server_name'] ?? '')) . '|' . (($play['user']['server_user_id'] ?? '') !== '' ? 'id:' . $play['user']['server_user_id'] : $username)),
             'username' => $username,
             'server' => (string) ($play['server_name'] ?? ''),
             'server_type' => $type,
@@ -256,6 +251,18 @@ trait People
             // Tracearr 3.3: the profile (Silo, tofa) when it isn't the account's main one.
             'profile' => trim((string) ($play['profile'] ?? '')),
         ];
+    }
+
+    /** What ownerOfPlay() needs beside the owners, for these plays. */
+    private function peopleHints(array $history): array
+    {
+        // How many servers each name played on here: a name on two of them is only matched by its server.
+        $serversOf = [];
+        foreach ($history as $play) {
+            $serversOf[strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? ''))][strtolower((string) ($play['server_name'] ?? ''))] = true;
+        }
+
+        return ['servers_of' => array_map('count', $serversOf), 'servers' => $this->peopleServerNames(), 'externals' => $this->peopleExternalIds()];
     }
 
     /** Tracearr's server_user_id => the media server's own ID (external_user_id); none when they can't be read. */
@@ -326,6 +333,7 @@ trait People
 
         return [
             'who' => $owner['who'] ?? null,
+            'account' => 'silo|silo|' . (($play['user_id'] ?? '') !== '' ? 'id:' . $play['user_id'] : strtolower((string) ($play['username'] ?? ''))),
             'username' => (string) ($play['username'] ?? ''),
             'server' => (string) ($owner['server'] ?? 'Silo') ?: 'Silo',
             'server_type' => 'silo',
@@ -408,7 +416,7 @@ trait People
                 'paid_total' => array_sum(array_column($paid, 'total')),
                 'paid_count' => count($paid),
                 'unpaid' => count($unpaid),
-                'unpaid_total' => array_sum(array_column($unpaid, 'total')),
+                'unpaid_total' => array_sum(array_column($unpaid, 'remaining')),
                 'currency' => (string) ($mine[0]['currency'] ?? ($list[0]->currency_code ?? '')),
                 'requests' => $ownRequests ? [
                     'used' => array_sum(array_column($ownRequests, 'used')),
@@ -455,6 +463,7 @@ trait People
                     'number' => (string) ($invoice->number ?? $invoice->id),
                     'status' => (string) $invoice->status,
                     'total' => (float) $invoice->total,
+                    'remaining' => (float) $invoice->remaining,
                     'currency' => (string) ($invoice->currency_code ?? ''),
                     'at' => $invoice->created_at ? strtotime((string) $invoice->created_at) : null,
                 ];

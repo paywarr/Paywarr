@@ -12,6 +12,7 @@ require __DIR__ . '/../../extensions/Servers/Paywarr/PlaySource.php';
 require __DIR__ . '/../../extensions/Servers/Paywarr/TracearrClient.php';
 require __DIR__ . '/../../extensions/Servers/Paywarr/TautulliClient.php';
 require __DIR__ . '/../../extensions/Servers/Paywarr/PlaySources.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/DailyFigures.php';
 require __DIR__ . '/../../extensions/Servers/Paywarr/SiloClient.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/AdminOverview.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/BusinessOverview.php';
@@ -1565,13 +1566,13 @@ test('business: the page shows it, in Danish too, and rows are read from Payment
     same(3, $overview['business']['paying'], 'three paying customers');
     $overview['business'] = business([sub(['expires_at' => time() + 86400]), sub(['email' => 'ole@example.com', 'name' => 'Ole', 'discord_left' => time()])], [], [], []);
     $html = $stats->adminHtml($overview);
-    foreach (['Monthly revenue', '100.00 DKK', 'Subscriptions per server', 'Media servers', 'History only', 'Renewing soon', 'Revenue per product', 'Not watching', 'Left the Discord', 'Requests used', 'By Ole Test', 'ps-legend'] as $needle) {
+    foreach (['Monthly recurring, media', '100.00 DKK', 'Subscriptions per server', 'Media servers', 'History only', 'Renewing soon', 'Revenue per product', 'Not watching', 'Left the Discord', 'Requests used', 'By Ole Test', 'ps-legend'] as $needle) {
         ok(str_contains($html, $needle), "shows \"$needle\"");
     }
     $da = inLocale('da', fn () => $stats->adminHtml($overview));
     ok(str_contains($da, 'Månedlig indtægt') && str_contains($da, '100,00 DKK'), 'Danish, with a decimal comma');
     $overview['business'] = null;
-    ok(!str_contains($stats->adminHtml($overview), 'Monthly revenue'), 'without it, the rest still shows');
+    ok(!str_contains($stats->adminHtml($overview), 'Monthly recurring, media'), 'without it, the rest still shows');
 });
 
 test('remind inactive: paying customers who watched nothing for N days, once a month; new ones, trials and unknowns left alone', function () {
@@ -1655,6 +1656,32 @@ function aCustomer(int $id, string $name, array $extra = []): array
         'products' => ['Jellyfin Plus'], 'status' => 'active', 'trial' => false, 'servers' => ['Jellyfin'], 'paid_total' => 30.0, 'paid_count' => 3,
         'unpaid' => 0, 'unpaid_total' => 0.0, 'currency' => 'USD', 'requests' => null, 'tickets' => 0, 'open_tickets' => 0, 'invoices' => [], 'ticket_list' => []];
 }
+
+test('viewers: one name, or one ID, on two servers is two people; a customer is one everywhere', function () {
+    $stats = overviewStats();
+    $play = fn (string $server, string $name, string $id) => ['server_type' => 'jellyfin', 'server_id' => $server, 'server_name' => $server, 'user' => ['username' => $name, 'server_user_id' => $id],
+        'media_type' => 'movie', 'media_title' => 'Arrival', 'started_at' => date('c', time() - 86400), 'duration_ms' => 3600000, 'watched' => true];
+    $viewers = function (array $plays) use ($stats) {
+        $plays = array_map(fn ($p) => $stats->peopleTracearrPlay($p, []), $plays);
+        $people = new \Paymenter\Extensions\Others\PaywarrStats\PeopleStats($plays, [], time());
+        preg_match('/(\d+) viewers/', $text = $stats->serverYearText($plays, (int) date('Y', time() - 86400)), $year);
+
+        return [(int) ($year[1] ?? -1), array_sum(array_column($people->servers(), 'viewers')), $text];
+    };
+    same([2, 2], array_slice($viewers([$play('North', 'anna', ''), $play('South', 'anna', '')]), 0, 2), 'one name on two servers');
+    same([2, 2], array_slice($viewers([$play('North', 'anna', '7'), $play('South', 'bo', '7')]), 0, 2), 'one ID on two servers');
+    same([1, 1], array_slice($viewers([$play('North', 'anna', '7'), $play('North', 'anna.new', '7')]), 0, 2), 'a new name on one server is the same person');
+    same(1, count(array_unique(array_map(\Paymenter\Extensions\Others\PaywarrStats\PeopleStats::person(...), [aPlay(4, 'North', 'A', 60, 1), aPlay(4, 'South', 'A', 60, 1)]))), 'a customer linked on both');
+});
+
+test('year in review: a list that was cut says from when it counts', function () {
+    $from = strtotime('2026-06-05 12:00');
+    $year = stats()->summarizeYear([aPlay(1, 'Jellyfin', 'Arrival', 120, 0, ['started' => strtotime('2026-07-01 20:00')])], 2026, $from);
+    $html = stats()->wrappedHtml($year);
+    ok(str_contains($html, 'Counted from Jun 5') && !str_contains($html, 'It started on'), 'the customer\'s year');
+    ok(str_contains(stats()->serverYearText([aPlay(1, 'Jellyfin', 'Arrival', 120, 0, ['started' => strtotime('2026-07-01 20:00')])], 2026, $from), 'Counted from Jun 5'), 'the server\'s year');
+    same(null, stats()->summarizeYear([], 2026, strtotime('2025-03-01'))['from'], 'cut before the year began: the whole year');
+});
 
 test('customers: plays, watch time and the trend against the 30 days before; short plays don\'t count', function () {
     $people = new \Paymenter\Extensions\Others\PaywarrStats\PeopleStats([

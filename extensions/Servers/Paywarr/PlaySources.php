@@ -9,6 +9,16 @@ namespace Paymenter\Extensions\Servers\Paywarr;
  */
 final class PlaySources implements PlaySource
 {
+    /**
+     * Whether a list of plays was cut at $max, and then back to when it reaches: only from there on is it complete. Null: all of it
+     * was read. Everyone who adds plays up asks here, so a part is never shown as the whole.
+     */
+    public static function reach(array $plays, int $max): ?int
+    {
+        return $plays === [] || count($plays) < $max ? null
+            : min(array_map(fn ($play) => strtotime((string) ($play['started_at'] ?? '')) ?: PHP_INT_MAX, $plays));
+    }
+
     /** @param array<int, PlaySource> $sources by the connection's number */
     public function __construct(private readonly array $sources) {}
 

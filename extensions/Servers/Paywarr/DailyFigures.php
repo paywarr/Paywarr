@@ -14,7 +14,7 @@ final class DailyFigures
 {
     /** name, what it means, how a period is read (last: as it stood, sum, max), what it is, and what it needs a person to be allowed. */
     public const FIGURES = [
-        'monthly' => ['Recurring each month', 'What active recurring subscriptions bring in a month, as they stood at the first count of the day. A yearly price counts as a twelfth.', 'last', 'money', 'services'],
+        'monthly' => ['Monthly recurring', 'What active recurring subscriptions bring in a month, as they stood at the first count of the day. A yearly price counts as a twelfth.', 'last', 'money', 'services'],
         'active' => ['Active subscriptions', 'Active recurring subscriptions at the first count of the day.', 'last', 'number', 'services'],
         'received' => ['Received', 'Successful payments less refunds, by the day of the payment. Paying with credit is not counted twice.', 'sum', 'money', 'invoices'],
         'unpaid' => ['Outstanding', 'What remained on unpaid invoices at the first count of the day.', 'last', 'money', 'invoices'],
@@ -23,6 +23,12 @@ final class DailyFigures
         'peak' => ['Screens at once, highest', 'The most screens in use at the same time that day, of the times it was looked at.', 'max', 'number', 'media'],
         'asked' => ['Requests made', 'Titles asked for in Seerr that day, whether or not they were approved.', 'sum', 'number', 'media'],
     ];
+
+    /** A price per billing period as a price per month: a year is 12 months and 365 days. Every monthly figure is made here. */
+    public static function perMonth(float $amount, ?string $unit, int $period): float
+    {
+        return $amount / (max(1, $period) * match ($unit) { 'hour' => 12 / 8760, 'day' => 12 / 365, 'week' => 84 / 365, 'year' => 12, default => 1 });
+    }
 
     /** Not kept: the shop's payments go back to its first day. */
     public const LIVE = ['received'];

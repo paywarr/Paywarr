@@ -4,7 +4,7 @@
     [$word, $tone] = Person::standing($person);
 @endphp
 <dl class="c-facts">
-    @isset($monthly)<div><dt>{{ __('Each month') }}</dt><dd>{{ implode(' + ', Figures::lines($monthly)) }}</dd></div>@endisset
+    @isset($monthly)<div><dt>{{ __('Monthly recurring') }}</dt><dd>{{ implode(' + ', Figures::lines($monthly)) }}</dd></div>@endisset
     @if ($invoices !== null)<div><dt>{{ __('Paid so far') }}</dt><dd>{{ implode(' + ', Figures::lines($paid)) }}</dd></div><div @if ($owes) data-tone="warn" @endif><dt>{{ __('Owes') }}</dt><dd>{{ implode(' + ', Figures::lines($owes)) }}</dd></div>@endif
     @if ($access !== null)<div><dt>{{ __('Shop access') }}</dt><dd class="is-word">{{ ['none' => __('No application'), 'pending' => __('Has applied'), 'invited' => __('Invited'), 'approved' => __('Approved'), 'declined' => __('Declined'), 'revoked' => __('Revoked')][$access] ?? $access }}</dd></div>@endif
 </dl>

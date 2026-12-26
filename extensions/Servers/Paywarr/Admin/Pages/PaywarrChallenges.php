@@ -114,9 +114,24 @@ class PaywarrChallenges extends Page implements HasTable
                 TextColumn::make('progress')->label('Top')->state(fn (array $record) => self::top($record))->wrap(),
                 TextColumn::make('status')->label('Status')->badge()
                     ->formatStateUsing(fn (string $state) => match ($state) { 'running' => 'Running', 'planned' => 'Planned', 'ending' => 'Ending', default => 'Done' })
+                    ->description(fn (array $record) => empty($record['counted_from']) || !empty($record['awarded']) ? null : 'Counted from ' . date('M j', $record['counted_from'])
+                        . ': there are more plays than can be read at once.' . (Paywarr::challengeWaits($record) ? ' The prizes wait for you.' : ''))->wrap()
                     ->color(fn (string $state) => match ($state) { 'running' => 'success', 'planned' => 'info', 'ending' => 'warning', default => 'gray' }),
             ])
             ->recordActions([
+                Action::make('settle')->label('Give the prizes')->icon('ri-gift-line')->requiresConfirmation()
+                    ->modalDescription(fn (array $record) => $record['made'] . ' reached the goal by the plays that could be read. Older plays are missing, so someone can have been missed.')
+                    ->visible(fn (array $record) => Paywarr::challengeWaits($record) && Auth::user()?->hasPermission('admin.services.update'))
+                    ->action(function (array $record) {
+                        abort_unless((bool) Auth::user()?->hasPermission('admin.services.update'), 403);
+                        try {
+                            $winners = (new Paywarr([]))->settleChallenge($record['id']);
+                            Notification::make()->title(count($winners) . ' got the prize')->success()->send();
+                        } catch (Throwable $e) {
+                            Notification::make()->title('No prizes given')->body($e->getMessage())->danger()->send();
+                        }
+                        $this->resetTable();
+                    }),
                 Action::make('delete')->label('Delete')->icon('ri-delete-bin-line')->color('danger')->requiresConfirmation()
                     ->modalDescription('Removes the challenge. Prizes already given stay.')
                     ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.services.update'))

@@ -5,6 +5,7 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Throwable;
 
 /**
@@ -146,7 +147,7 @@ trait MonthlyReport
         if ($plays === null && $source !== null) {
             try {
                 $plays = $source->history($from, 20000);
-                $cut = count($plays) >= 20000 ? min(array_map(fn ($p) => strtotime((string) ($p['started_at'] ?? '')) ?: PHP_INT_MAX, $plays)) : null;
+                $cut = PlaySources::reach($plays, 20000);
                 $plays = array_values(array_filter($plays, fn ($p) => (strtotime((string) ($p['started_at'] ?? '')) ?: 0) < $to));
                 $violations ??= array_values(array_filter($source->violations($from), fn ($v) => (strtotime((string) ($v['created_at'] ?? '')) ?: 0) < $to));
             } catch (Throwable $e) {

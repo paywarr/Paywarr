@@ -646,12 +646,18 @@ final class Connections
 
     private static function watched(PlaySource $source): array
     {
+        if ($source instanceof TautulliClient) {
+            $source->check(); // its servers() names a server whatever the answer
+        }
         $servers = array_column($source->servers(), 'server_name');
         if ($servers === []) {
             throw new \RuntimeException($source->name() . ' answers, but watches no media server yet. Add one there first.');
         }
 
-        return ['text' => ':name answers and watches :servers.', 'with' => ['name' => $source->name(), 'servers' => implode(', ', $servers)], 'can' => array_filter([
+        $exposed = $source instanceof TautulliClient && !$source->keyInHeader();
+
+        return ['text' => $exposed ? ':name answers and watches :servers. It takes its key only in the address, where a proxy in between can log it: update it to 2.18 or newer.' : ':name answers and watches :servers.',
+            'with' => ['name' => $source->name(), 'servers' => implode(', ', $servers)], 'can' => array_filter([
             'streams' => self::allowed(fn () => $source->streams()),
             'history' => self::allowed(fn () => $source->history(time() - 86400, 1)),
             'libraries' => self::allowed(fn () => $source->libraries()),

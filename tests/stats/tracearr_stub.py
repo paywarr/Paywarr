@@ -84,7 +84,7 @@ class Handler(BaseHTTPRequestHandler):
             STATE.setdefault("tautulli", stub_tautulli.fresh()).update(body)
             return self.send_json(200, STATE["tautulli"])
         if path == "/tautulli/api/v2":
-            status, payload, extra = stub_tautulli.handle(STATE, query)
+            status, payload, extra = stub_tautulli.handle(STATE, query, self.headers.get("X-Api-Key"))
             if isinstance(payload, bytes):
                 return self.send_raw(status, extra.get("Content-Type", "application/octet-stream"), payload)
             return self.send_json(status, payload)

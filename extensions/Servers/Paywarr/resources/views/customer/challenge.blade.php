@@ -1,4 +1,4 @@
-{{-- Challenges the customer sees: $challenges with goal, mine, percent, done, awarded, leaderboard, updated. --}}
+{{-- Challenges the customer sees: $challenges with goal, mine, percent, done, awarded, leaderboard, updated and counted_from (a time when older plays are missing). --}}
 @extendsFirst(['customer.frame', 'wizarr::customer.frame'])
 @section('customer')
 @if (!$challenges)
@@ -14,6 +14,9 @@
             <p style="font-weight:700;margin-bottom:.8rem">{{ $c['awarded'] ? $t('You made it, and the prize is yours!') : $t('You made it! The prize comes when the challenge ends.') }}</p>
         @endif
         <div style="font-weight:700;margin-bottom:.3rem">{{ $t('Leaderboard') }}</div><div style="white-space:pre-line;opacity:.9">{{ $c['leaderboard'] ?: $t('Nobody yet. Be the first!') }}</div>
+        @if (!empty($c['counted_from']))
+            <div style="opacity:.8;font-size:.85rem;margin-top:.6rem">{{ $t('Counted from :date: there are more plays than can be read at once.', ['date' => date($t('M j'), $c['counted_from'])]) }}</div>
+        @endif
         @if ($c['updated'])
             <div style="opacity:.6;font-size:.85rem;margin-top:.6rem">{{ $t('Updated :time', ['time' => date('H:i', $c['updated'])]) }}</div>
         @endif

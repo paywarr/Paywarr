@@ -5,8 +5,11 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
 use Throwable;
 
 /**
@@ -96,15 +99,19 @@ trait Challenges
         return $progress;
     }
 
-    /** The progress to keep, and whether the prizes are given now. While plays are missing nobody goes back, and the prizes wait three days at most. */
-    public static function challengeStep(array $c, array $progress, bool $whole, int $now): array
+    /**
+     * The progress to keep, and whether the prizes are given now. While plays are missing nobody goes back, and the prizes wait three
+     * days at most. $from: back to when a list that was cut reaches; when that is after the start, only staff give the prizes.
+     */
+    public static function challengeStep(array $c, array $progress, bool $whole, int $now, ?int $from = null): array
     {
-        foreach ($whole ? [] : ($c['progress'] ?? []) as $user => $before) {
+        $cut = $from !== null && $from > $c['starts'];
+        foreach ($whole && !$cut ? [] : ($c['progress'] ?? []) as $user => $before) {
             $progress[$user] = max($before, $progress[$user] ?? 0);
         }
         arsort($progress);
 
-        return [$progress, $now >= $c['ends'] + ($whole ? 0 : 3 * 86400)];
+        return [$progress, !$cut && $now >= $c['ends'] + ($whole ? 0 : 3 * 86400)];
     }
 
     /** Every active customer: account => user ID as challengeProgress() takes it, their Silo accounts, and playOwners(). */
@@ -133,12 +140,14 @@ trait Challenges
         return [$byAccount, $silo, $this->playOwners($services)];
     }
 
-    /** The plays since $since, from Tracearr and Silo, as challengeProgress() takes them. $whole turns false when some can't be read. */
-    private function challengePlays(int $since, array $silo, array $owners, bool &$whole = true): array
+    /** The plays since $since, from Tracearr and Silo, as challengeProgress() takes them. $whole turns false when some can't be read; $from is set when there were too many. */
+    private function challengePlays(int $since, array $silo, array $owners, bool &$whole = true, ?int &$from = null): array
     {
         $plays = [];
         if (($source = $this->playSource()) !== null) {
-            foreach ($source->history($since, 20000) as $p) {
+            $history = $source->history($since, 20000);
+            $from = PlaySources::reach($history, 20000);
+            foreach ($history as $p) {
                 $type = (string) ($p['media_type'] ?? '');
                 $plays[] = ['user|' . self::playOwner($owners, $p), $type,
                     $type === 'episode' ? ($p['show_title'] ?? '') . '|' . ($p['media_title'] ?? '') : (string) ($p['media_title'] ?? ''),
@@ -147,7 +156,15 @@ trait Challenges
         }
         foreach ($silo as [$service, $id]) {
             try {
-                foreach ($this->forServiceServer($service)->client()->watchHistory($id, 200) as $p) {
+                $client = $this->forServiceServer($service)->client();
+                if (!$client instanceof SiloClient) {
+                    throw new \RuntimeException('Not a Silo server.');
+                }
+                $history = $client->history((string) $id, 5000, $since);
+                if (($back = PlaySources::reach($history, 5000)) !== null && $back > $since) {
+                    $from = max($from, $back);
+                }
+                foreach ($history as $p) {
                     $started = strtotime((string) ($p['started_at'] ?? '')) ?: 0;
                     if ($started < $since) {
                         continue;
@@ -171,7 +188,12 @@ trait Challenges
      */
     public function runChallenges(?int $now = null): array
     {
-        $now ??= time();
+        // Not beside staff giving the prizes: nobody gets one twice.
+        return Cache::lock('paywarr:challenges', 900)->get(fn () => $this->countChallenges($now ?? time())) ?: [];
+    }
+
+    private function countChallenges(int $now): array
+    {
         $all = self::challenges();
         $busy = array_filter($all, fn ($c) => in_array(self::challengeStatus($c, $now), ['running', 'ending'], true));
         if (!$busy) {
@@ -181,29 +203,61 @@ trait Challenges
         try {
             [$byAccount, $silo, $owners] = $this->challengeAccounts();
             $whole = true;
-            $plays = $this->challengePlays(min(array_column($busy, 'starts')), $silo, $owners, $whole);
+            $from = null;
+            $plays = $this->challengePlays(min(array_column($busy, 'starts')), $silo, $owners, $whole, $from);
         } catch (Throwable $e) {
             Log::warning('Paywarr: challenges not updated: ' . $e->getMessage());
 
             return [];
         }
         foreach ($busy as $id => $c) {
-            [$all[$id]['progress'], $ends] = self::challengeStep($c, self::challengeProgress($c, $plays, $byAccount), $whole, $now);
+            [$all[$id]['progress'], $ends] = self::challengeStep($c, self::challengeProgress($c, $plays, $byAccount), $whole, $now, $from);
+            $all[$id]['counted_from'] = $from !== null && $from > $c['starts'] ? $from : null;
             $all[$id]['progress_at'] = $now;
             if ($c['announce'] && !$c['announced']) {
                 $all[$id]['announced'] = $now;
                 $this->announce('🏆 **' . $c['title'] . '**' . "\n" . $this->challengeGoalText($c) . "\n" . self::t('Prize: :prize', ['prize' => $this->prizeText($c)]) . "\n" . $this->challengeUrl());
             }
             if ($ends) {
-                $all[$id]['winners'] = $this->awardChallenge($all[$id]);
-                $all[$id]['awarded'] = $now;
-                $this->announce('🏆 **' . $c['title'] . '**: ' . self::t(':count made it!', ['count' => count($all[$id]['winners'])]) . "\n" . $this->leaderboardText($all[$id]));
+                $all[$id] = $this->finishChallenge($all[$id], $now);
                 $done[] = $id;
             }
             self::putChallenges($all); // after each, so a prize is never given twice
         }
 
         return $done;
+    }
+
+    private function finishChallenge(array $c, int $now): array
+    {
+        $c['winners'] = $this->awardChallenge($c);
+        $c['awarded'] = $now;
+        $this->announce('🏆 **' . $c['title'] . '**: ' . self::t(':count made it!', ['count' => count($c['winners'])]) . "\n" . $this->leaderboardText($c));
+
+        return $c;
+    }
+
+    /** Ended, but not every play could be counted: staff look at it and give the prizes. */
+    public static function challengeWaits(array $c, ?int $now = null): bool
+    {
+        return !empty($c['counted_from']) && self::challengeStatus($c, $now) === 'ending';
+    }
+
+    /** Staff give the prizes of a challenge that waits for them, on the progress that is known. Returns the winners' user IDs. */
+    public function settleChallenge(string $id): array
+    {
+        $winners = Cache::lock('paywarr:challenges', 900)->get(function () use ($id): array {
+            $all = self::challenges();
+            if (!isset($all[$id]) || !self::challengeWaits($all[$id])) {
+                throw new \App\Exceptions\DisplayException('This challenge does not wait for you any more.');
+            }
+            $all[$id] = $this->finishChallenge($all[$id], time());
+            self::putChallenges($all);
+
+            return $all[$id]['winners'];
+        });
+
+        return is_array($winners) ? $winners : throw new \App\Exceptions\DisplayException('The challenges are being counted. Try again in a minute.');
     }
 
     /** Gives the prizes to those who reached the goal; returns their user IDs. */
@@ -325,7 +379,8 @@ trait Challenges
 
             return ['title' => $c['title'], 'goal_text' => $this->challengeGoalText($c), 'prize' => $this->prizeText($c), 'goal' => $c['goal'], 'mine' => $mine,
                 'percent' => min(100, (int) round($mine / max(1, $c['goal']) * 100)), 'done' => $mine >= $c['goal'], 'awarded' => !empty($c['awarded']),
-                'leaderboard' => $this->leaderboardText($c), 'updated' => (int) $c['progress_at']];
+                'leaderboard' => $this->leaderboardText($c), 'updated' => (int) $c['progress_at'],
+                'counted_from' => empty($c['awarded']) ? ($c['counted_from'] ?? null) : null];
         }, self::visibleChallenges());
 
         return CustomerPage::show('challenge', self::t('Challenge'), ['challenges' => $challenges]);

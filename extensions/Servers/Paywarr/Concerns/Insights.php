@@ -9,6 +9,7 @@ use Paymenter\Extensions\Others\PaywarrConsole\Figures;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\DailyFigures;
 use Paymenter\Extensions\Servers\Paywarr\MediaFlow;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\Shared;
 use Throwable;
 
@@ -85,7 +86,7 @@ trait Insights
             return;
         }
         $plays = $source->history((int) strtotime($missing[0]), self::INSIGHT_PLAYS);
-        foreach (DailyFigures::fromPlays($plays, $source->servers(), $missing[0], end($missing), count($plays) >= self::INSIGHT_PLAYS) as $day => $counted) {
+        foreach (DailyFigures::fromPlays($plays, $source->servers(), $missing[0], end($missing), PlaySources::reach($plays, self::INSIGHT_PLAYS) !== null) as $day => $counted) {
             foreach (in_array($day, $missing, true) ? $figures : [] as $figure) {
                 DailyFigures::keep($figure, $day, $counted[$figure]);
             }

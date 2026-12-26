@@ -9,8 +9,8 @@ use Throwable;
 /**
  * Tautulli (Plex only), as a PlaySource: what plays now, stopping a stream,
  * plays, what was added and the libraries, translated to Tracearr's field
- * names. Tautulli takes its key in the address only, so the key is never
- * put in an error (errors give the command, not the address). Tautulli has
+ * names. From 2.18.0 Tautulli takes its key in a header; before that in the
+ * address only, so errors give the command, never the address. Tautulli has
  * no rule breaks, so there is no sharing check with it.
  */
 class TautulliClient implements PlaySource
@@ -358,8 +358,7 @@ class TautulliClient implements PlaySource
         [$kind, $id, $width] = [...explode(':', $path), 300];
         $what = $kind === 'tautulli-art' ? ['img' => '/library/metadata/' . $id . '/art', 'width' => $width, 'height' => intdiv($width * 9, 16)] : ['rating_key' => $id, 'width' => 300, 'height' => 450];
         try {
-            $response = Http::withHeaders(['Accept' => 'image/*'])->timeout($this->timeout)->withoutRedirecting()
-                ->get(rtrim($this->baseUrl, '/') . '/api/v2?' . http_build_query(['apikey' => $this->apiKey, 'cmd' => 'pms_image_proxy', 'img_format' => 'jpg'] + $what));
+            $response = $this->ask(['cmd' => 'pms_image_proxy', 'img_format' => 'jpg'] + $what, 'image/*');
         } catch (Throwable $e) {
             return null;
         }
@@ -398,14 +397,45 @@ class TautulliClient implements PlaySource
         return $rows;
     }
 
+    /** Asks what needs the key, and throws where the rest of the client makes do: for the connection test. */
+    public function check(): void
+    {
+        $this->call('get_server_info');
+    }
+
+    /** Whether this Tautulli takes its key in a header; asked anew once a day, so an update is noticed. */
+    public function keyInHeader(): bool
+    {
+        return Cache::get($this->oldKey()) === null;
+    }
+
+    private function oldKey(): string
+    {
+        return 'paywarr:tautulli:key-in-address:' . hash('sha256', rtrim($this->baseUrl, '/'));
+    }
+
+    /** One question to Tautulli, with the key in the header from 2.18.0. What this throws has the address in it: never pass it on. @return \Illuminate\Http\Client\Response */
+    private function ask(array $params, string $accept): object
+    {
+        $header = $this->keyInHeader();
+        $response = Http::withHeaders(['Accept' => $accept] + ($header ? ['X-Api-Key' => $this->apiKey] : []))->timeout($this->timeout)->withoutRedirecting()
+            ->get(rtrim($this->baseUrl, '/') . '/api/v2?' . http_build_query(($header ? [] : ['apikey' => $this->apiKey]) + $params));
+        // Before 2.18.0 a key in the header is not seen at all. Nothing was done yet, so the same is asked again.
+        if ($header && stripos($response->body(), 'Parameter apikey is required') !== false) {
+            Cache::put($this->oldKey(), true, 86400);
+
+            return $this->ask($params, $accept);
+        }
+
+        return $response;
+    }
+
     /** The "data" of an API command. */
     private function call(string $cmd, array $params = []): array
     {
         try {
-            $response = Http::withHeaders(['Accept' => 'application/json'])->timeout($this->timeout)->withoutRedirecting()
-                ->get(rtrim($this->baseUrl, '/') . '/api/v2?' . http_build_query(['apikey' => $this->apiKey, 'cmd' => $cmd] + $params));
+            $response = $this->ask(['cmd' => $cmd] + $params, 'application/json');
         } catch (Throwable $e) {
-            // The library's message has the address, and with it the key.
             throw new WizarrException('Could not reach Tautulli (' . $cmd . '). Check the Tautulli URL.');
         }
         $status = $response->status();

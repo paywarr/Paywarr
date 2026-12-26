@@ -156,7 +156,7 @@ By decision D1, phase 5 (Customer Experience) now comes before phases 0–1.
 | N10 Whole check | Passed with simulated services; [what was not run](next-experience.md#n10-the-whole-check) |
 | Remove the five retired designs | Not started; a pull request of its own. They stay as a way back until then |
 
-Next: try the Dev image with real media services and a real iPhone, then the open faults #266 to #270. A stable release needs its own review and approval.
+Next: try the Dev image with real media services and a real iPhone, then #270 (a BTCPay test that failed once). A stable release needs its own review and approval.
 
 ### Evidence: real server and sandbox (updated 2026-12-21)
 

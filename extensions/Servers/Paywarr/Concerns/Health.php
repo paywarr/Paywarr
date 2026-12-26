@@ -201,6 +201,9 @@ trait Health
                     . (($server['reason'] ?? '') !== '' ? ': ' . $this->shorten((string) $server['reason']) : '') . '.';
             }
         }
+        foreach (array_filter(self::challenges(), fn ($c) => self::challengeWaits($c, $now)) as $challenge) {
+            $problems[] = 'The challenge "' . $challenge['title'] . '" has ended, but there were more plays than can be read at once. Look at it under Paywarr -> Challenges and give the prizes.';
+        }
         array_push($problems, ...$this->unlinkedServers());
 
         return $problems;

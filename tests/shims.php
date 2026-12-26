@@ -144,6 +144,19 @@ namespace App\Models {
         /** @var array<int, User> what User::find() finds */
         public static array $all = [];
 
+        public static function whereIn(string $column, array $ids): object
+        {
+            $found = array_intersect_key(self::$all, array_flip($ids));
+
+            return new class($found) {
+                public function __construct(private array $found) {}
+
+                public function get(): static { return $this; }
+
+                public function keyBy(string $key): array { return $this->found; }
+            };
+        }
+
         public static function find($id): ?User
         {
             return self::$all[(int) $id] ?? null;

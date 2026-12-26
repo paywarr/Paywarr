@@ -4,6 +4,7 @@
 
 use App\Exceptions\DisplayException;
 use App\Models\Property;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
@@ -224,4 +225,45 @@ test('connections: no request with a key, a token or a customer\'s data follows 
     }
     ok($seen > 15, 'the requests are found: ' . $seen);
     same([], $loose, 'every request says so');
+});
+
+test('Connections: Tautulli gets its key in a header, an older one in the address, and then staff are told', function () use ($STUB) {
+    $values = ['tautulli_url' => $STUB . '/tautulli', 'tautulli_api_key' => 'tau_test'];
+    stub('/_test/tautulli', ['old' => false, 'key_in' => []]);
+    $answer = Connections::test('tautulli', $values);
+    same([true, ['header']], [$answer['ok'], array_values(array_unique(stub('/_test/tautulli', [])['key_in']))], '2.18 and newer: ' . $answer['text']);
+    ok(!str_contains($answer['text'], 'address'), 'nothing to say');
+
+    $wrong = Connections::test('tautulli', ['tautulli_api_key' => 'not-it'] + $values);
+    same([false, false], [$wrong['ok'], in_array('address', stub('/_test/tautulli', [])['key_in'], true)], 'a refused key is not sent again in the address');
+
+    stub('/_test/tautulli', ['old' => true, 'key_in' => []]);
+    $answer = Connections::test('tautulli', $values);
+    same([true, ['address']], [$answer['ok'], array_values(array_unique(stub('/_test/tautulli', [])['key_in']))], 'before 2.18: as it needs it');
+    ok(str_contains($answer['text'], 'update it to 2.18'), 'and what to do about it');
+    stub('/_test/tautulli', ['old' => false]);
+    Cache::$store = [];
+});
+test('Connections: no answer, log line or kept value holds a key, for every service', function () use ($STUB) {
+    $key = 'SECRET-abc123-key';
+    $tried = 0;
+    foreach (Connections::types() as $type => $about) {
+        if ($about['test'] === null) {
+            continue;
+        }
+        // A service that is not there, one that refuses, and one that answers something else.
+        foreach (['http://127.0.0.1:1', $STUB . '/' . $type, $STUB . '/no-such-page'] as $url) {
+            \Illuminate\Support\Facades\Log::$warnings = \Illuminate\Support\Facades\Log::$infos = [];
+            Cache::$store = [];
+            $values = [];
+            foreach ($about['keys'] as $name) {
+                $values[$name] = str_ends_with($name, '_url') ? $url : $key;
+            }
+            $answer = Connections::test($type, $values);
+            $seen = serialize([$answer, Cache::$store, \Illuminate\Support\Facades\Log::$warnings, \Illuminate\Support\Facades\Log::$infos]);
+            ok(!str_contains($seen, $key) && !str_contains($seen, rawurlencode($key)), "$type at $url: " . $answer['text']);
+            $tried++;
+        }
+    }
+    ok($tried >= 30, 'every service that can be tried: ' . $tried);
 });

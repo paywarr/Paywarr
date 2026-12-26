@@ -355,6 +355,9 @@ at once; news with a later time within 5 minutes of it.
   month), credit (Paymenter uses it on the next invoice) and/or a Discord role.
   Counted hourly from Tracearr and Silo; a play counts after 2 minutes, a movie
   or episode once. At the end the prizes are given and the result posted.
+  With more plays than can be read at once (20,000) it says from which day it
+  counts, nobody's progress goes down, and the prizes wait for you: **Give the
+  prizes**.
 - **Friend pass**: tick **Friend pass** under Paywarr → Settings. Paying customers
   then have **Friend pass** in their menu: a free week for a friend, once a
   month, and once per friend. After the week the friend's user is deleted

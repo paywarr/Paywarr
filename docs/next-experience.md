@@ -2,7 +2,7 @@
 
 Status: **approved by the owner 2026-12-25, with the additions in [section 6](#6-decisions). All steps N0 to N9, Paywarr Default and the move from
 the retired designs are merged into `develop` (2026-12-26, #260, #262 to #265 and #272 to #282), after the look of all seven designs was approved the
-same day.** What was checked, and what was not: [the whole check](#n10-the-whole-check). Known faults with an issue of their own: #266 to #271. Baseline: `develop` at `bc70930`,
+same day.** What was checked, and what was not: [the whole check](#n10-the-whole-check). The faults found on the way (#266 to #269) are fixed; #270 is open. Baseline: `develop` at `bc70930`,
 Paymenter 1.6.1. The order of work and its gates are in the [platform roadmap](platform-roadmap.md); this page holds the
 evidence and the plan. Rules that already apply are not repeated: [media data](media-experience.md),
 [designs](theme-contract.md), [console](admin-console.md), [CI](ci-cd.md).
@@ -61,7 +61,7 @@ Small, separate from the redesign, and first in the plan.
 | F1, F1b | Yes | Also fixed in N0 after the check: a Silo that did not answer lowered progress in a challenge, which could decide a prize; *Streams and sharing* showed "nothing" when rule breaks could not be read; the monthly report did not say that its list of plays was cut. **Left:** a challenge in a shop with more than 20,000 plays in its period counts the newest 20,000 only. The daily figures of N7 remove that limit |
 | F2 | Yes | Also fixed after the check: a rule break in *Streams and sharing* was matched by name only, and could stand on the wrong customer; viewers in the monthly report. **Left:** the public "server year" text counts two people with one name on two servers as one viewer. It names nobody |
 | F3 | Yes | One formula. The two pages may still show different sums, because they count different things: Stats counts Paywarr subscriptions without trials, the console every active recurring subscription. N7 gives them different names |
-| F4 | Yes | Every client, the gateways included, refuses redirects; a test reads the source for it. Tautulli takes its key only in the address: its errors and logs leave the address out. Release checks on GitHub follow redirects and carry no key |
+| F4 | Yes | Every client, the gateways included, refuses redirects; a test reads the source for it. Tautulli gets its key in a header from 2.18.0 (read in its source: 2.13.4 and 2.17.1 only know the `apikey` parameter); an older one in the address, which errors and logs leave out. Release checks on GitHub follow redirects and carry no key |
 
 ### Reuse
 
@@ -191,8 +191,9 @@ The console's twelve goals stay. They were approved and tested; what changes is 
 | Received | Successful payments less refunds, by the day of payment; paying with credit is not counted twice |
 | Monthly recurring | Active recurring subscriptions, price × number, a year as 12 and a week as 84/365 of a month |
 | Outstanding | What remains on unpaid invoices, by how late they are |
+| Expected | What active subscriptions without a cancellation renew for in the days ahead; not promised |
 | Retention | Of the customers active at the start of a month, the share still active at its end. Starts the day recording starts; the past is not guessed |
-| Refunded | Successful refunds by the day of the refund, shown on their own as well as taken off *Received* |
+| Refunded | Successful refunds by the day of the refund, taken off *Received*. No page shows it on its own yet: Paymenter keeps the amount, not the day |
 | Watched | Tracearr's rule: two minutes, or marked as watched |
 | Watch time | Time played, not the title's length. Pauses are left out where the source tells them apart |
 | Play | One title by one account on one server. Parts of the same play count once, as the source joins them |
@@ -319,15 +320,15 @@ N2 can run beside N0 and N1. N4 to N7 can change order. N8 does not wait for the
 screen reader; a shop with many customers; real test payments in the new and changed designs. An upgraded database is not opened in 2.28.0: the way back is
 the backup made before the upgrade.
 
-**Open faults**
+**Faults found on the way**
 
-| Issue | What it means for a shop |
+| Issue | State |
 | --- | --- |
-| [#266](https://github.com/paywarr/Paywarr/issues/266) | At most 20,000 plays are read at a time. Insights, My stats, At risk, Free access and the monthly report say when that cut something. A challenge does not yet, and the longest streak and mails about new episodes can miss older plays |
-| [#267](https://github.com/paywarr/Paywarr/issues/267) | The public server year counts two people with one name on two servers as one |
-| [#268](https://github.com/paywarr/Paywarr/issues/268) | Tautulli's key travels in the address, so a proxy in between can log it |
-| [#269](https://github.com/paywarr/Paywarr/issues/269) | Stats and the console do not yet share all names for monthly figures |
-| [#270](https://github.com/paywarr/Paywarr/issues/270) | One BTCPay test failure without a known cause; the test now says why when it stops (#272) |
+| [#266](https://github.com/paywarr/Paywarr/issues/266) | Fixed. `PlaySources::reach()` alone decides whether a list was cut. Totals say from when they count, and staff settle a challenge that was cut. Lists that are not totals (suggestions, mails about new episodes, the first look at a customer's devices) use the newest 20,000 without saying so |
+| [#267](https://github.com/paywarr/Paywarr/issues/267) | Fixed. A person is the verified customer, else the server and its own user ID, else the server and the name (`PeopleStats::person()`) |
+| [#268](https://github.com/paywarr/Paywarr/issues/268) | Fixed for 2.18.0 and newer; tested against a stand-in written from its source, not a real Tautulli |
+| [#269](https://github.com/paywarr/Paywarr/issues/269) | Fixed. *Monthly recurring* is the whole shop; Stats' *Monthly recurring, media* is media subscriptions without trials. One calculation, `DailyFigures::perMonth()` |
+| [#270](https://github.com/paywarr/Paywarr/issues/270) | Open. One BTCPay test failure without a known cause; the test now says why when it stops (#272) |
 
 **Still to do:** remove the five retired designs in a pull request of their own; until then they can be chosen.
 
