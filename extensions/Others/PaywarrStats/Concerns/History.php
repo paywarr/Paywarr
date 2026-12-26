@@ -20,6 +20,9 @@ trait History
     /** Plays read per Tracearr identity or Silo account. */
     public const HISTORY_MAX_PLAYS = 2000;
 
+    /** How many "Read further back" reads, kept for an hour. */
+    public const HISTORY_ALL_PLAYS = 10000;
+
     public const HISTORY_PER_PAGE = 25;
 
     /** The periods offered: query value => days (null: everything read). */
@@ -31,7 +34,7 @@ trait History
         $user = Auth::user();
         $base = rtrim(route('extensions.paywarr-stats'), '/');
         try {
-            $history = $this->historyForUser($user);
+            $history = $this->historyForUser($user, request()->query('all') === '1');
         } catch (Throwable $e) {
             Log::warning('Paywarr Stats: could not load the history of user ' . $user->id . ': ' . $e->getMessage());
             $history = null;
@@ -42,11 +45,24 @@ trait History
         return $this->customerPage('stats-history', self::t('Everything you watched'), $this->historyHtml($history, $view, $base), ['history' => $history, 'view' => $view, 'base' => $base]);
     }
 
-    private function historyForUser($user): array
+    private function historyForUser($user, bool $all = false): array
     {
         $accounts = $this->currentMediaAccounts($user);
-        $key = 'paywarr-stats:history:v2:' . $user->id . ':' . $this->viewingScope($accounts);
+        $key = $this->historyKey($user, $accounts);
         $cached = Cache::get($key);
+        // Far more to ask the source for: only when there is more, and once in five minutes however often it is asked.
+        if ($all && ($cached['cut'] ?? true) && ($cached['max'] ?? 0) < self::HISTORY_ALL_PLAYS && Cache::add($key . ':all', true, 300)) {
+            try {
+                $history = $this->historyFor($accounts, self::HISTORY_ALL_PLAYS);
+                if ($history['missing'] === []) {
+                    Cache::put($key, $history, 3600);
+
+                    return $history;
+                }
+            } catch (Throwable $e) {
+                Log::warning('Paywarr Stats: could not read further back for user ' . $user->id . ': ' . $e->getMessage());
+            }
+        }
         if (is_array($cached)) {
             return $cached;
         }
@@ -56,21 +72,33 @@ trait History
         return $history;
     }
 
+    private function historyKey($user, ?array $accounts = null): string
+    {
+        return 'paywarr-stats:history:v3:' . $user->id . ':' . $this->viewingScope($accounts ?? $this->currentMediaAccounts($user));
+    }
+
     /**
      * Every play of these accounts that can be read, newest first. A source
      * that is down is named in 'missing' and the rest still shown; with
-     * nothing read and a source down, its error is thrown.
+     * nothing read and a source down, its error is thrown. 'since': when the
+     * plays are whole from, or null when all of them were read ('cut').
      *
-     * @return array{plays: array<int, array>, missing: string[], cut: bool, at: int}
+     * @return array{plays: array<int, array>, missing: string[], cut: bool, max: int, since: ?int, at: int}
      */
-    public function historyFor(array $accounts): array
+    public function historyFor(array $accounts, int $max = self::HISTORY_MAX_PLAYS): array
     {
         $viaTracearr = $this->tracearrHasSilo();
         $silo = $viaTracearr ? [] : $this->siloAccounts($accounts);
         $others = $viaTracearr ? $accounts : array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
         $plays = [];
         $missing = [];
-        $cut = false;
+        $since = null;
+        // An account with more plays than are read is whole only from its oldest one read.
+        $reach = function (array $raw) use (&$since, $max): void {
+            if (count($raw) >= $max) {
+                $since = max($since ?? 0, min(array_map(fn ($play) => strtotime((string) ($play['started_at'] ?? '')) ?: time(), $raw)));
+            }
+        };
         $failure = null;
         // Each source whole or not at all, so a source that fails halfway adds nothing.
         $read = function (string $source, callable $fetch) use (&$plays, &$missing, &$failure): void {
@@ -82,13 +110,13 @@ trait History
             }
         };
         if ($others && $this->watchConfigured()) {
-            $read($this->watchName(), function () use ($others, &$cut): array {
+            $read($this->watchName(), function () use ($others, $reach, $max): array {
                 $list = [];
                 foreach ($this->matchIdentities($others, $this->client()->users(), $this->tracearrServerNames(...)) as $id) {
-                    $raw = $this->client()->userHistory($id, self::HISTORY_MAX_PLAYS);
-                    $cut = $cut || count($raw) >= self::HISTORY_MAX_PLAYS;
+                    $raw = $this->client()->userHistory($id, $max);
+                    $reach($raw);
                     foreach ($this->normalizeTracearr($this->ownPlays($id, $raw)) as $play) {
-                        $list[] = $this->historyRow($this->play($play));
+                        $list[] = $this->historyRow($this->play($play), $play['genres'] ?? null);
                     }
                 }
 
@@ -96,11 +124,11 @@ trait History
             });
         }
         if ($silo && $this->siloDirect()) {
-            $read('Silo', function () use ($silo, &$cut): array {
+            $read('Silo', function () use ($silo, $reach, $max): array {
                 $list = [];
                 foreach (array_filter(array_column($silo, 'id'), 'ctype_digit') as $id) {
-                    $raw = $this->silo()->history((string) $id, self::HISTORY_MAX_PLAYS);
-                    $cut = $cut || count($raw) >= self::HISTORY_MAX_PLAYS;
+                    $raw = $this->silo()->history((string) $id, $max);
+                    $reach($raw);
                     foreach ($raw as $play) {
                         if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
                             continue;
@@ -117,25 +145,27 @@ trait History
         }
         usort($plays, fn ($a, $b) => $b['at'] <=> $a['at']);
 
-        return ['plays' => $plays, 'missing' => $missing, 'cut' => $cut, 'at' => time()];
+        return ['plays' => $plays, 'missing' => $missing, 'cut' => $since !== null, 'max' => $max, 'since' => $since, 'at' => time()];
     }
 
-    /** What the history keeps of a play (no poster paths or IDs). */
-    private function historyRow(array $play): array
+    /** What the history keeps of a play: no poster paths, and no ID but the title's own. $genres: null when the source does not say. */
+    private function historyRow(array $play, mixed $genres = null): array
     {
         return [
             'title' => $play['title'], 'show' => $play['show'], 'season' => $play['season'], 'episode' => $play['episode'],
             'year' => $play['year'], 'type' => $play['type'] === 'episode' || $play['show'] !== '' ? 'episode' : ($play['type'] === 'movie' ? 'movie' : 'other'),
             'server' => $play['server'], 'device' => $play['device'], 'at' => strtotime($play['started_at']) ?: 0,
             'percent' => $play['percent'], 'ms' => $play['watched_ms'],
+            'key' => $play['key'], 'transcode' => $play['transcode'], 'genres' => is_array($genres) ? array_values(array_filter($genres, fn ($genre) => is_string($genre) && $genre !== '')) : null,
         ];
     }
 
     /**
-     * One page of the history for the query (q, period, server, kind, page),
+     * One page of the history for the query (q, period or from and to, server, kind,
+     * device, picture, page),
      * each value checked: anything not offered counts as not given.
      *
-     * @return array{rows: array, total: int, page: int, pages: int, servers: string[], filters: array{q: string, period: string, server: string, kind: string}}
+     * @return array{rows: array, total: int, page: int, pages: int, servers: string[], filters: array{q: string, period: string, server: string, kind: string, from: string, to: string, device: string, picture: string}}
      */
     public function historyView(array $history, array $query, ?int $now = null): array
     {
@@ -143,17 +173,30 @@ trait History
         $servers = array_values(array_unique(array_filter(array_column($history['plays'], 'server'), fn ($server) => $server !== '')));
         sort($servers, SORT_NATURAL | SORT_FLAG_CASE);
         $text = fn ($value) => is_string($value) ? $value : '';
+        $date = fn ($value) => preg_match('/^\d{4}-\d{2}-\d{2}$/D', $text($value)) && date('Y-m-d', (int) strtotime($value)) === $value ? $value : '';
         $filters = [
             'q' => mb_substr(trim($text($query['q'] ?? '')), 0, 100),
             'period' => array_key_exists($text($query['period'] ?? ''), self::HISTORY_PERIODS) ? $text($query['period']) : 'all',
             'server' => in_array($text($query['server'] ?? ''), $servers, true) ? $text($query['server']) : '',
             'kind' => in_array($text($query['kind'] ?? ''), ['movie', 'episode'], true) ? $text($query['kind']) : '',
+            'from' => $date($query['from'] ?? ''), 'to' => $date($query['to'] ?? ''),
+            'device' => in_array($text($query['device'] ?? ''), array_column($history['plays'], 'device'), true) ? $text($query['device']) : '',
+            'picture' => in_array($text($query['picture'] ?? ''), ['direct', 'converted'], true) ? $text($query['picture']) : '',
         ];
+        $from = $filters['from'] !== '' ? strtotime($filters['from']) : null;
+        $until = $filters['to'] !== '' ? strtotime($filters['to'] . ' +1 day') : null;
+        // Days of its own come before a period.
+        if ($from !== null || $until !== null) {
+            $filters['period'] = 'all';
+        }
         $days = self::HISTORY_PERIODS[$filters['period']];
         $needle = mb_strtolower($filters['q']);
         $rows = array_values(array_filter($history['plays'], fn ($play) => ($days === null || $play['at'] >= $now - $days * 86400)
             && ($filters['server'] === '' || $play['server'] === $filters['server'])
             && ($filters['kind'] === '' || $play['type'] === $filters['kind'])
+            && ($from === null || $play['at'] >= $from) && ($until === null || $play['at'] < $until)
+            && ($filters['device'] === '' || $play['device'] === $filters['device'])
+            && ($filters['picture'] === '' || ($play['transcode'] ?? null) === ($filters['picture'] === 'converted'))
             && ($needle === '' || str_contains(mb_strtolower($play['show'] . ' ' . $play['title']), $needle))));
         $pages = max(1, (int) ceil(count($rows) / self::HISTORY_PER_PAGE));
         $page = min($pages, max(1, is_numeric($query['page'] ?? null) ? (int) $query['page'] : 1));
@@ -189,7 +232,15 @@ trait History
             . $option('', self::t('Both'), $f['kind']) . $option('movie', self::t('Movies'), $f['kind']) . $option('episode', self::t('Episodes'), $f['kind']) . '</select></label>'
             . (count($view['servers']) > 1 ? '<label><span class="ps-label">' . $e(self::t('Server')) . '</span><select name="server">' . $option('', self::t('All'), $f['server'])
                 . implode('', array_map(fn ($server) => $option($server, $server, $f['server']), $view['servers'])) . '</select></label>' : '')
+            . '<label><span class="ps-label">' . $e(self::t('From')) . '</span><input type="date" name="from" value="' . $e($f['from']) . '"></label>'
+            . '<label><span class="ps-label">' . $e(self::t('To')) . '</span><input type="date" name="to" value="' . $e($f['to']) . '"></label>'
+            . implode('', array_map(fn ($name) => $f[$name] !== '' ? '<input type="hidden" name="' . $name . '" value="' . $e($f[$name]) . '">' : '', ['device', 'picture']))
             . '<button type="submit" class="ps-button">' . $e(self::t('Show')) . '</button></form>';
+        // Chosen on My stats: said here, and taken away here.
+        $chosen = array_filter(['device' => $f['device'], 'picture' => ['direct' => self::t('Played as it is'), 'converted' => self::t('Converted by the server')][$f['picture']] ?? '']);
+        foreach ($chosen as $name => $label) {
+            $html .= '<p class="ps-gap ps-small">' . $e(self::t('Only: :what', ['what' => $label])) . ' <a class="ps-link" href="?' . $e(http_build_query(array_filter([$name => ''] + $f, fn ($value) => $value !== '' && $value !== 'all'))) . '">' . $e(self::t('Show all')) . '</a></p>';
+        }
 
         if ($view['total'] === 0 && $history['missing']) {
             return $html . '</div>';
@@ -220,7 +271,9 @@ trait History
             }
         }
         if ($history['cut']) {
-            $html .= '<p class="ps-muted ps-tiny ps-gap">' . $e(self::t('Shows your latest :count plays per media server user.', ['count' => number_format(self::HISTORY_MAX_PLAYS)])) . '</p>';
+            $html .= '<p class="ps-muted ps-tiny ps-gap">' . $e(self::t('Shows your latest :count plays per media server user.', ['count' => number_format($history['max'] ?? self::HISTORY_MAX_PLAYS)])
+                . (($history['since'] ?? null) ? ' ' . self::t('Everything since :date is here; earlier plays are not.', ['date' => date(self::t('M j, Y'), $history['since'])]) : ''))
+                . (($history['max'] ?? 0) < self::HISTORY_ALL_PLAYS ? ' <a class="ps-link" href="' . $e($statsUrl . '/history?all=1') . '">' . $e(self::t('Read further back')) . '</a>' : '') . '</p>';
         }
 
         return $html . '</div>';

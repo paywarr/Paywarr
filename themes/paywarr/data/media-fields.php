@@ -22,5 +22,9 @@ return (static function (): array {
             'default' => true, 'database_type' => 'boolean', 'description' => $description];
     }
 
+    $fields[] = ['name' => 'stats_parts', 'page' => 'stats', 'sections' => true, 'label' => 'My stats: parts under the chart, in this order', 'type' => 'select', 'group' => 'Media servers', 'multiple' => true,
+        'options' => ['movies' => 'Movies', 'series' => 'Series', 'genres' => 'Genres', 'devices' => 'Where they watch', 'quality' => 'Picture quality', 'hours' => 'When they watch', 'year' => 'A year, day by day'],
+        'default' => [], 'database_type' => 'array', 'description' => 'Empty = all of them. A part you leave out is hidden, and so is one the server gives no figures for. Needs Paywarr Stats.'];
+
     return $fields;
 })();

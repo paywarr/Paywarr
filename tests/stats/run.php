@@ -24,6 +24,8 @@ require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/Wrapped.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/AccountCheck.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/History.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/Playback.php';
+require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/Period.php';
+require __DIR__ . '/../../extensions/Others/PaywarrStats/MyStats.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PaywarrStats.php';
 
 use Paymenter\Extensions\Others\PaywarrStats\PaywarrStats;
@@ -338,7 +340,7 @@ test('stats: a wrong key or Tracearr down is reported plainly', function () {
 test('stats: the page shows the numbers, escapes what it prints, and speaks Danish', function () {
     tracearrWithCustomers();
     $html = stats()->pageHtml(stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin'], ['type' => 'emby', 'username' => 'mette', 'server' => 'Emby']]));
-    foreach (['My stats', 'Last 7 days', '4 h 0 min', '3 plays', '54 h 0 min', 'That is 2.3 days of watching', '2 movies', '7 episodes', 'Comedy', 'The Show', 'S01E02 · Pilot', 'A Film (2024)', 'Nov 12, 2026', 'width:55%', '7 of 19 episodes', 'When you watch'] as $needle) {
+    foreach (['My stats', 'Last 7 days', '4 h 0 min', '3 plays', '54 h 0 min', 'That is 2.3 days of watching', '2 movies', '7 episodes', 'Comedy', 'The Show', 'S01E02 · Pilot', 'A Film (2024)', 'Nov 12, 2026', 'width:55%', '7 of 19 episodes'] as $needle) {
         ok(str_contains($html, $needle), "shows \"$needle\"");
     }
     same('Min statistik', inLocale('da', fn () => PaywarrStats::t('My stats')), 'Danish');
@@ -431,14 +433,72 @@ test('stats: when and where the customer watches, and streaks', function () {
     same([3, 3], [$insights['current_streak'], $insights['longest_streak']], 'three days in a row up to today');
     same(30, count($insights['activity']), '30 calendar dates, including days without a play');
     same([1800000, 0, 3600000], array_map(fn ($date) => $insights['activity'][$date], ['2026-11-12', '2026-11-11', '2026-11-14']), 'daily watch time is summed');
-    $snapshot = ['state' => 'ok', 'windows' => windows(0, 0, 0, 0, 0, 0), 'genres' => [], 'movies_watched' => 0,
-        'episodes_watched' => 0, 'shows' => [], 'recent' => [], 'insights' => $insights];
-    ok(str_contains(stats()->pageHtml($snapshot), '--ps-days:7'), 'shows seven dates by default');
-    $month = stats()->pageHtml($snapshot, activityDays: 30);
-    ok(str_contains($month, '--ps-days:30') && str_contains($month, 'View by date'), '30-day chart with a readable date table');
-    same(30, substr_count($month, 'name="ps-time"'), "each date selectable");
     same(0, stats()->insights([$play('2026-11-10 20:00:00', 5)], strtotime('2026-11-14 12:00:00'))['current_streak'], 'nothing since: no current streak');
     same(1, stats()->insights([$play('2026-11-13 20:00:00', 5)], strtotime('2026-11-14 12:00:00'))['current_streak'], 'yesterday still counts before today\'s first play');
+});
+
+/* ---------- My stats: a period ---------- */
+
+/** A play $back days before 2026-12-05, at $hour. */
+function played(int $back, array $more = [], int $hour = 20): array
+{
+    return $more + ['title' => 'Pilot', 'show' => 'Glass Harbor', 'season' => 1, 'episode' => $back, 'year' => null, 'type' => 'episode', 'server' => 'North', 'device' => 'TV',
+        'at' => strtotime("2026-12-05 $hour:00 -$back days"), 'percent' => 100, 'ms' => 1800000, 'key' => 'show|1', 'transcode' => null, 'genres' => null];
+}
+
+function period(array $plays, array $query = [], array $more = []): array
+{
+    return \Paymenter\Extensions\Others\PaywarrStats\MyStats::of($more + ['plays' => $plays, 'missing' => [], 'since' => null], $query, strtotime('2026-12-05 22:00'));
+}
+
+test('my stats: a period and the one before it, in whole days, and every point adds up to the total', function () {
+    $mine = period(array_map(played(...), range(0, 13)), ['days' => '7']);
+    same([7, 7, 12600000, 7], [$mine['days'], $mine['total']['plays'], $mine['total']['ms'], $mine['total']['days']], 'today and six days back');
+    same([7, 12600000], [$mine['before']['plays'], $mine['before']['ms']], 'the seven before');
+    same([7, 1, '2026-11-29', '2026-12-05'], [count($mine['chart']['points']), $mine['chart']['each'], date('Y-m-d', $mine['chart']['points'][0]['from']), date('Y-m-d', $mine['chart']['points'][6]['from'])], 'oldest first');
+    foreach (\Paymenter\Extensions\Others\PaywarrStats\MyStats::PERIODS as $days) {
+        $mine = period(array_map(played(...), range(0, 799)), ['days' => (string) $days]);
+        same([$mine['total']['ms'], $mine['before']['ms']], [array_sum(array_column($mine['chart']['points'], 'ms')), array_sum(array_column($mine['chart']['points'], 'before'))], "$days days: the chart is the total");
+        same($days, $mine['total']['plays'], "$days days: one play a day");
+    }
+    same(30, period([played(0)], ['days' => '5000'])['days'], 'a period not offered: 30 days');
+    same(30, period([played(0)], ['days' => ['7']])['days'], 'nor a list');
+});
+
+test('my stats: what was not read is open, never zero, and is not compared', function () {
+    $since = strtotime('2026-11-25 20:00');
+    $mine = period(array_map(played(...), range(0, 10)), ['days' => '30'], ['since' => $since]);
+    same([false, null], [$mine['whole'], $mine['before']], 'reaches back ten days only');
+    same([null, 0], [$mine['chart']['points'][0]['ms'], period([played(0)], ['days' => '30'])['chart']['points'][0]['ms']], 'not known, and known as nothing');
+    same([true, null], [($week = period(array_map(played(...), range(0, 10)), ['days' => '7'], ['since' => $since]))['whole'], $week['before']], 'the week is whole, the one before is not');
+    same(null, period([played(0), played(8)], ['days' => '7'], ['missing' => ['Silo']])['before'], 'a source is down: no comparison');
+    $year = $mine['year'];
+    same([371, null, null], [count($year), $year[0]['ms'], end($year)['ms']], '53 weeks; before what was read, and to come');
+    same(1800000, array_column(array_map(fn ($day) => ['date' => date('Y-m-d', $day['at']), 'ms' => $day['ms']], $year), 'ms', 'date')['2026-12-05'], 'today');
+});
+
+test('my stats: the parts a shop owner can choose are the parts that are drawn', function () {
+    $fields = require __DIR__ . '/../../themes/paywarr/data/media-fields.php';
+    $field = array_values(array_filter($fields, fn ($field) => $field['name'] === 'stats_parts'))[0];
+    same(PaywarrStats::PERIOD_PARTS, array_keys($field['options']), 'the same, in the same order');
+    $view = file_get_contents(__DIR__ . '/../../extensions/Others/PaywarrStats/resources/views/period.blade.php');
+    foreach (PaywarrStats::PERIOD_PARTS as $part) {
+        ok(str_contains($view, "'$part'"), "$part is drawn");
+    }
+});
+
+test('my stats: titles, genres, devices, picture and hours are of the period and the server chosen', function () {
+    $film = ['title' => 'Arrival Point', 'show' => '', 'season' => null, 'episode' => null, 'year' => 2024, 'type' => 'movie', 'key' => 'movie|9', 'ms' => 7200000, 'server' => 'South', 'device' => 'Phone', 'transcode' => true, 'genres' => ['Drama', 'Mystery']];
+    $mine = period([played(0), played(0, ['title' => 'Again']), played(1), played(2, $film), played(3, ['transcode' => false] + $film), played(90, $film)], ['days' => '30']);
+    same([1, 'Arrival Point', 2, 14400000], [$mine['movies']['total'], $mine['movies']['top'][0]['title'], $mine['movies']['top'][0]['plays'], $mine['movies']['top'][0]['ms']], 'a movie once');
+    same([1, 'Glass Harbor', 3, 2], [$mine['series']['total'], $mine['series']['top'][0]['title'], $mine['series']['top'][0]['plays'], $mine['series']['top'][0]['episodes']], 'the same episode twice is one episode');
+    same([['Drama', 2], ['Mystery', 2]], array_map(fn ($one) => [$one['name'], $one['plays']], $mine['genres']), 'genres of the plays that have them');
+    same(['Phone', 'TV'], array_column($mine['devices'], 'name'), 'most time first');
+    same(['direct' => 1, 'converted' => 1, 'unknown' => 3], $mine['quality'], 'not known is not "as it is"');
+    same([1800000 * 2, 0], [$mine['hours'][5][20], $mine['hours'][5][19]], 'Saturday at 20');
+    $north = period([played(0), played(2, $film)], ['server' => 'North']);
+    same([['North', 'South'], 'North', 0, null, null], [$north['servers'], $north['server'], $north['movies']['total'], $north['genres'], $north['quality']], 'one server: only its plays; not told is null');
+    same('', period([played(0)], ['server' => 'Someone else\'s'])['server'], 'a server that is not theirs is not a choice');
 });
 
 /* ---------- Silo: numbers from Silo itself ---------- */
@@ -678,7 +738,7 @@ test('history: every play of the customer\'s own accounts, newest first; never s
     $accounts = [['type' => 'jellyfin', 'username' => 'mette', 'id' => '1', 'server' => 'Jellyfin'], ['type' => 'emby', 'username' => 'mette', 'id' => '2', 'server' => 'Emby'], ['type' => 'silo', 'username' => 'anna', 'id' => '7']];
     $history = siloStats()->historyFor($accounts);
     same(['Episode 3', 'A Film', 'Arrival Point', 'Episode 2', 'Pilot', 'Episode 1', 'Half Film'], array_column($history['plays'], 'title'), 'Tracearr and Silo together, newest first');
-    ok(str_contains(siloStats()->pageHtml(siloStats()->statsFor($accounts), '/stats/poster/', '', null, 7, '/stats'), 'href="/stats/history"'), 'My stats links to it ("See all")');
+    ok(str_contains(siloStats()->pageHtml(siloStats()->statsFor($accounts), '/stats/poster/', '', null, '', '/stats'), 'href="/stats/history"'), 'My stats links to it ("See all")');
     same([[], false], [$history['missing'], $history['cut']], 'all read');
     $all = json_encode($history['plays']);
     ok(!str_contains($all, 'Ole') && !str_contains($all, 'Secret of 8'), 'nobody else\'s plays');
@@ -720,7 +780,11 @@ test('history: search, period, server, movies or episodes and pages; anything no
     same(8, $view(['period' => '7'])['total'], 'last 7 days (today and 7 back)');
     same(20, $view(['server' => 'Silo'])['total'], 'one server');
     same([1, 60], [$view(['kind' => 'movie'])['total'], $view(['kind' => 'episode'])['total']], 'movies or episodes');
-    same(['q' => '', 'period' => 'all', 'server' => '', 'kind' => ''], $view(['period' => '5', 'server' => 'Plex', 'kind' => 'music', 'q' => ['a']])['filters'], 'values not offered are ignored');
+    same(['q' => '', 'period' => 'all', 'server' => '', 'kind' => '', 'from' => '', 'to' => '', 'device' => '', 'picture' => ''], $view(['period' => '5', 'server' => 'Plex', 'kind' => 'music', 'q' => ['a']])['filters'], 'values not offered are ignored');
+    same(3, $view(['from' => '2026-12-01', 'to' => '2026-12-03', 'period' => '7'])['total'], 'days of its own, both included, before a period');
+    same([61, 61], [$view(['from' => '2026-02-31'])['total'], $view(['to' => "2026-12-01' or 1"])['total']], 'not a day: not given');
+    same([60, 61], [$view(['device' => 'TV'])['total'], $view(['device' => 'Watch'])['total']], 'one device');
+    same(0, $view(['picture' => 'converted'])['total'], 'not known is not converted');
     same(100, mb_strlen($view(['q' => str_repeat('x', 500)])['filters']['q']), 'search cut at 100 characters');
 
     $html = stats()->historyHtml($history, $view(['kind' => 'movie']), '/stats');
@@ -862,8 +926,8 @@ test('stats: a first, short play reads well: "under 1 min", no "0 min a day", th
     ok(str_contains($html, '>Under 1 min<') && !str_contains($html, '>0 min<'), 'under 1 min');
     ok(!str_contains($html, 'a day'), 'no daily average of nothing');
     ok(str_contains($html, 'Last watched') && str_contains($html, 'class="ps-hero-bg"'), 'the last thing watched, poster behind');
-    ok(str_contains($html, 'When you watch'), 'a short play still counts in the patterns');
-    ok(str_contains($html, 'based on your latest play, '), 'one play, not "1 plays"');
+    same(40000, max(period([played(0, ['ms' => 40000])])['hours'][5]), 'a short play still counts in the patterns');
+    ok(str_contains($html, '>1 play<') && !str_contains($html, '1 plays'), 'one play, not "1 plays"');
 });
 
 /* ---------- the administrators' overview ---------- */
@@ -1384,16 +1448,17 @@ test('stats: boot adds "My stats" for subscribers and "Stats overview" for staff
 
     $routes = \Illuminate\Support\Facades\Route::$routes;
     same([
-        'GET stats extensions.paywarr-stats', 'GET stats/history extensions.paywarr-stats.history', 'GET stats/playback extensions.paywarr-stats.playback',
+        'GET stats extensions.paywarr-stats', 'GET stats/history extensions.paywarr-stats.history', 'GET stats/period extensions.paywarr-stats.period', 'GET stats/playback extensions.paywarr-stats.playback',
         'GET stats/poster/{number} extensions.paywarr-stats.poster',
         'GET stats/admin extensions.paywarr-stats.admin', 'GET stats/admin/poster/{number} extensions.paywarr-stats.admin.poster',
     ], array_map(fn ($r) => $r->method . ' ' . $r->uri . ' ' . $r->name, $routes), 'routes');
     same(['web', 'auth'], $routes[0]->middleware, 'logged-in customers only');
     // Each limit with its own key: Laravel otherwise counts every limited page of a customer together (also Paywarr's).
     same(['web', 'auth', 'throttle:60,1,paywarr-stats-history'], $routes[1]->middleware, 'the history: logged in, throttled');
-    same(['web', 'auth', 'throttle:20,1,paywarr-stats-playback'], $routes[2]->middleware, 'the playback check: logged in, throttled (read fresh)');
-    same([['web', 'auth', 'throttle:120,1,paywarr-stats-poster'], ['number' => '[0-9]+']], [$routes[3]->middleware, $routes[3]->wheres], 'posters: logged in, throttled, by number only');
-    same([['web', 'auth'], ['web', 'auth', 'throttle:240,1,paywarr-stats-admin-poster'], ['number' => '[0-9]+']], [$routes[4]->middleware, $routes[5]->middleware, $routes[5]->wheres], 'the overview: logged in; staff checked in the page');
+    same(['web', 'auth', 'throttle:60,1,paywarr-stats-period'], $routes[2]->middleware, 'a period: logged in, throttled');
+    same(['web', 'auth', 'throttle:20,1,paywarr-stats-playback'], $routes[3]->middleware, 'the playback check: logged in, throttled (read fresh)');
+    same([['web', 'auth', 'throttle:120,1,paywarr-stats-poster'], ['number' => '[0-9]+']], [$routes[4]->middleware, $routes[4]->wheres], 'posters: logged in, throttled, by number only');
+    same([['web', 'auth'], ['web', 'auth', 'throttle:240,1,paywarr-stats-admin-poster'], ['number' => '[0-9]+']], [$routes[5]->middleware, $routes[6]->middleware, $routes[6]->wheres], 'the overview: logged in; staff checked in the page');
 });
 
 // New texts may stay English (CLAUDE.md: the owner stopped adding Danish); a Danish line must still be in use.
@@ -1401,6 +1466,9 @@ test('stats: every Danish translation is still in use', function () {
     $code = file_get_contents(__DIR__ . '/../../extensions/Others/PaywarrStats/PaywarrStats.php');
     foreach (glob(__DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/*.php') as $file) {
         $code .= file_get_contents($file);
+    }
+    foreach (glob(__DIR__ . '/../../extensions/Others/PaywarrStats/resources/views/*.php') as $file) {
+        $code .= str_replace('$t(', 'self::t(', file_get_contents($file));
     }
     preg_match_all('/self::t\(\s*\'((?:[^\'\\\\]|\\\\.)*)\'/', $code, $m);
     $used = array_unique(array_map(fn ($t) => strtr($t, ['\\\\' => '\\', "\\'" => "'"]), $m[1]));
@@ -1972,10 +2040,11 @@ test('patterns and streaks: the page says which days they are from; with Tautull
     same([12, 1, gmdate('Y-m-d', $now - 364 * 86400)], [$i['longest_streak'], $i['current_streak'], $i['streak_from']], 'streaks: a year of daily totals');
     $html = (new PaywarrStats([]))->pageHtml($mine);
     $range = date('M j', $now - 20 * 86400) . ' – ' . date('M j, Y', $now - 600);
-    ok(str_contains($html, 'Patterns are based on your latest 2 plays, ' . $range . '.'), 'the footer: ' . $range);
+    ok(!str_contains($html, 'Patterns are based on'), 'no profiles: nothing left that counts the latest plays only');
+    $two = (new PaywarrStats([]))->pageHtml(['insights' => ['profiles' => ['' => 1, 'Kids' => 1]] + $i] + $mine);
+    ok(str_contains($two, 'Patterns are based on your latest 2 plays, ' . $range . '.'), 'who watches, and the days it is from: ' . $range);
     ok(str_contains($html, 'Streaks count the days you watched since ' . date('M j, Y', $now - 364 * 86400) . '.'), 'and the streaks\' start');
     ok(str_contains($html, 'Longest streak: 12 days'), 'the 12 days in the hero');
-    ok(substr_count($html, $range) === 2, 'the range also under "When you watch"');
 
     // An older Tautulli without daily totals: the streaks from the latest plays, said so.
     stub('/_test/tautulli', ['users' => [['user_id' => 7, 'username' => 'mette', 'is_active' => 1]], 'history' => [$play(600, 'New'), $play(20 * 86400, 'Older')], 'old_history' => $old, 'plays_by_date' => false]);
@@ -1990,7 +2059,28 @@ test('patterns and streaks: the page says which days they are from; with Tautull
     ], strtotime('2026-01-03 12:00:00'));
     same(['2025-12-30', '2026-01-02', '2025-12-30'], [$insights['from'], $insights['to'], $insights['streak_from']], 'from the plays');
     ok(str_contains(stats()->pageHtml(['state' => 'ok', 'windows' => windows(0, 0, 0, 0, 0, 0), 'genres' => [], 'movies_watched' => 0, 'episodes_watched' => 0,
-        'shows' => [], 'recent' => [], 'posters' => [], 'insights' => $insights]), 'Dec 30, 2025 – Jan 2, 2026'), 'both years named');
+        'shows' => [], 'recent' => [], 'posters' => [], 'insights' => ['profiles' => ['Kids' => 1]] + $insights]), 'Dec 30, 2025 – Jan 2, 2026'), 'both years named');
+});
+
+test('history: "Read further back" reads the rest once, and says when that is not all either', function () {
+    global $STUB;
+    $now = time();
+    $plays = array_map(fn ($n) => ['user_id' => 7, 'user' => 'mette', 'started' => $now - $n * 3600, 'date' => $now - $n * 3600, 'media_type' => 'movie', 'title' => "Film $n", 'rating_key' => $n, 'play_duration' => 1800, 'percent_complete' => 100], range(1, 2100));
+    stub('/_test/tautulli', ['users' => [['user_id' => 7, 'username' => 'mette', 'is_active' => 1]], 'history' => $plays]);
+    paywarrSettings(['play_source' => 'tautulli', 'tautulli_url' => $STUB . '/tautulli', 'tautulli_api_key' => 'tau_test']);
+    \App\Models\Service::$rows = [(object) ['user_id' => 1, 'status' => 'active', 'product' => (object) ['server' => (object) ['extension' => 'Paywarr']], 'properties' => new \App\Models\PropertyList(['wizarr_users:1' => '1:mette:plex'])]];
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $read = fn (bool $all = false) => (new ReflectionMethod(PaywarrStats::class, 'historyForUser'))->invoke(new PaywarrStats([]), (object) ['id' => 1], $all);
+    $page = fn (array $history) => (new PaywarrStats([]))->historyHtml($history, (new PaywarrStats([]))->historyView($history, []), '/stats');
+    $first = $read();
+    same([2000, true, $now - 2000 * 3600], [count($first['plays']), $first['cut'], $first['since']], 'the latest 2,000, whole from the oldest of them');
+    ok(str_contains($page($first), 'href="/stats/history?all=1"') && \Paymenter\Extensions\Others\PaywarrStats\MyStats::of($first, [], $now)['further'], 'more can be asked for');
+    $all = $read(true);
+    same([2100, false, null], [count($all['plays']), $all['cut'], $all['since']], 'all of them');
+    same(2100, count($read()['plays']), 'kept for the pages after it');
+    ok(!str_contains($page($all), 'all=1') && str_contains($page(['cut' => true, 'max' => 10000, 'since' => $now] + $all), 'latest 10,000 plays'), 'nothing more to ask for');
+    \App\Models\Service::$rows = [];
+    paywarrSettings(null);
 });
 
 test('Tautulli: posters only by a title ID, and the key never in an error', function () {

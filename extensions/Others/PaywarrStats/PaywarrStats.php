@@ -38,6 +38,7 @@ class PaywarrStats extends Extension
     use Concerns\Wrapped;
     use Concerns\AccountCheck;
     use Concerns\History;
+    use Concerns\Period;
     use Concerns\Playback;
 
     /** The automatic reminder reads at most this many plays; with more it stays quiet. */
@@ -787,10 +788,11 @@ class PaywarrStats extends Extension
         }
 
         $base = rtrim(route('extensions.paywarr-stats'), '/');
-        $days = request()->query('days') === '30' ? 30 : 7;
+        $query = request()->query();
+        $period = $stats !== null && ($stats['state'] ?? '') === 'ok' ? $this->periodFor($user, $query) : '';
 
-        return $this->customerPage('stats', self::t('My stats'), $this->pageHtml($stats, $base . '/poster/', (string) ($user->first_name ?? ''), $year, $days, $base),
-            ['stats' => $stats, 'year' => $year, 'days' => $days, 'base' => $base]);
+        return $this->customerPage('stats', self::t('My stats'), $this->pageHtml($stats, $base . '/poster/', (string) ($user->first_name ?? ''), $year, $period, $base),
+            ['stats' => $stats, 'year' => $year, 'period' => new HtmlString($period), 'days' => ($query['days'] ?? null) === '30' ? 30 : 7, 'base' => $base]);
     }
 
     /** One of these pages in the shop's layout. A design may draw it itself, as views/customer/<page>.blade.php, with the same data (docs/theme-contract.md). */
@@ -1684,7 +1686,7 @@ class PaywarrStats extends Extension
 
     /** The page body. Styled with the theme's colour variables, so it fits any theme, light or dark. */
     public function pageHtml(?array $stats, string $posterBase = '/stats/poster/', string $name = '', ?array $year = null,
-        int $activityDays = 7, string $pageUrl = '/stats'): string
+        string $period = '', string $pageUrl = '/stats'): string
     {
         $e = fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
         $html = '<div id="paywarr-stats" class="container mt-14 ps-personal"><style>' . $this->css()
@@ -1753,13 +1755,11 @@ class PaywarrStats extends Extension
         }
         $html .= '</section>';
 
-        if (!empty($insights['activity'])) {
-            $html .= $this->activityHtml($insights['activity'], $activityDays, $pageUrl, $e);
-        }
+        $html .= $period;
 
-        // Periods
+        // The last days in short, when the period's part does not have them.
         $html .= '<div class="ps-periods">';
-        foreach (['last_7' => [self::t('Last 7 days'), 7], 'last_30' => [self::t('Last 30 days'), 30]] as $key => [$label, $daysInPeriod]) {
+        foreach ($period !== '' ? [] : ['last_7' => [self::t('Last 7 days'), 7], 'last_30' => [self::t('Last 30 days'), 30]] as $key => [$label, $daysInPeriod]) {
             $window = $stats['windows'][$key];
             $html .= '<div class="ps-card"><div class="ps-label">' . $e($label) . '</div>'
                 . '<div class="ps-value">' . $e($this->duration($window['watch_time_ms'])) . '</div>'
@@ -1792,44 +1792,15 @@ class PaywarrStats extends Extension
             $html .= '</div>';
         }
 
-        // When you watch, genres, devices
+        // Genres of all time, and who watches. When, where and in what picture: the period's part.
         $html .= '<div class="ps-grid">';
-        if (array_sum($insights['weekdays']) > 0) {
-            $max = max($insights['weekdays']);
-            $names = [1 => self::t('Monday'), 2 => self::t('Tuesday'), 3 => self::t('Wednesday'), 4 => self::t('Thursday'), 5 => self::t('Friday'), 6 => self::t('Saturday'), 7 => self::t('Sunday')];
-            $html .= '<section class="ps-card"><h2>' . $this->icon('when-you-watch') . $e(self::t('When you watch')) . '</h2>'
-                . (!empty($insights['from']) ? '<p class="ps-muted ps-tiny">' . $e($this->rangeText($insights['from'], $insights['to'])) . '</p>' : '')
-                . '<div class="ps-week">';
-            foreach ($insights['weekdays'] as $day => $minutes) {
-                $html .= '<div class="ps-col" title="' . $e($this->duration($minutes * 60000)) . '"><span class="ps-colbar"><span style="height:' . max(3, (int) round(100 * $minutes / $max)) . '%"></span></span><span class="ps-tiny">' . $e(mb_substr($names[$day], 0, 3)) . '</span></div>';
-            }
-            $html .= '</div>';
-            $parts = ['morning' => self::t('Morning'), 'afternoon' => self::t('Afternoon'), 'evening' => self::t('Evening'), 'night' => self::t('Night')];
-            $total = max(1, array_sum($insights['dayparts']));
-            foreach ($parts as $key => $label) {
-                $html .= '<div class="ps-line"><span>' . $e($label) . '</span>' . $bar($insights['dayparts'][$key] / $total) . '<span class="ps-tiny">' . round(100 * $insights['dayparts'][$key] / $total) . '%</span></div>';
-            }
-            $html .= '<div class="ps-pair"><div><div class="ps-label">' . $e(self::t('Favourite day')) . '</div><div class="ps-title">' . $e($names[array_search($max, $insights['weekdays'], true)]) . '</div></div>'
-                . '<div><div class="ps-label">' . $e(self::t('Favourite time')) . '</div><div class="ps-title">' . $e($parts[array_search(max($insights['dayparts']), $insights['dayparts'], true)]) . '</div></div></div>';
-            $html .= '</section>';
-        }
-        if ($stats['genres'] || $insights['devices'] || !empty($insights['profiles'])) {
+        if ($stats['genres'] || !empty($insights['profiles'])) {
             $html .= '<section class="ps-card">';
             if ($stats['genres']) {
                 $top = max($stats['genres']);
                 $html .= '<h2>' . $this->icon('favourite-genres') . $e(self::t('Favourite genres')) . '</h2>';
                 foreach ($stats['genres'] as $genre => $count) {
                     $html .= '<div class="ps-line"><span>' . $e($genre) . '</span>' . $bar($count / max(1, $top)) . '<span class="ps-tiny">' . $e($count) . '</span></div>';
-                }
-            }
-            if ($insights['devices']) {
-                $html .= '<h2>' . $this->icon('where-you-watch') . $e(self::t('Where you watch')) . '</h2>';
-                $sum = array_sum($insights['devices']);
-                foreach ($insights['devices'] as $device => $count) {
-                    $html .= '<div class="ps-line"><span>' . $e($device) . '</span>' . $bar($count / max(1, $sum)) . '<span class="ps-tiny">' . round(100 * $count / max(1, $sum)) . '%</span></div>';
-                }
-                if ($insights['direct_share'] !== null) {
-                    $html .= '<p class="ps-muted ps-small">' . $e(self::t(':percent% played directly, without converting', ['percent' => $insights['direct_share']])) . '</p>';
                 }
             }
             if (!empty($insights['profiles'])) {
@@ -1858,17 +1829,17 @@ class PaywarrStats extends Extension
             $html .= '</div>';
         }
 
-        if ($insights['sample'] > 0) {
-            $foot = $insights['sample'] === 1 ? self::t('Patterns are based on your latest play.') : self::t('Patterns are based on your latest :count plays.', ['count' => $insights['sample']]);
-            if (!empty($insights['from'])) {
-                $foot = $insights['sample'] === 1
-                    ? self::t('Patterns are based on your latest play, :range.', ['range' => $this->rangeText($insights['from'], $insights['to'])])
-                    : self::t('Patterns are based on your latest :count plays, :range.', ['count' => $insights['sample'], 'range' => $this->rangeText($insights['from'], $insights['to'])]);
-            }
-            if (!empty($insights['streak_from']) && ($insights['longest_streak'] > 1 || $insights['current_streak'] > 0)) {
-                $foot .= ' ' . self::t('Streaks count the days you watched since :date.', ['date' => date(self::t('M j, Y'), (int) strtotime($insights['streak_from']))]);
-            }
-            $html .= '<p class="ps-muted ps-tiny ps-foot">' . $e($foot) . '</p>';
+        $foot = [];
+        if ($insights['sample'] > 0 && !empty($insights['profiles'])) {
+            $foot[] = $insights['sample'] === 1
+                ? self::t('Patterns are based on your latest play, :range.', ['range' => $this->rangeText($insights['from'], $insights['to'])])
+                : self::t('Patterns are based on your latest :count plays, :range.', ['count' => $insights['sample'], 'range' => $this->rangeText($insights['from'], $insights['to'])]);
+        }
+        if (!empty($insights['streak_from']) && ($insights['longest_streak'] > 1 || $insights['current_streak'] > 0)) {
+            $foot[] = self::t('Streaks count the days you watched since :date.', ['date' => date(self::t('M j, Y'), (int) strtotime($insights['streak_from']))]);
+        }
+        if ($foot) {
+            $html .= '<p class="ps-muted ps-tiny ps-foot">' . $e(implode(' ', $foot)) . '</p>';
         }
 
         return $html . '</div>';
@@ -1885,45 +1856,6 @@ class PaywarrStats extends Extension
 
         return (substr($from, 0, 4) === substr($to, 0, 4) ? date(self::t('M j'), (int) strtotime($from)) : date($format, (int) strtotime($from)))
             . ' – ' . date($format, (int) strtotime($to));
-    }
-
-    /** Daily activity uses the same timestamp and history coverage as the viewing patterns. */
-    private function activityHtml(array $daily, int $days, string $url, callable $e): string
-    {
-        $days = $days === 30 ? 30 : 7;
-        $daily = array_slice($daily, -$days, preserve_keys: true);
-        $max = max(1, max($daily));
-        $html = '<section class="ps-card ps-activity" id="watching-activity"><header class="ps-activity-head"><div>'
-            . '<h2>' . $this->icon('when-you-watch') . $e(self::t('Viewing activity')) . '</h2>'
-            . '<p class="ps-muted ps-small">' . $e(self::t('Daily watch time from your recent playback history.')) . '</p></div>'
-            . '<nav class="ps-switch" aria-label="' . $e(self::t('Activity period')) . '">';
-        foreach ([7 => self::t('Last 7 days'), 30 => self::t('Last 30 days')] as $option => $label) {
-            $html .= '<a' . ($option === $days ? ' aria-current="true"' : '') . ' href="'
-                . $e($url . '?days=' . $option . '#watching-activity') . '">' . $e($label) . '</a>';
-        }
-        $html .= '</nav></header>';
-        if ($max === 1 && array_sum($daily) === 0) {
-            return $html . '<p class="ps-note ps-muted">' . $e(self::t('No recorded watch time in this period.')) . '</p></section>';
-        }
-        $html .= '<div class="ps-activity-chart ps-picker" style="--ps-days:' . count($daily) . '" role="radiogroup" aria-label="' . $e(self::t('Viewing activity')) . '">';
-        $table = '';
-        foreach ($daily as $date => $milliseconds) {
-            $dateLabel = date(self::t('M j, Y'), strtotime($date));
-            $timeLabel = $this->duration($milliseconds);
-            $height = $milliseconds > 0 ? max(2, (int) round(100 * $milliseconds / $max)) : 0;
-            $tip = $e($dateLabel . ' · ' . $timeLabel);
-            $html .= '<label class="ps-activity-day" title="' . $tip . '"><input type="radio" name="ps-time" aria-label="' . $tip . '"'
-                . ($date === array_key_last($daily) ? ' checked' : '') . '><span style="height:' . $height . '%"></span></label>'
-                . '<span class="ps-day-detail ps-small">' . $tip . '</span>';
-            $table .= '<tr><th scope="row">' . $e($dateLabel) . '</th><td>' . $e($timeLabel) . '</td></tr>';
-        }
-        $dateStyle = self::t('M j');
-        $html .= '</div><div class="ps-activity-axis ps-muted ps-small"><span>' . $e(date($dateStyle, strtotime(array_key_first($daily))))
-            . '</span><span>' . $e(date($dateStyle, strtotime(array_key_last($daily)))) . '</span></div>';
-
-        return $html . '<details class="ps-activity-details"><summary>' . $e(self::t('View by date')) . '</summary>'
-            . '<table><thead><tr><th scope="col">' . $e(self::t('Date')) . '</th><th scope="col">' . $e(self::t('Watch time'))
-            . '</th></tr></thead><tbody>' . $table . '</tbody></table></details></section>';
     }
 
     private function streamDiagnostics(array $stream, callable $escape): string

@@ -12,7 +12,7 @@
     <div class="cr-live cr-well">
         <i class="cr-dot" aria-hidden="true"></i>
         <p><b>{{ $stream['title'] }}</b>@if($stream['episode']) <span class="cr-soft">{{ $stream['episode'] }}</span>@endif<small>{{ implode(', ', array_filter([$stream['device'], $stream['server'], $stream['user'], $stream['paused'] ? __('paused') : ''])) }}</small></p>
-        @if($stream['percent'] !== null)<x-scrub :percent="$stream['percent']" />@endif
+        @if($stream['percent'] !== null)<x-progress-bar :percent="$stream['percent']" />@endif
         @include('parts.media.stop')
     </div>
     @endforeach
@@ -28,7 +28,7 @@
         @php($part = isset($item['season'], $item['episode']) ? sprintf('S%02dE%02d', $item['season'], $item['episode']) : '')
         @php($percent = (int) ($item['percent'] ?? 0))
         <li class="cr-fr">
-            <label class="cr-n"><input type="radio" name="cr-shelf" autocomplete="off" @checked($loop->first)><x-poster :src="$item['src']" /><b>{{ $name }}</b><span class="cr-pc">{{ $percent }} %<span class="sr-only"> {{ __('seen') }}</span></span><x-scrub :$percent /></label>
+            <label class="cr-n"><input type="radio" name="cr-shelf" autocomplete="off" @checked($loop->first)><x-poster :src="$item['src']" /><b>{{ $name }}</b><span class="cr-pc">{{ $percent }} %<span class="sr-only"> {{ __('seen') }}</span></span><x-progress-bar :$percent /></label>
             <div class="cr-o">
                 <x-poster :src="$item['src']" />
                 <div class="cr-in-t">
@@ -37,7 +37,7 @@
                     <div class="cr-player">
                         {{-- "Continue" only where the link opens the title itself; else the server's own start page, and it says so. --}}
                         @if($item['url'])<a class="cr-btn cr-lit" href="{{ $item['url'] }}" target="_blank" rel="noopener"><x-ri-play-fill aria-hidden="true" />{{ $item['direct'] ? __('Continue in :server', ['server' => ucfirst($item['server_type'])]) : __('Open :server', ['server' => ucfirst($item['server_type'])]) }}</a>@endif
-                        <x-scrub :$percent />
+                        <x-progress-bar :$percent />
                         <span class="cr-soft">{{ ($item['left'] ?? 0) > 0 ? __(':time left', ['time' => $hours((int) $item['left'])]) : __(':percent % seen', ['percent' => $percent]) }}</span>
                     </div>
                 </div>

@@ -11,15 +11,16 @@ Plex) collects what is watched on your Plex, Jellyfin and Emby servers, and
 [Silo](https://github.com/Silo-Server/silo-server) records it itself; Paywarr
 Stats shows each customer their own part of it:
 
-- Watch time and plays for the last 7 days, the last 30 days and all time,
-  plus movies and episodes watched and their current and longest streak
-- When they watch: per weekday and time of day, with their favourite of each
-- Their favourite genres, and where they watch (devices, and how much plays
-  directly without converting)
+- Watch time of all time, with movies and episodes watched and their current and longest streak
+- **A period**: 7, 30 or 90 days, or 12 months, beside the one before it; one server or all. Each day (or week) can be
+  read with the pointer, a finger or the arrow keys. Under it: movies, series, genres, devices, how much plays as it is
+  or is converted, the hours of the week, and a year day by day. Every day, title and device opens the plays behind it.
+  A part the source gives no figures for is left out. Days that were not read are left open, never counted as nothing,
+  and such a period is not compared. In Theme Studio (**My stats**) you choose the parts and their order
 - Their shows, with posters and how far they are ("14 of 18 episodes")
 - What they watched recently, with posters: each show or movie once, with
   episode, date and how much of it
-- **See all**: every play they made, with search, period, server and
+- **See all**: every play they made, with search, period or dates, server and
   movies or episodes, 25 to a page
 - **Check my playback**: for what they play right now, whether it plays
   directly or is converted, why, and what to do about it

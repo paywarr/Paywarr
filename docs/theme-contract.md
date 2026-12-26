@@ -159,6 +159,7 @@ view, never in it.
 | --- | --- |
 | Data | `status`, `devices`, `challenge`, `movie-night`, `yearly`, `gift`, `coming-soon`, `catalog`, `score`, `mail-settings`, `message`, `bad-link`, `discord`, `report`, `direct-requests`, `public-invite`, `shop-access`, `shop-buy` |
 | Data and `$body` | `requests`, `stats`, `stats-history`, `stats-playback`, `stats-overview` |
+| Data (a part of `stats`, with `$t()` and `$duration()`; see the comment at the top of `PaywarrStats/resources/views/period.blade.php`) | `stats-period` |
 | `$body` | `help`, `guide`, `whats-new`, `pause`, `invite`, `friend-pass`, `switch-server`, `join`, `maintenance` |
 
 ## What the shop owner can change

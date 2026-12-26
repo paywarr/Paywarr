@@ -23,19 +23,13 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
 }
 #paywarr-stats.ps-personal .ps-value { font-variant-numeric: tabular-nums; }
-#paywarr-stats .ps-activity {
-    margin-top: 1rem;
-    scroll-margin-top: 6rem;
-}
-#paywarr-stats .ps-activity-head {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    flex-wrap: wrap;
-    gap: .8rem 1rem;
-    margin-bottom: 1.15rem;
-}
-#paywarr-stats .ps-activity-head h2 { margin-bottom: .25rem; }
+#paywarr-stats .ps-period { scroll-margin-top: 6rem; }
+#paywarr-stats .ps-period, #paywarr-stats .ps-wait { margin-top: 1rem; }
+#paywarr-stats .ps-wait { min-height: 22rem; }
+#paywarr-stats .ps-period-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 1.5rem; margin-bottom: 1.25rem; }
+#paywarr-stats .ps-period-top h2 { margin-bottom: .2rem; }
+#paywarr-stats .ps-period-top .ps-value { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.15; }
+#paywarr-stats .ps-choose { display: grid; gap: .5rem; align-content: start; justify-items: start; min-width: 0; }
 #paywarr-stats .ps-switch {
     display: flex;
     flex-wrap: wrap;
@@ -54,35 +48,45 @@
 #paywarr-stats .ps-switch a[aria-current] {
     background: hsl(var(--color-primary) / .16);
 }
-#paywarr-stats .ps-activity-chart {
-    --ps-height: clamp(6.5rem, 19vw, 11rem);
-    padding-bottom: .5rem;
-    border-bottom: 1px solid hsl(var(--color-neutral));
-    background: repeating-linear-gradient(to top, transparent 0 calc(25% - 1px),
-        hsl(var(--color-neutral) / .6) calc(25% - 1px) 25%) top / 100% var(--ps-height) no-repeat;
-}
-#paywarr-stats .ps-activity-day {
-    height: 100%;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-}
-#paywarr-stats .ps-activity-day span {
-    display: block;
-    width: 100%;
-    max-width: 3.2rem;
-    border-radius: .38rem .38rem 0 0;
-    background: linear-gradient(to top, hsl(var(--color-primary) / .4), hsl(var(--color-primary)));
-}
-#paywarr-stats .ps-activity-axis { display: flex; justify-content: space-between; gap: .5rem; margin-top: .5rem; }
-#paywarr-stats .ps-activity-details { margin-top: 1rem; }
-#paywarr-stats .ps-activity-details summary { cursor: pointer; font-size: .9rem; }
-#paywarr-stats .ps-activity-details table { width: 100%; margin-top: .65rem; text-align: left; font-size: .9rem; }
-#paywarr-stats .ps-activity-details th,
-#paywarr-stats .ps-activity-details td { padding: .42rem .3rem; border-bottom: 1px solid hsl(var(--color-neutral)); }
-#paywarr-stats .ps-activity-details td,
-#paywarr-stats .ps-activity-details thead th:last-child { text-align: right; }
+#paywarr-stats .ps-switch a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
+#paywarr-stats .ps-say { margin-bottom: 1rem; padding-inline-start: .8rem; border-inline-start: 3px solid hsl(var(--color-primary)); }
+#paywarr-stats .ps-bars { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); height: clamp(9rem, 22vw, 14rem); border-bottom: 1px solid hsl(var(--color-neutral)); }
+#paywarr-stats .ps-bars > span { position: relative; margin-inline: clamp(.5px, 8%, 5px); }
+#paywarr-stats .ps-bars i { position: absolute; inset: auto 0 0; height: var(--h); min-height: 2px; border-radius: 4px 4px 0 0; background: hsl(var(--color-primary)); }
+#paywarr-stats .ps-bars u { position: absolute; inset: auto -1px var(--h); height: 2px; background: hsl(var(--color-base)); opacity: .55; }
+#paywarr-stats .ps-bars .is-open i { height: 100%; border-radius: 0; background: repeating-linear-gradient(135deg, hsl(var(--color-neutral)) 0 1px, transparent 1px 7px); }
+#paywarr-stats .pw-needle { box-shadow: 0 0 0 2px hsl(var(--color-base)); border-radius: 3px; }
+#paywarr-stats .ps-bars .pw-needle { box-shadow: none; background: hsl(var(--color-base) / .1); }
+#paywarr-stats .ps-foot-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem 1rem; }
+#paywarr-stats .ps-key { display: inline-flex; align-items: center; gap: .5rem; color: hsl(var(--color-muted, var(--color-base))); font-size: .85rem; }
+#paywarr-stats .ps-key::before { width: 1rem; height: 2px; background: hsl(var(--color-base)); opacity: .55; content: ""; }
+#paywarr-stats .ps-more { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
+#paywarr-stats .ps-period h2 small { color: hsl(var(--color-muted, var(--color-base))); font-weight: 400; }
+#paywarr-stats .ps-rank { display: grid; margin: 0; padding: 0; list-style: none; }
+#paywarr-stats .ps-rank li:not(:has(a)), #paywarr-stats .ps-rank a { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 1rem; align-items: baseline; padding: .55rem 0; }
+#paywarr-stats .ps-rank span { overflow-wrap: anywhere; font-weight: 600; }
+#paywarr-stats .ps-rank b { font-weight: 500; font-variant-numeric: tabular-nums; }
+#paywarr-stats .ps-rank small { grid-row: 2; color: hsl(var(--color-muted, var(--color-base))); font-size: .82rem; }
+#paywarr-stats .ps-rank i { grid-column: 1 / -1; height: 4px; margin-top: .35rem; border-radius: 2px; background: linear-gradient(to right, hsl(var(--color-primary)) var(--w), hsl(var(--color-neutral) / .55) 0); }
+#paywarr-stats .ps-rank a:hover span, #paywarr-stats .ps-period p a:hover { text-decoration: underline; text-underline-offset: 4px; }
+#paywarr-stats .ps-split { height: .8rem; margin-bottom: .8rem; overflow: hidden; border-radius: .3rem; background: repeating-linear-gradient(135deg, hsl(var(--color-base) / .5) 0 2px, transparent 2px 6px); }
+#paywarr-stats .ps-split i { display: block; height: 100%; border-inline-end: 2px solid hsl(var(--color-background-secondary)); background: hsl(var(--color-primary)); }
+#paywarr-stats .ps-cells { display: grid; }
+#paywarr-stats .ps-cells i { margin: 1px; border-radius: 2px; background: color-mix(in oklab, hsl(var(--color-primary)) calc(var(--v) * 85% + min(var(--v) * 1000, 1) * 15%), hsl(var(--color-neutral) / .55)); }
+#paywarr-stats .ps-cells .is-open { background: none; box-shadow: inset 0 0 0 1px hsl(var(--color-neutral) / .5); }
+#paywarr-stats .ps-hours { grid-template-columns: repeat(24, minmax(0, 1fr)); grid-auto-rows: 1.5rem; }
+#paywarr-stats .ps-year { grid-template-columns: repeat(53, minmax(0, 1fr)); grid-auto-rows: clamp(.85rem, 1.6vw, 1.15rem); }
+@media (min-width: 1000px) { #paywarr-stats .ps-two { grid-column: span 2; } }
+#paywarr-stats .ps-cells .pw-needle { background: none; }
+#paywarr-stats .ps-cells .pw-needle::before, #paywarr-stats .ps-cells .pw-needle::after { content: none; }
+#paywarr-stats .ps-wide { grid-column: 1 / -1; }
+#paywarr-stats .ps-table summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; }
+#paywarr-stats .ps-table table { width: 100%; text-align: start; }
+#paywarr-stats .ps-table td { text-align: end; }
 @media (max-width: 520px) {
+    #paywarr-stats .ps-choose, #paywarr-stats .ps-choose .ps-switch { width: 100%; }
+    #paywarr-stats .ps-choose .ps-switch:first-child { display: grid; grid-template-columns: repeat(4, auto); }
+    #paywarr-stats .ps-choose .ps-switch a { flex: 1 1 auto; justify-content: center; padding-inline: .3rem; font-size: .82rem; text-align: center; }
     #paywarr-stats.ps-personal .ps-periods {
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: .65rem;

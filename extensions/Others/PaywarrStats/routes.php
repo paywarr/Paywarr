@@ -9,6 +9,9 @@ Route::middleware(['web', 'auth'])->get('/stats', [PaywarrStats::class, 'page'])
 // "See all": the customer's own plays, with search, filters and pages.
 Route::middleware(['web', 'auth', 'throttle:60,1,paywarr-stats-history'])->get('/stats/history', [PaywarrStats::class, 'historyPage'])->name('extensions.paywarr-stats.history');
 
+// The part of My stats about a period, asked for after the page.
+Route::middleware(['web', 'auth', 'throttle:60,1,paywarr-stats-period'])->get('/stats/period', [PaywarrStats::class, 'periodPage'])->name('extensions.paywarr-stats.period');
+
 // "Check my playback": how the customer's own streams play right now (read fresh, so rate limited).
 Route::middleware(['web', 'auth', 'throttle:20,1,paywarr-stats-playback'])->get('/stats/playback', [PaywarrStats::class, 'playbackPage'])->name('extensions.paywarr-stats.playback');
 
