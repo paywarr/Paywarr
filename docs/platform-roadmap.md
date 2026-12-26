@@ -151,7 +151,8 @@ By decision D1, phase 5 (Customer Experience) now comes before phases 0–1.
 | Step | State |
 | --- | --- |
 | N0 Repairs, N1 Foundation, N2 Views | Under way, each in its own pull request |
-| NP Prototypes | Next; the owner approves them before a page is redesigned |
+| NP Prototypes | Next, the new Paywarr Default first; the owner approves them before a page is redesigned |
+| ND Paywarr Default, NR Retire the old designs | Approved 2026-12-25: six supported designs instead of ten. Not started; the present default stays until the new one is verified |
 | N3 to N10 | Not started |
 
 ### Evidence: real server and sandbox (updated 2026-12-21)

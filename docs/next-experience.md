@@ -235,11 +235,33 @@ Paywarr does **not** store plays per person. That needs its own approval.
   colours, type and shapes.
 - **Every customer page can be replaced by a design**, Paywarr's own pages as well as Paymenter's. The shared view is what a
   design falls back to, never a limit.
-- First, Meridian, Nova, Ember, Jade and Crimson get their own Home, Watch, My stats and Subscription page. That is where
-  the work starts, not where it ends.
-- Paywarr's own design, Bento, Cinema, Modern Commerce and Premium Portal get the shared pages only.
+- **Six designs** are supported: the new Paywarr Default, Meridian, Nova, Ember, Jade and Crimson. See
+  [the new default and the retired designs](#the-new-default-and-the-retired-designs).
+- The six get their own Home, Watch, My stats and Subscription page. That is where the work starts, not where it ends.
+  Paywarr Default is drawn first and shows how each shared part is meant to be used.
+- Bento, Cinema, Modern Commerce and Premium Portal get no new pages. They keep working until they are retired.
 - One setting for movement, **Full, Calm, Off**, in place of a different one in each design. Saved choices are carried over.
   The visitor's own "reduce motion" always wins.
+
+### The new default and the retired designs
+
+**Paywarr Default** is a new design with a look of its own, not a new coat on Paymenter's or on today's Paywarr V2:
+neutral colours with an accent the shop chooses, light and dark, for a shop, subscriptions, hosting and, when there is
+any, media. It is the reference for every shared customer part.
+
+What the code says about the designs it replaces (**Code**):
+
+| Finding | What follows |
+| --- | --- |
+| `themes/paywarr` is two things: the design *Paywarr V2*, and the ground every other design is built on (`tools/build-theme-packs.sh`, its `data/`, `parts` and compiled CSS) | Only the design is replaced. The ground stays, and is no longer offered as a choice after the change. The new design is a pack of its own, so the present default is not touched before the change |
+| Paymenter's `default` theme draws the pages no design has and is where `paywarr:theme-check` goes when a design is missing | Stays |
+| `ThemeCheck` already moves a shop from a renamed design to its new name, and **copies** its settings | Extended for the retired designs, not a second mover. The old settings stay, so an older image finds them again |
+| Settings → Theme saves every field, also those nobody changed | A value equal to the retired design's own default is not carried over; otherwise every shop would bring Cinema's black or Bento's cobalt along |
+| The old designs have one set of colours, the new one two | The accent is carried over to both when it can be read there; backgrounds are not. Texts, logo, pictures, layout, menu and parts shown are carried over where the field exists. What was left out is listed for staff |
+| Theme Studio keeps drafts and versions for each design in its own settings | The latest published values follow; drafts and versions of a retired design are kept, not converted |
+| A design left behind in a volume, or by `install.sh`, still counts as installed, and then `ThemeCheck` moves nothing | A retired design is moved because it is retired, not because it is missing. A copy the shop has changed itself is named to staff and left alone |
+| Customers do not choose a design. The visitor's *stand still* is kept in the browser under each design's name | One name for all six; the old ones are read once |
+| No other design, extension or gateway uses a part of the four. The CI tests use Bento and Cinema as examples | The examples change to designs that stay |
 
 ## 4. Roadmap
 
@@ -250,16 +272,18 @@ set, when asked for.
 | --- | --- | --- | --- |
 | **N0 Repairs** | F1 to F4 | – | A failing test first for each; a source that is down lists nobody and says so; one monthly income everywhere |
 | **N1 Foundation** | One client and play source for each service; stable instance ID; stored abilities; background renewal; the four states | N0 | Same answers as before in the existing tests; two instances with the same user ID stay apart; a server that is down or slow does not delay a page; upgrade and way back tested on SQLite and MariaDB |
-| **N2 Views** | Paywarr's own customer pages from PHP strings to shared views, looking the same | – | No visible change in any of the ten designs (pictures before and after); rights and forms tested; text overflow checked at 320 px |
+| **N2 Views** | Paywarr's own customer pages from PHP strings to shared views, looking the same | – | No visible change in any of the ten designs of today (pictures before and after); rights and forms tested; text overflow checked at 320 px |
 | **N3 Navigation and shared parts** | The seven places, phone bar, states, one movement setting, chart parts | N2 | Every old address answers; keyboard and contrast checked; a shop without media shows nothing about media |
-| **NP Prototypes** | Home, Watch, My stats and Subscription in the five designs, and staff Insights, in a browser with invented data | – | Approved by the owner, one page at a time |
+| **NP Prototypes** | Paywarr Default first: its look, light and dark, with front page, Home and Subscription. Then Home, Watch, My stats and Subscription in the five others, and staff Insights. In a browser with invented data | – | Approved by the owner, one page at a time |
+| **ND Paywarr Default** | The new design as a pack beside the present ones: every page in the contract, Paywarr's own pages, light and dark, Theme Studio, movement Full, Calm and Off | N2, N3, NP | Every view in the contract drawn; contrast AA in both modes with the default and with chosen accents; a shop with and without media, with hosting, and closed; 320 px and up; nothing about media in a shop without it. The present default is still the default |
+| **NR Retire the old designs** | Shops on Paywarr V2, Bento, Cinema, Modern Commerce and Premium Portal move to Paywarr Default. **Afterwards**, in a pull request of its own, the four are removed with their files, tests and docs | ND | Before removal: the move tested from each of the five with untouched and with changed settings, from a volume with old files, twice in a row, and back to the older image, on SQLite and MariaDB; `docker/upgrade-test.sh` from the latest stable. After it: no reference to a retired design except in the move and the history |
 | **N4 Home, Subscriptions, Support** | New pages, shared first, then the five designs | N3, NP | Every action of today is still reachable; one customer can never open another's |
 | **N5 Watch** | Jellyfin and Emby resume and next up, Seerr issues, request steps | N1, N3, NP | Each part hidden without its ability; tested with fakes **and** once with a real Jellyfin |
 | **N6 My stats** | As above | N1, N3, NP | Figures match the source for the same period; missing is never zero |
 | **N7 Shop, checkout, billing, ways in** | Product choice, checkout, invoices, one path in | N3 | All payment and access tests unchanged and green; amounts come from Paymenter only; the open test payments done |
 | **N8 Media Operations Center** | The stages above; health and missing from Sonarr and Radarr; Lidarr, Uptime Kuma, then Prowlarr and Bazarr | N1 | A request can be followed to the end or to the exact place it stopped; unknown stages say so; the same title in two instances stays apart; keys and paths never reach a customer page |
 | **N9 Figures and insights** | Daily record and its settings, retention, watching, one list of what needs a person | N1, N8 | Definitions above tested, with several currencies, two sources for one server, and gaps in the data |
-| **N10 Whole check** | Ten designs, both databases, Chromium and WebKit, 320 px and up, speed, access | All | [Release readiness](release-readiness.md); then one Dev image after approval |
+| **N10 Whole check** | Six designs, both databases, Chromium and WebKit, 320 px and up, speed, access | All | [Release readiness](release-readiness.md); then one Dev image after approval |
 
 N2 can run beside N0 and N1. N4 to N7 can change order. N8 does not wait for the customer pages.
 
@@ -269,7 +293,8 @@ Every pull request says which checks were **real**, **simulated** or **not run**
 
 | Risk | How it is held down |
 | --- | --- |
-| Ten designs times many pages: work grows without end | Four pages of their own in five designs first; a shared page always works, so the rest can come when wanted |
+| Six designs times many pages: work grows without end | Paywarr Default first, then four pages of their own in the five others; a shared page always works, so the rest can come when wanted |
+| A shop opens with another look after an update | The move is in the changelog before it happens, keeps the shop's own texts, pictures and accent, and can be undone with the older image |
 | Moving pages out of PHP breaks a form or a right | N2 changes no behaviour and is compared picture by picture before anything is redesigned |
 | Watch data reaches the wrong person | Instance ID plus the service's own user ID; tests with the same name and same ID on two servers |
 | An administrator key asks for a customer's data | Only for that customer's own linked user, on the server; never an ID from the page |
@@ -286,11 +311,14 @@ Approved by the owner 2026-12-25.
 | --- | --- |
 | D1 | The customer experience comes before the Service Engine in the [platform roadmap](platform-roadmap.md) |
 | D2 | Paywarr may keep daily totals for the shop and each server in its own table, with settings for time kept, interval, which figures and what customers see. **No** plays per person without separate approval |
-| D3 | Four own pages in the five newer designs first; Paywarr's own and the four older designs start with the shared pages. Any design may replace any customer page. All ten and their identities stay |
+| D3 | Changed the same day by D11. The four own pages are where the work starts; any design may replace any customer page. The five designs that stay keep their identities |
 | D4 | The console stays optional. New staff functions work in both admins |
 | D5 | Customers' Plex tokens are not stored for *Continue watching* |
 | D6 | SABnzbd and qBittorrent are not connected directly; their queue comes through Sonarr and Radarr |
-| D7 | The Stream design ([#219](https://github.com/paywarr/Paywarr/pull/219)) is paused until N3 is done. Its work is kept |
+| D7 | The Stream design ([#219](https://github.com/paywarr/Paywarr/pull/219)) is closed, not merged. What it had alone, the member's running subscriptions with how far each has come on the front page, belongs to Home in N4; the rest is covered. Its branch `feature/theme-stream` is kept |
 | D8 | Media operations becomes one center that follows a request to the end |
 | D9 | `Connections` stays the only integration framework; every integration is optional and set up on its own |
 | D10 | Redesigned pages are approved as browser prototypes before they are built |
+| D11 | Six designs instead of ten: Paywarr Default (new), Meridian, Nova, Ember, Jade and Crimson. Bento, Cinema, Modern Commerce and Premium Portal are retired |
+| D12 | Paywarr Default gets a look of its own, independent of Paymenter's. The present default stays until the new one is finished and checked |
+| D13 | Shops on a retired design are moved with the settings that fit. Files, tests and docs of the old designs are removed only when the move is verified. Paymenter's own fallback stays |
