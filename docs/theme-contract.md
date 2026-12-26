@@ -116,9 +116,9 @@ when they are printed (`data/readable.php`), so a shop's own accent works in bot
 for: Home, Watch, My stats, Subscriptions, Billing, Support and Shop. A place without a page is not there, so a shop
 without media servers has no Watch. An extension can say where its link belongs with `'paywarr_place' => 'support'`; links
 no place knows are in `$rest`, and a design puts them under "More". `$dock` has at most four places for a bar on a phone.
-Mark the menu with `data-pw-places`.
+Mark the menu with `data-pw-places`. `<x-places-under key="billing" />` shows a place's other pages as tabs, for a design whose menu does not.
 
-A link in `$sections`, `$more` or `$places` can carry `count`: what waits behind it, now the tickets with an answer the customer has not opened.
+A link in `$sections` or `$places` can carry `count`: what waits behind it, now the tickets with an answer the customer has not opened.
 Draw it with `<x-navigation.count :link="$link" />`, which says it to a screen reader too and is nothing when there is nothing.
 
 ## Shared parts for the new pages

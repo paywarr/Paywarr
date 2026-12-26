@@ -1,18 +1,15 @@
+@php($o = 'paywarr-theme::overview.')
+@php($calendar = (require base_path('themes/paywarr/data/calendar.php'))())
 @php($record = (require base_path('themes/paywarr/data/records.php'))['service'])
+@php($media = collect((require base_path('themes/paywarr/data/media.php'))()['services'])->keyBy('id'))
+@php($rows = collect($services->items())->map(fn ($service) => $record($service) + ['media' => $media[$service->id] ?? null]))
 <div class="mr-page">
-    <header class="mr-head"><h1>{{ __('services.services') }}</h1></header>
-    <div class="mr-passes">
-        @forelse($services as $service)
-        @php($row = $record($service))
-        <a class="mr-pass" data-tone="{{ $row['tone'] }}" href="{{ $row['url'] }}" wire:navigate>
-            
-            <span class="mr-chip" data-tone="{{ $row['tone'] }}">{{ $row['status'] }}</span>
-            <strong>{{ $row['title'] }}</strong>
-            <span class="mr-pass-foot"><span>{{ $row['price'] }} {{ $row['period'] }}</span>@if($row['renews'])<span>{{ __('services.renews_on') }}: {{ $row['renews'] }}</span>@endif</span>
-        </a>
-        @empty
-        <p class="mr-empty">{{ __('services.no_services') }}</p>
-        @endforelse
-    </div>
+    <header class="mr-head is-row"><h1>{{ __($o . 'places.subscriptions') }}</h1><a class="mr-button is-ghost" href="{{ route('home') }}#subscriptions" wire:navigate>{{ __($o . 'explore') }}</a></header>
+    <x-places-under key="subscriptions" />
+    @if($rows->isEmpty())
+    <x-blank :title="__('services.no_services')" :text="__($o . 'no_services')" />
+    @else
+    <div class="mr-greeting"><div class="mr-greeting-copy"><x-bodies :$rows :$calendar price /></div><x-sky :$calendar /></div>
+    @endif
     {{ $services->links() }}
 </div>

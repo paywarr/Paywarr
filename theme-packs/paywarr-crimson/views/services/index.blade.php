@@ -2,7 +2,8 @@
 @php($mine = collect((require base_path('themes/paywarr/data/media.php'))())->only('services', 'links'))
 @php(require base_path('themes/paywarr/data/texts.php'))
 <div class="cr-wrap cr-page">
-    <header class="cr-page-h"><h1>{{ __('services.services') }}</h1><a class="cr-btn" href="{{ route('home') }}#subscriptions" wire:navigate>{{ __('paywarr-theme::overview.explore') }}</a></header>
+    <header class="cr-page-h"><h1>{{ __('paywarr-theme::overview.places.subscriptions') }}</h1><a class="cr-btn" href="{{ route('home') }}#subscriptions" wire:navigate>{{ __('paywarr-theme::overview.explore') }}</a></header>
+    <x-places-under key="subscriptions" />
     @forelse($services as $service)
     @php($row = $record($service) + ['media' => collect($mine['services'])->firstWhere('id', $service->id)])
     <details class="cr-svc cr-pane" @if($loop->first) open @endif>

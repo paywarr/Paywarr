@@ -1,6 +1,8 @@
+@php(require base_path('themes/paywarr/data/texts.php'))
 @php($record = (require base_path('themes/paywarr/data/records.php'))['ticket'])
 <div class="em-page">
-    <header class="em-head"><h1 id="em-tickets">{{ __('navigation.tickets') }}</h1><a class="em-btn" href="{{ route('tickets.create') }}" wire:navigate>{{ __('ticket.create_ticket') }}</a></header>
+    <header class="em-head"><h1 id="em-tickets">{{ __('paywarr-theme::overview.places.support') }}</h1><a class="em-btn" href="{{ route('tickets.create') }}" wire:navigate>{{ __('ticket.create_ticket') }}</a></header>
+    <x-places-under key="support" />
     @if($tickets->isEmpty())
     <x-blank :title="__('ticket.no_tickets')" />
     @else

@@ -28,28 +28,28 @@
             </div>
             <p class="mr-assure"><x-ri-shield-check-line class="size-4" aria-hidden="true" />{{ __($o . 'secure') }}</p>
         </div>
-        <div class="mr-instrument mr-rise" style="--i: 2" x-data x-on:pointermove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px'); $el.style.setProperty('--tx', (($event.clientX - r.left) / r.width - .5).toFixed(3)); $el.style.setProperty('--ty', (($event.clientY - r.top) / r.height - .5).toFixed(3))" x-on:pointerleave="$el.style.setProperty('--tx', 0); $el.style.setProperty('--ty', 0)">
-            <svg class="mr-meridian" viewBox="0 0 400 400" aria-hidden="true"><circle cx="200" cy="200" r="190" /><circle cx="200" cy="200" r="140" /><path d="M200 10v380M10 200h380" /><path class="mr-meridian-arc" d="M40 280A170 170 0 0 1 360 120" /></svg>
-            @if($feature)
-            @php($rest = $all->reject(fn ($p) => $p['id'] === $feature['id'])->take(3))
-            <article class="mr-ticket">
-                <header><span>{{ config('app.name') }}</span>@if($feature['popular'])<span class="mr-tag">{{ __($h . 'popular') }}</span>@endif</header>
+        @if($feature)
+        {{-- The plans as orbits around the one the shop puts forward; the list beside names them. --}}
+        @php($orbits = $all->reject(fn ($p) => $p['id'] === $feature['id'])->take(4)->values())
+        <div class="mr-orbit mr-rise" style="--i: 2">
+            <svg viewBox="0 0 500 500" fill="none" aria-hidden="true">
+                <circle class="is-core" cx="250" cy="250" r="138" />
+                @foreach($orbits as $other)
+                @php($r = 160 + $loop->index * 24)
+                <g style="--at: {{ -35 + $loop->index * 97 }}deg; --t: {{ 150 + $loop->index * 50 }}s" data-ring="{{ ($loop->index + 1) % 4 }}"><circle cx="250" cy="250" r="{{ $r }}" /><circle class="is-body" cx="250" cy="{{ 250 - $r }}" r="8" /></g>
+                @endforeach
+            </svg>
+            <article>
+                @if($feature['popular'])<span class="mr-tag">{{ __($h . 'popular') }}</span>@endif
                 <h2>{{ $feature['name'] }}</h2>
                 <p class="mr-amount"><strong>{{ $feature['price'] }}</strong><span>{{ $feature['period'] }}</span></p>
-                @if($feature['description'])<div class="mr-prose">{!! $feature['description'] !!}</div>@endif
-                @if($rest->isNotEmpty())
-                <ul class="mr-ticket-list">
-                    @foreach($rest as $other)<li><a href="{{ $other['url'] }}" wire:navigate><span>{{ $other['name'] }}</span><span>{{ $other['price'] }} <small>{{ $other['period'] }}</small></span></a></li>@endforeach
-                </ul>
-                @endif
-                <footer>
-                    <span class="mr-state"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8.5" /><path d="m6 10.4 2.6 2.5L14 7.6" /></svg>{{ __($o . 'secure_title') }}</span>
-                    @if($feature['available'])<a class="mr-button is-small" href="{{ $feature['buy'] }}" wire:navigate>{{ __($h . 'choose') }}<span class="sr-only"> {{ $feature['name'] }}</span></a>@endif
-                </footer>
+                @if($feature['available'])<a class="mr-button is-small" href="{{ $feature['buy'] }}" wire:navigate>{{ __($h . 'choose') }}<span class="sr-only"> {{ $feature['name'] }}</span></a>@endif
             </article>
-            <div class="mr-ticket-shadow" aria-hidden="true"></div>
-            @endif
         </div>
+        @if($orbits->isNotEmpty())
+        <ul class="mr-orbits mr-rise" style="--i: 3">@foreach($orbits as $other)<li><a href="{{ $other['url'] }}" wire:navigate><i data-ring="{{ ($loop->index + 1) % 4 }}" aria-hidden="true"></i><span>{{ $other['name'] }}</span><b>{{ $other['price'] }}<small>{{ $other['period'] }}</small></b></a></li>@endforeach</ul>
+        @endif
+        @endif
     </section>
 
     {!! hook('pages.home.top') !!}

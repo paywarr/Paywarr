@@ -21,8 +21,6 @@ return [
         'options' => ['plans' => 'Subscriptions', 'guide' => 'How to get started, and the devices', 'faq' => 'Questions and answers'],
         'default' => [], 'database_type' => 'array', 'description' => 'Empty = all of them. A part you leave out is hidden.',
     ],
-    $choice('menu', 'Menu on a computer', 'Menu', ['short' => 'Short: the rest is under "More"', 'full' => 'Every link'], 'short', 'The menu on a phone always has every link.'),
-    ['name' => 'menu_front', 'label' => 'Short menu: member links to keep in front', 'type' => 'tags', 'group' => 'Menu', 'default' => [], 'database_type' => 'array', 'description' => 'The links\' names as the menu shows them. Empty = services, invoices and tickets.'],
     ['name' => 'menu_hide', 'label' => 'Links to leave out of every menu', 'type' => 'tags', 'group' => 'Menu', 'default' => [], 'database_type' => 'array', 'description' => 'The links\' names as the menu shows them. The pages still work.'],
     ['page' => 'home'] + $picture('art_front', 'Picture on the front page', 'Shown where the design has its own drawing.'),
     $picture('art_door', 'Picture at sign-in and on a closed shop', 'Shown beside or behind the form.'),

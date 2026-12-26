@@ -1,4 +1,4 @@
-@php(extract((require base_path('themes/paywarr/data/navigation.php'))(true)))
+@php(extract((require base_path('themes/paywarr/data/navigation.php'))()))
 <header class="jd-guide">
     <x-navigation.scope class="jd-bar">
         <div class="jd-brand">@include('parts.nav.brand')</div>
