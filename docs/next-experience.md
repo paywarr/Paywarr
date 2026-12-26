@@ -1,7 +1,7 @@
 # Paywarr Next Experience
 
 Status: **approved by the owner 2026-12-25, with the additions in [section 6](#6-decisions). N0 (#262), N1 (#264, #265) and N2 (#263) wait for review;
-N3 (#273) and Paywarr Default (#274) are drafts. The look of all seven designs was approved 2026-12-26.** Known faults with an issue of their own: #266 to #271. Baseline: `develop` at `bc70930`,
+N3 (#273), Paywarr Default (#274), N6 My stats (#275), N5 Watch (#276) and N4 (#277) are drafts. The look of all seven designs was approved 2026-12-26.** Known faults with an issue of their own: #266 to #271. Baseline: `develop` at `bc70930`,
 Paymenter 1.6.1. The order of work and its gates are in the [platform roadmap](platform-roadmap.md); this page holds the
 evidence and the plan. Rules that already apply are not repeated: [media data](media-experience.md),
 [designs](theme-contract.md), [console](admin-console.md), [CI](ci-cd.md).
