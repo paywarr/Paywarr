@@ -35,6 +35,10 @@ final class Layout
 
     public static function widgets(): array
     {
+        static $registry;
+        if (isset($registry)) {
+            return $registry;
+        }
         $text = ['id' => 'text', 'name' => 'Text', 'type' => 'text', 'max' => 4096, 'default' => ''];
         $title = ['id' => 'title', 'name' => 'Heading', 'max' => 180] + $text;
         $choice = static fn (string $id, string $name, array $choices) => [
@@ -50,7 +54,7 @@ final class Layout
         $box = ['category' => 'Layout', 'children' => 12] + $base;
         $grid = ['fields' => [['type' => 'range', 'id' => 'columns', 'name' => 'Columns', 'min' => 1, 'max' => 4, 'default' => 2]]] + $box;
 
-        return [
+        return $registry = [
             'core.text' => ['name' => 'Text', 'fields' => [$text], 'variants' => ['body', 'heading']] + $base,
             'core.banner' => ['name' => 'Banner', 'fields' => [$text], 'variants' => ['plain', 'strong']] + $base,
             'core.hero' => ['name' => 'Hero', 'fields' => [$title, $text], 'variants' => ['start', 'center']] + $base,
@@ -68,6 +72,9 @@ final class Layout
             'core.columns' => ['name' => 'Columns', 'variants' => ['equal', 'lead']] + $grid,
             'core.grid' => ['name' => 'Grid', 'variants' => ['equal', 'compact']] + $grid,
             'shop.subscriptions' => ['name' => 'Subscriptions', 'sources' => ['own.services']] + $commerce,
+            'shop.plans' => ['name' => 'Plans', 'category' => 'Commerce', 'pages' => ['home'],
+                'sources' => ['storefront.products'], 'variants' => ['cards', 'rows'],
+                'fields' => [$title, ['id' => 'count', 'name' => 'Items', 'type' => 'range', 'min' => 2, 'max' => 4, 'default' => 3]]] + $base,
             'shop.invoices' => ['name' => 'Invoices', 'sources' => ['own.invoices']] + $commerce,
             'shop.credit' => ['name' => 'Account credit', 'sources' => ['own.credits']] + $commerce,
             'media.continue' => ['name' => 'Continue watching', 'sources' => ['own.continue']] + $media,
@@ -178,12 +185,12 @@ final class Layout
         }
     }
 
-    public static function render(array $document, string $design, string $area, ?Audience $audience = null): string
+    public static function render(array $document, string $design, string $area, ?Audience $audience = null, ?array $shelves = null): string
     {
         self::validate($document, $design);
         [$page, $region] = explode('.', $area, 2);
 
-        return self::draw($document['pages'][$page]['regions'][$region] ?? [], $audience ?? Audience::sample('guest'), $design);
+        return self::draw($document['pages'][$page]['regions'][$region] ?? [], $audience ?? Audience::sample('guest'), $design, $shelves);
     }
 
     /** Only raster files already configured by the native design, never a document-supplied path. */
@@ -208,7 +215,33 @@ final class Layout
         return empty($node['hidden']) && (!isset($node['when']) || in_array($audience->stage(), $node['when']['stages'], true));
     }
 
-    private static function draw(array $nodes, Audience $audience, string $design): string
+    /** Only product cards prepared by the native storefront. Null denotes a synthetic preview. */
+    private static function plans(?array $shelves, int $count, string $variant, string $title, string $id): string
+    {
+        $shelves ??= [['products' => [
+            ['name' => 'Starter', 'price' => '€5', 'period' => __('monthly'), 'url' => '#'],
+            ['name' => 'Family', 'price' => '€12', 'period' => __('monthly'), 'url' => '#'],
+        ]]];
+        $escape = static fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $items = '';
+        foreach ($shelves as $shelf) {
+            foreach ($shelf['products'] as $product) {
+                $name = $escape($product['name']);
+                $url = $escape($product['url']);
+                $price = $escape($product['price'] ?? __('Unavailable'));
+                $period = $escape($product['period']);
+                $items .= "<li><a href=\"$url\"><strong>$name</strong><span>$price $period</span></a></li>";
+                if (--$count === 0) {
+                    break 2;
+                }
+            }
+        }
+        $title = $title ?: $escape(__('Plans'));
+
+        return $items === '' ? '' : "<section $id><h2>$title</h2><ul class=\"pw-studio-plans pw-studio-$variant\">$items</ul></section>";
+    }
+
+    private static function draw(array $nodes, Audience $audience, string $design, ?array $shelves): string
     {
         $html = '';
         foreach ($nodes as $node) {
@@ -247,12 +280,13 @@ final class Layout
                 'core.text' => $text === '' ? '' : ($variant === 'heading' ? "<h2 $id>$text</h2>" : "<p $id>$text</p>"),
                 'core.banner' => $text === '' ? '' : "<aside $id>" . ($variant === 'strong' ? "<strong>$text</strong>" : $text) . '</aside>',
                 'core.divider' => $variant === 'space' ? "<div $id class=\"pw-studio-space\"></div>" : "<hr $id>",
+                'shop.plans' => self::plans($shelves, $node['props']['count'] ?? 3, $variant, $title, $id),
                 'core.hero' => "<section $id class=\"pw-studio-$variant\"><h2>$title</h2><p>$text</p></section>",
                 'core.button' => $text === '' ? '' : "<a $id class=\"pw-studio-button pw-studio-$variant\" href=\"$link\">$text</a>",
                 'core.faq' => $title === '' ? '' : "<details $id$open><summary>$title</summary><p>$text</p></details>",
                 'core.image' => self::image($node['props'] ?? [], $variant, $id, $design),
-                'core.section' => "<section $id class=\"pw-studio-$align pw-studio-$variant\">" . self::draw($node['children'] ?? [], $audience, $design) . '</section>',
-                'core.grid', 'core.columns' => "<div $id class=\"pw-studio-grid pw-studio-$columns pw-studio-$variant\">" . self::draw($node['children'] ?? [], $audience, $design) . '</div>',
+                'core.section' => "<section $id class=\"pw-studio-$align pw-studio-$variant\">" . self::draw($node['children'] ?? [], $audience, $design, $shelves) . '</section>',
+                'core.grid', 'core.columns' => "<div $id class=\"pw-studio-grid pw-studio-$columns pw-studio-$variant\">" . self::draw($node['children'] ?? [], $audience, $design, $shelves) . '</div>',
                 default => throw new InvalidArgumentException('No renderer for component'),
             };
         }

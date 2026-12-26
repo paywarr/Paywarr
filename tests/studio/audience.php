@@ -37,3 +37,17 @@ try {
 } catch (InvalidArgumentException $expected) {
 }
 echo "Audience contracts passed\n";
+
+$plans = Layout::blank('paywarr-default');
+$plans['pages']['home']['regions']['main'] = [
+    ['type' => 'core.section', 'version' => 1, 'id' => 'offers', 'children' => [
+        ['type' => 'shop.plans', 'version' => 1, 'id' => 'plans', 'props' => ['count' => 2]],
+    ]],
+];
+$renderPlans = fn ($cards) => Layout::render($plans, 'paywarr-default', 'home.main', Audience::sample('guest'), $cards);
+$card = ['name' => '<Family>', 'price' => '€11', 'period' => 'monthly', 'url' => '/product/family'];
+$output = $renderPlans([['products' => [$card, $card, $card]]]);
+if (substr_count($output, '&lt;Family&gt;') !== 2 || !str_contains($output, '€11') || !str_contains($output, 'href="/product/family"')
+    || str_contains($renderPlans([]), 'data-node="plans"')) {
+    throw new RuntimeException('Storefront must respect locked shops, escaping and count');
+}

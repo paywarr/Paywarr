@@ -26,7 +26,8 @@ return static function (string $area, ?array $media = null): string {
                 return $audience->isLive() ? MediaFragments::render($attributes->get($key), $media, $audience) : '';
             }
 
-            return Layout::render($attributes->get($key), $design, $area, $audience);
+            return Layout::render($attributes->get($key), $design, $area, $audience,
+                $attributes->has('theme-studio') ? null : $attributes->get('paywarr.studio.shelves', []));
         } catch (InvalidArgumentException|Illuminate\Database\QueryException $error) {
             report($error);
         }

@@ -1,5 +1,7 @@
 # Claude design handover · Studio V3
 
+S3g: Local plans tests passed. Check current CI. Next verify invoice totals by owner, year and currency, then editor parity.
+
 S3f: MediaFragments reads the existing dashboard response. Test live authorized fixtures before release. Continue with commerce widgets, editing parity and timing checks. See PR #294 for CI.
 
 S3e: use Preview to inspect the synthetic, server-rendered layout. Verify latest CI via gh pr checks 294. Continue the widget set using only existing authorized provider results, then finish the S3 experience.

@@ -108,3 +108,7 @@ img[data-node] { max-width: 100%; object-fit: cover; }
 @media (min-width: 48rem) {
     .pw-studio-lead:not(.pw-studio-1) > :first-child { grid-column: span 2; }
 }
+.pw-studio-plans { display: grid; gap: .75rem; list-style: none; padding: 0; }
+.pw-studio-plans.pw-studio-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.pw-studio-plans a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; border: 1px solid currentColor; border-radius: .75rem; padding: 1rem; overflow-wrap: anywhere; }
+.pw-studio-plans.pw-studio-cards a { flex-direction: column; }

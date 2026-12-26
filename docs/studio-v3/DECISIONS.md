@@ -61,3 +61,5 @@ S3 needs stage selection and visibility editing. Use the S6 server predicate ear
 The preview uses the same server renderer without dispatching customer routes, executing scripts or resolving a real principal. Exact scheme, host and port are required before forwarding even a staff-scoped legacy marker.
 
 S3 media. Project only titles, own requests and watched minutes from the existing private dashboard response. Recheck active ownership before returning placements. Never invoke external services for Studio previews.
+
+S3 plans. The storefront supplies already filtered shelves in request attributes. Missing live shelves fail closed. Only synthetic previews use sample products. Cache immutable widget schemas in PHP, never customer data.
