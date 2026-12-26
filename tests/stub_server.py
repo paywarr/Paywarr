@@ -22,6 +22,7 @@ customer (redeem a link) and break things on purpose.
 
 from __future__ import annotations
 
+import base64
 import json
 import secrets
 import sys
@@ -238,6 +239,22 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith(f"/{provider}/api/v3/"):
                 query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
                 return self.handle_arr(provider, method, path.split("/api/v3/")[1], query, body)
+
+        # Lidarr and Prowlarr have v1; Bazarr and Uptime Kuma answers as in their own source.
+        for provider in ("lidarr", "prowlarr"):
+            if path.startswith(f"/{provider}/api/v1/"):
+                query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
+                return self.handle_arr(provider, method, path.split("/api/v1/")[1], query, body)
+        if path.startswith("/bazarr/api/") or path == "/uptimekuma/metrics":
+            STATE["requests"].append({"method": method, "path": path})
+            kuma = path == "/uptimekuma/metrics"
+            wanted = "Basic " + base64.b64encode(b":arr-key").decode()
+            if (self.headers.get("Authorization") != wanted) if kuma else (self.headers.get("X-API-KEY") != "arr-key"):
+                return self.send_json(401, {})
+            answer = STATE["arr"].get("tools", {}).get("uptimekuma" if kuma else path[len("/bazarr/api/"):])
+            if answer is None:
+                return self.send_json(404, {})
+            return self.send_raw(200, answer.encode(), {"Content-Type": "text/plain"}) if kuma else self.send_json(200, answer)
 
         for name in ("seerr2", "seerr3", "seerr"):
             if path.startswith(f"/{name}/api/v1/"):
@@ -714,7 +731,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(503, {})
 
         if method == "GET" and path == "system/status":
-            return self.send_json(200, {"appName": provider[:6].capitalize(), "version": "5.1.2"})
+            return self.send_json(200, {"appName": provider.replace("4k", "").capitalize(), "version": "5.1.2"})
         if method == "GET" and path == "rootfolder":
             return self.send_json(200, [{"id": 1, "path": "/movies4k" if provider.endswith("4k") else "/movies"}])
         if method == "GET" and path == "calendar":
@@ -730,6 +747,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, [t for t in arr["titles"][provider] if wanted in (None, str(t.get("tmdbId")), str(t.get("tvdbId")))])
         if method == "GET" and path == "diskspace":
             return self.send_json(200, arr.get("disks", {}).get(provider, []))
+        if method == "GET" and path in arr.get("lists", {}).get(provider, {}):
+            return self.send_json(200, arr["lists"][provider][path])
         resource, _, record_id = path.partition("/")
         if resource in ("qualityprofile", "customformat"):
             records = arr.get("configuration", {}).get(provider, {}).get(resource, {})
@@ -788,7 +807,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"ok": True})
 
         if path == "/_test/arr":
-            for flag in ("unavailable", "fail_command", "queue", "disks", "configuration", "calendar", "history", "titles"):
+            for flag in ("unavailable", "fail_command", "queue", "disks", "configuration", "calendar", "history", "titles", "tools", "lists"):
                 if flag in body:
                     STATE["arr"][flag] = body[flag]
             if "import" in body:

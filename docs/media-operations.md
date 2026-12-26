@@ -13,6 +13,21 @@ Seerr, Sonarr and Radarr under Connections; each adds what it knows, and any num
 | The last download failed | Their history since the request | The same |
 | Customer | The Seerr account Paywarr made for a subscription | The account and the Seerr. Never the name |
 
+## The services around them
+
+| Connected | Shown | Read from |
+| --- | --- | --- |
+| Lidarr | Blocked, failed and stalled downloads, and room on the disks, as for Sonarr and Radarr. It takes no part in requests, Coming soon or the quality editor | Its queue and disks (API v1) |
+| Prowlarr | How many indexers can be used, which ones are left alone after a failure and until when, and its own warnings | Indexers, their status and health (API v1) |
+| Bazarr | Missing subtitles, providers it does not use now and why, and its own warnings | Status, badges, providers and health |
+| Uptime Kuma | How many monitors are up, and which are down or being tried again. Planned maintenance is no problem; groups are not counted | `/metrics`, with an API key. Newer versions have to turn on the Prometheus API |
+
+Each is connected under Connections, as many as you have, and is only read. No address of a monitor and no setting of an
+indexer is shown or kept: they can hold keys. Uptime Kuma's API key gives read access to its numbers only. The *Uptime
+monitor* connection is the other way round: there Paywarr tells a monitor that it is alive.
+
+## How titles are joined
+
 Titles are never compared. A step no service reports says *Not reported*, and a later step does not prove an earlier one.
 A file in Sonarr or Radarr reads *Added to the library*; only Seerr says *Ready*. With several Radarr servers that have the
 title, such as one for 4K, it is there when all of them have the file.
@@ -29,6 +44,7 @@ title, such as one for 4K, it is there when all of them have the file.
 - Of each Seerr: the newest 100 open and the newest 100 failed requests, and the newest 30 of all. When there are more, the page says how many.
 - Of each Sonarr and Radarr: 500 downloads and the newest 250 events. When the queue is longer, the page says so.
 - Answers are kept for a minute, titles for ten. When Seerr does not answer, its last good answer is shown with its age.
+- Prowlarr, Bazarr and Uptime Kuma: at most 20 problems each; the rest are counted. Their answers were checked against their source code, not against a running service.
 - Requests made in Silo itself are not shown.
 
 ## Who may do what

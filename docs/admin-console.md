@@ -148,7 +148,7 @@ installed is listed under "Other extensions".
 key, a test, what the test found to choose from, what uses it, and a summary. A wrong key stops at the first step and says
 what is wrong; a tick lets you go on without a test, for a service that is down.
 
-**Several of the same.** Seerr, Sonarr, Radarr, Tracearr and Tautulli can each be connected more than once, such as a
+**Several of the same.** Seerr, Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Tracearr, Tautulli and Uptime Kuma can each be connected more than once, such as a
 Sonarr for 1080p and one for 4K. Each connection has its own name, address, key, settings, test, health and switch, can
 be duplicated, and is deleted only after what uses it is named. One is the default; a media server or a product can use
 another. Discord, the Plex share audit, staff alerts and the uptime monitor are one per shop.

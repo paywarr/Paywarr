@@ -35,6 +35,7 @@ require __DIR__ . '/../extensions/Servers/Paywarr/MediaServers.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/ProductKinds.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/RequestSteps.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/MediaFlow.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/MediaTools.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/DailyFigures.php';
 require __DIR__ . '/../extensions/Others/PaywarrConsole/Explain.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/TracearrClient.php';

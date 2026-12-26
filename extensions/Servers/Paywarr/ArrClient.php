@@ -12,6 +12,7 @@ class ArrClient
         private readonly string $baseUrl,
         private readonly string $apiKey,
         private readonly int $timeout = 15,
+        private readonly string $version = 'v3', // Lidarr and Prowlarr have v1.
     ) {}
 
     /** appName ("Sonarr") and version. */
@@ -115,9 +116,15 @@ class ArrClient
 
     public function configuration(string $type): array
     {
-        $items = $this->call('get', self::configurationPath($type));
+        return $this->list(self::configurationPath($type));
+    }
+
+    /** Everything at a path that answers with a list, such as Prowlarr's indexers and health. */
+    public function list(string $path): array
+    {
+        $items = $this->call('get', $path);
         if (!array_is_list($items)) {
-            throw new RuntimeException('Arr returned an invalid configuration list.');
+            throw new RuntimeException('Arr returned an invalid list.');
         }
 
         return $items;
@@ -234,7 +241,7 @@ class ArrClient
 
     private function call(string $method, string $path, array $data = [], bool $missingAllowed = false): array
     {
-        $url = rtrim($this->baseUrl, '/') . '/api/v3/' . $path;
+        $url = rtrim($this->baseUrl, '/') . '/api/' . $this->version . '/' . $path;
         try {
             $response = Http::withHeaders(['X-Api-Key' => $this->apiKey, 'Accept' => 'application/json'])->timeout($this->timeout)->withoutRedirecting()
                 ->{$method}($url, $data);

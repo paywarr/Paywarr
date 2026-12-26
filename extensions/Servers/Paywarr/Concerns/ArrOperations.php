@@ -34,9 +34,10 @@ trait ArrOperations
         return $found;
     }
 
+    /** With Lidarr, which has the same queue and disks, but no part in requests, Coming soon or the editor. */
     private function arrOperationsSources(): array
     {
-        return array_map(fn (array $arr) => ['client' => new ArrClient($arr['url'], $arr['key'], 5), 'id' => hash('sha256', $arr['url']), 'name' => $arr['name'], 'type' => $arr['type'], 'url' => $arr['url']], $this->arrConnections());
+        return array_map(fn (array $arr) => ['client' => new ArrClient($arr['url'], $arr['key'], 5, $arr['type'] === 'lidarr' ? 'v1' : 'v3'), 'id' => hash('sha256', $arr['url']), 'name' => $arr['name'], 'type' => $arr['type'], 'url' => $arr['url']], $this->arrConnections('sonarr', 'radarr', 'lidarr'));
     }
 
     public function arrConnectionNames(): array
@@ -70,7 +71,7 @@ trait ArrOperations
 
     public function updateArrConfiguration(string $provider, string $type, int $record, array $changes, int $actor): bool
     {
-        $client = $this->arrOperationsSources()[$provider]['client'] ?? null;
+        $client = isset($this->arrConnections()[$provider]) ? $this->arrOperationsSources()[$provider]['client'] : null;
         if (!$client || $record < 1 || !in_array($type, ['profile', 'format'], true)) {
             throw new DisplayException('Choose an existing Arr configuration.');
         }
@@ -102,7 +103,7 @@ trait ArrOperations
     {
         $operations = [];
         foreach ($this->arrOperationsSources() as $name => ['client' => $client, 'id' => $id, 'name' => $title, 'type' => $type]) {
-            $source = Cache::remember('paywarr:arr-operations:v2:' . $name . ':' . $id, 60, function () use ($client): array {
+            $source = Cache::remember('paywarr:arr-operations:v2:' . $name . ':' . $id, 60, function () use ($client, $type): array {
                 $result = ['queue' => [], 'total' => 0, 'history' => null, 'disks' => [], 'errors' => [], 'at' => time()];
                 try {
                     $queue = $client->queue();
@@ -112,7 +113,7 @@ trait ArrOperations
                     $result['errors'][] = 'Download queue unavailable.';
                 }
                 try {
-                    $result['history'] = $client->history()['records'];
+                    $result['history'] = $type === 'lidarr' ? [] : $client->history()['records']; // Only requests are looked up in it.
                 } catch (Throwable $e) {
                     $result['errors'][] = 'Download history unavailable.';
                 }
@@ -220,7 +221,8 @@ trait ArrOperations
                 && $observation['remaining'] === self::downloadingBytes($row);
             $reason = match (true) {
                 $state === 'importblocked' => 'Import blocked',
-                $state === 'failed', $state === 'failedpending', $status === 'failed' => 'Download failed',
+                in_array($state, ['failed', 'failedpending', 'downloadfailed', 'downloadfailedpending'], true), $status === 'failed' => 'Download failed',
+                $state === 'importfailed' => 'Import failed', // Lidarr's words.
                 $status === 'downloadclientunavailable' => 'Download client unavailable',
                 $tracked === 'error', $tracked === 'warning', $status === 'warning' => 'Needs attention',
                 $status === 'paused' => 'Paused',

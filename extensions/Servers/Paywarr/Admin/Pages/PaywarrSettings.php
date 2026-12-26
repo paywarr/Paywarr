@@ -63,6 +63,10 @@ class PaywarrSettings extends Page
         'play_' => ['Watch data', 'Choose Tracearr or Tautulli for plays, streams, devices and posters'],
         'tracearr_' => ['Tracearr', 'Playback statistics, stream limits and sharing rules (Plex, Jellyfin, Emby, Silo)'],
         'tautulli_' => ['Tautulli', 'Playback statistics and stream limits for Plex, instead of Tracearr'],
+        'lidarr_' => ['Lidarr', 'Music downloads and storage under Media operations'],
+        'prowlarr_' => ['Prowlarr', 'Which indexers work, under Media operations'],
+        'bazarr_' => ['Bazarr', 'Missing subtitles and their providers, under Media operations'],
+        'uptimekuma_' => ['Uptime Kuma', 'Which of your monitors are down, under Media operations'],
         'plex_' => ['Plex share audit', 'Review shared access to a Plex server'],
     ];
 
