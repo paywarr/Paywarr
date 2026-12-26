@@ -44,7 +44,32 @@ export function mount(root, setup) {
     url.searchParams.delete('studio')
     close.href = url.href
     main.dataset.theme = localStorage.getItem(pref+'.theme') || 'dark'
-    main.append(bar,body,strip)
+    const mobile = matchMedia('(max-width:900px)')
+    if (mobile.matches) u.device='mobile'
+    const quick=node('nav',undefined,'quick'), drawer=node('dialog',undefined,'drawer')
+    const panels={Widgets:left,Tools:right,Audience:strip,Menu:bar}
+    let activePanel
+    function dismiss() {
+        if (!activePanel) return
+        const {panel,marker}=activePanel
+        activePanel=null
+        marker.replaceWith(panel)
+        drawer.close()
+        drawer.replaceChildren()
+    }
+    function openPanel(name) {
+        if (!mobile.matches) return
+        dismiss()
+        const panel=panels[name], marker=document.createComment(name)
+        activePanel={panel,marker}
+        panel.replaceWith(marker)
+        drawer.setAttribute('aria-label',name)
+        drawer.append(button('Done',dismiss),panel)
+        drawer.showModal()
+    }
+    drawer.oncancel=e=>{e.preventDefault();dismiss()}
+    mobile.addEventListener('change',dismiss)
+    main.append(quick,bar,body,strip,drawer)
     root.querySelector('[role=status]')?.remove()
     root.append(main)
     function say(text) { status.textContent = text }
@@ -121,6 +146,7 @@ export function mount(root, setup) {
         inspecting=false
         u.selected = id
         render()
+        openPanel('Tools')
         right.querySelector('textarea,input,select')?.focus()
     }
     function handle(name, initial, min, max, sign) {
@@ -245,6 +271,7 @@ export function mount(root, setup) {
                 if (schema.root) w.add(type,row?.region || u.region)
                 else if (row && w.widgets[row.node.type].children) w.add(type,row.node.id)
                 else w.add(type,row?.parent || u.region,row ? row.at+1 : undefined)
+                openPanel('Tools')
             }))
             draggable(item,{type})
             if (!schema.pages.includes(u.page)) {
@@ -440,7 +467,7 @@ export function mount(root, setup) {
                 strip.append(node('span',page.name))
                 for(const stage of Object.keys(stages)) {
                     const reachable = !(id==='dashboard' && stage==='guest')
-                    const cell = button(reachable?'View':'Signed out',()=>{u.stage=stage;choose(id,'customer')})
+                    const cell = button(reachable?'View':'Signed out',()=>{dismiss();u.stage=stage;choose(id,'customer')})
                     cell.disabled = !reachable
                     cell.setAttribute('aria-label',page.name+' for '+stages[stage])
                     strip.append(cell)
@@ -496,6 +523,9 @@ export function mount(root, setup) {
         const views = ['customer','pages','edit'].map(v=>button(v[0].toUpperCase()+v.slice(1),()=>changeView(v),u.view===v))
         const picks = Object.fromEntries(Object.entries(w.pages).map(([id,p])=>[id,p.name]))
         switcher.append(...views)
+        const compact=node('div',undefined,'views')
+        compact.append(...views.map((view,i)=>button(view.textContent,()=>views[i].click(),view.getAttribute('aria-pressed')==='true')))
+        quick.replaceChildren(compact,...Object.keys(panels).filter(name=>name!=='Audience'||u.view!=='edit').map(name=>button(name,()=>openPanel(name))))
         bar.replaceChildren(close,switcher,select('Theme',setup.designs,setup.design,design=>{
             const next=new URL(location.href)
             next.searchParams.set('design',design)
@@ -517,7 +547,7 @@ export function mount(root, setup) {
         paint()
     }
     main.onkeydown = e => {
-        if (e.target.closest('input,textarea,select,dialog')) return
+        if (drawer.open || e.target.closest('input,textarea,select,dialog')) return
         const id=u.selected, row=w.locate(id)
         const command = e.ctrlKey || e.metaKey
         const onCanvas=canvas.contains(e.target) && u.view!=='pages'
@@ -563,6 +593,7 @@ export function mount(root, setup) {
         cancel()
         clearTimeout(autosave)
         window.removeEventListener('beforeunload',unload)
+        mobile.removeEventListener('change',dismiss)
         window.removeEventListener('popstate',readView)
         cleanup.disconnect()
     })

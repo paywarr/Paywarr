@@ -40,7 +40,8 @@ async function run(name) {
             const grip = page.getByRole('separator',{name:'Resize '+label})
             await grip.press(key)
             assert.equal(await grip.getAttribute('aria-valuenow'),String(expected))
-            const {x,y} = await grip.boundingBox()
+            const box = await grip.boundingBox()
+            const x = box.x + box.width/2 - 4, y = box.y + box.height/2 - 4
             await page.mouse.move(x+4,y+4)
             await page.mouse.down()
             const dx = label==='spine' ? 20 : label==='tools' ? -20 : 0
@@ -103,6 +104,20 @@ async function run(name) {
             await page.setViewportSize({width,height:800})
             assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
         }
+        for (const label of ['Widgets','Tools','Audience','Menu']) {
+            await press(label)
+            const panel = page.getByRole('dialog',{name:label})
+            await panel.waitFor()
+            assert(await panel.evaluate(el=>el.offsetHeight<=innerHeight*.72+1 && el.scrollWidth<=el.clientWidth))
+            await press('Done')
+            assert.equal(await panel.count(),0)
+        }
+        await press('Widgets')
+        await press('Add Text')
+        await page.getByRole('dialog',{name:'Tools'}).waitFor()
+        await page.keyboard.press('Escape')
+        await page.setViewportSize({width:1440,height:900})
+        await page.getByRole('button',{name:'Save draft'}).waitFor()
         assert.deepEqual(errors,[])
         console.log(name, 'workspace passed')
     } finally { await browser.close() }

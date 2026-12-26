@@ -116,3 +116,21 @@
 .story [data-device=tablet] .frame-holder{width:768px}
 .story [data-device=desktop] .frame-holder{width:1280px}
 .story .frame-holder iframe{inset:0;width:100%;height:100%}
+.story .quick { display:none }
+@media(max-width:900px){
+    .story>header,.story>footer,.story .desk>aside,.story .drawer .views { display:none }
+    .story .quick { display:grid;grid-template-columns:repeat(4,1fr);gap:4px }
+    .story .quick .views { grid-column:1/-1 }
+    .story .quick .views button { flex:1 }
+    .story .quick button { padding:4px;min-width:0 }
+    .story :is(button,input,select,a) { min-height:40px }
+    .story .desk { min-height:0 }
+    .story section { height:100% }
+    .story section[data-device]>.sheet { max-width:100% }
+    .story dialog.drawer { margin:auto 0 0;width:100%;max-width:100%;max-height:72dvh;padding:8px;overflow:auto;border-radius:16px 16px 0 0 }
+    .story .drawer>button { position:sticky;top:0;z-index:1;display:block;margin-left:auto }
+    .story .drawer header { flex-wrap:wrap;overflow:visible }
+    .story .drawer footer { height:auto;display:flex;flex-wrap:wrap;max-height:none;overflow:visible }
+    .story .drawer footer :is(span,strong) { width:100% }
+    .story .drawer footer [data-part] { width:calc(33.33% - 5px) }
+}

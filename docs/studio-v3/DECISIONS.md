@@ -67,3 +67,5 @@ S3 plans. The storefront supplies already filtered shelves in request attributes
 S3 spending. Sum successful transactions on paid invoices from the start of the calendar year through now, net of recorded refunds. Show every currency separately. Use the authenticated owner relationship and request-local memoization.
 
 S3 separators. Use axis-specific arrows, Home and End to move to limits, and retain per-user sizes across workspace modes.
+
+S3 compact workspace. Use native modal dialogs to move existing controls into drawers up to 72% of viewport height. Restore controls on dismissal and breakpoint change to retain shared state.

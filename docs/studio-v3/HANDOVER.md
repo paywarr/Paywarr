@@ -1,5 +1,7 @@
 # Claude design handover · Studio V3
 
+S3j: Check Firefox pointer assertion on #294. Exercise phone startup and touch movement. Performance figures are local only. Continue widget library and S3 parity.
+
 S3i: tests/studio/browser.cjs exercises all three grips including Home and End. Next measure the real editor, check #294 and finish S3 parity.
 
 S3h: Run tests/studio/isolation.php on disposable Paymenter data for spending. Continue S3 panel and timing verification. Check #294 for latest CI.
