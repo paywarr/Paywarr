@@ -11,9 +11,8 @@
 - Customer pages, My stats, media operations and integrations follow [Next Experience](docs/next-experience.md) (approved 2026-12-25): a customer page is a
   view any design can replace, a redesigned page needs an approved browser prototype first, a stage or figure no source reports is "unknown", never zero,
   and plays per person are not stored.
-- Six customer designs are supported: Paywarr Default, Meridian, Nova, Ember, Jade and Crimson. Paywarr V2, Bento, Cinema, Modern Commerce and
-  Premium Portal are retired: shops move to Paywarr Default (`Security/ThemeCheck.php`), the five stay as a way back, get no new work, and are removed
-  only in an approved pull request of their own ([plan](docs/next-experience.md#the-new-default-and-the-retired-designs)). `themes/paywarr` is also what every design is built on, and stays.
+- Six customer designs are supported: Paywarr Default, Meridian, Nova, Ember, Jade and Crimson. Paywarr V2 is retired: shops move to
+  Paywarr Default (`Security/ThemeCheck.php`), and it stays as a way back without new work ([plan](docs/next-experience.md#the-new-default-and-the-retired-designs)). `themes/paywarr` is also what every design is built on, and stays.
 - Small screens: the console's shared rules (end of `public/paywarr-console/console.css`) cover every admin page. Do not add phone styles
   to a page; put something fixed to the bottom at `bottom: var(--c-dock, 0px)`.
 - What a shop owner can change in a design is a field in `theme.php` or `themes/paywarr/data/look-fields.php`, with the

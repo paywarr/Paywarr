@@ -2,7 +2,7 @@
 # The gates of a built image, as a JSON list. Each entry is what tools/image-gate.sh gets after the image; image.yml
 # runs each on a runner of its own.
 #   tools/image-gates.sh                        every gate and every design: what a published image has passed
-#   tools/image-gates.sh '["paywarr-cinema"]'   the same with those designs: a pull request that changes no other
+#   tools/image-gates.sh '["paywarr-crimson"]'   the same with those designs: a pull request that changes no other
 set -euo pipefail
 cd "$(dirname "$0")/.."
 chosen="${1-}"

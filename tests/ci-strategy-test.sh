@@ -2,7 +2,7 @@
 # Which checks a change gets (tools/ci-classify.sh), and that the gate refuses anything less (tools/ci-gate.sh).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-packs='paywarr-bento paywarr-cinema'
+packs='paywarr-crimson paywarr-ember'
 fail() { echo "FAIL: $*" >&2; exit 1; }
 A=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 raw() { local f; for f in "$@"; do printf ':100644 100644 %s %s M\0%s\0' $A $A "$f"; done; }
@@ -13,16 +13,16 @@ is() { # expected "tier themes pages btcpay silo", then files
   want="$(xargs <<<"$want")"
   [[ "$got" = "$want" ]] || fail "$*: got '$got', wanted '$want'"
 }
-all='["paywarr","paywarr-bento","paywarr-cinema"]'
+all='["paywarr","paywarr-crimson","paywarr-ember"]'
 # Fast: texts, pictures, styles and a design's own views.
 is 'fast [] false false false' docs/theme.md README.md CHANGELOG.md CLAUDE.md screenshots/a.png
-is 'fast ["paywarr-cinema"] false false false' theme-packs/paywarr-cinema/appearance.css theme-packs/paywarr-cinema/views/home.blade.php theme-packs/paywarr-cinema/fonts/x.woff2 docs/theme.md
+is 'fast ["paywarr-ember"] false false false' theme-packs/paywarr-ember/appearance.css theme-packs/paywarr-ember/views/home.blade.php theme-packs/paywarr-ember/fonts/x.woff2 docs/theme.md
 is "fast $all false false false" themes/paywarr/css/v2.css
 is "fast $all false false false" theme-packs/common/common.css
 is 'fast [] false false false' theme-packs/paywarr-removed/appearance.css
 # Integration: code. PHP in a design is code, and so are the shared views with the forms and payments.
-is 'integration ["paywarr-cinema"] true false false' theme-packs/paywarr-cinema/theme.php
-is 'integration ["paywarr-cinema"] true false false' theme-packs/paywarr-cinema/views/parts/invoice/payment.blade.php
+is 'integration ["paywarr-ember"] true false false' theme-packs/paywarr-ember/theme.php
+is 'integration ["paywarr-ember"] true false false' theme-packs/paywarr-ember/views/parts/invoice/payment.blade.php
 is "integration $all true false false" themes/paywarr/data/overview.php
 is "integration $all true false false" themes/paywarr/views/parts/invoice/payment.blade.php
 is "integration $all true false false" theme-packs/common/views/client/account/notifications.blade.php
@@ -31,7 +31,7 @@ is 'integration [] true false false' extensions/Others/PaywarrStats/PeopleStats.
 is 'integration [] true false true' extensions/Servers/Paywarr/Concerns/Trials.php
 is 'integration [] true false false' tests/cases/theme-contract.php
 is 'integration [] true false false' extensions/Others/PaywarrConsole/Board.php public/paywarr-console/console.css tests/console/browser.cjs
-is 'integration ["paywarr-bento"] true false true' theme-packs/paywarr-bento/appearance.css extensions/Servers/Paywarr/Paywarr.php
+is 'integration ["paywarr-crimson"] true false true' theme-packs/paywarr-crimson/appearance.css extensions/Servers/Paywarr/Paywarr.php
 # Full: money, access, sign-in, data changes, the image, the checks, and whatever no rule names.
 for f in extensions/Gateways/PaywarrMoneroPay/LivePages.php extensions/Others/PaywarrStats/migrations/1.php public/paywarr/monero-stage.js \
   docker/Dockerfile docker/theme-test.cjs tools/ci-classify.sh tools/ci-gate.sh tools/paymenter-customer-theme.sh .github/workflows/ci.yml .github/actions/chromium/action.yml \
@@ -51,12 +51,12 @@ opens "$all" themes/paywarr/css/v2.css extensions/Servers/Paywarr/Security/Logou
 opens "$all" docker/theme-test.cjs
 opens "$all" unknown/file docker/console-test.cjs
 LABELS=release-candidate opens "$all" docs/theme.md
-opens '["paywarr","paywarr-bento"]' extensions/Gateways/PaywarrMoneroPay/LivePages.php
-opens '["paywarr","paywarr-bento"]' docker/console-test.cjs admin-theme/originals.sha256
-opens "$all" theme-packs/paywarr-cinema/appearance.css extensions/Gateways/PaywarrMoneroPay/LivePages.php
-opens '[]' docs/theme.md theme-packs/paywarr-cinema/appearance.css
+opens '["paywarr","paywarr-crimson"]' extensions/Gateways/PaywarrMoneroPay/LivePages.php
+opens '["paywarr","paywarr-crimson"]' docker/console-test.cjs admin-theme/originals.sha256
+opens "$all" theme-packs/paywarr-ember/appearance.css extensions/Gateways/PaywarrMoneroPay/LivePages.php
+opens '[]' docs/theme.md theme-packs/paywarr-ember/appearance.css
 # A draft waits with the built image until it is ready for review; a label still asks for it, and a draft never says "CI gate".
-STAGE=draft is 'integration ["paywarr-cinema"] true true false' extensions/Gateways/PaywarrBTCPay/CheckoutPages.php theme-packs/paywarr-cinema/appearance.css
+STAGE=draft is 'integration ["paywarr-ember"] true true false' extensions/Gateways/PaywarrBTCPay/CheckoutPages.php theme-packs/paywarr-ember/appearance.css
 STAGE=draft is 'integration [] true true true' unknown/file
 STAGE=draft is 'fast [] false false false' docs/theme.md
 STAGE=ready is 'full [] true true true' unknown/file
@@ -65,7 +65,7 @@ for f in migrations/2026.php Security/Security.php AccessControl/AdmissionGuard.
   is 'full [] true false true' "extensions/Servers/Paywarr/$f"
 done
 # One critical file among harmless ones decides, wherever it stands.
-is 'full [] true false true' docs/theme.md extensions/Servers/Paywarr/Security/Logout.php theme-packs/paywarr-cinema/appearance.css
+is 'full [] true false true' docs/theme.md extensions/Servers/Paywarr/Security/Logout.php theme-packs/paywarr-ember/appearance.css
 everything='full [] true true true'
 is "$everything" docs/theme.md unknown/file
 BASE=main is "$everything" docs/theme.md
@@ -80,7 +80,7 @@ is "$everything" $'docs/a\nb.md'
 [[ "$(printf ':100644 100644 %s %s M\0' $A $A | plan | sed -n 's/^tier=//p')" = full ]] || fail 'a missing name is not full'
 [[ "$(printf 'x\0docs/theme.md\0' | plan | sed -n 's/^tier=//p')" = full ]] || fail 'an unreadable entry is not full'
 for modes in '000000 120000' '100644 100755' '000000 160000'; do
-  got="$(printf ':%s %s %s T\0theme-packs/paywarr-cinema/appearance.css\0' "$modes" $A $A | plan)"
+  got="$(printf ':%s %s %s T\0theme-packs/paywarr-ember/appearance.css\0' "$modes" $A $A | plan)"
   grep -qx tier=full <<<"$got" || fail "mode $modes is not full"
 done
 # A real diff: a file moved out of a critical folder still counts as touching it, and output is safe for GITHUB_OUTPUT.
@@ -117,10 +117,10 @@ needs() { # tier themes pages btcpay silo, then job=result...
 passes() { NEEDS="$(needs "$@")" bash tools/ci-gate.sh >/dev/null || fail "gate refused: $*"; }
 refuses() { if NEEDS="$(needs "$@")" bash tools/ci-gate.sh >/dev/null 2>&1; then fail "gate accepted: $*"; fi; }
 passes fast '[]' false false false
-passes fast '["paywarr-cinema"]' false false false themes=success
+passes fast '["paywarr-ember"]' false false false themes=success
 passes integration '[]' true false true pages=success silo=success
 passes full '[]' true true true pages=success btcpay=success silo=success image=success new-paymenter=success
-refuses fast '["paywarr-cinema"]' false false false
+refuses fast '["paywarr-ember"]' false false false
 refuses fast '[]' false false false image=failure
 refuses fast '[]' false false false themes=cancelled
 refuses integration '[]' false false false

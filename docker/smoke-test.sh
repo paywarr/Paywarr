@@ -5,7 +5,7 @@
 #
 #   bash docker/smoke-test.sh paywarr:test                          everything below
 #   bash docker/smoke-test.sh paywarr:test core                     the shop, the admin, Theme Studio and Paywarr Console
-#   bash docker/smoke-test.sh paywarr:test designs paywarr-cinema   those designs, with Theme Studio's preview of them
+#   bash docker/smoke-test.sh paywarr:test designs paywarr-crimson  those designs, with Theme Studio's preview of them
 #
 # CI runs the parts beside each other, each on its own runner (tools/image-gates.sh). Together they are everything.
 set -euo pipefail

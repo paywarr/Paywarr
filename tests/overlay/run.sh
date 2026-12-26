@@ -2,7 +2,7 @@
 # This checkout's pages in a real Paymenter, without building an image: the Dev image with the checkout's extensions and themes over its own.
 #
 #   bash tests/overlay/run.sh pages                admin and customer pages open, a server is added
-#   bash tests/overlay/run.sh paywarr-cinema       that design's full browser suite
+#   bash tests/overlay/run.sh paywarr-crimson       that design's full browser suite
 #   DB=mariadb bash tests/overlay/run.sh console   Paywarr Console: every place, role and flow
 #   bash tests/overlay/run.sh setup                a shop set up in the console, from nothing to an ordered catalog
 #

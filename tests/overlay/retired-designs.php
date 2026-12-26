@@ -27,8 +27,10 @@ $fields = fn (string $design) => collect((require base_path("themes/$design/them
 try {
     foreach (ThemeCheck::RETIRED_DESIGNS as $design => [, $accent]) {
         // The only accent that is not the shop's own is the design's; every other field it had means the same in the new one.
-        $old = $fields($design);
-        $same($accent, str_replace(' ', '', $old['night-primary']['default']), "$design's own accent");
+        $here = ThemeCheck::installed($design);
+        $same($design === 'paywarr', $here, "$design is " . ($here ? 'still here' : 'gone'));
+        $old = $here ? $fields($design) : [];
+        $same($accent, str_replace(' ', '', $old['night-primary']['default'] ?? $accent), "$design's own accent");
         foreach ($old as $name => $field) {
             if ($name !== 'motion' && !str_starts_with($name, 'night-')) {
                 $now = $fields(ThemeCheck::SUCCESSOR)[$name] ?? null;
@@ -37,7 +39,7 @@ try {
         }
 
         // Saved without a change: every field is stored, and none of the old look comes along.
-        $start(['theme' => $design, "theme_{$design}_night-primary" => $old['night-primary']['default'], "theme_{$design}_night-background" => $old['night-background']['default'], "theme_{$design}_motion" => '1']);
+        $start(['theme' => $design, "theme_{$design}_night-primary" => $accent, "theme_{$design}_night-background" => 'hsl(1, 2%, 3%)', "theme_{$design}_motion" => '1']);
         $check();
         $same([ThemeCheck::SUCCESSOR, null, null, null, 'dark'], [$get('theme'), $get($new . 'night-primary'), $get($new . 'night-background'), $get($new . 'movement'), $get($new . 'mode')], "$design untouched");
 
@@ -51,13 +53,13 @@ try {
             $same($value, $get($key), "$key is kept");
         }
 
-        // Again: nothing more happens. The old one chosen again: it stays.
+        // Again: nothing more happens. The old one chosen again: it stays if it is here, else the shop comes back to the new one as it was.
         Setting::where('key', $new . 'hero_title')->first()->update(['value' => 'Newer words']);
         $check();
         $same([ThemeCheck::SUCCESSOR, 'Newer words'], [$get('theme'), $get($new . 'hero_title')], "$design a second time");
         Setting::where('key', 'theme')->first()->update(['value' => $design]);
         $check();
-        $same($design, $get('theme'), "$design chosen again");
+        $same([$here ? $design : ThemeCheck::SUCCESSOR, 'Newer words', null], [$get('theme'), $get($new . 'hero_title'), $get(ThemeCheck::REMEMBERED)], "$design chosen again");
         $same($design, ThemeCheck::moved()['from'] ?? null, 'what it was moved from');
 
         // The new design was set up already: used as it is.
@@ -66,7 +68,7 @@ try {
         $same([ThemeCheck::SUCCESSOR, null, null, 'icons'], [$get('theme'), $get($new . 'hero_title'), $get($new . 'mode'), $get($new . 'side')], "$design with the new one set up");
     }
 
-    // An older image without the design, then this one: the design remembered as missing. It is installed here, so it comes back first and is moved in the same start.
+    // An older image without the design, then this one: the design remembered as missing. It is gone here too, and the shop is moved.
     $start(['theme' => 'default', ThemeCheck::REMEMBERED => 'paywarr-bento']);
     $check();
     $same([ThemeCheck::SUCCESSOR, null], [$get('theme'), $get(ThemeCheck::REMEMBERED)], 'remembered as missing');

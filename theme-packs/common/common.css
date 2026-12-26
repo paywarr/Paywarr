@@ -75,32 +75,12 @@ body:has(#wizarr-banner:not([hidden], .is-in-page)) { padding-bottom: 9rem; }
 .pw-frame-page .px-2 > h4:not(:first-child) { margin-top: 24px; }
 .wh-v2 main .gap-3 > .text-base.text-sm { flex: none; white-space: nowrap; overflow-wrap: normal; }
 
-/* The film stills of <x-film>: each film has its own light. A design may recolor them all by setting the six colors on .pw-film. */
-.pw-film { position: relative; display: block; overflow: hidden; background: linear-gradient(var(--s), var(--m) 78%); }
-.pw-film > svg, .pw-film > i { position: absolute; inset: 0; width: 100%; height: 100%; } .pw-film > i { background: 50% 30% / cover no-repeat; }
-.pw-film .s { fill: var(--s); } .pw-film .m { fill: var(--m); } .pw-film .l { fill: var(--l); } .pw-film .a { fill: var(--a); } .pw-film .d { fill: var(--d); } .pw-film .w { fill: var(--w, #fdf6e6); } .pw-film .lo { stroke: var(--l); } .pw-film .wo { stroke: var(--w, #fdf6e6); }
-.pw-film.is-0 { --s: #a3261b; --m: #f08a34; --l: #ffd27a; --a: #8c2f1c; --d: #2a0f10; }
-.pw-film.is-1 { --s: #0b1030; --m: #4b3a8f; --l: #ffc46b; --a: #d2586a; --d: #0a0c22; }
-.pw-film.is-2 { --s: #0d2a2c; --m: #3f7d6c; --l: #f4e58b; --a: #1c4a45; --d: #071618; }
-.pw-film.is-3 { --s: #16213a; --m: #35506f; --l: #ffe2a0; --a: #d8452e; --d: #090d18; }
-.pw-film.is-4 { --s: #f7b58c; --m: #2394a3; --l: #fff0c2; --a: #0d5c78; --d: #082b41; }
-.pw-film.is-5 { --s: #4a1633; --m: #e2563c; --l: #ffe07a; --a: #7d8aa3; --d: #220a1d; }
-.pw-film.is-6 { --s: #1f2a5c; --m: #a8548f; --l: #ffc9a0; --a: #e63b4e; --d: #14132f; }
-.pw-film.is-7 { --s: #2a1463; --m: #ff5d8f; --l: #ffd166; --a: #6a2a9c; --d: #130a2e; }
-/* A programme: the films of .pw-show follow each other. The first one stays when motion is off. */
-.pw-show { display: grid; overflow: hidden; } .pw-show > .pw-film { grid-area: 1 / 1; width: 100%; height: 100%; } .pw-show > .pw-film:not(:first-child) { opacity: 0; }
-@media (prefers-reduced-motion: no-preference) { .pw-show > .pw-film:nth-child(-n + 4) { animation: pw-show 28s infinite; } .pw-show > .pw-film:first-child { animation: none; } .pw-show > .pw-film:nth-child(2) { animation-delay: 7s; } .pw-show > .pw-film:nth-child(3) { animation-delay: 14s; } .pw-show > .pw-film:nth-child(4) { animation-delay: 21s; } }
-@keyframes pw-show { 0% { opacity: 0; } 4%, 25% { opacity: 1; } 29%, 100% { opacity: 0; } }
 
 /* Links behind one word: "More" in a short menu */
 .pw-more { position: relative; } .pw-more > summary { display: flex; align-items: center; gap: 7px; cursor: pointer; list-style: none; } .pw-more > summary::-webkit-details-marker { display: none; }
 .pw-more > summary::after { content: ""; flex: none; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; rotate: 45deg; translate: 0 -2px; } .pw-more[open] > summary::after { rotate: 225deg; translate: 0 2px; }
 .pw-more > div { position: absolute; z-index: 30; top: 100%; inset-inline-start: 0; min-width: 220px; max-height: 70vh; overflow-y: auto; padding: 8px; background: hsl(var(--color-background-secondary)); color: hsl(var(--color-base)); border: 1px solid hsl(var(--color-neutral)); border-radius: 8px; box-shadow: 0 18px 50px -12px #0006; }
 .wh-v2 .pw-more > div a { display: block; padding: 10px 14px; border: 0; border-radius: 6px; white-space: normal; background: none; color: inherit; } .wh-v2 .pw-more > div a:is(:hover, [aria-current]) { background: hsl(var(--color-primary) / .16); }
-/* The design's fields: no drawing for a subscription without a picture */
-[data-pw-plans="none"] :is([data-pw-product], .pp-plan, .bn-plan, .bn-service, .cn-poster, .mc-offer, .mc-row-art) :is(.pw-film, .pp-plate, .mc-box) { display: none; }
-/* On a phone the shop's name gives way, so the menu's button is always on the screen */
-@media (max-width: 639px) { :is(.pp-top, .cn-bar, .bn-top, .mc-line) { gap: 8px; } :is(.pp-top, .cn-bar, .bn-top, .mc-line) > :last-child { flex: none; } :is(.pp-top-brand, .mc-line-brand), :is(.pp-top, .cn-bar, .bn-top, .mc-line) a:has(> .text-xl) { min-width: 0; } :is(.pp-top, .cn-bar, .bn-top, .mc-line) a > .text-xl { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.3; } }
 
 .pw-mode { display: grid; place-items: center; width: 44px; height: 44px; } .pw-mode svg { width: 20px; height: 20px; }
 
