@@ -138,6 +138,7 @@ class ThemeStudio extends Page implements HasForms
                 'night-primary', 'night-base', 'night-background', 'night-background-secondary', 'night-muted', 'night-neutral',
             ])),
             'document' => $state['layout'], 'live' => $state['live'],
+            'componentStyles' => file_get_contents(base_path('themes/paywarr/data/studio/components.css')),
             'widgets' => Layout::widgets(), 'pages' => Layout::pages(),
             'canPublish' => self::allowsStudio('publish'),
             'design' => $this->design, 'user' => Auth::id(),

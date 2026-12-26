@@ -151,7 +151,7 @@ The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demo
 | Fixed and locked parts | section 2, Page areas | A, B, C (system locks). An owner's own lock on a part is not shown | S3 partial |
 | Reusable sections, global components | SPEC 2, Widgets | A, B, C | S7 |
 | Who sees a part: customer states, screens, capabilities; also product and category | section 3 | A, B, C, without product and category | Stage subset in S3, S6 pending |
-| Widget library: search, categories, pictures, variants, unavailable, extensions | SPEC 2, 4 | A, B, C | S3 partial (typed fields and variants), S8 pending |
+| Widget library: search, categories, pictures, variants, unavailable, extensions | SPEC 2, 4 | A, B, C | S3 grouped search, miniatures, typed fields, variant fallback, availability partial, S8 pending |
 | Navigation Builder: sidebar, top, bottom, dock, folding, hybrid; groups, labels, icons, links, order, per screen, who sees it; protected items | SPEC 2, Menu | A, B, C, visibility per screen only | S4 |
 | Simple and Advanced over one configuration | SPEC 2 | A, B, C | S3 partial |
 | Design for theme, page, part; inheritance shown; reset | SPEC 3 | A, B, C | S5 |

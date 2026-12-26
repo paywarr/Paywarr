@@ -5,6 +5,7 @@
 use Illuminate\Support\Facades\DB;
 use Paywarr\Studio\Documents;
 use Paywarr\Studio\Layout;
+use Paywarr\Studio\Audience;
 use Qirolab\Theme\Theme;
 
 require_once base_path('themes/paywarr/data/studio/Documents.php');
@@ -21,6 +22,16 @@ try {
     $checked = 0;
     foreach (glob(base_path('themes/paywarr-*')) as $pack) {
         $design = basename($pack);
+        foreach (['rings' => 'paywarr-meridian', 'metal' => 'paywarr-ember'] as $variant => $supported) {
+            $doc = Layout::blank($design);
+            $doc['pages']['dashboard']['regions']['main'] = [
+                ['type' => 'shop.subscriptions', 'version' => 1, 'id' => 'plan', 'variant' => $variant],
+            ];
+            $html = Layout::render($doc, $design, 'dashboard.main', Audience::sample('active'));
+            if (!str_contains($html, 'pw-studio-' . ($supported === $design ? $variant : 'list'))) {
+                throw new RuntimeException("Variant fallback for $design");
+            }
+        }
         $settings = collect(config('settings'))->put('theme', $design);
         $pointer = "theme_{$design}_studio_layout";
         config(['settings' => $settings]);

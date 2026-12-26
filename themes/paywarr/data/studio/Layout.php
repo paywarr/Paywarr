@@ -54,7 +54,7 @@ final class Layout
         $box = ['category' => 'Layout', 'children' => 12] + $base;
         $grid = ['fields' => [['type' => 'range', 'id' => 'columns', 'name' => 'Columns', 'min' => 1, 'max' => 4, 'default' => 2]]] + $box;
 
-        return $registry = [
+        $registry = [
             'core.text' => ['name' => 'Text', 'fields' => [$text], 'variants' => ['body', 'heading']] + $base,
             'core.banner' => ['name' => 'Banner', 'fields' => [$text], 'variants' => ['plain', 'strong']] + $base,
             'core.hero' => ['name' => 'Hero', 'fields' => [$title, $text], 'variants' => ['start', 'center']] + $base,
@@ -71,9 +71,10 @@ final class Layout
                 'fields' => [$choice('align', 'Alignment', ['start' => 'Start', 'center' => 'Center', 'end' => 'End'])]] + $box,
             'core.columns' => ['name' => 'Columns', 'variants' => ['equal', 'lead']] + $grid,
             'core.grid' => ['name' => 'Grid', 'variants' => ['equal', 'compact']] + $grid,
-            'shop.subscriptions' => ['name' => 'Subscriptions', 'sources' => ['own.services']] + $commerce,
+            'shop.subscriptions' => ['name' => 'Subscriptions', 'variants' => ['list', 'card', 'rings', 'metal'],
+                'designs' => ['rings' => [], 'metal' => []], 'sources' => ['own.services']] + $commerce,
             'shop.plans' => ['name' => 'Plans', 'category' => 'Commerce', 'pages' => ['home'],
-                'sources' => ['storefront.products'], 'variants' => ['cards', 'rows'],
+                'sources' => ['storefront.products'], 'variants' => ['cards', 'rows', 'orbit'], 'designs' => ['orbit' => []],
                 'fields' => [$title, ['id' => 'count', 'name' => 'Items', 'type' => 'range', 'min' => 2, 'max' => 4, 'default' => 3]]] + $base,
             'shop.invoices' => ['name' => 'Invoices', 'sources' => ['own.invoices']] + $commerce,
             'shop.credit' => ['name' => 'Account credit', 'sources' => ['own.credits']] + $commerce,
@@ -88,6 +89,22 @@ final class Layout
                 'sources' => ['own.stats'], 'fields' => [$title]] + $media,
             'shop.renewal' => ['name' => 'Next renewal', 'sources' => ['own.services']] + $commerce,
         ];
+        // Packs can opt into known variants only. Never load executable code from a declaration.
+        foreach (glob(dirname(__DIR__, 3) . '/*/studio-variants.json') ?: [] as $file) {
+            if (is_link($file) || !is_readable($file) || filesize($file) > 4096) {
+                continue;
+            }
+            $enabled = json_decode((string) file_get_contents($file), true, 5);
+            foreach ($registry as $type => $schema) {
+                foreach ($schema['designs'] ?? [] as $variant => $designs) {
+                    if (is_array($enabled[$type] ?? null) && in_array($variant, $enabled[$type], true)) {
+                        $registry[$type]['designs'][$variant][] = basename(dirname($file));
+                    }
+                }
+            }
+        }
+
+        return $registry;
     }
 
     private static function fields(mixed $value, array $allowed): void
@@ -264,7 +281,11 @@ final class Layout
             $id = 'data-node="' . $node['id'] . '"';
             $text = htmlspecialchars($node['props']['text'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $title = htmlspecialchars($node['props']['title'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $variant = $node['variant'] ?? self::widgets()[$node['type']]['variants'][0];
+            $widget = self::widgets()[$node['type']];
+            $variant = $node['variant'] ?? $widget['variants'][0];
+            if (isset($widget['designs'][$variant]) && !in_array($design, $widget['designs'][$variant], true)) {
+                $variant = $widget['variants'][0];
+            }
             $align = $node['props']['align'] ?? 'start';
             $link = $node['props']['link'] ?? '/';
             $open = $variant === 'open' ? ' open' : '';

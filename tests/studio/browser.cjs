@@ -55,6 +55,10 @@ async function run(name) {
             assert.equal(await grip.getAttribute('aria-valuenow'),await grip.getAttribute('aria-valuemin'))
             await grip.dblclick()
         }
+        await page.getByLabel('Find a widget').fill('Commerce')
+        assert.equal(await page.locator('.widget:visible .miniature').count(),5)
+        assert.equal(await page.locator('.widget:visible:disabled').count(),1)
+        await page.getByLabel('Find a widget').fill('')
         await press('Add Text')
         await page.getByLabel('Text',{exact:true}).fill('Heading')
         await press('Unpaid')
@@ -127,6 +131,10 @@ async function run(name) {
             assert.equal(await panel.count(),0)
         }
         await press('Widgets')
+        await page.getByLabel('Find a widget').fill('Commerce')
+        assert.equal(await page.locator('.widget:visible .miniature').count(),5)
+        assert.equal(await page.locator('.widget:visible:disabled').count(),1)
+        await page.getByLabel('Find a widget').fill('')
         await press('Add Text')
         await page.getByRole('dialog',{name:'Tools'}).waitFor()
         await page.keyboard.press('Escape')

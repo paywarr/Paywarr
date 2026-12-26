@@ -254,6 +254,14 @@ export function mount(root, setup) {
             element.onpointercancel = clear
         }
     }
+    let widgetSearch=''
+    function miniature(type) {
+        const sample=node('span',undefined,'miniature')
+        sample.setAttribute('aria-hidden','true')
+        sample.dataset.kind=type.split('.').pop()
+        for (let i=0;i<4;i++) sample.append(node('i'))
+        return sample
+    }
     function library() {
         left.replaceChildren(node('h2','Structure'))
         const rows = w.entries()
@@ -278,13 +286,32 @@ export function mount(root, setup) {
         const search = node('input')
         search.placeholder='Find a widget'
         search.setAttribute('aria-label',search.placeholder)
-        search.oninput=()=>left.querySelectorAll('.widget').forEach(el=>{el.hidden=!el.textContent.toLowerCase().includes(search.value.toLowerCase())})
-        left.append(node('h2','Widgets'),search)
-        let category
+        search.value=widgetSearch
+        const groups=new Map()
+        const empty=node('p','No matching widgets')
+        search.oninput=()=>{
+            widgetSearch=search.value
+            const query=widgetSearch.trim().toLowerCase()
+            let total=0
+            for (const [category,group] of groups) {
+                let found=0
+                for (const el of group.querySelectorAll('.widget')) {
+                    el.hidden=!(category+' '+el.textContent).toLowerCase().includes(query)
+                    if (!el.hidden) found++
+                }
+                group.hidden=!found
+                total+=found
+            }
+            empty.hidden=!!total
+        }
+        left.append(node('h2','Widgets'),search,empty)
         for (const [type,schema] of Object.entries(w.widgets)) {
-            if (category !== schema.category) {
-                category=schema.category
-                left.append(node('p',category))
+            const category=schema.category
+            if (!groups.has(category)) {
+                const group=node('div')
+                group.append(node('p',category))
+                groups.set(category,group)
+                left.append(group)
             }
             const item = button('Add '+schema.name,()=>edit(()=>{
                 const row = w.locate(u.selected)
@@ -296,11 +323,13 @@ export function mount(root, setup) {
             draggable(item,{type})
             if (!schema.pages.includes(u.page)) {
                 item.disabled=true
-                item.textContent+=' · '+schema.pages.map(key=>w.pages[key].name).join(', ')
+                item.textContent+=' · Switch to '+schema.pages.map(key=>w.pages[key].name).join(', ')
             }
             item.className='widget'
-            left.append(item)
+            item.prepend(miniature(type))
+            groups.get(category).append(item)
         }
+        search.oninput()
     }
     function inspector() {
         const row = w.locate(u.selected)
@@ -334,7 +363,21 @@ export function mount(root, setup) {
             label.append(control)
             controls.append(label)
         }
-        if (schema.variants.length>1) controls.append(select('Variant',Object.fromEntries(schema.variants.map(v=>[v,v])),n.variant||schema.variants[0],variant=>edit(()=>w.change(n.id,{variant}))))
+        if (schema.variants.length>1) {
+            const variants=select('Variant',Object.fromEntries(schema.variants.map(v=>[v,v])),n.variant||schema.variants[0],variant=>edit(()=>w.change(n.id,{variant})))
+            controls.append(variants)
+            for (const option of variants.options) {
+                const required=schema.designs?.[option.value]
+                if (!required || required.includes(setup.design)) continue
+                const names=required.map(key=>setup.designs[key] || key).join(', ') || 'another theme'
+                option.disabled=true
+                option.textContent+=' · '+names
+                if (option.selected) {
+                    variants.value=schema.variants[0]
+                    controls.append(node('p','Using '+variants.value+' because '+n.variant+' requires '+names))
+                }
+            }
+        }
         const destinations = Object.fromEntries(w.pages[u.page].layout.filter(a=>a.region).map(a=>[a.region,a.region]))
         for (const entry of w.entries()) if (entry.node.id!==n.id && w.widgets[entry.node.type].children) destinations[entry.node.id]=w.widgets[entry.node.type].name+' · '+entry.node.id.slice(1,5)
         const move=select('Move to',{'':'Move to…',...destinations},'',parent=>edit(()=>w.move(n.id,parent)))
@@ -449,9 +492,8 @@ export function mount(root, setup) {
         const style='body{margin:0;padding:24px;font:15px/1.5 system-ui;overflow-wrap:anywhere;'+
             'background:'+color('background','#10131f')+';color:'+color('base','#eef0f7')+'}'+
             'a{color:inherit}.slot{opacity:.7;padding:12px 0}.plan,.pw-studio-card{background:'+color('background-secondary','#1b2033')+';border-radius:14px;padding:14px}'+
-            '.plan{display:flex;align-items:center;justify-content:space-between}.pw-studio-grid{display:grid;gap:12px}'+
-            '.pw-studio-center{text-align:center}.pw-studio-end{text-align:end}.pw-studio-space{height:2rem}'+
-            '@media(min-width:768px){.pw-studio-2{grid-template-columns:repeat(2,1fr)}.pw-studio-3{grid-template-columns:repeat(3,1fr)}.pw-studio-4{grid-template-columns:repeat(4,1fr)}}'
+            '.plan{display:flex;align-items:center;justify-content:space-between}'+
+            (setup.componentStyles || '')
         return '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><style>'+style+'</style><body inert>'+header.outerHTML+html
     }
     function preview(tile,page,delay=260) {

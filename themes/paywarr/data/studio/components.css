@@ -1,0 +1,32 @@
+
+.pw-studio-grid { display: grid; gap: 1rem; overflow-wrap: anywhere; }
+.pw-studio-grid > * { min-width: 0; }
+@media (min-width: 48rem) {
+    .pw-studio-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pw-studio-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .pw-studio-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+[data-node] { overflow-wrap: anywhere; }
+.pw-studio-narrow { max-width: 48rem; margin-inline: auto; }
+.pw-studio-center { text-align: center; }
+.pw-studio-end { text-align: end; }
+.pw-studio-space { height: 2rem; }
+.pw-studio-grid.pw-studio-compact { gap: .5rem; }
+.pw-studio-button { display: inline-block; padding: .6em 1em; border: 1px solid currentColor; border-radius: .6em; }
+.pw-studio-filled { background: hsl(var(--color-primary)); color: hsl(var(--color-on-primary)); }
+img[data-node] { max-width: 100%; object-fit: cover; }
+.pw-studio-square { aspect-ratio: 1; }
+.pw-studio-wide { aspect-ratio: 16/9; }
+@media (min-width: 48rem) {
+    .pw-studio-lead:not(.pw-studio-1) > :first-child { grid-column: span 2; }
+}
+.pw-studio-plans { display: grid; gap: .75rem; list-style: none; padding: 0; }
+.pw-studio-plans.pw-studio-cards { grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.pw-studio-plans a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; border: 1px solid currentColor; border-radius: .75rem; padding: 1rem; overflow-wrap: anywhere; }
+.pw-studio-plans.pw-studio-cards a { flex-direction: column; }
+.pw-studio-orbit a { border-radius:3rem;padding-inline:1.75rem }
+.pw-studio-rings ul,.pw-studio-metal ul { list-style:none;padding:0;display:grid;gap:.75rem }
+.pw-studio-rings li,.pw-studio-metal li { padding:1rem;border-radius:1rem;overflow-wrap:anywhere }
+.pw-studio-rings li { display:flex;align-items:center;gap:1rem;border:1px solid currentColor;border-radius:3rem }
+.pw-studio-rings li::before { content:"";flex:none;width:1.5rem;height:1.5rem;border-radius:50%;border:3px solid currentColor;outline:1px solid currentColor;outline-offset:3px }
+.pw-studio-metal li { border:1px solid currentColor;background:linear-gradient(115deg,#8882,transparent 30%,#aaa3 55%,transparent 80%,#8882);box-shadow:inset 0 1px #fff3,inset 0 -2px #0003 }
