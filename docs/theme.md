@@ -117,7 +117,7 @@ It only draws what the gateway's own page shows; without JavaScript the
 gateway's own status and progress bar stand there. Visitors can stop the
 movement with **Stop movement**, as in Nova.
 
-Jade is graphite, coal grey and silver metal with a thin green light, and always
+Jade is graphite and coal grey, with little metal and a thin green light, and always
 dark: its background colors must stay at or below 30 % lightness. Green marks only what is
 chosen, pressed or running. It names no trade and has no pictures of its own;
 pictures the shop uploads are still shown. Home is a rack with a unit for each service: a gauge for the days that are

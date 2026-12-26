@@ -4,6 +4,13 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+**Before you update:** back up the database, the key and the uploads; that backup is the way back to the earlier image. A shop on Paywarr V2, Premium Portal,
+Cinema, Bento or Modern Commerce opens in the new Paywarr Default afterwards; the old design can be chosen again under Settings → Theme.
+
+**Known limits:** the new customer pages, Media operations and Insights are tested against simulated services, not yet against real Plex, Emby, Jellyfin, Silo,
+Tracearr, Tautulli, Seerr or the Arr programs, nor on a real iPhone. At most 20,000 plays are read at a time, and a challenge does not say so yet
+([open faults](docs/next-experience.md#n10-the-whole-check)).
+
 - **Free access, At risk and the reminder to customers who watched nothing** no longer take "can't tell" for "watched nothing". When Tracearr or Tautulli is missing, does not answer, does not watch that customer's server, or has more plays than are read, nobody is warned, removed or mailed because of it. Free access shows them as *Can't tell* and At risk says how many there are.
 - **Privacy:** the same parts, and the customer names on Paywarr Stats' overview, go by the user name **and** the server. Before, two customers with the same name on two servers could count as one. This now also goes for *Streams and sharing*, where a rule break could be shown on the wrong customer, and for the viewers in the monthly report.
 - **Challenges:** when a media server can't be read, nobody's progress goes down, and the prizes wait for it for up to three days. *Streams and sharing* and the monthly report say so when something could not be read, or not all of it.

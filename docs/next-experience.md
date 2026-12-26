@@ -1,7 +1,8 @@
 # Paywarr Next Experience
 
-Status: **approved by the owner 2026-12-25, with the additions in [section 6](#6-decisions). N0 (#262), N1 (#264, #265) and N2 (#263) wait for review;
-N3 (#273), Paywarr Default (#274), N6 My stats (#275), N5 Watch (#276), N4 (#277), N7 (#278), N8 Media operations (#279), N9 Insights (#280), the move from the retired designs (#281) and Lidarr, Prowlarr, Bazarr and Uptime Kuma on Media operations (#282) are drafts. The look of all seven designs was approved 2026-12-26.** Known faults with an issue of their own: #266 to #271. Baseline: `develop` at `bc70930`,
+Status: **approved by the owner 2026-12-25, with the additions in [section 6](#6-decisions). All steps N0 to N9, Paywarr Default and the move from
+the retired designs are merged into `develop` (2026-12-26, #260, #262 to #265 and #272 to #282), after the look of all seven designs was approved the
+same day.** What was checked, and what was not: [the whole check](#n10-the-whole-check). Known faults with an issue of their own: #266 to #271. Baseline: `develop` at `bc70930`,
 Paymenter 1.6.1. The order of work and its gates are in the [platform roadmap](platform-roadmap.md); this page holds the
 evidence and the plan. Rules that already apply are not repeated: [media data](media-experience.md),
 [designs](theme-contract.md), [console](admin-console.md), [CI](ci-cd.md).
@@ -303,6 +304,32 @@ covered:** real services. The upgrade from the 2.28.0 image, and back to it from
 of #281 at `9faa003` that was not published (2026-12-26, run 51903449094); the image gates run it again for every image.
 
 N2 can run beside N0 and N1. N4 to N7 can change order. N8 does not wait for the customer pages.
+
+### N10, the whole check
+
+| What | Result, 2026-12-26 | Kind |
+| --- | --- | --- |
+| Paywarr and Stats suites on everything merged together | Passed: 463 and 111 | Simulated services |
+| Every design in the built image, sign-in, both databases, critical vulnerabilities | Passed | Real image, simulated services |
+| Upgrade from the published 2.28.0 image, its backup opened in 2.28.0 again, and a shop moved from Paywarr V2 with five connections | Passed on SQLite and MariaDB | Real images, simulated services |
+| The six supported designs at 320, 375, 390 and 430 px | Nothing covered | WebKit, not an iPhone |
+| Time to answer, six pages, a small shop with no service connected | Home 109 to 122 ms, the others within 7 ms of before | Local |
+
+**Not run:** real Plex, Emby, Jellyfin, Silo, Tracearr, Tautulli, Seerr, Sonarr, Radarr, Lidarr, Prowlarr, Bazarr or Uptime Kuma with the new pages; an iPhone; a
+screen reader; a shop with many customers; real test payments in the new and changed designs. An upgraded database is not opened in 2.28.0: the way back is
+the backup made before the upgrade.
+
+**Open faults**
+
+| Issue | What it means for a shop |
+| --- | --- |
+| [#266](https://github.com/paywarr/Paywarr/issues/266) | At most 20,000 plays are read at a time. Insights, My stats, At risk, Free access and the monthly report say when that cut something. A challenge does not yet, and the longest streak and mails about new episodes can miss older plays |
+| [#267](https://github.com/paywarr/Paywarr/issues/267) | The public server year counts two people with one name on two servers as one |
+| [#268](https://github.com/paywarr/Paywarr/issues/268) | Tautulli's key travels in the address, so a proxy in between can log it |
+| [#269](https://github.com/paywarr/Paywarr/issues/269) | Stats and the console do not yet share all names for monthly figures |
+| [#270](https://github.com/paywarr/Paywarr/issues/270) | One BTCPay test failure without a known cause; the test now says why when it stops (#272) |
+
+**Still to do:** remove the five retired designs in a pull request of their own; until then they can be chosen.
 
 Every pull request says which checks were **real**, **simulated** or **not run**.
 
