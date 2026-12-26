@@ -1,6 +1,6 @@
 # Paywarr Next Experience
 
-Status: **approved by the owner 2026-12-25, with the additions in [section 6](#6-decisions). N0, N1 and N2 are under way;
+Status: **approved by the owner 2026-12-25, with the additions in [section 6](#6-decisions). N0 (#262), N1 (#264, #265) and N2 (#263) wait for review;
 the redesigned pages (N3 and later) wait for prototypes.** Baseline: `develop` at `bc70930`,
 Paymenter 1.6.1. The order of work and its gates are in the [platform roadmap](platform-roadmap.md); this page holds the
 evidence and the plan. Rules that already apply are not repeated: [media data](media-experience.md),
