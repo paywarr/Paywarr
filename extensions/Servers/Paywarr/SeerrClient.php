@@ -451,7 +451,7 @@ class SeerrClient
                 'delete' => $request->delete($url),
             };
         } catch (Throwable $e) {
-            throw new SeerrException('Could not reach Seerr at ' . $url . ': ' . $e->getMessage());
+            throw new SeerrException('Could not reach Seerr (' . strtoupper($method) . ' ' . $path . '). Check the Seerr URL.');
         }
 
         $status = $response->status();

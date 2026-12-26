@@ -295,12 +295,6 @@ parameters:
 			path: /app/extensions/Servers/Paywarr/Concerns/Grants.php
 
 		-
-			message: '#^Call to function method_exists\(\) with Illuminate\\Http\\Client\\Response and ''failed'' will always evaluate to true\.$#'
-			identifier: function.alreadyNarrowedType
-			count: 1
-			path: /app/extensions/Servers/Paywarr/Concerns/Health.php
-
-		-
 			message: '#^Using nullsafe property access "\?\-\>extension" on left side of \?\? is unnecessary\. Use \-\> instead\.$#'
 			identifier: nullsafe.neverNull
 			count: 1

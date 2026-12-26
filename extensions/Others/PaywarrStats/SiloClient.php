@@ -213,7 +213,7 @@ class SiloClient
         }
         try {
             $response = Http::withHeaders(['Accept' => 'image/*'] + (str_starts_with($url, rtrim($this->baseUrl, '/') . '/') ? ['Authorization' => 'Bearer ' . $this->apiKey] : []))
-                ->timeout($this->timeout)->get($url);
+                ->timeout($this->timeout)->withoutRedirecting()->get($url);
         } catch (Throwable $e) {
             return null;
         }
@@ -248,7 +248,7 @@ class SiloClient
                 ->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withoutRedirecting()
                 ->get($url);
         } catch (Throwable $e) {
-            throw new TracearrException('Could not reach Silo at ' . rtrim($this->baseUrl, '/') . ': ' . $e->getMessage());
+            throw new TracearrException('Could not reach Silo. Check the Silo URL.');
         }
 
         $status = $response->status();

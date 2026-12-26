@@ -72,6 +72,13 @@ trait Devices
     public function serverNames(Service $service, string $suffix, array $properties): array
     {
         [$identity, $label] = $this->grantServer($service, $suffix, $properties);
+
+        return $this->connectionNames($identity, $label, (int) ltrim($suffix, ':') > self::ADDITIONAL_SERVER_OFFSET);
+    }
+
+    /** serverNames() for a connection and the name recorded for it. */
+    private function connectionNames(string $identity, string $label, bool $additional = false): array
+    {
         $links = $this->playServers();
         if (isset($links[$identity])) {
             return $links[$identity]['name'] !== '' ? [$links[$identity]['name']] : [];
@@ -79,7 +86,7 @@ trait Devices
         $shop = $this->shopServers();
         $names = $shop[$identity]['names'] ?? [];
         $alone = count(array_filter($shop, fn ($server) => $server['type'] === $label)) < 2;
-        if ($label !== '' && ((int) ltrim($suffix, ':') > self::ADDITIONAL_SERVER_OFFSET || $alone || !in_array($label, ['plex', 'jellyfin', 'emby', 'silo'], true))) {
+        if ($label !== '' && ($additional || $alone || !in_array($label, ['plex', 'jellyfin', 'emby', 'silo'], true))) {
             $names[] = $label;
         }
         $others = array_merge(array_column(array_diff_key($links, [$identity => 1]), 'name'), ...array_column(array_diff_key($shop, [$identity => 1]), 'names'));
@@ -95,8 +102,12 @@ trait Devices
      */
     private function serverMarks(Service $service, string $suffix, array $properties): array
     {
-        $link = $this->playServers()[$this->grantServer($service, $suffix, $properties)[0]] ?? null;
-        $names = $this->serverNames($service, $suffix, $properties);
+        return $this->marksOf($this->grantServer($service, $suffix, $properties)[0], $this->serverNames($service, $suffix, $properties));
+    }
+
+    private function marksOf(string $identity, array $names): array
+    {
+        $link = $this->playServers()[$identity] ?? null;
 
         return $link === null ? $names : ['#' . $link['id'], ...array_map(fn ($name) => '~' . $name, $names)];
     }

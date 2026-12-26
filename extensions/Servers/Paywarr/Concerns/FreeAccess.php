@@ -148,62 +148,86 @@ trait FreeAccess
     }
 
     /**
-     * The last play per account ("type|username", Silo "silo|<id>"): from
-     * Tracearr's history of the last $days days and Silo's own; kept an hour.
+     * When each member last watched something, by member key: a time, or 0 for
+     * nothing in the last $days days. A member nobody can tell about is left
+     * out, and is neither warned nor removed.
      */
     public function lastPlays(array $members, int $days): array
     {
-        return Cache::remember('paywarr:free:last:' . $days, 3600, function () use ($members, $days) {
-            $last = [];
-            $source = $this->playSource();
-            if ($source !== null) {
-                foreach ($source->history(time() - $days * 86400, 50000) as $play) {
-                    if ((int) ($play['duration_ms'] ?? 0) < 120000 && empty($play['watched'])) {
-                        continue;
-                    }
-                    $key = strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? ''));
-                    $last[$key] = max($last[$key] ?? 0, strtotime((string) ($play['started_at'] ?? '')) ?: 0);
-                }
-            }
-            foreach ($this->tracearrHasSilo() ? [] : $members as $member) {
-                foreach ($member['accounts'] as $account) {
-                    if ($account['type'] !== 'silo' || !ctype_digit($account['id'])) {
-                        continue;
-                    }
-                    try {
-                        $backend = $member['backend'] ?? null;
-                        $ext = $backend ? $this->instanceForServer((int) $backend['server_id']) : $this->forServiceServer($member['service']);
-                        $play = $ext->client()->watchHistory((int) $account['id'], 1)[0] ?? null;
-                        if ($play) {
-                            $last['silo|' . $account['id']] = strtotime((string) ($play['started_at'] ?? '')) ?: 0;
-                        }
-                    } catch (Throwable $e) {
-                        // Unknown then; a missing play is not a reason to remove anyone.
-                        $last['silo|' . $account['id']] = PHP_INT_MAX;
-                    }
-                }
-            }
-
-            return $last;
-        });
-    }
-
-    /** The last time any of the member's accounts played something (null: nothing in the window). */
-    public function memberLastPlay(array $member, array $lastPlays): ?int
-    {
-        $best = null;
-        foreach ($member['accounts'] as $account) {
-            $key = $account['type'] === 'silo' && !$this->tracearrHasSilo() ? 'silo|' . $account['id'] : $account['type'] . '|' . strtolower($account['username']);
-            if (isset($lastPlays[$key]) && $lastPlays[$key] > 0) {
-                $best = max($best ?? 0, $lastPlays[$key]);
+        $activity = $this->activity($days, 50000);
+        $last = [];
+        foreach ($members as $key => $member) {
+            $found = $this->memberLastPlay($member, $activity);
+            // shortcut: with more plays than are read, nobody is idle for sure; count from $activity['from'] when a shop needs it.
+            if ($found !== null && ($found > 0 || $activity === null || $activity['from'] <= time() - $days * 86400 + 60)) {
+                $last[$key] = $found;
             }
         }
 
-        return $best;
+        return $last;
+    }
+
+    private function memberLastPlay(array $member, ?array $activity): ?int
+    {
+        $silo = $this->tracearrHasSilo() ? [] : array_filter($member['accounts'], fn ($account) => $account['type'] === 'silo');
+        $answers = [];
+        if (count($silo) < count($member['accounts'])) {
+            $accounts = $member['service'] !== null ? $this->deviceAccounts([$member['service']]) : $this->backendAccounts($member);
+            $named = array_map(fn ($account) => $account['type'] . '|' . strtolower($account['username']), array_diff_key($member['accounts'], $silo));
+            $answers[] = array_diff($named, array_keys($accounts)) ? (self::lastWatched($activity, $accounts) ?: null) : self::lastWatched($activity, $accounts);
+        }
+        foreach ($silo as $account) {
+            $answers[] = $this->siloLastPlay($member, (string) $account['id']);
+        }
+        $last = $answers ? max(array_map('intval', $answers)) : 0;
+
+        return $last ?: ($answers === [] || in_array(null, $answers, true) ? null : 0);
+    }
+
+    /** @var array<int, string> connectionIdentity() by Paywarr server */
+    private array $backendIdentities = [];
+
+    /** What deviceAccounts() gives, for a media server user without a subscription. */
+    private function backendAccounts(array $member): array
+    {
+        $accounts = [];
+        foreach ($member['accounts'] as $account) {
+            $name = $account['type'] . '|' . strtolower($account['username']);
+            if ($this->playSourceKind() === 'tautulli') {
+                $accounts += $account['type'] === 'plex' ? [$name => true] : [];
+            } else {
+                $id = (int) $member['backend']['server_id'];
+                $identity = $this->backendIdentities[$id] ??= $this->instanceForServer($id)->connectionIdentity();
+                $marks = $this->marksOf($identity, $this->connectionNames($identity, strtolower(trim((string) $member['user']['server']))));
+                $accounts += $marks ? [$name => array_fill_keys($marks, true)] : [];
+            }
+        }
+
+        return $accounts;
+    }
+
+    /** A Silo user's last play from Silo itself, kept an hour: 0 for none, null when Silo can't tell. */
+    private function siloLastPlay(array $member, string $id): ?int
+    {
+        if (!ctype_digit($id)) {
+            return null;
+        }
+        try {
+            $backend = $member['backend'] ?? null;
+            $ext = $backend ? $this->instanceForServer((int) $backend['server_id']) : $this->forServiceServer($member['service']);
+
+            return Cache::remember('paywarr:free:silo:' . hash('sha256', $ext->connectionIdentity() . '|' . $id), 3600, function () use ($ext, $id) {
+                $play = $ext->client()->watchHistory((int) $id, 1)[0] ?? null;
+
+                return $play ? (strtotime((string) ($play['started_at'] ?? '')) ?: null) : 0;
+            });
+        } catch (Throwable $e) {
+            return null; // A missing answer is not a reason to remove anyone.
+        }
     }
 
     /**
-     * Each member's state now: active, new, exempt, idle (due a warning),
+     * Each member's state now: active, new, exempt, unknown (nobody can tell what they watched), idle (due a warning),
      * warned, removed (switched off, to be deleted), with the dates.
      */
     public function freeRows(array $members, array $lastPlays, ?int $now = null): array
@@ -218,7 +242,7 @@ trait FreeAccess
         }
         $rows = [];
         foreach ($members as $key => $member) {
-            $last = $this->memberLastPlay($member, $lastPlays);
+            $last = ($lastPlays[$key] ?? 0) ?: null;
             $since = $member['since'] ?? null;
             $idleFrom = $last ?? $since ?? $now;
             $s = $state[$key] ?? [];
@@ -227,12 +251,13 @@ trait FreeAccess
                 isset($offers[$key]) => 'offered',
                 !empty($s['disabled_at']) => 'removed',
                 $since !== null && $now - $since < $rules['grace_days'] * 86400 => 'new',
+                !array_key_exists($key, $lastPlays) => 'unknown',
                 !empty($s['warned_at']) && (int) $s['warned_at'] > $idleFrom => 'warned',
                 $now - $idleFrom >= $rules['days'] * 86400 => 'idle',
                 default => 'active',
             };
             $rows[$key] = $member + [
-                'key' => $key, 'last' => $last, 'idle_days' => intdiv(max(0, $now - $idleFrom), 86400), 'status' => $status,
+                'key' => $key, 'last' => $last, 'idle_days' => array_key_exists($key, $lastPlays) ? intdiv(max(0, $now - $idleFrom), 86400) : null, 'status' => $status,
                 'warned_at' => $s['warned_at'] ?? null, 'disabled_at' => $s['disabled_at'] ?? null,
                 'goes_at' => match ($status) {
                     'warned' => (int) $s['warned_at'] + $rules['warn_days'] * 86400,

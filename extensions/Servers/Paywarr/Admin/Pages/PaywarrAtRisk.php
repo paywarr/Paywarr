@@ -40,13 +40,22 @@ class PaywarrAtRisk extends Page implements HasTable
         return (bool) Auth::user()?->hasPermission('admin.services.view');
     }
 
+    private ?array $rows = null;
+
+    private function rows(): array
+    {
+        return $this->rows ??= (new Paywarr([]))->atRiskNow();
+    }
+
     public function getSubheading(): ?string
     {
+        $unknown = count(array_filter($this->rows(), fn ($row) => $row['idle'] === null));
         $stats = class_exists(\Paymenter\Extensions\Others\PaywarrStats\PaywarrStats::class);
 
         return 'Paying customers who haven\'t watched for a while (from Tracearr or Tautulli, last 60 days; Silo users too when Tracearr watches Silo, 3.3 or newer), soonest renewal first. '
             . ($stats ? 'The automatic mail is "Remind customers who watched nothing" in Paywarr Stats; it sends "Watched nothing for a while" under Mail → Automatic mails, with new titles.'
-                : 'With Paywarr Stats, "Remind customers who watched nothing" mails them by itself.');
+                : 'With Paywarr Stats, "Remind customers who watched nothing" mails them by itself.')
+            . ($unknown ? ' For ' . $unknown . ($unknown === 1 ? ' subscription' : ' subscriptions') . ' it can\'t be told, because the media server is not watched or the source did not answer. They are not listed.' : '');
     }
 
     public function content(Schema $schema): Schema
@@ -59,7 +68,7 @@ class PaywarrAtRisk extends Page implements HasTable
         return $table
             ->records(function (array $filters) {
                 $min = (int) ($filters['idle']['value'] ?? 14) ?: 14;
-                $rows = array_filter((new Paywarr([]))->atRiskNow(), fn ($r) => $r['idle'] >= $min);
+                $rows = array_filter($this->rows(), fn ($r) => $r['idle'] !== null && $r['idle'] >= $min);
                 uasort($rows, fn ($a, $b) => [$a['renews'] ?? PHP_INT_MAX, -$a['idle']] <=> [$b['renews'] ?? PHP_INT_MAX, -$b['idle']]);
 
                 return array_map(fn ($r) => ['id' => (int) $r['service']->id, 'user' => (int) $r['service']->user_id, 'email' => (string) ($r['service']->user->email ?? ''),
@@ -96,6 +105,6 @@ class PaywarrAtRisk extends Page implements HasTable
                     }),
             ])
             ->emptyStateHeading('Nobody at risk')
-            ->emptyStateDescription('Every paying customer watched something lately, or neither Tracearr nor Tautulli is set up in Paywarr Settings.');
+            ->emptyStateDescription('No paying customer is known to have stopped watching. Without Tracearr or Tautulli in Paywarr Settings, nobody can tell.');
     }
 }

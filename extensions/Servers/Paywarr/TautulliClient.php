@@ -221,7 +221,7 @@ class TautulliClient implements PlaySource
         [$kind, $id, $width] = [...explode(':', $path), 300];
         $what = $kind === 'tautulli-art' ? ['img' => '/library/metadata/' . $id . '/art', 'width' => $width, 'height' => intdiv($width * 9, 16)] : ['rating_key' => $id, 'width' => 300, 'height' => 450];
         try {
-            $response = Http::withHeaders(['Accept' => 'image/*'])->timeout($this->timeout)
+            $response = Http::withHeaders(['Accept' => 'image/*'])->timeout($this->timeout)->withoutRedirecting()
                 ->get(rtrim($this->baseUrl, '/') . '/api/v2?' . http_build_query(['apikey' => $this->apiKey, 'cmd' => 'pms_image_proxy', 'img_format' => 'jpg'] + $what));
         } catch (Throwable $e) {
             return null;
@@ -265,7 +265,7 @@ class TautulliClient implements PlaySource
     private function call(string $cmd, array $params = []): array
     {
         try {
-            $response = Http::withHeaders(['Accept' => 'application/json'])->timeout($this->timeout)
+            $response = Http::withHeaders(['Accept' => 'application/json'])->timeout($this->timeout)->withoutRedirecting()
                 ->get(rtrim($this->baseUrl, '/') . '/api/v2?' . http_build_query(['apikey' => $this->apiKey, 'cmd' => $cmd] + $params));
         } catch (Throwable $e) {
             // The library's message has the address, and with it the key.

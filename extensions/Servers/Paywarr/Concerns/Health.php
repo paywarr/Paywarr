@@ -301,9 +301,9 @@ trait Health
     private function alertSender(): callable
     {
         return function (string $method, string $url, array $body = []) {
-            $request = \Illuminate\Support\Facades\Http::withHeaders(['User-Agent' => 'Paywarr'])->timeout(10);
+            $request = \Illuminate\Support\Facades\Http::withHeaders(['User-Agent' => 'Paywarr'])->timeout(10)->withoutRedirecting();
             $response = $method === 'post' ? $request->post($url, $body) : $request->get($url);
-            if (method_exists($response, 'failed') && $response->failed()) {
+            if ($response->status() < 200 || $response->status() >= 300) {
                 throw new \RuntimeException('HTTP ' . $response->status());
             }
         };

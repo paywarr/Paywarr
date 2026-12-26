@@ -1231,6 +1231,16 @@ namespace App\Models {
     /** Paymenter's server connections: this shop has saved none. */
     class Server
     {
+        public static function with(...$a): static
+        {
+            return new static();
+        }
+
+        public function find($id): ?static
+        {
+            return null;
+        }
+
         public static function where(...$a): static
         {
             return new static();

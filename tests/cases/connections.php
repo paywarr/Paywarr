@@ -201,3 +201,25 @@ test('Connections: another extension adds a type, with its own fields, and never
         array_pop(Event::$listeners);
     }
 });
+
+test('connections: no request with a key, a token or a customer\'s data follows a redirect to another address', function () {
+    $loose = [];
+    $seen = 0;
+    foreach (['Servers/Paywarr', 'Others/PaywarrStats'] as $dir) {
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(__DIR__ . '/../../extensions/' . $dir, FilesystemIterator::SKIP_DOTS)) as $file) {
+            // Updates.php only reads public release information, without a key, and GitHub moves files by redirect.
+            if ($file->getExtension() !== 'php' || $file->getFilename() === 'Updates.php') {
+                continue;
+            }
+            preg_match_all('/Http::(?!class)[a-zA-Z]+\([^;]*;/', php_strip_whitespace($file->getPathname()), $calls);
+            foreach ($calls[0] as $call) {
+                $seen++;
+                if (!str_contains($call, 'withoutRedirecting()') && !str_contains($call, "'allow_redirects' => false")) {
+                    $loose[] = $file->getFilename() . ': ' . mb_substr($call, 0, 120);
+                }
+            }
+        }
+    }
+    ok($seen > 15, 'the requests are found: ' . $seen);
+    same([], $loose, 'every request says so');
+});

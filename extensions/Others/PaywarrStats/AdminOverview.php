@@ -21,7 +21,7 @@ class AdminOverview
     ) {}
 
     /**
-     * @param  array<string, array>  $customers  by "silo|<account ID>" or "<type>|<lower-case username>"
+     * @param  array<string, array>  $customers  as PaywarrStats::customerIndex() gives them
      *                                           ("|<username>" for users noted without a type):
      *                                           name, email, products, status, paid_until
      */
@@ -30,6 +30,9 @@ class AdminOverview
 
     /** At most this many plays of the 30 days are read (more would make the page slow). */
     public const OVERVIEW_MAX_PLAYS = 3000;
+
+    /** @var array<string, true> the names of the servers Tracearr has */
+    private array $known = [];
 
     /** Set when there were more plays than OVERVIEW_MAX_PLAYS. */
     private ?string $incomplete = null;
@@ -116,6 +119,7 @@ class AdminOverview
                         continue;
                     }
                     $names[(string) ($row['server_id'] ?? '')] = $name;
+                    $this->known[strtolower(trim($name))] = true;
                     $server($name, strtolower((string) ($row['server_type'] ?? '')));
                     if (!$native || $name !== $nativeName || strtolower((string) ($row['server_type'] ?? '')) !== 'silo') {
                         $servers[$name]['status'] = (string) ($row['status'] ?? 'unknown');
@@ -149,7 +153,7 @@ class AdminOverview
                     $username = (string) ($play['user']['username'] ?? '');
                     $ms = max(0, (int) ($play['duration_ms'] ?? 0));
                     $counted = $ms >= self::COUNTED_MS || !empty($play['watched']);
-                    $who = $customers[$type . '|' . strtolower($username)] ?? $customers['|' . strtolower($username)] ?? null;
+                    $who = $this->owner($customers, $type, $username, $name);
                     if ($name !== '') {
                         $server($name, $type);
                         $servers[$name]['watch_ms'] += $ms;
@@ -180,8 +184,7 @@ class AdminOverview
                             continue;
                         }
                         $servers[$name]['users'] = ($servers[$name]['users'] ?? 0) + 1;
-                        $key = strtolower((string) ($account['server_type'] ?? '')) . '|' . strtolower((string) ($account['username'] ?? ''));
-                        if (isset($customers[$key]) || isset($customers['|' . strtolower((string) ($account['username'] ?? ''))])) {
+                        if ($this->owner($customers, strtolower((string) ($account['server_type'] ?? '')), (string) ($account['username'] ?? ''), $name) !== null) {
                             $servers[$name]['customers']++;
                         }
                     }
@@ -285,7 +288,7 @@ class AdminOverview
 
         $customer = $type === 'silo' && $this->mapping !== ''
             ? ($customers[PlaybackCheck::siloKey((string) ($stream['server_name'] ?? ''), 'name', $name)] ?? null)
-            : ($customers[$type . '|' . $name] ?? $customers['|' . $name] ?? null);
+            : $this->owner($customers, $type, $name, (string) ($stream['server_name'] ?? ''));
 
         return self::tracearrPlayback($stream) + [
             'customer' => $this->who($customer, (string) ($stream['username'] ?? '')),
@@ -360,9 +363,28 @@ class AdminOverview
         return $codecs;
     }
 
+    /** Whose user this is. Someone else's when it is on another server than theirs, unless Tracearr has no server by the name Paywarr knows. */
+    private function owner(array $customers, string $type, string $username, string $server): ?array
+    {
+        $username = strtolower($username);
+        $server = strtolower(trim($server));
+        $customer = $customers[$type . '|' . $server . '|' . $username] ?? null;
+        if ($customer === null) {
+            $customer = $customers[$type . '|' . $username] ?? $customers['|' . $username] ?? null;
+            $on = array_flip($customer['on'] ?? []);
+            if ($server !== '' && array_intersect_key($on, $this->known)) {
+                return null;
+            }
+        }
+
+        return $customer;
+    }
+
     /** The customer behind a media server user, or the bare username for one Paywarr doesn't know. */
     private function who(?array $customer, string $username): array
     {
+        unset($customer['on']);
+
         return $customer ?? ['name' => $username !== '' ? $username : '?', 'email' => '', 'products' => [], 'status' => '', 'paid_until' => null, 'unknown' => true];
     }
 

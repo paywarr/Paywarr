@@ -666,7 +666,7 @@ test('account check: Silo asked directly; a source that is down is a problem, an
     $down = checkLines(stats(['tracearr_url' => 'http://127.0.0.1:1/' . $key, 'tracearr_api_key' => $key, 'silo_url' => $STUB . '/silo', 'silo_api_key' => 'sa_full']), 1);
     $all = implode("\n", array_merge(...array_values($down)));
     ok(!str_contains($all, $key) && !str_contains($all, 'sa_full'), 'no key in any line: ' . $all);
-    ok((bool) preg_grep('/^fail Tracearr: Could not reach Tracearr at http:\/\/127\.0\.0\.1:1\/\*\*\*/', $down['Media servers']), 'Tracearr unreachable is a problem: ' . json_encode($down['Media servers']));
+    ok((bool) preg_grep('/^fail Tracearr: Could not reach Tracearr \(\/users\)/', $down['Media servers']), 'Tracearr unreachable is a problem: ' . json_encode($down['Media servers']));
     ok(str_starts_with($down['My stats'][0], 'fail My stats: ') && str_contains($down['My stats'][0], 'Tracearr could not be reached'), 'the page without Tracearr: ' . $down['My stats'][0]);
 });
 
@@ -1444,7 +1444,7 @@ test('business: monthly revenue per currency and product, from the billing perio
     $b = business([sub(['price' => 600, 'unit' => 'year', 'product' => 'Yearly']), sub(['price' => 99, 'quantity' => 2, 'product' => 'Family']), sub(['price' => 10, 'unit' => 'week', 'product' => 'Weekly']),
         sub(['price' => 300, 'period' => 3, 'product' => 'Quarter']), sub(['price' => 0, 'plan_type' => 'free', 'product' => 'Free']), sub(['price' => 500, 'plan_type' => 'one-time', 'product' => 'Once']),
         sub(['price' => 20, 'currency' => 'EUR', 'product' => 'Euro']), sub(['price' => 999, 'status' => 'suspended', 'product' => 'Suspended']), sub(['price' => 50, 'trial' => true, 'product' => 'Trial'])]);
-    same(['DKK' => 50 + 198 + 100 + round(10 * 30 / 7, 6), 'EUR' => 20.0], array_map(fn ($v) => round($v, 6), $b['revenue']), 'yearly / 12, x2 quantity, quarterly / 3, weekly x 30/7; free, one-time, suspended and trials left out');
+    same(['DKK' => 50 + 198 + 100 + round(10 * 365 / 84, 6), 'EUR' => 20.0], array_map(fn ($v) => round($v, 6), $b['revenue']), 'yearly / 12, x2 quantity, quarterly / 3, weekly x 365/84; free, one-time, suspended and trials left out');
     same(['Family', 'Quarter', 'Yearly', 'Weekly', 'Euro'], array_column($b['products'], 'product'), 'products by revenue');
 });
 
@@ -1471,6 +1471,11 @@ test('business: paying customers who watch nothing, Discord and requests', funct
     same([2, ['Two'], 1], [$b['discord']['connected'], array_column($b['discord']['warned'], 'name'), $b['discord']['suspended']], 'Discord');
     same([13, 2, ['Mette']], [$b['requests']['used'], $b['requests']['customers'], array_column($b['requests']['full'], 'name')], 'requests; unlimited is never full');
     same(null, business([sub()])['requests'], 'unknown without Paywarr 1.23');
+});
+
+test('business: a price per month is the same everywhere', function () {
+    $monthly = fn (string $unit, int $period = 1) => round((new \Paymenter\Extensions\Others\PaywarrStats\BusinessOverview)->monthly(10, 'recurring', $period, $unit), 2);
+    same([10.0, 5.0, 0.83, round(10 * 365 / 84, 2), round(10 * 365 / 12, 2)], [$monthly('month'), $monthly('month', 2), $monthly('year'), $monthly('week'), $monthly('day')], 'a year is 12 months, a week 84/365 of one');
 });
 
 test('business: trial days given in admin count as a trial', function () {
@@ -1528,6 +1533,38 @@ test('remind inactive: paying customers who watched nothing for N days, once a m
     ok(str_contains($sent[0][2], '14 days'), 'how long');
     same([], $stats->remindInactive([$nobody], $now + 86400, $notify), 'not again within a month');
     same([], overviewStats()->remindInactive([$nobody], $now, $notify), 'off without the setting');
+
+    // What nobody can tell is not "watched nothing": the mail goes out by itself.
+    $elsewhere = $make(6, 'west@example.com', ['wizarr_users:1' => '11:west:jellyfin', 'wizarr_server:1' => 'West']);
+    $emby = $make(7, 'emby@example.com', ['wizarr_users:1' => '12:e:emby']);
+    stub('/_test/set', ['servers' => array_values(array_filter(state()['servers'], fn ($row) => $row['server_type'] !== 'emby'))]);
+    same([], $stats->remindInactive([$elsewhere, $emby], $now, $notify), 'a server Tracearr does not watch: no mail');
+    $namesake = $make(8, 'namesake@example.com', ['wizarr_users:1' => '13:ole:jellyfin', 'wizarr_server:1' => 'Second Jellyfin']);
+    stub('/_test/set', ['servers' => [...state()['servers'], ['server_id' => 'second', 'server_name' => 'Second Jellyfin', 'server_type' => 'jellyfin', 'status' => 'up']]]);
+    same([8], $stats->remindInactive([$namesake], $now, $notify), 'another Ole on another server watching does not count for this one');
+    $late = $make(9, 'late@example.com', ['wizarr_users:1' => '14:late:jellyfin']);
+    $reads = (new ReflectionClassConstant($stats, 'INACTIVE_MAX_PLAYS'))->getValue();
+    $busy = new class($reads) extends \Paymenter\Extensions\Others\PaywarrStats\TracearrClient {
+        public function __construct(private int $reads) {}
+        public function servers(): array { return [['server_id' => 'j', 'server_name' => 'Jellyfin', 'server_type' => 'jellyfin']]; }
+        public function history(int $since, int $max = 3000): array { return array_fill(0, min($max, $this->reads), ['server_type' => 'jellyfin', 'server_name' => 'Jellyfin', 'user' => ['username' => 'x'], 'started_at' => date('c')]); }
+    };
+    (new ReflectionProperty($stats, 'client'))->setValue($stats, $busy);
+    same([], $stats->remindInactive([$late], $now, $notify), 'more plays than could be read: nobody is told they watched nothing');
+});
+
+test('overview: two customers with one name on two servers are two people', function () {
+    overviewFixture();
+    foreach ([1 => 'North', 3 => 'South'] as $i => $server) {
+        \App\Models\Service::$rows[$i]->properties = new \App\Models\PropertyList(['wizarr_users:1' => '3:anna:jellyfin', 'wizarr_server:1' => $server]);
+    }
+    $row = fn (string $server) => ['server_type' => 'jellyfin', 'server_name' => $server, 'server_id' => strtolower($server), 'username' => 'Anna', 'media_title' => "On $server", 'duration_ms' => 3600000];
+    stub('/_test/set', ['servers' => [...state()['servers'], ...array_map(fn ($name) => ['server_id' => strtolower($name), 'server_name' => $name, 'server_type' => 'jellyfin', 'status' => 'up'], ['North', 'South', 'West'])],
+        'streams' => array_map($row, ['North', 'South', 'West'])]);
+    $live = array_column(overviewStats()->overview()['streams'], null, 'title');
+    same(['Ole Test', 'Two Test', 'Anna'], array_map(fn ($server) => $live["On $server"]['customer']['name'], ['North', 'South', 'West']), 'each by the server; on a third it is nobody Paywarr knows');
+    ok($live['On West']['customer']['unknown'] ?? false, 'and shown as such');
+    same(['Jellyfin Plus'], $live['On North']['customer']['products'], 'and never with the other\'s products');
 });
 
 /* ---------- admin pages: per customer, per server, trends ---------- */

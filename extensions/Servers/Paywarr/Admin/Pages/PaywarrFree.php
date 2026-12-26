@@ -82,7 +82,7 @@ class PaywarrFree extends Page implements HasTable
         try {
             $last = $wizarr->lastPlays($members, max(90, $rules['days'] + $rules['warn_days'] + 7));
         } catch (Throwable $e) {
-            $last = [];
+            $last = []; // everyone is "can't tell" then
             Notification::make()->title('Watch data can\'t be read')->body($e->getMessage())->warning()->send();
         }
 
@@ -122,7 +122,7 @@ class PaywarrFree extends Page implements HasTable
                     CheckboxList::make('kinds')->label('Who')->options(['subscription' => 'Free subscriptions', 'user' => 'Users without a subscription'])->live()
                         ->required(fn (Get $get) => !$get('only'))->hidden(fn (Get $get) => (bool) $get('only')),
                     CheckboxList::make('statuses')->label('Status')->columns(3)->live()->required(fn (Get $get) => !$get('only'))->hidden(fn (Get $get) => (bool) $get('only'))
-                        ->options(['active' => 'Watching', 'new' => 'New', 'idle' => 'To be warned', 'warned' => 'Warned', 'exempt' => 'Exempt', 'offered' => 'Offered paid']),
+                        ->options(['active' => 'Watching', 'new' => 'New', 'idle' => 'To be warned', 'warned' => 'Warned', 'exempt' => 'Exempt', 'offered' => 'Offered paid', 'unknown' => 'Can\'t tell']),
                     Select::make('products')->label('Now on')->multiple()->placeholder('Everything')->live()->hidden(fn (Get $get) => (bool) $get('only'))
                         ->options(fn () => array_combine($p = array_values(array_unique(array_column($this->rows(), 'product'))), $p) ?: []),
                     TextEntry::make('count')->label('Will be moved')
@@ -272,24 +272,25 @@ class PaywarrFree extends Page implements HasTable
                     ->color(fn (string $state) => $state === 'subscription' ? 'info' : 'gray'),
                 TextColumn::make('last')->label('Last watched')
                     ->formatStateUsing(fn ($state) => $state ? date('M j, Y', (int) $state) : '')
-                    ->placeholder('Not in the last ' . max(90, Paywarr::freeRules()['days'] + Paywarr::freeRules()['warn_days'] + 7) . ' days')
-                    ->description(fn (array $record) => $record['idle_days'] === 1 ? '1 day without watching' : $record['idle_days'] . ' days without watching'),
+                    ->placeholder(fn (array $record) => $record['idle_days'] === null ? 'Can\'t tell' : 'Not in the last ' . max(90, Paywarr::freeRules()['days'] + Paywarr::freeRules()['warn_days'] + 7) . ' days')
+                    ->description(fn (array $record) => $record['idle_days'] === null ? null : ($record['idle_days'] === 1 ? '1 day without watching' : $record['idle_days'] . ' days without watching')),
                 TextColumn::make('status')->label('Status')->badge()
                     ->formatStateUsing(fn (string $state) => match ($state) {
-                        'active' => 'Watching', 'new' => 'New', 'exempt' => 'Exempt', 'idle' => 'To be warned', 'warned' => 'Warned', 'removed' => 'Switched off', 'offered' => 'Offered paid', default => $state,
+                        'active' => 'Watching', 'new' => 'New', 'exempt' => 'Exempt', 'idle' => 'To be warned', 'warned' => 'Warned', 'removed' => 'Switched off', 'offered' => 'Offered paid', 'unknown' => 'Can\'t tell', default => $state,
                     })
-                    ->color(fn (string $state) => match ($state) { 'active', 'new' => 'success', 'exempt', 'offered' => 'info', 'idle', 'warned' => 'warning', default => 'danger' })
+                    ->color(fn (string $state) => match ($state) { 'active', 'new' => 'success', 'exempt', 'offered' => 'info', 'unknown' => 'gray', 'idle', 'warned' => 'warning', default => 'danger' })
                     ->description(fn (array $record) => match ($record['status']) {
                         'warned' => 'Warned ' . date('M j', (int) $record['warned_at']) . ', removed ' . date('M j', (int) $record['goes_at']),
                         'removed' => 'Deleted ' . date('M j', (int) $record['goes_at']),
                         'offered' => 'Goes ' . date('M j', (int) $record['goes_at']) . ' without a subscription',
+                        'unknown' => 'Left alone: their server is not watched, or did not answer',
                         'active' => 'Warned on ' . date('M j', (int) $record['goes_at'] - Paywarr::freeRules()['warn_days'] * 86400) . ' if nothing until then',
                         default => null,
                     }),
             ])
             ->filters([
                 SelectFilter::make('kind')->label('Free as')->options(['subscription' => 'Free subscription', 'user' => 'No subscription']),
-                SelectFilter::make('status')->label('Status')->options(['active' => 'Watching', 'idle' => 'To be warned', 'warned' => 'Warned', 'removed' => 'Switched off', 'new' => 'New', 'exempt' => 'Exempt', 'offered' => 'Offered paid']),
+                SelectFilter::make('status')->label('Status')->options(['active' => 'Watching', 'idle' => 'To be warned', 'warned' => 'Warned', 'removed' => 'Switched off', 'new' => 'New', 'exempt' => 'Exempt', 'offered' => 'Offered paid', 'unknown' => 'Can\'t tell']),
             ])
             ->recordActions([
                 Action::make('exempt')->label(fn (array $record) => $record['status'] === 'exempt' ? 'Not exempt' : 'Exempt')->icon('ri-shield-user-line')

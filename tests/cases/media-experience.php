@@ -14,69 +14,6 @@ if (!function_exists('theme')) {
     }
 }
 
-/** A play source with these rows, that counts how often it is asked. */
-function plays(array $servers, array $history = [], array $streams = []): PlaySource
-{
-    return new class($servers, $history, $streams) implements PlaySource
-    {
-        public array $asked = [];
-
-        public function __construct(private array $servers, private array $history, private array $streams) {}
-
-        private function row(string $what): array
-        {
-            $this->asked[$what] = ($this->asked[$what] ?? 0) + 1;
-
-            return $this->$what;
-        }
-
-        public function name(): string { return 'Tracearr'; }
-        public function servers(): array { return $this->row('servers'); }
-        public function streams(): array { return $this->row('streams'); }
-        public function history(int $since, int $max = 3000): array { return $this->row('history'); }
-        public function terminate(string $sessionId, string $reason): void {}
-        public function violations(int $since, int $max = 500): array { return []; }
-        public function recentlyAdded(int $since, int $max = 300): array { return []; }
-        public function recentlyAddedEpisodes(int $since, int $max = 1000): array { return []; }
-        public function libraries(): array { return []; }
-        public function poster(string $path): ?array { return null; }
-        public static function isPosterPath(string $path): bool { return true; }
-    };
-}
-
-/** The extension with that play source, and nothing kept from another test. */
-function mediaExt(PlaySource $source): Paywarr
-{
-    foreach (['paywarr:plays:30', 'paywarr:streams:now', 'paywarr:tracearr:silo', 'paywarr:catalog-tracearr-servers', 'paywarr:plays:v1:1', 'paywarr:recs:v4:1'] as $key) {
-        Cache::forget($key);
-    }
-    $ext = ext(['tracearr_url' => 'http://tracearr.test', 'tracearr_api_key' => 'k']);
-    (new ReflectionProperty(Paywarr::class, 'playClient'))->setValue($ext, $source);
-
-    return $ext;
-}
-
-/** A subscription whose user "anna" is on the named server ('' = a subscription that never kept the name). */
-function viewer(int $id, string $server, string $type = 'jellyfin', string $name = 'anna'): \App\Models\Service
-{
-    $service = wizarrService($id);
-    $service->product->name = 'Family';
-    $service->product->server->id = 9;
-    $service->product->server->name = 'Media';
-    $service->product->server_id = 9;
-    $service->properties()->updateOrCreate(['key' => 'wizarr_users:1'], ['name' => 'users', 'value' => "5:$name:$type"]);
-    if ($server !== '') {
-        $service->properties()->updateOrCreate(['key' => 'wizarr_server:1'], ['name' => 'server', 'value' => $server]);
-    }
-
-    return $service;
-}
-
-function mediaCall(Paywarr $ext, string $method, mixed ...$with): mixed
-{
-    return (new ReflectionMethod(Paywarr::class, $method))->invoke($ext, ...$with);
-}
-
 test('media: two customers called the same on two servers never see each other\'s plays', function () {
     $play = fn (string $server, string $title) => ['server_type' => 'jellyfin', 'server_name' => $server, 'user' => ['username' => 'Anna'], 'media_type' => 'movie', 'media_title' => $title,
         'poster_url' => '/p/' . $title, 'percent_complete' => 40, 'progress_ms' => 2400000, 'total_duration_ms' => 6000000, 'started_at' => date('c')];
@@ -395,4 +332,46 @@ test('media: every design that draws the parts keeps to what it is given, loads 
         }
         ok(!preg_match('/https:\/\/|data:image|lorem|sintel/i', $more), "$name brings no titles or pictures of its own");
     }
+});
+
+test('media: rule breaks and the month\'s viewers go by the server too, and "can\'t be read" is not "none"', function () {
+    $north = viewer(1, 'North');
+    $north->user_id = 11;
+    $south = viewer(2, 'South');
+    $south->user_id = 22;
+    $break = fn (string $server) => ['id' => $server, 'rule' => ['name' => 'Two places'], 'severity' => 'high', 'created_at' => '2026-11-05T20:00:00Z', 'server' => ['type' => 'jellyfin', 'name' => $server], 'user' => ['username' => 'Anna']];
+    $servers = [['server_name' => 'North', 'server_type' => 'jellyfin'], ['server_name' => 'South', 'server_type' => 'jellyfin']];
+    \Illuminate\Support\Facades\Cache::forget('paywarr:tracearr:violations:30');
+    $rows = mediaExt($source = plays($servers, [], [], [$break('North'), $break('South'), $break('West')]))->sharingRows([$north, $south], 30, $source);
+    same([1, 2, null], array_map(fn ($row) => $row['service']?->id, $rows), 'each Anna her own; one on a server that is not theirs is nobody\'s');
+
+    \Illuminate\Support\Facades\Cache::forget('paywarr:tracearr:violations:30');
+    $told = '';
+    try {
+        mediaExt(brokenPlays())->sharingRows([$north], 30, brokenPlays());
+    } catch (RuntimeException $e) {
+        $told = $e->getMessage();
+    }
+    same('down', $told, 'a play source that is down says so');
+    same(null, \Illuminate\Support\Facades\Cache::get('paywarr:tracearr:violations:30'), 'and that is not kept as an answer');
+
+    $play = fn (string $server) => ['server_type' => 'jellyfin', 'server_name' => $server, 'user' => ['username' => 'Anna'], 'media_type' => 'movie', 'media_title' => 'Sintel', 'duration_ms' => 3600000, 'started_at' => '2026-11-05T20:00:00Z'];
+    $now = strtotime('2026-11-20 12:00');
+    $report = fn (array $plays) => mediaExt(plays($servers, $plays))->monthlyReport('2026-11', $now, [$north, $south], [], null, [])['watching'];
+    same(2, $report([$play('North'), $play('South')])['viewers'], 'two people with one name are two viewers');
+    same(null, $report([$play('North')])['from'], 'the whole month was read');
+    same(strtotime('2026-11-05T20:00:00Z'), $report(array_fill(0, 20000, $play('North')))['from'], 'a list cut at its limit says from when it counts');
+});
+
+test('challenges: a media server that does not answer takes nothing from anyone, and the prizes wait for it', function () {
+    $c = ['ends' => 1000, 'progress' => [1 => 9.0, 2 => 3.0]];
+    same([[2 => 4.0, 1 => 2.0], true], Paywarr::challengeStep($c, [2 => 4.0, 1 => 2.0], true, 1000), 'everything was read: as counted');
+    same([[1 => 9.0, 2 => 4.0], false], Paywarr::challengeStep($c, [2 => 4.0, 1 => 2.0], false, 1000), 'part of it was not: nobody goes back, and no prizes yet');
+    same(true, Paywarr::challengeStep($c, [], false, 1000 + 3 * 86400)[1], 'after three days the prizes are given on what is known');
+    same(false, Paywarr::challengeStep($c, [], true, 999)[1], 'not before the end');
+
+    $silo = viewer(3, '', 'silo');
+    $whole = true;
+    $plays = (new ReflectionMethod(Paywarr::class, 'challengePlays'))->invokeArgs(mediaExt(plays([])), [0, [[$silo, 5]], [], &$whole]);
+    same([[], false], [$plays, $whole], 'a Silo that can\'t be read is told');
 });
