@@ -1,5 +1,7 @@
 {{-- What a shop with media servers adds to the dashboard (docs/media-experience.md). Without them each part is empty and nothing is drawn. --}}
 @php($media = (require base_path('themes/paywarr/data/media.php'))())
+{{-- The invoice the page's top already asks for is not asked for again, unless it is overdue. --}}
+@php($media['actions'] = array_filter($media['actions'], fn ($do) => $do[3] !== 'warning' || ($do[2][1] ?? null) !== ($nextDue['url'] ?? '')))
 @php($t = '\Paymenter\Extensions\Servers\Paywarr\Paywarr::t')
 {{-- In the shop's own arrangement there is no page around this with places for what comes later. --}}
 @if($media['later'] && empty($around))<div class="em-slot" id="em-tix"></div>@endif

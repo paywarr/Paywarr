@@ -1,5 +1,7 @@
 {{-- What a shop with media servers adds to the dashboard (docs/media-experience.md). Without them each part is empty and nothing is drawn. media/more puts titles on their days (components/river). --}}
 @php($media = (require base_path('themes/paywarr/data/media.php'))())
+{{-- The invoice the page's top already asks for is not asked for again, unless it is overdue. --}}
+@php($media['actions'] = array_filter($media['actions'], fn ($do) => $do[3] !== 'warning' || ($do[2][1] ?? null) !== ($nextDue['url'] ?? '')))
 @php($t = '\Paymenter\Extensions\Servers\Paywarr\Paywarr::t')
 @foreach(array_slice($media['notices'], 0, 2) as $notice)
 <p class="nv-word" data-tone="warning"><b>{{ $notice['title'] }}</b> {{ Str::limit($notice['text'], 160) }}</p>
