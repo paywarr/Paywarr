@@ -4,10 +4,21 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+**Before you update:** back up the database, the key and the uploads; that backup is the way back to the earlier image. A shop on Paywarr V2, Premium Portal,
+Cinema, Bento or Modern Commerce opens in the new Paywarr Default afterwards; the old design can be chosen again under Settings → Theme.
+
+**Known limits:** the new customer pages, Media operations and Insights are tested against simulated services, not yet against real Plex, Emby, Jellyfin, Silo,
+Tracearr, Tautulli, Seerr or the Arr programs, nor on a real iPhone. At most 20,000 plays are read at a time; where that
+cuts a number the page says from which day it counts ([the whole check](docs/next-experience.md#n10-the-whole-check)).
+
 - **Free access, At risk and the reminder to customers who watched nothing** no longer take "can't tell" for "watched nothing". When Tracearr or Tautulli is missing, does not answer, does not watch that customer's server, or has more plays than are read, nobody is warned, removed or mailed because of it. Free access shows them as *Can't tell* and At risk says how many there are.
 - **Privacy:** the same parts, and the customer names on Paywarr Stats' overview, go by the user name **and** the server. Before, two customers with the same name on two servers could count as one. This now also goes for *Streams and sharing*, where a rule break could be shown on the wrong customer, and for the viewers in the monthly report.
 - **Challenges:** when a media server can't be read, nobody's progress goes down, and the prizes wait for it for up to three days. *Streams and sharing* and the monthly report say so when something could not be read, or not all of it.
-- Monthly revenue is worked out the same way in Paywarr Stats and in the console: a year is 12 months and 365 days. A weekly or daily price differs by about 1 percent from before in Paywarr Stats.
+- **One name for each amount** in the console, Insights and Paywarr Stats: Received, Monthly recurring, Outstanding and Expected, with what they mean under Money. Unpaid invoices in Paywarr Stats now count what is left to pay, not the whole invoice.
+- **Tautulli's key** is sent in a header, not in the address, from Tautulli 2.18.0. An older one still gets it in the address, and the connection's test says so. The test now also fails when the key is wrong; before, it said that Tautulli answered.
+- **A challenge with more plays than can be read** says from which day it counts, to staff and to customers. Its prizes wait for staff, who give them under Challenges. The year in review, the server's year and the longest streak say it too.
+- **The server's year** and every count of viewers tell people apart by server and the server's own user ID. Two people with one name are two; a customer linked on two servers is one.
+- Monthly recurring is worked out the same way in Paywarr Stats and in the console: a year is 12 months and 365 days. A weekly or daily price differs by about 1 percent from before in Paywarr Stats.
 - **Security:** no connection to a service follows a redirect to another address any more, and an error no longer shows the address. If a service answers with a redirect (usually from http to https), enter the final address; this also goes for the alert webhook and the heartbeat URL.
 - A page no longer waits for Tracearr, Tautulli, Sonarr or Radarr when there is an earlier answer to show: it is shown at once and renewed after the page is sent. When a service is down its last good answer stays for up to a day, and one Sonarr that is down no longer hides what the others have coming ([how](docs/media-experience.md#how-often-a-server-is-asked)).
 - Every connection to a service has an ID of its own, and Paywarr keeps its version and what the test saw it can do. Nothing to set up.

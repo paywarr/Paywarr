@@ -5,7 +5,7 @@
         <div class="c-chips" role="group" aria-label="{{ __('Show') }}">@foreach (static::SEGMENTS as $key => $label)<button type="button" wire:click="$set('segment', '{{ $key }}')" aria-pressed="{{ $segment === $key ? 'true' : 'false' }}">{{ __($label) }} <small>{{ $counts[$key] }}</small></button>@endforeach</div></div>
     <div class="c-with-pane">
         <div class="c-list" wire:loading.class="is-busy" wire:target="search,segment">
-            @if ($people->isNotEmpty())<p class="c-list-head" aria-hidden="true"><span></span><span>{{ __('Customer') }}</span><span>{{ __('Has') }}</span><span>{{ __('Each month') }}</span><span>{{ __('Standing') }}</span></p>@endif
+            @if ($people->isNotEmpty())<p class="c-list-head" aria-hidden="true"><span></span><span>{{ __('Customer') }}</span><span>{{ __('Has') }}</span><span>{{ __('Monthly recurring') }}</span><span>{{ __('Standing') }}</span></p>@endif
             @forelse ($people as $row)
                 @php([$word, $tone] = Person::standing($row))
                 <button type="button" wire:key="p{{ $row->id }}" wire:click="show({{ $row->id }})" aria-pressed="{{ $this->open === $row->id ? 'true' : 'false' }}" style="--i: {{ $loop->index }}">

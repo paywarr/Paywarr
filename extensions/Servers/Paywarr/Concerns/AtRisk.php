@@ -6,6 +6,7 @@ use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Throwable;
 
 /**
@@ -55,9 +56,8 @@ trait AtRisk
                 $activity['on'][strtolower((string) ($server['server_type'] ?? ''))][$mark] = true;
             }
         }
-        $times = [];
         foreach ($plays as $play) {
-            $times[] = $at = strtotime((string) ($play['started_at'] ?? '')) ?: 0;
+            $at = strtotime((string) ($play['started_at'] ?? '')) ?: 0;
             if (isset($play['duration_ms']) && (int) $play['duration_ms'] < 120000 && empty($play['watched'])) {
                 continue;
             }
@@ -66,9 +66,7 @@ trait AtRisk
                 $activity['last'][$account][$mark] = max($activity['last'][$account][$mark] ?? 0, $at);
             }
         }
-        if (count($plays) >= $max) {
-            $activity['from'] = max($since, min($times));
-        }
+        $activity['from'] = max($since, PlaySources::reach($plays, $max) ?? 0);
 
         return $activity;
     }

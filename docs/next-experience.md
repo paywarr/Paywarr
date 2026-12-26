@@ -1,7 +1,8 @@
 # Paywarr Next Experience
 
-Status: **approved by the owner 2026-12-25, with the additions in [section 6](#6-decisions). N0 (#262), N1 (#264, #265) and N2 (#263) wait for review;
-N3 (#273), Paywarr Default (#274), N6 My stats (#275), N5 Watch (#276), N4 (#277), N7 (#278), N8 Media operations (#279), N9 Insights (#280), the move from the retired designs (#281) and Lidarr, Prowlarr, Bazarr and Uptime Kuma on Media operations (#282) are drafts. The look of all seven designs was approved 2026-12-26.** Known faults with an issue of their own: #266 to #271. Baseline: `develop` at `bc70930`,
+Status: **approved by the owner 2026-12-25, with the additions in [section 6](#6-decisions). All steps N0 to N9, Paywarr Default and the move from
+the retired designs are merged into `develop` (2026-12-26, #260, #262 to #265 and #272 to #282), after the look of all seven designs was approved the
+same day.** What was checked, and what was not: [the whole check](#n10-the-whole-check). The faults found on the way (#266 to #269) are fixed; #270 is open. Baseline: `develop` at `bc70930`,
 Paymenter 1.6.1. The order of work and its gates are in the [platform roadmap](platform-roadmap.md); this page holds the
 evidence and the plan. Rules that already apply are not repeated: [media data](media-experience.md),
 [designs](theme-contract.md), [console](admin-console.md), [CI](ci-cd.md).
@@ -60,7 +61,7 @@ Small, separate from the redesign, and first in the plan.
 | F1, F1b | Yes | Also fixed in N0 after the check: a Silo that did not answer lowered progress in a challenge, which could decide a prize; *Streams and sharing* showed "nothing" when rule breaks could not be read; the monthly report did not say that its list of plays was cut. **Left:** a challenge in a shop with more than 20,000 plays in its period counts the newest 20,000 only. The daily figures of N7 remove that limit |
 | F2 | Yes | Also fixed after the check: a rule break in *Streams and sharing* was matched by name only, and could stand on the wrong customer; viewers in the monthly report. **Left:** the public "server year" text counts two people with one name on two servers as one viewer. It names nobody |
 | F3 | Yes | One formula. The two pages may still show different sums, because they count different things: Stats counts Paywarr subscriptions without trials, the console every active recurring subscription. N7 gives them different names |
-| F4 | Yes | Every client, the gateways included, refuses redirects; a test reads the source for it. Tautulli takes its key only in the address: its errors and logs leave the address out. Release checks on GitHub follow redirects and carry no key |
+| F4 | Yes | Every client, the gateways included, refuses redirects; a test reads the source for it. Tautulli gets its key in a header from 2.18.0 (read in its source: 2.13.4 and 2.17.1 only know the `apikey` parameter); an older one in the address, which errors and logs leave out. Release checks on GitHub follow redirects and carry no key |
 
 ### Reuse
 
@@ -190,8 +191,9 @@ The console's twelve goals stay. They were approved and tested; what changes is 
 | Received | Successful payments less refunds, by the day of payment; paying with credit is not counted twice |
 | Monthly recurring | Active recurring subscriptions, price × number, a year as 12 and a week as 84/365 of a month |
 | Outstanding | What remains on unpaid invoices, by how late they are |
+| Expected | What active subscriptions without a cancellation renew for in the days ahead; not promised |
 | Retention | Of the customers active at the start of a month, the share still active at its end. Starts the day recording starts; the past is not guessed |
-| Refunded | Successful refunds by the day of the refund, shown on their own as well as taken off *Received* |
+| Refunded | Successful refunds by the day of the refund, taken off *Received*. No page shows it on its own yet: Paymenter keeps the amount, not the day |
 | Watched | Tracearr's rule: two minutes, or marked as watched |
 | Watch time | Time played, not the title's length. Pauses are left out where the source tells them apart |
 | Play | One title by one account on one server. Parts of the same play count once, as the source joins them |
@@ -303,6 +305,32 @@ covered:** real services. The upgrade from the 2.28.0 image, and back to it from
 of #281 at `9faa003` that was not published (2026-12-26, run 51903449094); the image gates run it again for every image.
 
 N2 can run beside N0 and N1. N4 to N7 can change order. N8 does not wait for the customer pages.
+
+### N10, the whole check
+
+| What | Result, 2026-12-26 | Kind |
+| --- | --- | --- |
+| Paywarr and Stats suites on everything merged together | Passed: 463 and 111 | Simulated services |
+| Every design in the built image, sign-in, both databases, critical vulnerabilities | Passed | Real image, simulated services |
+| Upgrade from the published 2.28.0 image, its backup opened in 2.28.0 again, and a shop moved from Paywarr V2 with five connections | Passed on SQLite and MariaDB | Real images, simulated services |
+| The six supported designs at 320, 375, 390 and 430 px | Nothing covered | WebKit, not an iPhone |
+| Time to answer, six pages, a small shop with no service connected | Home 109 to 122 ms, the others within 7 ms of before | Local |
+
+**Not run:** real Plex, Emby, Jellyfin, Silo, Tracearr, Tautulli, Seerr, Sonarr, Radarr, Lidarr, Prowlarr, Bazarr or Uptime Kuma with the new pages; an iPhone; a
+screen reader; a shop with many customers; real test payments in the new and changed designs. An upgraded database is not opened in 2.28.0: the way back is
+the backup made before the upgrade.
+
+**Faults found on the way**
+
+| Issue | State |
+| --- | --- |
+| [#266](https://github.com/paywarr/Paywarr/issues/266) | Fixed. `PlaySources::reach()` alone decides whether a list was cut. Totals say from when they count, and staff settle a challenge that was cut. Lists that are not totals (suggestions, mails about new episodes, the first look at a customer's devices) use the newest 20,000 without saying so |
+| [#267](https://github.com/paywarr/Paywarr/issues/267) | Fixed. A person is the verified customer, else the server and its own user ID, else the server and the name (`PeopleStats::person()`) |
+| [#268](https://github.com/paywarr/Paywarr/issues/268) | Fixed for 2.18.0 and newer; tested against a stand-in written from its source, not a real Tautulli |
+| [#269](https://github.com/paywarr/Paywarr/issues/269) | Fixed. *Monthly recurring* is the whole shop; Stats' *Monthly recurring, media* is media subscriptions without trials. One calculation, `DailyFigures::perMonth()` |
+| [#270](https://github.com/paywarr/Paywarr/issues/270) | Open. One BTCPay test failure without a known cause; the test now says why when it stops (#272) |
+
+**Still to do:** remove the five retired designs in a pull request of their own; until then they can be chosen.
 
 Every pull request says which checks were **real**, **simulated** or **not run**.
 

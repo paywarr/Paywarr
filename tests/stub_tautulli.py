@@ -1,7 +1,8 @@
 """A stand-in for Tautulli's API v2 (GET /api/v2?apikey=...&cmd=...), written
 from Tautulli's source (plexpy/webserve.py, api2.py): every answer is
 {"response": {"result": "success"|"error", "message": ..., "data": ...}};
-a wrong key answers "Invalid apikey". History is newest first, filtered by
+a wrong key answers "Invalid apikey". The key is in the X-Api-Key header or,
+and before 2.18.0 ("old") only, in the address. History is newest first, filtered by
 user_id and "after" (YYYY-MM-DD), paged by start and length.
 """
 
@@ -10,16 +11,19 @@ from datetime import datetime, timezone
 
 def fresh() -> dict:
     return {"key": "tau_test", "server_name": "Home Plex", "connected": True, "users": [], "history": [], "sessions": [],
-            "recent": [], "libraries": [], "terminated": [], "asked": []}
+            "recent": [], "libraries": [], "terminated": [], "asked": [], "old": False, "key_in": []}
 
 
 def ok(data):
     return 200, {"response": {"result": "success", "message": None, "data": data}}, {}
 
 
-def handle(state: dict, query: dict):
+def handle(state: dict, query: dict, header: str | None = None):
     t = state.setdefault("tautulli", fresh())
-    if query.get("apikey") != t["key"]:
+    if "apikey" not in query and (t["old"] or header is None):
+        return 400, {"response": {"result": "error", "message": "Parameter apikey is required", "data": {}}}, {}
+    t["key_in"].append("address" if "apikey" in query else "header")
+    if (query.get("apikey") if "apikey" in query else header) != t["key"]:
         return 200, {"response": {"result": "error", "message": "Invalid apikey", "data": {}}}, {}
     cmd = query.get("cmd", "")
     t["asked"].append(cmd)

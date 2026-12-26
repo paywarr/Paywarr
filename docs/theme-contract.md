@@ -7,8 +7,8 @@ it shares with the others, and what happens when something is missing.
 ## Supported designs
 
 Six designs are supported from the [Next Experience](next-experience.md#the-new-default-and-the-retired-designs) on: Paywarr Default, Meridian, Nova, Ember, Jade
-and Crimson. Paywarr Default is not built yet; until it is, Paywarr V2 is the default. When it is, it is the reference for how a design uses each
-shared part. Bento, Cinema, Modern Commerce and Premium Portal follow this contract until they are retired, and get nothing new.
+and Crimson. Paywarr Default is the reference for how a design uses each shared part. Paywarr V2, Bento, Cinema, Modern Commerce and Premium Portal are
+retired: shops on them [move](theme.md) at the first start, they can still be chosen, and they get nothing new until they are removed.
 
 ## Audit of the customer pages
 

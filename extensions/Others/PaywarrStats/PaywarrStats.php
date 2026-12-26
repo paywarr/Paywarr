@@ -489,7 +489,7 @@ class PaywarrStats extends Extension
         return $rows;
     }
 
-    /** Unpaid invoices: status, total, currency, due_at. */
+    /** Unpaid invoices: status, total (what is left to pay, as the console's Outstanding), currency, due_at. */
     private function invoiceRows(): array
     {
         if (!class_exists(\App\Models\Invoice::class)) {
@@ -497,7 +497,7 @@ class PaywarrStats extends Extension
         }
         $rows = [];
         foreach (\App\Models\Invoice::with(['items', 'adjustmentNotes'])->where('status', 'pending')->get() as $invoice) {
-            $rows[] = ['status' => 'pending', 'total' => (float) $invoice->total, 'currency' => (string) ($invoice->currency_code ?? ''),
+            $rows[] = ['status' => 'pending', 'total' => (float) $invoice->remaining, 'currency' => (string) ($invoice->currency_code ?? ''),
                 'due_at' => $invoice->due_at ? strtotime((string) $invoice->due_at) : null];
         }
 
@@ -683,7 +683,7 @@ class PaywarrStats extends Extension
                     }
                 }
                 $plays = $this->client()->history($since, self::INACTIVE_MAX_PLAYS);
-                if (count($plays) >= self::INACTIVE_MAX_PLAYS && min(array_map(fn ($play) => (int) strtotime((string) ($play['started_at'] ?? '')), $plays)) > $since) {
+                if ((PlaySources::reach($plays, self::INACTIVE_MAX_PLAYS) ?? 0) > $since) {
                     throw new \RuntimeException('more than ' . number_format(self::INACTIVE_MAX_PLAYS) . ' plays in ' . $days . ' days, so it is not known who watched nothing');
                 }
                 foreach ($plays as $play) {
@@ -1731,7 +1731,10 @@ class PaywarrStats extends Extension
             $stats['episodes_watched'] === 1 ? self::t('1 episode') : self::t(':count episodes', ['count' => $stats['episodes_watched']]),
         ];
         if ($insights['longest_streak'] > 1) {
-            $chips[] = self::t('Longest streak: :count days', ['count' => $insights['longest_streak']]);
+            // The all-time heading above does not hold for it when older plays were not read.
+            $chips[] = $all['plays'] > $insights['sample'] && $insights['streak_from'] !== null
+                ? self::t('Longest streak since :date: :count days', ['count' => $insights['longest_streak'], 'date' => date(self::t('M j, Y'), strtotime($insights['streak_from']))])
+                : self::t('Longest streak: :count days', ['count' => $insights['longest_streak']]);
         }
         $last = $stats['recent'][0] ?? null;
         $html .= '<section class="ps-hero">'
@@ -1964,7 +1967,7 @@ class PaywarrStats extends Extension
             $unpaid = $business['unpaid'];
             $trials = $business['trials'];
             $html .= $cardsRow([
-                'revenue' => [self::t('Monthly revenue'), $revenue, self::t('Active paid subscriptions, per month')],
+                'revenue' => [self::t('Monthly recurring, media'), $revenue, self::t('Media subscriptions, without trials; a yearly price as a twelfth')],
                 'paying' => [self::t('Paying customers'), (string) $business['paying'], ($business['growth']['new'] === 1 ? self::t('1 new subscription in 30 days') : self::t(':count new subscriptions in 30 days', ['count' => $business['growth']['new']]))],
                 'trials' => [self::t('Trials running'), (string) $trials['running'], $trials['rate'] === null ? self::t('No trial has ended yet') : self::t(':rate% became paying (:converted of :total)', ['rate' => $trials['rate'], 'converted' => $trials['converted'], 'total' => $trials['converted'] + $trials['ended']])],
                 'invoices' => [self::t('Unpaid invoices'), (string) $unpaid['count'], $unpaid['count'] === 0 ? self::t('All paid') : implode(' + ', array_map(fn ($amount, $currency) => $this->money($amount, $currency), $unpaid['amounts'], array_keys($unpaid['amounts']))) . ($unpaid['overdue'] ? ' · ' . self::t(':count overdue', ['count' => $unpaid['overdue']]) : '')],

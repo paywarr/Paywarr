@@ -213,7 +213,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/tautulli/api/v2":
             query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
-            status, payload, extra = stub_tautulli.handle(STATE, query)
+            status, payload, extra = stub_tautulli.handle(STATE, query, self.headers.get("X-Api-Key"))
             return self.send_raw(status, payload, extra)
 
         plex = self.handle_plex(method, path, body)

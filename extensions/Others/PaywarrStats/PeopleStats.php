@@ -26,6 +26,13 @@ class PeopleStats
     /** A play counts when it ran two minutes, or was watched to the end (as Tracearr's own numbers). */
     public const PLAY_MS = 120000;
 
+    /** One person: a customer on however many servers, anyone else per account on a server. The same rule wherever viewers are counted. */
+    public static function person(array $play): string
+    {
+        return ($play['who'] ?? null) !== null ? 'c' . $play['who']
+            : 'u' . ($play['account'] ?? strtolower(($play['server_type'] ?? '') . '|' . ($play['server'] ?? '') . '|' . ($play['username'] ?? '')));
+    }
+
     private array $plays;
 
     /** @var array<int|string, array> customers by Paymenter user ID */
@@ -187,7 +194,7 @@ class PeopleStats
             $titles[$key] ??= ['title' => $known[$key]['title'], 'year' => $known[$key]['year'], 'type' => $play['type'], 'plays' => 0, 'ms' => 0, 'viewers' => []];
             $titles[$key]['plays']++;
             $titles[$key]['ms'] += $play['ms'];
-            $titles[$key]['viewers'][$play['who'] ?? $play['username']] = true;
+            $titles[$key]['viewers'][self::person($play)] = true;
         }
         $names = TitleKey::names($titles);
         foreach ($titles as $key => &$title) {
@@ -261,7 +268,7 @@ class PeopleStats
         foreach ($byServer as $name => $plays) {
             $viewers = [];
             foreach ($plays as $play) {
-                $key = $play['who'] !== null ? 'c' . $play['who'] : 'u' . strtolower($play['username']);
+                $key = self::person($play);
                 $viewers[$key] ??= ['who' => $play['who'], 'name' => $play['who'] !== null ? ($this->customers[$play['who']]['name'] ?? $play['username']) : $play['username'], 'customer' => $play['who'] !== null, 'plays' => 0, 'ms' => 0];
                 $viewers[$key]['plays']++;
                 $viewers[$key]['ms'] += $play['ms'];
@@ -352,7 +359,7 @@ class PeopleStats
             $start = $this->now - (intdiv($age, 7 * self::DAY) + 1) * 7 * self::DAY;
             $weeks[$start]['plays']++;
             $weeks[$start]['ms'] += $play['ms'];
-            $weeks[$start]['viewers'][$play['who'] ?? $play['username']] = true;
+            $weeks[$start]['viewers'][self::person($play)] = true;
         }
         foreach ($weeks as &$week) {
             $week['viewers'] = count($week['viewers']);

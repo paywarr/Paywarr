@@ -370,9 +370,28 @@ test('challenges: a media server that does not answer takes nothing from anyone,
     same([[1 => 9.0, 2 => 4.0], false], Paywarr::challengeStep($c, [2 => 4.0, 1 => 2.0], false, 1000), 'part of it was not: nobody goes back, and no prizes yet');
     same(true, Paywarr::challengeStep($c, [], false, 1000 + 3 * 86400)[1], 'after three days the prizes are given on what is known');
     same(false, Paywarr::challengeStep($c, [], true, 999)[1], 'not before the end');
+    $c += ['starts' => 500];
+    same([[1 => 9.0, 2 => 4.0], false], Paywarr::challengeStep($c, [2 => 4.0, 1 => 2.0], true, 1000 + 30 * 86400, 600), 'more plays than can be read: nobody goes back, and it never settles by itself');
+    same(true, Paywarr::challengeStep($c, [2 => 4.0], true, 1000, 400)[1], 'cut before it began: all of it was counted');
 
     $silo = viewer(3, '', 'silo');
     $whole = true;
     $plays = (new ReflectionMethod(Paywarr::class, 'challengePlays'))->invokeArgs(mediaExt(plays([])), [0, [[$silo, 5]], [], &$whole]);
     same([[], false], [$plays, $whole], 'a Silo that can\'t be read is told');
+});
+
+test('challenges: with more plays than can be read, staff give the prizes, once', function () {
+    $now = time();
+    $play = ['started_at' => date('c', $now - 3600), 'server_type' => 'jellyfin', 'server_name' => 'North', 'user' => ['username' => 'Anna'], 'media_type' => 'movie', 'media_title' => 'Sintel', 'duration_ms' => 3600000];
+    $c = ['id' => 'c1', 'title' => 'Winter', 'metric' => 'movies', 'goal' => 50, 'prize' => 'wallet', 'amount' => 5, 'starts' => $now - 86400, 'ends' => $now - 60, 'made' => 0, 'progress' => [], 'progress_at' => 0, 'awarded' => null, 'winners' => []];
+    (new ReflectionMethod(Paywarr::class, 'putChallenges'))->invoke(null, ['c1' => $c]);
+    mediaExt(plays([], array_fill(0, 20000, $play)))->runChallenges($now);
+    $kept = Paywarr::challenges()['c1'];
+    same([null, $now - 3600, true], [$kept['awarded'], $kept['counted_from'], Paywarr::challengeWaits($kept)], 'not settled, and it says from when it counts');
+    $told = implode(' ', mediaExt(plays([]))->healthProblems([], [], $now));
+    ok(str_contains($told, 'The challenge "Winter" has ended'), 'staff are told: ' . $told);
+    same([], mediaExt(plays([]))->settleChallenge('c1'), 'staff settle it; nobody reached the goal here');
+    ok(Paywarr::challenges()['c1']['awarded'] !== null, 'settled');
+    tellsCustomer(fn () => mediaExt(plays([]))->settleChallenge('c1'), 'does not wait for you', 'only once');
+    (new ReflectionMethod(Paywarr::class, 'putChallenges'))->invoke(null, []);
 });

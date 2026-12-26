@@ -150,10 +150,13 @@ By decision D1, phase 5 (Customer Experience) now comes before phases 0–1.
 
 | Step | State |
 | --- | --- |
-| N0 Repairs, N1 Foundation, N2 Views | Under way, each in its own pull request |
-| NP Prototypes | Next, the new Paywarr Default first; the owner approves them before a page is redesigned |
-| ND Paywarr Default, NR Retire the old designs | Approved 2026-12-25: six supported designs instead of ten. Not started; the present default stays until the new one is verified |
-| N3 to N10 | Not started |
+| N0 Repairs, N1 Foundation, N2 Views | Merged 2026-12-26 (#262, #264, #265, #263) |
+| NP Prototypes | All seven approved by the owner 2026-12-26 |
+| N3 to N9, ND Paywarr Default, NR Move from the retired designs | Merged 2026-12-26 (#273 to #282) |
+| N10 Whole check | Passed with simulated services; [what was not run](next-experience.md#n10-the-whole-check) |
+| Remove the five retired designs | Not started; a pull request of its own. They stay as a way back until then |
+
+Next: try the Dev image with real media services and a real iPhone, then #270 (a BTCPay test that failed once). A stable release needs its own review and approval.
 
 ### Evidence: real server and sandbox (updated 2026-12-21)
 

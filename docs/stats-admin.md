@@ -86,8 +86,8 @@ Staff who may see viewing data also get **Stats overview** in the menu, at
 
 **Your business**, from Paymenter (Paywarr's subscriptions):
 
-- **Monthly revenue** of the active paid subscriptions (yearly plans / 12 and
-  so on), per currency, and **per product**
+- **Monthly recurring, media**: the active media subscriptions without trials (a
+  yearly price as a twelfth; the console's *Monthly recurring* is the whole shop), per currency, and **per product**
 - **Paying customers**, **trials running** and the share of finished trials
   that became paying, **unpaid invoices** and how many are overdue
 - **Subscriptions per server**: active, trials, suspended, pending, cancelled

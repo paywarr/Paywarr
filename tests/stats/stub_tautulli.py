@@ -10,16 +10,19 @@ from datetime import datetime, timedelta, timezone
 
 def fresh() -> dict:
     return {"key": "tau_test", "server_name": "Home Plex", "connected": True, "users": [], "history": [], "sessions": [],
-            "recent": [], "libraries": [], "terminated": [], "asked": []}
+            "recent": [], "libraries": [], "terminated": [], "asked": [], "old": False, "key_in": []}
 
 
 def ok(data):
     return 200, {"response": {"result": "success", "message": None, "data": data}}, {}
 
 
-def handle(state: dict, query: dict):
+def handle(state: dict, query: dict, header: str | None = None):
     t = state.setdefault("tautulli", fresh())
-    if query.get("apikey") != t["key"]:
+    if "apikey" not in query and (t["old"] or header is None):
+        return 400, {"response": {"result": "error", "message": "Parameter apikey is required", "data": {}}}, {}
+    t["key_in"].append("address" if "apikey" in query else "header")
+    if (query.get("apikey") if "apikey" in query else header) != t["key"]:
         return 200, {"response": {"result": "error", "message": "Invalid apikey", "data": {}}}, {}
     cmd = query.get("cmd", "")
     t["asked"].append(cmd)

@@ -173,8 +173,9 @@ for a part payment, and a gate ajar without numbers when there is no count. All 
 
 | Area | Scope |
 |---|---|
-| Paymenter | 1.6.1 pinned as a candidate (`paymenter-candidate.json`). It is not in `paymenter-compat.json`, so a stable release is refused until the owner approves it there. |
+| Paymenter | 1.6.1, approved for stable in `paymenter-compat.json` on the exact digest in `paymenter-candidate.json`. |
 | Database | SQLite or MariaDB; matching pre-update database, key and uploads are required for rollback. |
+| Next Experience | The new customer pages, Media operations and Insights are tested against simulated services only ([what was not run](next-experience.md#n10-the-whole-check)). |
 | Media servers | Plex, Jellyfin, Emby and Silo have scenario coverage. Live provisioning, identity, suspension, recovery and revocation need authorized sandbox validation. |
 | Plex replacement | Review library mapping and affected subscriptions manually; ambiguous grants and existing accepted shares require individual review. |
 | Silo | Native live data and Tracearr Silo ingestion are supported paths; account-specific quota and stream-limit behavior depends on upstream capabilities and configuration. |
