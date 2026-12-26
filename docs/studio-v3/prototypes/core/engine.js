@@ -2,7 +2,7 @@
 (S => {
 const clone = v => JSON.parse(JSON.stringify(v)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 S.clone = clone;
-S.ui = { page: 'dashboard', sel: null, device: 'desktop', stage: 'active', data: 'fresh', shop: 'media', mode: 'simple', theme: 'light', role: 'owner', reduced: false, dialog: null, full: false };
+S.ui = { page: 'dashboard', sel: null, device: 'desktop', stage: 'active', data: 'fresh', shop: 'media', mode: 'simple', theme: 'light', role: 'owner', reduced: false, only: false, dialog: null, full: false };
 S.save = { state: 'saved', at: 'just now' };
 let listeners = []; S.onChange = f => listeners.push(f); S.changed = why => listeners.forEach(f => f(why));
 S.say = t => { const l = document.getElementById('say'); if (l) { l.textContent = ''; setTimeout(() => l.textContent = t, 30); } };
@@ -54,7 +54,9 @@ const holders = (scope, id, dev) => {
     if (hit) out.push(['This part', hit.node.style, 'node'], ['This part, ' + S.DEVICES[dev].name.toLowerCase(), hit.node.at?.[dev]?.style, 'node@']); }
   return dev === 'desktop' ? out.filter(h => !h[2].endsWith('@')) : out;
 };
-S.value = (scope, id, key, dev = S.dev()) => { const all = holders(scope, id, dev).filter(h => h[1] && h[1][key] !== undefined), top = all.at(-1), mine = scope + (dev === 'desktop' ? '' : '@'); return { value: top[1][key], from: top[0], own: top[2] === mine, below: all.at(-2)?.[1][key], belowFrom: all.at(-2)?.[0], chain: all.map(h => [h[0], h[1][key]]) }; };
+/* On a tablet or phone a change is for every screen, unless "only this screen" is chosen or the value already differs there. */
+S.target = (scope, id, key) => { const dev = S.dev(); if (dev === 'desktop' || S.ui.only) return dev; const h = scope === 'theme' ? S.doc : scope === 'page' ? S.page() : S.find(id)?.node; return (h?.at?.[dev]?.[scope === 'node' ? 'style' : 'tokens'] || {})[key] !== undefined || scope === 'node' && h?.at?.[dev]?.[key] !== undefined ? dev : 'desktop'; };
+S.value = (scope, id, key, dev = S.dev()) => { const all = holders(scope, id, dev).filter(h => h[1] && h[1][key] !== undefined), top = all.at(-1), mine = scope + (dev === 'desktop' || dev === S.dev() && S.target(scope, id, key) === 'desktop' ? '' : '@'); return { value: top[1][key], from: top[0], own: top[2] === mine, below: all.at(-2)?.[1][key], belowFrom: all.at(-2)?.[0], chain: all.map(h => [h[0], h[1][key]]) }; };
 S.tokens = (scope, id, dev) => Object.fromEntries(S.TOKENS.map(t => [t.id, S.value(scope, id, t.id, dev).value]));
 S.prop = (n, key, dev = S.dev()) => n.at?.[dev]?.[key] ?? n.props[key];
 
@@ -89,10 +91,10 @@ const renew = n => { n.id = newId(); (n.children || []).forEach(renew); return n
 S.duplicate = id => { const at = S.find(id), copy = renew(clone(at.node)); if (at.list.length >= 12) return S.refuse('There is room for twelve parts here.'); S.change(`Duplicate ${S.nameOf(at.node).toLowerCase()}`, d => { const a = S.find(id, d); a.list.splice(a.index + 1, 0, copy); }); S.select(copy.id); S.say('Duplicated'); };
 S.remove = id => { const at = S.find(id); if (!at) return; const name = S.nameOf(at.node), next = at.list[at.index + 1] || at.list[at.index - 1] || at.up; S.change(`Remove ${name.toLowerCase()}`, d => { const a = S.find(id, d); a.list.splice(a.index, 1); }); S.select(next?.id || null); S.toast(`${name} removed`, 'ok', ['Undo', 'undo']); };
 S.edit = (id, label, fn, group) => S.change(label, d => fn(S.find(id, d).node), group);
-S.setProp = (id, key, value) => { const def = S.WIDGETS[S.find(id).node.type].props.find(p => p.id === key), dev = S.dev(); if (def?.type === 'link') { const why = S.badLink(value); if (why) return S.refuse(why); } S.edit(id, `Change ${def?.name.toLowerCase() || key}`, n => { if (def?.device && dev !== 'desktop') ((n.at ??= {})[dev] ??= {})[key] = value; else n.props[key] = value; }, id + key + dev); };
+S.setProp = (id, key, value) => { const def = S.WIDGETS[S.find(id).node.type].props.find(p => p.id === key), dev = def?.device ? S.target('node', id, key) : 'desktop'; if (def?.type === 'link') { const why = S.badLink(value); if (why) return S.refuse(why); } S.edit(id, `Change ${def?.name.toLowerCase() || key}`, n => { if (def?.device && dev !== 'desktop') ((n.at ??= {})[dev] ??= {})[key] = value; else n.props[key] = value; }, id + key + dev); };
 const holder = (d, scope, id) => scope === 'theme' ? d : scope === 'page' ? d.pages[S.ui.page] : S.find(id, d).node;
-S.setToken = (scope, id, key, value, dev = S.dev()) => S.change(`${S.TOKENS.find(t => t.id === key).name}: ${value}`, d => { const h = holder(d, scope, id), f = scope === 'node' ? 'style' : 'tokens'; const box = dev === 'desktop' ? h : ((h.at ??= {})[dev] ??= {}); (box[f] ??= {})[key] = value; }, scope + id + key + dev);
-S.resetToken = (scope, id, key, dev = S.dev()) => { S.change(`Reset ${S.TOKENS.find(t => t.id === key).name.toLowerCase()}`, d => { const h = holder(d, scope, id), f = scope === 'node' ? 'style' : 'tokens'; delete (dev === 'desktop' ? h : h.at?.[dev])?.[f]?.[key]; }); S.say(`Now follows ${S.value(scope, id, key).from}`); };
+S.setToken = (scope, id, key, value, dev = S.target(scope, id, key)) => S.change(`${S.TOKENS.find(t => t.id === key).name}: ${value}`, d => { const h = holder(d, scope, id), f = scope === 'node' ? 'style' : 'tokens'; const box = dev === 'desktop' ? h : ((h.at ??= {})[dev] ??= {}); (box[f] ??= {})[key] = value; }, scope + id + key + dev);
+S.resetToken = (scope, id, key, dev = S.target(scope, id, key)) => { S.change(`Reset ${S.TOKENS.find(t => t.id === key).name.toLowerCase()}`, d => { const h = holder(d, scope, id), f = scope === 'node' ? 'style' : 'tokens'; delete (dev === 'desktop' ? h : h.at?.[dev])?.[f]?.[key]; }); S.say(`Now follows ${S.value(scope, id, key).from}`); };
 S.resetPart = id => S.edit(id, 'Reset all settings', n => { delete n.style; delete n.at; n.props = clone(S.WIDGETS[n.type].defaults || {}); n.variant = S.WIDGETS[n.type].variants[0][0]; });
 S.setWhen = (id, key, value, all) => S.edit(id, 'Change who sees it', n => { n.when ??= {}; if (value.length === all) delete n.when[key]; else n.when[key] = value; if (!Object.keys(n.when).length) delete n.when; });
 S.applyPreset = id => { const p = S.PRESETS.find(x => x.id === id); S.change(`Style: ${p.name}`, d => { ['space', 'radius', 'scale', 'weight', 'border', 'shadow'].forEach(k => delete d.tokens[k]); Object.assign(d.tokens, p.tokens); }); };
