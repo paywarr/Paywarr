@@ -1,3 +1,17 @@
-# Studio V3 handover
+# Claude design handover · Studio V3
 
-Checkpoint on docs/studio-v3-s0. Inventory complete. Codex to finish the S0 contract and phase gates before design work. Keep Claude prototypes separate from runtime views. See [audit](../paywarr-studio-v3.md).
+S0 stops at documentation. After authorization, Claude can explore S2 using the [S1 example and page matrix](../paywarr-studio-v3.md#page-and-component-contracts) while Codex validates contracts. Do not repeat the audit. Review [progress](PROGRESS.md) and [approval gates](DECISIONS.md), confirm the current branch and coordinate files. Reserve docs/studio-v3/prototypes/ for three self-contained interactive demos, local assets, sample data, run instructions and a short comparison. No runtime edits or real requests.
+
+**Design challenge.** Produce three materially different editing workflows. Possible directions are hierarchy-first, canvas-first and command-driven. Keep the same fixtures and tasks so the owner can compare selection, discoverability, error recovery and keyboard effort. Claude owns visual direction and recommends one. Approval precedes production UI.
+
+- Start with a commerce shop. Show Paywarr Default, Meridian, Nova, Ember, Jade and Crimson as parent choices. Preserve their palettes and effects. Distinguish editor light/dark from customer appearance. Existing Studio already has field search, click selection, reorder arrows, preview comparison, history and undo. Retain those affordances.
+- Provide a left hierarchy/library, interactive center and searchable right inspector with resizable, hideable panels and fullscreen. Toolbar includes theme, page, desktop/tablet/mobile, scenario, mode, undo/redo, save, preview, publish and history. Show dirty, saving, saved, invalid, conflict and published states. Use visible focus, labeled controls, AA contrast, keyboard move alternatives, announcements and reduced motion. Show 320px customer content and a narrow editor.
+- Simple exposes branding, images, type, colors, navigation presets and widget order/visibility. Advanced reveals tree, responsive tokens, variants, conditions, data, reusable sections, motion and constrained CSS diagnostics. Switching preserves selection, advanced overrides and undo stack. Explain inherited values, resets and locked regions. Keep unavailable actions visibly explained.
+- Label all fixtures simulated. Cover guest, new, active, expired, unpaid, multiple services, media, ordinary commerce, missing integrations, stale, empty, pending and denied. Include loading and unavailable. Unknown is never zero. No real identities, provider calls, payment forms that submit or live CSS execution.
+
+## Demonstrate in each prototype
+
+1. Duplicate a parent, select a dashboard card on canvas, change branding, switch modes and move a widget across sections by keyboard. Duplicate, hide, undo and reset. Show why membership and checkout totals cannot be removed.
+2. Change a grid from two columns to one on mobile. Build a nested menu, reject an unsafe link and preserve required actions. Offer sidebar, top, bottom, dock, collapsible and supported hybrid presets.
+3. Bind renewal date with fallback, compare missing and stale media, choose Calm and show reduced motion. Show a rejected CSS import and a recovery path.
+4. Save, simulate a concurrent publication, preserve local work, compare a diff and restore a historical version to draft. Simulate publisher and editor-only permissions. Record interaction gaps and trade-offs for owner selection.

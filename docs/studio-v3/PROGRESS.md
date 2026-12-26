@@ -4,4 +4,7 @@ Branch `docs/studio-v3-s0` from develop `1e1e6d11a98fc9cbbcf5be15ab6dac61b872895
 
 - S0 inventory complete in docs/paywarr-studio-v3.md. Reviewed #177 and #245 targeting develop, #270 remains open. Static review found possible null revision overwrite. No runtime reproduction.
 - From repository root, `sh tools/build-theme-packs.sh theme-packs themes/paywarr ../scratch/packs` succeeded for six designs in a fresh staging directory. Use a new empty directory on rerun.
-- Pending contract proposal, approval list, roadmap, instructions and Claude brief. No production changes.
+- Inventory commit 17fdfc08c9bf1de6f195bb02977fbb7ea5c06856 passed [draft CI](https://github.com/paywarr/Paywarr/actions/runs/51958438241). [Draft PR #292](https://github.com/paywarr/Paywarr/pull/292) records the current tip and subsequent checks separately.
+- S0 documentation complete. docs/paywarr-studio-v3.md contains the audit, proposal and S0–S10 gates. HANDOVER.md defines Claude tasks. DECISIONS.md tracks approvals. docs/platform-roadmap.md links the gates. AGENTS.md and CLAUDE.md share checkpoint rules.
+- Verification: git diff --cached --check and Python local link, JSON example, phase and pack assertions passed. No runtime, device, payment or load testing in S0. No implementation or release.
+- Stop here. No S0 blocker. After owner scope approval, check #177 for instructions and #245 for Seasons overlap, fetch develop and branch from its updated tip. Codex first adds failing six-pack region and stale publication tests, then validates the adapter. Claude can use the mock contract for three prototypes. Verify S1 schema before final S2 selection.
