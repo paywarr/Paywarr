@@ -54,6 +54,7 @@ export function mount(root, setup) {
         const {panel,marker}=activePanel
         activePanel=null
         marker.replaceWith(panel)
+        quick.after(notice)
         drawer.close()
         drawer.replaceChildren()
     }
@@ -64,7 +65,7 @@ export function mount(root, setup) {
         activePanel={panel,marker}
         panel.replaceWith(marker)
         drawer.setAttribute('aria-label',name)
-        drawer.append(button('Done',dismiss),panel)
+        drawer.append(button('Done',dismiss),notice,panel)
         drawer.showModal()
     }
     drawer.oncancel=e=>{e.preventDefault();dismiss()}
@@ -72,7 +73,13 @@ export function mount(root, setup) {
     main.append(quick,bar,body,strip,drawer)
     root.querySelector('[role=status]')?.remove()
     root.append(main)
-    function say(text) { status.textContent = text }
+    const notice=node('output',undefined,'compact-notice')
+    notice.setAttribute('role','status')
+    quick.after(notice)
+    function say(text) {
+        status.textContent = text
+        notice.textContent = text
+    }
     function guard(fn) {
         try { fn() } catch (error) { say(error.message) }
     }
@@ -209,17 +216,28 @@ export function mount(root, setup) {
             if (start.pointerType==='touch') start.preventDefault()
             element.setPointerCapture(start.pointerId)
             let over
+            const previous=status.textContent
             const clear = () => {
-                over?.classList.remove('drop')
+                over?.classList.remove('drop','after-drop','refused','within')
+                if (drag) say(previous)
                 element.onpointermove = element.onpointerup = element.onpointercancel = null
                 drag = null
             }
             element.onpointermove = event => {
                 if (Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)<4 && !drag) return
                 drag = value
-                over?.classList.remove('drop')
-                over = destination(event)
-                over?.classList.add('drop')
+                const next=destination(event)
+                if (next===over) return
+                over?.classList.remove('drop','after-drop','refused','within')
+                over=next
+                if (!over) return say('Drop on a part or inside a region')
+                const {parent,index}=targets.get(over)
+                const reason=w.refusal(value,parent,index)
+                const inside=index===undefined
+                const source=value.id && w.locate(value.id)
+                const after=source && source.parent===parent && source.at<index
+                over.classList.add(reason?'refused':inside?'within':after?'after-drop':'drop')
+                say(reason || (inside?'Place inside':'Place at this position'))
             }
             element.onpointerup = event => {
                 const end = destination(event)
@@ -319,7 +337,16 @@ export function mount(root, setup) {
         if (schema.variants.length>1) controls.append(select('Variant',Object.fromEntries(schema.variants.map(v=>[v,v])),n.variant||schema.variants[0],variant=>edit(()=>w.change(n.id,{variant}))))
         const destinations = Object.fromEntries(w.pages[u.page].layout.filter(a=>a.region).map(a=>[a.region,a.region]))
         for (const entry of w.entries()) if (entry.node.id!==n.id && w.widgets[entry.node.type].children) destinations[entry.node.id]=w.widgets[entry.node.type].name+' · '+entry.node.id.slice(1,5)
-        controls.append(select('Move to',{'':'Move to…',...destinations},'',parent=>edit(()=>w.move(n.id,parent))))
+        const move=select('Move to',{'':'Move to…',...destinations},'',parent=>edit(()=>w.move(n.id,parent)))
+        for (const option of move.options) {
+            if (!option.value) continue
+            const reason=w.refusal({id:n.id},option.value)
+            if (reason) {
+                option.disabled=true
+                option.textContent+=' · '+reason
+            }
+        }
+        controls.append(move)
         for (const [title,action] of [
             ['Move up',()=>w.move(n.id,row.parent,Math.max(0,row.at-1))],
             ['Move down',()=>w.move(n.id,row.parent,row.at+1)],

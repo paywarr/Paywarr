@@ -42,4 +42,7 @@ try {
     Layout::validate($doc, 'paywarr-default');
     throw new RuntimeException('Private widget accepted on public page');
 } catch (InvalidArgumentException $expected) {
+    if ($expected->getMessage() !== "This part is unavailable here") {
+        throw $expected;
+    }
 }

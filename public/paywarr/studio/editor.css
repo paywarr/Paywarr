@@ -44,7 +44,9 @@
 .story .slot{font-size:13px;text-transform:capitalize;opacity:.8;padding:10px}
 .story .area,.story .part{padding:10px;border:1px dashed #8a94ab;border-radius:10px;margin:6px auto}
 .story .part button{width:100%;white-space:pre-wrap;text-align:left}
-.story .drop{outline:3px solid var(--accent);outline-offset:-3px}
+.story .drop{box-shadow:inset 0 3px var(--accent)}
+.story .within{outline:3px solid var(--accent);outline-offset:-3px;background:color-mix(in srgb,var(--accent) 15%,var(--field))}
+.story .refused{outline:3px dashed var(--expired);outline-offset:-3px}
 .story footer{height:min(var(--strip),35vh);overflow:auto;justify-content:center}
 .story footer .grip{position:absolute;inset:0 0 auto;height:8px;cursor:row-resize}
 .story footer button{min-width:100px}
@@ -138,4 +140,10 @@
 @media(pointer:coarse),(max-width:900px){
     .story .sheet button.movable { position:relative;padding-inline-start:48px;min-height:44px }
     .story .touch-grip { display:grid;place-items:center;position:absolute;inset-inline-start:0;top:50%;transform:translateY(-50%);width:40px;height:40px;touch-action:none;font-size:22px }
+}
+.story .after-drop { box-shadow:inset 0 -3px var(--accent) }
+.story .compact-notice { display:none }
+@media(max-width:900px){
+    .story .compact-notice:not(:empty) { display:block;flex:none;padding-inline:8px;overflow-wrap:anywhere }
+    .story .drawer header output { display:none }
 }

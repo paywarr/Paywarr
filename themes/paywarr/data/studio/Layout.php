@@ -127,15 +127,27 @@ final class Layout
 
     private static function nodes(mixed $nodes, array $region, int $depth, array &$ids, int &$count, bool $publish): void
     {
-        if (!is_array($nodes) || !array_is_list($nodes) || count($nodes) > $region['limit'] || ($depth > 4 && $nodes)) {
+        if (!is_array($nodes) || !array_is_list($nodes)) {
             throw new InvalidArgumentException('Invalid placement or too many children');
+        }
+        if (count($nodes) > $region['limit']) {
+            throw new InvalidArgumentException('No room for another part here');
+        }
+        if ($depth > 4 && $nodes) {
+            throw new InvalidArgumentException('Limit of 60 parts and four levels per page');
         }
         $widgets = self::widgets();
         foreach ($nodes as $node) {
             self::fields($node, ['id', 'type', 'version', 'variant', 'props', 'children', 'hidden', 'locked', 'when']);
             $id = $node['id'] ?? null;
-            if (++$count > 60 || !is_string($id) || !preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/D', $id)
-                || isset($ids[$id]) || !in_array($node['type'] ?? null, $region['only'], true)) {
+            if (++$count > 60) {
+                throw new InvalidArgumentException('Limit of 60 parts and four levels per page');
+            }
+            if (!in_array($node['type'] ?? null, $region['only'], true)) {
+                throw new InvalidArgumentException('This part is unavailable here');
+            }
+            if (!is_string($id) || !preg_match('/^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/D', $id)
+                || isset($ids[$id])) {
                 throw new InvalidArgumentException('Invalid component identity or placement');
             }
             $ids[$id] = true;

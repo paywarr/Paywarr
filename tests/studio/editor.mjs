@@ -81,3 +81,18 @@ test('one stroke across customer stages is one reversible operation', () => {
     w.paint([{id,stage:'active',visible:true},{id,stage:'expired',visible:true}])
     assert.equal(w.locate(id).node.when,undefined)
 })
+
+test('drop feedback checks every descendant and leaves history and selection intact',()=>{
+    const restricted=structuredClone(pages)
+    restricted.home.layout[2].only=['grid']
+    const w=new Workspace({pages:restricted,widgets,document:{pages:[]}})
+    w.add('grid','main')
+    const box=w.ui.selected
+    w.add('text',box)
+    const snapshot=JSON.stringify(w)
+    const message='This part is unavailable here'
+    assert.equal(w.refusal({id:box},'end'),message)
+    assert.throws(()=>w.move(box,'end'),{message})
+    assert.equal(w.refusal({type:'text'},'main'),null)
+    assert.equal(JSON.stringify(w),snapshot)
+})

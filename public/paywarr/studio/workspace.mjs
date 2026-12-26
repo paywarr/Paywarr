@@ -42,14 +42,14 @@ export class Workspace {
         return this.entries(doc).find(row => row.node.id === id) || null
     }
 
-    edit(apply, group = null) {
+    edit(apply, group = null, checkOnly = false) {
         const next = structuredClone(this.doc)
         if (Array.isArray(next.pages)) next.pages = {}
         const selected = apply(next)
         const rows = this.entries(next)
         if (rows.length > 60 || rows.some(row => row.depth > 4)) throw Error('Limit of 60 parts and four levels per page')
         if (new TextEncoder().encode(JSON.stringify(next)).length > 400000) throw Error('Design exceeds 400 kB')
-        if (JSON.stringify(this.doc) === JSON.stringify(next)) return
+        if (checkOnly || JSON.stringify(this.doc) === JSON.stringify(next)) return
         const now = performance.now()
         const replace = group && group === this.group && now - this.last < 900
         this.history.splice(this.index + (replace ? 0 : 1), Infinity, next)
@@ -90,23 +90,37 @@ export class Workspace {
             list = row.node.children ??= []
             target = layout.find(area => area.region === row.region)
         }
-        if (!target.only.includes(node.type)) throw Error('This part is unavailable here')
+        const check = part => {
+            if (!target.only.includes(part.type)) throw Error('This part is unavailable here')
+            part.children?.forEach(check)
+        }
+        check(node)
         if (!limit || list.length >= limit) throw Error('No room for another part here')
         list.splice(index ?? list.length, 0, node)
         return node.id
     }
 
-    add(type, parent, index) {
-        this.edit(doc => this.insert(doc, { id: uid(), type, version: this.widgets[type].version, props: {} }, parent, index))
-    }
-
-    move(id, parent, index) {
+    place({id,type}, parent, index, checkOnly=false) {
         this.edit(doc => {
+            if (!id) return this.insert(doc, { id: uid(), type, version: this.widgets[type].version, props: {} }, parent, index)
             const { list, at, node } = this.editable(doc, id)
             list.splice(at, 1)
+            if (!this.pages[this.ui.page].layout.some(area=>area.region===parent) && !this.locate(parent,doc)) {
+                throw Error('Choose a destination outside this part')
+            }
             return this.insert(doc, node, parent, index)
-        })
+        },null,checkOnly)
     }
+
+    refusal(value, parent, index) {
+        try {
+            this.place(value,parent,index,true)
+            return null
+        } catch (error) { return error.message }
+    }
+
+    add(type, parent, index) { this.place({type},parent,index) }
+    move(id, parent, index) { this.place({id},parent,index) }
 
     duplicate(id) {
         this.edit(doc => {
