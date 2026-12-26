@@ -5,6 +5,7 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 use App\Helpers\ExtensionHelper;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Paymenter\Extensions\Servers\Paywarr\OwnClient;
@@ -12,6 +13,7 @@ use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
 use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Paymenter\Extensions\Servers\Paywarr\Shared;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 use Throwable;
 
 /**
@@ -318,7 +320,8 @@ trait Posters
     /** The customer's plays (Tracearr, and Silo itself when Tracearr doesn't watch it): "continue" and "seen", the last week. Kept 10 minutes. */
     private function myPlays($user): array
     {
-        return Cache::remember('paywarr:plays:v1:' . $user->id, 600, function () use ($user) {
+        $key = 'paywarr:plays:v2:' . $user->id;
+        $kept = Cache::remember($key, 600, function () use ($user) {
             $plays = [];
             $silo = [];
             $viaTracearr = $this->tracearrHasSilo();
@@ -366,10 +369,80 @@ trait Posters
                     // Without that account.
                 }
             }
+            $own = $this->ownWatching($services);
+            array_push($plays, ...$own['resume']);
             usort($plays, fn ($a, $b) => $b['at'] <=> $a['at']);
 
-            return ['continue' => self::keyPosters(self::continueTitles($plays)), 'seen' => self::keyPosters(self::seenTitles($plays, time() - 8 * 86400))];
+            return ['unread' => $own['unread'], 'next' => self::keyPosters($own['next']), 'continue' => self::keyPosters(self::continueTitles($plays)), 'seen' => self::keyPosters(self::seenTitles($plays, time() - 8 * 86400))];
         });
+        if ($kept['unread'] && Cache::add($key . ':unread', 1, 60)) {
+            Cache::put($key, $kept, 60); // Asked again soon.
+        }
+
+        return $kept;
+    }
+
+    /**
+     * What the shop's own Jellyfin servers keep for the customer's users: "resume" as plays (the latest of a title wins,
+     * whoever reported it) and "next", one episode for each series. The user is Jellyfin's own ID, never the name.
+     */
+    private function ownWatching(iterable $services): array
+    {
+        $found = ['resume' => [], 'next' => [], 'unread' => false];
+        foreach ($services as $service) {
+            if (($service->status ?? '') !== 'active') {
+                continue;
+            }
+            $properties = ExtensionHelper::getServiceProperties($service);
+            foreach ($properties as $key => $value) {
+                if ($key !== self::PROP_USERS && !str_starts_with((string) $key, self::PROP_USERS . ':')) {
+                    continue;
+                }
+                $users = array_filter($this->parseUsers((string) $value), fn ($u) => strtolower($u['type']) === 'jellyfin');
+                $suffix = substr((string) $key, strlen(self::PROP_USERS));
+                $identity = $users ? $this->grantServer($service, $suffix, $properties)[0] : '';
+                $label = trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? ''));
+                $record = $identity !== '' ? ($this->shopServers()[$identity]['record'] ?? null) : null;
+                $client = $record !== null ? $this->instanceForServer($record)->ownClient() : null;
+                foreach ($client ? $users : [] as $user) {
+                    try {
+                        foreach ($client->watching((int) $user['id']) as $kind => $items) {
+                            array_push($found[$kind], ...array_map(fn ($item) => self::jellyfinItem($item, $record, $label), $items));
+                        }
+                    } catch (Throwable $e) {
+                        // 404: a user it does not know, or a Jellyfin from before 10.9. That is an answer.
+                        $found['unread'] = $found['unread'] || !($e instanceof WizarrException) || !$e->isNotFound();
+                        Log::info('Paywarr: what a user has started was not read from server ' . $record . ': ' . $e->getMessage());
+                    }
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /** An item of Jellyfin's as a play. Its times are in ticks of 100 nanoseconds. */
+    public static function jellyfinItem(array $item, int $record, string $server): array
+    {
+        $episode = ($item['Type'] ?? '') === 'Episode';
+        $id = (string) $item['Id'];
+        $title = $episode && preg_match('/^[A-Za-z0-9-]{1,64}$/', (string) ($item['SeriesId'] ?? '')) ? (string) $item['SeriesId'] : $id;
+        $length = intdiv((int) ($item['RunTimeTicks'] ?? 0), 10000);
+        $at = intdiv((int) ($item['UserData']['PlaybackPositionTicks'] ?? 0), 10000);
+
+        return ['server' => $server !== '' ? $server : 'Jellyfin', 'server_type' => 'jellyfin', 'type' => $episode ? 'episode' : 'movie',
+            'title' => (string) ($item['Name'] ?? ''), 'show' => $episode ? (string) ($item['SeriesName'] ?? '') : '', 'year' => $item['ProductionYear'] ?? null,
+            'season' => $episode ? ($item['ParentIndexNumber'] ?? null) : null, 'episode' => $episode ? ($item['IndexNumber'] ?? null) : null,
+            'left' => $length > 0 ? max(0, $length - $at) : null, 'percent' => $length > 0 ? 100 * min(1, $at / $length) : 0.0, 'watched' => !empty($item['UserData']['Played']),
+            'path' => 'cover:' . $record . ':' . $title, 'art' => 'art:' . $record . ':' . $title, 'id' => $id, 'at' => strtotime((string) ($item['UserData']['LastPlayedDate'] ?? '')) ?: 0];
+    }
+
+    /** The media server Paywarr itself keeps the users on, when that is what this server is. */
+    private function ownClient(): ?OwnClient
+    {
+        $client = $this->isOwn() ? $this->primaryClient() : null;
+
+        return $client instanceof OwnClient ? $client : null;
     }
 
     /**
@@ -405,6 +478,11 @@ trait Posters
 
             return $this->instanceForServer((int) $server)->backdropOf($item, (int) $width);
         }
+        if (str_starts_with($path, 'cover:')) {
+            [, $server, $item] = explode(':', $path, 3);
+
+            return $this->instanceForServer((int) $server)->ownClient()?->cover($item);
+        }
         if (str_starts_with($path, 'silo:')) {
             [, $server, $item] = explode(':', $path, 3);
 
@@ -416,9 +494,7 @@ trait Posters
 
     private function backdropOf(string $id, int $width): ?array
     {
-        $client = $this->isOwn() ? $this->primaryClient() : null;
-
-        return $client instanceof OwnClient ? $client->backdrop($id, $width) : null;
+        return $this->ownClient()?->backdrop($id, $width);
     }
 
     private function posterSrc(string $key): string
@@ -457,7 +533,7 @@ trait Posters
 
     /**
      * The customer's shelves, only titles from their own libraries: "continue",
-     * "seen" (the last week, "at"), "because" (title, items), "new" and "popular". Every item has its
+     * "next" (the next episode of a series, from Jellyfin), "seen" (the last week, "at"), "because" (title, items), "new" and "popular". Every item has its
      * picture ("src") and, where the customer can open it, "url";
      * "direct": it opens at the title, else at the server's start page.
      */
@@ -501,12 +577,15 @@ trait Posters
 
         $shelves = [
             'continue' => $on('continue', fn () => array_map(fn (array $item) => $this->withBackdrop($item, $bad), $shelf($this->continueWatching($user), 12))),
+            // A server of the shop's own did not say what the customer started.
+            'unread' => $this->showsMedia('continue') && $this->myPlays($user)['unread'],
+            'next' => $on('continue', fn () => $shelf($this->myPlays($user)['next'], 12)),
             'seen' => $on('continue', fn () => $shelf($this->myPlays($user)['seen'], 24)),
             'because' => ['title' => (string) $recs['seed'], 'items' => $recs['seed'] !== null ? $shelf($inCatalog($recs['items']), 20) : []],
             'new' => $on('new', fn () => $shelf($inCatalog($all['new']), 20)),
             'popular' => $on('popular', fn () => $shelf($inCatalog($all['popular']), 20)),
         ];
-        $shown = array_merge($shelves['continue'], $shelves['seen'], $shelves['because']['items'], $shelves['new'], $shelves['popular']);
+        $shown = array_merge($shelves['continue'], $shelves['next'], $shelves['seen'], $shelves['because']['items'], $shelves['new'], $shelves['popular']);
         self::givePictures((string) $user->id, array_merge(array_column($shown, 'path', 'key'), ...array_column($shown, 'arts')));
 
         return $shelves;

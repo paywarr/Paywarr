@@ -47,13 +47,20 @@ come, and bring `views/media/more.blade.php`, which gets `$media`:
 | `playing` | What plays on the customer's own users: title, episode, device, how far, `id` to stop it | Tracearr or Tautulli |
 | `streams` | How many may play at the same time, when one subscription says so; else 0 | Nothing |
 | `servers` | Name and type of each media server, as in `services` | Nothing |
-| `shelves` | `continue`, `seen` (the last week, with the time in `at`), `because`, `new`, `popular`, each with posters | Tracearr, Tautulli or Silo |
+| `shelves` | `continue`, `next` (the next episode of each series, from Jellyfin itself), `seen` (the last week, with the time in `at`), `because`, `new`, `popular`, each with posters | Tracearr, Tautulli or Silo; `continue` and `next` also from a Jellyfin (10.9 or newer) that Paywarr keeps the users on |
 | `episodes` | New episodes of series the customer follows | Same |
-| `requests` | Their own requests, the step each is at (1 asked, 2 on its way, 3 ready, 0 neither) and what is left | Seerr |
+| `requests` | Their own requests, the step each is at (1 asked, 2 on its way, 3 ready, 0 neither), its `steps` and what is left; `unread` when a service did not answer | Seerr |
 | `library`, `libraries` | What is in the libraries the subscription gives access to | Tracearr |
 | `coming`, `comingUrl` | What comes out soon | Sonarr or Radarr |
 | `stats` | The last 30 days, day by day, series and streak | Paywarr Stats |
 | `states` | How far `playing`, `plays` (the shelves) and `coming` can be trusted: see below | Nothing |
+
+`steps` (`RequestSteps`) are asked, approved, handled, download, import and ready, each with `name`, `state` (`done`, `now`,
+`todo`, `failed` or `unknown`), `text` and `percent`. They come from Seerr, which reads the queue of Sonarr and Radarr when
+that is switched on there. A step nobody reported is `unknown`: draw it as that, never as done or as not begun.
+
+`/paywarr/watch` shows all of this on one page; a design may draw it itself (`customer/watch` and `customer/watch-more`,
+see [the contract](theme-contract.md#drawing-one-of-them-yourself)).
 
 Each of `states` has `state` and `at` (a time, or null):
 
@@ -125,6 +132,8 @@ same in every design. A part that is off is not asked for. A design does nothing
 | What comes out soon | Once in 30 minutes for each Sonarr and Radarr |
 | What plays now | Once in 15 seconds for all customers together |
 | Which servers the play source watches | Once in 5 minutes |
+| What a customer started and what comes next, from Jellyfin | Once in 10 minutes for each customer who looks |
+| A customer's requests | Once in 5 minutes for each customer who looks |
 
 These answers are shared (`Shared.php`). An answer that got old is shown at once and asked for again after the page is
 sent, so a slow service does not delay a page that has something to show. When a service does not answer, its last good

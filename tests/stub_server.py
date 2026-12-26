@@ -224,7 +224,8 @@ class Handler(BaseHTTPRequestHandler):
 
         for kind in ("jellyfin", "emby"):
             if path.startswith(f"/{kind}/"):
-                status, payload = stub_jellyfin.handle(STATE, kind, method, path[len(kind) + 1:], body, self.headers)
+                query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
+                status, payload = stub_jellyfin.handle(STATE, kind, method, path[len(kind) + 1:], body, self.headers, query)
                 return self.send_raw(status, payload, {})
 
         if path.startswith("/silo/"):
@@ -807,7 +808,7 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["discord"].update(body["discord"])
             if "plex" in body:
                 STATE["plex"].update(body["plex"])
-            for name in ("seerr", "seerr2", "seerr3", "silo"):
+            for name in ("seerr", "seerr2", "seerr3", "silo", "jellyfin"):
                 if name in body:
                     STATE[name].update(body[name])
             return self.send_json(200, {"ok": True})

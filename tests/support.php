@@ -652,7 +652,7 @@ function brokenPlays(): PlaySource
 /** The extension with that play source, and nothing kept from another test. */
 function mediaExt(PlaySource $source): Paywarr
 {
-    foreach (['paywarr:plays:30', 'paywarr:streams:now', 'paywarr:tracearr:silo', 'paywarr:catalog-tracearr-servers', 'paywarr:plays:v1:1', 'paywarr:recs:v4:1'] as $key) {
+    foreach (['paywarr:plays:30', 'paywarr:streams:now', 'paywarr:tracearr:silo', 'paywarr:catalog-tracearr-servers', 'paywarr:plays:v2:1', 'paywarr:recs:v4:1'] as $key) {
         Cache::forget($key);
     }
     $ext = ext(['tracearr_url' => 'http://tracearr.test', 'tracearr_api_key' => 'k']);

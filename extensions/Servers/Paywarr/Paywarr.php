@@ -1381,6 +1381,7 @@ class Paywarr extends Server
             }
             // "My <site>": the page, and what's on now.
             $children = [['name' => self::t('Dashboard'), 'url' => $this->hubUrl(), 'spa' => false],
+                ['name' => self::t('Watch'), 'url' => $this->routeOr('extensions.wizarr.watch', '/paywarr/watch'), 'spa' => false],
                 ['name' => self::t('My devices'), 'url' => $this->routeOr('extensions.wizarr.devices', '/paywarr/devices'), 'spa' => false]];
             if (Cache::remember('wizarr:yearly:' . $user->id, 600, fn () => $this->yearlyChoices($user) !== [])) {
                 $children[] = ['name' => self::t('Save with yearly'), 'url' => $this->routeOr('extensions.wizarr.yearly', '/paywarr/yearly'), 'spa' => false];
