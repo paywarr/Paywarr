@@ -270,7 +270,7 @@ trait Status
         return array_values(array_filter($active, fn ($n) => self::concerns($n, $servers, $types)));
     }
 
-    /** @return array{known: list<array{title: string, text: string}>, ways: list<array{name: string, url: string}>} */
+    /** @return array{}|array{known: list<array{title: string, text: string}>, ways: list<array{name: string, url: string}>} */
     public function supportFirst($user): array
     {
         try {
@@ -284,11 +284,11 @@ trait Status
 
         return [
             'known' => array_map(fn (array $n): array => ['title' => (string) $n['title'], 'text' => mb_substr((string) $n['text'], 0, 240)], array_slice($known, 0, 3)),
-            'ways' => array_values(array_filter([
+            'ways' => array_filter([
                 ['name' => self::t('Service status'), 'url' => $this->statusPageUrl()],
                 ['name' => self::t('Help'), 'url' => $this->routeOr('extensions.wizarr.help', '/paywarr/help')],
                 $report ? ['name' => self::t('Report a problem'), 'url' => route('extensions.wizarr.report')] : null,
-            ])),
+            ]),
         ];
     }
 
