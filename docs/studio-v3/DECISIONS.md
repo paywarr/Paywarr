@@ -37,3 +37,7 @@ Part of the approved design. Reasons in [IMPLEMENTATION.md](IMPLEMENTATION.md#1-
 - Seasons and effects are chosen in one place and stay owned by Paywarr Seasons.
 
 Record owner, date, evidence and consequences here when resolved. No unmerged PR is a dependency.
+
+### Production authorization
+
+The owner's subsequent production request approves the architecture and all phases, including S1 regions and constrained CSS subject to security review. It supersedes earlier phase stops. No merge or release. S1a retains the write-first Designs transaction and changes the edit guard to include the active design, published values and a persistent random generation when no draft exists. Null tokens fail closed. Legacy draft rows remain readable.

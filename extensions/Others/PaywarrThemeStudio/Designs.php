@@ -163,16 +163,39 @@ final class Designs
         return is_array($draft) ? ['values' => self::clean($design, $draft['values'] ?? [])] + $draft : null;
     }
 
+    /** A publication or discard must never take an editor back to the initial null revision. */
+    public static function revision(string $design, ?string $generation, array $published, ?string $active): string
+    {
+        return hash('sha256', serialize([$design, $generation, $published, $active]));
+    }
+
+    /** Read the values and their guard together. Use database settings, not the request's theme cache. */
+    public static function snapshot(string $design): array
+    {
+        return DB::transaction(function () use ($design) {
+            $draft = self::draft($design);
+            $generation = $draft['rev'] ?? self::extension()->settings()->where('key', "generation_$design")->first()?->value;
+            $published = self::published($design);
+            $active = Setting::whereNull('settingable_type')->where('key', 'theme')->first()?->value;
+
+            return [
+                'draft' => $draft,
+                'published' => $published,
+                'revision' => self::revision($design, $generation, $published, $active),
+            ];
+        });
+    }
+
     /** Keeps the draft and returns its revision; null when someone saved another one after $rev. */
     public static function saveDraft(string $design, array $values, ?string $rev): ?string
     {
         return self::unchanged($design, $rev, function (Extension $extension) use ($design, $values): string {
-            $new = Str::random(12);
+            $new = Str::random(32);
             $extension->settings()->updateOrCreate(['key' => "draft_$design"], ['type' => 'array', 'value' => [
                 'values' => self::clean($design, $values), 'rev' => $new, 'by' => Auth::id(), 'at' => time(),
             ]]);
 
-            return $new;
+            return self::snapshot($design)['revision'];
         });
     }
 
@@ -276,7 +299,16 @@ final class Designs
             // Write first: SQLite refuses a transaction that has read and then writes after someone else did.
             Extension::where('extension', 'PaywarrThemeStudio')->where('type', 'other')->touch();
 
-            return (self::draft($design)['rev'] ?? null) === $rev ? $then(self::extension()) : null;
+            if ($rev === null || self::snapshot($design)['revision'] !== $rev) {
+                return null;
+            }
+            $extension = self::extension();
+            // Retain a unique baseline when publication or discard removes the draft.
+            $extension->settings()->updateOrCreate(['key' => "generation_$design"], [
+                'type' => 'string', 'value' => Str::random(32),
+            ]);
+
+            return $then($extension);
         }, 3);
     }
 

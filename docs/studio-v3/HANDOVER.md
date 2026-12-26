@@ -1,5 +1,7 @@
 # Claude design handover · Studio V3
 
+Production supersedes the S0 stop. S1a checkpoint on feature/studio-v3. Next implement registry, strict document validation and Home/Dashboard markers. Verify two writers on both databases. See PROGRESS.md.
+
 > **Design approved, production handed to Codex** (2026-12-26). The owner chose C, Storyline, with the resizable panels and advanced tools of A and the guided setup and ready-made ideas of B.
 >
 > 1. Read [DECISIONS](DECISIONS.md), [IMPLEMENTATION.md](IMPLEMENTATION.md), then [SPEC.md](SPEC.md). Open the [prototypes](prototypes/README.md); C is the main reference.

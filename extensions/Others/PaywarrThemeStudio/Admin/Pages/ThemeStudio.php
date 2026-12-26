@@ -68,9 +68,12 @@ class ThemeStudio extends Page implements HasForms
     #[Locked]
     public string $design = '';
 
-    /** The draft this page shows; null: the published values. */
+    /** Snapshot guard, including when there is no draft. */
     #[Locked]
     public ?string $rev = null;
+
+    #[Locked]
+    public bool $hasDraft = false;
 
     /** Marks of the values in the preview, as they were when the page opened or was last saved, and as published. */
     #[Locked]
@@ -334,7 +337,7 @@ class ThemeStudio extends Page implements HasForms
                 }),
                 Action::make('discardDraft')->label('Discard draft')->icon('ri-delete-bin-line')->color('danger')->requiresConfirmation()
                     ->modalDescription('The draft is removed, and the form shows the published values. Customers see no change.')
-                    ->visible(fn () => $this->rev !== null)
+                    ->visible(fn () => $this->hasDraft)
                     ->action(function () {
                         $this->authorizeChange();
                         $this->done(Designs::discardDraft($this->design, $this->rev), 'Draft discarded. These are the published values.');
@@ -396,10 +399,11 @@ class ThemeStudio extends Page implements HasForms
 
     private function load(): void
     {
-        $draft = Designs::draft($this->design);
-        $this->rev = $draft['rev'] ?? null;
-        $this->published = Preview::show($this->design, Designs::published($this->design));
-        $this->fillForm($draft['values'] ?? Designs::published($this->design));
+        $snapshot = Designs::snapshot($this->design);
+        $this->rev = $snapshot['revision'];
+        $this->hasDraft = $snapshot['draft'] !== null;
+        $this->published = Preview::show($this->design, $snapshot['published']);
+        $this->fillForm($snapshot['draft']['values'] ?? $snapshot['published']);
         $this->saved = $this->previewed;
     }
 

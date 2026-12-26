@@ -27,3 +27,9 @@ Branch `design/studio-v3-prototypes`, stacked on S0 commit b9f257a (draft PR #29
 **Design is finished. Codex takes over production** at S1 in [IMPLEMENTATION.md](IMPLEMENTATION.md#5-phases-with-acceptance), after reading the gates still open in [DECISIONS](DECISIONS.md#owner-decisions-still-open). No merge, Docker build or release is approved.
 
 Not tested: real people, real phones, Safari, Firefox, a screen reader. No production code, migration, image or release. Known runtime issue for S1: the null-revision overwrite in `Designs`.
+
+## Production · feature/studio-v3
+
+Owner authorized production. Base #293 9998602d includes #292 b9f257a and develop 1e1e6d11. Both draft gates passed on those heads. Keep the stack unmerged. Current tip and CI on the implementation PR.
+
+S1a: Designs.php and ThemeStudio.php load and check a snapshot even without a draft. Updated docker/smoke-test.sh stale publish/save coverage. php tests/studio/revisions.php failed before revision() existed, now passes with PHP 8.4.28. PHP lint and bash -n docker/smoke-test.sh pass. Smoke and concurrent database tests still required. Local CLI in /workspace/scratch/php outside Git.

@@ -140,7 +140,7 @@ Keep `check.cjs` as the list of behaviours: port each step, do not reuse its sel
 
 ## 7. Every requirement and where it lands
 
-The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demonstrate it; nothing below is built in production.
+The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demonstrate it; production coverage is tracked inline and in PROGRESS.md.
 
 | Requirement | Specified | Shown | Phase |
 |---|---|---|---|
@@ -160,7 +160,7 @@ The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demo
 | Motion Studio with Seasons, Full/Calm/Off, effects, reduced motion | SPEC 7 | A, B, C | S5 |
 | Six themes; duplicate, name, manage, inherit improvements, reset; templates; import and export | section 2, S0 | A, B, C. Adopting a changed parent is not shown | S5, S7 |
 | Ordinary shops and media hosting | SPEC 2 | A, B, C | S3, S6 |
-| Autosave, drafts, preview, publish, undo, history, summaries, bringing back, conflicts, recovery | SPEC 2, section 4 | A, B, C | S1, S7 |
+| Autosave, drafts, preview, publish, undo, history, summaries, bringing back, conflicts, recovery | SPEC 2, section 4 | A, B, C | S1 partial (snapshot guard), S7 pending |
 | Desktop, tablet, phone and 320 px previews; full screen | SPEC 5 | A, B, C | S3 |
 | Editor in light and dark, on small screens, WCAG 2.2 AA | SPEC 3, 5, 6 | A, B, C | S3, S10 |
 | Resizable panels, layer tree, CSS drawer | SPEC 2, Panels | A | S3, S5 |
