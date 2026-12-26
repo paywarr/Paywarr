@@ -218,3 +218,6 @@ front page; a poster that fails to load leaves the drawn still in place.
 The drawings are CSS and small Blade components, without scripts or files from elsewhere. They are hidden from
 screen readers and never carry something the page does not also say in text. Everything that moves by itself is inside
 `@media (prefers-reduced-motion: no-preference)`.
+
+A design with its own *Stop movement* sets `data-pw-still` on `<html>` and sends `paywarr:still` to the window, as the footers of Crimson, Ember,
+Jade and Nova do. Paywarr Seasons then stops its effects too.

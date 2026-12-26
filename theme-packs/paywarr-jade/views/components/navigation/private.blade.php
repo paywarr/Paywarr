@@ -5,7 +5,7 @@
         <nav class="jd-tools">
             <livewire:components.locale-switch />
             @unless(request()->routeIs('login'))
-            <a class="jd-btn is-small is-alt" href="{{ route('login') }}">{{ __('navigation.login') }}</a>
+            <a class="jd-btn is-small is-alt" href="{{ route('login') }}">{{ __('auth.sign_in') }}</a>
             @endunless
         </nav>
     </div>

@@ -5,7 +5,7 @@
         <div class="nv-me">
             <livewire:components.locale-switch />
             @unless(request()->routeIs('login'))
-            <a class="nv-btn is-small is-quiet" href="{{ route('login') }}">{{ __('navigation.login') }}</a>
+            <a class="nv-btn is-small is-quiet" href="{{ route('login') }}">{{ __('auth.sign_in') }}</a>
             @endunless
         </div>
     </div>

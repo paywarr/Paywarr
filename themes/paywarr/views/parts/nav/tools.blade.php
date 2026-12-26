@@ -30,7 +30,7 @@
 <div class="hidden lg:flex flex-row gap-3">
     <a href="{{ route('login') }}" wire:navigate>
         <x-button.secondary>
-            {{ __('navigation.login') }}
+            {{ __('auth.sign_in') }}
         </x-button.secondary>
     </a>
     @if(!config('settings.registration_disabled', false))

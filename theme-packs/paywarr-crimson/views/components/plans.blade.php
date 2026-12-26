@@ -5,6 +5,7 @@
 @php($mine = collect($products)->filter(fn ($one) => $has->has($one['id']))->values()[0] ?? null)
 @php($open = collect($products)->filter(fn ($one) => $one['available'])->values())
 @php($chosen = ($open->firstWhere('popular', true) ?? $mine ?? $open[min(1, max(0, $open->count() - 1))] ?? $products[0])['id'])
+@php($pictured = collect($products)->contains(fn ($one) => (bool) $one['image']))
 {{-- The same rows on every plan, each measured against the largest of them. --}}
 @php($rows = collect($products)->flatMap(fn ($one) => collect($one['amounts'])->map(fn ($row, $key) => [$key, $row['count']])->values())->groupBy(0)->map(fn ($counts) => max(1, $counts->max(1))))
 <div class="cr-plans {{ count($products) === 1 ? 'cr-one' : '' }}" role="radiogroup" aria-label="{{ __($o . 'plans_title') }}" style="--cr-cols: repeat(var(--pw-columns, {{ min(count($products), count($products) > 4 ? 3 : 4) }}), minmax(0, 1fr))">
@@ -15,9 +16,9 @@
     @php($words = $plain((string) preg_replace('/<li\b[^>]*>.*?<\/li>/is', '', (string) $product['description'])))
     @php($yours = $has->get($product['id']))
     <article data-pw-product class="cr-plan cr-pane cr-d{{ min(3, $loop->iteration) }}" style="grid-row: span {{ $rows->count() + 5 }}">
-        <label class="cr-pl-h"><input type="radio" name="cr-plan-{{ $group }}" value="{{ $product['id'] }}" autocomplete="off" @checked($product['id'] === $chosen)><{{ 'h' . (int) $level }} class="cr-nm">{{ $product['name'] }}</{{ 'h' . (int) $level }}>@if($yours)<span class="cr-yours"><x-ri-check-line aria-hidden="true" />{{ __('Yours') }}</span>@elseif($product['popular'])<span class="cr-yours">{{ __('paywarr-theme::home.popular') }}</span>@endif<span class="cr-mk" aria-hidden="true"><x-ri-check-line class="cr-ic" /></span></label>
+        <label class="cr-pl-h"><input type="radio" name="cr-plan-{{ $group }}" value="{{ $product['id'] }}" autocomplete="off" @checked($product['id'] === $chosen)><{{ 'h' . (int) $level }} class="cr-nm">{{ $product['name'] }}</{{ 'h' . (int) $level }}>@if($yours)<span class="cr-yours"><x-ri-check-line aria-hidden="true" />{{ __('Yours') }}</span>@elseif($product['popular'])<span class="cr-yours">{{ __('paywarr-theme::home.popular') }}</span>@endif<span class="cr-mk" aria-hidden="true"></span></label>
         <p class="cr-pr">@if($product['available'])<span class="cr-num">{{ $product['price'] }}</span><span>{{ $product['period'] }}</span>@else<x-state tone="inactive" :text="__('paywarr-theme::home.sold_out')" />@endif @if($product['trial'])<em class="cr-df">{{ __('paywarr-theme::home.trial', ['days' => $product['trial']]) }}</em>@endif</p>
-        <div class="cr-tx"><x-thumb :src="$product['image']" />@if($words)<p>{{ Str::limit($words, 180) }}</p>@endif</div>
+        <div class="cr-tx"><x-thumb :src="$product['image']" />@if(!$product['image'] && $pictured)<span class="cr-none" aria-hidden="true">{{ mb_strtoupper(mb_substr($product['name'], 0, 1)) }}</span>@endif@if($words)<p>{{ Str::limit($words, 180) }}</p>@endif</div>
         @foreach($rows as $key => $most)
         @php($amount = $product['amounts'][$key] ?? null)
         @php($more = $mine && !$yours && $amount ? $amount['count'] - ($mine['amounts'][$key]['count'] ?? 0) : 0)
