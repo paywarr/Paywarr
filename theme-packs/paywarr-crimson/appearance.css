@@ -32,7 +32,7 @@ body.wh-v2[data-paywarr-theme="paywarr-crimson"] {
     /* The shared dashboard cards and plain pages of extensions */
     --wh-radius: var(--cr-R); --pw-dash-action-radius: var(--cr-r); --pw-dash-shortcut-radius: var(--cr-r); --pw-modal-radius: var(--cr-R);
     --pw-dash-card-padding: 1.4rem 1.5rem; --pw-dash-card-gap: .9rem; --pw-dash-grid-gap: var(--cr-gap); --pw-dash-card-border: 0; --pw-dash-card-title-size: 1.125rem; --pw-dash-watch-background: var(--cr-pane); --pw-dash-shortcut-border: 0; --pw-dash-shortcut-hover-border: transparent;
-    --pw-plain-width: var(--pw-page, 2400px); --pw-plain-padding: clamp(24px, 3vw, 44px) var(--cr-x) 56px; --pw-plain-title: clamp(1.75rem, 3.2vw, 2.875rem);
+    --pw-plain-width: var(--pw-page, 1360px); --pw-plain-padding: clamp(24px, 3vw, 44px) var(--cr-x) 56px; --pw-plain-title: clamp(1.75rem, 3.2vw, 2.875rem);
     font: 400 1rem/1.55 var(--cr-font); font-variant-numeric: tabular-nums lining-nums; color: var(--cr-text); background: radial-gradient(90% 620px at 50% 0, #ffffff0b, transparent 70%) no-repeat, var(--cr-bg); isolation: isolate; overflow-x: clip;
 }
 body.wh-v2[data-paywarr-theme="paywarr-crimson"]:has([data-cr-spacing="compact"]) { --cr-space: .72; } body.wh-v2[data-paywarr-theme="paywarr-crimson"]:has([data-cr-spacing="roomy"]) { --cr-space: 1.3; }
@@ -50,7 +50,7 @@ body.wh-v2[data-paywarr-theme="paywarr-crimson"] .cr-h { font-size: 1.125rem; le
 .cr-shell { position: relative; display: flex; flex-direction: column; width: 100%; min-height: 100vh; min-height: 100svh; } .cr-main { flex: 1; min-width: 0; width: 100%; overflow-wrap: anywhere; }
 .cr-shell :is(b, strong, .font-bold, .font-semibold, .font-medium) { font-weight: 560; } .cr-shell small { font-size: .9375rem; } .cr-shell svg { flex: none; } .cr-shell p { text-wrap: pretty; } .cr-shell [hidden] { display: none !important; }
 .cr-shell :is(a, button, input, select, textarea, summary, label, [tabindex]):focus-visible { outline: 2px solid var(--cr-text); outline-offset: 3px; }
-.cr-wrap, .wh-v2 .cr-main .hub { width: 100%; max-width: var(--pw-page, 2400px); margin-inline: auto; padding-inline: var(--cr-x); } .wh-v2 .cr-main .hub { padding-block: calc(clamp(24px, 3vw, 44px) * var(--cr-space)) calc(clamp(48px, 5.6vw, 88px) * var(--cr-space)); } .cr-home { width: 100%; }
+.cr-wrap, .wh-v2 .cr-main .hub { width: 100%; max-width: var(--pw-page, 1360px); margin-inline: auto; padding-inline: var(--cr-x); } .wh-v2 .cr-main .hub { padding-block: calc(clamp(24px, 3vw, 44px) * var(--cr-space)) calc(clamp(48px, 5.6vw, 88px) * var(--cr-space)); } .cr-home { width: 100%; }
 .hub-dashboard > :first-child:not(.cr-hi) { display: none; }
 .cr-soft { color: var(--cr-soft); } .cr-mute { color: var(--cr-mute); } .cr-warn { color: var(--cr-warn) !important; }
 .cr-num { font-stretch: 88%; font-weight: 560; letter-spacing: -.02em; line-height: 1; }

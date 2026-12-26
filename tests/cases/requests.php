@@ -638,7 +638,7 @@ test('Direct Requests: active subscribers spend one credit per missing episode a
     $found = $call('directArr', 'movie')['client']->movies('matrix')[0];
     same('The Matrix', $found['title'], 'Radarr searches its movie catalog');
     $poster = [\Paymenter\Extensions\Servers\Paywarr\ArrClient::class, 'poster'];
-    same('https://image.tmdb.org/t/p/w185/matrix.jpg', $poster($found), 'its poster, small');
+    same('https://image.tmdb.org/t/p/w342/matrix.jpg', $poster($found), 'its poster, in the size of a card');
     foreach (['http://image.tmdb.org/a.jpg', 'https://image.tmdb.org.example.com/a.jpg', 'https://192.168.1.2/a.jpg', 'https://image.tmdb.org/a.jpg?x="'] as $url) {
         same(null, $poster(['images' => [['coverType' => 'poster', 'remoteUrl' => $url]]]), 'no picture from another address');
     }
