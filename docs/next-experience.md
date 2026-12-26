@@ -1,6 +1,7 @@
 # Paywarr Next Experience
 
-Status: **audit and proposal, 2026-12-25. Nothing here is built or approved yet.** Baseline: `develop` at `bc70930`,
+Status: **approved by the owner 2026-12-25, with the additions in [section 6](#6-decisions). N0, N1 and N2 are under way;
+the redesigned pages (N3 and later) wait for prototypes.** Baseline: `develop` at `bc70930`,
 Paymenter 1.6.1. The order of work and its gates are in the [platform roadmap](platform-roadmap.md); this page holds the
 evidence and the plan. Rules that already apply are not repeated: [media data](media-experience.md),
 [designs](theme-contract.md), [console](admin-console.md), [CI](ci-cd.md).
@@ -47,6 +48,7 @@ Small, separate from the redesign, and first in the plan.
 | # | Fault | Result |
 | --- | --- | --- |
 | F1 | *At risk* treats a play source that fails as "nobody watched anything", and keeps that for ten minutes | Every paying customer older than the chosen limit is listed as inactive, with a button that mails them |
+| F1b | *Free access* and the automatic reminder read "not told" as "not watched": no play source, a server the source does not watch (Tautulli knows Plex only), or a list of plays cut at its limit | With their switches on, people who do watch can be mailed, and free access can be warned and removed |
 | F2 | *At risk*, *Free access* and the staff statistics match by server type and user name, not by server as the customer pages do | Two people with the same name on two servers of one kind are counted as one, for staff only |
 | F3 | Monthly income is computed in two ways: a week is 7/30 of a month in Stats and 84/365 in the console | A plan of 10.00 a week shows as 42.86 in one place and 43.45 in the other |
 | F4 | Outgoing calls do not follow the same rules in every client (redirects, keys in headers) | To be made equal; no known misuse |
@@ -180,7 +182,14 @@ The console's twelve goals stay. They were approved and tested; what changes is 
 | Monthly recurring | Active recurring subscriptions, price × number, a year as 12 and a week as 84/365 of a month |
 | Outstanding | What remains on unpaid invoices, by how late they are |
 | Retention | Of the customers active at the start of a month, the share still active at its end. Starts the day recording starts; the past is not guessed |
+| Refunded | Successful refunds by the day of the refund, shown on their own as well as taken off *Received* |
 | Watched | Tracearr's rule: two minutes, or marked as watched |
+| Watch time | Time played, not the title's length. Pauses are left out where the source tells them apart |
+| Play | One title by one account on one server. Parts of the same play count once, as the source joins them |
+| Missing | No answer, or not supported: no value and a gap in the chart. Zero only when the source answered with zero |
+
+**Counted once.** One media server is read through one play source: Tracearr, else Tautulli; Silo from Tracearr when Tracearr
+watches it, else from Silo. Two instances that report the same media server count it once.
 
 Never added together: different currencies, or servers that answered with ones that did not. Days follow the shop's time zone
 (the customer's own for My stats, if we store one), and the page says which. Every figure from another service shows when it was read.
@@ -192,12 +201,42 @@ calendar of the year, a free period, comparison with the period before, a filter
 series ranked, picture quality over time. All can come from Tracearr's or Tautulli's history; picture quality only where the
 source reports it. A chart is an SVG with a table beside it for screen readers and needs no library.
 
+### Media Operations Center
+
+One staff page that follows a title from request to playable, built on the *Media operations* page (`ArrOperations`), not beside it.
+
+| Stage | Read from | Joined by |
+| --- | --- | --- |
+| Asked, approved, declined | Seerr's or Paywarr's own requests | The request's ID in its instance |
+| Taken by Sonarr or Radarr | Their film or series, monitored and missing | TMDB or TVDB ID, and the instance the request was sent to |
+| Downloading | Their queue: size, left, state | The queue's film or episode ID |
+| Imported, or failed | Their history and queue messages | The same |
+| Playable | Seerr's media status, or the media server itself | TMDB, TVDB or IMDb ID. **Never** the title |
+| Needs a person | The above and health of each instance | – |
+
+Filters: instance, stage, kind, customer, age. Actions only where the service offers them and the person may: approve,
+decline, try again, search again, open in the service, open the customer. A stage no source reports is **unknown** and is
+shown as that; a later stage does not prove an earlier one. Titles, customers, paths and messages here are for staff only.
+
+### What staff can set
+
+| Setting | Rule |
+| --- | --- |
+| Daily figures: on or off, which ones, how long they are kept | Off means no new rows; shortening the time says what will be removed before it is |
+| How often each kind of answer is renewed | With a lowest value for each kind, so a service is not overrun |
+| What customers see | The switches in Theme Studio (`media-fields.php`), extended to My stats and Watch. Off means not asked for either |
+
+Paywarr does **not** store plays per person. That needs its own approval.
+
 ### Designs
 
+- Prototypes come first: each redesigned page is shown in a browser, large, on computer and phone, and approved before it is built.
 - Data and rules once, arrangement for each design. A design that does not draw a page gets the shared one in its own
   colours, type and shapes.
-- Meridian, Nova, Ember, Jade and Crimson get their own Home, Watch, My stats and Subscription page. The other pages are
-  shared, with places the design can fill.
+- **Every customer page can be replaced by a design**, Paywarr's own pages as well as Paymenter's. The shared view is what a
+  design falls back to, never a limit.
+- First, Meridian, Nova, Ember, Jade and Crimson get their own Home, Watch, My stats and Subscription page. That is where
+  the work starts, not where it ends.
 - Paywarr's own design, Bento, Cinema, Modern Commerce and Premium Portal get the shared pages only.
 - One setting for movement, **Full, Calm, Off**, in place of a different one in each design. Saved choices are carried over.
   The visitor's own "reduce motion" always wins.
@@ -213,12 +252,13 @@ set, when asked for.
 | **N1 Foundation** | One client and play source for each service; stable instance ID; stored abilities; background renewal; the four states | N0 | Same answers as before in the existing tests; two instances with the same user ID stay apart; a server that is down or slow does not delay a page; upgrade and way back tested on SQLite and MariaDB |
 | **N2 Views** | Paywarr's own customer pages from PHP strings to shared views, looking the same | – | No visible change in any of the ten designs (pictures before and after); rights and forms tested; text overflow checked at 320 px |
 | **N3 Navigation and shared parts** | The seven places, phone bar, states, one movement setting, chart parts | N2 | Every old address answers; keyboard and contrast checked; a shop without media shows nothing about media |
-| **N4 Home, Subscriptions, Support** | New pages, shared first, then the five designs | N3 | Every action of today is still reachable; one customer can never open another's |
-| **N5 Watch** | Jellyfin and Emby resume and next up, Seerr issues, request steps | N1, N3 | Each part hidden without its ability; tested with fakes **and** once with a real Jellyfin |
-| **N6 My stats** | As above | N1, N3 | Figures match the source for the same period; missing is never zero |
+| **NP Prototypes** | Home, Watch, My stats and Subscription in the five designs, and staff Insights, in a browser with invented data | – | Approved by the owner, one page at a time |
+| **N4 Home, Subscriptions, Support** | New pages, shared first, then the five designs | N3, NP | Every action of today is still reachable; one customer can never open another's |
+| **N5 Watch** | Jellyfin and Emby resume and next up, Seerr issues, request steps | N1, N3, NP | Each part hidden without its ability; tested with fakes **and** once with a real Jellyfin |
+| **N6 My stats** | As above | N1, N3, NP | Figures match the source for the same period; missing is never zero |
 | **N7 Shop, checkout, billing, ways in** | Product choice, checkout, invoices, one path in | N3 | All payment and access tests unchanged and green; amounts come from Paymenter only; the open test payments done |
-| **N8 Integrations for staff** | Health and missing from Sonarr and Radarr, Lidarr, Uptime Kuma, then Prowlarr and Bazarr | N1 | Set up, tested and removed in the Integration Center; keys and paths never reach a customer page |
-| **N9 Operations and figures** | Daily record, retention, watching, one list of what needs a person | N1, N8 | Definitions above tested, with several currencies and gaps in the data |
+| **N8 Media Operations Center** | The stages above; health and missing from Sonarr and Radarr; Lidarr, Uptime Kuma, then Prowlarr and Bazarr | N1 | A request can be followed to the end or to the exact place it stopped; unknown stages say so; the same title in two instances stays apart; keys and paths never reach a customer page |
+| **N9 Figures and insights** | Daily record and its settings, retention, watching, one list of what needs a person | N1, N8 | Definitions above tested, with several currencies, two sources for one server, and gaps in the data |
 | **N10 Whole check** | Ten designs, both databases, Chromium and WebKit, 320 px and up, speed, access | All | [Release readiness](release-readiness.md); then one Dev image after approval |
 
 N2 can run beside N0 and N1. N4 to N7 can change order. N8 does not wait for the customer pages.
@@ -229,7 +269,7 @@ Every pull request says which checks were **real**, **simulated** or **not run**
 
 | Risk | How it is held down |
 | --- | --- |
-| Ten designs times many pages: work grows without end | Four pages of their own in five designs; everything else is shared |
+| Ten designs times many pages: work grows without end | Four pages of their own in five designs first; a shared page always works, so the rest can come when wanted |
 | Moving pages out of PHP breaks a form or a right | N2 changes no behaviour and is compared picture by picture before anything is redesigned |
 | Watch data reaches the wrong person | Instance ID plus the service's own user ID; tests with the same name and same ID on two servers |
 | An administrator key asks for a customer's data | Only for that customer's own linked user, on the server; never an ID from the page |
@@ -238,14 +278,19 @@ Every pull request says which checks were **real**, **simulated** or **not run**
 | Payment or access harmed by new pages | Gateway views and `AccessControl/` rules stay; the tests are not changed to fit |
 | Never tried on real servers | Emby, Plex and Silo parts stay off until someone has run them once |
 
-## 6. Decisions for the owner
+## 6. Decisions
 
-| # | Question | Recommended |
-| --- | --- | --- |
-| D1 | This plan puts the customer experience before the Service Engine in the [platform roadmap](platform-roadmap.md). Change the order? | Yes. N0 and N1 also help the Service Engine |
-| D2 | May Paywarr store a daily record of figures in its own table? | Yes, totals for the shop and each server only. No store of who watched what |
-| D3 | How much of its own does each design get? | Four pages in five designs; Paywarr's own and the four older designs get the shared pages |
-| D4 | Does the console stay optional? | Yes. New staff functions are ordinary pages that work in both; only the arrangement is the console's |
-| D5 | Store customers' Plex tokens for a better *Continue watching*? | No. Keep the version from the play history |
-| D6 | Connect SABnzbd and qBittorrent directly? | Not now. Their queue is already visible through Sonarr and Radarr |
-| D7 | The Stream design ([#219](https://github.com/paywarr/Paywarr/pull/219)) | Pause it until N3, so it is not built twice |
+Approved by the owner 2026-12-25.
+
+| # | Decision |
+| --- | --- |
+| D1 | The customer experience comes before the Service Engine in the [platform roadmap](platform-roadmap.md) |
+| D2 | Paywarr may keep daily totals for the shop and each server in its own table, with settings for time kept, interval, which figures and what customers see. **No** plays per person without separate approval |
+| D3 | Four own pages in the five newer designs first; Paywarr's own and the four older designs start with the shared pages. Any design may replace any customer page. All ten and their identities stay |
+| D4 | The console stays optional. New staff functions work in both admins |
+| D5 | Customers' Plex tokens are not stored for *Continue watching* |
+| D6 | SABnzbd and qBittorrent are not connected directly; their queue comes through Sonarr and Radarr |
+| D7 | The Stream design ([#219](https://github.com/paywarr/Paywarr/pull/219)) is paused until N3 is done. Its work is kept |
+| D8 | Media operations becomes one center that follows a request to the end |
+| D9 | `Connections` stays the only integration framework; every integration is optional and set up on its own |
+| D10 | Redesigned pages are approved as browser prototypes before they are built |
