@@ -12,6 +12,7 @@ Tracearr, Tautulli, Seerr or the Arr programs, nor on a real iPhone. At most 20,
 cuts a number the page says from which day it counts ([the whole check](docs/next-experience.md#n10-the-whole-check)).
 
 - **Theme Studio** shows what you type while you type it; you no longer have to leave the field first. What you type in one field is still one step for Undo.
+- **Integration Center:** choosing Plex, Jellyfin, Emby or Silo opens the connection at once; it no longer asks for the type a second time. *Back* still changes it.
 - **The designs use the whole width of the screen**, and every page of a design has the same width. Before, Tickets, Account, Help and others were much narrower than Invoices or Services. *Width of the pages* in Theme Studio still makes them narrower. Ember's menu stands at the edge of the screen.
 - **A number at Tickets** in the customer's menu (Support in Paywarr Default) counts the tickets with a new answer. It goes away when the customer opens the ticket.
 - The menu and the account pages show which page you are on, also behind a proxy that Paymenter does not know. The notice about access lines up with the page, and a ticked box shows its tick in every design.
