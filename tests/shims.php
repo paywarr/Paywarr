@@ -1063,6 +1063,8 @@ namespace Illuminate\Support\Facades {
         {
             self::$namespaces[$namespace] = $hints;
         }
+
+        public static function composer($views, $callback): void {}
     }
 
     /** Router + RouteRegistrar, as far as routes.php uses them. */

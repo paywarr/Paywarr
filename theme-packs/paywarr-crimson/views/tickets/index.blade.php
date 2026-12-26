@@ -1,5 +1,5 @@
 @php($record = (require base_path('themes/paywarr/data/records.php'))['ticket'])
-<div class="cr-wrap cr-page cr-slim">
+<div class="cr-wrap cr-page">
     <header class="cr-page-h"><h1>{{ __('navigation.tickets') }}</h1><a class="cr-btn cr-go" href="{{ route('tickets.create') }}" wire:navigate>{{ __('ticket.create_ticket') }}</a></header>
     @forelse($tickets as $ticket)
     @php($row = $record($ticket))

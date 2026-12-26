@@ -1,5 +1,5 @@
 @php($row = (require base_path('themes/paywarr/data/records.php'))['invoice']($invoice))
-<div class="jd-page is-narrow">
+<div class="jd-page">
     @include('parts.invoice.payment')
     <a class="jd-back" href="{{ route('invoices') }}" wire:navigate><x-ri-arrow-left-line aria-hidden="true" />{{ __('navigation.invoices') }}</a>
     {{-- The receipt: a sheet of polished silver, dark on light as it will be printed. --}}

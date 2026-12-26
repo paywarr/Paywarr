@@ -1,5 +1,5 @@
 @php($record = (require base_path('themes/paywarr/data/records.php'))['ticket'])
-<div class="nv-page is-narrow">
+<div class="nv-page">
     <header class="nv-head"><h1 id="nv-tickets">{{ __('navigation.tickets') }}</h1><a class="nv-btn" href="{{ route('tickets.create') }}" wire:navigate>{{ __('ticket.create_ticket') }}</a></header>
     @if($tickets->isEmpty())
     <x-blank :title="__('ticket.no_tickets')" />

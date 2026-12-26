@@ -29,7 +29,7 @@
     </header>
     @auth
     <nav class="pd-dock" aria-label="{{ __('paywarr-theme::overview.places.menu') }}">
-        @foreach($dock as $key)<x-navigation.place :place="['count' => 0] + $places[$key]" />@endforeach
+        @foreach($dock as $key)<x-navigation.place :place="['count' => $key === 'support' ? $places[$key]['count'] : 0] + $places[$key]" />@endforeach
         {{-- The menu's own button (parts.nav.tools) lies over this place on a phone. --}}
         <span class="pd-dock-more" aria-hidden="true">{{ __('paywarr-theme::overview.places.more') }}</span>
     </nav>

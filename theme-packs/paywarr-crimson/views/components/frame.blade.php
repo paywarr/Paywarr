@@ -1,5 +1,5 @@
 @props(['kind' => 'page'])
-<div @class(['pw-frame cr-wrap cr-page', 'pw-frame-page cr-slim' => $kind !== 'auth', 'cr-door' => $kind === 'auth'])>
+<div @class(['pw-frame cr-wrap cr-page', 'pw-frame-page' => $kind !== 'auth', 'cr-door' => $kind === 'auth'])>
     @if($kind === 'account')
     <header class="cr-page-h"><p class="cr-h1">{{ __('navigation.account') }}</p></header>
     <x-navigation.account-tabs />

@@ -32,7 +32,7 @@ body.wh-v2[data-paywarr-theme="paywarr-crimson"] {
     /* The shared dashboard cards and plain pages of extensions */
     --wh-radius: var(--cr-R); --pw-dash-action-radius: var(--cr-r); --pw-dash-shortcut-radius: var(--cr-r); --pw-modal-radius: var(--cr-R);
     --pw-dash-card-padding: 1.4rem 1.5rem; --pw-dash-card-gap: .9rem; --pw-dash-grid-gap: var(--cr-gap); --pw-dash-card-border: 0; --pw-dash-card-title-size: 1.125rem; --pw-dash-watch-background: var(--cr-pane); --pw-dash-shortcut-border: 0; --pw-dash-shortcut-hover-border: transparent;
-    --pw-plain-width: calc(900px + 2 * var(--cr-x)); --pw-plain-padding: clamp(24px, 3vw, 44px) var(--cr-x) 56px; --pw-plain-title: clamp(1.75rem, 3.2vw, 2.875rem);
+    --pw-plain-width: var(--pw-page, 2400px); --pw-plain-padding: clamp(24px, 3vw, 44px) var(--cr-x) 56px; --pw-plain-title: clamp(1.75rem, 3.2vw, 2.875rem);
     font: 400 1rem/1.55 var(--cr-font); font-variant-numeric: tabular-nums lining-nums; color: var(--cr-text); background: radial-gradient(90% 620px at 50% 0, #ffffff0b, transparent 70%) no-repeat, var(--cr-bg); isolation: isolate; overflow-x: clip;
 }
 body.wh-v2[data-paywarr-theme="paywarr-crimson"]:has([data-cr-spacing="compact"]) { --cr-space: .72; } body.wh-v2[data-paywarr-theme="paywarr-crimson"]:has([data-cr-spacing="roomy"]) { --cr-space: 1.3; }
@@ -50,7 +50,7 @@ body.wh-v2[data-paywarr-theme="paywarr-crimson"] .cr-h { font-size: 1.125rem; le
 .cr-shell { position: relative; display: flex; flex-direction: column; width: 100%; min-height: 100vh; min-height: 100svh; } .cr-main { flex: 1; min-width: 0; width: 100%; overflow-wrap: anywhere; }
 .cr-shell :is(b, strong, .font-bold, .font-semibold, .font-medium) { font-weight: 560; } .cr-shell small { font-size: .9375rem; } .cr-shell svg { flex: none; } .cr-shell p { text-wrap: pretty; } .cr-shell [hidden] { display: none !important; }
 .cr-shell :is(a, button, input, select, textarea, summary, label, [tabindex]):focus-visible { outline: 2px solid var(--cr-text); outline-offset: 3px; }
-.cr-wrap, .wh-v2 .cr-main .hub { width: 100%; max-width: var(--pw-page, 1560px); margin-inline: auto; padding-inline: var(--cr-x); } .wh-v2 .cr-main .hub { padding-block: calc(clamp(24px, 3vw, 44px) * var(--cr-space)) calc(clamp(48px, 5.6vw, 88px) * var(--cr-space)); } .cr-home { width: 100%; }
+.cr-wrap, .wh-v2 .cr-main .hub { width: 100%; max-width: var(--pw-page, 2400px); margin-inline: auto; padding-inline: var(--cr-x); } .wh-v2 .cr-main .hub { padding-block: calc(clamp(24px, 3vw, 44px) * var(--cr-space)) calc(clamp(48px, 5.6vw, 88px) * var(--cr-space)); } .cr-home { width: 100%; }
 .hub-dashboard > :first-child:not(.cr-hi) { display: none; }
 .cr-soft { color: var(--cr-soft); } .cr-mute { color: var(--cr-mute); } .cr-warn { color: var(--cr-warn) !important; }
 .cr-num { font-stretch: 88%; font-weight: 560; letter-spacing: -.02em; line-height: 1; }
@@ -351,7 +351,7 @@ body.wh-v2[data-paywarr-theme="paywarr-crimson"] .cr-pile .cr-face h2 { font-siz
 @media (max-width: 380px) { .cr-top .cr-srv { display: none; } }
 
 /* Small pieces */
-.cr-slim { max-width: calc(960px + 2 * var(--cr-x)); } .cr-pad { padding: var(--cr-pad); } .cr-back { color: var(--cr-soft); margin: -8px 0 8px; }
+ .cr-pad { padding: var(--cr-pad); } .cr-back { color: var(--cr-soft); margin: -8px 0 8px; }
 .cr-led[data-tone="warning"], .cr-led[data-tone="pending"] { background: var(--cr-warn); box-shadow: 0 0 0 3px color-mix(in oklab, var(--cr-warn) 16%, transparent); } .cr-led[data-tone="error"] { background: var(--cr-bad); box-shadow: 0 0 0 3px color-mix(in oklab, var(--cr-bad) 16%, transparent); } .cr-led:is([data-tone="info"], [data-tone="inactive"]) { background: var(--cr-mute); box-shadow: none; }
 .cr-state { display: inline-flex; align-items: center; gap: 10px; color: var(--cr-text); font-size: .9375rem; font-weight: 560; line-height: 1.35; } .cr-state[data-tone="warning"] .cr-led { background: var(--cr-warn); box-shadow: 0 0 0 3px color-mix(in oklab, var(--cr-warn) 16%, transparent); } .cr-state[data-tone="error"] .cr-led { background: var(--cr-bad); box-shadow: 0 0 0 3px color-mix(in oklab, var(--cr-bad) 16%, transparent); } .cr-state:is([data-tone="info"], [data-tone="inactive"]) .cr-led { background: var(--cr-mute); box-shadow: none; }
 .cr-thumb { width: 100%; max-height: 220px; border-radius: var(--cr-r); object-fit: cover; } .cr-u-bay > .cr-thumb, .cr-svc-in .cr-thumb { margin: 10px 0 4px; aspect-ratio: 16 / 8; } .cr-thumb.cr-large { max-height: 380px; margin-bottom: 24px; } .cr-who-h { justify-content: flex-start; align-items: center; } .cr-who-h .cr-thumb { width: 56px; height: 56px; } .cr-photo { width: 100%; max-height: 560px; border-radius: var(--cr-R); object-fit: cover; box-shadow: 0 30px 50px -30px #000; }
@@ -461,7 +461,6 @@ body[data-paywarr-theme="paywarr-crimson"] :is(.pw-dash-action, .pw-dash-shortcu
 .cr-main [style*="background:rgba(34,197,94"] { background: var(--cr-well) !important; box-shadow: inset 3px 0 0 var(--cr-ok), var(--cr-cut); }
 /* Red is an accent: the year is a graphite panel with a red edge, not a red surface. */
 .cr-main #paywarr-stats .ps-wrapped { border: 0 !important; background: linear-gradient(180deg, var(--cr-high), var(--cr-surface) 60%) !important; box-shadow: var(--cr-edge), inset 0 3px hsl(var(--color-primary)); }
-.wh-v2 .cr-main #paywarr-stats { margin-top: clamp(24px, 3vw, 44px); }
 
 /* Access: a private place you apply for */
 body[data-paywarr-theme="paywarr-crimson"] .pw-entry { --accent: var(--cr-accent); --on-accent: var(--cr-on); --panel: var(--cr-surface); --line: var(--cr-line); --muted: var(--cr-soft); --ink: var(--cr-text); --error: var(--cr-bad); max-width: calc(1180px + 2 * var(--cr-x)); margin-inline: auto; padding: clamp(26px, 4vw, 60px) var(--cr-x); }
@@ -537,4 +536,7 @@ body[data-paywarr-theme="paywarr-crimson"] .pw-crypto__signal { border: 0; backg
 /* Checkout on a phone: the picture was seen on the product's page */
 @media (max-width: 719px) { .cr-buy > .cr-thumb { display: none; } body:has(.cr-tabs) { --pw-dock: var(--cr-dock); } }
 .cr-fields > h1 + * { margin-top: 18px; }
-.cr-fields fieldset > label + * { margin-top: 6px; } .cr-fields fieldset + fieldset { margin-top: 18px; }
+.cr-fields fieldset > label + * { margin-top: 6px; } .cr-fields fieldset + fieldset { margin-top: 18px; } .cr-fields .grid > fieldset + fieldset { margin-top: 0; }
+
+/* The number at Tickets stands on its icon. */
+.cr-tabs .pw-count { position: absolute; top: 5px; inset-inline-start: calc(50% + 5px); margin: 0; }

@@ -22,12 +22,12 @@ body.wh-v2[data-paywarr-theme="paywarr-ember"] {
     --em-sheen: radial-gradient(380px at var(--em-mx, -600px) var(--em-my, -600px), hsl(var(--color-primary) / .08), transparent);
     /* Corners, space, words and time */
     --pw-dash-card-radius: 20px;
-    --em-r: var(--pw-dash-card-radius); --em-r2: calc(var(--em-r) * .6); --em-gap: 16px; --em-pad: 22px; --em-rail: 92px; --em-edge: clamp(12px, 1.6vw, 28px); --em-top: 60px; --em-bar-h: 0px;
+    --em-r: var(--pw-dash-card-radius); --em-r2: calc(var(--em-r) * .6); --em-gap: 16px; --em-pad: 22px; --em-rail: 104px; --em-edge: clamp(12px, 1.6vw, 28px); --em-top: 60px; --em-bar-h: 0px;
     --em-font: "Mona Sans", ui-sans-serif, system-ui, sans-serif; --em-ease: cubic-bezier(.2, .75, .15, 1); --em-t: 1;
     /* The shared dashboard cards, modals and plain pages of extensions */
     --wh-radius: var(--em-r); --pw-dash-action-radius: var(--em-r2); --pw-dash-shortcut-radius: var(--em-r2); --pw-modal-radius: var(--em-r); --pw-header: calc(var(--em-top) + 2 * var(--em-edge));
     --pw-dash-card-padding: var(--em-pad); --pw-dash-card-gap: 14px; --pw-dash-grid-gap: var(--em-gap); --pw-dash-card-border: 0; --pw-dash-card-title-size: 1.125rem; --pw-dash-watch-background: var(--em-lit), var(--em-panel); --pw-dash-shortcut-border: 0; --pw-dash-shortcut-hover-border: transparent;
-    --pw-plain-width: 860px; --pw-plain-padding: 0; --pw-plain-title: clamp(2rem, 3.2vw, 2.75rem);
+    --pw-plain-width: none; --pw-plain-padding: 0; --pw-plain-title: clamp(2rem, 3.2vw, 2.75rem);
     font: 400 1rem/1.5 var(--em-font); color: var(--em-ink); background: var(--em-ground); isolation: isolate; overflow-x: clip;
 }
 body[data-paywarr-theme="paywarr-ember"]:has([data-em-spacing="compact"]) { --em-gap: 11px; --em-pad: 16px; }
@@ -43,9 +43,9 @@ body.wh-v2[data-paywarr-theme="paywarr-ember"] :is(h1, h2, h3, h4) { font-family
 .em-ambient { --em-warm: 1; position: fixed; inset: -20%; z-index: -1; pointer-events: none; background: radial-gradient(38% 34% at 74% 12%, hsl(var(--color-primary) / calc(.09 * var(--em-warm))), transparent), radial-gradient(34% 40% at 12% 88%, hsl(var(--color-secondary) / calc(.11 * var(--em-warm))), transparent); } [data-em-glow="none"] .em-ambient { --em-warm: 0; } [data-em-glow="soft"] .em-ambient { --em-warm: .5; }
 .em-ambient::after { content: ""; position: absolute; inset: 0; opacity: .05; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .7 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E"); }
 body[data-paywarr-theme="paywarr-ember"]:not([data-pw-background]) > .ag-backdrop, [data-pw-background] .em-ambient { display: none; }
-.em-body { display: flex; flex-direction: column; min-height: calc(100svh - var(--em-top) - var(--em-edge)); width: 100%; max-width: var(--pw-page, 1560px); margin-inline: auto; padding: 26px var(--em-edge) 0; } .em-main { flex: 1; min-width: 0; padding-bottom: 48px; overflow-wrap: anywhere; } .is-visitor .em-body { max-width: calc(var(--pw-page, 1240px) + 2 * var(--em-edge)); }
-.em-page.is-narrow { max-width: 900px; margin-inline: auto; }
-.em-header { position: sticky; top: var(--em-edge); z-index: 20; width: 100%; max-width: var(--pw-page, 1560px); margin-inline: auto; padding-inline: var(--em-edge); } .is-visitor .em-header { max-width: calc(var(--pw-page, 1240px) + 2 * var(--em-edge)); }
+.em-body { display: flex; flex-direction: column; min-height: calc(100svh - var(--em-top) - var(--em-edge)); width: 100%; max-width: var(--pw-page, 2400px); margin-inline: auto; padding: 26px var(--em-edge) 0; } .em-main { flex: 1; min-width: 0; padding-bottom: 48px; overflow-wrap: anywhere; } .is-visitor .em-body { max-width: calc(var(--pw-page, 2400px) + 2 * var(--em-edge)); }
+
+.em-header { position: sticky; top: var(--em-edge); z-index: 20; width: 100%; max-width: var(--pw-page, 2400px); margin-inline: auto; padding-inline: var(--em-edge); } .is-visitor .em-header { max-width: calc(var(--pw-page, 2400px) + 2 * var(--em-edge)); }
 .em-shell { padding-top: var(--em-edge); }
 /* Nothing is read through the bar: what scrolls under it fades out first */
 .em-header::before { content: ""; position: fixed; z-index: -1; inset: 0 0 auto; height: calc(var(--em-edge) + var(--em-top) + 14px); background: linear-gradient(var(--em-ground) 62%, transparent); pointer-events: none; } [data-pw-background] .em-header::before { opacity: .9; }
@@ -66,10 +66,10 @@ body[data-paywarr-theme="paywarr-ember"]:not([data-pw-background]) > .ag-backdro
 .em-places a > * { position: relative; } .em-places [aria-current]::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(var(--em-champ) 0 0) 0 50% / 3px 28px no-repeat, hsl(var(--color-base) / .09); box-shadow: inset 0 1px hsl(var(--color-base) / .1); } .em-places [aria-current] svg { color: var(--em-champ); }
 .em-rail > .pw-more { width: 100%; margin-top: auto; } .em-rail > .pw-more > summary::after { display: none; } .em-rail > .pw-more > div { inset: auto auto 0 calc(100% + 16px); min-width: 250px; } .wh-v2 .em-shell .pw-more > div a { display: flex; align-items: center; min-height: 46px; border-radius: var(--em-r2); font-weight: 540; }
 @media (min-width: 761px) {
-    .em-shell.is-member { padding-inline-start: calc(var(--em-rail) + var(--em-edge)); } .em-rail { position: fixed; z-index: 25; inset-block: var(--em-edge);  inset-inline-start: max(var(--em-edge), calc((100vw - var(--pw-page, 1560px) - var(--em-rail) - var(--em-edge)) / 2)); width: var(--em-rail); } .em-places { overflow-y: auto; scrollbar-width: none; } body:has(.paywarr-seasons-toggle) .em-rail { bottom: 68px; }
+    .em-shell.is-member { padding-inline-start: calc(var(--em-rail) + var(--em-edge)); } .em-rail { position: fixed; z-index: 25; inset-block: var(--em-edge);  inset-inline-start: var(--em-edge); width: var(--em-rail); } .em-places { overflow-y: auto; scrollbar-width: none; } body:has(.paywarr-seasons-toggle) .em-rail { bottom: 68px; }
     /* The question about mail stands beside the rail, not on "More", and makes way for its links. */
-    body:has(.em-rail) #paywarr-ask { left: calc(max(var(--em-edge), (100vw - var(--pw-page, 1560px) - var(--em-rail) - var(--em-edge)) / 2) + var(--em-rail) + 16px) !important; } body:has(.em-rail > .pw-more[open]) #paywarr-ask { visibility: hidden; }
-    .em-shell.is-member { padding-inline-start: calc(max(var(--em-edge), (100vw - var(--pw-page, 1560px) - var(--em-rail) - var(--em-edge)) / 2) + var(--em-rail)); } .is-member :is(.em-body, .em-header) { margin-inline: 0; }
+    body:has(.em-rail) #paywarr-ask { left: calc(var(--em-edge) + var(--em-rail) + 16px) !important; } body:has(.em-rail > .pw-more[open]) #paywarr-ask { visibility: hidden; }
+    .em-shell.is-member { padding-inline-start: calc(var(--em-edge) + var(--em-rail)); }
 }
 /* Find a page */
 .em-find { margin-inline-start: auto; } .em-find > button { display: flex; align-items: center; gap: 10px; width: min(300px, 30vw); height: 44px; padding: 0 12px; border-radius: var(--em-r2); background: var(--em-well); color: var(--em-mut); font-size: .9375rem; cursor: pointer; box-shadow: inset 0 1px 3px rgb(0 0 0 / .3); transition: box-shadow .2s; } .em-find > button:hover { box-shadow: inset 0 0 0 1px var(--em-line-2); } .em-find svg { width: 20px; height: 20px; } .em-find kbd { margin-inline-start: auto; padding: 2px 7px; border-radius: 6px; background: hsl(var(--color-base) / .1); font: 560 .75rem var(--em-font); white-space: nowrap; }
@@ -108,7 +108,7 @@ body[data-paywarr-theme="paywarr-ember"]:not([data-pw-background]) > .ag-backdro
 /* The page's own title says it, and the status sign keeps its shape */
 .hub-dashboard > .flex.pb-4:first-child { display: none; } .hub-tile .size-5.rounded-md { flex: none; } .hub-tile .rounded-lg.border { margin: 0; border-color: var(--em-line-2); background: var(--em-well); } .hub-tile .space-y-4 > a { display: block; } .hub-tile .text-base.text-sm { color: var(--em-mut); }
 /* A pass is torn along the dotted line, so its sides are notched */
-.em-subs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--em-gap); } .em-pass { position: relative; isolation: isolate; display: grid; grid-template-rows: 92px auto; filter: drop-shadow(0 14px 16px hsl(var(--color-background) / .5)); transition: translate .35s var(--em-ease); } .em-pass::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--em-r); background: var(--em-sheen), var(--em-lit), var(--em-panel); mask: radial-gradient(9px at 0 92px, #0000 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(9px at 100% 92px, #0000 97%, #000) 100% 0 / 51% 100% no-repeat; } .em-pass:hover { translate: 0 -4px; }
+.em-subs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: var(--em-gap); } .em-pass { position: relative; isolation: isolate; display: grid; grid-template-rows: 92px auto; filter: drop-shadow(0 14px 16px hsl(var(--color-background) / .5)); transition: translate .35s var(--em-ease); } .em-pass::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--em-r); background: var(--em-sheen), var(--em-lit), var(--em-panel); mask: radial-gradient(9px at 0 92px, #0000 97%, #000) 0 0 / 51% 100% no-repeat, radial-gradient(9px at 100% 92px, #0000 97%, #000) 100% 0 / 51% 100% no-repeat; } .em-pass:hover { translate: 0 -4px; }
 .em-pass-top { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 0 var(--em-pad); } .em-pass-top > :is(h2, h3):first-child { margin-left: -14px; } .em-pass-top > :is(h2, h3) { grid-column: 2; font-size: 1.125rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; } .em-pass-end { position: relative; display: grid; gap: 12px; align-content: start; padding: 18px var(--em-pad) 20px; } .em-pass-end::before { content: ""; position: absolute; inset: 0 18px auto; border-top: 2px dotted var(--em-line-2); } .em-line { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; } .em-line b { font-weight: 580; }
 .em-bar { position: relative; display: block; height: 4px; border-radius: 4px; background: var(--em-well); } .em-bar::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--em-run); clip-path: inset(0 calc(100% - var(--em-v) * 1%) 0 0 round 4px); }
 
@@ -288,3 +288,6 @@ body[data-paywarr-theme="paywarr-ember"] .pw-crypto__signal { background: var(--
 @media (scripting: none) { body.wh-v2[x-cloak] { display: block !important; } .em-foot button, .em-find { display: none; } }
 /* Checkout on a phone */
 @media (max-width: 760px) { body:has(.em-shell.is-member) { --pw-dock: 88px; } }
+
+/* The number at Tickets stands on its icon. */
+.em-places .pw-count { position: absolute; top: 5px; inset-inline-start: calc(50% + 5px); margin: 0; }

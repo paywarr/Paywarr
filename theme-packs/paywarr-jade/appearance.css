@@ -35,7 +35,7 @@ body.wh-v2[data-paywarr-theme="paywarr-jade"] {
     --jd-font: "Schibsted Grotesk", ui-sans-serif, system-ui, sans-serif; --jd-ease: cubic-bezier(.2, .8, .2, 1);
     /* The shared dashboard cards and plain pages of extensions */
     --pw-dash-card-padding: 1.5rem 1.6rem; --pw-dash-card-gap: .9rem; --pw-dash-grid-gap: var(--jd-gap); --pw-dash-card-border: 0; --pw-dash-card-title-size: 1.25rem; --pw-dash-watch-background: var(--jd-plate); --pw-dash-shortcut-border: 0; --pw-dash-shortcut-hover-border: transparent;
-    --pw-plain-width: calc(860px + 2 * var(--jd-side)); --pw-plain-padding: 28px var(--jd-side) 24px; --pw-plain-title: clamp(2rem, 4.2vw, 3.25rem);
+    --pw-plain-width: calc(var(--pw-page, 2400px) + 2 * var(--jd-side)); --pw-plain-padding: 28px var(--jd-side) 24px; --pw-plain-title: clamp(2rem, 4.2vw, 3.25rem);
     font: 400 1rem/1.5 var(--jd-font); color: var(--jd-ink); background: var(--jd-ground); isolation: isolate; overflow-x: clip;
 }
 body[data-paywarr-theme="paywarr-jade"]:has([data-jd-spacing="compact"]) { --jd-gap: 12px; --jd-pad: 18px; }
@@ -56,13 +56,13 @@ body.wh-v2[data-paywarr-theme="paywarr-jade"] :is(h1, h1.font-bold, .jd-h1) { fo
 .jd-shell { position: relative; display: flex; flex-direction: column; width: 100%; min-height: 100vh; min-height: 100svh; padding-bottom: var(--jd-deck); } .jd-main { flex: 1; min-width: 0; width: 100%; overflow-wrap: anywhere; }
 .jd-shell::before { content: ""; position: absolute; z-index: -1; inset: 0 0 auto; height: 640px; pointer-events: none; background: radial-gradient(60% 100% at 50% -30%, hsl(var(--color-primary) / .1), transparent); }
 body[data-paywarr-theme="paywarr-jade"]:not([data-pw-background]) > .ag-backdrop, [data-pw-background] .jd-shell::before { display: none; }
-.jd-page, .wh-v2 .jd-main .hub { width: 100%; max-width: calc(var(--pw-page, 1320px) + 2 * var(--jd-side)); margin-inline: auto; padding: 28px var(--jd-side) 56px; } .jd-page > * + *, .hub-dashboard > .jd-lead ~ * { margin-top: var(--jd-gap); } .jd-page.is-narrow { max-width: calc(860px + 2 * var(--jd-side)); }
+.jd-page, .wh-v2 .jd-main .hub { width: 100%; max-width: calc(var(--pw-page, 2400px) + 2 * var(--jd-side)); margin-inline: auto; padding: 28px var(--jd-side) 56px; } .jd-page > * + *, .hub-dashboard > .jd-lead ~ * { margin-top: var(--jd-gap); }
 .hub-dashboard > :first-child:not(.jd-lead) { display: none; }
 .jd-skip { position: absolute; z-index: 60; inset: 8px auto auto 8px; padding: 12px 18px; border-radius: var(--jd-r2); background: var(--jd-push); color: var(--jd-on); transform: translateY(-200%); } .jd-skip:focus { transform: none; }
 
 /* The guide: the bar at the top opens and shows what is behind each word */
 .jd-guide { position: sticky; z-index: 24; top: 0; height: var(--pw-header); } .jd-guide::before { content: ""; position: absolute; z-index: -1; inset: 0; background: var(--jd-key); box-shadow: inset 0 1px rgb(255 255 255 / .12), inset 0 -1px rgb(0 0 0 / .6), 0 10px 26px -14px #000; transition: bottom .4s var(--jd-ease) .12s; }
-.jd-bar { display: flex; align-items: start; gap: 20px; max-width: calc(var(--pw-page, 1320px) + 2 * var(--jd-side)); margin-inline: auto; padding-inline: var(--jd-side); }
+.jd-bar { display: flex; align-items: start; gap: 20px; max-width: calc(var(--pw-page, 2400px) + 2 * var(--jd-side)); margin-inline: auto; padding-inline: var(--jd-side); }
 .jd-brand, .jd-brand > a { display: flex; align-items: center; gap: 11px; min-width: 0; height: var(--pw-header); } .jd-brand { flex: 0 1 200px; } .jd-brand span { overflow: hidden; font: 640 1.1875rem/1.2 var(--jd-font); letter-spacing: -.02em; text-overflow: ellipsis; white-space: nowrap; } .jd-brand :is(img, svg) { width: auto; max-width: 160px; }
 .jd-ways { position: relative; display: none; flex: 1; min-width: 0; } .jd-way { position: relative; flex: 1 1 0; min-width: 0; padding: 0 14px; color: var(--jd-mut); transition: color .2s; } .jd-way > b { display: flex; align-items: center; height: var(--pw-header); overflow: hidden; font-weight: 520 !important; white-space: nowrap; } .jd-way:is(:hover, :focus-visible, [aria-current]) { color: var(--jd-ink); } .jd-way:focus-visible { outline-offset: -4px; }
 .jd-way > span { display: grid; max-height: 0; overflow: hidden; opacity: 0; font-size: .875rem; line-height: 1.4; transition: max-height .4s var(--jd-ease) .12s, opacity .25s .12s; } .jd-way > span > * { overflow: hidden; text-overflow: ellipsis; }
@@ -184,7 +184,7 @@ body.wh-v2[data-paywarr-theme="paywarr-jade"] .jd-form h1 { margin-bottom: 8px; 
 .jd-main ::placeholder { color: var(--jd-mut); opacity: 1; } .jd-main :is(option, optgroup) { background: var(--jd-panel); color: hsl(var(--color-base)); } .jd-main select { padding-right: 42px !important; } .jd-main fieldset label, .jd-main label.text-sm { font-size: .9688rem; font-weight: 520; } .jd-main :is(input[type="checkbox"], input[type="radio"]) { border-color: hsl(var(--color-base) / .5); accent-color: var(--jd-silver); }
 .jd-shell .editor-toolbar { border: 0; border-radius: var(--jd-r2) var(--jd-r2) 0 0; background: var(--jd-up); } .jd-shell .CodeMirror { min-height: 0; border: 0; border-radius: 0 0 var(--jd-r2) var(--jd-r2); background: var(--jd-low); color: var(--jd-ink); box-shadow: var(--jd-mill); } .jd-shell .CodeMirror, .jd-shell .CodeMirror-scroll { min-height: 190px !important; }
 
-.jd-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 30px; width: 100%; max-width: calc(var(--pw-page, 1320px) + 2 * var(--jd-side)); margin-inline: auto; padding: 18px var(--jd-side) 26px; color: var(--jd-mut); font-size: .9063rem; } .jd-foot > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; } .jd-foot :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; } .jd-foot :is(a, button):hover { color: var(--jd-ink); } .jd-still[aria-pressed="true"] { text-decoration: line-through; }
+.jd-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 30px; width: 100%; max-width: calc(var(--pw-page, 2400px) + 2 * var(--jd-side)); margin-inline: auto; padding: 18px var(--jd-side) 26px; color: var(--jd-mut); font-size: .9063rem; } .jd-foot > span { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; } .jd-foot :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; } .jd-foot :is(a, button):hover { color: var(--jd-ink); } .jd-still[aria-pressed="true"] { text-decoration: line-through; }
 
 /* Pages Jade has no view for: Paymenter's own, Paywarr's and those of extensions */
 .wh-v2 .jd-main > .container.mt-14 { margin-top: 28px; }
@@ -306,3 +306,6 @@ body.wh-v2[data-paywarr-theme="paywarr-jade"] .jd-lead h1 { margin-bottom: 6px; 
 [data-jd-effects="off"], [data-jd-effects="off"] *, [data-jd-effects="off"] ::before, [data-jd-effects="off"] ::after { animation: none !important; transition: none !important; }
 /* Checkout on a phone: the picture was seen on the product's page */
 @media (max-width: 860px) { .jd-totals > .jd-thumb { display: none; } body:has(.jd-tabs) { --pw-dock: 72px; } }
+
+/* The number at Tickets stands on its icon. */
+.jd-tabs .pw-count { position: absolute; top: 5px; inset-inline-start: calc(50% + 5px); margin: 0; }

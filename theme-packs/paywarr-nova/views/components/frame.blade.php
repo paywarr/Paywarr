@@ -1,5 +1,5 @@
 @props(['kind' => 'page'])
-<div class="pw-frame {{ $kind === 'auth' ? 'nv-auth' : 'pw-frame-page nv-page is-narrow' }}">
+<div class="pw-frame {{ $kind === 'auth' ? 'nv-auth' : 'pw-frame-page nv-page' }}">
     @if($kind === 'auth')
     @php($door = (require base_path('themes/paywarr/data/picture.php'))('art_door'))
     <div class="nv-pane nv-form">{{ $slot }}</div>

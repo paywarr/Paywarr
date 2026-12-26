@@ -1,4 +1,4 @@
-<div class="nv-page is-narrow">
+<div class="nv-page">
     <a class="nv-back" href="{{ route('tickets') }}" wire:navigate><x-ri-arrow-left-line aria-hidden="true" />{{ __('navigation.tickets') }}</a>
     <header class="nv-head"><h1 id="nv-ticket">{{ __('ticket.create_ticket') }}</h1></header>
     @include('parts.ticket.first')

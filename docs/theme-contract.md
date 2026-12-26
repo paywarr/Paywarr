@@ -117,6 +117,9 @@ without media servers has no Watch. An extension can say where its link belongs 
 no place knows are in `$rest`, and a design puts them under "More". `$dock` has at most four places for a bar on a phone.
 Mark the menu with `data-pw-places`.
 
+A link in `$sections`, `$more` or `$places` can carry `count`: what waits behind it, now the tickets with an answer the customer has not opened.
+Draw it with `<x-navigation.count :link="$link" />`, which says it to a screen reader too and is nothing when there is nothing.
+
 ## Shared parts for the new pages
 
 | Part | What it gives |

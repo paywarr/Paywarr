@@ -21,16 +21,16 @@
 @if($as === 'tabs')
 <nav class="jd-tabs" aria-label="{{ __('Main pages') }}">
     @foreach($places->take(5) as $link)
-    <a href="{{ $link['url'] ?? $address($link) }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="$link['icon'] ?? 'ri-arrow-right-line'" aria-hidden="true" /><span>{{ $link['name'] }}</span>@if($nextDue && $address($link) === rtrim(route('invoices'), '/'))<em><span class="sr-only">{{ __($o . 'outstanding') }}</span></em>@endif</a>
+    <a href="{{ $link['url'] ?? $address($link) }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="$link['icon'] ?? 'ri-arrow-right-line'" aria-hidden="true" /><span>{{ $link['name'] }}</span>@if($nextDue && $address($link) === rtrim(route('invoices'), '/'))<em><span class="sr-only">{{ __($o . 'outstanding') }}</span></em>@endif<x-navigation.count :link="$link" /></a>
     @endforeach
 </nav>
 @else
 @php($extra = collect($topLinks)->flatMap(fn ($link) => empty($link['children']) ? [$link] : $link['children'])->filter(fn ($link) => ($link['condition'] ?? true) && !empty($link['url']) && !in_array(rtrim($link['url'], '/'), [...$dashboardUrls, rtrim(route('home'), '/')], true)))
-@php($rest = $places->slice(6)->map(fn ($link) => ['name' => $link['name'], 'url' => $address($link), 'spa' => $link['spa'] ?? true, 'active' => $link['active']]))
+@php($rest = $places->slice(6)->map(fn ($link) => ['name' => $link['name'], 'url' => $address($link), 'spa' => $link['spa'] ?? true, 'active' => $link['active'], 'count' => $link['count'] ?? 0]))
 @php($more = array_merge($rest->values()->all(), $more, $extra->all(), ($staff['staffPanel'] ?? false) ? [['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false]] : [], collect($staff['links'] ?? [])->filter(fn ($link) => !empty($link['url']))->all()))
 <nav class="jd-ways" aria-label="{{ __('Main pages') }}">
     @foreach($places->take(6) as $link)
-    <a class="jd-way" href="{{ $link['url'] ?? $address($link) }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active']) aria-current="page" @endif><b>{{ $link['name'] }}</b>@if($link['say'])<span aria-hidden="true"><b>{{ $link['say'][0] }}</b>{{ $link['say'][1] }}</span>@endif</a>
+    <a class="jd-way" href="{{ $link['url'] ?? $address($link) }}" @if($link['spa'] ?? true) wire:navigate @endif @if($link['active']) aria-current="page" @endif><b>{{ $link['name'] }}<x-navigation.count :link="$link" /></b>@if($link['say'])<span aria-hidden="true"><b>{{ $link['say'][0] }}</b>{{ $link['say'][1] }}</span>@endif</a>
     @endforeach
     <i class="jd-lens" aria-hidden="true"></i>
     <x-navigation.more :links="$more" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false; $el.firstElementChild.focus()" />
