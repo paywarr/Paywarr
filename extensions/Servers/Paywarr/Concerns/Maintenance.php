@@ -4,8 +4,8 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\HtmlString;
 use InvalidArgumentException;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -355,7 +355,7 @@ trait Maintenance
             . '</div>' . self::countdownScript($ends !== null ? $ends - $now : 600);
         $title = $notice['title'] !== '' ? $notice['title'] : self::t('Planned maintenance');
         try {
-            $html = view('layouts.app', ['slot' => new HtmlString($this->pageFrame($title, $body)), 'title' => $title])->render();
+            $html = CustomerPage::show('maintenance', $title, ['body' => $body], 'wizarr::customer.body')->render();
         } catch (Throwable) {
             // The theme could not be drawn: a plain page says the same.
             $html = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . e($title) . '</title></head>'

@@ -25,7 +25,6 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;

@@ -25,11 +25,11 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
 use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
@@ -286,7 +286,7 @@ trait Reports
             $chosen['poster'] = route('extensions.wizarr.report.poster', ['service' => $chosen['service']->id]) . '?item=' . rawurlencode($chosen['silo_item']);
         }
 
-        $content = view('wizarr::report', [
+        return CustomerPage::show('report', self::t('Report a problem'), [
             'css' => $this->requestsCss('#paywarr-report') . self::REPORT_CSS,
             'query' => $query,
             'results' => $chosen === null ? $this->reportSearch($sources, $query) : [],
@@ -294,10 +294,7 @@ trait Reports
             'chosen' => $chosen,
             'problems' => array_map(fn ($label) => self::t($label), self::REPORT_PROBLEMS),
             'error' => session('wizarr_report_error'),
-            't' => fn (string $text, array $replace = []) => self::t($text, $replace),
-        ])->render();
-
-        return view('layouts.app', ['slot' => new HtmlString($content), 'title' => self::t('Report a problem')]);
+        ], 'wizarr::report');
     }
 
     /** POST /paywarr/report: the ticket. */

@@ -5,7 +5,7 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -195,37 +195,9 @@ trait WatchParty
         if (request()->isMethod('post')) {
             self::setGoing((string) request()->input('party'), (int) $user->id, request()->input('going') === '1');
         }
-        $parties = self::watchPartiesFor($this->partyProductIds($user));
-        $e = fn ($v) => e((string) $v);
-        $html = '';
-        if (!$parties) {
-            $html .= '<p style="opacity:.8">' . $e(self::t('No movie night is planned right now. We tell you when there is one.')) . '</p>';
-        }
-        $links = $this->navWatchLinks($user);
-        foreach ($parties as $party) {
-            $going = isset($party['going'][$user->id]);
-            $html .= '<div class="bg-background-secondary" style="border-radius:1rem;padding:1.2rem 1.4rem;margin-bottom:1rem">'
-                . '<div style="font-size:1.3rem;font-weight:800">' . $e($party['title']) . '</div>'
-                . '<div style="opacity:.8;margin:.2rem 0 .6rem">' . $e(date(self::t('M j, H:i'), $party['at'])) . ' · <span data-at="' . (int) $party['at'] . '" style="font-variant-numeric:tabular-nums"></span> · '
-                . $e(count($party['going']) === 1 ? self::t('1 is coming') : self::t(':count are coming', ['count' => count($party['going'])])) . '</div>'
-                . ($party['text'] !== '' ? '<p style="white-space:pre-line;margin-bottom:.8rem">' . $e($party['text']) . '</p>' : '')
-                . '<div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center">'
-                . '<form method="post" style="display:inline">' . csrf_field() . '<input type="hidden" name="party" value="' . $e($party['id']) . '"><input type="hidden" name="going" value="' . ($going ? '0' : '1') . '">'
-                . '<button type="submit" class="' . ($going ? 'border border-neutral' : 'bg-primary text-white') . ' font-semibold rounded-lg px-4 py-2">' . $e($going ? self::t('✓ You\'re coming (cancel)') : self::t('I\'m coming')) . '</button></form>';
-            if ($party['link'] !== '') {
-                $html .= '<a class="border border-neutral rounded-lg px-4 py-2" target="_blank" href="' . $e($party['link']) . '">' . $e(self::t('Open :title', ['title' => $party['title']])) . '</a>';
-            }
-            foreach ($links as $link) {
-                $html .= '<a class="border border-neutral rounded-lg px-4 py-2" target="_blank" href="' . $e($link['url']) . '">' . $e($link['label']) . '</a>';
-            }
-            if (($thread = $this->threadUrl($party['thread'])) !== '') {
-                $html .= '<a class="border border-neutral rounded-lg px-4 py-2" target="_blank" href="' . $e($thread) . '">' . $e(self::t('Talk along on Discord')) . '</a>';
-            }
-            $html .= '</div></div>';
-        }
-        $html .= '<script>(function(){var f=' . json_encode(self::t('in :d d :h h :m min')) . ',now=' . json_encode(self::t('Now!')) . ';function tick(){document.querySelectorAll("[data-at]").forEach(function(c){var s=(+c.dataset.at*1000-Date.now())/1000|0;'
-            . 'c.textContent=s<=0?now:f.replace(":d",s/86400|0).replace(":h",(s%86400)/3600|0).replace(":m",(s%3600)/60|0);});}tick();setInterval(tick,30000);})();</script>';
+        $parties = array_map(fn ($party) => ['coming' => count($party['going']), 'going' => isset($party['going'][$user->id]),
+            'at' => (int) $party['at'], 'thread' => $this->threadUrl($party['thread'])] + $party, self::watchPartiesFor($this->partyProductIds($user)));
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Movie night'), $html)), 'title' => self::t('Movie night')]);
+        return CustomerPage::show('movie-night', self::t('Movie night'), ['parties' => $parties, 'links' => $this->navWatchLinks($user)]);
     }
 }

@@ -8,7 +8,7 @@ use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -241,6 +241,6 @@ trait FriendPass
             }
         }
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Friend pass'), $html, $notice, $error)), 'title' => self::t('Friend pass')]);
+        return CustomerPage::show('friend-pass', self::t('Friend pass'), ['notice' => $notice, 'error' => $error, 'body' => $html], 'wizarr::customer.body');
     }
 }

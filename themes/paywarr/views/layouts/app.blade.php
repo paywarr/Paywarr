@@ -1,5 +1,6 @@
 {{-- Paywarr: copy of the default theme's layout; only the marked lines differ. Everything in <body> that a design arranges is in layouts/shell. --}}
 @php($light = (require base_path('themes/paywarr/data/scheme.php'))())
+@php($mode = (require base_path('themes/paywarr/data/modes.php'))())
 @php($look = (require base_path('themes/paywarr/data/look.php'))())
 <!DOCTYPE html>
 <html class="{{ $light ? '' : 'dark' }}" lang="{{ str_replace('_', '-', app()->getLocale()) }}" @if(in_array(app()->getLocale(), config('app.rtl_locales'))) dir="rtl" @endif>
@@ -8,6 +9,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    @includeWhen($mode !== null, 'layouts.mode')
     <title>
         {{ config('app.name', 'Paymenter') }}
         @isset($title)
@@ -49,9 +51,9 @@
     {!! hook('head') !!}
 </head>
 
-{{-- Paywarr: light or dark follows the design's background color, so there is no switch; "theme" stays defined for anything that reads it. --}}
+{{-- Paywarr: light or dark follows the design's background color; a design that is both follows the class on <html> (layouts/mode). "theme" stays defined for anything that reads it. --}}
 @php($privateGuest = app()->bound('wizarr.guestLocked') && app('wizarr.guestLocked'))
-<body data-paywarr-theme="{{ config('settings.theme') }}" data-pw-page="{{ $look['page'] }}" data-pw-hero="{{ theme('hero_layout', 'design') }}" data-pw-columns="{{ theme('plan_columns', 'design') }}" data-pw-plans="{{ theme('art_plans', 'films') }}" @if(theme('art_front')) data-pw-front @endif @if(theme('art_door')) data-pw-door @endif @if($look['background']) data-pw-background @endif class="wh-v2 {{ (isset($sidebar) && $sidebar) ? 'hub-has-sidebar' : '' }} {{ $light ? '' : 'dark' }} w-full bg-background text-base min-h-screen flex flex-col antialiased {{ theme('motion', true) ? 'ag-motion' : '' }}"
+<body data-paywarr-theme="{{ config('settings.theme') }}" data-pw-page="{{ $look['page'] }}" data-pw-hero="{{ theme('hero_layout', 'design') }}" data-pw-columns="{{ theme('plan_columns', 'design') }}" data-pw-plans="{{ theme('art_plans', 'films') }}" @if(theme('art_front')) data-pw-front @endif @if(theme('art_door')) data-pw-door @endif @if($look['background']) data-pw-background @endif class="wh-v2 {{ (isset($sidebar) && $sidebar) ? 'hub-has-sidebar' : '' }} {{ $light || $mode ? '' : 'dark' }} w-full bg-background text-base min-h-screen flex flex-col antialiased {{ theme('motion', true) ? 'ag-motion' : '' }}"
     x-cloak
     x-data="{ theme: '{{ $light ? 'light' : 'dark' }}', isDark: {{ $light ? 'false' : 'true' }} }"
 >

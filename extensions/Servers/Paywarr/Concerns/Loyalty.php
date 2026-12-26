@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -152,7 +153,7 @@ trait Loyalty
             }
         }
 
-        return view('layouts.app', ['slot' => new HtmlString($ext->pageFrame(self::t('Pause your subscription'), $ext->pauseBody($service, time()), $notice, $error)), 'title' => self::t('Pause your subscription')]);
+        return CustomerPage::show('pause', self::t('Pause your subscription'), ['notice' => $notice, 'error' => $error, 'body' => $ext->pauseBody($service, time())], 'wizarr::customer.body');
     }
 
     private function pauseBody(Service $service, int $now): string
@@ -192,17 +193,6 @@ trait Loyalty
         } catch (Throwable $e) {
             return '/paywarr/pause/' . $service->id;
         }
-    }
-
-    /** A page in the client area's look: a heading, a notice or error, and the body. */
-    public function pageFrame(string $title, string $body, string $notice = '', string $error = ''): string
-    {
-        $e = fn ($v) => e((string) $v);
-
-        return '<div class="container mt-14" style="max-width:40rem"><h1 style="font-size:1.8rem;font-weight:800;margin-bottom:.8rem">' . $e($title) . '</h1>'
-            . ($notice !== '' ? '<p style="padding:.8rem 1rem;border-radius:.7rem;background:rgba(34,197,94,.12);margin-bottom:1rem">' . $e($notice) . '</p>' : '')
-            . ($error !== '' ? '<p style="padding:.8rem 1rem;border-radius:.7rem;background:rgba(239,68,68,.12);margin-bottom:1rem">' . $e($error) . '</p>' : '')
-            . $body . '</div>';
     }
 
     /* ---------------- come back ---------------- */
@@ -512,7 +502,7 @@ trait Loyalty
             . '<label style="display:grid;gap:.3rem"><span style="font-weight:600">' . $e(self::t('Their name (optional)')) . '</span><input type="text" name="name" maxlength="80" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2"></label>'
             . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2" style="justify-self:start">' . $e(self::t('Send')) . '</button></form>';
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Invite a friend'), $body, $notice, $error)), 'title' => self::t('Invite a friend')]);
+        return CustomerPage::show('invite', self::t('Invite a friend'), ['notice' => $notice, 'error' => $error, 'body' => $body], 'wizarr::customer.body');
     }
 
     /** The link to share: the friend lands in the shop and the code is added in the cart. */

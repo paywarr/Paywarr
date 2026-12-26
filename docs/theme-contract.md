@@ -99,6 +99,31 @@ A design has one scheme. The lightness of its "Background - Color" field
 decides which, so changing the colors under Settings → Theme or in Theme Studio
 changes the form controls, status colors and Paymenter's own pages with it.
 
+A design may be both. Its `theme.php` then has `$theme['modes'] = true;`, a second set of color fields named `dark-*` beside
+the `night-*` ones, a field `mode` (`device`, `light` or `dark`: what is shown first) and `mode_visitor` (may visitors switch).
+`layouts/colors` prints both sets, `.dark` on `<html>` says which counts, and `<x-theme-toggle />`, already in the shared menu,
+shows the switch. The visitor's choice is one word in a cookie, `pw_mode`, on their own device; nothing is stored in the shop.
+An empty `dark-primary` is the light accent. The accent, and the text on it, are made light or dark enough to read
+when they are printed (`data/readable.php`), so a shop's own accent works in both.
+
+## Places in the menu
+
+`data/places.php` sorts every link a customer has, from Paymenter and from extensions, under the few places people look
+for: Home, Watch, My stats, Subscriptions, Billing, Support and Shop. A place without a page is not there, so a shop
+without media servers has no Watch. An extension can say where its link belongs with `'paywarr_place' => 'support'`; links
+no place knows are in `$rest`, and a design puts them under "More". `$dock` has at most four places for a bar on a phone.
+Mark the menu with `data-pw-places`.
+
+## Shared parts for the new pages
+
+| Part | What it gives |
+| --- | --- |
+| `data/calendar.php` | The customer's subscriptions on one line of days: used, left, what comes next, when each stops without a payment, and what to pay until a day. Of any trade. Read from Paymenter's own dates and settings |
+| `data/timeline.php` | The arithmetic behind it, for any rows with days |
+| `<x-scrub>` | A drawing that is read point by point. One native slider lies over it, so pointer, touch, arrow keys and screen readers all work, and there is a table |
+| `<x-state>` | What to say instead of a figure that is not there: loading, empty, old, away, partial, none, unsupported. Never a zero |
+| `data/movement.php` | `full`, `calm` or `off`, from the design's own field or a shared `movement` |
+
 ## Media servers
 
 `media/board` and `media/more` are optional. With `media/more` a design draws what a customer sees of their media servers
@@ -118,6 +143,23 @@ gives them, the modals and Paymenter's framed pages one structure; a design sets
 - `--pw-modal-radius`: the corners of modals (otherwise the design's own radius).
 - `.pw-subtabs`: the links between the account pages, from `<x-navigation.account-tabs />`. Every design shows them,
   in its frame for `kind="account"` and on `client/account/index`, where its menu does not.
+
+### Drawing one of them yourself
+
+Each of Paywarr's own customer pages goes through one place (`CustomerPage`, and `customerPage()` in Paywarr Stats).
+A design draws a page itself with a view of that name, `views/customer/<page>.blade.php`; without one the shared view
+is used. `views/customer/frame.blade.php` changes the heading, notices and width around most of them at once.
+
+The view gets the data in the comment at the top of the shared view (`extensions/Servers/Paywarr/resources/views/customer/`),
+with `$title`, `$notice`, `$error`, and `$t()` for texts. Where the shared page is still made in PHP it also gets `$body`, ready
+to print. Keep every form's method, fields and `@csrf`. Who may open a page and what an answer does is decided before the
+view, never in it.
+
+| Made of | Pages |
+| --- | --- |
+| Data | `status`, `devices`, `challenge`, `movie-night`, `yearly`, `gift`, `coming-soon`, `catalog`, `score`, `mail-settings`, `message`, `bad-link`, `discord`, `report`, `direct-requests`, `public-invite`, `shop-access`, `shop-buy` |
+| Data and `$body` | `requests`, `stats`, `stats-history`, `stats-playback`, `stats-overview` |
+| `$body` | `help`, `guide`, `whats-new`, `pause`, `invite`, `friend-pass`, `switch-server`, `join`, `maintenance` |
 
 ## What the shop owner can change
 

@@ -6,6 +6,7 @@ use App\Helpers\ExtensionHelper;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Paymenter\Extensions\Servers\Paywarr\OwnClient;
 use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
@@ -625,18 +626,8 @@ trait Posters
             abort(404);
         }
         $all = $this->showcasePosters(200);
-        $movies = array_values(array_filter($all, fn ($i) => $i['type'] === 'movie'));
-        $shows = array_values(array_filter($all, fn ($i) => $i['type'] !== 'movie'));
-        $e = fn ($v) => e((string) $v);
-        $html = '<div class="container mt-14" style="max-width:72rem"><h1 style="font-size:2rem;font-weight:800;margin-bottom:.3rem">' . $e(self::t('The selection')) . '</h1>'
-            . '<p style="opacity:.75;margin-bottom:1.5rem">' . $e(self::t('A taste of what\'s new and popular right now. Subscribers see it all, with search, on their own apps.')) . '</p>';
-        foreach ([[self::t('Movies'), $movies], [self::t('Shows'), $shows]] as [$label, $items]) {
-            if ($items) {
-                $html .= '<h2 style="font-size:1.3rem;font-weight:700;margin:1.4rem 0 .8rem">' . $e($label) . '</h2>' . $this->posterGrid($items);
-            }
-        }
-        $html .= '<div style="text-align:center;margin:2.5rem 0"><a href="' . $e($this->shopUrl()) . '" class="bg-primary text-white font-semibold rounded-lg px-5 py-3">' . $e(self::t('See subscriptions')) . '</a></div></div>';
+        $pictures = fn (bool $movies) => array_map(fn ($i) => $this->posterSrc($i['key']), array_values(array_filter($all, fn ($i) => ($i['type'] === 'movie') === $movies)));
 
-        return view('layouts.app', ['slot' => new HtmlString($html), 'title' => self::t('The selection')]);
+        return CustomerPage::show('catalog', self::t('The selection'), ['groups' => [self::t('Movies') => $pictures(true), self::t('Shows') => $pictures(false)], 'shop' => $this->shopUrl()]);
     }
 }

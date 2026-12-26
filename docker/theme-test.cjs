@@ -6,7 +6,7 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const { BASE: base, PAYWARR_PACK: pack, PAYWARR_THEME_SHOTS: shots, PAYWARR_LOCKED: locked, PAYWARR_LAYOUT: layout } = process.env;
+const { BASE: base, PAYWARR_PACK: pack, PAYWARR_THEME_SHOTS: shots, PAYWARR_LOCKED: locked, PAYWARR_LAYOUT: layout, PAYWARR_SCHEME: scheme } = process.env;
 const [service, invoice, ticket, reset] = (process.env.PAYWARR_THEME_IDS || '').split(' ');
 const guestPages = locked ? ['/shop-access', '/login', '/password/request'] : ['/', '/products/streaming', '/products/streaming/standard', '/login', '/register', '/password/request', `/password/reset/${reset}?email=customer@example.com`, '/status'];
 const memberPages = ['/dashboard', '/', '/products/streaming', '/products/streaming/standard', '/products/streaming/standard/checkout', '/cart',
@@ -100,7 +100,7 @@ if (require.main === module) (async () => {
   };
   const browser = await chromium.launch();
   const visitor = async () => {
-    const context = await browser.newContext({ reducedMotion: 'reduce' });
+    const context = await browser.newContext({ reducedMotion: 'reduce', ...(scheme ? { colorScheme: scheme } : {}) });
     // Only this shop: no request leaves the test.
     await context.route((url) => url.origin !== new URL(base).origin, (route) => route.abort());
     return context;
@@ -205,13 +205,16 @@ if (require.main === module) (async () => {
           await member.keyboard.press('Escape');
         }
         const more = member.locator('nav .pw-more, .mc-account .pw-more').last();
-        if (width >= 1024) {
+        // A design with places (data/places.php) has My stats as one of them, and "More" only for links that fit none.
+        const places = member.locator('[data-pw-places] > a');
+        if (width >= 1024 && await places.count()) same(await member.locator(`[data-pw-places] a[href="${base}/stats"]`).count(), 1, 'My stats is one of the places', width);
+        if (width >= 1024 && (await more.count() || !await places.count())) {
           await more.locator('summary').click();
           for (const link of await more.locator('a').all()) {
             const at = await link.boundingBox();
             if (!at || at.x < 0 || at.x + at.width > width) problem('a link under More is off the screen', `${width}px`);
           }
-          same(await more.locator(`a[href="${base}/stats"]`).count(), 1, 'My stats is under More', width);
+          if (!await places.count()) same(await more.locator(`a[href="${base}/stats"]`).count(), 1, 'My stats is under More', width);
           if (shots) await member.screenshot({ path: path.join(shots, `${pack}-more-${width}.png`) });
           await more.locator('summary').click();
         }
@@ -228,6 +231,29 @@ if (require.main === module) (async () => {
         same(await member.locator('[data-pw-product]').count(), 4, 'the product cards', width);
         same(await member.getByText('Movie week', { exact: true }).count(), 1, 'the Seasons card, once in the shop', width);
       });
+      // A design that is both light and dark starts as the device is; the visitor's own choice stays on the next page and is there before a script runs.
+      if (await member.locator('.pw-mode').count()) {
+        await size(member, 1440);
+        const dark = () => member.evaluate(() => document.documentElement.classList.contains('dark'));
+        same(await dark(), scheme === 'dark', 'dark as the device is', 1440);
+        await member.locator('.pw-mode:visible').first().click();
+        same(await dark(), scheme !== 'dark', 'dark after the switch', 1440);
+        same(/<html class="dark"/.test(await (await member.request.get(base + '/dashboard')).text()), scheme !== 'dark', 'the server knows the choice', 1440);
+        await member.goto(base + '/dashboard', { waitUntil: 'networkidle' });
+        same(await dark(), scheme !== 'dark', 'dark on the next page', 1440);
+        for (const what of await look(member)) problem(what, 'the other colors 1440px');
+        await member.context().clearCookies({ name: 'pw_mode' });
+      }
+      // A drawing that is read day by day answers the arrow keys, and says the day to a screen reader.
+      const days = member.locator('.pw-scrub-in:visible').first();
+      if (await days.count()) {
+        const said = () => days.getAttribute('aria-valuetext');
+        const before = await said();
+        await days.focus();
+        await member.keyboard.press('ArrowRight');
+        if (await said() === before) problem('the arrow keys do not move the day', '1440px');
+        same((await member.locator('.pw-scrub-says b').first().innerText()).length > 2, true, 'the day is written', 1440);
+      }
       // On the phone: the whole order, to Paymenter's unpaid invoice.
       await size(member, 320);
       await member.goto(base + '/cart', { waitUntil: 'networkidle' });

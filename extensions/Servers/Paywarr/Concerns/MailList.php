@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\HtmlString;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -108,11 +109,8 @@ trait MailList
     /** What a link from a mail that doesn't check out shows (SignedLink). */
     public static function badLinkPage()
     {
-        $html = '<div class="container mt-14" style="max-width:40rem"><h1 style="font-size:1.6rem;font-weight:800;margin-bottom:.6rem">' . e(self::t('This link doesn\'t work')) . '</h1>'
-            . '<p style="opacity:.85;margin-bottom:1rem">' . e(self::t('It may have been changed on the way. Log in, and you can choose which mails you get under Account.')) . '</p>'
-            . '<a href="' . e(url('/account')) . '" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . e(self::t('Account')) . '</a></div>';
-
-        return view('layouts.app', ['slot' => new HtmlString($html), 'title' => self::t('This link doesn\'t work')]);
+        return CustomerPage::show('bad-link', self::t('This link doesn\'t work'), ['url' => url('/account'), 'label' => self::t('Account'),
+            'message' => self::t('It may have been changed on the way. Log in, and you can choose which mails you get under Account.')]);
     }
 
     /** One click: no more mails of $kind (signed; no login). $now: for the mail program's own button. */
@@ -168,13 +166,7 @@ trait MailList
         if (request()->isMethod('post') && !request()->has('on')) {
             return response('OK');
         }
-        $e = fn ($v) => e((string) $v);
-        $label = self::mailKindLabel($kind);
-        $html = '<p style="margin-bottom:1rem">' . $e($on ? self::t('Done: you get :kind by mail again.', ['kind' => $label]) : self::t('Done: no more :kind by mail. Mails about your access and subscription still come.', ['kind' => $label])) . '</p>'
-            . '<form method="post" action="' . $e($form) . '">' . csrf_field() . '<input type="hidden" name="on" value="' . ($on ? '0' : '1') . '">'
-            . '<button type="submit" class="border border-neutral rounded-lg px-4 py-2">' . $e($on ? self::t('Unsubscribe again') : self::t('Oops, turn it back on')) . '</button></form>';
-
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Mail settings'), $html)), 'title' => self::t('Mail settings')]);
+        return CustomerPage::show('mail-settings', self::t('Mail settings'), ['on' => $on, 'label' => self::mailKindLabel($kind), 'form' => $form]);
     }
 
     /**

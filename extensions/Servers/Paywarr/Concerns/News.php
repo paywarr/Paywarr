@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -151,6 +151,6 @@ trait News
         }
         $user->properties()->updateOrCreate(['key' => self::PROP_MAIL_LIST], ['name' => self::t('Send me news and offers by mail'), 'value' => '0']);
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Done'), '<p>' . e(self::t('You are off the mail list: no more news and offers by mail. Mails about your subscription still come. You can join again under Account.')) . '</p>')), 'title' => self::t('Done')]);
+        return CustomerPage::show('message', self::t('Done'), ['message' => self::t('You are off the mail list: no more news and offers by mail. Mails about your subscription still come. You can join again under Account.')]);
     }
 }
