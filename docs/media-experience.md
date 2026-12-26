@@ -153,6 +153,7 @@ Playing itself always happens in the media server's own app.
 | Design | Media parts |
 | --- | --- |
 | Crimson | Its own, all of them |
+| Paywarr Default | Its own, all of them |
 | Meridian | Its own, all of them: a disc eclipsed as far as a title is seen, and moons |
 | Nova | Its own, all of them: a lane in time for each server, with the week's titles and what comes |
 | Ember | Its own, all of them: a metal plate for each server, and posters warm as far as they are seen |
