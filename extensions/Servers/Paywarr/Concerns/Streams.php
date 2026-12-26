@@ -344,7 +344,7 @@ trait Streams
     /**
      * Tracearr's rule breaks of the last $days days, each with the
      * subscription whose user it was (or null): rule, severity, at, username,
-     * server, service. Kept 5 minutes.
+     * server, service. Kept 5 minutes. Throws when they can't be read: that is not "none".
      */
     public function sharingRows(iterable $services, int $days = 30, ?PlaySource $source = null): array
     {
@@ -352,29 +352,25 @@ trait Streams
         if ($source === null) {
             return [];
         }
-        $violations = Cache::remember('paywarr:tracearr:violations:' . $days, 300, function () use ($days, $source) {
-            try {
-                return $source->violations(time() - $days * 86400);
-            } catch (Throwable $e) {
-                Log::info('Paywarr: Tracearr\'s violations could not be read: ' . $e->getMessage());
-
-                return [];
-            }
-        });
+        $violations = Cache::remember('paywarr:tracearr:violations:' . $days, 300, fn () => $source->violations(time() - $days * 86400));
         if ($violations === []) {
             return [];
         }
         $owners = [];
         foreach ($services as $service) {
-            foreach ($this->streamAccounts(ExtensionHelper::getServiceProperties($service)) as $account) {
-                if (!isset($owners[$account]) || $service->status === 'active') {
-                    $owners[$account] = $service;
+            // As playOwners(), but the subscription; an active one before an old one.
+            foreach ($this->deviceAccounts([$service]) as $account => $servers) {
+                foreach ($servers === true ? [''] : array_keys($servers) as $server) {
+                    if (!isset($owners[$account][$server]) || $service->status === 'active') {
+                        $owners[$account][$server] = $service;
+                    }
                 }
             }
         }
         $rows = [];
         foreach ($violations as $violation) {
-            $account = strtolower((string) ($violation['server']['type'] ?? '')) . '|' . strtolower((string) ($violation['user']['username'] ?? ''));
+            $on = $owners[strtolower((string) ($violation['server']['type'] ?? '')) . '|' . strtolower((string) ($violation['user']['username'] ?? ''))] ?? [];
+            $marks = self::rowMarks(['server_id' => $violation['server']['id'] ?? '', 'server_name' => $violation['server']['name'] ?? '']);
             $rows[] = [
                 'id' => (string) ($violation['id'] ?? ''),
                 'rule' => (string) ($violation['rule']['name'] ?? 'Rule'),
@@ -382,7 +378,7 @@ trait Streams
                 'at' => strtotime((string) ($violation['created_at'] ?? '')) ?: null,
                 'username' => (string) ($violation['user']['username'] ?? ''),
                 'server' => (string) ($violation['server']['name'] ?? ''),
-                'service' => $owners[$account] ?? null,
+                'service' => array_values(array_intersect_key($on, array_flip($marks)))[0] ?? $on[''] ?? null,
             ];
         }
 

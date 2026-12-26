@@ -96,6 +96,17 @@ trait Challenges
         return $progress;
     }
 
+    /** The progress to keep, and whether the prizes are given now. While plays are missing nobody goes back, and the prizes wait three days at most. */
+    public static function challengeStep(array $c, array $progress, bool $whole, int $now): array
+    {
+        foreach ($whole ? [] : ($c['progress'] ?? []) as $user => $before) {
+            $progress[$user] = max($before, $progress[$user] ?? 0);
+        }
+        arsort($progress);
+
+        return [$progress, $now >= $c['ends'] + ($whole ? 0 : 3 * 86400)];
+    }
+
     /** Every active customer: account => user ID as challengeProgress() takes it, their Silo accounts, and playOwners(). */
     private function challengeAccounts(): array
     {
@@ -122,8 +133,8 @@ trait Challenges
         return [$byAccount, $silo, $this->playOwners($services)];
     }
 
-    /** The plays since $since, from Tracearr and Silo, as challengeProgress() takes them. */
-    private function challengePlays(int $since, array $silo, array $owners): array
+    /** The plays since $since, from Tracearr and Silo, as challengeProgress() takes them. $whole turns false when some can't be read. */
+    private function challengePlays(int $since, array $silo, array $owners, bool &$whole = true): array
     {
         $plays = [];
         if (($source = $this->playSource()) !== null) {
@@ -147,7 +158,7 @@ trait Challenges
                         !empty($p['completed']) ? max(120000, (int) ($seconds * 1000)) : (int) ($seconds * 1000), $started];
                 }
             } catch (Throwable $e) {
-                // That account's plays are missing this time.
+                $whole = false; // that account's plays are missing this time
             }
         }
 
@@ -169,20 +180,21 @@ trait Challenges
         $done = [];
         try {
             [$byAccount, $silo, $owners] = $this->challengeAccounts();
-            $plays = $this->challengePlays(min(array_column($busy, 'starts')), $silo, $owners);
+            $whole = true;
+            $plays = $this->challengePlays(min(array_column($busy, 'starts')), $silo, $owners, $whole);
         } catch (Throwable $e) {
             Log::warning('Paywarr: challenges not updated: ' . $e->getMessage());
 
             return [];
         }
         foreach ($busy as $id => $c) {
-            $all[$id]['progress'] = self::challengeProgress($c, $plays, $byAccount);
+            [$all[$id]['progress'], $ends] = self::challengeStep($c, self::challengeProgress($c, $plays, $byAccount), $whole, $now);
             $all[$id]['progress_at'] = $now;
             if ($c['announce'] && !$c['announced']) {
                 $all[$id]['announced'] = $now;
                 $this->announce('🏆 **' . $c['title'] . '**' . "\n" . $this->challengeGoalText($c) . "\n" . self::t('Prize: :prize', ['prize' => $this->prizeText($c)]) . "\n" . $this->challengeUrl());
             }
-            if (self::challengeStatus($c, $now) === 'ending') {
+            if ($ends) {
                 $all[$id]['winners'] = $this->awardChallenge($all[$id]);
                 $all[$id]['awarded'] = $now;
                 $this->announce('🏆 **' . $c['title'] . '**: ' . self::t(':count made it!', ['count' => count($all[$id]['winners'])]) . "\n" . $this->leaderboardText($all[$id]));
