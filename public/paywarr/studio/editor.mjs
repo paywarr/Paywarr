@@ -26,7 +26,7 @@ function select(label, options, value, change) {
 export function mount(root, setup) {
     const w = new Workspace(setup), u = w.ui
     const pref = 'paywarr.studio.' + setup.user
-    let busy = false, conflict = false, autosave, hover, ticket = 0, drag, fullscreen = false
+    let busy = false, conflict = false, autosave, hover, ticket = 0, drag, fullscreen = false, inspecting = false
     const main = node('main',undefined,'story')
     for (const [key,value] of Object.entries(setup.colors || {})) {
         if (/^night-[a-z-]+$/.test(key) && CSS.supports('color',value)) main.style.setProperty('--'+key,value)
@@ -99,6 +99,7 @@ export function mount(root, setup) {
         dialog.showModal()
     }
     function changeView(view, push = true) {
+        inspecting=false
         w.switchView(view)
         if (push) {
             const to = new URL(location.href)
@@ -117,6 +118,7 @@ export function mount(root, setup) {
         changeView(view)
     }
     function pick(id) {
+        inspecting=false
         u.selected = id
         render()
         right.querySelector('textarea,input,select')?.focus()
@@ -369,7 +371,22 @@ export function mount(root, setup) {
         ++ticket
         canvas.querySelector('iframe')?.remove()
     }
-    function preview(tile,page) {
+    function frameSource(html,page) {
+        const color=(key,fallback)=>{
+            const value=setup.colors?.['night-'+key]||''
+            return /^(?:#[0-9a-f]{6}|hsl\([0-9.,% ]+\))$/i.test(value) ? value : fallback
+        }
+        // The frame receives no scripts, cookie-bearing page URL, forms or customer records.
+        const header=sample(page)
+        const style='body{margin:0;padding:24px;font:15px/1.5 system-ui;overflow-wrap:anywhere;'+
+            'background:'+color('background','#10131f')+';color:'+color('base','#eef0f7')+'}'+
+            'a{color:inherit}.slot{opacity:.7;padding:12px 0}.plan,.pw-studio-card{background:'+color('background-secondary','#1b2033')+';border-radius:14px;padding:14px}'+
+            '.plan{display:flex;align-items:center;justify-content:space-between}.pw-studio-grid{display:grid;gap:12px}'+
+            '.pw-studio-center{text-align:center}.pw-studio-end{text-align:end}.pw-studio-space{height:2rem}'+
+            '@media(min-width:768px){.pw-studio-2{grid-template-columns:repeat(2,1fr)}.pw-studio-3{grid-template-columns:repeat(3,1fr)}.pw-studio-4{grid-template-columns:repeat(4,1fr)}}'
+        return '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><style>'+style+'</style><body inert>'+header.outerHTML+html
+    }
+    function preview(tile,page,delay=260) {
         cancel()
         const token = ticket
         hover = setTimeout(async()=>{
@@ -378,12 +395,13 @@ export function mount(root, setup) {
                 if (ticket!==token || !tile.isConnected) return
                 const frame=node('iframe')
                 frame.setAttribute('sandbox','')
+                frame.setAttribute('referrerpolicy','no-referrer')
                 frame.tabIndex=-1
                 frame.title='Simulated '+w.pages[page].name
-                frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="default-src \'none\'"><body>'+html
+                frame.srcdoc=frameSource(html,page)
                 tile.append(frame)
             } catch { if(ticket===token) say('Preview not available') }
-        },260)
+        },delay)
     }
     function paint() {
         cancel()
@@ -399,6 +417,10 @@ export function mount(root, setup) {
                 tile.onblur=tile.onpointerleave=cancel
                 canvas.append(tile)
             }
+        } else if (inspecting) {
+            const holder=node('div',undefined,'frame-holder')
+            canvas.append(holder)
+            preview(holder,u.page,0)
         } else canvas.append(outline(u.page,true))
     }
     function storyline() {
@@ -471,6 +493,7 @@ export function mount(root, setup) {
             location.assign(next)
         }),select('Page',picks,u.page,p=>choose(p)))
         for (const [id,name] of Object.entries(devices)) bar.append(button(name,()=>{u.device=id;render()},u.device===id))
+        if(u.view!=='pages') bar.append(button(inspecting?'Back to editing':'Preview',()=>{inspecting=!inspecting;render()}))
         bar.append(button(u.mode==='simple'?'Advanced':'Simple',()=>{u.mode=u.mode==='simple'?'advanced':'simple';render()}),
             button('Undo',()=>edit(()=>w.undo())),button('Redo',()=>edit(()=>w.undo(1))),
             button(fullscreen?'Exit full screen':'Full screen',()=>{fullscreen=!fullscreen;render()}),
@@ -504,7 +527,7 @@ export function mount(root, setup) {
         if(command && e.key.toLowerCase()==='z') edit(()=>w.undo(e.shiftKey?1:-1))
         else if(command && e.key.toLowerCase()==='s') save()
         else if(command && e.key.toLowerCase()==='d' && id) edit(()=>w.duplicate(id))
-        else if(e.key==='Escape') {fullscreen=false;u.selected=null;render()}
+        else if(e.key==='Escape') {inspecting=false;fullscreen=false;u.selected=null;render()}
         else if(onCanvas && e.key.toLowerCase()==='f') {fullscreen=!fullscreen;render()}
         else if(onCanvas && row && e.key.toLowerCase()==='h') edit(()=>w.change(id,{hidden:!row.node.hidden}))
         else if(onCanvas && row && e.key.toLowerCase()==='m') {

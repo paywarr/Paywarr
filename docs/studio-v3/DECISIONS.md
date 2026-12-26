@@ -57,3 +57,5 @@ Existing single, rail and board dashboards bypass pack content, so they also nee
 S3c exposes existing local theme raster assets by allowlisted field ID only. Free-form URLs remain unavailable until the S4 link policy. Missing alt text may be drafted but is rejected on publish.
 
 S3 needs stage selection and visibility editing. Use the S6 server predicate early, with pending-only service histories classified as new and only due pending invoices counted. Suspensions without a reliable cause do not prove nonpayment. Revisit this against evidence before S6 acceptance. Request-local data is keyed by principal. Simulated customers have no live reader.
+
+The preview uses the same server renderer without dispatching customer routes, executing scripts or resolving a real principal. Exact scheme, host and port are required before forwarding even a staff-scoped legacy marker.

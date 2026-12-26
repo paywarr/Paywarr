@@ -109,3 +109,10 @@
 .story footer [data-part]:disabled{background:repeating-linear-gradient(45deg,var(--field),var(--field) 5px,var(--line) 5px,var(--line) 6px);color:var(--muted)}
 .story footer [data-part][aria-pressed=true]:enabled{background:color-mix(in srgb,var(--accent) 18%,var(--field));color:var(--accent)}
 @media(max-width:900px){.story footer{max-height:160px}.story footer [data-part]{min-height:40px}}
+.story .frame-holder{position:relative;height:100%;margin:auto}
+.story .frame-holder iframe{pointer-events:auto}
+.story [data-device=small] .frame-holder{width:320px}
+.story [data-device=mobile] .frame-holder{width:390px}
+.story [data-device=tablet] .frame-holder{width:768px}
+.story [data-device=desktop] .frame-holder{width:1280px}
+.story .frame-holder iframe{inset:0;width:100%;height:100%}

@@ -8,7 +8,6 @@ includes:
 parameters:
     scanFiles:
         - /src/tools/server-identity-migrate.php
-        - /app/app/Classes/helpers.php
     # Known, not analysed: Paywarr Console asks this gateway whether its server answers.
     scanDirectories:
         - /src/extensions/Gateways/PaywarrBTCPay

@@ -1,5 +1,7 @@
 # Claude design handover · Studio V3
 
+S3e: use Preview to inspect the synthetic, server-rendered layout. Verify latest CI via gh pr checks 294. Continue the widget set using only existing authorized provider results, then finish the S3 experience.
+
 S3d: check latest PHPStan, Console and Firefox results. Verify real preview stage changes and account permissions. Recent studio tests are under tests/studio and wired into tests/run.sh, tests/overlay/run.sh and .github/workflows/tests.yml.
 
 S3c: check pointer ordering on Firefox CI before closing the input issue. Content and layout widgets use schema-driven controls. Next focus on the live canvas and signed-in commerce providers.

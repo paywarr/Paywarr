@@ -31,8 +31,12 @@ final class Preview
         abort_unless(isset($pages[$page]), 404);
         $html = '';
         foreach ($pages[$page]['layout'] as $entry) {
-            $html .= isset($entry['slot']) ? '<div class="slot">' . e(__(ucfirst($entry['slot']))) . '</div>'
-                : \Paywarr\Studio\Layout::render($document, $design, $page . '.' . $entry['region'], $audience);
+            if (isset($entry['slot'])) {
+                $html .= '<div class="slot">' . e(__(ucfirst($entry['slot']))) . '</div>';
+                continue;
+            }
+            $region = $entry['region'];
+            $html .= '<div data-region="' . e($region) . '">' . \Paywarr\Studio\Layout::render($document, $design, "$page.$region", $audience) . '</div>';
         }
 
         return $html;
@@ -61,6 +65,21 @@ final class Preview
         return 'paywarr-theme-studio:' . Auth::id() . ':' . $mark;
     }
 
+    /** Never propagate a staff preview marker to a different authority. */
+    public static function sameOrigin(string $origin, string $target): bool
+    {
+        if (str_contains($target, '\\') || preg_match('/[\x00-\x20]/', $target)) {
+            return false;
+        }
+        $from = parse_url($origin);
+        $to = parse_url($target);
+
+        return is_array($from) && is_array($to) && isset($from['scheme'], $from['host'])
+            && !isset($to['user']) && !isset($to['pass'])
+            && $from['scheme'] === ($to['scheme'] ?? null) && $from['host'] === ($to['host'] ?? null)
+            && ($from['port'] ?? null) === ($to['port'] ?? null);
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         $mark = $request->isMethod('GET') ? $request->query->all()[self::QUERY] ?? null : null;
@@ -81,9 +100,12 @@ final class Preview
 
         $response = $next($request);
         // A page that leads on to another one of the shop is still the preview there.
-        if ($response->isRedirection() && str_starts_with($to = (string) $response->headers->get('Location'), url('/'))) {
-            $response->headers->set('Location', $to . (str_contains($to, '?') ? '&' : '?') . self::QUERY . '=' . $mark);
+        if ($response->isRedirection() && self::sameOrigin(url('/'), $to = (string) $response->headers->get('Location'))) {
+            [$address, $fragment] = array_pad(explode('#', $to, 2), 2, null);
+            $response->headers->set('Location', $address . (str_contains($address, '?') ? '&' : '?') . self::QUERY . '=' . $mark
+                . ($fragment !== null ? '#' . $fragment : ''));
         }
+        $response->headers->set('Referrer-Policy', 'no-referrer');
         $response->headers->set('Cache-Control', 'no-store, private');
         // The preview only looks. Its older copy of the session would erase what the studio said meanwhile ("Published").
         $request->session()->setHandler(new NullSessionHandler());

@@ -169,17 +169,18 @@ final class Layout
         self::validate($document, $design);
         [$page, $region] = explode('.', $area, 2);
 
-        return self::draw($document['pages'][$page]['regions'][$region] ?? [], $audience ?? Audience::sample('guest'));
+        return self::draw($document['pages'][$page]['regions'][$region] ?? [], $audience ?? Audience::sample('guest'), $design);
     }
 
     /** Only raster files already configured by the native design, never a document-supplied path. */
-    private static function image(array $props, string $variant, string $id): string
+    private static function image(array $props, string $variant, string $id, string $design): string
     {
         $alt = trim($props['alt'] ?? '');
         if ($alt === '') {
             return '';
         }
-        $file = theme($props['image'] ?? 'art_front');
+        $field = $props['image'] ?? 'art_front';
+        $file = config("settings.theme_{$design}_$field");
         if (!is_string($file) || !preg_match('~^(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.(?:png|webp|jpe?g)$~iD', $file)) {
             return '';
         }
@@ -188,7 +189,7 @@ final class Layout
         return '<img ' . $id . ' loading="lazy" class="pw-studio-' . $variant . '" alt="' . htmlspecialchars($alt, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '" src="' . $src . '">';
     }
 
-    private static function draw(array $nodes, Audience $audience): string
+    private static function draw(array $nodes, Audience $audience, string $design): string
     {
         $html = '';
         foreach ($nodes as $node) {
@@ -223,9 +224,9 @@ final class Layout
                 'core.hero' => "<section $id class=\"pw-studio-$variant\"><h2>$title</h2><p>$text</p></section>",
                 'core.button' => $text === '' ? '' : "<a $id class=\"pw-studio-button pw-studio-$variant\" href=\"$link\">$text</a>",
                 'core.faq' => $title === '' ? '' : "<details $id$open><summary>$title</summary><p>$text</p></details>",
-                'core.image' => self::image($node['props'] ?? [], $variant, $id),
-                'core.section' => "<section $id class=\"pw-studio-$align pw-studio-$variant\">" . self::draw($node['children'] ?? [], $audience) . '</section>',
-                'core.grid', 'core.columns' => "<div $id class=\"pw-studio-grid pw-studio-$columns pw-studio-$variant\">" . self::draw($node['children'] ?? [], $audience) . '</div>',
+                'core.image' => self::image($node['props'] ?? [], $variant, $id, $design),
+                'core.section' => "<section $id class=\"pw-studio-$align pw-studio-$variant\">" . self::draw($node['children'] ?? [], $audience, $design) . '</section>',
+                'core.grid', 'core.columns' => "<div $id class=\"pw-studio-grid pw-studio-$columns pw-studio-$variant\">" . self::draw($node['children'] ?? [], $audience, $design) . '</div>',
                 default => throw new InvalidArgumentException('No renderer for component'),
             };
         }
