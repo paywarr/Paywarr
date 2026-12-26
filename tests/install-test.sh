@@ -42,7 +42,9 @@ echo "  ok    installs"
 
 echo mine > "$PM/extensions/Others/PaywarrSeasons/marker"
 echo mine > "$PM/extensions/Others/PaywarrStats/marker"
+mkdir -p "$PM/themes/paywarr-cinema/views" "$PM/public/paywarr-cinema" "$PM/themes/paywarr-own/views"
 bash "$ROOT/install.sh" "$PM" >/dev/null 2>&1 || true
+[ ! -e "$PM/themes/paywarr-cinema" ] && [ ! -e "$PM/public/paywarr-cinema" ] && [ -d "$PM/themes/paywarr-own/views" ] || fail "a removed design should go, and a shop's own theme stay"
 [ ! -e "$PM/extensions/Others/PaywarrSeasons/marker" ] && [ -f "$PM/extensions/Others/PaywarrSeasons/seasons.js" ] || fail "installing again should replace the folder"
 [ ! -e "$PM/extensions/Others/PaywarrStats/marker" ] && [ -f "$PM/extensions/Others/PaywarrStats/PaywarrStats.php" ] || fail "installing again should replace Stats"
 leftovers

@@ -1,1 +1,0 @@
-<header class="cn-tonight"><h1 data-pw-headline><span>{{ $greeting }},</span> {{ $first }}</h1><a class="cn-button is-ghost" href="{{ route('home') }}" wire:navigate>{{ __('navigation.shop') }}</a></header>

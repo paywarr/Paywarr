@@ -12,22 +12,20 @@ Reopen the Theme tab to configure that design's colors, logo display and home
 page options. Paymenter keeps those settings per theme. The choice applies to
 the entire storefront and member area.
 
-**Retired:** Paywarr V2, Premium Portal, Cinema, Bento and Modern Commerce. A shop on one of them gets Paywarr Default at
-the first start with this version. Its texts, logo, pictures, layout, menu, parts and accent come along, and it opens in
-dark as before; its other colors do not, because the new design has a light and a dark set. If the shop had already set up
-Paywarr Default, that is used as it is. Nothing of the old design is deleted: choose it again and it looks as it did, and
-the shop is not moved a second time. A later version removes the five; a shop that still uses one is then moved for good.
-An older image does not have Paywarr Default if it is from before that design: it shows Paymenter's own theme until you
-choose the old one again.
+**Retired:** Paywarr V2. A shop on it gets Paywarr Default at the first start with this version. Its texts, logo, pictures,
+layout, menu, parts and accent come along, and it opens in dark as before; its other colors do not, because the new design
+has a light and a dark set. If the shop had already set up Paywarr Default, that is used as it is. Nothing of the old design
+is deleted: choose it again and it looks as it did, and the shop is not moved a second time. An older image does not have
+Paywarr Default if it is from before that design: it shows Paymenter's own theme until you choose the old one again.
+
+**Removed:** Premium Portal, Cinema, Bento and Modern Commerce, which only Dev images had. A shop still on one of them moves
+to Paywarr Default in the same way, for good. Its old settings stay in the database, so an earlier image finds them again.
+`install.sh` removes their folders from an installation without Docker.
 
 | Design | Directory in the selector | Dashboard layout |
 | --- | --- | --- |
 | Paywarr Default (new) | `paywarr-default` | Every subscription on one calendar, whatever it is; with media servers also what to go on watching, servers, requests and the last 30 days; then billing and support |
 | Paywarr V2 | `paywarr` | Member activity followed by the account overview |
-| Premium Portal | `paywarr-premium-portal` | Membership activity with an account rail on wide screens |
-| Cinema | `paywarr-cinema` | Wide media shelves, larger artwork and a separate account section |
-| Bento | `paywarr-bento` | Compact summary tiles and a responsive board of member tasks |
-| Modern Commerce | `paywarr-modern-commerce` | Billing and services first, followed by member activity |
 | Meridian | `paywarr-meridian` | A dial of the days ahead with a ring for each service, then member activity, billing and the latest conversation |
 | Nova | `paywarr-nova` | A river with a column for each day, each service as a stream that runs dry until it is paid again, payments month by month, billing and support |
 | Ember | `paywarr-ember` | A wallet with a card for each service, punched for each day used, then member activity, billing and support |

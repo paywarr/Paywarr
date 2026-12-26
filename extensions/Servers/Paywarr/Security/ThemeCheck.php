@@ -35,7 +35,7 @@ class ThemeCheck extends Command
     /** What was moved and when, so that it happens once. */
     public const RETIRED = 'paywarr_retired_theme';
 
-    /** Retired designs => name, and the accent each has when the shop chose none. */
+    /** Retired designs => name, and the accent each has when the shop chose none. All but the first are removed; a shop still on one is moved. */
     public const RETIRED_DESIGNS = [
         'paywarr' => ['Paywarr V2', 'hsl(213,85%,65%)'],
         'paywarr-bento' => ['Bento', 'hsl(223,84%,45%)'],

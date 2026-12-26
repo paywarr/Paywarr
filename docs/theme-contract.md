@@ -7,8 +7,9 @@ it shares with the others, and what happens when something is missing.
 ## Supported designs
 
 Six designs are supported from the [Next Experience](next-experience.md#the-new-default-and-the-retired-designs) on: Paywarr Default, Meridian, Nova, Ember, Jade
-and Crimson. Paywarr Default is the reference for how a design uses each shared part. Paywarr V2, Bento, Cinema, Modern Commerce and Premium Portal are
-retired: shops on them [move](theme.md) at the first start, they can still be chosen, and they get nothing new until they are removed.
+and Crimson. Paywarr Default is the reference for how a design uses each shared part. Paywarr V2 is
+retired: shops on it [move](theme.md) at the first start, it can still be chosen, and it gets nothing new. Bento, Cinema, Modern Commerce and
+Premium Portal are removed.
 
 ## Audit of the customer pages
 
@@ -198,19 +199,13 @@ so a design mostly follows them in its stylesheet. An empty field is the design'
 ## Drawings and motion
 
 Nova brings no pictures: its strands of light and northern light are drawn on a canvas by its own `script.js`, on
-the chosen subscription, the front page and a payment under way. Meridian and Ember draw no films and name no trade: Meridian's ring of light is CSS in its own stylesheet, and Ember's
+the chosen subscription, the front page and a payment under way. Meridian and Ember name no trade: Meridian's ring of light is CSS in its own stylesheet, and Ember's
 metal is too (`x-mark`, `x-plate`), with a script for what follows the pointer, the page and a payment. Jade's metal is CSS as well, with one small
 grain in `art/`, and its script draws the lock of a payment on one canvas that is painted only when the count changes. Crimson has no picture either: its slabs and light are CSS, and its script moves them and
-draws the gate of a payment from plain elements. The others are places
-where films are watched or found: Premium Portal a picture palace with velvet and a stage
-(`x-stage`, `x-engraving`), Cinema the auditorium (`x-scene`), Bento the start screen of a television (`x-blocks`,
-`x-player`, `x-art`), Modern Commerce a video shop (`x-rack`, `x-case`).
+draws the gate of a payment from plain elements.
 
-They share one set of eight drawn film stills, `<x-film :nr="…">` in `theme-packs/common`, one per genre. A product
-without a picture gets the still of its id, so it looks the same on every page. A design may recolor the stills with the
-six variables on `.pw-film`. `.pw-show` lets several follow each other. Where "Show the selection to visitors" is on,
-`$posters` from `themes/paywarr/data/storefront.php` holds real posters, which Bento and Modern Commerce show on their
-front page; a poster that fails to load leaves the drawn still in place.
+Where "Show the selection to visitors" is on, `$posters` from `themes/paywarr/data/storefront.php` holds real posters, which
+Paywarr Default and Crimson show on their front page.
 
 The drawings are CSS and small Blade components, without scripts or files from elsewhere. They are hidden from
 screen readers and never carry something the page does not also say in text. Everything that moves by itself is inside

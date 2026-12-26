@@ -154,7 +154,7 @@ By decision D1, phase 5 (Customer Experience) now comes before phases 0–1.
 | NP Prototypes | All seven approved by the owner 2026-12-26 |
 | N3 to N9, ND Paywarr Default, NR Move from the retired designs | Merged 2026-12-26 (#273 to #282) |
 | N10 Whole check | Passed with simulated services; [what was not run](next-experience.md#n10-the-whole-check) |
-| Remove the five retired designs | Not started; a pull request of its own. They stay as a way back until then |
+| Remove Bento, Cinema, Modern Commerce and Premium Portal | In review; a pull request of its own. Paywarr V2 stays as a way back |
 
 Next: try the Dev image with real media services and a real iPhone, then #270 (a BTCPay test that failed once). A stable release needs its own review and approval.
 

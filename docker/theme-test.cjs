@@ -122,7 +122,7 @@ if (require.main === module) (async () => {
     if (!await page.evaluate((theme) => [...document.styleSheets].some((s) => s.href?.includes(`/${theme}/assets/appearance-`) && s.cssRules.length), pack)) problem('its stylesheet is missing', at);
     for (const what of await look(page)) problem(what, at);
     // A category with one product must not blow its picture up to the whole page.
-    for (const tall of await page.locator('[data-pw-product] :is(img, .pw-film):visible').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().height)).filter((h) => h > 620))) problem(`a subscription's picture is ${tall}px high`, at);
+    for (const tall of await page.locator('[data-pw-product] img:visible').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().height)).filter((h) => h > 620))) problem(`a subscription's picture is ${tall}px high`, at);
     if (!shots) return;
     await fs.mkdir(shots, { recursive: true });
     const file = [pack, who, address.replace(reset, '').replace(/^\/|\/$/g, '').replace(/\W+/g, '-') || 'shop', width].join('-');
@@ -204,7 +204,7 @@ if (require.main === module) (async () => {
           for (const what of await look(member)) problem(what, `the open menu ${width}px`);
           await member.keyboard.press('Escape');
         }
-        const more = member.locator('nav .pw-more, .mc-account .pw-more').last();
+        const more = member.locator('nav .pw-more').last();
         // A design with places (data/places.php) has My stats as one of them, and "More" only for links that fit none.
         const places = member.locator('[data-pw-places] > a');
         if (width >= 1024 && await places.count()) same(await member.locator(`[data-pw-places] a[href="${base}/stats"]`).count(), 1, 'My stats is one of the places', width);
