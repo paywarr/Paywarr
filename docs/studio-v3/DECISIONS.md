@@ -51,3 +51,5 @@ S1 acceptance evidence uses real Blade on empty commerce fixtures with a synthet
 Keep exact native output assertions, including the Seasons stylesheet. Reset request-scoped test state, never filter output.
 
 S3a uses plain modules, one reversible browser document and the existing Livewire page at an opt-in query. No preview route executes customer actions. The initial isolated preview only renders configured regions with protected slot labels. Additional layout features must keep server validation and individual action grants.
+
+Existing single, rail and board dashboards bypass pack content, so they also need additive markers. Keep their mandatory membership hook intact. Server roles gate editing a layout-bearing draft even via the older editor.

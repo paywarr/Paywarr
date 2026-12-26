@@ -29,6 +29,9 @@ export function mount(root, setup) {
     const pref = 'paywarr.studio.' + setup.user
     let busy = false, conflict = false, autosave, hover, ticket = 0, drag, fullscreen = false
     const main = node('main',undefined,'story')
+    for (const [key,value] of Object.entries(setup.colors || {})) {
+        if (/^night-[a-z-]+$/.test(key) && CSS.supports('color',value)) main.style.setProperty('--'+key,value)
+    }
     const bar = node('header'), body = node('div',undefined,'desk')
     const left = node('aside'), right = node('aside'), canvas = node('section'), strip = node('footer')
     const status = node('output','Draft opened')
@@ -253,9 +256,31 @@ export function mount(root, setup) {
         right.append(controls,button(n.locked?'Unlock':'Lock',()=>edit(()=>w.change(n.id,{locked:!n.locked}))))
         if (u.mode==='advanced') right.append(node('p',row.region+' / '+n.type+' · v'+n.version))
     }
+    function sample(page) {
+        const sample = node('div', undefined, 'sample')
+        if (page === 'home') {
+            sample.append(node('small','STOREFRONT'),node('h2','Find your next plan'),node('p','Explore products and subscriptions.'))
+            return sample
+        }
+        const messages = {guest:'Sign in to see your account',new:'Ready to get started?',active:'Your access is active',many:'Three active services',unpaid:'An invoice is due',expired:'Your plan has ended'}
+        const summary = node('div',undefined,'summary')
+        summary.append(node('small',messages[u.stage]),node('h2',u.stage==='guest'?'Welcome':'Hello Alex'))
+        sample.append(summary)
+        if (!['new','guest'].includes(u.stage)) {
+            const card=node('div',undefined,'plan')
+            const words=node('div')
+            words.append(node('strong','Standard plan'), node('p',u.stage==='unpaid'?'Payment due':u.stage==='expired'?'Expired':'Renews in 19 days'))
+            card.append(words,node('strong','$12.00'),node('span',u.stage==='unpaid'?'Pay invoice':'Manage','mock-action'))
+            sample.append(card)
+        }
+        return sample
+    }
     function outline(page, editable) {
         const sheet = node('div',undefined,'sheet')
-        sheet.append(node('h2',w.pages[page].name))
+        const menu = node('div',undefined,'sample-nav')
+        menu.append(node('strong',setup.designs[setup.design]),node('span','Home'),node('span','Shop'),node('span','Account'))
+        sheet.append(menu)
+        if (!editable) sheet.append(node('h2',w.pages[page].name))
         const draw = (parent,list,key) => {
             if (editable) target(parent,key)
             list.forEach((n,i)=>{
@@ -264,6 +289,9 @@ export function mount(root, setup) {
                 const title=n.props?.text || w.widgets[n.type].name
                 if (editable) {
                     const el=button(title,()=>pick(n.id),u.selected===n.id)
+                    el.dataset.id=n.id
+                    el.tabIndex=-1
+                    el.className='display-'+n.type.split('.').pop()+' variant-'+(n.variant || 'default')
                     draggable(el,{id:n.id})
                     target(el,key,i)
                     part.append(el)
@@ -273,7 +301,10 @@ export function mount(root, setup) {
             })
         }
         for(const area of w.pages[page].layout) {
-            if (area.slot) sheet.append(node('div','🔒 '+area.slot,'slot'))
+            if (area.slot) {
+                if (['access','membership'].includes(area.slot)) sheet.append(sample(page))
+                else sheet.append(node('div','Extensions · Simulated','slot'))
+            }
             else {
                 const region=node('div',undefined,'area')
                 const parts=w.doc.pages[page]?.regions?.[area.region]||[]
@@ -326,9 +357,13 @@ export function mount(root, setup) {
         main.dataset.stage = u.stage
         main.dataset.view = u.view
         main.classList.toggle('full',fullscreen)
+        const switcher=node('div',undefined,'views')
+        switcher.setAttribute('role','group')
+        switcher.setAttribute('aria-label','Workspace')
         const views = ['customer','pages','edit'].map(v=>button(v[0].toUpperCase()+v.slice(1),()=>changeView(v),u.view===v))
         const picks = Object.fromEntries(Object.entries(w.pages).map(([id,p])=>[id,p.name]))
-        bar.replaceChildren(close,...views,select('Theme',setup.designs,setup.design,design=>{
+        switcher.append(...views)
+        bar.replaceChildren(close,switcher,select('Theme',setup.designs,setup.design,design=>{
             const next=new URL(location.href)
             next.searchParams.set('design',design)
             location.assign(next)
@@ -352,13 +387,39 @@ export function mount(root, setup) {
         if (e.target.closest('input,textarea,select,dialog')) return
         const id=u.selected, row=w.locate(id)
         const command = e.ctrlKey || e.metaKey
+        const onCanvas=canvas.contains(e.target) && u.view!=='pages'
+        if(onCanvas && !e.altKey && ['ArrowDown','ArrowUp'].includes(e.key)) {
+            const parts=[...canvas.querySelectorAll('[data-id]')]
+            const at=parts.findIndex(p=>p.dataset.id===id)
+            const next=parts[at+(e.key==='ArrowDown'?1:-1)]
+            if(next) {
+                u.selected=next.dataset.id
+                render()
+                canvas.querySelector('[data-id="'+u.selected+'"]')?.focus()
+            }
+            e.preventDefault()
+            return
+        }
         if(command && e.key.toLowerCase()==='z') edit(()=>w.undo(e.shiftKey?1:-1))
         else if(command && e.key.toLowerCase()==='s') save()
         else if(command && e.key.toLowerCase()==='d' && id) edit(()=>w.duplicate(id))
         else if(e.key==='Escape') {fullscreen=false;u.selected=null;render()}
+        else if(onCanvas && e.key.toLowerCase()==='f') {fullscreen=!fullscreen;render()}
+        else if(onCanvas && row && e.key.toLowerCase()==='h') edit(()=>w.change(id,{hidden:!row.node.hidden}))
+        else if(onCanvas && row && e.key.toLowerCase()==='m') {
+            right.querySelector('[aria-label="Move to"]')?.focus()
+            e.preventDefault()
+            return
+        }
+        else if(row && e.altKey && e.key==='ArrowRight') edit(()=>w.move(id,row.list[row.at-1]?.id))
+        else if(row && e.altKey && e.key==='ArrowLeft') {
+            const parent=w.locate(row.parent)
+            if(parent) edit(()=>w.move(id,parent.parent,parent.at+1))
+        }
         else if(row && e.altKey && ['ArrowDown','ArrowUp'].includes(e.key)) edit(()=>w.move(id,row.parent,Math.max(0,row.at+(e.key==='ArrowUp'?-1:1))))
         else if(row && canvas.contains(e.target) && e.key==='Delete') edit(()=>w.remove(id))
         else return
+        if(onCanvas) (canvas.querySelector('[data-id="'+u.selected+'"]') || canvas).focus()
         e.preventDefault()
     }
     const unload=e=>{if(w.dirty)e.preventDefault()}

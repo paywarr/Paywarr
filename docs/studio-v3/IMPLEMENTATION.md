@@ -147,7 +147,7 @@ The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demo
 | Choose page and theme, page hierarchy, choose sections | SPEC 1, 2 | A, B, C | S3 partial |
 | Free change between customer, all pages, focused editing | SPEC 2, Three views | C | S3 partial |
 | Sections, containers, columns, grids, widgets; duplicate and remove | SPEC 2, 4 | A, B, C | S1 regions tested with active Seasons card, four widget types, S3 pending |
-| Drag and drop with drop targets, outlines, handles, lines, empty places, refusals; keyboard and list instead | SPEC 2, Placing | A, B, C | S3 partial |
+| Drag and drop with drop targets, outlines, handles, lines, empty places, refusals; keyboard and list instead | SPEC 2, Placing | A, B, C | S3 partial, automated mouse and key ordering |
 | Fixed and locked parts | section 2, Page areas | A, B, C (system locks). An owner's own lock on a part is not shown | S3 partial |
 | Reusable sections, global components | SPEC 2, Widgets | A, B, C | S7 |
 | Who sees a part: customer states, screens, capabilities; also product and category | section 3 | A, B, C, without product and category | S6 |
@@ -161,7 +161,7 @@ The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demo
 | Six themes; duplicate, name, manage, inherit improvements, reset; templates; import and export | section 2, S0 | A, B, C. Adopting a changed parent is not shown | S5, S7 |
 | Ordinary shops and media hosting | SPEC 2 | A, B, C | S3, S6 |
 | Autosave, drafts, preview, publish, undo, history, summaries, bringing back, conflicts, recovery | SPEC 2, section 4 | A, B, C | S1 local DB tests passed (snapshot guard, document persistence and history), S7 pending |
-| Desktop, tablet, phone and 320 px previews; full screen | SPEC 5 | A, B, C | S3 partial |
+| Desktop, tablet, phone and 320 px previews; full screen | SPEC 5 | A, B, C | S3 partial, editor widths tested |
 | Editor in light and dark, on small screens, WCAG 2.2 AA | SPEC 3, 5, 6 | A, B, C | S3, S10 |
 | Resizable panels, layer tree, CSS drawer | SPEC 2, Panels | A | S3, S5 |
 | Guided setup and ready-made ideas | SPEC 2, Guided setup | B | S7 |

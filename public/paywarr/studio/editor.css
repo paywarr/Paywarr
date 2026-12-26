@@ -66,3 +66,32 @@
     .story section{order:-1}
     .story .sheet{padding:12px}
 }
+.story .views{display:flex;gap:3px}
+.story header{padding:6px;gap:4px}
+.story header :is(button,select,a){font-size:12px;padding:6px}
+.story header select{appearance:auto;background-image:none}
+.story header output{min-width:76px;font-size:12px}
+.story .sheet{background:var(--night-background,#10131f);color:var(--night-base,#eef0f7);--line:var(--night-neutral,#323951);--field:var(--night-background-secondary,#1b2033);padding:clamp(12px,4cqw,40px)}
+.story .sheet p{color:inherit;opacity:.8;margin:4px 0}
+.story .sample-nav,.story .plan{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.story .sample-nav{font-size:12px;padding-bottom:18px;border-bottom:1px solid var(--line)}
+.story .sample-nav strong,.story .plan>div{margin-right:auto}
+.story .sample-nav strong:before{content:'';display:inline-block;width:12px;height:12px;background:var(--night-primary,#7fdca0);border-radius:4px;margin-right:8px}
+.story .sample{padding:26px 0 16px}
+.story .sample h2{font-size:clamp(21px,4cqw,34px);line-height:1.2}
+.story .sample small{font-size:13px}
+.story .sample small:before{content:'●';color:var(--night-primary,#7fdca0);margin-right:8px}
+.story .plan,.story .mock-action{background:var(--field);border:1px solid var(--line);border-radius:12px;padding:18px}
+.story .mock-action{padding:6px 12px;font-size:12px}
+.story .area,.story .part{border:0;padding:3px;margin:4px auto}
+.story .area:has(>span){opacity:.7;padding:12px;text-align:center;border:1px dashed currentColor;font-size:12px;text-transform:capitalize}
+.story .part>button{padding:12px;font-size:15px;white-space:pre-wrap;overflow-wrap:anywhere;border:2px solid transparent;background:transparent;color:inherit}
+.story .part>button[aria-pressed=true],.story .part>button:hover{border-color:var(--accent);font-weight:inherit}
+.story .part>.display-banner{background:var(--field)}
+.story .part>.variant-heading{font-size:22px;font-weight:600}
+.story .part>.variant-strong{font-weight:bold}
+.story .tile{padding:4px}
+.story .tile .sheet{padding:18px}
+.story :is(.slot,.region){text-transform:capitalize}
+.story header button:last-child[aria-pressed=false]{background:var(--field);color:inherit}
+@media(max-width:900px){.story :is(button,input,select){min-height:40px}}

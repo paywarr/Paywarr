@@ -58,3 +58,8 @@ foreach ($invalid as $i => $bad) {
     }
 }
 echo "Six designs, 30 markers, " . count($invalid) . " rejected documents\n";
+
+$arranged = file_get_contents("$root/themes/paywarr/views/dashboard/arranged.blade.php");
+foreach (['dashboard.main', 'dashboard.end'] as $location) {
+    checkStudio(substr_count($arranged, "'$location'") === 1, 'Alternate arrangement bypasses ' . $location);
+}

@@ -134,6 +134,9 @@ class ThemeStudio extends Page implements HasForms
         $this->rev = $state['revision'];
 
         return [
+            'colors' => array_intersect_key($state['draft']['values'] ?? $state['published'], array_flip([
+                'night-primary', 'night-base', 'night-background', 'night-background-secondary', 'night-muted', 'night-neutral',
+            ])),
             'document' => $state['layout'], 'live' => $state['live'],
             'widgets' => Layout::widgets(), 'pages' => Layout::pages(),
             'canPublish' => self::allowsStudio('publish'),
@@ -483,6 +486,9 @@ class ThemeStudio extends Page implements HasForms
     private function authorizeChange(): void
     {
         Gate::authorize('has-permission', 'admin.settings.update');
+        if (!empty(Designs::draft($this->design)['layout'])) {
+            abort_unless(self::allowsStudio('edit'), 403);
+        }
     }
 
     private function load(): void
