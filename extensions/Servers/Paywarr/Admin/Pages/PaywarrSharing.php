@@ -15,6 +15,7 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
@@ -62,6 +63,13 @@ class PaywarrSharing extends Page implements HasTable
     public static function getNavigationBadgeTooltip(): ?string
     {
         return 'In the last 7 days';
+    }
+
+    public function getSubheading(): ?string
+    {
+        self::rows();
+
+        return Cache::get('paywarr:admin:sharing:unread') ? 'Tracearr or Tautulli can\'t be read right now, so rule breaks are missing here. Stream limits are complete.' : null;
     }
 
     public function content(Schema $schema): Schema
@@ -121,7 +129,15 @@ class PaywarrSharing extends Page implements HasTable
             }
             $first = $ours()->first();
             $wizarr = $first ? (new Paywarr([]))->forService($first) : new Paywarr([]);
-            foreach ($wizarr->sharingRows($noting(fn ($column) => fn ($query) => $query->where($column, Paywarr::PROP_USERS)->orWhere($column, 'like', Paywarr::PROP_USERS . ':%'))->lazy()) as $i => $row) {
+            $breaks = [];
+            try {
+                $breaks = $wizarr->sharingRows($noting(fn ($column) => fn ($query) => $query->where($column, Paywarr::PROP_USERS)->orWhere($column, 'like', Paywarr::PROP_USERS . ':%'))->lazy());
+                Cache::forget('paywarr:admin:sharing:unread');
+            } catch (Throwable $e) {
+                Log::info('Paywarr: rule breaks could not be read: ' . $e->getMessage());
+                Cache::put('paywarr:admin:sharing:unread', true, 360);
+            }
+            foreach ($breaks as $i => $row) {
                 $service = $row['service'];
                 $rows['r' . $i] = ['at' => (int) $row['at'], 'kind' => 'rule', 'user' => $service?->user_id, 'customer' => $service ? $name($service) : $row['username'] . ' (no subscription)',
                     'product' => $service ? (string) ($service->product->name ?? '') . ' #' . $service->id : '',

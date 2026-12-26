@@ -586,13 +586,13 @@ function fakeTracearr(): \Paymenter\Extensions\Servers\Paywarr\TracearrClient
 /* ---------- play sources ---------- */
 
 /** A play source with these rows, that counts how often it is asked. */
-function plays(array $servers, array $history = [], array $streams = []): PlaySource
+function plays(array $servers, array $history = [], array $streams = [], array $violations = []): PlaySource
 {
-    return new class($servers, $history, $streams) implements PlaySource
+    return new class($servers, $history, $streams, $violations) implements PlaySource
     {
         public array $asked = [];
 
-        public function __construct(private array $servers, private array $history, private array $streams) {}
+        public function __construct(private array $servers, private array $history, private array $streams, private array $violations) {}
 
         private function row(string $what): array
         {
@@ -606,7 +606,7 @@ function plays(array $servers, array $history = [], array $streams = []): PlaySo
         public function streams(): array { return $this->row('streams'); }
         public function history(int $since, int $max = 3000): array { return $this->row('history'); }
         public function terminate(string $sessionId, string $reason): void {}
-        public function violations(int $since, int $max = 500): array { return []; }
+        public function violations(int $since, int $max = 500): array { return $this->row('violations'); }
         public function recentlyAdded(int $since, int $max = 300): array { return []; }
         public function recentlyAddedEpisodes(int $since, int $max = 1000): array { return []; }
         public function libraries(): array { return []; }
