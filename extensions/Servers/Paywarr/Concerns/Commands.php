@@ -69,7 +69,7 @@ trait Commands
         $work = function () use ($ext, $interaction, $token, $appId) {
             $text = $ext->answerCommand((string) ($interaction['data']['name'] ?? ''), (string) ($interaction['member']['user']['id'] ?? $interaction['user']['id'] ?? ''), (string) ($interaction['locale'] ?? 'en'));
             try {
-                Http::timeout(10)->patch('https://discord.com/api/v10/webhooks/' . rawurlencode($appId) . '/' . rawurlencode($token) . '/messages/@original', ['content' => mb_substr($text, 0, 1900)]);
+                Http::timeout(10)->withoutRedirecting()->patch('https://discord.com/api/v10/webhooks/' . rawurlencode($appId) . '/' . rawurlencode($token) . '/messages/@original', ['content' => mb_substr($text, 0, 1900)]);
             } catch (Throwable $e) {
                 Log::info('Paywarr: Discord command answer not delivered: ' . $e->getMessage());
             }
@@ -294,7 +294,7 @@ trait Commands
             return false;
         }
         try {
-            $response = Http::withHeaders(['Authorization' => 'Bot ' . $this->config('discord_bot_token')])->timeout(10)
+            $response = Http::withHeaders(['Authorization' => 'Bot ' . $this->config('discord_bot_token')])->timeout(10)->withoutRedirecting()
                 ->put('https://discord.com/api/v10/applications/' . rawurlencode($app) . '/guilds/' . rawurlencode($guild) . '/commands', self::commandDefinitions());
             if ($response->status() < 200 || $response->status() >= 300) {
                 Log::warning('Paywarr: Discord commands not registered (' . $response->status() . '): ' . mb_substr((string) $response->body(), 0, 300));

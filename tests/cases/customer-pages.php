@@ -484,18 +484,37 @@ test('save with yearly: periods a year and the saving', function () {
     same(['now' => 588.0, 'save' => 99.0, 'percent' => 16], $W::yearlySaving(49, 12, 489), '49 a month or 489 a year');
     same(0, $W::yearlySaving(49, 12, 600)['save'], 'yearly not cheaper: no offer');
 });
-test('at risk: paying customers by how long since they watched; trials and Silo-only left out', function () {
+test('at risk: paying customers by how long since they watched, on their own server; what nobody can tell is not "nothing watched"', function () {
     $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
-    $now = 1_800_000_000;
-    $last = $W::lastPlayPer([['server_type' => 'jellyfin', 'user' => ['username' => 'customer81'], 'started_at' => date('c', $now - 20 * 86400)]]);
-    $paying = wizarrService(81);
-    $paying->price = 49;
-    $paying->properties()->updateOrCreate(['key' => 'wizarr_users'], ['name' => 'Users', 'value' => '1:customer81:jellyfin']);
-    $rows = ext()->atRiskRows([$paying], $last, $now - 60 * 86400, $now);
-    same(20, $rows[81]['idle'] ?? null, '20 days since they watched');
+    $now = time();
+    $play = fn (string $server, int $days, array $more = []) => $more + ['server_type' => 'jellyfin', 'server_name' => $server, 'user' => ['username' => 'Anna'], 'duration_ms' => 3600000, 'started_at' => date('c', $now - $days * 86400)];
+    $north = ['server_name' => 'North', 'server_type' => 'jellyfin'];
+    $south = ['server_name' => 'South', 'server_type' => 'jellyfin'];
+    $paying = function (int $id, string $server) {
+        $service = viewer($id, $server);
+        $service->price = 49;
+
+        return $service;
+    };
+    $idle = function ($source, array $services) use ($now) {
+        $ext = mediaExt($source);
+        \Illuminate\Support\Facades\Cache::forget('paywarr:activity:60');
+
+        return array_map(fn ($row) => [$row['last'] === null ? null : ($row['last'] > 0), $row['idle']], $ext->atRiskRows($services, mediaCall($ext, 'activity', 60), $now));
+    };
+    $both = [$paying(1, 'North'), $paying(2, 'South')];
+    same([1 => [true, 20], 2 => [true, 1]], $idle(plays([$north, $south], [$play('South', 1), $play('North', 20)]), $both), 'two people called Anna on two servers: each their own');
+    same([1 => [false, 60], 2 => [true, 1]], $idle(plays([$north, $south], [$play('South', 1)]), $both), 'one of them watched nothing, whatever the other did');
+    same([1 => [true, 20], 2 => [null, null]], $idle(plays([$north], [$play('North', 20)]), $both), 'a server the play source does not watch: can\'t tell');
+    same([1 => [null, null], 2 => [null, null]], $idle(brokenPlays(), $both), 'the play source is down: can\'t tell, not "at risk"');
+    same([1 => [false, 60]], $idle(plays([$north], [$play('North', 2, ['duration_ms' => 5000])]), [$both[0]]), 'five seconds is not watching');
+    $many = array_fill(0, 20000, $play('North', 3, ['user' => ['username' => 'someone']]));
+    same([1 => [false, 3]], $idle(plays([$north], $many), [$both[0]]), 'a list cut at its limit tells only about the days it has');
+    $ext = ext();
+    same(null, mediaCall($ext, 'activity', 60), 'no play source: nothing to tell');
     $free = wizarrService(82);
     $free->price = 0;
-    same([], ext()->atRiskRows([$free], $last, $now - 60 * 86400, $now), 'not paying: not listed');
+    same([], ext()->atRiskRows([$free], null, $now), 'not paying: not listed');
     $parts = $W::mailParts('inactive', ['name' => '', 'product' => 'Plus', 'days' => 20, 'titles' => 'Dune, Up']);
     ok(str_contains($parts['text'], 'Dune, Up') && $parts['kind'] === 'reminders', 'the mail has new titles and can be unsubscribed from');
 });

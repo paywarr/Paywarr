@@ -156,9 +156,10 @@ class BusinessOverview
             return 0.0;
         }
         $months = max(1, $period) * match ($unit) {
-            'hour' => 1 / 720,
-            'day' => 1 / 30,
-            'week' => 7 / 30,
+            // As the console's Figures::perMonth(): a year is 12 months and 365 days.
+            'hour' => 12 / 8760,
+            'day' => 12 / 365,
+            'week' => 84 / 365,
             'year' => 12,
             default => 1,
         };

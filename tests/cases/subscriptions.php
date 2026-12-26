@@ -756,7 +756,7 @@ test('free access: who is free, the rules, warned, then removed; watching again 
     same(['service:110', 'service:113', 'user:wizarr|x|7', 'user:wizarr|x|8'], array_keys($members), 'free subscriptions (price 0, or "Free access"), and users without one; not trials, paid or owned users');
 
     \Paymenter\Extensions\Servers\Paywarr\Paywarr::setFreeRules(['enabled' => true, 'days' => 30, 'warn_days' => 7, 'grace_days' => 14, 'delete_days' => 30]);
-    $plays = ['plex|freja' => $now - 40 * $day, 'jellyfin|oldfriend' => $now - 5 * $day];
+    $plays = ['service:110' => $now - 40 * $day, 'service:113' => 0, 'user:wizarr|x|7' => $now - 5 * $day, 'user:wizarr|x|8' => 0];
     $rows = ext()->freeRows($members, $plays, $now);
     same(['idle', 'active', 'new'], [$rows['service:110']['status'], $rows['user:wizarr|x|7']['status'], $rows['user:wizarr|x|8']['status']], 'idle 40 days; watched 5 days ago; new');
 
@@ -774,15 +774,37 @@ test('free access: who is free, the rules, warned, then removed; watching again 
     $did = [];
     \Paymenter\Extensions\Servers\Paywarr\Paywarr::storePut('free_state', []);
     $members2 = ['user:wizarr|x|7' => $members['user:wizarr|x|7']];
-    $old = ['jellyfin|oldfriend' => $now - 60 * $day];
+    $old = ['user:wizarr|x|7' => $now - 60 * $day];
     ext()->runFreeAccess($members2, $old, $now, $act);
-    ext()->runFreeAccess($members2, ['jellyfin|oldfriend' => $now + $day], $now + 2 * $day, $act);
+    ext()->runFreeAccess($members2, ['user:wizarr|x|7' => $now + $day], $now + 2 * $day, $act);
     same([], \Paymenter\Extensions\Servers\Paywarr\Paywarr::storeGet('free_state'), 'watched after the warning: back to normal');
     ext()->runFreeAccess($members2, $old, $now + 3 * $day, $act);
     ext()->runFreeAccess($members2, $old, $now + 11 * $day, $act);
     same('Switched off', substr(\Paymenter\Extensions\Servers\Paywarr\Paywarr::freeLog()[0]['what'], 0, 12), 'a Jellyfin user switched off');
     ext()->runFreeAccess($members2, $old, $now + 42 * $day, $act);
     same('delete oldfriend', end($did), 'deleted 30 days later');
+
+    // Nobody can tell what they watched: no play source, one that is down, or a server it does not watch.
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::storePut('free_state', ['service:110' => ['warned_at' => $now - 30 * $day]]);
+    $did = [];
+    same('unknown', ext()->freeRows($members, [], $now)['service:110']['status'], 'can\'t tell is not "nothing watched"');
+    same([], ext()->runFreeAccess($members, [], $now, $act), 'nothing is done');
+    same([], $did, 'nobody is warned or loses their access');
+    same($now - 30 * $day, \Paymenter\Extensions\Servers\Paywarr\Paywarr::storeGet('free_state')['service:110']['warned_at'], 'and an earlier warning is kept for when it can be told again');
+    foreach ([[], [brokenPlays()]] as $source) {
+        $ext = $source ? mediaExt($source[0]) : ext();
+        foreach (['paywarr:activity:90', 'paywarr:tracearr:silo'] as $key) {
+            \Illuminate\Support\Facades\Cache::forget($key);
+        }
+        same([], $ext->lastPlays($members, 90), $source ? 'a play source that is down tells nothing' : 'no play source tells nothing');
+    }
+    // Two people with one name on two servers.
+    $north = viewer(1, 'North'); $south = viewer(2, 'South'); $west = viewer(3, 'West');
+    $ext = mediaExt(plays([['server_name' => 'North', 'server_type' => 'jellyfin'], ['server_name' => 'South', 'server_type' => 'jellyfin']],
+        [['server_type' => 'jellyfin', 'server_name' => 'South', 'user' => ['username' => 'Anna'], 'duration_ms' => 3600000, 'started_at' => date('c', $now - $day)]]));
+    \Illuminate\Support\Facades\Cache::forget('paywarr:activity:90');
+    $anna = fn ($service) => ['kind' => 'subscription', 'service' => $service, 'backend' => null, 'accounts' => [['type' => 'jellyfin', 'username' => 'anna', 'id' => '5']]];
+    same(['n' => 0, 's' => $now - $day], $ext->lastPlays(['n' => $anna($north), 's' => $anna($south), 'w' => $anna($west)], 90), 'each by their own server; a server that is not watched is left out');
 
     \Paymenter\Extensions\Servers\Paywarr\Paywarr::setFreeRules(['enabled' => false]);
     same([], ext()->runFreeAccess($members, $plays, $now, fn () => throw new RuntimeException('off')), 'off: nothing');

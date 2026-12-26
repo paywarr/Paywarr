@@ -278,6 +278,10 @@ cancelled. Watching anything in between resets it. New users are left alone
 for **(days)**. With the rules off, the page only shows who would be warned and
 removed. Checked daily.
 
+**Can't tell**: Tracearr or Tautulli is missing or did not answer, or does not
+watch this user's server. Such a user is left alone until it can be told, and
+a warning they already had is kept.
+
 **Exempt** a user (family, your own) and they are never warned or removed; it
 is the same list as **Keep** for the clean-up. **Give free access** gives an
 existing customer a free subscription from here, with the invitation by mail.
@@ -412,7 +416,9 @@ top-ups) who haven't watched for at least 7/14/30/60 days, from Tracearr's last
 reminder** mails "Watched nothing for a while" with a few new titles. The
 automatic reminder is Paywarr Stats' "Remind customers who watched nothing";
 with Paywarr Stats 1.11.5 or newer it sends that same mail. Silo users count
-when Tracearr watches your Silo (Tracearr 3.3 or newer).
+when Tracearr watches your Silo (Tracearr 3.3 or newer). A customer whose server
+is not watched, or everyone while Tracearr or Tautulli does not answer, is not
+listed: nobody can tell. The page says how many.
 
 ## Discount codes
 

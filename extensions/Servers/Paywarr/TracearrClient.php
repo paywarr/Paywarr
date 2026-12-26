@@ -134,7 +134,7 @@ class TracearrClient implements PlaySource
             return null;
         }
         try {
-            $response = Http::withHeaders(['Accept' => 'image/*'])->timeout($this->timeout)->get(rtrim($this->baseUrl, '/') . $path);
+            $response = Http::withHeaders(['Accept' => 'image/*'])->timeout($this->timeout)->withoutRedirecting()->get(rtrim($this->baseUrl, '/') . $path);
         } catch (Throwable $e) {
             return null;
         }
@@ -199,7 +199,7 @@ class TracearrClient implements PlaySource
             $request = Http::withHeaders(['Authorization' => 'Bearer ' . $this->apiKey, 'Accept' => 'application/json'])->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withOptions(['allow_redirects' => false]);
             $response = $method === 'post' ? $request->post($url, $data) : $request->get($url . ($data ? '?' . http_build_query($data) : ''));
         } catch (Throwable $e) {
-            throw new WizarrException('Could not reach Tracearr at ' . $url . ': ' . $e->getMessage());
+            throw new WizarrException('Could not reach Tracearr (' . $path . '). Check the Tracearr URL.');
         }
         $status = $response->status();
         if ($status === 401 || $status === 403) {

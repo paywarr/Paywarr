@@ -14,69 +14,6 @@ if (!function_exists('theme')) {
     }
 }
 
-/** A play source with these rows, that counts how often it is asked. */
-function plays(array $servers, array $history = [], array $streams = []): PlaySource
-{
-    return new class($servers, $history, $streams) implements PlaySource
-    {
-        public array $asked = [];
-
-        public function __construct(private array $servers, private array $history, private array $streams) {}
-
-        private function row(string $what): array
-        {
-            $this->asked[$what] = ($this->asked[$what] ?? 0) + 1;
-
-            return $this->$what;
-        }
-
-        public function name(): string { return 'Tracearr'; }
-        public function servers(): array { return $this->row('servers'); }
-        public function streams(): array { return $this->row('streams'); }
-        public function history(int $since, int $max = 3000): array { return $this->row('history'); }
-        public function terminate(string $sessionId, string $reason): void {}
-        public function violations(int $since, int $max = 500): array { return []; }
-        public function recentlyAdded(int $since, int $max = 300): array { return []; }
-        public function recentlyAddedEpisodes(int $since, int $max = 1000): array { return []; }
-        public function libraries(): array { return []; }
-        public function poster(string $path): ?array { return null; }
-        public static function isPosterPath(string $path): bool { return true; }
-    };
-}
-
-/** The extension with that play source, and nothing kept from another test. */
-function mediaExt(PlaySource $source): Paywarr
-{
-    foreach (['paywarr:plays:30', 'paywarr:streams:now', 'paywarr:tracearr:silo', 'paywarr:catalog-tracearr-servers', 'paywarr:plays:v1:1', 'paywarr:recs:v4:1'] as $key) {
-        Cache::forget($key);
-    }
-    $ext = ext(['tracearr_url' => 'http://tracearr.test', 'tracearr_api_key' => 'k']);
-    (new ReflectionProperty(Paywarr::class, 'playClient'))->setValue($ext, $source);
-
-    return $ext;
-}
-
-/** A subscription whose user "anna" is on the named server ('' = a subscription that never kept the name). */
-function viewer(int $id, string $server, string $type = 'jellyfin', string $name = 'anna'): \App\Models\Service
-{
-    $service = wizarrService($id);
-    $service->product->name = 'Family';
-    $service->product->server->id = 9;
-    $service->product->server->name = 'Media';
-    $service->product->server_id = 9;
-    $service->properties()->updateOrCreate(['key' => 'wizarr_users:1'], ['name' => 'users', 'value' => "5:$name:$type"]);
-    if ($server !== '') {
-        $service->properties()->updateOrCreate(['key' => 'wizarr_server:1'], ['name' => 'server', 'value' => $server]);
-    }
-
-    return $service;
-}
-
-function mediaCall(Paywarr $ext, string $method, mixed ...$with): mixed
-{
-    return (new ReflectionMethod(Paywarr::class, $method))->invoke($ext, ...$with);
-}
-
 test('media: two customers called the same on two servers never see each other\'s plays', function () {
     $play = fn (string $server, string $title) => ['server_type' => 'jellyfin', 'server_name' => $server, 'user' => ['username' => 'Anna'], 'media_type' => 'movie', 'media_title' => $title,
         'poster_url' => '/p/' . $title, 'percent_complete' => 40, 'progress_ms' => 2400000, 'total_duration_ms' => 6000000, 'started_at' => date('c')];

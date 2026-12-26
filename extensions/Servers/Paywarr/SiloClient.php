@@ -313,7 +313,7 @@ class SiloClient implements MediaAccessClient
             return null;
         }
         try {
-            $response = Http::withHeaders(['Accept' => 'image/*'] + ($own ? ['Authorization' => 'Bearer ' . $this->apiKey] : []))->timeout($this->timeout)->get($url);
+            $response = Http::withHeaders(['Accept' => 'image/*'] + ($own ? ['Authorization' => 'Bearer ' . $this->apiKey] : []))->timeout($this->timeout)->withoutRedirecting()->get($url);
         } catch (Throwable $e) {
             return null;
         }
@@ -619,7 +619,6 @@ class SiloClient implements MediaAccessClient
             || ($method === 'put' && !empty($headers['If-Match']) && $headers['If-Match'] !== '*');
         $attempts = $retry || $rateRetry ? self::ATTEMPTS : 1;
         $response = null;
-        $lastError = null;
 
         for ($attempt = 1; $attempt <= $attempts; $attempt++) {
             try {
@@ -637,10 +636,8 @@ class SiloClient implements MediaAccessClient
                     'post-empty' => $pending->send('POST', $url),
                     'put' => $pending->put($url, $data),
                 };
-                $lastError = null;
             } catch (Throwable $e) {
-                $response = null;
-                $lastError = $e->getMessage();
+                $response = null; // the library's message has the address
             }
 
             if ($response !== null && $response->status() === 429) {
@@ -661,7 +658,7 @@ class SiloClient implements MediaAccessClient
         }
 
         if ($response === null) {
-            throw new WizarrException('Could not reach Silo at ' . $url . ': ' . $lastError);
+            throw new WizarrException('Could not reach Silo (' . strtoupper($method) . ' ' . $path . '). Check the Silo URL.');
         }
 
         $status = $response->status();

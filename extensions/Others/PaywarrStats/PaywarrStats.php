@@ -35,6 +35,9 @@ class PaywarrStats extends Extension
     use Concerns\History;
     use Concerns\Playback;
 
+    /** The automatic reminder reads at most this many plays; with more it stays quiet. */
+    private const INACTIVE_MAX_PLAYS = 50000;
+
     /** Numbers are kept this long per customer, so page views do not hit Tracearr. */
     private const CACHE_SECONDS = 600;
 
@@ -569,11 +572,29 @@ class PaywarrStats extends Extension
 
     /**
      * Every media server user Paywarr noted, with the customer and subscription
-     * behind it: "silo|<account ID>", "<type>|<lower-case username>".
+     * behind it: "silo|<account ID>", "<type>|<server>|<lower-case username>"
+     * and "<type>|<lower-case username>" when that says whose it is. 'on': the
+     * names of the server.
      */
     public function customerIndex(): array
     {
         $index = [];
+        $claims = [];
+        // The same user on two subscriptions of one customer: both products, the better status. Another customer's: the active one.
+        $put = function (string $key, array $customer, string $who) use (&$index, &$claims): void {
+            $old = $index[$key] ?? null;
+            if ($old !== null && $claims[$key] === $who) {
+                $customer['products'] = array_values(array_unique([...$old['products'], ...$customer['products']]));
+                $customer['paid_until'] = max($old['paid_until'], $customer['paid_until']);
+                $customer['status'] = in_array('active', [$old['status'], $customer['status']], true) ? 'active' : $customer['status'];
+                $customer['on'] = array_values(array_unique([...$old['on'], ...$customer['on']]));
+            } elseif ($old !== null && ($old['status'] === 'active' || $customer['status'] !== 'active')) {
+                return;
+            }
+            $index[$key] = $customer;
+            $claims[$key] = $who;
+        };
+        $names = []; // "type|username" => customers and servers that have it
         $services = Service::with(['properties', 'product.server', 'user'])->whereIn('status', ['active', 'suspended'])->get();
         foreach ($services as $service) {
             if ($service->product?->server?->extension !== 'Paywarr') {
@@ -587,27 +608,31 @@ class PaywarrStats extends Extension
                 'status' => (string) $service->status,
                 'paid_until' => $service->expires_at ? date('Y-m-d', strtotime((string) $service->expires_at)) : null,
             ];
-            foreach ($this->mediaAccounts([$service->properties->pluck('value', 'key')->all()]) as $account) {
-                $key = $account['type'] === 'silo' ? 'silo|' . $account['id'] : $account['type'] . '|' . strtolower($account['username']);
-                if (isset($index[$key])) {
-                    // Two subscriptions on one user: both products, the better status.
-                    $index[$key]['products'] = array_values(array_unique([...$index[$key]['products'], ...$customer['products']]));
-                    $index[$key]['status'] = in_array('active', [$index[$key]['status'], $customer['status']], true) ? 'active' : $customer['status'];
-                    $index[$key]['paid_until'] = max($index[$key]['paid_until'], $customer['paid_until']);
-                } else {
-                    $index[$key] = $customer;
+            $who = (string) ($service->user_id ?? $user->id ?? $customer['email']);
+            foreach ($this->accountsOf([$service]) as $account) {
+                $on = PlaybackCheck::servers($account);
+                $mine = $customer + ['on' => $on];
+                $name = $account['type'] . '|' . strtolower($account['username']);
+                foreach ($on as $server) {
+                    $put($account['type'] . '|' . $server . '|' . strtolower($account['username']), $mine, $who);
+                }
+                foreach (array_unique($account['type'] === 'silo' ? ['silo|' . $account['id'], $name] : [$name]) as $key) {
+                    $put($key, $mine, $who);
+                    $names[$key]['who'][$who] = true;
+                    $names[$key]['on'][implode('|', $on)] = true;
                 }
                 // Tracearr (3.3+) names Silo users by username, Silo itself by ID: both find them.
-                if ($account['type'] === 'silo') {
-                    $index['silo|' . strtolower($account['username'])] = $index[$key];
-                    if ($account['server'] !== '') {
-                        foreach (['id' => $account['id'], 'name' => strtolower($account['username'])] as $kind => $value) {
-                            if ($value !== '') {
-                                $index[PlaybackCheck::siloKey($account['server'], $kind, $value)] = $customer;
-                            }
-                        }
+                foreach ($account['type'] === 'silo' && $account['server'] !== '' ? ['id' => $account['id'], 'name' => strtolower($account['username'])] : [] as $kind => $value) {
+                    if ($value !== '') {
+                        $put(PlaybackCheck::siloKey($account['server'], $kind, $value), $mine, $who);
                     }
                 }
+            }
+        }
+        // One name on two servers, for two customers: only the server tells whose it is.
+        foreach ($names as $key => $claim) {
+            if (count($claim['who']) > 1 && count($claim['on']) > 1) {
+                unset($index[$key]);
             }
         }
 
@@ -642,16 +667,26 @@ class PaywarrStats extends Extension
         };
         $services ??= Service::with(['properties', 'product.server', 'product.settings', 'user.properties'])->whereIn('status', ['active'])->get();
 
-        // Who watched since then: Tracearr by name, Silo per account.
+        // Who watched since then: Tracearr by name and server, Silo per account.
         $watched = null;
+        $watches = [];
         if ($this->watchConfigured()) {
             try {
                 $watched = [];
-                foreach ($this->client()->history($since) as $play) {
-                    $watched[strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? ''))] = true;
+                foreach ($this->client()->servers() as $server) {
+                    if (empty($server['historical'])) {
+                        $watches[strtolower((string) ($server['server_type'] ?? ''))][strtolower(trim((string) ($server['server_name'] ?? '')))] = true;
+                    }
+                }
+                $plays = $this->client()->history($since, self::INACTIVE_MAX_PLAYS);
+                if (count($plays) >= self::INACTIVE_MAX_PLAYS && min(array_map(fn ($play) => (int) strtotime((string) ($play['started_at'] ?? '')), $plays)) > $since) {
+                    throw new TracearrException('more than ' . number_format(self::INACTIVE_MAX_PLAYS) . ' plays in ' . $days . ' days, so it is not known who watched nothing');
+                }
+                foreach ($plays as $play) {
+                    $watched[strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? ''))][strtolower(trim((string) ($play['server_name'] ?? '')))] = true;
                 }
             } catch (Throwable $e) {
-                Log::warning('Paywarr Stats: no inactivity reminders today, Tracearr did not answer: ' . $e->getMessage());
+                Log::warning('Paywarr Stats: no inactivity reminders today, ' . $this->watchName() . ': ' . $e->getMessage());
 
                 return [];
             }
@@ -671,7 +706,7 @@ class PaywarrStats extends Extension
             if ($created !== null && $created > $since) {
                 continue; // too new to have missed anything
             }
-            $accounts = $this->mediaAccounts([$props]);
+            $accounts = $this->accountsOf([$service]);
             if (!$accounts) {
                 continue; // no user yet: Paywarr's own reminder covers that
             }
@@ -693,7 +728,12 @@ class PaywarrStats extends Extension
                 } elseif ($watched === null) {
                     $unknown = true;
                 } else {
-                    $active = $active || isset($watched[$account['type'] . '|' . strtolower($account['username'])]);
+                    $on = $watches[$account['type']] ?? [];
+                    $names = array_flip(PlaybackCheck::servers($account));
+                    $plays = $watched[$account['type'] . '|' . strtolower($account['username'])] ?? [];
+                    // A play whose server, or an account whose server, is not known counts by the name: better no mail than a wrong one.
+                    $active = $active || isset($plays['']) || ($plays && !array_intersect_key($names, $on)) || array_intersect_key($plays, $names);
+                    $unknown = $unknown || !$on || ($names && !array_intersect_key($names, $on));
                 }
             }
             $user = $service->user;

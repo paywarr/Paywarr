@@ -142,7 +142,7 @@ class DiscordClient
             $request = Http::withHeaders([
                 'Authorization' => 'Bot ' . $this->botToken,
                 'Accept' => 'application/json',
-            ])->timeout($this->timeout);
+            ])->timeout($this->timeout)->withoutRedirecting();
             $url = rtrim($this->baseUrl, '/') . $path;
             $response = match ($method) {
                 'get' => $request->get($url),
@@ -151,7 +151,7 @@ class DiscordClient
                 'post' => $request->post($url, $body),
             };
         } catch (Throwable $e) {
-            throw new DiscordException('Could not reach Discord: ' . $e->getMessage());
+            throw new DiscordException('Could not reach Discord.');
         }
 
         $status = $response->status();
@@ -190,9 +190,9 @@ class DiscordClient
             $response = Http::withHeaders([
                 'Authorization' => 'Bot ' . $this->botToken,
                 'Accept' => 'application/json',
-            ])->timeout($this->timeout)->get(rtrim($this->baseUrl, '/') . '/users/@me');
+            ])->timeout($this->timeout)->withoutRedirecting()->get(rtrim($this->baseUrl, '/') . '/users/@me');
         } catch (Throwable $e) {
-            throw new DiscordException('Could not reach Discord: ' . $e->getMessage());
+            throw new DiscordException('Could not reach Discord.');
         }
 
         if ($response->status() === 401) {
@@ -221,9 +221,9 @@ class DiscordClient
             $response = Http::withHeaders([
                 'Authorization' => 'Bot ' . $this->botToken,
                 'Accept' => 'application/json',
-            ])->timeout($this->timeout)->get(rtrim($this->baseUrl, '/') . '/guilds/' . $guildId . '/members/' . $userId);
+            ])->timeout($this->timeout)->withoutRedirecting()->get(rtrim($this->baseUrl, '/') . '/guilds/' . $guildId . '/members/' . $userId);
         } catch (Throwable $e) {
-            throw new DiscordException('Could not reach Discord: ' . $e->getMessage());
+            throw new DiscordException('Could not reach Discord.');
         }
 
         $status = $response->status();

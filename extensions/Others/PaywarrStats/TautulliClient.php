@@ -189,7 +189,7 @@ class TautulliClient implements PlaySource
             return null;
         }
         try {
-            $response = Http::withHeaders(['Accept' => 'image/*'])->timeout($this->timeout)
+            $response = Http::withHeaders(['Accept' => 'image/*'])->timeout($this->timeout)->withoutRedirecting()
                 ->get(rtrim($this->baseUrl, '/') . '/api/v2?' . http_build_query(['apikey' => $this->apiKey, 'cmd' => 'pms_image_proxy',
                     'rating_key' => substr($path, 9), 'width' => 300, 'height' => 450, 'img_format' => 'jpg']));
         } catch (Throwable $e) {
@@ -283,7 +283,7 @@ class TautulliClient implements PlaySource
     private function call(string $cmd, array $params = []): array
     {
         try {
-            $response = Http::withHeaders(['Accept' => 'application/json'])->timeout($this->timeout)
+            $response = Http::withHeaders(['Accept' => 'application/json'])->timeout($this->timeout)->withoutRedirecting()
                 ->get(rtrim($this->baseUrl, '/') . '/api/v2?' . http_build_query(['apikey' => $this->apiKey, 'cmd' => $cmd] + $params));
         } catch (Throwable $e) {
             // The library's message has the address, and with it the key.
