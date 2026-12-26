@@ -74,6 +74,7 @@ class Paywarr extends Server
     use Concerns\Requests;
     use Concerns\DirectRequests;
     use Concerns\ArrOperations;
+    use Concerns\Insights;
     use Concerns\MediaPipeline;
     use Concerns\RequestRefunds;
     use Concerns\Reports;
@@ -1469,6 +1470,7 @@ class Paywarr extends Server
                 $this->sampleArrOperations();
                 Connections::checkAll();
                 $this->renewShared();
+                $this->collectDaily();
                 $this->reportHealth($retry);
             })
                 ->hourly()
@@ -1481,6 +1483,7 @@ class Paywarr extends Server
                 $this->maintenanceTick();
                 $this->monitorStatus();
                 $this->remindWatchParties();
+                $this->sampleScreens();
                 if ((int) date('i') % 5 === 0) {
                     $this->runCapacity();
                 }

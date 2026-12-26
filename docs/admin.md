@@ -11,6 +11,7 @@ the sidebar has 11 Paywarr items:
 |---|---|---|
 | **Paywarr: Customers** | Customers | Customers, At risk, Free access, Moved to paid, Price changes |
 | | Access | Invitations, Media server users, Streams and sharing, Waiting list |
+| **Paywarr: Insights** | Insights | [Insights](insights.md), Monthly reports |
 | **Paywarr: Viewing** | Viewing | Viewing per customer, Viewing per server, Rankings and trends (with [Paywarr Stats](stats.md); the **Stats overview** button is at the top of them) |
 | **Paywarr: Mail and offers** | Mail | Automatic mails, Recipients, Message customers, Sent, Design, Help page |
 | | Offers | Campaigns, Discount codes, Invite a friend |
@@ -18,7 +19,7 @@ the sidebar has 11 Paywarr items:
 | **Paywarr: Setup and status** | Servers, Products | Paymenter's own, as before |
 | | Setup | Paywarr settings, Libraries per product, Checks, Plex share audit, Most wanted |
 | | Status | Connection status, Status page, Capacity, Media operations |
-| | Maintenance | Paywarr updates, Backup, Monthly reports |
+| | Maintenance | Paywarr updates, Backup |
 
 A number on a tab (customers to look at, servers down, updates) is added up on
 its sidebar item. Tabs you may not open, or with nothing to show (Plex share

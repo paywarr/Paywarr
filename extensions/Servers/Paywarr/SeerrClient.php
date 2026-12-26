@@ -341,6 +341,32 @@ class SeerrClient
         };
     }
 
+    /** When every title since $since was asked for, for Insights' daily totals. All of them, or an error: never a part. @return list<int> */
+    public function askedSince(int $since): array
+    {
+        $times = [];
+        for ($skip = 0; $skip < 5000; $skip += 100) {
+            $answer = $this->call('get', '/request?' . http_build_query(['take' => 100, 'skip' => $skip, 'filter' => 'all', 'sort' => 'added'])) ?? [];
+            if (!is_array($answer['results'] ?? null)) {
+                throw new SeerrException('Seerr returned an incomplete list of requests.');
+            }
+            foreach ($answer['results'] as $request) {
+                $at = strtotime((string) ($request['createdAt'] ?? ''));
+                if ($at === false) {
+                    throw new SeerrException('Seerr returned a request without a date.');
+                }
+                if ($at < $since) {
+                    return $times;
+                }
+                $times[(int) ($request['id'] ?? 0)] = $at;
+            }
+            if (count($answer['results']) < 100) {
+                return $times;
+            }
+        }
+        throw new SeerrException('Seerr has more requests than can be counted.');
+    }
+
     /**
      * Everyone's requests, for staff: all that are not ready or that failed, and the newest of the rest. "total" and
      * "read" say when a list is longer than what is read.

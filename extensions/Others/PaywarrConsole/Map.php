@@ -59,7 +59,7 @@ final class Map
             '' => ['Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio' => ['Theme Studio', 'design appearance theme colors eclipse meridian nova ember jade crimson']],
         ]],
         'insights' => ['Insights', 'ri-line-chart-line', [
-            '' => [self::W . 'Reports' => ['Monthly reports', 'revenue'], self::W . 'Satisfaction' => ['Satisfaction', 'nps feedback'], self::W . 'Wishes' => ['Most wanted', 'requests']],
+            '' => [self::W . 'Insights' => ['Insights', 'income revenue retention statistics figures trends'], self::W . 'Reports' => ['Monthly reports', 'revenue'], self::W . 'Satisfaction' => ['Satisfaction', 'nps feedback'], self::W . 'Wishes' => ['Most wanted', 'requests']],
             'Viewing' => [self::T . 'Customers' => ['Viewing per customer', 'playback stats'], self::T . 'Servers' => ['Viewing per server', 'playback stats'], self::T . 'Trends' => ['Rankings and trends', 'popular']],
         ]],
         'support' => ['Support', 'ri-customer-service-2-line', [
