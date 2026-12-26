@@ -14,6 +14,28 @@ try {
     $base = $snapshot['revision'];
     $doc = Layout::blank($design);
     $doc['pages']['home']['regions']['main'][] = ['type' => 'core.text', 'version' => 1, 'id' => 'first', 'props' => ['text' => 'One']];
+    // Copies must not acquire the parent's draft or publish pointer.
+    $key = bin2hex(random_bytes(16));
+    $copyRev = Designs::saveCopy($key, 'Harbor winter', $doc, null);
+    if (!$copyRev || Designs::saveCopy($key, 'Lost', $doc, null) !== null) {
+        throw new RuntimeException('Child creation conflict missed');
+    }
+    $other = $doc;
+    $other['parent'] = 'paywarr-nova';
+    $changed = Designs::saveCopy($key, 'Harbor summer', $other, $copyRev);
+    $copy = Designs::copyDraft($key);
+    if (!$changed || $copy['document'] !== $other || $copy['name'] !== 'Harbor summer'
+        || Designs::saveCopy($key, 'Lost', $doc, $copyRev) !== null
+        || Designs::snapshot($design)['revision'] !== $base) {
+        throw new RuntimeException('Copy or parent revision isolation failed');
+    }
+    foreach ([['../copy', 'Name', $doc], [$key, '', $doc], [$key, 'Bad', ['parent' => '../theme'] + $doc]] as [$id, $name, $entry]) {
+        try {
+            Designs::saveCopy($id, $name, $entry, $changed);
+            throw new RuntimeException('Invalid copy accepted');
+        } catch (InvalidArgumentException $expected) {
+        }
+    }
     $rev = Designs::saveDraft($design, $values, $base, $doc);
     if (!$rev || Designs::saveDraft($design, $values, $base, $doc) || Designs::snapshot($design)['layout'] !== $doc) {
         throw new RuntimeException('Draft race or lost layout');

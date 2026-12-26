@@ -227,17 +227,87 @@ final class Designs
         self::checkLayout($design, $document);
 
         return self::unchanged($design, $rev, function (Extension $extension) use ($design, $values, $document): string {
-            $old = self::draft($design)['layout'] ?? null;
-            $layout = $document === null ? $old : Documents::store($design, $document);
-            if ($old && $old !== $layout) {
-                DB::table('paywarr_layouts')->where('design', $design)->where('id', $old)->delete();
-            }
-            $new = Str::random(32);
-            $extension->settings()->updateOrCreate(['key' => "draft_$design"], ['type' => 'array', 'value' => [
-                'values' => self::clean($design, $values), 'layout' => $layout, 'rev' => $new, 'by' => Auth::id(), 'at' => time(),
-            ]]);
+            self::writeDraft($extension, $design, $design, $document, ['values' => self::clean($design, $values)], self::draft($design));
 
             return self::snapshot($design)['revision'];
+        });
+    }
+
+    /** Both native and named drafts share the same writer and immutable document store. */
+    private static function writeDraft(Extension $extension, string $owner, string $parent, ?array $document, array $metadata, ?array $previous): string
+    {
+        $old = $previous['layout'] ?? null;
+        $layout = $document === null ? $old : Documents::store($parent, $document, $owner);
+        $new = Str::random(32);
+        $extension->settings()->updateOrCreate(['key' => "draft_$owner"], ['type' => 'array', 'value' => [
+            'layout' => $layout, 'rev' => $new, 'by' => Auth::id(), 'at' => time(),
+        ] + $metadata]);
+        if ($old && $old !== $layout) {
+            DB::table('paywarr_layouts')->where('design', $owner)->where('id', $old)->delete();
+        }
+
+        return $new;
+    }
+
+    private static function copyOwner(string $id): string
+    {
+        if (!preg_match('/^[a-f0-9]{32}$/D', $id)) {
+            throw new \InvalidArgumentException('Invalid theme identifier');
+        }
+
+        return 'copy:' . $id;
+    }
+
+    public static function copyDraft(string $id): ?array
+    {
+        $owner = self::copyOwner($id);
+
+        return DB::transaction(function () use ($owner) {
+            $row = self::extension()->settings()->where('key', "draft_$owner")->first()?->value;
+            if ($row === null) {
+                return null;
+            }
+            if (!is_array($row) || empty($row['layout']) || !self::supportsLayout($row['parent'])) {
+                throw new \InvalidArgumentException('Cannot open this theme copy');
+            }
+            require_once base_path('themes/paywarr/data/studio/Documents.php');
+
+            return ['document' => Documents::read($row['parent'], $row['layout'], $owner)] + $row;
+        });
+    }
+
+    public static function copies(): array
+    {
+        $names = [];
+        foreach (self::extension()->settings()->where('key', 'like', 'draft_copy:%')->get() as $row) {
+            if (preg_match('/^draft_copy:([a-f0-9]{32})$/D', $row->key, $matches) && is_string($row->value['name'] ?? null)) {
+                $names[$matches[1]] = $row->value['name'];
+            }
+        }
+
+        return $names;
+    }
+
+    public static function saveCopy(string $id, string $name, array $document, ?string $rev): ?string
+    {
+        $owner = self::copyOwner($id);
+        $parent = $document['parent'] ?? null;
+        $name = trim($name);
+        if (!is_string($parent) || $name === '' || mb_strlen($name) > 80 || preg_match('/[[:cntrl:]]/u', $name)) {
+            throw new \InvalidArgumentException('Choose a theme name of 1 to 80 characters');
+        }
+        self::checkLayout($parent, $document);
+
+        return self::locked(function (Extension $extension) use ($owner, $parent, $document, $rev, $name) {
+            $previous = $extension->settings()->where('key', "draft_$owner")->first()?->value;
+            if ($previous !== null && (!is_array($previous) || $rev === null || ($previous['rev'] ?? null) !== $rev)) {
+                return null;
+            }
+            if ($previous === null && $rev !== null) {
+                return null;
+            }
+
+            return self::writeDraft($extension, $owner, $parent, $document, compact('parent', 'name'), $previous);
         });
     }
 
@@ -362,14 +432,10 @@ final class Designs
     /** Runs $then with this extension's row locked, when the draft is still the one with revision $rev. */
     private static function unchanged(string $design, ?string $rev, callable $then): mixed
     {
-        return DB::transaction(function () use ($design, $rev, $then) {
-            // Write first: SQLite refuses a transaction that has read and then writes after someone else did.
-            Extension::where('extension', 'PaywarrThemeStudio')->where('type', 'other')->touch();
-
+        return self::locked(function (Extension $extension) use ($design, $rev, $then) {
             if ($rev === null || self::snapshot($design)['revision'] !== $rev) {
                 return null;
             }
-            $extension = self::extension();
             $result = $then($extension);
             if ($result !== true) {
                 return $result;
@@ -382,6 +448,16 @@ final class Designs
             DB::afterCommit(static fn () => \Illuminate\Support\Facades\Cache::forget('settings'));
 
             return true;
+        });
+    }
+
+    private static function locked(callable $then): mixed
+    {
+        return DB::transaction(function () use ($then) {
+            // Write first: SQLite refuses a transaction that has read and then writes after someone else did.
+            Extension::where('extension', 'PaywarrThemeStudio')->where('type', 'other')->touch();
+
+            return $then(self::extension());
         }, 3);
     }
 
