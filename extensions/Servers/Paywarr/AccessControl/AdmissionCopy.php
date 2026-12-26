@@ -51,6 +51,10 @@ final class AdmissionCopy
             'application_changed' => ['Outdated form message', 'This form has changed. Refresh the page before continuing.', false],
             'application_error' => ['Application error message', 'We could not submit this application. Refresh the page and check the form.', false],
             'application_throttled' => ['Rate limit message', 'Please wait a few minutes before applying again.', false],
+            'way_apply' => ['Way in, step 1', 'Apply', false],
+            'way_answer' => ['Way in, step 2', 'We answer', false],
+            'way_invitation' => ['Way in, step 3', 'Use your invitation', false],
+            'way_shop' => ['Way in, step 4', 'Choose a product', false],
             'apply_full' => ['Applications full (all ordinary places taken)', 'All places are taken right now. Please check back later.', true],
         ],
         'Application and invitation status' => [

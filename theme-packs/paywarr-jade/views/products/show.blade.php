@@ -14,7 +14,7 @@
             @if($card['available'])
             <p class="jd-price"><b>{{ $card['price'] }}</b> <small>{{ $card['period'] }}</small></p>
             @if($card['stock'] > 0)<p>{{ __('product.in_stock') }}</p>@endif
-            <a class="jd-btn is-ink is-wide" href="{{ $card['buy'] }}" wire:navigate>{{ __('product.add_to_cart') }}</a>
+            <a class="jd-btn is-wide" href="{{ $card['buy'] }}" wire:navigate>{{ __('product.add_to_cart') }}</a>
             <p>{{ __($o . 'secure') }}</p>
             @else
             <p>{{ __('product.out_of_stock', ['product' => $card['name']]) }}</p>

@@ -294,3 +294,5 @@ body[data-paywarr-theme="paywarr-nova"] .pw-crypto-checkout:not([data-phase="con
 [data-nv-effects="calm"] :is(.nv-goal, .nv-tick) { animation-duration: .2s; }
 [data-nv-effects="calm"] :is(.nv-ambient i, .nv-more, .nv-plan, .nv-light) { transition-duration: .2s; }
 [data-nv-effects="off"], [data-nv-effects="off"] *, [data-nv-effects="off"] ::before, [data-nv-effects="off"] ::after { animation: none !important; transition: none !important; }
+/* Checkout on a phone: the picture was seen on the product's page */
+@media (max-width: 860px) { .nv-order > .nv-thumb { display: none; } body:has(.nv-deck) { --pw-dock: 150px; } }

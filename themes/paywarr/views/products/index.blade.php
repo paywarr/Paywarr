@@ -87,4 +87,5 @@
             </div>
         </div>
     </div>
+    @include('parts.shop.compare')
 </div>

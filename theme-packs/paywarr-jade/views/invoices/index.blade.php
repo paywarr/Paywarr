@@ -4,7 +4,7 @@
 <div class="jd-page">
     <header class="jd-head"><h1 id="jd-invoices">{{ __('navigation.invoices') }}</h1></header>
     @if($due)
-    <section class="jd-slip is-due" aria-label="{{ $due['title'] }}"><div><b>{{ $due['total'] }}</b><p>{{ __('paywarr-theme::overview.due_one', ['invoice' => $due['title'], 'amount' => $due['total'], 'when' => $due['due'] ?? '']) }}</p></div><a class="jd-btn is-ink" href="{{ $due['url'] }}" wire:navigate>{{ __('paywarr-theme::overview.pay_now') }}</a></section>
+    <section class="jd-slip is-due" aria-label="{{ $due['title'] }}"><div><b>{{ $due['total'] }}</b><p>{{ __('paywarr-theme::overview.due_one', ['invoice' => $due['title'], 'amount' => $due['total'], 'when' => $due['due'] ?? '']) }}</p></div><a class="jd-btn" href="{{ $due['url'] }}" wire:navigate>{{ __('paywarr-theme::overview.pay_now') }}</a></section>
     @endif
     @if($rows->isEmpty())
     <x-blank :title="__('invoices.no_invoices')" />

@@ -378,3 +378,17 @@ body.wh-v2 { background:hsl(var(--color-background)); }
 .pw-scrub-table > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: hsl(var(--color-muted)); } .pw-scrub-table > div { max-height: 17rem; overflow-y: auto; }
 .pw-scrub-table table { width: 100%; } .pw-scrub-table :is(th, td) { padding: 8px 0; border-top: 1px solid hsl(var(--color-neutral)); font-weight: 400; text-align: start; vertical-align: top; } .pw-scrub-table td { padding-inline-start: 16px; text-align: end; }
 .pw-state { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; color: hsl(var(--color-muted)); } .pw-state a { text-decoration: underline; text-underline-offset: 4px; }
+/* Beside each other, only where they differ (parts/shop/compare). */
+.pw-compare { min-width: 0; margin-top: 40px; } .pw-compare h2 { margin-bottom: 14px; } .pw-compare > div { position: relative; overflow-x: auto; } .pw-compare > div:focus-visible { outline: 2.5px solid hsl(var(--color-primary)); outline-offset: 4px; }
+.pw-compare table { width: 100%; border-collapse: collapse; } .wh-v2 .pw-compare :is(th, td, tr, thead) { background: none; text-transform: none; letter-spacing: 0; font-size: 1rem; } .pw-compare :is(th, td) { min-width: 118px; padding: 13px 14px; border-top: 1px solid hsl(var(--color-neutral)); text-align: start; vertical-align: middle; } .pw-compare thead :is(th, td) { border-top: 0; vertical-align: bottom; }
+.pw-compare :is(th, td):first-child { padding-inline-start: 0; } .pw-compare thead th { font-weight: 600; } .pw-compare tbody th { font-weight: 400; color: hsl(var(--color-muted)); } .pw-compare small { font-size: .875rem; font-weight: 400; color: hsl(var(--color-muted)); } .pw-compare thead small { display: block; } .pw-compare svg { width: 20px; height: 20px; } .pw-compare .is-no { color: hsl(var(--color-muted)); }
+/* The message takes the full width of the form, also when the form is one column. */
+@media (max-width: 860px) { .is-pairs > .col-span-2 { grid-column: 1 / -1; } }
+/* Before a ticket is written (parts/ticket/first). */
+.pw-first { margin-bottom: 22px; padding-inline-start: 16px; border-inline-start: 3px solid hsl(var(--color-success)); } .pw-first:has(.is-known) { border-color: hsl(var(--color-warning)); } .pw-first p + p { margin-top: 6px; } .pw-first-ways { display: flex; flex-wrap: wrap; gap: 0 20px; } .pw-first-ways a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; text-underline-offset: 4px; }
+/* The total follows the choices on a phone (parts/checkout/options); --pw-dock is the height of a design's own bar at the bottom. */
+.pw-now { display: none; }
+@media (max-width: 860px) {
+    .pw-now { position: sticky; margin-top: 14px; z-index: 5; bottom: calc(var(--pw-dock, 0px) + 8px); display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 16px; border: 1px solid hsl(var(--color-neutral)); border-radius: 12px; background: hsl(var(--color-background-secondary)); color: hsl(var(--color-base)); box-shadow: 0 8px 24px -8px rgb(0 0 0 / .5); }
+    .pw-now b { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+}

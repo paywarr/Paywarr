@@ -9,7 +9,8 @@
 <div class="text-lg font-semibold flex justify-between">
     <h4>{{ __('product.total_today') }}:</h4> {{ $total }}
 </div>
-@if ($total->setup_fee > 0 && $plan->type == 'recurring')
+{{-- What comes later is said before the first payment, also when it is the same amount. --}}
+@if ($plan->type == 'recurring' && $total->price > 0)
     <div class="text- font-semibold flex justify-between ">
         <h4>{{ __('product.then_after_x', ['time' => $plan->billing_period . ' ' . trans_choice(__('services.billing_cycles.' . $plan->billing_unit), $plan->billing_period)]) }}:
         </h4> {{ $total->format($total->price) }}

@@ -59,7 +59,7 @@ foreach ($theme['settings'] as &$field) {
 }
 unset($field);
 $theme['contrast'][] = ['night-on-primary', 'night-tertiary', 4.5];
-$theme['parts']['button'] .= ', .jd-btn:not(.is-alt, .is-ink)';
+$theme['parts']['button'] .= ', .jd-btn:not(.is-alt)';
 $theme['parts']['card'] .= ', .jd-plate, .jd-blade';
 $theme['space'] = ['--jd-gap' => 18, '--jd-pad' => 26];
 

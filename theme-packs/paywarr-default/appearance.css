@@ -160,3 +160,6 @@ i.is-next { background: repeating-linear-gradient(-55deg, color-mix(in oklab, va
 }
 @keyframes pd-grow { from { clip-path: inset(0 100% 0 0); } } @keyframes pd-rise { from { transform: scaleY(0); } }
 [data-pd-movement="off"] *, [data-pd-movement="off"] *::before { transition: none !important; animation: none !important; } @media (prefers-reduced-motion: reduce) { .pd-shell *, .pd-shell *::before { transition: none !important; animation: none !important; } }
+/* Checkout on a phone: the picture was seen on the product's page */
+@media (max-width: 767px) { .pd-sum > img { display: none; } body:has(.pd-shell.is-member) { --pw-dock: var(--pd-dock); } .pd-dock { grid-auto-columns: auto !important; } .pd-dock a span { font-stretch: 85%; } }
+.pd-native > .pd-prose + * { margin-top: 18px; } .pd-native > fieldset + fieldset { margin-top: 16px; }

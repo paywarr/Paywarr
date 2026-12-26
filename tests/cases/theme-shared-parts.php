@@ -91,3 +91,23 @@ test('scrub: the drawing in a circle reads its points by the angle, the others b
     $view = (string) file_get_contents(__DIR__ . '/../../themes/paywarr/views/components/scrub.blade.php');
     ok(str_contains($view, "'round' => false") && str_contains($view, 'Math.atan2(e.clientX') && substr_count($view, 'move(e)') === 2, 'one mover for each');
 });
+test('compare: only what differs, and a product that does not say is never a no', function () use ($parts) {
+    $compare = require $parts . 'data/compare.php';
+    $card = fn (array $features, array $amounts = [], int $trial = 0): array => ['features' => $features, 'trial' => $trial,
+        'amounts' => array_map(fn (int $n): array => ['count' => $n, 'text' => $n . ' of them'], $amounts)];
+    same([], $compare([$card(['Backups']), $card(['Backups'])]), 'nothing differs, nothing shown');
+    same([], $compare([$card([]), $card([])]), 'a shop that says nothing about its products');
+    $rows = $compare([$card(['Plex', '2 of them'], ['streams' => 2]), $card(['Plex', 'Ask'], [], 7)]);
+    same(['Screens at once', 'Free trial', 'Ask'], array_column($rows, 0), 'the same media server is left out, a figure is not a yes');
+    same(['2', null], $rows[0][1], 'not set is not a number');
+    same([false, true], $rows[2][1], 'yes and no');
+});
+test('checkout: what is paid later is said for every plan that repeats, before the first payment', function () use ($parts) {
+    $totals = (string) file_get_contents($parts . 'views/parts/checkout/totals.blade.php');
+    ok(str_contains($totals, "\$plan->type == 'recurring' && \$total->price > 0") && str_contains($totals, 'product.then_after_x'), 'not only with a setup fee');
+    foreach (['default', 'meridian', 'nova', 'ember', 'jade', 'crimson'] as $name) {
+        $views = dirname(__DIR__, 2) . '/theme-packs/paywarr-' . $name . '/views';
+        ok(str_contains((string) file_get_contents($views . '/products/index.blade.php'), "@include('parts.shop.compare')"), $views . ': compare');
+        ok(str_contains((string) file_get_contents($views . '/tickets/create.blade.php'), "@include('parts.ticket.first')"), $views . ': what is known first');
+    }
+});

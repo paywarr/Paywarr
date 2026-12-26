@@ -534,3 +534,7 @@ body[data-paywarr-theme="paywarr-crimson"] .pw-crypto__signal { border: 0; backg
 [data-cr-effects="off"] :is(*, *::before, *::after) { transition: none !important; animation: none !important; }
 [data-cr-effects="calm"] :is(.cr-lv b, .cr-lv i::before, .cr-floor i) { transition-duration: .3s; }
 @media (prefers-reduced-motion: reduce) { .cr-shell, .cr-shell *, .cr-shell ::before, .cr-shell ::after { transition: none !important; } }
+/* Checkout on a phone: the picture was seen on the product's page */
+@media (max-width: 719px) { .cr-buy > .cr-thumb { display: none; } body:has(.cr-tabs) { --pw-dock: var(--cr-dock); } }
+.cr-fields > h1 + * { margin-top: 18px; }
+.cr-fields fieldset > label + * { margin-top: 6px; } .cr-fields fieldset + fieldset { margin-top: 18px; }

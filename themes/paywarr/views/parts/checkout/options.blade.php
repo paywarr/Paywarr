@@ -62,3 +62,7 @@
         @endif
     </x-form.configoption>
 @endforeach
+{{-- With many choices the summary is far below on a phone: the total follows along until the choices end. --}}
+@if (count($product->configOptions) + count($this->getCheckoutConfig()) > 2)
+<p class="pw-now" aria-hidden="true"><span>{{ __('product.total_today') }}</span> <b>{{ $total }}</b></p>
+@endif

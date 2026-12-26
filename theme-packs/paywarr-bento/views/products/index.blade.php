@@ -14,4 +14,5 @@
         <x-plan :product="$card($item, $category)" />
         @endforeach
     </div>
+    @include('parts.shop.compare')
 </div>

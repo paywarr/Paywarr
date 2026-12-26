@@ -906,3 +906,7 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"]:not(.dark) .mr-ambient::after 
 @media (prefers-reduced-motion: no-preference) { .ag-motion [data-mr-effects="full"] .mr-arc { animation: mr-reach 1100ms var(--mr-ease) both; } }
 @keyframes mr-reach { from { stroke-dasharray: 0 200; } }
 [data-mr-effects="off"] .mr-cross i { box-shadow: none; } [data-mr-effects="off"] .mr-disc::before { transition: none; }
+/* Checkout on a phone: the picture was seen on the product's page */
+@media (max-width: 767px) { .mr-sum > img { display: none; } }
+/* Room under the line for g, p and y: the letters are cut out of a picture that ends with the box */
+.mr-head h1, .mr-product h1 { padding-bottom: .14em; margin-bottom: -.14em; }

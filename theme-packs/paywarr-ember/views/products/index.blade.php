@@ -20,4 +20,5 @@
         @foreach($cards as $product)<x-pick data-pw-product :product="$product" :on="$product['id'] === $chosen" />@endforeach
     </fieldset>
     @endif
+    @include('parts.shop.compare')
 </div>
