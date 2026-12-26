@@ -18,6 +18,17 @@ try {
             'currency_code' => config('settings.default_currency'), 'created_at' => now()->addHour(),
             'due_at' => $i ? now()->addWeek() : now()->subDay(),
         ]);
+        $invoice = DB::table('invoices')->insertGetId([
+            'number' => '9900' . $i, 'user_id' => $owner->id, 'status' => 'paid',
+            'currency_code' => config('settings.default_currency'), 'created_at' => now()->subDay(),
+            'due_at' => now(),
+        ]);
+        foreach ([['succeeded', now()], ['failed', now()], ['succeeded', now()->subYear()]] as [$status, $date]) {
+            DB::table('invoice_transactions')->insert([
+                'invoice_id' => $invoice, 'amount' => 80 + $i, 'refunded_amount' => 2.45,
+                'status' => $status, 'created_at' => $date,
+            ]);
+        }
     }
     auth()->setUser($owners[0]);
     $first = Audience::current();
@@ -30,10 +41,14 @@ try {
     if (!str_contains($values, '98001') || str_contains($values, '98000') || $first->rows('shop.invoices') !== null) {
         throw new RuntimeException('Account boundary lost');
     }
+    if ($second->rows('stats.spend') !== ['78.55 ' . config('settings.default_currency')] || $first->rows('stats.spend') !== null) {
+        throw new RuntimeException('Unexpected net payment total');
+    }
     DB::enableQueryLog();
     DB::flushQueryLog();
     for ($i = 0; $i < 20; $i++) {
         $second->rows('shop.invoices');
+        $second->rows('stats.spend');
         Audience::sample('active')->rows('shop.invoices');
     }
     if (DB::getQueryLog()) {

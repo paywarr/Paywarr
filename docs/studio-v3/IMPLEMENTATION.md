@@ -159,7 +159,7 @@ The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demo
 | Details with search, categories, availability, fallback, format | section 2 | A, B, C | S6 |
 | Motion Studio with Seasons, Full/Calm/Off, effects, reduced motion | SPEC 7 | A, B, C | S5 |
 | Six themes; duplicate, name, manage, inherit improvements, reset; templates; import and export | section 2, S0 | A, B, C. Adopting a changed parent is not shown | S5, S7 |
-| Ordinary shops and media hosting | SPEC 2 | A, B, C | S3 plans, account and six lazy dashboard media widgets partial, S6 pending |
+| Ordinary shops and media hosting | SPEC 2 | A, B, C | S3 plans, paid totals, account and six lazy dashboard media widgets partial, S6 pending |
 | Autosave, drafts, preview, publish, undo, history, summaries, bringing back, conflicts, recovery | SPEC 2, section 4 | A, B, C | S1 local DB tests passed (snapshot guard, document persistence and history), S3 synthetic preview partial, S7 pending |
 | Desktop, tablet, phone and 320 px previews; full screen | SPEC 5 | A, B, C | S3 partial, editor widths tested |
 | Editor in light and dark, on small screens, WCAG 2.2 AA | SPEC 3, 5, 6 | A, B, C | S3, S10 |

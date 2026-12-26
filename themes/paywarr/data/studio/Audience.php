@@ -120,6 +120,7 @@ final class Audience
                 'media.coming' => ['Summer rain'],
                 'media.libraries' => ['Films', 'Series'],
                 'media.status' => ['Main server · Online'],
+                'stats.spend' => ['124.50 EUR'],
                 'stats.minutes' => ['820 minutes in the last 30 days'],
                 default => null,
             };
@@ -161,6 +162,14 @@ final class Audience
         return $this->memo[$type] ??= match ($type) {
             'shop.invoices' => $user->invoices()->latest()->limit(5)->get()->filter(fn ($row) => $user->can('view', $row))
                 ->map(fn ($row) => '#' . ($row->number ?: $row->id) . ' · ' . __(ucfirst($row->status)))->values()->all(),
+            'stats.spend' => $user->invoices()->where('invoices.status', 'paid')
+                ->join('invoice_transactions as payment', 'payment.invoice_id', '=', 'invoices.id')
+                ->where('payment.status', 'succeeded')
+                ->where('payment.created_at', '>=', now()->startOfYear())
+                ->where('payment.created_at', '<=', now())
+                ->selectRaw('invoices.currency_code, SUM(payment.amount - payment.refunded_amount) as net')
+                ->groupBy('invoices.currency_code')->orderBy('invoices.currency_code')->get()
+                ->map(fn ($row) => number_format((float) $row->net, 2, '.', '') . ' ' . $row->currency_code)->all(),
             'shop.credit' => $user->credits()->with('currency')->get()->map(fn ($row) => (string) $row->formattedAmount)->all(),
             default => null,
         };

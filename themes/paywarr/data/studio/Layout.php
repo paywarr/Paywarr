@@ -83,6 +83,7 @@ final class Layout
             'media.status' => ['name' => 'Server status', 'sources' => ['own.servers']] + $media,
             'media.coming' => ['name' => 'Upcoming releases', 'sources' => ['own.coming']] + $media,
             'media.libraries' => ['name' => 'Libraries', 'sources' => ['own.libraries']] + $media,
+            'stats.spend' => ['name' => 'Paid this year', 'category' => 'Statistics', 'sources' => ['own.invoices']] + $commerce,
             'stats.minutes' => ['name' => 'Time watched', 'category' => 'Statistics', 'capabilities' => ['media', 'stats'],
                 'sources' => ['own.stats'], 'fields' => [$title]] + $media,
             'shop.renewal' => ['name' => 'Next renewal', 'sources' => ['own.services']] + $commerce,
@@ -270,7 +271,7 @@ final class Layout
                 }
                 $heading = $title ?: htmlspecialchars(__(self::widgets()[$node['type']]['name']), ENT_QUOTES, 'UTF-8');
                 $html .= "<section $id class=\"pw-studio-$variant\"><h2>$heading</h2><ul>";
-                foreach (array_slice($rows, 0, $node['props']['count'] ?? 5) ?: [__('No records')] as $value) {
+                foreach (($node['type'] === 'stats.spend' ? $rows : array_slice($rows, 0, $node['props']['count'] ?? 5)) ?: [__('No records')] as $value) {
                     $html .= '<li>' . htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</li>';
                 }
                 $html .= '</ul></section>';

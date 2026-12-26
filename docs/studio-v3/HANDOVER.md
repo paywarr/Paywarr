@@ -1,5 +1,7 @@
 # Claude design handover · Studio V3
 
+S3h: Run tests/studio/isolation.php on disposable Paymenter data for spending. Continue S3 panel and timing verification. Check #294 for latest CI.
+
 S3g: Local plans tests passed. Check current CI. Next verify invoice totals by owner, year and currency, then editor parity.
 
 S3f: MediaFragments reads the existing dashboard response. Test live authorized fixtures before release. Continue with commerce widgets, editing parity and timing checks. See PR #294 for CI.
