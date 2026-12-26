@@ -85,3 +85,5 @@ S3 inspection. Reuse classic inert rectangle hit testing. Only the interactive s
 Wall counts. Walk the same visibility predicate as the page outline, skipping hidden subtrees. Count editable components only. No provider or preview calls to compute totals.
 
 S3 fixed areas. Expose read-only page outlines before adding editing regions. Exclude these pages from preview requests. Keep fixed areas outside configuration and use the same contract for drop refusals and server errors.
+
+Owner decision during S3. Implement the necessary parent switching and theme copying functionality in S3 to cover the prototype step 1 acceptance tests. Remaining token and named child management scope stays in S5 and S7. Studio respects reduced motion even when the host supplies transitions.

@@ -14,6 +14,7 @@ async function run(name) {
     try {
         const page = await browser.newPage({ hasTouch:name==='chromium', viewport: { width: 1440, height: 900 } })
         page.setDefaultTimeout(4000)
+        await page.emulateMedia({reducedMotion:'reduce'})
         const errors = []
         page.on('pageerror', e => errors.push(e.message))
         await page.route('https://studio.test/**', route => {
@@ -42,6 +43,9 @@ async function run(name) {
                 },
             })
         }, setup)
+        // Filament may supply transitions globally even when Studio requests none.
+        await page.addStyleTag({content:'button { transition: border-color .2s; }'})
+        assert.equal(await page.locator('.story button').first().evaluate(el=>getComputedStyle(el).transitionDuration),'0s')
         const press = name => page.getByRole('button',{name,exact:true}).first().click()
         for (const [label,key,expected] of [['spine','ArrowRight',242],['tools','ArrowLeft',314],['strip','ArrowUp',150]]) {
             const grip = page.getByRole('separator',{name:'Resize '+label})

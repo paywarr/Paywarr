@@ -1,5 +1,7 @@
 # Studio V3 production handover
 
+**Owner clarification:** implement the parent switch and theme copy prerequisites now in S3. Keep remaining design inheritance and management work in S5/S7. Retain all six native parents and isolate copies from their source drafts.
+
 **S3 in progress** on feature/studio-v3, draft PR #294 on #293 on #292. No merges or builds. S1 introduced guarded drafts, immutable published bodies, schemas and Home/Dashboard contracts. S2 design approved. Detailed evidence and prior CI failures are in PROGRESS.md.
 
 Open /admin/theme-studio?design=paywarr-default&studio=storyline on disposable Paymenter with settings, Studio edit and preview permissions. Customer, Pages and Edit share one workspace. Canvas is approximate. Preview renders server regions with synthetic data. Live media uses the existing private dashboard response. Exercise authorized media fixtures before release.
