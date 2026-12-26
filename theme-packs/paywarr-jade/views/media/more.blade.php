@@ -1,5 +1,5 @@
 {{-- What the media servers know, drawn after the page has shown (docs/media-experience.md, mediaMore()). A part nothing gave is left out.
-     What is started on a server goes on that server's plate in the desk; the knob turns to the next title, with radio fields, so it works without a script. --}}
+     What is started goes on the deck under the rack. --}}
 @php($media += ['streams' => 0, 'servers' => [], 'playing' => [], 'shelves' => [], 'episodes' => [], 'requests' => null, 'library' => [], 'libraries' => [], 'coming' => [], 'comingUrl' => null, 'stats' => null])
 @php($t = '\Paymenter\Extensions\Servers\Paywarr\Paywarr::t')
 @php($w = require base_path('themes/paywarr/data/media-words.php'))
@@ -7,36 +7,29 @@
 @php($month = ($media['stats']['windows']['last_30']['plays'] ?? 0) > 0 ? $media['stats']['windows']['last_30'] : null)
 @php($followed = collect($media['stats']['shows'] ?? [])->filter(fn ($show) => ($show['episodes'] ?? 0) > 0)->take(4))
 @php($name = fn (array $item) => ($item['show'] ?? '') ?: (string) $item['title'])
-@php($top = $shelves['continue'][0]['server'] ?? '')
-@foreach(collect($shelves['continue'])->filter(fn ($item) => ($item['server'] ?? '') !== '')->groupBy('server') as $server => $items)
-@php($key = substr(md5($server), 0, 8))
-@php($items = $items->take(8)->values())
-<div class="jd-films" data-place="jd-on-{{ $key }}" @if($server === $top) data-jd-first @endif>
-    @foreach($items as $at => $item)
+@php($lit = array_slice($shelves['continue'], 0, 8))
+@if($lit)
+{{-- The deck: a window and a display. The keys beside the button go to the title before and after; radio fields, so it works without a script. --}}
+<section class="jd-plate jd-pad jd-films" data-place="jd-deck" aria-label="{{ $t('Continue watching') }}">
+    @foreach($lit as $at => $item)
     @php($now = $w['item']($item))
-    @php($part = min(99, max(0, (int) $now['percent'])) / 100)
-    <input type="radio" name="jd-film-{{ $key }}" id="jd-film-{{ $key }}-{{ $at }}" autocomplete="off" aria-label="{{ $now['name'] }}" @checked($at === 0)>
+    <input type="radio" name="jd-film" id="jd-film-{{ $at }}" autocomplete="off" aria-label="{{ $now['name'] }}" @checked($at === 0)>
     <article class="jd-film" style="--jd-p: {{ (int) $now['percent'] }}%">
-        <x-case :src="$item['src']" />
-        <div class="jd-screen">
-            {{-- Without a wide picture the screen is dark, with the title on it. --}}
-            @if($item['backdrop'] ?? null)<img src="{{ $item['backdrop'] }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="(max-width: 860px) 100vw, 760px" @endif alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">@endif
-            <div><h2 @class(['is-long' => mb_strlen($now['name']) > 22])>{{ $now['name'] }}</h2>@if($now['part'])<p>{{ $now['part'] }}</p>@endif<p>{{ $now['left'] }}</p></div>
-        </div>
-        <p class="jd-scale" aria-hidden="true"><span>{{ $item['left'] ? $w['time']((int) round($item['left'] * $part / (1 - $part))) : '' }}</span><span>{{ $item['left'] ? $w['time']((int) round($item['left'] / (1 - $part))) : '' }}</span></p>
-        <div class="jd-hands">
-            @if($now['button'])<a class="jd-btn" href="{{ $item['url'] }}" target="_blank" rel="noopener">{{ $now['button'] }}</a>@endif
-            @if(count($items) > 1)<label for="jd-film-{{ $key }}-{{ ($at + 1) % count($items) }}"><span>{{ __(':at of :all started', ['at' => $at + 1, 'all' => count($items)]) }}</span><i class="jd-knob" style="--jd-at: {{ round($at / (count($items) - 1) * 260 - 130) }}deg" aria-hidden="true"></i></label>@endif
+        <div class="jd-screen">@if($src = $item['backdrop'] ?? $item['src'])<img src="{{ $src }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="(max-width: 860px) 100vw, 760px" @endif alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">@endif</div>
+        <div class="jd-side">
+            <div class="jd-display"><h2>{{ $now['name'] }}</h2><p>{{ implode(', ', array_filter([$now['part'], $item['server'] ?? ''])) }}</p><p>{{ $now['left'] }}</p><span class="jd-track" aria-hidden="true"></span></div>
+            <div class="jd-hands">
+                @if(count($lit) > 1)<label class="jd-btn is-alt" for="jd-film-{{ ($at + count($lit) - 1) % count($lit) }}"><x-ri-arrow-left-s-line aria-hidden="true" /><span class="sr-only">{{ __('The title before') }}</span></label>@endif
+                @if($now['button'])<a class="jd-btn" href="{{ $item['url'] }}" target="_blank" rel="noopener"><x-ri-play-fill aria-hidden="true" />{{ $now['button'] }}</a>@else<span></span>@endif
+                @if(count($lit) > 1)<label class="jd-btn is-alt" for="jd-film-{{ ($at + 1) % count($lit) }}"><x-ri-arrow-right-s-line aria-hidden="true" /><span class="sr-only">{{ __('The next title') }}</span></label>@endif
+            </div>
         </div>
     </article>
     @endforeach
-</div>
-@endforeach
-@if($rest = array_slice($shelves['continue'], 1))
-<section aria-labelledby="jd-rest">
-    <header class="jd-top"><h2 id="jd-rest">{{ __('Started') }}</h2>@if($media['stats'])<a class="jd-link" href="{{ $media['stats']['url'] }}">{{ __('Everything you have seen') }}</a>@endif</header>
-    <ul class="jd-shelf jd-well" tabindex="0" aria-labelledby="jd-rest">@foreach($rest as $item)@php($one = $w['item']($item))<li>@if($item['url'])<a href="{{ $item['url'] }}" target="_blank" rel="noopener">@else<div>@endif<x-case :src="$item['src']" :percent="$one['percent']" /><b>{{ $one['name'] }}</b><small>{{ $one['left'] }}</small>@if($item['url'])</a>@else</div>@endif</li>@endforeach</ul>
 </section>
+@endif
+@if(($media['states']['plays']['state'] ?? null) === 'away')
+<p class="jd-plate jd-word"><x-mark /><span>{{ $t('What you have started can\'t all be read right now. Try again shortly.') }}</span></p>
 @endif
 @if($month || $media['playing'] || $media['requests'] !== null)
 <div class="jd-dash">
@@ -61,7 +54,7 @@
     <section class="jd-plate jd-pad" aria-labelledby="jd-asked">
         <header class="jd-top"><h2 id="jd-asked">{{ __('Your requests') }}</h2><a class="jd-link" href="{{ $media['requests']['url'] }}">{{ __('Ask for a title') }}</a></header>
         @if($media['requests']['mine'])
-        <ul class="jd-asks">@foreach($media['requests']['mine'] as $request)<li><p>{{ $request['title'] }}@if($request['year']) <small>{{ $request['year'] }}</small>@endif<small>{{ $request['text'] }}</small></p><span class="jd-bolts" aria-hidden="true">@for($i = 1; $i <= 3; $i++)<i @class(['is-in' => $i <= $request['stage']])></i>@endfor</span></li>@endforeach</ul>
+        <ul class="jd-asks">@foreach($media['requests']['mine'] as $request)<li><p>{{ $request['title'] }}@if($request['year']) <small>{{ $request['year'] }}</small>@endif<small>{{ $request['text'] }}</small></p>@if($request['steps'] ?? [])<x-lamps :steps="$request['steps']" />@endif</li>@endforeach</ul>
         @else<p class="jd-mut">{{ $t('Missing a movie or a show? Ask for it, and follow it here.') }}</p>@endif
         @if($media['requests']['left'])<p class="jd-mut">{{ implode(', ', $media['requests']['left']) }}</p>@endif
     </section>
