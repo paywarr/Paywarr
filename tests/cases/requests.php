@@ -635,7 +635,14 @@ test('Direct Requests: active subscribers spend one credit per missing episode a
     $rows = fn () => $call('directRecords', props($sub), $sub->user_id);
     $credits = fn ($type) => $call('directCredits', $rows(), $plan, $type, time());
     same('A Series', $call('directArr', 'episode')['client']->series('Series')[0]['title'], 'Sonarr searches its configured series');
-    same('The Matrix', $call('directArr', 'movie')['client']->movies('matrix')[0]['title'], 'Radarr searches its movie catalog');
+    $found = $call('directArr', 'movie')['client']->movies('matrix')[0];
+    same('The Matrix', $found['title'], 'Radarr searches its movie catalog');
+    $poster = [\Paymenter\Extensions\Servers\Paywarr\ArrClient::class, 'poster'];
+    same('https://image.tmdb.org/t/p/w185/matrix.jpg', $poster($found), 'its poster, small');
+    foreach (['http://image.tmdb.org/a.jpg', 'https://image.tmdb.org.example.com/a.jpg', 'https://192.168.1.2/a.jpg', 'https://image.tmdb.org/a.jpg?x="'] as $url) {
+        same(null, $poster(['images' => [['coverType' => 'poster', 'remoteUrl' => $url]]]), 'no picture from another address');
+    }
+    same(null, $poster(['title' => 'Without a picture']), 'a title without pictures');
     tellsCustomer(fn () => $submit('episode', 3, 15), 'already been imported', 'imported episode is free');
     tellsCustomer(fn () => $submit('episode', 1, 99), 'no longer available', 'posted series must match the episode');
     $submit('episode', 1, 15);

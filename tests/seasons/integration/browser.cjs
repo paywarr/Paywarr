@@ -133,6 +133,12 @@ const pass = (what) => console.log(`  ok    ${what}`);
     await toggle.waitFor();
     assert.equal(await page.locator('.xc-festive, .xc-scene').count(), 0, 'Christmas decoration stays on its page');
     assert.equal(await toggle.getAttribute('aria-pressed'), 'false', 'turned off stays off on the next page');
+    if (december) {
+      const card = page.locator('a[data-seasons-calendar]');
+      assert.equal(await card.count(), 1, 'the calendar has one card on the dashboard');
+      assert.match(await card.innerText(), /\d+ door\(s\) ready to open/);
+      assert.match(await page.locator('a[href$="/christmas-calendar"] .pw-count').first().textContent(), /\d+ door\(s\) ready to open/, 'and its number in the menu');
+    }
     await toggle.click();
     pass('the effect script is its own file, kept a year; turning it off is remembered');
 

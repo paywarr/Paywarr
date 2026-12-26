@@ -1,6 +1,5 @@
 @php($card = (require base_path('themes/paywarr/data/product.php'))($product, $category))
 @php($o = 'paywarr-theme::overview.')
-@php($other = array_diff($card['features'], array_column($card['amounts'], 'text')))
 <div class="cr-wrap cr-page">
     <x-back :href="route('category.show', ['category' => $category->slug ?? $category])">{{ $category->name ?? '' }}</x-back>
     <div class="cr-prod">
@@ -10,11 +9,7 @@
             <x-thumb :src="$card['image']" class="cr-large" />
             @if($card['features'])
             <h2 class="cr-h">{{ __($o . 'included') }}</h2>
-            <div class="cr-u-bay cr-well"><div class="cr-bays">
-                @if(isset($card['amounts']['streams']))<div class="cr-scr"><ul aria-hidden="true">@for($i = 0; $i < min(8, $card['amounts']['streams']['count']); $i++)<li></li>@endfor</ul><span>{{ $card['amounts']['streams']['text'] }}</span></div>@endif
-                @foreach(array_diff_key($card['amounts'], ['streams' => 1]) as $amount)<p>{{ $amount['text'] }}</p>@endforeach
-                @if($other)<ul class="cr-bay">@foreach($other as $feature)<li style="--cr-i: {{ $loop->index }}"><span>{{ $feature }}</span></li>@endforeach</ul>@endif
-            </div></div>
+            <ul class="cr-has">@foreach($card['features'] as $feature)<li><x-ri-check-line aria-hidden="true" />{{ $feature }}</li>@endforeach</ul>
             @endif
         </article>
         <aside class="cr-pane cr-buy" aria-label="{{ __('product.order_summary') }}">

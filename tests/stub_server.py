@@ -768,7 +768,7 @@ class Handler(BaseHTTPRequestHandler):
                 movie = arr["movies"].get(query.get("tmdbId"))
                 return self.send_json(200, [movie] if movie else [])
             if method == "GET" and path == "movie/lookup":
-                return self.send_json(200, [{"title": "The Matrix", "tmdbId": 603}] if query.get("term") in ("matrix", "tmdb:603") else [])
+                return self.send_json(200, [{"title": "The Matrix", "tmdbId": 603, "images": [{"coverType": "poster", "remoteUrl": "https://image.tmdb.org/t/p/original/matrix.jpg"}]}] if query.get("term") in ("matrix", "tmdb:603") else [])
             if method == "POST" and path == "movie":
                 movie = body | {"id": 51, "title": "The Matrix", "hasFile": False}
                 arr["movies"][str(body["tmdbId"])] = movie

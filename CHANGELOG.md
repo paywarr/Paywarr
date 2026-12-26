@@ -17,6 +17,9 @@ cuts a number the page says from which day it counts ([the whole check](docs/nex
 - **A number at Tickets** in the customer's menu (Support in Paywarr Default) counts the tickets with a new answer. It goes away when the customer opens the ticket.
 - The menu and the account pages show which page you are on, also behind a proxy that Paymenter does not know. The notice about access lines up with the page, and a ticked box shows its tick in every design.
 - **Crimson** has no empty card above the sign-in and access forms any more. The plans on its front page show the period beside the price, a chosen plan has a round mark, a plan without a picture has no hole, and a service that waits for payment has *Pay now*.
+- **The Christmas calendar is easier to find:** with doors to open, its card is at the top of the customer's page and on the front page, and the menu shows how many doors are ready.
+- **Requests:** what a customer finds in Radarr or Sonarr now shows its poster, and the text on the buttons is readable in every design.
+- **Crimson:** what a plan includes is a plain list with ticks, on its page and on the front page. Before, it looked like empty buttons in a box.
 - *Stop movement* also stops the effects of Paywarr Seasons, in Crimson, Ember, Jade and Nova.
 - The menu says *Sign in*, as the button on the page does. The access page's text for existing accounts no longer speaks of a code, unless the shop wrote its own. Watch explains an empty page also to someone without a user yet.
 - Crimson shows *Front page: small label above the headline*. Before, the field was there but did nothing.

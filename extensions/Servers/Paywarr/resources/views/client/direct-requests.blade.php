@@ -113,6 +113,9 @@
                     @endphp
                     @continue($id <= 0)
                     <li class="pr-line">
+                        @if(!$series)
+                            <span class="pr-thumb" aria-hidden="true"><span class="pr-letter">{{ mb_strtoupper(mb_substr($item['title'], 0, 1)) }}</span>@if($poster = \Paymenter\Extensions\Servers\Paywarr\ArrClient::poster($item))<img src="{{ $poster }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">@endif</span>
+                        @endif
                         <div class="pr-grow">
                             <strong>{{ $item['title'] }}</strong>
                             <div class="pr-muted pr-small">

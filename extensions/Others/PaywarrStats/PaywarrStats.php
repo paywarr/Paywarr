@@ -2202,7 +2202,7 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-day-details{margin-top:1rem;border-top:1px solid hsl(var(--color-neutral));padding-top:.75rem}#paywarr-stats .ps-day-details summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:600}'
             . '#paywarr-stats .ps-day-details table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.8rem}#paywarr-stats .ps-day-details :is(th,td){text-align:left;padding:.55rem .3rem;overflow-wrap:anywhere;border-bottom:1px solid hsl(var(--color-neutral))}#paywarr-stats .ps-day-details th:first-child{width:33%}#paywarr-stats .ps-day-details :is(th,td):nth-child(2){width:18%;text-align:right}'
             . '#paywarr-stats .ps-axis{display:flex;justify-content:space-between;margin-top:.5rem}'
-            . '#paywarr-stats .ps-rank{position:absolute;top:.4rem;left:.4rem;min-width:1.6rem;height:1.6rem;padding:0 .35rem;display:flex;align-items:center;justify-content:center;border-radius:9999px;font-weight:800;font-size:.8rem;background:hsl(var(--color-primary));color:hsl(var(--color-background))}'
+            . '#paywarr-stats .ps-rank{position:absolute;top:.4rem;left:.4rem;min-width:1.6rem;height:1.6rem;padding:0 .35rem;display:flex;align-items:center;justify-content:center;border-radius:9999px;font-weight:800;font-size:.8rem;background:hsl(var(--color-primary));color:hsl(var(--color-on-primary, var(--color-background)))}'
             . '#paywarr-stats .ps-table{padding:.4rem 1.3rem}'
             . '#paywarr-stats .ps-row{display:flex;gap:1rem;align-items:center;padding:.8rem 0;border-bottom:1px solid hsl(var(--color-neutral))}'
             . '#paywarr-stats .ps-row:last-child{border-bottom:0}'

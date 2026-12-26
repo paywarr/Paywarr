@@ -51,7 +51,7 @@ return function (): array {
             [$place, $at] = $where[$url] ?? [$link['paywarr_place'] ?? $parent, 50];
             // A link out of the shop that a media extension registered is the way in to a server.
             $place ??= parse_url($url, PHP_URL_HOST) !== $host && ($link['icon'] ?? '') === 'ri-play-circle' ? 'watch' : null;
-            $link = ['name' => trim((string) $link['name']), 'url' => $link['url'], 'spa' => $link['spa'] ?? true, 'active' => (bool) ($link['active'] ?? false), 'at' => $at];
+            $link = ['name' => trim((string) $link['name']), 'url' => $link['url'], 'spa' => $link['spa'] ?? true, 'active' => (bool) ($link['active'] ?? false), 'at' => $at, 'count' => $link['count'] ?? 0, 'count_says' => $link['count_says'] ?? null];
             $place !== null ? $found[$place][] = $link : $rest[] = $link;
         }
     };
