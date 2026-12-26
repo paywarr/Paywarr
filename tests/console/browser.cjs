@@ -30,9 +30,11 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
   let shown;
   const posts = [];
   // A failure in CI says what was on the screen.
+  // Playwright's evaluate has no limit of its own: a step that hangs ends here, and not with the whole job.
+  const within = (ms, work, what) => { let timer; return Promise.race([work, new Promise((_, no) => { timer = setTimeout(() => no(new Error(what)), ms); })]).finally(() => clearTimeout(timer)); };
   const step = async (name, run) => {
-    try { await run(); } catch (error) {
-      const seen = shown && await shown.evaluate(() => [location.href, ...[...document.querySelectorAll('.fi-no, .fi-fo-field-wrp-error-message, input[id$="value"]')].map((e) => e.value ?? e.innerText)]).catch(() => 'the page is gone');
+    try { await within(240000, run(), 'no answer for four minutes'); } catch (error) {
+      const seen = shown && await within(5000, shown.evaluate(() => [location.href, ...[...document.querySelectorAll('.fi-no, .fi-fo-field-wrp-error-message, input[id$="value"]')].map((e) => e.value ?? e.innerText)]), 'hangs').catch(() => `the page does not answer: ${shown.url()}`);
       console.error(`FAIL ${name}`, seen, errors, posts.slice(-12));
       throw error;
     }
@@ -356,7 +358,7 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
           const zooms = [...main.querySelectorAll('input:not([type=checkbox], [type=radio], [type=color], [type=range], [type=file], [type=hidden]), select, textarea')].filter(seen).filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => 'an iPhone zooms in on: ' + name(e));
           const lists = [...main.querySelectorAll('.fi-ta-content-ctn')].filter((e) => e.scrollWidth > e.clientWidth + 1).map(() => 'a list has to be pushed sideways');
           if (document.querySelector('.ts-switch')) return [...small, ...lists]; // Theme Studio has the whole window.
-          scrollTo(0, document.documentElement.scrollHeight); await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+          scrollTo(0, document.documentElement.scrollHeight); await new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); setTimeout(done, 1000); }); // A page that is not drawn gives no frame.
           const end = Math.max(0, ...[...main.querySelectorAll('button, a, input, select, p, td, h2, h3, label')].filter(seen).map((e) => e.getBoundingClientRect().bottom)), bar = document.querySelector('.c-bar').getBoundingClientRect().top;
           return [...small, ...zooms, ...lists, ...(end > bar ? [`the page ends ${Math.round(end - bar)} px under the bar`] : []), ...(document.elementFromPoint(12, 4)?.closest('.c-top') ? [] : ['the page shows under the status bar'])];
         });
