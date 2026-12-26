@@ -204,7 +204,9 @@ export function mount(root, setup) {
     function draggable(element, value) {
         element.classList.add('movable')
         element.onpointerdown = start => {
-            if (!start.isPrimary || start.button !== 0 || start.pointerType==='touch') return
+            if (!start.isPrimary || start.button !== 0) return
+            if (start.pointerType==='touch' && !start.target.closest('.touch-grip')) return
+            if (start.pointerType==='touch') start.preventDefault()
             element.setPointerCapture(start.pointerId)
             let over
             const clear = () => {
@@ -373,6 +375,9 @@ export function mount(root, setup) {
                     el.dataset.id=n.id
                     el.tabIndex=-1
                     el.className='display-'+n.type.split('.').pop()+' variant-'+(n.variant || 'default')
+                    const grip=node('span','⠿','touch-grip')
+                    grip.setAttribute('aria-hidden','true')
+                    el.prepend(grip)
                     draggable(el,{id:n.id})
                     target(el,key,i)
                     part.append(el)
@@ -570,6 +575,7 @@ export function mount(root, setup) {
         else if(onCanvas && e.key.toLowerCase()==='f') {fullscreen=!fullscreen;render()}
         else if(onCanvas && row && e.key.toLowerCase()==='h') edit(()=>w.change(id,{hidden:!row.node.hidden}))
         else if(onCanvas && row && e.key.toLowerCase()==='m') {
+            openPanel('Tools')
             right.querySelector('[aria-label="Move to"]')?.focus()
             e.preventDefault()
             return

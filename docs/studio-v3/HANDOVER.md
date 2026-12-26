@@ -1,26 +1,12 @@
-# Claude design handover · Studio V3
+# Studio V3 production handover
 
-S3j: Check Firefox pointer assertion on #294. Exercise phone startup and touch movement. Performance figures are local only. Continue widget library and S3 parity.
+**S3 in progress** on feature/studio-v3, draft PR #294 on #293 on #292. No merges or builds. S1 introduced guarded drafts, immutable published bodies, schemas and Home/Dashboard contracts. S2 design approved. Detailed evidence and prior CI failures are in PROGRESS.md.
 
-S3i: tests/studio/browser.cjs exercises all three grips including Home and End. Next measure the real editor, check #294 and finish S3 parity.
+Open /admin/theme-studio?design=paywarr-default&studio=storyline on disposable Paymenter with settings, Studio edit and preview permissions. Customer, Pages and Edit share one workspace. Canvas is approximate. Preview renders server regions with synthetic data. Live media uses the existing private dashboard response. Exercise authorized media fixtures before release.
 
-S3h: Run tests/studio/isolation.php on disposable Paymenter data for spending. Continue S3 panel and timing verification. Check #294 for latest CI.
-
-S3g: Local plans tests passed. Check current CI. Next verify invoice totals by owner, year and currency, then editor parity.
-
-S3f: MediaFragments reads the existing dashboard response. Test live authorized fixtures before release. Continue with commerce widgets, editing parity and timing checks. See PR #294 for CI.
-
-S3e: use Preview to inspect the synthetic, server-rendered layout. Verify latest CI via gh pr checks 294. Continue the widget set using only existing authorized provider results, then finish the S3 experience.
-
-S3d: check latest PHPStan, Console and Firefox results. Verify real preview stage changes and account permissions. Recent studio tests are under tests/studio and wired into tests/run.sh, tests/overlay/run.sh and .github/workflows/tests.yml.
-
-S3c: check pointer ordering on Firefox CI before closing the input issue. Content and layout widgets use schema-driven controls. Next focus on the live canvas and signed-in commerce providers.
-
-S3b: verify Firefox workflow and latest checks. Next expand page widgets and grid layout, preview fidelity and real editor interaction tests. The centered canvas still draws local outlines and simulated controls. Wall hover renders server regions. Missing full native preview, incremental updates, per-stage editing, mobile sheets and several S3 tools. No S4–S10 completion claimed.
-
-S3a opt-in via /admin/theme-studio?design=paywarr-default&studio=storyline for staff with settings, Studio edit and preview permissions. Use local disposable Paymenter only. Next verify native server publish and recovery, improve canvas preview and editing, finish S3 matrix before S4. Do not equate synthetic outlines with full theme previews.
-
-Production supersedes the S0 stop. S1a checkpoint on feature/studio-v3. S1b added registry, validator and markers. S1c connects Designs to immutable published bodies. Local Paymenter tests on both databases passed (PROGRESS). Check #294 for PHPStan and Console results. Continue S3 operations and opt-in Studio on this stack. See PROGRESS.md.
+1. Check gh pr checks 294, especially Firefox panel dragging after ca75cf9 failed near a rounded corner. Run bash tests/run.sh theme, node --test tests/studio/editor.mjs and node tests/studio/browser.cjs with each Playwright engine. Database tests are wired into the Console overlay for SQLite and MariaDB.
+2. Finish S3 widget library, advanced tools, preview fidelity and incremental updates, touch and keyboard parity. Compare all S3 criteria in IMPLEMENTATION.md and prototype checks. Emulation does not cover real devices or assistive technology.
+3. Continue S4–S10 in dependency order. Keep the matrix, decisions, progress, handover and draft PR current.
 
 > **Design approved, production handed to Codex** (2026-12-26). The owner chose C, Storyline, with the resizable panels and advanced tools of A and the guided setup and ready-made ideas of B.
 >

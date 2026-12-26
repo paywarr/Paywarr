@@ -134,3 +134,8 @@
     .story .drawer footer :is(span,strong) { width:100% }
     .story .drawer footer [data-part] { width:calc(33.33% - 5px) }
 }
+.story .touch-grip { display:none }
+@media(pointer:coarse),(max-width:900px){
+    .story .sheet button.movable { position:relative;padding-inline-start:48px;min-height:44px }
+    .story .touch-grip { display:grid;place-items:center;position:absolute;inset-inline-start:0;top:50%;transform:translateY(-50%);width:40px;height:40px;touch-action:none;font-size:22px }
+}

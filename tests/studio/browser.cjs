@@ -12,7 +12,7 @@ echo json_encode(['pages'=>Layout::pages(),'document'=>Layout::blank('paywarr-de
 async function run(name) {
     const browser = await ({ chromium, firefox, webkit })[name].launch({ executablePath: process.env.CHROME || undefined })
     try {
-        const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+        const page = await browser.newPage({ hasTouch:name==='chromium', viewport: { width: 1440, height: 900 } })
         page.setDefaultTimeout(4000)
         const errors = []
         page.on('pageerror', e => errors.push(e.message))
@@ -104,6 +104,20 @@ async function run(name) {
             await page.setViewportSize({width,height:800})
             assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
         }
+        if (name==='chromium') {
+            assert.deepEqual(await order(),['core.banner','core.text'])
+            const touch = await page.context().newCDPSession(page)
+            const handles = page.locator('.sheet .touch-grip')
+            assert.equal(await handles.count(),2)
+            await handles.last().scrollIntoViewIfNeeded()
+            const from = await handles.last().boundingBox(), to = await handles.first().boundingBox()
+            const point = b=>({x:b.x+20,y:b.y+20})
+            for(const [type,touchPoints] of [['touchStart',[point(from)]],['touchMove',[point(to)]],['touchEnd',[]]]) {
+                await touch.send('Input.dispatchTouchEvent',{type,touchPoints})
+            }
+            await page.waitForFunction(()=>editor.entries()[0].node.type==='core.text')
+            assert.deepEqual(await order(),['core.text','core.banner'])
+        }
         for (const label of ['Widgets','Tools','Audience','Menu']) {
             await press(label)
             const panel = page.getByRole('dialog',{name:label})
@@ -118,6 +132,18 @@ async function run(name) {
         await page.keyboard.press('Escape')
         await page.setViewportSize({width:1440,height:900})
         await page.getByRole('button',{name:'Save draft'}).waitFor()
+        await page.setViewportSize({width:320,height:700})
+        await page.evaluate(async setup=>{
+            const {mount}=await import('/editor.mjs')
+            const root=document.createElement('div')
+            document.getElementById('studio').replaceWith(root)
+            window.editor=mount(root,{...setup,user:2,design:'paywarr-default',designs:{'paywarr-default':'Paywarr Default'}})
+        },setup)
+        assert.equal(await page.evaluate(()=>editor.ui.device),'mobile')
+        assert.equal(await page.locator('.story footer').isVisible(),false)
+        await press('Edit')
+        await press('Customer')
+        assert.equal(await page.evaluate(()=>editor.ui.view),'customer')
         assert.deepEqual(errors,[])
         console.log(name, 'workspace passed')
     } finally { await browser.close() }
