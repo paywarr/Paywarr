@@ -12,6 +12,14 @@ Reopen the Theme tab to configure that design's colors, logo display and home
 page options. Paymenter keeps those settings per theme. The choice applies to
 the entire storefront and member area.
 
+**Retired:** Paywarr V2, Premium Portal, Cinema, Bento and Modern Commerce. A shop on one of them gets Paywarr Default at
+the first start with this version. Its texts, logo, pictures, layout, menu, parts and accent come along, and it opens in
+dark as before; its other colors do not, because the new design has a light and a dark set. If the shop had already set up
+Paywarr Default, that is used as it is. Nothing of the old design is deleted: choose it again and it looks as it did, and
+the shop is not moved a second time. A later version removes the five; a shop that still uses one is then moved for good.
+An older image does not have Paywarr Default if it is from before that design: it shows Paymenter's own theme until you
+choose the old one again.
+
 | Design | Directory in the selector | Dashboard layout |
 | --- | --- | --- |
 | Paywarr Default (new) | `paywarr-default` | Every subscription on one calendar, whatever it is; with media servers also what to go on watching, servers, requests and the last 30 days; then billing and support |

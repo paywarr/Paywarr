@@ -90,6 +90,11 @@ artisan tinker --execute='\App\Models\Setting::whereNull("settingable_type")->wh
 if [ "$code" != 200 ]; then echo "With a theme that isn't installed the front page answered $code."; exit 1; fi
 case "$state" in *"default/not-installed"*) ;; *) echo "The theme check left: $state"; exit 1 ;; esac
 
+# A retired design becomes Paywarr Default, once, with its settings; chosen again, it stays.
+docker cp "$(dirname "$0")/../tests/overlay/retired-designs.php" "$NAME:/tmp/retired-designs.php" >/dev/null
+retired="$(artisan tinker --execute='require "/tmp/retired-designs.php";' | tail -n 1)"
+[ "$retired" = retired-designs-moved ] || { echo "The retired designs: $retired"; exit 1; }
+
 # The renamed theme: WaffleHub (chosen, or remembered while missing) becomes the Paywarr theme, with its settings.
 artisan tinker --execute='foreach (["theme" => "default", "paywarr_missing_theme" => "wafflehub", "theme_wafflehub_hero_title" => "Moved headline"] as $k => $v) { \App\Models\Setting::updateOrCreate(["key" => $k, "settingable_type" => null], ["value" => $v]); } \Illuminate\Support\Facades\Cache::forget("settings");' >/dev/null
 artisan paywarr:theme-check

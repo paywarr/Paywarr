@@ -39,6 +39,8 @@ phone_test() {
 # theme_suite <design>...: reports every problem, then fails once. Paymenter's own theme and the Paywarr
 # theme get the payment test; a pack also gets every page, the dashboard layouts and the closed shop.
 theme_suite() {
+  # A shop is moved from a retired design once. Here it was, so that each of them can still be opened.
+  artisan tinker --execute='\App\Models\Setting::updateOrCreate(["key" => "paywarr_retired_theme", "settingable_type" => null], ["value" => json_encode(["from" => "paywarr", "at" => time()])]);' >/dev/null
   local pack selected layout themes_failed=0
   for pack in "$@"; do
     if [[ "$pack" = default || "$pack" = paywarr ]]; then
