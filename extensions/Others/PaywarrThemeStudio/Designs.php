@@ -209,7 +209,7 @@ final class Designs
         return isset(self::all()[$design]) && (self::theme($design)['contract'] ?? null) === 1;
     }
 
-    private static function checkLayout(string $design, ?array $document): void
+    private static function checkLayout(string $design, ?array $document, bool $publish = false): void
     {
         if ($document === null) {
             return;
@@ -218,7 +218,7 @@ final class Designs
         if (!self::supportsLayout($design)) {
             throw new \InvalidArgumentException('Design does not support layouts');
         }
-        Layout::validate($document, $design);
+        Layout::validate($document, $design, $publish);
     }
 
     /** Keeps the draft and returns its revision; null when someone saved another one after $rev. */
@@ -262,7 +262,7 @@ final class Designs
     /** Puts the values in Paymenter's settings, as its own Settings page does, keeps them as a version and removes the draft. */
     public static function publish(string $design, array $values, ?string $rev, bool $activate = false, string $note = '', ?array $document = null): bool
     {
-        self::checkLayout($design, $document);
+        self::checkLayout($design, $document, true);
         $values = self::clean($design, $values);
 
         return (bool) self::unchanged($design, $rev, function (Extension $extension) use ($design, $values, $activate, $note, $document): bool {

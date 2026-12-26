@@ -95,3 +95,10 @@
 .story :is(.slot,.region){text-transform:capitalize}
 .story header button:last-child[aria-pressed=false]{background:var(--field);color:inherit}
 @media(max-width:900px){.story :is(button,input,select){min-height:40px}}
+.story .inside{display:grid;grid-template-columns:repeat(var(--count,1),minmax(0,1fr));min-height:44px;background:var(--field);border-radius:8px;gap:8px}
+.story .inside .part{margin:0}
+.story :is([data-device=small],[data-device=mobile]) .inside{grid-template-columns:1fr}
+.story .part>.display-hero{font-size:24px}
+.story .part>.display-button{border:1px solid currentColor;width:auto}
+.story .part>.display-divider{border-bottom:1px solid var(--line)}
+.story .movable{cursor:grab;user-select:none}.story .movable:active{cursor:grabbing}

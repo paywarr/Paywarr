@@ -31,16 +31,32 @@ final class Layout
     public static function widgets(): array
     {
         $text = ['id' => 'text', 'name' => 'Text', 'type' => 'text', 'max' => 4096, 'default' => ''];
+        $title = ['id' => 'title', 'name' => 'Heading', 'max' => 180] + $text;
+        $choice = static fn (string $id, string $name, array $choices) => [
+            'id' => $id, 'name' => $name, 'type' => 'choice', 'choices' => $choices, 'default' => array_key_first($choices),
+        ];
         $base = ['version' => 1, 'category' => 'Content', 'children' => 0, 'capabilities' => [], 'sources' => [],
             'policy' => 'public', 'responsive' => 'fluid', 'states' => ['empty' => 'omit']];
+        $box = ['category' => 'Layout', 'children' => 12] + $base;
+        $grid = ['fields' => [['type' => 'range', 'id' => 'columns', 'name' => 'Columns', 'min' => 1, 'max' => 4, 'default' => 2]]] + $box;
 
         return [
             'core.text' => ['name' => 'Text', 'fields' => [$text], 'variants' => ['body', 'heading']] + $base,
             'core.banner' => ['name' => 'Banner', 'fields' => [$text], 'variants' => ['plain', 'strong']] + $base,
-            'core.divider' => ['name' => 'Divider', 'category' => 'Layout', 'fields' => [], 'variants' => ['line']] + $base,
-            'core.columns' => ['name' => 'Columns', 'category' => 'Layout', 'children' => 12,
-                'fields' => [['type' => 'range', 'id' => 'columns', 'name' => 'Columns', 'min' => 1, 'max' => 4, 'default' => 2]],
-                'variants' => ['equal']] + $base,
+            'core.hero' => ['name' => 'Hero', 'fields' => [$title, $text], 'variants' => ['start', 'center']] + $base,
+            'core.faq' => ['name' => 'Questions', 'fields' => [$title, $text], 'variants' => ['closed', 'open']] + $base,
+            'core.image' => ['name' => 'Image', 'fields' => [
+                $choice('image', 'Theme image', ['art_front' => 'Front page', 'art_door' => 'Sign in', 'art_logo' => 'Logo']),
+                ['id' => 'alt', 'name' => 'Describe the picture', 'max' => 250] + $text,
+            ], 'variants' => ['natural', 'wide', 'square']] + $base,
+            'core.button' => ['name' => 'Button', 'fields' => [$text,
+                $choice('link', 'Destination', ['/' => 'Front page', '/products' => 'Shop', '/login' => 'Sign in', '/dashboard' => 'Dashboard']),
+            ], 'variants' => ['filled', 'outline']] + $base,
+            'core.divider' => ['name' => 'Divider', 'category' => 'Layout', 'fields' => [], 'variants' => ['line', 'space']] + $base,
+            'core.section' => ['name' => 'Section', 'root' => true, 'variants' => ['full', 'narrow'],
+                'fields' => [$choice('align', 'Alignment', ['start' => 'Start', 'center' => 'Center', 'end' => 'End'])]] + $box,
+            'core.columns' => ['name' => 'Columns', 'variants' => ['equal', 'lead']] + $grid,
+            'core.grid' => ['name' => 'Grid', 'variants' => ['equal', 'compact']] + $grid,
         ];
     }
 
@@ -52,7 +68,7 @@ final class Layout
     }
 
     /** Validate the entire tree, including hidden nodes. IDs are unique across all pages. */
-    public static function validate(array $document, string $design): void
+    public static function validate(array $document, string $design, bool $publish = false): void
     {
         $encoded = json_encode($document, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES, 32);
         if ($encoded === false || strlen($encoded) > self::MAX_BYTES || ($document['schema'] ?? null) !== 1
@@ -74,12 +90,12 @@ final class Layout
             self::fields($data['regions'] ?? null, array_keys($regions));
             $count = 0;
             foreach ($data['regions'] as $key => $nodes) {
-                self::nodes($nodes, $regions[$key], 1, $ids, $count);
+                self::nodes($nodes, $regions[$key], 1, $ids, $count, $publish);
             }
         }
     }
 
-    private static function nodes(mixed $nodes, array $region, int $depth, array &$ids, int &$count): void
+    private static function nodes(mixed $nodes, array $region, int $depth, array &$ids, int &$count, bool $publish): void
     {
         if (!is_array($nodes) || !array_is_list($nodes) || count($nodes) > $region['limit'] || ($depth > 4 && $nodes)) {
             throw new InvalidArgumentException('Invalid placement or too many children');
@@ -94,6 +110,9 @@ final class Layout
             }
             $ids[$id] = true;
             $widget = $widgets[$node['type']];
+            if ($depth > 1 && !empty($widget['root'])) {
+                throw new InvalidArgumentException('Sections belong directly on the page');
+            }
             if (($node['version'] ?? null) !== $widget['version']
                 || (array_key_exists('variant', $node) && !in_array($node['variant'], $widget['variants'], true))) {
                 throw new InvalidArgumentException('Incompatible component');
@@ -110,6 +129,7 @@ final class Layout
                 $field = $schema[$key];
                 $valid = match ($field['type']) {
                     'text' => is_string($value) && strlen($value) <= $field['max'],
+                    'choice' => is_string($value) && array_key_exists($value, $field['choices']),
                     'range' => is_int($value) && $value >= $field['min'] && $value <= $field['max'],
                     default => false,
                 };
@@ -117,7 +137,10 @@ final class Layout
                     throw new InvalidArgumentException('Invalid component value');
                 }
             }
-            self::nodes($node['children'], ['limit' => $widget['children']] + $region, $depth + 1, $ids, $count);
+            if ($publish && $node['type'] === 'core.image' && trim($node['props']['alt'] ?? '') === '') {
+                throw new InvalidArgumentException('Describe every image before publishing');
+            }
+            self::nodes($node['children'], ['limit' => $widget['children']] + $region, $depth + 1, $ids, $count, $publish);
         }
     }
 
@@ -129,6 +152,22 @@ final class Layout
         return self::draw($document['pages'][$page]['regions'][$region] ?? []);
     }
 
+    /** Only raster files already configured by the native design, never a document-supplied path. */
+    private static function image(array $props, string $variant, string $id): string
+    {
+        $alt = trim($props['alt'] ?? '');
+        if ($alt === '') {
+            return '';
+        }
+        $file = theme($props['image'] ?? 'art_front');
+        if (!is_string($file) || !preg_match('~^(?:[a-z0-9_-]+/)*[a-z0-9_-]+\.(?:png|webp|jpe?g)$~iD', $file)) {
+            return '';
+        }
+        $src = '/storage/' . $file;
+
+        return '<img ' . $id . ' loading="lazy" class="pw-studio-' . $variant . '" alt="' . htmlspecialchars($alt, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '" src="' . $src . '">';
+    }
+
     private static function draw(array $nodes): string
     {
         $html = '';
@@ -138,13 +177,22 @@ final class Layout
             }
             $id = 'data-node="' . $node['id'] . '"';
             $text = htmlspecialchars($node['props']['text'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
-            $variant = $node['variant'] ?? '';
+            $title = htmlspecialchars($node['props']['title'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+            $variant = $node['variant'] ?? self::widgets()[$node['type']]['variants'][0];
+            $align = $node['props']['align'] ?? 'start';
+            $link = $node['props']['link'] ?? '/';
+            $open = $variant === 'open' ? ' open' : '';
             $columns = $node['props']['columns'] ?? 2;
             $html .= match ($node['type']) {
                 'core.text' => $text === '' ? '' : ($variant === 'heading' ? "<h2 $id>$text</h2>" : "<p $id>$text</p>"),
                 'core.banner' => $text === '' ? '' : "<aside $id>" . ($variant === 'strong' ? "<strong>$text</strong>" : $text) . '</aside>',
-                'core.divider' => "<hr $id>",
-                'core.columns' => "<div $id class=\"pw-studio-grid pw-studio-$columns\">" . self::draw($node['children']) . '</div>',
+                'core.divider' => $variant === 'space' ? "<div $id class=\"pw-studio-space\"></div>" : "<hr $id>",
+                'core.hero' => "<section $id class=\"pw-studio-$variant\"><h2>$title</h2><p>$text</p></section>",
+                'core.button' => $text === '' ? '' : "<a $id class=\"pw-studio-button pw-studio-$variant\" href=\"$link\">$text</a>",
+                'core.faq' => $title === '' ? '' : "<details $id$open><summary>$title</summary><p>$text</p></details>",
+                'core.image' => self::image($node['props'] ?? [], $variant, $id),
+                'core.section' => "<section $id class=\"pw-studio-$align pw-studio-$variant\">" . self::draw($node['children'] ?? []) . '</section>',
+                'core.grid', 'core.columns' => "<div $id class=\"pw-studio-grid pw-studio-$columns pw-studio-$variant\">" . self::draw($node['children'] ?? []) . '</div>',
                 default => throw new InvalidArgumentException('No renderer for component'),
             };
         }

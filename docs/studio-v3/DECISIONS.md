@@ -53,3 +53,5 @@ Keep exact native output assertions, including the Seasons stylesheet. Reset req
 S3a uses plain modules, one reversible browser document and the existing Livewire page at an opt-in query. No preview route executes customer actions. The initial isolated preview only renders configured regions with protected slot labels. Additional layout features must keep server validation and individual action grants.
 
 Existing single, rail and board dashboards bypass pack content, so they also need additive markers. Keep their mandatory membership hook intact. Server roles gate editing a layout-bearing draft even via the older editor.
+
+S3c exposes existing local theme raster assets by allowlisted field ID only. Free-form URLs remain unavailable until the S4 link policy. Missing alt text may be drafted but is rejected on publish.

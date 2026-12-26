@@ -63,3 +63,43 @@ $arranged = file_get_contents("$root/themes/paywarr/views/dashboard/arranged.bla
 foreach (['dashboard.main', 'dashboard.end'] as $location) {
     checkStudio(substr_count($arranged, "'$location'") === 1, 'Alternate arrangement bypasses ' . $location);
 }
+
+function renderWidget(array $node): string
+{
+    $doc = Layout::blank('paywarr-default');
+    $doc['pages']['home']['regions']['main'] = [$node + ['id' => 'sample', 'version' => 1]];
+
+    return Layout::render($doc, 'paywarr-default', 'home.main');
+}
+
+foreach ([
+    'core.hero' => [['title' => 'A < B', 'text' => 'Welcome'], 'A &lt; B'],
+    'core.grid' => [['columns' => 3], 'pw-studio-3'],
+    'core.section' => [['align' => 'center'], 'pw-studio-center'],
+    'core.button' => [['text' => 'Buy', 'link' => '/products'], 'href="/products"'],
+    'core.faq' => [['title' => 'Help?', 'text' => 'Answer'], '<summary>Help?</summary>'],
+] as $type => [$props, $needle]) {
+    checkStudio(str_contains(renderWidget(compact('type', 'props')), $needle), $type);
+}
+foreach (['javascript:alert(1)', '//evil.test', '/%2fhost', '/\\host', '/admin', '/logout', "/products\n", '/login?next=abc'] as $link) {
+    try {
+        renderWidget(['type' => 'core.button', 'props' => ['link' => $link]]);
+        throw new RuntimeException('Unsafe target accepted');
+    } catch (InvalidArgumentException $expected) {
+    }
+}
+
+$noAlt = Layout::blank('paywarr-default');
+$noAlt['pages']['home']['regions']['main'] = [['type' => 'core.image', 'id' => 'photo', 'version' => 1]];
+Layout::validate($noAlt, 'paywarr-default');
+try {
+    Layout::validate($noAlt, 'paywarr-default', true);
+    throw new RuntimeException('An image was published without alt text');
+} catch (InvalidArgumentException $expected) {
+}
+
+try {
+    renderWidget(['type' => 'core.grid', 'children' => [['type' => 'core.section', 'id' => 's1', 'version' => 1]]]);
+    throw new RuntimeException('Section nested inside grid');
+} catch (InvalidArgumentException $expected) {
+}

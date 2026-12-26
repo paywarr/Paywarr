@@ -94,3 +94,17 @@ body:has(#wizarr-banner:not([hidden], .is-in-page)) { padding-bottom: 9rem; }
     .pw-studio-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .pw-studio-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+[data-node] { overflow-wrap: anywhere; }
+.pw-studio-narrow { max-width: 48rem; margin-inline: auto; }
+.pw-studio-center { text-align: center; }
+.pw-studio-end { text-align: end; }
+.pw-studio-space { height: 2rem; }
+.pw-studio-grid.pw-studio-compact { gap: .5rem; }
+.pw-studio-button { display: inline-block; padding: .6em 1em; border: 1px solid currentColor; border-radius: .6em; }
+.pw-studio-filled { background: hsl(var(--color-primary)); color: hsl(var(--color-on-primary)); }
+img[data-node] { max-width: 100%; object-fit: cover; }
+.pw-studio-square { aspect-ratio: 1; }
+.pw-studio-wide { aspect-ratio: 16/9; }
+@media (min-width: 48rem) {
+    .pw-studio-lead:not(.pw-studio-1) > :first-child { grid-column: span 2; }
+}

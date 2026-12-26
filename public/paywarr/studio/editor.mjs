@@ -155,29 +155,51 @@ export function mount(root, setup) {
     }
     body.append(left,handle('spine',232,48,360,1),canvas,handle('tools',304,280,520,-1),right)
     const vertical = handle('strip',140,120,420,-1)
-    function draggable(element, value) {
-        element.draggable = true
-        element.ondragstart = e => {
-            e.stopPropagation()
-            drag = value
-            e.dataTransfer.setData('text/plain',value.id || value.type)
-        }
-        element.ondragend = () => { drag = null }
-    }
+    // Pointer capture keeps a move alive when a browser would start dragging
+    // selected text. Resolve the destination from the release coordinates.
+    const targets = new WeakMap()
     function target(element, parent, index) {
-        element.ondragover = e => {
-            if (!drag) return
-            e.preventDefault()
-            e.stopPropagation()
-            element.classList.add('drop')
+        targets.set(element,{parent,index})
+    }
+    function destination(event) {
+        let el = document.elementFromPoint(event.clientX,event.clientY)
+        while (el && main.contains(el)) {
+            if (targets.has(el)) return el
+            el = el.parentElement
         }
-        element.ondragleave = () => element.classList.remove('drop')
-        element.ondrop = e => {
-            e.preventDefault()
-            e.stopPropagation()
-            element.classList.remove('drop')
-            if (drag) edit(()=>drag.id ? w.move(drag.id,parent,index) : w.add(drag.type,parent,index))
-            drag = null
+        return null
+    }
+    function draggable(element, value) {
+        element.classList.add('movable')
+        element.onpointerdown = start => {
+            if (!start.isPrimary || start.button !== 0 || start.pointerType==='touch') return
+            element.setPointerCapture(start.pointerId)
+            let over
+            const clear = () => {
+                over?.classList.remove('drop')
+                element.onpointermove = element.onpointerup = element.onpointercancel = null
+                drag = null
+            }
+            element.onpointermove = event => {
+                if (Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)<4 && !drag) return
+                drag = value
+                over?.classList.remove('drop')
+                over = destination(event)
+                over?.classList.add('drop')
+            }
+            element.onpointerup = event => {
+                const end = destination(event)
+                const moved = drag || Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)>=4
+                clear()
+                if (!moved) return
+                const block = event => {event.stopImmediatePropagation(); event.preventDefault()}
+                main.addEventListener('click',block,{capture:true,once:true})
+                setTimeout(()=>main.removeEventListener('click',block,true),0)
+                if (!end) return say('Drop on a part or inside a region')
+                const {parent,index} = targets.get(end)
+                edit(()=>value.id ? w.move(value.id,parent,index) : w.add(value.type,parent,index))
+            }
+            element.onpointercancel = clear
         }
     }
     function library() {
@@ -206,10 +228,16 @@ export function mount(root, setup) {
         search.setAttribute('aria-label',search.placeholder)
         search.oninput=()=>left.querySelectorAll('.widget').forEach(el=>{el.hidden=!el.textContent.toLowerCase().includes(search.value.toLowerCase())})
         left.append(node('h2','Widgets'),search)
+        let category
         for (const [type,schema] of Object.entries(w.widgets)) {
+            if (category !== schema.category) {
+                category=schema.category
+                left.append(node('p',category))
+            }
             const item = button('Add '+schema.name,()=>edit(()=>{
                 const row = w.locate(u.selected)
-                if (row && w.widgets[row.node.type].children) w.add(type,row.node.id)
+                if (schema.root) w.add(type,row?.region || u.region)
+                else if (row && w.widgets[row.node.type].children) w.add(type,row.node.id)
                 else w.add(type,row?.parent || u.region,row ? row.at+1 : undefined)
             }))
             draggable(item,{type})
@@ -230,6 +258,14 @@ export function mount(root, setup) {
         controls.disabled = !!(row.locked || n.locked)
         for (const field of schema.fields) {
             const label = node('label',field.name)
+            if (field.type==='choice') {
+                label.append(select(field.name,field.choices,n.props?.[field.id] ?? field.default,value=>{
+                    const current = w.locate(n.id).node
+                    edit(()=>w.change(n.id,{props:{...current.props,[field.id]:value}}))
+                }))
+                controls.append(label)
+                continue
+            }
             const control = node(field.type==='range'?'input':'textarea')
             if (field.type==='range') Object.assign(control,{type:'range',min:field.min,max:field.max})
             else control.maxLength = field.max
@@ -286,7 +322,7 @@ export function mount(root, setup) {
             list.forEach((n,i)=>{
                 if (n.hidden) return
                 const part=node('div',undefined,'part')
-                const title=n.props?.text || w.widgets[n.type].name
+                const title=[n.props?.title,n.props?.text,n.props?.alt].filter(Boolean).join('\n') || w.widgets[n.type].name
                 if (editable) {
                     const el=button(title,()=>pick(n.id),u.selected===n.id)
                     el.dataset.id=n.id
@@ -296,7 +332,13 @@ export function mount(root, setup) {
                     target(el,key,i)
                     part.append(el)
                 } else part.textContent=title
-                if (w.widgets[n.type].children) draw(part,n.children||[],n.id)
+                if (w.widgets[n.type].children) {
+                    const inside=node('div',undefined,'inside')
+                    if (n.type!=='core.section') inside.style.setProperty('--count',n.props?.columns||2)
+                    else inside.style.textAlign=n.props?.align||'start'
+                    draw(inside,n.children||[],n.id)
+                    part.append(inside)
+                }
                 parent.append(part)
             })
         }

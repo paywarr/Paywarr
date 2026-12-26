@@ -83,6 +83,7 @@ export class Workspace {
             limit = target.limit
             list = page.regions[parent] ??= []
         } else {
+            if (this.widgets[node.type].root) throw Error('Sections belong directly on the page')
             const row = this.editable(doc, parent)
             limit = this.widgets[row.node.type].children
             list = row.node.children ??= []

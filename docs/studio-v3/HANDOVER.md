@@ -1,5 +1,7 @@
 # Claude design handover · Studio V3
 
+S3c: check pointer ordering on Firefox CI before closing the input issue. Content and layout widgets use schema-driven controls. Next focus on the live canvas and signed-in commerce providers.
+
 S3b: verify Firefox workflow and latest checks. Next expand page widgets and grid layout, preview fidelity and real editor interaction tests. The centered canvas still draws local outlines and simulated controls. Wall hover renders server regions. Missing full native preview, incremental updates, per-stage editing, mobile sheets and several S3 tools. No S4–S10 completion claimed.
 
 S3a opt-in via /admin/theme-studio?design=paywarr-default&studio=storyline for staff with settings, Studio edit and preview permissions. Use local disposable Paymenter only. Next verify native server publish and recovery, improve canvas preview and editing, finish S3 matrix before S4. Do not equate synthetic outlines with full theme previews.
