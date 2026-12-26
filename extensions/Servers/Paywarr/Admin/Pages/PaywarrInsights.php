@@ -22,7 +22,6 @@ use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Url;
 use Paymenter\Extensions\Others\PaywarrConsole\Figures;
 use Paymenter\Extensions\Others\PaywarrConsole\Queue;
-use Paymenter\Extensions\Others\PaywarrStats\Admin\Pages\StatsServers;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Csv;
 use Paymenter\Extensions\Servers\Paywarr\DailyFigures;
 use Paymenter\Extensions\Servers\Paywarr\MediaFlow;
@@ -33,6 +32,9 @@ use Throwable;
 class PaywarrInsights extends Page
 {
     use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
+
+    /** Paywarr Stats' page. By name: that extension may not be there. */
+    private const SERVERS = 'Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\StatsServers';
 
     private const PERIODS = [30, 90, 365];
 
@@ -247,10 +249,10 @@ class PaywarrInsights extends Page
             'received' => [InvoiceTransactionResource::class, 'See the payments'],
             'unpaid' => [InvoiceResource::class, 'See the invoices'],
             'asked' => [PaywarrMediaOperations::class, 'See the requests'],
-            default => [StatsServers::class, 'See each server'],
+            default => [self::SERVERS, 'See each server'],
         };
         try {
-            return $page::canAccess() ? [$page::getUrl(), $label] : null;
+            return class_exists($page) && $page::canAccess() ? [$page::getUrl(), $label] : null;
         } catch (Throwable) {
             return null; // Paywarr Stats is not switched on.
         }
