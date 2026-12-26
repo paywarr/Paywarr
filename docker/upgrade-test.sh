@@ -46,7 +46,7 @@ create_volumes() {
 start() {
   local image=$1 data=$2 code=000
   local dbargs=() cutover=()
-  if [[ "$image" == "$CANDIDATE" && "$data" == live ]]; then cutover=(-e PAYWARR_SERVER_IDENTITY_CUTOVER=1); fi
+  if [[ "$image" == "$CANDIDATE" ]]; then cutover=(-e PAYWARR_SERVER_IDENTITY_CUTOVER=1); fi
   if [[ "$DB" = mariadb ]]; then
     dbargs=(--network "$NET" -e DB_HOST="$NAME-db-$data" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=upgrade-db)
   fi
@@ -299,4 +299,30 @@ artisan tinker --execute='require "/tmp/server-identity-migrate.php"; require "/
 grep -Fxq 'identity-discriminator-rehearsal-passed' "$WORK/identity-rehearsal"
 test "$(identity_snapshot)" = "$(cat "$WORK/identity.json")"
 test "$(business_snapshot)" = "$(cat "$WORK/business.json")"
+# Upgraded once more, from the design that is retired and with connected services: on the restored copy.
+design_step() {
+  docker cp "$(dirname "$0")/upgrade-design.php" "$NAME:/tmp/upgrade-design.php" >/dev/null
+  test "$(artisan tinker --execute='$step = "'"$1"'"; require "/tmp/upgrade-design.php";' | tee "$WORK/design-$1" | tail -n 1)" = "$2" || { cat "$WORK/design-$1" >&2; return 1; }
+}
+design_step seed upgrade-design-seeded
+curl --noproxy '*' -fsS "$BASE/" > "$WORK/home.html"
+grep -Fq 'Words from 2.28.0' "$WORK/home.html"
+docker stop "$NAME" >/dev/null
+docker rm -v "$NAME" >/dev/null
+start "$CANDIDATE" restore
+design_step check upgrade-design-checked
+test "$(business_snapshot)" = "$(cat "$WORK/business.json")"
+BASE="$BASE" UPGRADE_HEADLINE='Words from 2\.28\.0' UPGRADE_EMAIL=upgrade-business@example.com UPGRADE_PASSWORD=Upgrade-test-only-123 \
+  UPGRADE_PRODUCT='Upgrade monthly' UPGRADE_ORDER=/products/upgrade-fixture/upgrade-order/checkout node "$(dirname "$0")/upgrade-customer.cjs"
+# The old design chosen again stays, also over a restart, with its words.
+artisan app:settings:change theme paywarr
+docker restart "$NAME" >/dev/null
+for _ in $(seq 1 60); do
+  [ "$(curl -s --noproxy '*' -m 5 -o /dev/null -w '%{http_code}' "$BASE/" || true)" = 200 ] && break
+  sleep 2
+done
+test "$(artisan tinker --execute='echo \App\Models\Setting::whereNull("settingable_type")->where("key", "theme")->value("value");' | tail -n 1)" = paywarr
+curl --noproxy '*' -fsS "$BASE/" > "$WORK/home.html"
+grep -Fq 'Words from 2.28.0' "$WORK/home.html"
+echo "$DB upgrade from the retired design: the design, connections, customer, order and the old design again passed."
 echo "$DB upgrade, isolated rollback, discriminator and canonical runtime rehearsal passed."
