@@ -1,6 +1,6 @@
 <?php
 
-// The fields the Premium Portal, Cinema, Bento and Modern Commerce designs share on top of the Paywarr theme's:
+// The fields the designs in theme-packs/ share on top of the Paywarr theme's:
 // their layout, menu and pictures. Their theme.php adds these; layouts/shape.blade.php and the data files use them.
 $picture = fn (string $name, string $label, string $description) => [
     'name' => $name, 'label' => $label, 'type' => 'file', 'group' => 'Pictures', 'required' => false, 'default' => null,
@@ -24,10 +24,10 @@ return [
     $choice('menu', 'Menu on a computer', 'Menu', ['short' => 'Short: the rest is under "More"', 'full' => 'Every link'], 'short', 'The menu on a phone always has every link.'),
     ['name' => 'menu_front', 'label' => 'Short menu: member links to keep in front', 'type' => 'tags', 'group' => 'Menu', 'default' => [], 'database_type' => 'array', 'description' => 'The links\' names as the menu shows them. Empty = services, invoices and tickets.'],
     ['name' => 'menu_hide', 'label' => 'Links to leave out of every menu', 'type' => 'tags', 'group' => 'Menu', 'default' => [], 'database_type' => 'array', 'description' => 'The links\' names as the menu shows them. The pages still work.'],
-    ['page' => 'home'] + $picture('art_front', 'Picture on the front page', 'Shown where the design shows its films.'),
+    ['page' => 'home'] + $picture('art_front', 'Picture on the front page', 'Shown where the design has its own drawing.'),
     $picture('art_door', 'Picture at sign-in and on a closed shop', 'Shown beside or behind the form.'),
     ['group' => 'Background'] + $picture('art_background', 'Picture behind every page', 'The background color above covers it as much as you choose below.'),
     $choice('background_shade', 'How much the background color covers that picture', 'Background', ['light' => 'A little', 'medium' => 'Half', 'strong' => 'A lot: easiest to read'], 'strong'),
     ['page' => 'shop', 'part' => 'product'] + $picture('art_product', 'Picture for subscriptions without their own', 'A picture on the product or its category comes first.'),
-    ['page' => 'shop', 'part' => 'product'] + $choice('art_plans', 'Subscriptions without any picture', 'Pictures', ['films' => 'Draw a film', 'none' => 'Show no picture'], 'films'),
+    ['page' => 'shop', 'part' => 'product'] + $choice('art_plans', 'Subscriptions without any picture', 'Pictures', ['films' => 'The design\'s own drawing', 'none' => 'Show no picture'], 'films'),
 ];

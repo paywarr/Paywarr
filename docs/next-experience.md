@@ -250,7 +250,7 @@ Paywarr does **not** store plays per person. That needs its own approval.
   [the new default and the retired designs](#the-new-default-and-the-retired-designs).
 - The six get their own Home, Watch, My stats and Subscription page. That is where the work starts, not where it ends.
   Paywarr Default is drawn first and shows how each shared part is meant to be used.
-- Bento, Cinema, Modern Commerce and Premium Portal get no new pages. They keep working until they are retired.
+- Bento, Cinema, Modern Commerce and Premium Portal get no new pages. They were removed 2026-12-26.
 - One setting for movement, **Full, Calm, Off**, in place of a different one in each design. Saved choices are carried over.
   The visitor's own "reduce motion" always wins.
 
@@ -330,7 +330,8 @@ the backup made before the upgrade.
 | [#269](https://github.com/paywarr/Paywarr/issues/269) | Fixed. *Monthly recurring* is the whole shop; Stats' *Monthly recurring, media* is media subscriptions without trials. One calculation, `DailyFigures::perMonth()` |
 | [#270](https://github.com/paywarr/Paywarr/issues/270) | Open. One BTCPay test failure without a known cause; the test now says why when it stops (#272) |
 
-**Still to do:** remove the five retired designs in a pull request of their own; until then they can be chosen.
+**Removed 2026-12-26**, on the owner's word: Bento, Cinema, Modern Commerce and Premium Portal, with what only they used. A shop still on one is moved
+at the next start. Paywarr V2 can still be chosen, and its folder stays: every design is built on it.
 
 Every pull request says which checks were **real**, **simulated** or **not run**.
 

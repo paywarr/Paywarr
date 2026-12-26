@@ -139,6 +139,10 @@ if [ -d "$PAYMENTER/themes" ] && [ -d "$PAYMENTER/public" ]; then
     place "$PACK_STAGE/public/$name" "$PAYMENTER/public/$name" "$PAYMENTER/public"
     place "$pack" "$PAYMENTER/themes/$name" "$PAYMENTER/themes"
   done
+  # Designs Paywarr no longer has. A shop still on one gets Paywarr Default, with its settings (paywarr:theme-check, below).
+  for name in paywarr-bento paywarr-cinema paywarr-modern-commerce paywarr-premium-portal; do
+    rm -rf "$PAYMENTER/themes/$name" "$PAYMENTER/public/$name"
+  done
 fi
 # Paywarr Admin Theme: the admin's look and scripts, the dashboard and the list tabs.
 if [ -d "$PAYMENTER/public" ]; then
@@ -166,7 +170,7 @@ if [ -f "$PAYMENTER/artisan" ] && command -v php >/dev/null 2>&1; then
   OWNER="$(stat -c %U "$PAYMENTER/storage")"
   CUTOVER=0
   [ "${PAYWARR_SERVER_IDENTITY_CUTOVER:-}" != 1 ] || CUTOVER=1
-  RELOAD="export PAYWARR_SERVER_IDENTITY_CUTOVER=$CUTOVER; cd '$PAYMENTER' && php artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force && php artisan migrate --path=extensions/Servers/Paywarr/migrations --force && php artisan optimize:clear >/dev/null && php artisan queue:restart >/dev/null"
+  RELOAD="export PAYWARR_SERVER_IDENTITY_CUTOVER=$CUTOVER; cd '$PAYMENTER' && php artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force && php artisan migrate --path=extensions/Servers/Paywarr/migrations --force && php artisan optimize:clear >/dev/null && php artisan paywarr:theme-check && php artisan queue:restart >/dev/null"
   if { [ "$(id -un)" = "$OWNER" ] && bash -c "$RELOAD"; } || su -s /bin/bash "$OWNER" -c "$RELOAD"; then
     echo "Paymenter reloaded (caches cleared, queue workers restarted)."
   else
