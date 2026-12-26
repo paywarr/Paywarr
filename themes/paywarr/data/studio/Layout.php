@@ -5,6 +5,7 @@ namespace Paywarr\Studio;
 use InvalidArgumentException;
 
 require_once __DIR__ . '/Audience.php';
+require_once __DIR__ . '/MediaFragments.php';
 
 /** Shared by the optional editor and native customer views. No dependency on Livewire. */
 final class Layout
@@ -18,14 +19,16 @@ final class Layout
 
     public static function pages(): array
     {
-        $region = static fn (string $id) => ['region' => $id, 'limit' => 12, 'only' => array_keys(self::widgets())];
+        $widgets = self::widgets();
+        $region = static fn (string $id, string $page) => ['region' => $id, 'limit' => 12,
+            'only' => array_keys(array_filter($widgets, fn ($widget) => in_array($page, $widget['pages'], true)))];
 
         return [
             'home' => ['name' => 'Front page', 'layout' => [
-                ['slot' => 'access'], $region('hero'), $region('main'), $region('end'),
+                ['slot' => 'access'], $region('hero', 'home'), $region('main', 'home'), $region('end', 'home'),
             ]],
             'dashboard' => ['name' => 'Dashboard', 'layout' => [
-                ['slot' => 'membership'], $region('main'), ['slot' => 'extensions'], $region('end'),
+                ['slot' => 'membership'], $region('main', 'dashboard'), ['slot' => 'extensions'], $region('end', 'dashboard'),
             ]],
         ];
     }
@@ -37,10 +40,13 @@ final class Layout
         $choice = static fn (string $id, string $name, array $choices) => [
             'id' => $id, 'name' => $name, 'type' => 'choice', 'choices' => $choices, 'default' => array_key_first($choices),
         ];
-        $base = ['version' => 1, 'category' => 'Content', 'children' => 0, 'capabilities' => [], 'sources' => [],
+        $base = ['pages' => ['home', 'dashboard'], 'version' => 1, 'category' => 'Content', 'children' => 0, 'capabilities' => [], 'sources' => [],
             'policy' => 'public', 'responsive' => 'fluid', 'states' => ['empty' => 'omit']];
         $commerce = ['category' => 'Commerce', 'policy' => 'owner', 'fields' => [$title], 'variants' => ['list', 'card'],
             'states' => ['empty' => 'No records', 'denied' => 'omit', 'unavailable' => 'Unavailable']] + $base;
+        $media = ['category' => 'Media', 'pages' => ['dashboard'], 'capabilities' => ['media'],
+            'fields' => [$title, ['id' => 'count', 'name' => 'Items', 'type' => 'range', 'min' => 1, 'max' => 8, 'default' => 5]],
+            'states' => ['empty' => 'No records', 'unavailable' => 'Unavailable', 'loading' => 'Loading', 'denied' => 'omit', 'stale' => 'Last known data']] + $commerce;
         $box = ['category' => 'Layout', 'children' => 12] + $base;
         $grid = ['fields' => [['type' => 'range', 'id' => 'columns', 'name' => 'Columns', 'min' => 1, 'max' => 4, 'default' => 2]]] + $box;
 
@@ -64,6 +70,14 @@ final class Layout
             'shop.subscriptions' => ['name' => 'Subscriptions', 'sources' => ['own.services']] + $commerce,
             'shop.invoices' => ['name' => 'Invoices', 'sources' => ['own.invoices']] + $commerce,
             'shop.credit' => ['name' => 'Account credit', 'sources' => ['own.credits']] + $commerce,
+            'media.continue' => ['name' => 'Continue watching', 'sources' => ['own.continue']] + $media,
+            'media.added' => ['name' => 'Recently added', 'sources' => ['own.new']] + $media,
+            'media.requests' => ['name' => 'Requests', 'sources' => ['own.requests'], 'capabilities' => ['media', 'requests']] + $media,
+            'media.status' => ['name' => 'Server status', 'sources' => ['own.servers']] + $media,
+            'media.coming' => ['name' => 'Upcoming releases', 'sources' => ['own.coming']] + $media,
+            'media.libraries' => ['name' => 'Libraries', 'sources' => ['own.libraries']] + $media,
+            'stats.minutes' => ['name' => 'Time watched', 'category' => 'Statistics', 'capabilities' => ['media', 'stats'],
+                'sources' => ['own.stats'], 'fields' => [$title]] + $media,
             'shop.renewal' => ['name' => 'Next renewal', 'sources' => ['own.services']] + $commerce,
         ];
     }
@@ -189,11 +203,16 @@ final class Layout
         return '<img ' . $id . ' loading="lazy" class="pw-studio-' . $variant . '" alt="' . htmlspecialchars($alt, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '" src="' . $src . '">';
     }
 
+    public static function visible(array $node, Audience $audience): bool
+    {
+        return empty($node['hidden']) && (!isset($node['when']) || in_array($audience->stage(), $node['when']['stages'], true));
+    }
+
     private static function draw(array $nodes, Audience $audience, string $design): string
     {
         $html = '';
         foreach ($nodes as $node) {
-            if (($node['hidden'] ?? false) || (isset($node['when']) && !in_array($audience->stage(), $node['when']['stages'], true))) {
+            if (!self::visible($node, $audience)) {
                 continue;
             }
             $id = 'data-node="' . $node['id'] . '"';
@@ -204,14 +223,21 @@ final class Layout
             $link = $node['props']['link'] ?? '/';
             $open = $variant === 'open' ? ' open' : '';
             $columns = $node['props']['columns'] ?? 2;
-            if (str_starts_with($node['type'], 'shop.')) {
+            if (isset(MediaFragments::SOURCES[$node['type']]) && $audience->isLive()) {
+                if ($audience->mediaEnabled($node['type'])) {
+                    $heading = $title ?: htmlspecialchars(__(self::widgets()[$node['type']]['name']), ENT_QUOTES, 'UTF-8');
+                    $html .= '<section ' . $id . '><h2>' . $heading . '</h2><div data-studio-media id="studio-' . $node['id'] . '" aria-live="polite">' . htmlspecialchars(__('Loading')) . '</div></section>';
+                }
+                continue;
+            }
+            if (self::widgets()[$node['type']]['policy'] === 'owner') {
                 $rows = $audience->rows($node['type']);
                 if ($rows === null) {
                     continue;
                 }
                 $heading = $title ?: htmlspecialchars(__(self::widgets()[$node['type']]['name']), ENT_QUOTES, 'UTF-8');
                 $html .= "<section $id class=\"pw-studio-$variant\"><h2>$heading</h2><ul>";
-                foreach ($rows ?: [__('No records')] as $value) {
+                foreach (array_slice($rows, 0, $node['props']['count'] ?? 5) ?: [__('No records')] as $value) {
                     $html .= '<li>' . htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</li>';
                 }
                 $html .= '</ul></section>';

@@ -69,6 +69,31 @@ final class Audience
         return $this->memo['stage'];
     }
 
+    public function isLive(): bool
+    {
+        return $this->customer !== null && auth()->id() === $this->customer->getKey();
+    }
+
+    public function hasActiveMedia(): bool
+    {
+        return $this->isLive() && $this->customer !== null
+            && $this->customer->services()->where('status', 'active')
+                ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))->exists();
+    }
+
+    public function mediaEnabled(string $type): bool
+    {
+        if (!$this->isLive()) {
+            return false;
+        }
+        $media = (require dirname(__DIR__) . '/media.php')();
+        $field = MediaFragments::SOURCES[$type] ?? 'servers';
+
+        return !empty($media['later']) && config('settings.theme_' . config('settings.theme') . '_media_' . $field, true)
+            && !empty(array_filter($media['services'], fn ($row) => $row['status'] === 'active'
+                && $row['service']->user_id === $this->customer?->getKey() && !$row['extra']));
+    }
+
     /** Null denies rendering. Empty means the owner has no matching records. */
     public function rows(string $type): ?array
     {
@@ -89,12 +114,37 @@ final class Audience
                 'shop.renewal' => in_array($this->fixture, ['unpaid', 'expired'], true) ? [] : ['Family · 19 days'],
                 'shop.invoices' => [$this->fixture === 'unpaid' ? '#1042 · Payment due' : '#1041 · Paid'],
                 'shop.credit' => ['$8.00'],
+                'media.continue' => ['Low Tide', 'Night Shift'],
+                'media.added' => ['After Hours', 'Blue Mountain'],
+                'media.requests' => ['Rivers · Pending'],
+                'media.coming' => ['Summer rain'],
+                'media.libraries' => ['Films', 'Series'],
+                'media.status' => ['Main server · Online'],
+                'stats.minutes' => ['820 minutes in the last 30 days'],
                 default => null,
             };
         }
         $user = $this->customer;
         if (!$user || auth()->id() !== $user->getKey()) {
             return null;
+        }
+        if ($type === 'media.status') {
+            if (!$this->mediaEnabled($type)) {
+                return null;
+            }
+            $rows = [];
+            foreach ((require dirname(__DIR__) . '/media.php')()['services'] as $row) {
+                if ($row['service']->user_id !== $user->getKey() || $row['status'] !== 'active' || $row['extra']) {
+                    continue;
+                }
+                foreach ($row['servers'] as $server) {
+                    $rows[] = $server['name'] . ' · ' . match ($server['up'] ?? null) {
+                        true => __('Online'), false => __('Offline'), default => __('Not checked'),
+                    };
+                }
+            }
+
+            return $rows;
         }
         if (in_array($type, ['shop.subscriptions', 'shop.renewal'], true)) {
             $this->memo['services'] ??= $user->services()->where('status', 'active')->with(['product', 'plan', 'cancellation'])

@@ -17,6 +17,9 @@
             var place = document.getElementById(part.dataset.place);
             if (place) place.replaceChildren(part); else part.remove();
         });
+        document.querySelectorAll('[data-studio-media]').forEach(function (place) {
+            if (!place.firstElementChild) place.textContent = @js(__('Unavailable'));
+        });
         box.removeAttribute('aria-busy');
         box.dispatchEvent(new CustomEvent('paywarr:media', {bubbles: true}));
     };

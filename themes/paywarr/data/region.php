@@ -3,8 +3,9 @@
 use Paywarr\Studio\Audience;
 use Paywarr\Studio\Documents;
 use Paywarr\Studio\Layout;
+use Paywarr\Studio\MediaFragments;
 
-return static function (string $area): string {
+return static function (string $area, ?array $media = null): string {
     $design = (string) config('settings.theme');
     foreach (['studio_layout', 'studio_previous'] as $field) {
         $id = (int) theme($field, 0);
@@ -20,6 +21,10 @@ return static function (string $area): string {
             }
 
             $audience = $attributes->has('theme-studio') ? Audience::sample('active') : Audience::current();
+
+            if ($media !== null) {
+                return $audience->isLive() ? MediaFragments::render($attributes->get($key), $media, $audience) : '';
+            }
 
             return Layout::render($attributes->get($key), $design, $area, $audience);
         } catch (InvalidArgumentException|Illuminate\Database\QueryException $error) {

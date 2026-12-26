@@ -242,6 +242,10 @@ export function mount(root, setup) {
                 else w.add(type,row?.parent || u.region,row ? row.at+1 : undefined)
             }))
             draggable(item,{type})
+            if (!schema.pages.includes(u.page)) {
+                item.disabled=true
+                item.textContent+=' · '+schema.pages.map(key=>w.pages[key].name).join(', ')
+            }
             item.className='widget'
             left.append(item)
         }
