@@ -5,37 +5,9 @@
 @php($shelves = $media['shelves'] + ['continue' => [], 'because' => ['title' => '', 'items' => []], 'new' => [], 'popular' => []])
 @php($month = ($media['stats']['windows']['last_30']['plays'] ?? 0) > 0 ? $media['stats']['windows']['last_30'] : null)
 @php($followed = collect($media['stats']['shows'] ?? [])->filter(fn ($show) => ($show['episodes'] ?? 0) > 0)->take(4))
-@php($rest = array_slice($shelves['continue'], 1))
-@if($item = $shelves['continue'][0] ?? null)
-@php($now = $w['item']($item))
-<div class="mr-now" data-place="mr-now">
-    <h2 @class(['is-long' => mb_strlen($now['name']) > 16, 'is-longer' => mb_strlen($now['name']) > 34])>{{ $now['name'] }}</h2>
-    <p>{{ implode(', ', array_filter([$now['part'], $item['server'] ?? '', __(':percent % seen', ['percent' => $now['percent']])])) }}</p>
-    <div class="mr-now-ways">
-        @if($now['button'])<a class="mr-button" href="{{ $item['url'] }}" target="_blank" rel="noopener">{{ $now['button'] }}</a>@endif
-        @if($rest)<a class="mr-button is-ghost" href="#mr-started">{{ __('All you have started') }}</a>@endif
-    </div>
-</div>
-{{-- The picture is eclipsed as far as it is seen. Without a wide picture the poster stands in, and without that a plain disc. --}}
-<div class="mr-disc" data-place="mr-disc" style="--x: -{{ 100 - $now['percent'] }}%">
-    <div class="mr-disc-face" aria-hidden="true">
-        <img src="{{ $item['backdrop'] ?? $item['src'] }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="(max-width: 60rem) 560px, 720px" @endif alt="" decoding="async" referrerpolicy="no-referrer" data-poster="{{ $item['src'] }}" onerror="this.removeAttribute('srcset'); if (this.dataset.poster) { this.src = this.dataset.poster; this.dataset.poster = '' } else this.remove()">
-        <i></i>
-    </div>
-    <svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><circle cx="50" cy="50" r="48.6" /><circle cx="50" cy="50" r="48.6" pathLength="100" stroke-dasharray="{{ $now['percent'] }} 100" /></svg>
-    <p><b>{{ ($item['left'] ?? 0) > 0 ? max(1, intdiv((int) $item['left'], 60000)) : $now['percent'] . ' %' }}</b><span>{{ ($item['left'] ?? 0) > 0 ? __('min left') : __('seen') }}</span></p>
-</div>
-@endif
-@if($media['playing'] && ($media['streams'] ?? 0))
-@php($count = min(count($media['playing']), $media['streams']))
-<div class="mr-orbit" data-place="mr-streams">
-    <x-ring :percent="100 * $count / $media['streams']" />
-    <p><b>{{ __(':count of :all streams', ['count' => $count, 'all' => $media['streams']]) }}</b><span>{{ implode(', ', array_filter(array_column($media['playing'], 'device'))) }}</span>@if(Route::has('extensions.wizarr.devices'))<a class="mr-text-link" href="{{ route('extensions.wizarr.devices') }}">{{ $t('My devices') }}</a>@endif</p>
-</div>
-@endif
 @if($media['playing'])
 <section class="mr-live mr-panel" aria-labelledby="mr-playing">
-    <header class="mr-panel-head"><h2 id="mr-playing">{{ $t('Playing now') }}</h2></header>
+    <header class="mr-panel-head"><h2 id="mr-playing">{{ $t('Playing now') }}@if($media['streams'] ?? 0) <small>{{ __(':count of :all streams', ['count' => min(count($media['playing']), $media['streams']), 'all' => $media['streams']]) }}</small>@endif</h2>@if(Route::has('extensions.wizarr.devices'))<a class="mr-text-link" href="{{ route('extensions.wizarr.devices') }}">{{ $t('My devices') }}</a>@endif</header>
     @foreach($media['playing'] as $stream)
     <div class="mr-live-row">
         <x-ring :percent="$stream['percent'] ?? 0"><circle @class(['mr-core', 'is-live' => !$stream['paused']]) cx="26" cy="26" r="4" /></x-ring>
@@ -45,37 +17,44 @@
     @endforeach
 </section>
 @endif
-@if($rest)
-<section class="mr-late" id="mr-started" aria-labelledby="mr-started-h">
-    <header class="mr-late-head"><h2 id="mr-started-h">{{ __('Started, not finished') }}</h2>@if($media['stats'])<a class="mr-text-link" href="{{ $media['stats']['url'] }}">{{ __('Everything you have seen') }}</a>@endif</header>
-    <ul class="mr-prints" tabindex="0" aria-labelledby="mr-started-h">
-        @foreach($rest as $item)
+@if($shelves['continue'])
+{{-- A title goes into shadow as far as it is seen. --}}
+<section class="mr-late" aria-labelledby="mr-started">
+    <header class="mr-late-head"><h2 id="mr-started">{{ __('Started, not finished') }}</h2>@if($media['stats'])<a class="mr-text-link" href="{{ $media['stats']['url'] }}">{{ __('Everything you have seen') }}</a>@endif</header>
+    <ul class="mr-discs" tabindex="0" aria-labelledby="mr-started">
+        @foreach(array_slice($shelves['continue'], 0, 10) as $item)
         @php($one = $w['item']($item))
-        <li>@if($item['url'])<a href="{{ $item['url'] }}" target="_blank" rel="noopener">@else<div>@endif<x-print :src="$item['src']" /><span class="mr-print-t"><x-moon :light="100 - $one['percent']" /><span><b>{{ $one['name'] }}</b><small>{{ $one['left'] }}</small></span></span>@if($item['url'])</a>@else</div>@endif</li>
+        <li>@if($item['url'])<a href="{{ $item['url'] }}" target="_blank" rel="noopener">@else<div>@endif<span class="mr-disc" style="--x: {{ $one['percent'] - 100 }}%">@if($src = $item['backdrop'] ?? $item['src'])<img src="{{ $src }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="480px" @endif alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">@endif</span><b>{{ $one['name'] }}</b>@if($one['part'])<small>{{ $one['part'] }}</small>@endif<small>{{ $one['left'] }}</small>@if($one['button'])<span class="sr-only">{{ $one['button'] }}</span>@endif @if($item['url'])</a>@else</div>@endif</li>
         @endforeach
     </ul>
 </section>
+@elseif(($media['states']['plays']['state'] ?? null) === 'away')
+<p class="mr-word"><span class="mr-dot" aria-hidden="true"></span><span>{{ $t('What you have started can\'t all be read right now. Try again shortly.') }}</span></p>
 @endif
-@if($month || $media['requests'] !== null || $followed->isNotEmpty())
+@if($media['requests'] !== null)
+@php($asked = $media['requests']['mine'])
+<section class="mr-late" aria-labelledby="mr-req">
+    <header class="mr-late-head"><h2 id="mr-req">{{ __('Your requests') }}</h2><a class="mr-text-link" href="{{ $media['requests']['url'] }}">{{ __('Ask for a title') }}</a></header>
+    @if($asked)
+    @php($names = collect($asked)->pluck('steps')->filter()->sortByDesc(fn ($steps) => count($steps))->values()[0] ?? [])
+    @if(count($names) === 6)<p class="mr-over" aria-hidden="true"><span></span>@foreach($names as $step)<span>{{ $step['key'] === 'approved' ? $t('Approved') : $step['name'] }}</span>@endforeach</p>@endif
+    <ul class="mr-asked">@foreach($asked as $request)<li><p><b>{{ $request['title'] }}</b>@if($request['year']) <span>{{ $request['year'] }}</span>@endif<em>{{ $request['text'] }}</em></p>@if($request['steps'] ?? [])<x-crossing :steps="$request['steps']" />@endif</li>@endforeach</ul>
+    @else
+    <p class="mr-soft">{{ $t('Missing a movie or a show? Ask for it, and follow it here.') }}</p>
+    @endif
+    @if($media['requests']['left'])<p class="mr-soft">{{ implode(', ', $media['requests']['left']) }}</p>@endif
+</section>
+@endif
+@if($month || $followed->isNotEmpty())
 <div class="mr-pair">
     @if($month)
     <section class="mr-panel" aria-labelledby="mr-month">
         <header class="mr-panel-head"><h2 id="mr-month">{{ __('Your last 30 evenings') }}</h2><a class="mr-text-link" href="{{ $media['stats']['url'] }}">{{ $t('My stats') }}</a></header>
         @if($media['stats']['days'])
-        <div class="mr-moons">@foreach($w['days']($media['stats']['days']) as $day)<x-moon :light="(int) round(100 * min(1, $day['ms'] / 10800000))" :says="$day['says']" />@endforeach</div>
+        @php($days = $w['days']($media['stats']['days']))
+        <x-scrub :label="__('Your last 30 evenings')" :says="array_map(fn ($day) => explode(': ', $day['says'], 2), $days)" :at="count($days) - 1" :cols="10" :table="false"><div class="mr-moons" aria-hidden="true">@foreach($days as $i => $day)<x-moon :light="(int) round(100 * min(1, $day['ms'] / 10800000))" x-bind:class="at === {{ $i }} && 'is-read'" />@endforeach</div></x-scrub>
         @endif
         <p class="mr-soft"><b>{{ $w['time']((int) $month['watch_time_ms']) }}</b>, {{ $w['month']($media['stats']) }}. {{ __('A full moon is an evening of three hours.') }}</p>
-    </section>
-    @endif
-    @if($media['requests'] !== null)
-    <section class="mr-panel" aria-labelledby="mr-req">
-        <header class="mr-panel-head"><h2 id="mr-req">{{ __('Your requests') }}</h2><a class="mr-text-link" href="{{ $media['requests']['url'] }}">{{ __('Ask for a title') }}</a></header>
-        @if($media['requests']['mine'])
-        <ul class="mr-way">@foreach($media['requests']['mine'] as $request)<li><p><b>{{ $request['title'] }}</b>@if($request['year']) <span>{{ $request['year'] }}</span>@endif<em>{{ $request['text'] }}</em></p>@if($request['stage'])<i aria-hidden="true">@for($i = 1; $i <= 3; $i++)<u @class(['is-here' => $i === $request['stage'], 'is-past' => $i < $request['stage']])></u>@endfor</i>@endif</li>@endforeach</ul>
-        @else
-        <p class="mr-soft">{{ $t('Missing a movie or a show? Ask for it, and follow it here.') }}</p>
-        @endif
-        @if($media['requests']['left'])<p class="mr-soft">{{ implode(', ', $media['requests']['left']) }}</p>@endif
     </section>
     @endif
     @if($followed->isNotEmpty())

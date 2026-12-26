@@ -25,4 +25,6 @@ return [
     // The stats line under a month: "47 titles played, 5 days in a row".
     'month' => fn (array $stats): string => implode(', ', array_filter([trans_choice(':count title played|:count titles played', $stats['windows']['last_30']['plays']),
         ($stats['streak'] ?? 0) > 1 ? __(':count days in a row', ['count' => $stats['streak']]) : ''])),
+    // The steps of a request in one sentence, for the drawing that shows them.
+    'steps' => fn (array $steps): string => implode('. ', array_map(fn (array $step): string => $step['name'] . ': ' . ($step['text'] ?: ['done' => __('done'), 'now' => __('now'), 'todo' => __('not yet')][$step['state']] ?? __('Not reported')), $steps)),
 ];
