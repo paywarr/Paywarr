@@ -77,3 +77,5 @@ S3 placement. Run a dry run on a cloned document for hover and Move to. Show the
 S3 variants. Only installed pack declarations may enable existing restricted variants. Ignore unsupported values. Use the first registered variant on other packs without deleting the original selection. Native packs and synthetic preview share the repository-owned component stylesheet.
 
 S3 cancellation. Use AbortController per preview. Cancel only the matching Livewire action so any write in the same request remains intact. Ignore late responses via the workspace ticket and omit Livewire page rerenders for preview actions.
+
+S3 preview deltas. Cache one set of synthetic fragments per mounted workspace. Reset on page, customer stage or contract changes. Include empty lists on removal, validate the partial request and independently validate the full document at every write. No browser storage for fragments.

@@ -24,16 +24,43 @@ function select(label, options, value, change) {
 }
 
 // Livewire may batch a preview with a save. Only cancel our preview action.
-export function previewTransport(wire) {
-    return (document,page,stage,signal)=>{
+export function previewTransport(wire,pages) {
+    // One synthetic page per mounted workspace. Never share results across accounts or themes.
+    let cache
+    return async (document,page,stage,signal)=>{
         signal.throwIfAborted()
-        const stop=wire.$interceptAction('studioPreview',({action,onFinish})=>{
-            const abort=()=>action.cancel()
-            signal.addEventListener('abort',abort,{once:true})
-            onFinish(()=>signal.removeEventListener('abort',abort))
-        })
-        try { return wire.studioPreview(document,page,stage) }
-        finally { stop() }
+        const {pages:contents,...contract}=document
+        const key=JSON.stringify([contract,page,stage])
+        const prior=cache?.key===key ? cache : null
+        const layout=pages[page].layout
+        const regions={}, signatures={}
+        for (const {region} of layout) {
+            if (!region) continue
+            const nodes=contents[page]?.regions?.[region] || []
+            signatures[region]=JSON.stringify(nodes)
+            if (prior?.signatures[region]!==signatures[region]) regions[region]=nodes
+        }
+        const fragments={...prior?.fragments}
+        if (Object.keys(regions).length) {
+            const stop=wire.$interceptAction('studioPreview',({action,onFinish})=>{
+                const abort=()=>action.cancel()
+                signal.addEventListener('abort',abort,{once:true})
+                onFinish(()=>signal.removeEventListener('abort',abort))
+            })
+            let response
+            try { response=wire.studioPreview({...contract,pages:{[page]:{regions}}},page,stage) }
+            finally { stop() }
+            const result=await response
+            signal.throwIfAborted()
+            for (const {region,slot} of layout) {
+                if (region && !(region in regions)) continue
+                const id=region || slot
+                if (typeof result?.[id]!=='string') throw Error('Incomplete preview')
+                fragments[id]=result[id]
+            }
+        }
+        cache={key,signatures,fragments}
+        return layout.map(({region,slot})=>fragments[region || slot]).join('')
     }
 }
 

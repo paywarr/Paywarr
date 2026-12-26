@@ -146,11 +146,11 @@ class ThemeStudio extends Page implements HasForms
     }
 
     #[\Livewire\Attributes\Renderless]
-    public function studioPreview(array $document, string $page, string $stage): string
+    public function studioPreview(array $document, string $page, string $stage): array
     {
         $this->authorizeStudio();
 
-        return Preview::regions($this->design, $document, $page, $stage);
+        return Preview::fragments($this->design, $document, $page, $stage);
     }
 
     public function writeWorkspace(array $document, bool $publish = false, string $note = ''): array

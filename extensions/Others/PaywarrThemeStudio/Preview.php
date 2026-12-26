@@ -23,20 +23,24 @@ final class Preview
     public const QUERY = 'theme-studio';
 
     /** A synthetic frame must never dispatch a customer route or invoke a real integration. */
-    public static function regions(string $design, array $document, string $page, string $stage): string
+    public static function fragments(string $design, array $document, string $page, string $stage): array
     {
         require_once base_path('themes/paywarr/data/studio/Layout.php');
         $audience = \Paywarr\Studio\Audience::sample($stage);
         $pages = \Paywarr\Studio\Layout::pages();
         abort_unless(isset($pages[$page]), 404);
-        $html = '';
+        \Paywarr\Studio\Layout::validate($document, $design);
+        $html = [];
         foreach ($pages[$page]['layout'] as $entry) {
             if (isset($entry['slot'])) {
-                $html .= '<div class="slot">' . e(__(ucfirst($entry['slot']))) . '</div>';
+                $html[$entry['slot']] = '<div class="slot">' . e(__(ucfirst($entry['slot']))) . '</div>';
                 continue;
             }
             $region = $entry['region'];
-            $html .= '<div data-region="' . e($region) . '">' . \Paywarr\Studio\Layout::render($document, $design, "$page.$region", $audience) . '</div>';
+            if (!isset($document['pages'][$page]['regions'][$region])) {
+                continue;
+            }
+            $html[$region] = '<div data-region="' . e($region) . '">' . \Paywarr\Studio\Layout::render($document, $design, "$page.$region", $audience) . '</div>';
         }
 
         return $html;

@@ -96,3 +96,28 @@ test('drop feedback checks every descendant and leaves history and selection int
     assert.equal(w.refusal({type:'text'},'main'),null)
     assert.equal(JSON.stringify(w),snapshot)
 })
+
+test('preview sends one page, then only changed regions and clears deleted regions',async()=>{
+    const { previewTransport }=await import('../../public/paywarr/studio/editor.mjs')
+    const sent=[]
+    const wire={
+        $interceptAction:()=>()=>{},
+        studioPreview:async(doc,page)=>{
+            assert.deepEqual(Object.keys(doc.pages),['home'])
+            const regions=Object.keys(doc.pages[page].regions)
+            sent.push(regions)
+            return {access:'locked',...Object.fromEntries(regions.map(id=>[id,doc.pages.home.regions[id].length?'part':'empty']))}
+        }
+    }
+    const preview=previewTransport(wire,pages)
+    const w=open()
+    const draw=(stage='active')=>preview(w.doc,'home',stage,new AbortController().signal)
+    assert.equal(await draw(),'lockedemptyempty')
+    w.add('text','main')
+    assert.equal(await draw(),'lockedpartempty')
+    await draw()
+    w.undo()
+    assert.equal(await draw(),'lockedemptyempty')
+    await draw('guest')
+    assert.deepEqual(sent,[['main','end'],['main'],['main'],['main','end']])
+})

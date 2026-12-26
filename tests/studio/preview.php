@@ -13,7 +13,8 @@ $doc['pages']['dashboard']['regions']['main'] = [
 ];
 DB::enableQueryLog();
 DB::flushQueryLog();
-$frame = Preview::regions($design, $doc, 'dashboard', 'active');
+$partial = Preview::fragments($design, $doc, 'dashboard', 'active');
+$frame = implode('', $partial);
 if (DB::getQueryLog() || !str_contains($frame, '19 days') || str_contains($frame, '<img') || !str_contains($frame, 'data-region="main"')) {
     throw new RuntimeException('Unexpected preview data, unsafe text or missing region');
 }
@@ -24,5 +25,8 @@ foreach (['https://shop.test.bad/path', 'https://shop.test@evil.test/', 'http://
 }
 if (!Preview::sameOrigin('https://shop.test', 'https://shop.test/dashboard')) {
     throw new RuntimeException('Own destination rejected');
+}
+if (!isset($partial["main"], $partial["membership"]) || isset($partial["end"]) || DB::getQueryLog()) {
+    throw new RuntimeException("Unexpected partial preview output");
 }
 echo "studio-preview-ok\n";
