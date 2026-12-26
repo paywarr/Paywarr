@@ -9,7 +9,7 @@
 @if($member)
 <nav class="em-rail" aria-label="{{ __('Main pages') }}">
     <a class="em-logo" href="{{ route('dashboard') }}" aria-label="{{ config('app.name') }}" wire:navigate><x-logo class="h-8" /></a>
-    <div class="em-places">
+    <div class="em-places" data-pw-places>
         @foreach($places as $link)
         <a href="{{ $link['url'] }}" @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="$link['icon']" aria-hidden="true" /><span>{{ $link['name'] }}</span><x-navigation.count :link="$link" /></a>
         @endforeach

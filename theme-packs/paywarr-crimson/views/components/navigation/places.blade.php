@@ -12,7 +12,7 @@
 </nav>
 @else
 @php($more = array_merge($rest, ($staff['staffPanel'] ?? false) ? [['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false]] : [], collect($staff['links'] ?? [])->filter(fn ($link) => !empty($link['url']))->all()))
-<nav class="cr-words" aria-label="{{ __('Main pages') }}">
+<nav class="cr-words" data-pw-places aria-label="{{ __('Main pages') }}">
     @foreach($places as $place)<a href="{{ $place['url'] }}" @if($place['spa']) wire:navigate @endif @if($place['active']) aria-current="page" @endif>{{ $place['name'] }}<x-navigation.count :link="$place" /></a>@endforeach
     <x-navigation.more :links="$more" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false; $el.firstElementChild.focus()" />
 </nav>

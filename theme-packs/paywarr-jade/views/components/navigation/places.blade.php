@@ -20,7 +20,7 @@
 </nav>
 @else
 @php($more = array_merge($rest, ($staff['staffPanel'] ?? false) ? [['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false]] : [], collect($staff['links'] ?? [])->filter(fn ($link) => !empty($link['url']))->all()))
-<nav class="jd-ways" aria-label="{{ __('Main pages') }}">
+<nav class="jd-ways" data-pw-places aria-label="{{ __('Main pages') }}">
     @foreach($places as $link)
     @php($say = $behind[$link['key']] ?? null)
     <a class="jd-way" href="{{ $link['url'] }}" @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><b>{{ $link['name'] }}<x-navigation.count :link="$link" /></b>@if($say)<span aria-hidden="true"><b>{{ $say[0] }}</b>{{ $say[1] }}</span>@endif</a>

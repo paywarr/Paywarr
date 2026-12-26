@@ -7,7 +7,7 @@
 @php($soon = collect($renewals)->firstWhere('renews'))
 <div class="nv-deck">
     <nav aria-label="{{ __('Main pages') }}">
-        <div class="nv-places">
+        <div class="nv-places" data-pw-places>
             @foreach($places as $link)
             <a href="{{ $link['url'] }}" @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="$link['icon']" aria-hidden="true" /><span>{{ $link['name'] }}</span><x-navigation.count :link="$link" /></a>
             @endforeach
