@@ -7,7 +7,7 @@ const root = path.resolve(__dirname, '../..')
 const setup = JSON.parse(execFileSync('php', ['-r', String.raw`
 require 'themes/paywarr/data/studio/Layout.php';
 use Paywarr\Studio\Layout;
-echo json_encode(['pages'=>Layout::pages(),'document'=>Layout::blank('paywarr-default'),'widgets'=>Layout::widgets()]);
+echo json_encode(['pages'=>Layout::pages(),'document'=>Layout::blank('paywarr-default'),'tokens'=>Layout::TOKENS,'widgets'=>Layout::widgets()]);
 `], { cwd: root }))
 async function run(name) {
     const browser = await ({ chromium, firefox, webkit })[name].launch({ executablePath: process.env.CHROME || undefined })
@@ -47,6 +47,9 @@ async function run(name) {
         await page.addStyleTag({content:'button { transition: border-color .2s; }'})
         assert.equal(await page.locator('.story button').first().evaluate(el=>getComputedStyle(el).transitionDuration),'0s')
         const press = name => page.getByRole('button',{name,exact:true}).first().click()
+        await press('Advanced')
+        await page.getByLabel('Corners',{exact:true}).selectOption('14')
+        await press('Simple')
         await press('Theme options')
         await page.getByLabel('Theme name').fill('Harbor winter')
         await press('Create copy')
@@ -55,6 +58,7 @@ async function run(name) {
         await page.getByLabel('Base theme').selectOption('paywarr-nova')
         await press('Apply theme')
         assert.equal(await page.evaluate(()=>editor.doc.parent),'paywarr-nova')
+        assert.equal(await page.getByLabel('Corners',{exact:true}).inputValue(),'14')
         assert.equal(await page.evaluate(()=>editor.doc.child.id),copyId)
         await press('Undo')
         assert.equal(await page.evaluate(()=>editor.doc.parent),'paywarr-default')
@@ -135,6 +139,11 @@ async function run(name) {
         assert.equal((await order()).length,2)
         for(let i=0;i<3;i++) await page.keyboard.press('Control+z')
         assert.deepEqual(await order(),['core.banner','core.text'])
+        await page.locator('.sheet [data-id]').last().click()
+        await press('Advanced')
+        await page.getByLabel('Heading weight',{exact:true}).selectOption('700')
+        await press('Simple')
+        assert.equal(await page.getByLabel('Heading weight',{exact:true}).inputValue(),'700')
         await press('Preview')
         await page.locator('iframe').waitFor()
         const frame = page.locator('iframe')

@@ -417,9 +417,19 @@ export function mount(root, setup) {
         }
         search.oninput()
     }
+    function tokenControl(panel,key,part) {
+        const rule=setup.tokens[key]
+        const current=(part ? part.style : w.doc.tokens)?.[key]
+        if (current===undefined && u.mode!=='advanced') return
+        const options={'':'From '+setup.designs[w.doc.parent]}
+        for (let i=rule.min;i<=rule.max;i+=rule.step) options[i]=i+rule.unit
+        panel.append(node('p',rule.name+' · '+(current===undefined?'Inherited':part?'Only this part':'Your theme')),
+            select(rule.name,options,current??'',value=>edit(()=>w.token(key,value===''?null:Number(value),part?.id))))
+    }
     function inspector() {
         const row = w.locate(u.selected)
         right.replaceChildren(node('h2',row ? w.widgets[row.node.type].name : 'Story'))
+        tokenControl(right,'radius')
         if (!row) {
             right.append(node('p',stages[u.stage]+' · Simulated customer'),node('p','Select a part to edit it or choose a widget to add.'))
             return
@@ -430,6 +440,7 @@ export function mount(root, setup) {
         right.append(node('p','Changes are for all screens'))
         const controls = node('fieldset')
         controls.disabled = !!(row.locked || n.locked)
+        tokenControl(controls,'weight',n)
         for (const field of schema.fields) {
             const label = node('label',field.name)
             if (field.type==='choice') {
@@ -532,6 +543,8 @@ export function mount(root, setup) {
                 if (editable) {
                     const el=button(title,()=>pick(n.id),u.selected===n.id)
                     el.dataset.id=n.id
+                    if (n.style?.weight!=null) el.style.fontWeight=n.style.weight
+                    if (w.doc.tokens?.radius!=null) el.style.borderRadius=w.doc.tokens.radius+'px'
                     el.tabIndex=-1
                     el.className='display-'+n.type.split('.').pop()+' variant-'+(n.variant || 'default')
                     const grip=node('span','⠿','touch-grip')
@@ -589,7 +602,7 @@ export function mount(root, setup) {
                 continue
             }
             for (const attr of Array.from(el.attributes)) {
-                if (!['class','data-node','data-region','open'].includes(attr.name)) el.removeAttribute(attr.name)
+                if (!['class','data-node','data-region','data-radius','data-weight','open'].includes(attr.name)) el.removeAttribute(attr.name)
             }
         }
         return template

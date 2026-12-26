@@ -12,6 +12,22 @@ final class Layout
 {
     public const MAX_BYTES = 400000;
 
+    public const TOKENS = [
+        'radius' => ['name' => 'Corners', 'min' => 0, 'max' => 28, 'step' => 2, 'unit' => 'px'],
+        'weight' => ['name' => 'Heading weight', 'min' => 300, 'max' => 800, 'step' => 50, 'unit' => ''],
+    ];
+
+    private static function tokens(mixed $values, string $key): void
+    {
+        self::fields($values, [$key]);
+        $rule = self::TOKENS[$key];
+        foreach ($values as $number) {
+            if (!is_int($number) || $number < $rule['min'] || $number > $rule['max'] || $number % $rule['step'] !== 0) {
+                throw new InvalidArgumentException('Invalid design value');
+            }
+        }
+    }
+
     public static function blank(string $design): array
     {
         return ['schema' => 1, 'contract' => 1, 'parent' => $design, 'pages' => []];
@@ -145,7 +161,10 @@ final class Layout
             || ($document['contract'] ?? null) !== 1 || ($document['parent'] ?? null) !== $design) {
             throw new InvalidArgumentException('Incompatible or oversized layout');
         }
-        self::fields($document, array_keys(self::blank($design)));
+        self::fields($document, [...array_keys(self::blank($design)), 'tokens']);
+        if (array_key_exists('tokens', $document)) {
+            self::tokens($document['tokens'], 'radius');
+        }
         $pages = self::pages();
         self::fields($document['pages'] ?? null, array_keys($pages));
         $ids = [];
@@ -184,7 +203,10 @@ final class Layout
         }
         $widgets = self::widgets();
         foreach ($nodes as $node) {
-            self::fields($node, ['id', 'type', 'version', 'variant', 'props', 'children', 'hidden', 'locked', 'when']);
+            self::fields($node, ['id', 'type', 'version', 'variant', 'props', 'children', 'hidden', 'locked', 'when', 'style']);
+            if (array_key_exists('style', $node)) {
+                self::tokens($node['style'], 'weight');
+            }
             $id = $node['id'] ?? null;
             if (++$count > 60) {
                 throw new InvalidArgumentException('Limit of 60 parts and four levels per page');
@@ -249,7 +271,10 @@ final class Layout
         self::validate($document, $design);
         [$page, $region] = explode('.', $area, 2);
 
-        return self::draw($document['pages'][$page]['regions'][$region] ?? [], $audience ?? Audience::sample('guest'), $design, $shelves);
+        $html = self::draw($document['pages'][$page]['regions'][$region] ?? [], $audience ?? Audience::sample('guest'), $design, $shelves);
+        $radius = $document['tokens']['radius'] ?? null;
+
+        return $html !== '' && $radius !== null ? '<div data-radius="' . $radius . '">' . $html . '</div>' : $html;
     }
 
     /** Only raster files already configured by the native design, never a document-supplied path. */
@@ -308,6 +333,9 @@ final class Layout
                 continue;
             }
             $id = 'data-node="' . $node['id'] . '"';
+            if (isset($node['style']['weight'])) {
+                $id .= ' data-weight="' . $node['style']['weight'] . '"';
+            }
             $text = htmlspecialchars($node['props']['text'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $title = htmlspecialchars($node['props']['title'] ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
             $widget = self::widgets()[$node['type']];

@@ -146,7 +146,7 @@ The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demo
 |---|---|---|---|
 | Choose page and theme, page hierarchy, choose sections | SPEC 1, 2 | A, B, C | S3 eight outlines, two editable, S9 remaining |
 | Free change between customer, all pages, focused editing | SPEC 2, Three views | C | S3 shared state, visible counts and preview cancellation tested, parity partial |
-| Sections, containers, columns, grids, widgets; duplicate and remove | SPEC 2, 4 | A, B, C | S1 regions tested with active Seasons card, ten content and layout widgets, S3 pending |
+| Sections, containers, columns, grids, widgets; duplicate and remove | SPEC 2, 4 | A, B, C | S1 regions tested with active Seasons card, ten content and layout widgets, S3 operations tested |
 | Drag and drop with drop targets, outlines, handles, lines, empty places, refusals; keyboard and list instead | SPEC 2, Placing | A, B, C | S3 placement feedback, automated mouse, emulated touch and key ordering |
 | Fixed and locked parts | section 2, Page areas | A, B, C (system locks). An owner's own lock on a part is not shown | S3 protected explanations and server refusals tested, S9 editable regions pending |
 | Reusable sections, global components | SPEC 2, Widgets | A, B, C | S7 |
@@ -158,7 +158,7 @@ The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demo
 | Custom CSS: colours, scopes, live, checked, reset, draft and publish, recovery; no JS or PHP | section 4, CSS | A, B, C | S5 |
 | Details with search, categories, availability, fallback, format | section 2 | A, B, C | S6 |
 | Motion Studio with Seasons, Full/Calm/Off, effects, reduced motion | SPEC 7 | A, B, C | S5 |
-| Six themes; duplicate, name, manage, inherit improvements, reset; templates; import and export | section 2, S0 | A, B, C. Adopting a changed parent is not shown | S3 named copy, switch and undo tested, explicit token controls pending, remainder S5 and S7 |
+| Six themes; duplicate, name, manage, inherit improvements, reset; templates; import and export | section 2, S0 | A, B, C. Adopting a changed parent is not shown | S3 named copy, switch and undo tested, radius and heading weight tested, remainder S5 and S7 |
 | Ordinary shops and media hosting | SPEC 2 | A, B, C | S3 plans, paid totals, account and six lazy dashboard media widgets partial, S6 pending |
 | Autosave, drafts, preview, publish, undo, history, summaries, bringing back, conflicts, recovery | SPEC 2, section 4 | A, B, C | S1 local DB tests passed (snapshot guard, document persistence and history), S3 selectable incremental synthetic regions, full canvas partial, S7 pending |
 | Desktop, tablet, phone and 320 px previews; full screen | SPEC 5 | A, B, C | S3 partial, editor widths tested |

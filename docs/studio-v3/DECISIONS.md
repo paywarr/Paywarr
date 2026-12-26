@@ -91,3 +91,5 @@ Owner decision during S3. Implement the necessary parent switching and theme cop
 S3 copy ownership. Use independent draft keys under a validated copy namespace, with immutable bodies bound to that key. The server validates the installed parent and distinguishes create-only saves from revision-guarded updates. No second database or publishing system.
 
 S3 named draft editing. Keep child metadata outside the native layout schema. Copying produces an independent ID, never a native write. Retain the source field differences on the server and send only preview colours. One undo restores parent and variants. Only native designs have Publish until child activation in S7.
+
+S3 prerequisites. Only the two step 1 style values are exposed here. Accept integer ranges aligned to the approved step. Use fixed CSS selectors with numeric data attributes, never free-form style strings. Preserve explicit values across parent and mode changes. Full token inheritance remains S5.

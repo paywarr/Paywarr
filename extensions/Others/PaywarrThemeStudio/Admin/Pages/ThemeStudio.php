@@ -161,7 +161,7 @@ class ThemeStudio extends Page implements HasForms
         $document = $state['layout'];
         if ($this->openedCopy !== '') {
             $copy = Designs::copyDraft($this->openedCopy);
-            abort_unless($copy, 404);
+            abort_unless($copy !== null, 404);
             $this->copyRevisions[$this->openedCopy] = $copy['rev'];
             $document = $copy['document'] + ['child' => ['id' => $this->openedCopy, 'name' => $copy['name']]];
         }
@@ -179,7 +179,7 @@ class ThemeStudio extends Page implements HasForms
             'parents' => $parents, 'palettes' => $palettes, 'copies' => Designs::copies(),
             'document' => $document, 'live' => $state['live'],
             'componentStyles' => file_get_contents(base_path('themes/paywarr/data/studio/components.css')),
-            'widgets' => Layout::widgets(), 'pages' => Layout::pages(),
+            'tokens' => Layout::TOKENS, 'widgets' => Layout::widgets(), 'pages' => Layout::pages(),
             'canPublish' => self::allowsStudio('publish'),
             'design' => $this->design, 'user' => Auth::id(),
         ];
@@ -267,7 +267,7 @@ class ThemeStudio extends Page implements HasForms
             if ($id !== null) {
                 abort_unless(is_string($id) && preg_match('/^[a-f0-9]{32}$/D', $id), 404);
                 $copy = Designs::copyDraft($id);
-                abort_unless($copy, 404);
+                abort_unless($copy !== null, 404);
                 $this->openedCopy = $id;
                 $this->design = $copy['parent'];
             }

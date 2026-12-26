@@ -157,3 +157,19 @@ test('copy and reparent keep the source, explicit tokens and undo independent',(
     w.undo()
     assert.deepEqual(w.doc,source)
 })
+
+test('token overrides are reversible, omitted after reset and respect locks',()=>{
+    const w=open()
+    w.add('text','main')
+    const id=w.ui.selected
+    w.token('radius',14)
+    w.token('weight',700,id)
+    w.copyTheme('Winter')
+    w.parentTheme('b','B')
+    assert.equal(w.doc.tokens.radius,14)
+    assert.equal(w.locate(id).node.style.weight,700)
+    w.token('radius',null)
+    assert.equal(w.doc.tokens,undefined)
+    w.change(id,{locked:true})
+    assert.throws(()=>w.token('weight',null,id))
+})

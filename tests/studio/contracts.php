@@ -121,3 +121,24 @@ foreach (Layout::pages() as $page => $contract) {
         }
     }
 }
+
+$styled = Layout::blank('paywarr-default');
+$styled['tokens'] = ['radius' => 14];
+$styled['pages']['home']['regions']['main'] = [['style' => ['weight' => 700]] + $text];
+$html = Layout::render($styled, 'paywarr-default', 'home.main');
+checkStudio(str_contains($html, 'data-radius="14"') && str_contains($html, 'data-weight="700"'), 'Explicit token rendering');
+foreach (['radius' => [13, -2, 30, '14', '0;display:none'], 'weight' => ['700', 675, 900, null]] as $key => $values) {
+    foreach ($values as $bad) {
+        $broken = $styled;
+        if ($key === 'radius') {
+            $broken['tokens'][$key] = $bad;
+        } else {
+            $broken['pages']['home']['regions']['main'][0]['style'][$key] = $bad;
+        }
+        try {
+            Layout::validate($broken, 'paywarr-default', true);
+            throw new RuntimeException("Invalid $key accepted");
+        } catch (InvalidArgumentException $expected) {
+        }
+    }
+}

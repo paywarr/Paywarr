@@ -189,6 +189,18 @@ export class Workspace {
         })
     }
 
+    token(key,value,id) {
+        this.edit(doc=>{
+            const target=id ? this.editable(doc,id).node : doc
+            const field=id?'style':'tokens'
+            const values={...target[field]}
+            if (value===null) delete values[key]
+            else values[key]=value
+            if (Object.keys(values).length) target[field]=values
+            else delete target[field]
+        })
+    }
+
     change(id, patch, field) {
         this.edit(doc => {
             const { node } = this.editable(doc, id, Object.keys(patch).length === 1 && patch.locked === false)
