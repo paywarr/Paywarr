@@ -196,7 +196,7 @@ test('media: a picture is served only to who was shown it, also when it is kept 
 test('media: each part has its own switch, and one that is off is not asked for', function () {
     $fields = require dirname(__DIR__, 2) . '/themes/paywarr/data/media-fields.php';
     $code = file_get_contents(dirname(__DIR__, 2) . '/extensions/Servers/Paywarr/Concerns/MediaExperience.php') . file_get_contents(dirname(__DIR__, 2) . '/extensions/Servers/Paywarr/Concerns/Posters.php');
-    foreach ($fields as $field) {
+    foreach (array_filter($fields, fn (array $field) => str_starts_with($field['name'], 'media_')) as $field) {
         $part = substr($field['name'], 6);
         ok($field['default'] === true && (str_contains($code, "showsMedia('$part')") || str_contains($code, "\$on('$part',")), "$part: on from the start, and the switch is read");
     }

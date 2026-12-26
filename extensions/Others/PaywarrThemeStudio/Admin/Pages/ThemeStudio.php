@@ -51,7 +51,7 @@ class ThemeStudio extends Page implements HasForms
     protected string $view = 'paywarr-theme-studio::studio';
 
     /** Page a field names with "page" => its name. */
-    private const PAGES = ['home' => 'Front page', 'dashboard' => 'Dashboard', 'shop' => 'Shop', 'services' => 'Services', 'invoices' => 'Invoices', 'checkout' => 'Checkout'];
+    private const PAGES = ['home' => 'Front page', 'dashboard' => 'Dashboard', 'shop' => 'Shop', 'services' => 'Services', 'invoices' => 'Invoices', 'checkout' => 'Checkout', 'stats' => 'My stats'];
 
     /** The groups most designs have, in the order a design is made; a design's other groups follow. */
     private const GROUPS = [
@@ -173,6 +173,9 @@ class ThemeStudio extends Page implements HasForms
     {
         $product = Product::where('hidden', false)->whereHas('category')->with('category')->orderBy('sort')->first();
         $urls = ['home' => route('home'), 'dashboard' => route('dashboard'), 'services' => route('services'), 'invoices' => route('invoices'), 'checkout' => route('cart')];
+        if (\Illuminate\Support\Facades\Route::has('extensions.paywarr-stats')) {
+            $urls['stats'] = route('extensions.paywarr-stats');
+        }
         if ($product) {
             /** @var \App\Models\Category $category */
             $category = $product->category;
