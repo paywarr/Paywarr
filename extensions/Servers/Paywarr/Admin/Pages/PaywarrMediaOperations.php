@@ -240,7 +240,7 @@ class PaywarrMediaOperations extends Page implements HasTable
             }),
             EmbeddedTable::make(),
         ];
-        if (!$sources) {
+        if (!array_filter($sources, fn ($source) => $source['type'] !== 'lidarr')) {
             $sections[] = Section::make('Connect Sonarr or Radarr')
                 ->description('With them this page also shows what is downloading, what is added and how much room is left. Add them under Connections.');
         }
@@ -280,6 +280,15 @@ class PaywarrMediaOperations extends Page implements HasTable
             }
 
             $sections[] = Section::make($provider)->schema($entries);
+        }
+
+        $say = fn (array $lines): array => array_map(fn (array $line) => __($line[0], $line[1]), $lines);
+        foreach ((new Paywarr([]))->mediaTools() as $id => $tool) {
+            $at = $tool['at'] ? \Carbon\Carbon::createFromTimestamp($tool['at'])->diffForHumans() : '';
+            $lines = [...$say($tool['problems']), ...$say($tool['notes'])];
+            $sections[] = Section::make($tool['name'])
+                ->description(match ($tool['state']) { 'ready' => null, 'old' => __('Does not answer now. Last read :time.', ['time' => $at]), 'away' => __('Does not answer. Check it under Connections.'), default => __('Not read yet. Open the page again in a minute.') })
+                ->schema($lines === [] ? [] : [TextEntry::make('tool' . str_replace(':', '', $id))->label($tool['problems'] ? 'Needs attention' : 'Status')->state($lines)->listWithLineBreaks()]);
         }
 
         return $schema->components($sections);

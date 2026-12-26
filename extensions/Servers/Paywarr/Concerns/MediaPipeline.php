@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\MediaFlow;
+use Paymenter\Extensions\Servers\Paywarr\MediaTools;
 use Paymenter\Extensions\Servers\Paywarr\SeerrException;
 use Paymenter\Extensions\Servers\Paywarr\Shared;
 use Throwable;
@@ -57,6 +58,31 @@ trait MediaPipeline
         uasort($rows, fn ($a, $b) => [MediaFlow::needsPerson($b), $b['asked']] <=> [MediaFlow::needsPerson($a), $a['asked']]);
 
         return ['rows' => $rows, 'sources' => $sources];
+    }
+
+    /** What each connected Prowlarr, Bazarr and Uptime Kuma says: name, state and at (Shared::state()), notes and problems. */
+    public function mediaTools(): array
+    {
+        $until = microtime(true) + self::FLOW_SECONDS;
+        $tools = [];
+        foreach (array_keys(MediaTools::TYPES) as $type) {
+            foreach (Connections::working($type) as $id => $connection) {
+                [$url, $secret] = [$connection['values'][$type . '_url'], $connection['values'][$type . '_api_key']];
+                $key = "paywarr:tool:$id:" . hash('sha256', $url);
+                $answer = [];
+                // A page waits for a few slow ones, not for all of them; the rest come the next time.
+                if (Shared::state($key, self::FLOW_FRESH)['at'] !== null || microtime(true) < $until) {
+                    try {
+                        $answer = Shared::get($key, self::FLOW_FRESH, fn () => MediaTools::read($type, $url, $secret));
+                    } catch (Throwable) {
+                        // Its state says so.
+                    }
+                }
+                $tools[$id] = ['name' => $connection['name']] + Shared::state($key, self::FLOW_FRESH) + $answer + ['notes' => [], 'problems' => []];
+            }
+        }
+
+        return $tools;
     }
 
     /** Approves, declines or sends a Seerr request again. False when it was already answered. */

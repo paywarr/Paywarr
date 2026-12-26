@@ -148,10 +148,10 @@ doesn't go unnoticed for days. `systemctl restart paymenter` starts it again;
 
 ## Media operations
 
-Open **Paywarr → Media operations** (Setup and status) to review Sonarr and Radarr
+Open **Paywarr → Media operations** (Setup and status) to review Sonarr, Radarr and Lidarr
 queue warnings, blocked imports, stalled downloads and disk space. Paywarr
 checks queue progress hourly and flags downloads with no measured progress
-across two hours of checks. The page uses the connections in
+across two hours of checks. Prowlarr, Bazarr and Uptime Kuma add their own problems ([all of it](media-operations.md)). The page uses the connections in
 **Paywarr → Settings → Connections** (Integration Center in Paywarr Console). Access requires **View Servers**.
 
 Paywarr saves a successful disk measurement once a day. It estimates days

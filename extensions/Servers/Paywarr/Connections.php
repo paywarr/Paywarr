@@ -64,6 +64,18 @@ final class Connections
 
                     return $answer + ['options' => ['radarr_request_root' => $client->rootFolders(), 'radarr_request_profile' => array_column($client->configuration('profile'), 'name', 'id')]];
                 }],
+            'lidarr' => ['name' => 'Lidarr', 'icon' => 'ri-music-2-line', 'group' => 'requests', 'several' => true, 'about' => 'Music downloads and storage, under Media operations.',
+                'keys' => ['lidarr_url', 'lidarr_api_key'], 'needs' => ['lidarr_url', 'lidarr_api_key'],
+                'test' => fn (array $v): array => self::arr('Lidarr', $v['lidarr_url'], $v['lidarr_api_key'], 'v1')],
+            'prowlarr' => ['name' => 'Prowlarr', 'icon' => 'ri-compass-3-line', 'group' => 'requests', 'several' => true, 'about' => 'Which indexers work, under Media operations.',
+                'keys' => ['prowlarr_url', 'prowlarr_api_key'], 'needs' => ['prowlarr_url', 'prowlarr_api_key'],
+                'test' => fn (array $v): array => self::arr('Prowlarr', $v['prowlarr_url'], $v['prowlarr_api_key'], 'v1')],
+            'bazarr' => ['name' => 'Bazarr', 'icon' => 'ri-closed-captioning-line', 'group' => 'requests', 'several' => true, 'about' => 'Missing subtitles and their providers, under Media operations.',
+                'keys' => ['bazarr_url', 'bazarr_api_key'], 'needs' => ['bazarr_url', 'bazarr_api_key'],
+                'test' => fn (array $v): array => self::tool('bazarr', $v)],
+            'uptimekuma' => ['name' => 'Uptime Kuma', 'icon' => 'ri-heart-pulse-line', 'group' => 'watching', 'several' => true, 'about' => 'Which of your monitors are down, under Media operations.',
+                'keys' => ['uptimekuma_url', 'uptimekuma_api_key'], 'needs' => ['uptimekuma_url', 'uptimekuma_api_key'],
+                'test' => fn (array $v): array => self::tool('uptimekuma', $v)],
             'tracearr' => ['name' => 'Tracearr', 'icon' => 'ri-radar-line', 'group' => 'watching', 'several' => true, 'watch' => true, 'about' => 'Playback, stream limits and sharing rules for every media server.',
                 'keys' => ['tracearr_url', 'tracearr_api_key'], 'needs' => ['tracearr_url', 'tracearr_api_key'],
                 'test' => fn (array $v): array => self::watched(new TracearrClient($v['tracearr_url'], $v['tracearr_api_key'], 8))],
@@ -490,9 +502,9 @@ final class Connections
         try {
             return ['ok' => true] + (array) ($about['test'])(array_map(fn ($v) => is_scalar($v) ? trim((string) $v) : $v, $values)) + $answer;
         } catch (WizarrException|SeerrException|DiscordException|\RuntimeException $e) {
-            // Sonarr and Radarr share a client that does not know which of them it talks to.
-            $plain = !in_array($type, ['sonarr', 'radarr'], true) ? null : match (true) {
-                $e->getMessage() === 'Could not reach the Arr server.' => ':name cannot be reached. Check the address, and that it is running.',
+            // The Arr programs share a client that does not know which of them it talks to.
+            $plain = !in_array($type, ['sonarr', 'radarr', 'lidarr', ...array_keys(MediaTools::TYPES)], true) ? null : match (true) {
+                str_starts_with($e->getMessage(), 'Could not reach ') => ':name cannot be reached. Check the address, and that it is running.',
                 in_array($e->getCode(), [401, 403], true) => ':name refuses the key. Check that all of it was copied.',
                 $e->getCode() > 0 => ':name answered with an error (:status). Check the address.',
                 default => null,
@@ -610,9 +622,16 @@ final class Connections
         return "$type:$n";
     }
 
-    private static function arr(string $name, string $url, string $key): array
+    private static function tool(string $type, array $values): array
     {
-        $status = (new ArrClient($url, $key, 8))->status();
+        $answer = MediaTools::read($type, $values[$type . '_url'], $values[$type . '_api_key'], 8);
+
+        return ['text' => $answer['version'] === '' ? ':name answers.' : ':name :version answers.', 'with' => ['name' => MediaTools::TYPES[$type], 'version' => $answer['version']], 'version' => $answer['version']];
+    }
+
+    private static function arr(string $name, string $url, string $key, string $api = 'v3'): array
+    {
+        $status = (new ArrClient($url, $key, 8, $api))->status();
         // Sonarr and Radarr answer the same questions: the wrong one would only fail much later.
         if (($status['appName'] ?? $name) !== $name) {
             throw new \RuntimeException(match ($status['appName']) {
