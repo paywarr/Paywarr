@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 use Throwable;
 
 /**
@@ -265,7 +266,7 @@ trait Status
                     $up = true;
                 }
             } catch (Throwable $e) {
-                if (!in_array($e->getCode(), [401, 403, 404], true)) {
+                if (!$e instanceof WizarrException || !in_array($e->status, [401, 403, 404], true)) {
                     $failures = ($last['failures'] ?? 0) + 1;
                     $up = $failures >= self::DOWN_AFTER ? false : ($last['up'] ?? null);
                 }
