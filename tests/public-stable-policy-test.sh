@@ -19,6 +19,8 @@ run advance 1.0.1 1.0.0
 run advance 2.29.0 1.0.0
 run advance 2.29.0 2.28.0
 run advance 2.29.1 2.29.0
+run advance 2.30.0 2.29.0
+reject advance 2.29.0 2.30.0
 reject advance 2.28.0 2.29.0
 reject advance 2.29.0 2.29.0
 reject advance 2.29.0 absent

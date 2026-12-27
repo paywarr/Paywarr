@@ -36,7 +36,7 @@ You do nothing by hand. Paywarr is built on [Paymenter](https://paymenter.org), 
 
 <img src="screenshots/phone.jpg" alt="The customer's home page on a phone, in two designs" width="520">
 
-**Six designs.** Choose one and make it yours in [Theme Studio](docs/theme-studio.md): colors, logo, pictures and texts.
+**Six designs.** Choose one and make it yours in [Theme Studio](docs/theme-studio.md): colors, logo, pictures and texts, and which customers see what.
 
 <img src="screenshots/designs.jpg" alt="The same home page in Paywarr Default, Meridian, Nova, Ember, Jade and Crimson" width="880">
 
@@ -104,7 +104,9 @@ bash /opt/paywarr/install.sh /opt/paymenter
 - **Compose:** `docker compose pull && docker compose up -d`
 - **Without Docker:** `cd /opt/paywarr && git pull && bash install.sh /opt/paymenter`
 
-Back up `/app/var` first: it holds your key and the SQLite database.
+Back up `/app/var` and your uploads first (and MariaDB, if you use it): the way back to an earlier version is that backup.
+
+**From 2.29.0 or earlier:** the shop does not start on 2.30.0 before you confirm the backup. Read [Before you update](CHANGELOG.md#before-you-update).
 
 ## Versions
 

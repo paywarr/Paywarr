@@ -7,7 +7,8 @@ The numbering reset is discontinued. The published v1.0.0 remains an immutable h
 | Legacy rollback baseline | ghcr.io/lolles1911/paywarr:v2.28.0 |
 | Historical published reset | ghcr.io/paywarr/paywarr:1.0.0 |
 | Official stable | ghcr.io/paywarr/paywarr:stable and :latest |
-| Next immutable stable | ghcr.io/paywarr/paywarr:2.29.0 (after verified publication) |
+| Previous immutable stable | ghcr.io/paywarr/paywarr:2.29.0 |
+| Next immutable stable | ghcr.io/paywarr/paywarr:2.30.0 (after verified publication) |
 | Development | ghcr.io/paywarr/paywarr:dev |
 
 Stable publication requires a matching explicit tag at the current main tip, full tests, approved Paymenter base, AMD64 build, fresh installation and authentication, SQLite/MariaDB upgrade and recovery from both the legacy baseline and current official stable, critical vulnerability checks, immutable version tag and verified matching public aliases. Existing aliases may only advance; no writes to the legacy registry. The original first-publication rule remains a historical safeguard; it is not needed to advance the existing registry from 1.0.0 to 2.29.0.
