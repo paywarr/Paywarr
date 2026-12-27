@@ -1,21 +1,19 @@
+@php($files = collect(glob(public_path('paywarr/studio/*')))->max(fn ($file) => filemtime($file)))
 <div wire:ignore class="pw-story" aria-label="{{ __('Paywarr Studio') }}">
-    <link rel="stylesheet" href="{{ asset('paywarr/studio/editor.css') }}">
+    <link rel="stylesheet" href="{{ asset('paywarr/studio/editor.css') }}?v={{ $files }}">
     <p role="status">{{ __('Opening Studio…') }}</p>
 </div>
 @script
 <script>
     (async () => {
-        const root = $wire.$el;
+        const root = $wire.$el.querySelector('.pw-story') ?? $wire.$el;
         try {
-            const {mount,previewTransport} = await import(@js(asset('paywarr/studio/editor.mjs')));
+            const { mount, transport } = await import(@js(asset('paywarr/studio/editor.mjs')));
             const setup = await $wire.openWorkspace();
             if (!root.isConnected) return;
-            mount(root, {
-                ...setup, designs: @js($designs),
-                write: (document, publish, note) => $wire.writeWorkspace(document, publish, note),
-                preview: previewTransport($wire,setup.pages),
-            });
-        } catch {
+            mount(root, { ...setup, designs: @js($designs), words: @js(app()->getLocale() === 'en' ? null : app('translator')->getLoader()->load(app()->getLocale(), '*', '*')), leave: @js($this::getUrl()) }, transport($wire));
+        } catch (error) {
+            console.error(error);
             root.querySelector('[role=status]').textContent = @js(__('Studio could not open. Return to Theme Studio to recover your draft.'));
         }
     })();

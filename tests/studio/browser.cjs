@@ -1,232 +1,418 @@
+// The editor in a real browser, with a stand-in for the shop: node browser.cjs [chromium|firefox|webkit] [the number of one group]
 const { chromium, firefox, webkit } = require('playwright')
 const assert = require('node:assert/strict')
 const { execFileSync } = require('node:child_process')
 const path = require('node:path')
 
-const root = path.resolve(__dirname, '../..')
-const setup = JSON.parse(execFileSync('php', ['-r', String.raw`
-require 'themes/paywarr/data/studio/Layout.php';
-use Paywarr\Studio\Layout;
-echo json_encode(['pages'=>Layout::pages(),'document'=>Layout::blank('paywarr-default'),'tokens'=>Layout::TOKENS,'widgets'=>Layout::widgets()]);
-`], { cwd: root }))
+const root = path.resolve(__dirname, '../..'), files = path.join(root, 'public/paywarr/studio')
+const setup = JSON.parse(execFileSync('php', [path.join(__dirname, 'setup.php')]))
+
+/** Runs in the page: draws a document the way the server answers, slowly the first time, with things that must never run. */
+function start({ setup, more }) {
+    Object.assign(window, { writes: [], asked: 0, called: 0, off: 0, answer: null })
+    const node = one => `<section data-node="${one.id}" style="padding:12px;min-height:40px">${one.type} ${one.props?.text || one.props?.title || ''}${(one.children || []).map(node).join('')}</section>`
+    const api = {
+        preview: async (document, page, stage, signal) => {
+            asked++
+            await new Promise((done, stop) => { setTimeout(done, asked === 1 ? 300 : 30); signal?.addEventListener('abort', () => { off++; stop(signal.reason) }) })
+            if (window.broken) return { error: 'Preview not available' }
+            const regions = {}
+            for (const area of setup.pages[page].layout) {
+                regions[area.region || area.slot] = area.slot ? `<div class="slot" data-slot="${area.slot}" style="padding:12px">${area.label}</div>` : `<div data-region="${area.region}">${(document.pages[page]?.regions?.[area.region] || []).map(node).join('')}</div>`
+            }
+            return { regions, bar: '', menu: '<nav class="pw-menu" onclick="parent.owned=1">Menu</nav><img src="/forbidden" onerror="parent.owned=1"><script>parent.owned=1</scr' + 'ipt>', head: { key: document.parent, html: '', dark: true, both: false }, css: '', closed: false }
+        },
+        review: async () => ({ problems: window.problems || [], away: 0 }),
+        write: async (document, publish, note) => { writes.push({ document, publish, note }); if (window.answer) { const now = answer; answer = null; return now } return { saved: true, at: 1, ...(publish ? { live: document, version: 2 } : {}) } },
+        versions: async () => [{ number: 1, at: 1, by: 'Sam', note: 'First', document: setup.live }],
+        restore: async () => ({ document: setup.live }), discard: async () => ({}), remove: async () => ({}), export: async () => ({ file: '{}' }), raw: async () => ({ file: '{}' }),
+        import: async text => text.includes('bad') ? { error: 'This file is not a Paywarr theme' } : { document: { ...setup.document, child: { id: 'a'.repeat(32), name: 'Imported' } } },
+    }
+    return import('/editor.mjs').then(({ mount }) => { window.editor = mount(document.querySelector('#studio-root'), { ...structuredClone(setup), ...more }, api) })
+}
+
 async function run(name) {
-    const browser = await ({ chromium, firefox, webkit })[name].launch({ executablePath: process.env.CHROME || undefined })
-    try {
-        const page = await browser.newPage({ hasTouch:name==='chromium', viewport: { width: 1440, height: 900 } })
-        page.setDefaultTimeout(4000)
-        await page.emulateMedia({reducedMotion:'reduce'})
-        const errors = []
-        page.on('pageerror', e => errors.push(e.message))
+    const browser = await ({ chromium, firefox, webkit })[name].launch({ executablePath: process.env.CHROME && name === 'chromium' ? process.env.CHROME : undefined })
+    const errors = []
+    let failed = 0
+    async function open(width, height, more = {}, options = {}) {
+        const page = await (await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', ...options })).newPage()
+        page.setDefaultTimeout(5000)
+        page.on('pageerror', error => errors.push(error.message))
         await page.route('https://studio.test/**', route => {
             const file = new URL(route.request().url()).pathname.slice(1)
-            if (file==='forbidden') errors.push('Preview initiated a resource request')
-            if (file.includes("woff2")) return route.abort()
-            if (!file) return route.fulfill({ contentType: 'text/html', body: '<link rel="stylesheet" href="/editor.css"><div id="studio"></div>' })
+            if (!file) return route.fulfill({ contentType: 'text/html', body: '<!doctype html><link rel="stylesheet" href="/editor.css"><style>button { transition: border-color .2s }</style><div id="studio-root"><p role="status"></p></div>' })
             if (!/^[a-z]+\.(m?js|css)$/.test(file)) return route.abort()
-            return route.fulfill({ path: path.join(root,'public/paywarr/studio',file), contentType: file.endsWith('css') ? 'text/css' : 'text/javascript' })
+            return route.fulfill({ path: path.join(files, file), contentType: file.endsWith('css') ? 'text/css' : 'text/javascript' })
         })
         await page.goto('https://studio.test/')
-        await page.evaluate(async setup => {
-            const { mount } = await import('/editor.mjs')
-            window.writes = []
-            window.previews = 0
-            window.aborts = 0
-            window.editor = mount(document.querySelector('#studio'), {
-                ...setup, design:'paywarr-default', user:1, canPublish:true,
-                designs:{'paywarr-default':'Paywarr Default','paywarr-nova':'Nova'},
-                write: async d => { writes.push(d); return {saved:true} },
-                preview: async (doc,page,stage,signal) => {
-                    if (++previews===1) await new Promise(resolve=>signal?.addEventListener('abort',()=>{aborts++;resolve()}))
-                    const parts=doc.pages[page]?.regions?.main || []
-                    return '<div data-region="main">'+parts.map(n=>'<p data-node="'+n.id+'">'+n.type+' '+(n.props?.text || '')+'</p>').join('')+
-                        '<img src="/forbidden"><script>parent.executed=true</script></div>'
-                },
+        await page.evaluate(more.guide ? () => {} : () => localStorage.setItem('paywarr.studio.1.seen', 1))
+        await page.evaluate(start, { setup, more })
+        await page.frameLocator('.sheet iframe').locator('[data-region]').first().waitFor({ state: 'attached' })
+        return page
+    }
+    const step = async (what, call) => {
+        try { await call(); console.log('ok  ', name, what) } catch (error) { failed++; console.log('FAIL', name, what, '\n    ', error.stack.split('\n').slice(0, 12).join('\n     ')) }
+    }
+    const act = (page, line) => page.locator(`[data-do="${line}"]:visible`).first().click()
+    const order = page => page.evaluate(() => editor.ws.doc.pages.dashboard.regions.main.map(node => node.id))
+    const box = async (page, selector) => page.frameLocator('.sheet iframe').locator(selector).boundingBox()
+    const middle = b => [b.x + b.width / 2, b.y + b.height / 2]
+    const settle = page => page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+    /** Picks something up and carries it; how: let go or give up. */
+    async function carry(page, from, to, end = 'up') {
+        await page.mouse.move(...from)
+        await page.mouse.down()
+        await page.mouse.move(from[0] + 12, from[1] + 2, { steps: 3 })
+        await page.mouse.move(...to, { steps: 6 })
+        const said = await page.locator('#drop').innerText()
+        end === 'up' ? await page.mouse.up() : await page.keyboard.press('Escape').then(() => page.mouse.up())
+        await settle(page)
+        return said
+    }
+
+    const parts = [
+        async () => {
+            const page = await open(1600, 1000)
+            await step('the preview is closed off: no script, no handler, no way in', async () => {
+                assert.equal(await page.locator('.sheet iframe').getAttribute('sandbox'), 'allow-same-origin')
+                assert.equal(await page.evaluate(() => window.owned), undefined)
+                assert.equal(await page.locator('.story button').first().evaluate(one => getComputedStyle(one).transitionDuration.replace('1e-05s', '0s').replace('0.00001s', '0s')), '0s')
             })
-        }, setup)
-        // Filament may supply transitions globally even when Studio requests none.
-        await page.addStyleTag({content:'button { transition: border-color .2s; }'})
-        assert.equal(await page.locator('.story button').first().evaluate(el=>getComputedStyle(el).transitionDuration),'0s')
-        const press = name => page.getByRole('button',{name,exact:true}).first().click()
-        await press('Advanced')
-        await page.getByLabel('Corners',{exact:true}).selectOption('14')
-        await press('Simple')
-        await press('Theme options')
-        await page.getByLabel('Theme name').fill('Harbor winter')
-        await press('Create copy')
-        const copyId=await page.evaluate(()=>editor.doc.child.id)
-        await press('Theme options')
-        await page.getByLabel('Base theme').selectOption('paywarr-nova')
-        await press('Apply theme')
-        assert.equal(await page.evaluate(()=>editor.doc.parent),'paywarr-nova')
-        assert.equal(await page.getByLabel('Corners',{exact:true}).inputValue(),'14')
-        assert.equal(await page.evaluate(()=>editor.doc.child.id),copyId)
-        await press('Undo')
-        assert.equal(await page.evaluate(()=>editor.doc.parent),'paywarr-default')
-        await press('Undo')
-        assert.equal(await page.evaluate(()=>editor.doc.child),undefined)
-        for (const [label,key,expected] of [['spine','ArrowRight',242],['tools','ArrowLeft',314],['strip','ArrowUp',150]]) {
-            const grip = page.getByRole('separator',{name:'Resize '+label})
-            await grip.press(key)
-            assert.equal(await grip.getAttribute('aria-valuenow'),String(expected))
-            const box = await grip.boundingBox()
-            const x = box.x + box.width/2 - 4, y = box.y + box.height/2 - 4
-            await page.mouse.move(x+4,y+4)
-            await page.mouse.down()
-            const dx = label==='spine' ? 20 : label==='tools' ? -20 : 0
-            await page.mouse.move(x+4+dx,y+4+(label==='strip' ? -20 : 0),{steps:4})
-            await page.mouse.up()
-            assert.equal(await grip.getAttribute('aria-valuenow'),String(expected+20))
-            assert.equal(await page.evaluate(k=>localStorage.getItem('paywarr.studio.1.'+k),label),String(expected+20))
-            await grip.press('End')
-            assert.equal(await grip.getAttribute('aria-valuenow'),await grip.getAttribute('aria-valuemax'))
-            await grip.press('Home')
-            assert.equal(await grip.getAttribute('aria-valuenow'),await grip.getAttribute('aria-valuemin'))
-            await grip.dblclick()
-        }
-        await page.getByLabel('Find a widget').fill('Commerce')
-        assert.equal(await page.locator('.widget:visible .miniature').count(),5)
-        assert.equal(await page.locator('.widget:visible:disabled').count(),1)
-        await page.getByLabel('Find a widget').fill('')
-        await press('Add Text')
-        await page.getByLabel('Text',{exact:true}).fill('Heading')
-        await press('Unpaid')
-        await press('Phone')
-        await press('Pages')
-        assert.equal(await page.locator('.tile').count(),8)
-        assert.equal(await page.locator('iframe').count(),0)
-        await page.locator('.tile').filter({hasText:'Checkout'}).focus()
-        await page.waitForTimeout(300)
-        assert.equal(await page.evaluate(()=>previews),0)
-        assert.equal(await page.getByRole('button',{name:'Dashboard for Unpaid'}).innerText(),'1')
-        assert(await page.getByRole('button',{name:'Dashboard for Guest'}).isDisabled())
-        await page.locator('.tile').first().focus()
-        await page.waitForFunction(()=>window.previews===1)
-        await page.locator('.tile').last().focus()
-        assert.equal(await page.evaluate(()=>window.aborts),1)
-        await page.locator('iframe').waitFor()
-        await page.waitForTimeout(320)
-        assert.equal(await page.locator('iframe').count(),1)
-        await press('Edit')
-        assert.equal(await page.getByLabel('Text',{exact:true}).inputValue(),'Heading')
-        await press('Undo')
-        assert.equal(await page.getByLabel('Text',{exact:true}).inputValue(),'')
-        await press('Redo')
-        await press('Save draft')
-        await page.waitForFunction(()=>window.writes.length>0)
-        assert.equal(await page.evaluate(()=>editor.ui.stage),'unpaid')
-        assert.equal(await page.evaluate(()=>editor.ui.device),'mobile')
-        await press('Add Banner')
-        await page.getByLabel('Text',{exact:true}).fill('Second')
-        await page.locator('.sheet button[data-id]').last().dragTo(page.locator('.sheet button[data-id]').first())
-        const order = () => page.evaluate(()=>editor.entries().map(row=>row.node.type))
-        assert.deepEqual(await order(),['core.banner','core.text'])
-        await press('Undo')
-        await page.locator('.sheet button[data-id]').last().focus()
-        await page.keyboard.press('Alt+ArrowUp')
-        assert.deepEqual(await order(),['core.banner','core.text'])
-        await page.locator('.sheet button[data-id]').first().focus()
-        await page.keyboard.press('ArrowDown')
-        assert.equal(await page.evaluate(()=>editor.locate(editor.ui.selected).node.type),'core.text')
-        await page.locator('.sheet [data-id]').last().dragTo(page.locator('.sheet [data-slot="membership"]'))
-        assert.match(await page.locator('.story header output').innerText(),/notices must remain visible/)
-        assert.deepEqual(await order(),['core.banner','core.text'])
-        await page.locator('.sheet [data-id]').last().focus()
-        await page.keyboard.press('Control+d')
-        assert.equal((await order()).length,3)
-        await page.keyboard.press('h')
-        assert(await page.evaluate(()=>editor.locate(editor.ui.selected).node.hidden))
-        await page.keyboard.press('Delete')
-        assert.equal((await order()).length,2)
-        for(let i=0;i<3;i++) await page.keyboard.press('Control+z')
-        assert.deepEqual(await order(),['core.banner','core.text'])
-        await page.locator('.sheet [data-id]').last().click()
-        await press('Advanced')
-        await page.getByLabel('Heading weight',{exact:true}).selectOption('700')
-        await press('Simple')
-        assert.equal(await page.getByLabel('Heading weight',{exact:true}).inputValue(),'700')
-        await press('Preview')
-        await page.locator('iframe').waitFor()
-        const frame = page.locator('iframe')
-        assert.equal(await frame.count(),1)
-        assert.equal(await frame.getAttribute('sandbox'),'allow-same-origin')
-        const child=page.frameLocator('.story iframe')
-        const banner=child.getByText('core.banner')
-        await banner.waitFor()
-        assert.equal(await child.locator('img,script').count(),0)
-        const box=await banner.boundingBox()
-        await page.mouse.click(box.x+8,box.y+6)
-        await page.waitForFunction(()=>editor.locate(editor.ui.selected).node.type==='core.banner')
-        await page.evaluate(()=>window.initialFrame=document.querySelector('.story iframe'))
-        await page.getByLabel('Text',{exact:true}).fill('Updated')
-        await child.getByText('core.banner Updated').waitFor()
-        assert(await page.evaluate(()=>initialFrame===document.querySelector('.story iframe') && !window.executed))
-        await press('Back to editing')
-        assert.equal(await frame.count(),0)
-        await press('Customer')
-        await page.locator('.sheet [data-id]').last().click()
-        await page.locator('.sheet [data-id]').last().focus()
-        await page.keyboard.press('Control+k')
-        assert(await page.getByLabel('Find a widget').evaluate(el=>el===document.activeElement))
-        const square = page.getByRole('button',{name:'Text visibility for Unpaid'})
-        await square.click()
-        assert.equal(await page.locator('.sheet [data-id]').count(),1)
-        await press('Undo')
-        assert.equal(await page.locator('.sheet [data-id]').count(),2)
-        await page.getByLabel('Page',{exact:true}).selectOption('checkout')
-        await page.locator('.sheet [data-slot="totals"]').click()
-        assert.match(await page.locator('.story header output').innerText(),/price must be visible/)
-        assert(await page.getByRole('button',{name:'Add Text',exact:false}).first().isDisabled())
-        await page.getByLabel('Page',{exact:true}).selectOption('dashboard')
-        for (const width of [1440,1024,768,390,320]) {
-            await page.setViewportSize({width,height:800})
-            assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
-        }
-        if (name==='chromium') {
-            assert.deepEqual(await order(),['core.banner','core.text'])
-            const touch = await page.context().newCDPSession(page)
-            const handles = page.locator('.sheet .touch-grip')
-            assert.equal(await handles.count(),2)
-            await handles.last().scrollIntoViewIfNeeded()
-            const from = await handles.last().boundingBox(), to = await handles.first().boundingBox()
-            const point = b=>({x:b.x+20,y:b.y+20})
-            for(const [type,touchPoints] of [['touchStart',[point(from)]],['touchMove',[point(to)]],['touchEnd',[]]]) {
-                await touch.send('Input.dispatchTouchEvent',{type,touchPoints})
+            await step('a press on the page chooses a part, and the frame is kept while typing', async () => {
+                await page.mouse.click(...middle(await box(page, '[data-node=one]')))
+                assert.equal(await page.evaluate(() => editor.ws.ui.selected), 'one')
+                await page.evaluate(() => { window.before = document.querySelector('.sheet iframe') })
+                await act(page, 'group content')
+                const field = page.getByLabel('Text', { exact: true })
+                await field.fill('')
+                await field.pressSequentially('Hello you')
+                await page.frameLocator('.sheet iframe').getByText('Hello you').waitFor()
+                assert.ok(await page.evaluate(() => before === document.querySelector('.sheet iframe') && document.activeElement.id === 'p-text'))
+            })
+            await step('the draft saves itself, once', async () => {
+                await page.waitForFunction(() => writes.length)
+                await page.getByText(/Draft saved/).waitFor()
+                assert.deepEqual(await page.evaluate(() => [writes.length, writes[0].publish, writes[0].document.pages.dashboard.regions.main[0].props.text]), [1, false, 'Hello you'])
+                await act(page, 'undo')
+                assert.equal(await page.evaluate(() => editor.ws.locate('one').node.props.text), 'First')
+            })
+            await step('a part is dragged on the page, refused on a fixed area, and let go with Escape', async () => {
+                await act(page, 'view edit')
+                const from = middle(await box(page, '[data-node=three]')), to = await box(page, '[data-node=one]')
+                await carry(page, from, [to.x + 60, to.y + 4])
+                assert.deepEqual(await order(page), ['three', 'one', 'two'])
+                await act(page, 'undo')
+                await page.waitForTimeout(250)
+                assert.match(await carry(page, middle(await box(page, '[data-node=three]')), middle(await box(page, '[data-slot=membership]'))), /fixed/)
+                assert.deepEqual(await order(page), ['one', 'two', 'three'])
+                await carry(page, middle(await box(page, '[data-node=three]')), [to.x + 60, to.y + 4], 'escape')
+                assert.deepEqual(await order(page), ['one', 'two', 'three'])
+            })
+            await step('a widget is dragged in, and one is pressed in', async () => {
+                await act(page, 'low widgets')
+                await page.waitForTimeout(150)
+                await page.getByLabel('Search widgets').fill('text')
+                await settle(page)
+                const card = page.locator('[data-key="w-core.text"]'), to = await box(page, '[data-node=one]')
+                await carry(page, middle(await card.boundingBox()), [to.x + 60, to.y + 4])
+                assert.equal(await page.evaluate(() => editor.ws.doc.pages.dashboard.regions.main[0].type), 'core.text')
+                await card.click()
+                assert.equal((await order(page)).length, 5)
+                await act(page, 'undo')
+                await act(page, 'undo')
+                assert.equal((await order(page)).length, 3)
+            })
+            await step('the keys choose, move, copy, hide and remove', async () => {
+                await page.locator('#canvas').focus()
+                await page.keyboard.press('Escape')
+                await page.evaluate(() => { editor.ws.ui.selected = null; editor.ws.ui.view = 'edit' })
+                await page.locator('#canvas').focus()
+                for (const key of ['ArrowDown', 'Alt+ArrowDown']) { await page.keyboard.press(key); await settle(page) }
+                assert.deepEqual(await order(page), ['two', 'one', 'three'])
+                await page.keyboard.press('Alt+ArrowUp')
+                await page.keyboard.press('Control+d')
+                assert.equal((await order(page)).length, 4)
+                await page.keyboard.press('h')
+                assert.ok(await page.evaluate(() => editor.ws.locate(editor.ws.ui.selected).node.hidden))
+                await page.keyboard.press('Delete')
+                await settle(page)
+                assert.deepEqual(await order(page), ['one', 'two', 'three'])
+                await page.locator('#canvas').focus()
+                for (let i = 0; i < 5; i++) await page.keyboard.press('Control+z')
+                assert.deepEqual(await order(page), ['one', 'two', 'three'])
+            })
+            await step('a fixed area explains itself', async () => {
+                await page.locator('.crumb select').selectOption('checkout')
+                await page.frameLocator('.sheet iframe').locator('[data-slot=totals]').waitFor()
+                await page.mouse.click(...middle(await box(page, '[data-slot=totals]')))
+                assert.match(await page.locator('#toast').innerText(), /stays here/)
+            })
+            await page.context().close()
+        },
+        async () => {
+            const page = await open(1600, 1000)
+            await step('panel widths by key and mouse are remembered', async () => {
+                for (const [hold, key, sign] of [['tools', 'ArrowLeft', [-1, 0]], ['strip', 'ArrowUp', [0, -1]]]) {
+                    const grip = page.locator(`[data-hold=${hold}]`), now = () => settle(page).then(() => grip.getAttribute('aria-valuenow')).then(Number), was = await now()
+                    await grip.press(key)
+                    assert.equal(await now(), was + 10)
+                    const at = middle(await grip.boundingBox())
+                    await page.mouse.move(...at)
+                    await page.mouse.down()
+                    await page.mouse.move(at[0] + sign[0] * 20, at[1] + sign[1] * 20, { steps: 3 })
+                    await page.mouse.up()
+                    assert.equal(await now(), was + 30)
+                    assert.equal(await page.evaluate(key => localStorage.getItem('paywarr.studio.1.' + key), hold), String(was + 30))
+                    await grip.dblclick()
+                    assert.equal(await now(), was)
+                }
+            })
+            await step('another base theme makes a copy and keeps every change', async () => {
+                await act(page, 'lens design')
+                await page.locator('#t-theme-radius').fill('14')
+                await act(page, 'open themes')
+                await act(page, 'parent paywarr-nova')
+                assert.deepEqual(await page.evaluate(() => [editor.ws.doc.parent, editor.ws.doc.tokens.radius, editor.ws.doc.child.name, editor.ws.doc.pages.dashboard.regions.main.length]), ['paywarr-nova', 14, 'Nova copy', 3])
+                await page.keyboard.press('Escape')
+                await page.waitForFunction(() => writes.at(-1)?.document.child && location.search.includes('copy='))
+                await act(page, 'undo')
+                assert.deepEqual(await page.evaluate(() => [editor.ws.doc.parent, editor.ws.doc.child, editor.ws.doc.tokens.radius]), ['paywarr-default', undefined, 14])
+                await act(page, 'undo')
+            })
+            await step('drawing over the squares is one step', async () => {
+                await act(page, 'view customer')
+                await page.locator('.spine [data-do="sel one"]').click()
+                const cell = stage => page.locator(`[data-paint="one ${stage}"]`).boundingBox().then(middle)
+                await page.mouse.move(...await cell('active'))
+                await page.mouse.down()
+                await page.mouse.move(...await cell('unpaid'), { steps: 8 })
+                await page.mouse.up()
+                assert.deepEqual(await page.evaluate(() => editor.ws.locate('one').node.when.stages), ['new', 'expired'])
+                await act(page, 'undo')
+                assert.equal(await page.evaluate(() => editor.ws.locate('one').node.when), undefined)
+                await page.locator('[data-paint="one new"]').click()
+                assert.equal((await page.evaluate(() => editor.ws.locate('one').node.when.stages)).includes('new'), false)
+                await act(page, 'undo')
+            })
+            await step('the three views keep customer, page, part and screen; the wall draws one page at a time', async () => {
+                await act(page, 'ui stage unpaid')
+                await act(page, 'ui device tablet')
+                const now = () => page.evaluate(() => [editor.ws.ui.stage, editor.ws.ui.page, editor.ws.ui.selected, editor.ws.ui.device]), before = await now()
+                await act(page, 'view edit')
+                assert.deepEqual(await now(), before)
+                await act(page, 'view pages')
+                await page.mouse.move(800, 3)
+                await page.locator('[data-tile]').first().waitFor()
+                assert.equal(await page.locator('[data-tile]').count(), 8)
+                assert.equal(await page.locator('.wall iframe').count(), 0)
+                for (const tile of ['shop', 'home']) {
+                    await page.locator(`[data-tile=${tile}]`).hover()
+                    await page.frameLocator('.wall iframe').locator('[data-region]').first().waitFor({ state: 'attached' })
+                    assert.equal(await page.locator('.wall iframe').count(), 1)
+                }
+                const asked = await page.evaluate(() => window.asked)
+                for (const tile of ['checkout', 'billing', 'watch']) await page.locator(`[data-tile=${tile}]`).hover()
+                await page.mouse.move(800, 3)
+                await page.waitForTimeout(350)
+                assert.equal(await page.evaluate(() => window.asked), asked)
+                await act(page, 'view edit')
+                assert.deepEqual(await now(), before)
+                await page.goBack()
+                assert.equal(await page.evaluate(() => editor.ws.ui.view), 'pages')
+                await page.locator('.track [data-do="enter dashboard new"]').click()
+                assert.deepEqual((await now()).slice(0, 2), ['new', 'dashboard'])
+            })
+            await step('find runs what it finds, and gives the focus back', async () => {
+                await page.keyboard.press('Control+k')
+                await page.keyboard.type('billing')
+                await settle(page)
+                await page.keyboard.press('Enter')
+                assert.equal(await page.evaluate(() => editor.ws.ui.page), 'billing')
+                assert.equal(await page.locator('dialog[open]').count(), 0)
+            })
+            await step('no answer keeps the picture and says so', async () => {
+                await page.frameLocator('.sheet iframe').locator('[data-region]').first().waitFor({ state: 'attached' })
+                await page.evaluate(() => { window.broken = true })
+                await page.locator('.crumb select').selectOption('subscriptions')
+                await page.getByText('Preview not available').first().waitFor()
+                assert.ok(await page.frameLocator('.sheet iframe').locator('[data-region]').count())
+                await page.evaluate(() => { window.broken = false })
+            })
+            await page.context().close()
+        },
+        async () => {
+            const page = await open(1600, 1000)
+            await step('two people: what fits is put together, what collides is a choice', async () => {
+                await page.evaluate(() => { const theirs = structuredClone(editor.ws.base); theirs.tokens = { space: 40 }; answer = { conflict: true, theirs }; editor.ws.setToken('theme', null, 'radius', 5) })
+                await page.locator('.top').click({ position: { x: 5, y: 5 } })
+                await page.keyboard.press('Control+s')
+                await page.locator('#toast').getByText('Both are in your draft').waitFor()
+                assert.deepEqual(await page.evaluate(() => editor.ws.doc.tokens), { radius: 5, space: 40 })
+                await page.waitForFunction(() => writes.length > 1 && !editor.ws.dirty)
+                await page.evaluate(() => { const theirs = structuredClone(editor.ws.base); theirs.tokens = { space: 40, radius: 20 }; answer = { conflict: true, theirs }; editor.ws.setToken('theme', null, 'radius', 9) })
+                await page.keyboard.press('Control+s')
+                await page.getByRole('heading', { name: 'Someone else changed this while you worked' }).waitFor()
+                const count = await page.evaluate(() => writes.length)
+                await page.keyboard.press('Escape')
+                await settle(page)
+                assert.ok(await page.locator('dialog[open]').count())
+                assert.equal(await page.evaluate(() => writes.length), count)
+                await page.getByLabel('Theirs').check()
+                await act(page, 'merge')
+                assert.deepEqual(await page.evaluate(() => editor.ws.doc.tokens), { radius: 20, space: 40 })
+            })
+            await step('a problem stands in the way of publishing and leads to its place', async () => {
+                await page.evaluate(() => { window.problems = [{ kind: 'css', where: 'global', id: '', line: 2, text: 'This cannot be used' }] })
+                await act(page, 'open publish')
+                await page.locator('[data-do="problem 0"]').waitFor()
+                assert.equal(await page.locator('dialog [data-do=publish]').count(), 0)
+                await act(page, 'problem 0')
+                await page.locator('#css').waitFor()
+                assert.equal(await page.locator('.ln .bad').innerText(), '2')
+                await page.evaluate(() => { window.problems = [] })
+                await page.locator('#css').fill('.card {\n  padding: 4px;\n}')
+                await page.getByText('Shown in the preview').waitFor()
+            })
+            await step('publishing says what changes and becomes what is live', async () => {
+                await act(page, 'open publish')
+                await page.locator('.diff li').first().waitFor()
+                await page.getByLabel('Note for the history').fill('Rounder')
+                await page.locator('dialog [data-do=publish]').click()
+                await page.locator('#toast').getByText('This is what customers see now').waitFor()
+                assert.deepEqual(await page.evaluate(() => [writes.at(-1).publish, writes.at(-1).note, editor.changes().length]), [true, 'Rounder', 0])
+            })
+            await step('an old version comes back to the draft only', async () => {
+                await act(page, 'open history')
+                await page.locator('dialog [data-do^=restore]').click()
+                await page.locator('#toast').getByText('Customers do not see it yet').waitFor()
+                assert.equal(await page.evaluate(() => editor.ws.doc.tokens), undefined)
+            })
+            await step('a file that is no theme is refused, a good one becomes a copy', async () => {
+                await act(page, 'open themes')
+                await act(page, 'open import')
+                const give = body => page.locator('input[type=file]').setInputFiles({ name: 'theme.json', mimeType: 'application/json', buffer: Buffer.from(body) })
+                await give('bad')
+                await page.getByText('This file is not a Paywarr theme').waitFor()
+                await give('{}')
+                await page.waitForFunction(() => editor.ws.doc.child?.name === 'Imported')
+            })
+            await step('a customer detail lands where the caret was', async () => {
+                await page.locator('.spine [data-do="sel one"]').click()
+                await page.evaluate(() => editor.ws.ui.view)
+                await act(page, 'group content')
+                const field = page.locator('#p-text')
+                await field.fill('Hi , welcome')
+                await field.evaluate(one => one.setSelectionRange(3, 3))
+                await page.locator('.lens .var').click()
+                await page.locator('.vars form').first().getByRole('button', { name: 'Insert' }).click()
+                assert.match(await page.evaluate(() => editor.ws.locate('one').node.props.text), /^Hi \{\{[a-z_.]+\|[a-z_]*\|[^}]*\}\}, welcome$/)
+            })
+            await step('every button and field has a name, and text has contrast', async () => {
+                for (const look of [0, 1]) {
+                    if (look) await act(page, 'appearance')
+                    for (const line of ['view customer', 'low widgets', 'view edit', 'view pages', 'lens nav', 'lens motion', 'lens design', 'open guide']) {
+                        if (line === 'open guide') await act(page, 'lens story').then(() => act(page, 'guide')); else await act(page, line)
+                        await page.waitForTimeout(260)
+                        assert.deepEqual(await page.evaluate(audit), [], `${look ? 'light' : 'dark'} ${line}`)
+                    }
+                    await page.keyboard.press('Escape')
+                }
+            })
+            await page.context().close()
+        },
+        async () => {
+            await step('the first visit offers a guide, and it can be left', async () => {
+                const page = await open(1280, 800, { guide: true })
+                await page.getByRole('heading', { name: 'What would you like to do?' }).waitFor()
+                await page.keyboard.press('Escape')
+                assert.equal(await page.locator('dialog[open]').count(), 0)
+                await page.context().close()
+            })
+            await step('a draft that cannot be read is never saved over by itself', async () => {
+                const page = await open(1280, 800, { broken: true })
+                await page.getByRole('heading', { name: 'This draft cannot be opened' }).waitFor()
+                await page.keyboard.press('Escape')
+                await page.waitForTimeout(150)
+                await page.getByRole('heading', { name: 'This draft cannot be opened' }).waitFor()
+                assert.equal(await page.evaluate(() => writes.length), 0)
+                await act(page, 'fresh')
+                await page.waitForFunction(() => writes.length === 1)
+                await page.context().close()
+            })
+            await step('without the right to publish it says so', async () => {
+                const page = await open(1280, 800, { may: { publish: false, restore: false, import: false } })
+                await act(page, 'open publish')
+                await page.getByText('Ask an owner to publish').waitFor()
+                assert.equal(await page.locator('dialog [data-do=publish]').count(), 0)
+                await page.context().close()
+            })
+            await step('leaving takes everything along', async () => {
+                const page = await open(1280, 800)
+                await page.evaluate(() => { document.querySelector('#studio-root').remove() })
+                await page.mouse.move(300, 300)
+                await page.setViewportSize({ width: 1000, height: 700 })
+                await page.waitForTimeout(100)
+                await page.context().close()
+            })
+        },
+        ...[[1280, 800], [1024, 768], [768, 1024], [390, 844], [320, 640]].map(([width, height]) => () => step(`everything fits at ${width} px`, async () => {
+            const page = await open(width, height, {}, { hasTouch: width < 800 && name !== 'firefox' })
+            const fits = async where => assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.story button,.story select,.story input')].filter(one => one.checkVisibility() && !one.closest('.tabs,.shelfrow,.menu,.tablebox')).filter(one => { const r = one.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.left < -1) }).map(one => one.outerHTML.slice(0, 90))]), [0], where)
+            await fits('customer')
+            await page.mouse.click(...middle(await box(page, '[data-node=one]')))
+            assert.equal(await page.evaluate(() => editor.ws.ui.selected), 'one')
+            await settle(page)
+            await fits('chosen')
+            for (const line of ['view pages', 'view edit', 'low widgets', 'open publish']) { await act(page, line); await page.waitForTimeout(80); await fits(line) }
+            await page.keyboard.press('Escape')
+            if (width <= 900) {
+                await act(page, 'set sheet true')
+                assert.ok(await page.locator('.lens').evaluate(one => one.offsetHeight <= innerHeight * .75 && one.scrollWidth <= one.clientWidth + 1))
+                await act(page, 'set sheet false')
+                await settle(page)
+                assert.equal(await page.locator('.lens').isVisible(), false)
             }
-            await page.waitForFunction(()=>editor.entries()[0].node.type==='core.text')
-            assert.deepEqual(await order(),['core.text','core.banner'])
-        }
-        for (const label of ['Widgets','Tools','Audience','Menu']) {
-            await press(label)
-            const panel = page.getByRole('dialog',{name:label})
-            await panel.waitFor()
-            assert(await panel.evaluate(el=>el.offsetHeight<=innerHeight*.72+1 && el.scrollWidth<=el.clientWidth))
-            await press('Done')
-            assert.equal(await panel.count(),0)
-        }
-        await press('Widgets')
-        await page.getByLabel('Find a widget').fill('Commerce')
-        assert.equal(await page.locator('.widget:visible .miniature').count(),5)
-        assert.equal(await page.locator('.widget:visible:disabled').count(),1)
-        await page.getByLabel('Find a widget').fill('')
-        await press('Add Text')
-        await page.getByRole('dialog',{name:'Tools'}).waitFor()
-        await page.keyboard.press('Escape')
-        await page.setViewportSize({width:1440,height:900})
-        await page.getByRole('button',{name:'Save draft'}).waitFor()
-        await page.setViewportSize({width:320,height:700})
-        await page.evaluate(async setup=>{
-            const {mount}=await import('/editor.mjs')
-            const root=document.createElement('div')
-            document.getElementById('studio').replaceWith(root)
-            window.editor=mount(root,{...setup,user:2,design:'paywarr-default',designs:{'paywarr-default':'Paywarr Default'}})
-        },setup)
-        assert.equal(await page.evaluate(()=>editor.ui.device),'mobile')
-        assert.equal(await page.locator('.story footer').isVisible(),false)
-        await press('Edit')
-        await press('Customer')
-        assert.equal(await page.evaluate(()=>editor.ui.view),'customer')
-        assert.deepEqual(errors,[])
-        console.log(name, 'workspace passed')
+            if (width === 390 && name === 'chromium') {
+                // A finger on the handle of the chosen part.
+                await page.evaluate(() => { document.querySelector('#canvas').scrollTo(0, 0) })
+                await page.mouse.click(...middle(await box(page, '[data-node=three]')))
+                await settle(page)
+                const touch = await page.context().newCDPSession(page), from = middle(await page.locator('.caps .grip').boundingBox()), one = await box(page, '[data-node=one]')
+                for (const [type, at] of [['touchStart', from], ['touchMove', [from[0] + 9, from[1] + 9]], ['touchMove', [one.x + 40, one.y + 3]], ['touchEnd', null]]) await touch.send('Input.dispatchTouchEvent', { type, touchPoints: at ? [{ x: at[0], y: at[1] }] : [] })
+                assert.deepEqual(await order(page), ['three', 'one', 'two'])
+            }
+            await page.context().close()
+        })),
+    ]
+    if (process.argv[3]) parts.splice(0, parts.length, parts[process.argv[3]])
+    try {
+        // Three at a time: a machine that is busy makes a slow page, not a wrong one.
+        const line = async () => { for (let next; (next = parts.shift());) await next() }
+        await Promise.all([line(), line(), line()])
+        await step('no errors on any page', async () => assert.deepEqual([...new Set(errors)], []))
     } finally { await browser.close() }
+    console.log(name, failed ? `${failed} failed` : 'passed')
+    if (failed) process.exitCode = 1
 }
-run(process.argv[2] || 'chromium').catch(error=>{console.error(error);process.exitCode=1})
+
+/** Runs in the page: what has no name, and what is hard to read. */
+function audit() {
+    const seen = one => one.checkVisibility(), found = []
+    for (const one of document.querySelectorAll('.story button,.story a,.story summary')) if (seen(one) && !(one.innerText.trim() || one.getAttribute('aria-label'))) found.push('no name: ' + one.outerHTML.slice(0, 90))
+    for (const one of document.querySelectorAll('.story :is(input,select,textarea)')) if (seen(one) && !one.labels?.length && !one.getAttribute('aria-label')) found.push('no label: ' + one.outerHTML.slice(0, 90))
+    const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+    const rgb = color => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = color; pen.fillRect(0, 0, 1, 1); return [...pen.getImageData(0, 0, 1, 1).data] }
+    const light = color => { const [r, g, b] = color.map(v => (v /= 255) <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4); return .2126 * r + .7152 * g + .0722 * b }
+    for (const one of document.querySelectorAll('.story *')) {
+        if (!seen(one) || ![...one.childNodes].some(node => node.nodeType === 3 && node.data.trim()) || one.closest('[aria-disabled=true],.dim,.far,.sr,.sketch,.edit,#sel,option')) continue
+        let under = one, back
+        while (under && (back = rgb(getComputedStyle(under).backgroundColor))[3] < 250) under = under.parentElement
+        if (!under) continue
+        const a = light(rgb(getComputedStyle(one).color)), b = light(back), ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05)
+        if (ratio < 4.5) found.push(`${ratio.toFixed(2)} ${one.className || one.nodeName}: ${one.textContent.trim().slice(0, 30)}`)
+    }
+    return [...new Set(found)].slice(0, 8)
+}
+
+run(process.argv[2] || 'chromium').catch(error => { console.error(error); process.exitCode = 1 })

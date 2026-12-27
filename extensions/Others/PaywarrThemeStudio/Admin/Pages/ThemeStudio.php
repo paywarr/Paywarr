@@ -120,6 +120,8 @@ class ThemeStudio extends Page implements HasForms
     private function authorizeStudio(): void
     {
         abort_unless($this->storyline && self::allowsStudio('edit') && self::allowsStudio('preview'), 403);
+        // Every call is a request of its own, and each of them reads documents.
+        require_once base_path('themes/paywarr/data/studio/Layout.php');
     }
 
     public function getView(): string
@@ -230,6 +232,8 @@ class ThemeStudio extends Page implements HasForms
             'savedAt' => $savedAt, 'broken' => $broken, 'liveBroken' => $state['liveBroken'], 'season' => Designs::season(),
             'may' => ['publish' => self::allowsStudio('publish'), 'restore' => self::allowsStudio('restore'), 'import' => self::allowsStudio('import')],
             'active' => (string) config('settings.theme') === $this->design, 'design' => $this->design, 'user' => Auth::id(), 'shop' => config('app.name'),
+            // By name, for the parts only some customers see.
+            'catalog' => ['products' => (object) \App\Models\Product::query()->orderBy('name')->pluck('name', 'id')->all(), 'categories' => (object) \App\Models\Category::query()->orderBy('name')->pluck('name', 'id')->all()],
         ] + Layout::contract($this->design);
     }
 

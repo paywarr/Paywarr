@@ -57,7 +57,7 @@ img.pw-studio-wide { aspect-ratio: 16/9; width: 100%; }
 .pw-studio-price small { font-size: .875rem; font-weight: 400; color: hsl(var(--color-muted)); }
 .pw-studio-orbit a { border-radius: 3rem; padding-inline: 1.75rem; }
 
-.pw-studio-widget ul.pw-studio-list-box { gap: 0; padding-block: .25rem; }
+.pw-studio-widget ul.pw-studio-list-box { gap: 0; padding: .25rem 1.15rem; }
 .pw-studio-row, .pw-studio-tiles > li { display: flex; align-items: center; gap: 1rem; }
 .pw-studio-row { padding-block: .75rem; }
 .pw-studio-list-box > li + li { border-top: 1px solid hsl(var(--color-neutral)); }

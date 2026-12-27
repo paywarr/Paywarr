@@ -173,11 +173,14 @@ final class Menu
         return ['places' => $flat, 'tree' => $tree, 'dock' => array_slice(array_keys($flat), 0, 4)] + $nav;
     }
 
-    /** What a menu looks like in the editor: the places of a shop that has everything. */
+    /** What a menu looks like in the editor: the places this shop has, whatever its real customers have now. */
     public static function sample(array $menu, Audience $audience): array
     {
         $places = [];
         foreach (['home', 'watch', 'stats', 'subscriptions', 'billing', 'support', 'shop'] as $key) {
+            if (isset(Links::PLACES[$key]['needs']) && !Capabilities::has(Links::PLACES[$key]['needs'])) {
+                continue;
+            }
             $places[$key] = ['key' => $key, 'name' => __(Links::PLACES[$key]['name']), 'icon' => Links::ICONS[Links::PLACES[$key]['icon']], 'url' => '#', 'spa' => false, 'active' => $key === 'home',
                 'count' => $key === 'billing' && $audience->stage() === 'unpaid' ? 1 : 0, 'count_says' => null, 'links' => []];
         }

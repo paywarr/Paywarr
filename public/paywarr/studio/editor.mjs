@@ -1,916 +1,955 @@
-import { Workspace, stages } from './workspace.mjs'
+// Paywarr Studio: puts the draft (workspace.mjs), the screen (panels, fields, dialogs) and the shop's picture (frame.mjs) together, and talks to the server.
+import { esc, icon, morph, speak, t } from './dom.mjs'
+import { badLink, clean, combine, compare, stages, Workspace } from './workspace.mjs'
+import { devices, Frame, Pictures, Previews } from './frame.mjs'
+import { cellName, screen } from './panels.mjs'
+import { dialog } from './dialogs.mjs'
 
-const devices = { desktop:'Desktop', tablet:'Tablet', mobile:'Phone', small:'320 px' }
-const node = (tag, text, cls) => {
-    const element = document.createElement(tag)
-    if (text !== undefined) element.textContent = text
-    if (cls) element.className = cls
-    return element
-}
-function button(label, click, active) {
-    const b = node('button', label)
-    b.type = 'button'
-    if (active !== undefined) b.setAttribute('aria-pressed',String(active))
-    b.onclick = click
-    return b
-}
-function select(label, options, value, change) {
-    const s = node('select')
-    s.setAttribute('aria-label',label)
-    for (const [k,v] of Object.entries(options)) s.add(new Option(v,k))
-    s.value = value
-    s.onchange = () => change(s.value)
-    return s
-}
-
-// Livewire may batch a preview with a save. Only cancel our preview action.
-export function previewTransport(wire,pages) {
-    // One synthetic page per mounted workspace. Never share results across accounts or themes.
-    let cache
-    return async (document,page,stage,signal)=>{
-        signal.throwIfAborted()
-        const {pages:contents,child,...contract}=document
-        const key=JSON.stringify([contract,page,stage])
-        const prior=cache?.key===key ? cache : null
-        const layout=pages[page].layout
-        const regions={}, signatures={}
-        for (const {region} of layout) {
-            if (!region) continue
-            const nodes=contents[page]?.regions?.[region] || []
-            signatures[region]=JSON.stringify(nodes)
-            if (prior?.signatures[region]!==signatures[region]) regions[region]=nodes
-        }
-        const fragments={...prior?.fragments}
-        if (Object.keys(regions).length) {
-            const stop=wire.$interceptAction('studioPreview',({action,onFinish})=>{
-                const abort=()=>action.cancel()
-                signal.addEventListener('abort',abort,{once:true})
-                onFinish(()=>signal.removeEventListener('abort',abort))
+/** The calls of the Livewire page. Only a drawing can be called off, so a save on its way is never lost. */
+export function transport(wire) {
+    return {
+        preview: async (document, page, stage, signal) => {
+            signal?.throwIfAborted()
+            const stop = signal && wire.$interceptAction('studioPreview', ({ action, onFinish }) => {
+                const abort = () => action.cancel()
+                signal.addEventListener('abort', abort, { once: true })
+                onFinish(() => signal.removeEventListener('abort', abort))
             })
-            let response
-            try { response=wire.studioPreview({...contract,pages:{[page]:{regions}}},page,stage) }
-            finally { stop() }
-            const result=await response
-            signal.throwIfAborted()
-            for (const {region,slot} of layout) {
-                if (region && !(region in regions)) continue
-                const id=region || slot
-                if (typeof result?.[id]!=='string') throw Error('Incomplete preview')
-                fragments[id]=result[id]
-            }
-        }
-        cache={key,signatures,fragments}
-        return layout.map(({region,slot})=>fragments[region || slot]).join('')
+            let answer
+            try { answer = wire.studioPreview(document, page, stage) } finally { stop?.() }
+            return signal ? Promise.race([answer, new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason), { once: true }))]) : answer
+        },
+        review: document => wire.reviewWorkspace(document), write: (document, publish, note) => wire.writeWorkspace(document, publish, note),
+        versions: () => wire.workspaceVersions(), restore: number => wire.restoreWorkspace(number), discard: () => wire.discardWorkspace(), remove: id => wire.deleteWorkspaceCopy(id),
+        export: document => wire.exportWorkspace(document), import: file => wire.importWorkspace(file), raw: () => wire.rawWorkspace(),
     }
 }
 
-export function mount(root, setup) {
-    const w = new Workspace(setup), u = w.ui
-    const pref = 'paywarr.studio.' + setup.user
-    let busy = false, conflict = false, autosave, hover, ticket = 0, drag, fullscreen = false, inspecting = false
-    const main = node('main',undefined,'story')
-    const copies={...setup.copies}
-    const palette=()=>w.doc.child ? setup.palettes?.[w.doc.parent] || {} : setup.colors || {}
-    function themeAddress() {
-        const next=new URL(location.href)
-        const id=w.doc.child?.id
-        if (id && !copies[id]) return
-        if (id) next.searchParams.set('copy',id)
-        else next.searchParams.delete('copy')
-        if (location.href!==next.href) history.replaceState(history.state,'',next)
+const sizes = { spine: 260, tools: 352, strip: 206 }, limits = { spine: [48, 360], tools: [280, 520], strip: [120, 420] }
+const value = text => text === 'true' ? true : text === 'false' ? false : text
+/** What a new part says until the owner writes something. */
+const words = {
+    'core.hero': { title: 'A headline worth reading', text: 'One or two lines that say why.', button: 'See plans', link: 'shop' }, 'core.text': { title: 'A heading', text: 'Write something your customers need to know.' },
+    'core.banner': { text: 'One message that should be seen.' }, 'core.button': { text: 'See plans', link: 'shop' }, 'core.faq': { title: 'A question people ask', text: 'And the answer.' },
+}
+
+export function mount(root, setup, api = setup) {
+    speak(setup.words)
+    // PHP writes an empty map as a list.
+    for (const key of ['copies', 'capabilities', 'details', 'ideas']) if (Array.isArray(setup[key])) setup[key] = { ...setup[key] }
+    setup.live = clean(setup.live || setup.document)
+    const ws = new Workspace(setup), still = matchMedia('(prefers-reduced-motion: reduce)'), narrow = () => innerWidth <= 900, tall = () => !narrow() && innerHeight > 820
+    const store = `paywarr.studio.${setup.user}.`
+    const recall = (key, other) => { try { return localStorage.getItem(store + key) ?? other } catch { return other } }
+    const remember = (key, what) => { try { localStorage.setItem(store + key, what) } catch { /* a private window */ } }
+    const s = {
+        ws, still, limits, found: [], sizes: Object.fromEntries(Object.entries(sizes).map(([key, size]) => [key, Number(recall(key, size)) || size])),
+        ui: { look: recall('look', 'dark'), lens: 'story', group: null, low: '', spine: recall('spineOpen') === 'true', sheet: false, scope: 'theme', css: 'global', item: null, query: '', detail: '', find: '', hit: 0, words: '', dialog: null, bad: {}, problems: [], away: 0, note: '', full: false, live: false },
+        leave: setup.leave || location.pathname,
+        low: () => ws.ui.view === 'pages' ? s.ui.low && 'story' : s.ui.low === 'css' && ws.ui.mode !== 'advanced' ? '' : s.ui.low,
+        drawer: () => s.low() === 'css',
+        changes: () => ws.diff(setup.live, ws.doc),
+        address: more => {
+            const url = new URL(location.href)
+            for (const key of ['copy', 'view']) url.searchParams.delete(key)
+            for (const [key, one] of Object.entries(more)) url.searchParams.set(key, one)
+            return url.href
+        },
+        liveLine: () => {
+            const count = s.changes().length, version = Number(setup.version)
+            return !version ? t('Nothing published from Studio yet') : !count ? t('Version :version is live, and your draft is the same', { version }) : t(count === 1 ? 'Version :version is live. 1 change waits here' : 'Version :version is live. :count changes wait here', { version, count })
+        },
+        saved: () => {
+            const clock = saving.at && new Date(saving.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+            const say = saving.state === 'failed' ? `${t('Could not save.')} ${esc(saving.why || '')}` : saving.state === 'saving' ? t('Saving…') : ws.dirty ? t('Not saved yet') : clock ? t('Draft saved :time', { time: clock }) : ''
+            return `<span class="saved ${saving.state}" role="status">${say}${saving.state === 'failed' ? `<button data-do="save">${t('Try again')}</button>` : ''}</span>`
+        },
     }
-    function themeOptions() {
-        const dialog=node('dialog'), name=node('input')
-        const child=w.doc.child
-        name.maxLength=80
-        name.required=true
-        name.setAttribute('aria-label','Theme name')
-        name.value=child?.name || setup.designs[w.doc.parent]+' copy'
-        const parent=select('Base theme',setup.parents||setup.designs,w.doc.parent,()=>{})
-        const title=node('label','Theme name'), base=node('label','Base theme')
-        title.append(name)
-        base.append(parent)
-        const apply=duplicate=>{
-            const value=name.value.trim()
-            if (!value) return name.focus()
-            dialog.close()
-            dismiss()
-            edit(()=>w.theme(value,parent.value,duplicate))
-        }
-        dialog.append(node('h2','Theme options'),title,base,node('p','Copies keep their own draft. Changing the base keeps your overrides.'),
-            button('Cancel',()=>dialog.close()))
-        if (child) dialog.append(button('Apply theme',()=>apply(false)))
-        dialog.append(button('Create copy',()=>apply(true)))
-        dialog.onclose=()=>dialog.remove()
-        main.append(dialog)
-        dialog.showModal()
-    }
-    const bar = node('header'), body = node('div',undefined,'desk')
-    const left = node('aside'), right = node('aside'), canvas = node('section'), strip = node('footer')
-    const status = node('output','Draft opened')
-    status.setAttribute('role','status')
-    left.setAttribute('aria-label','Structure')
-    right.setAttribute('aria-label','Tools')
-    canvas.setAttribute('aria-label','Canvas')
-    canvas.tabIndex = 0
-    const url = new URL(location.href)
-    const close = node('a','Theme Studio')
-    url.searchParams.delete('studio')
-    close.href = url.href
-    main.dataset.theme = localStorage.getItem(pref+'.theme') || 'dark'
-    const mobile = matchMedia('(max-width:900px)')
-    if (mobile.matches) u.device='mobile'
-    const quick=node('nav',undefined,'quick'), drawer=node('dialog',undefined,'drawer')
-    const panels={Widgets:left,Tools:right,Audience:strip,Menu:bar}
-    let activePanel
-    function dismiss() {
-        if (!activePanel) return
-        const {panel,marker}=activePanel
-        activePanel=null
-        marker.replaceWith(panel)
-        quick.after(notice)
-        drawer.close()
-        drawer.replaceChildren()
-    }
-    function openPanel(name) {
-        if (!mobile.matches) return
-        dismiss()
-        const panel=panels[name], marker=document.createComment(name)
-        activePanel={panel,marker}
-        panel.replaceWith(marker)
-        drawer.setAttribute('aria-label',name)
-        drawer.append(button('Done',dismiss),notice,panel)
-        drawer.showModal()
-    }
-    drawer.oncancel=e=>{e.preventDefault();dismiss()}
-    mobile.addEventListener('change',dismiss)
-    main.append(quick,bar,body,strip,drawer)
+    const { ui } = s, saving = { state: '', at: setup.savedAt, line: Promise.resolve(), paused: false }
+    if (narrow()) ws.ui.device = 'mobile'
+    if (recall('mode') === 'advanced') ws.ui.mode = 'advanced'
+
+    const main = document.createElement('div'), extra = document.createElement('div')
+    main.className = 'story'
+    main.id = 'studio'
+    extra.className = 'story-extra'
+    extra.innerHTML = '<div id="ghost" hidden></div><div id="drop" hidden></div><div id="toast" popover="manual"></div><div id="say" class="sr" aria-live="polite"></div>'
     root.querySelector('[role=status]')?.remove()
-    root.append(main)
-    const notice=node('output',undefined,'compact-notice')
-    notice.setAttribute('role','status')
-    quick.after(notice)
-    function say(text) {
-        status.textContent = text
-        notice.textContent = text
+    root.append(main, extra)
+    const el = id => root.querySelector('#' + id)
+
+    // Drawing
+
+    let queued = 0
+    const render = () => { queued ||= requestAnimationFrame(now) }
+    function now() {
+        cancelAnimationFrame(queued)
+        queued = 0
+        if (!root.isConnected) return
+        Object.assign(main.dataset, { look: ui.look, stage: ws.ui.stage, view: ws.ui.view, mode: ws.ui.mode })
+        main.classList.toggle('full', ui.full)
+        for (const [key, size] of Object.entries(s.sizes)) main.style.setProperty('--' + key, size + 'px')
+        morph(main, screen(s) + dialog(s))
+        const open = el('dlg')
+        if (open && !open.open) {
+            // The one whose place it took is gone; what had the focus before the first is where it returns.
+            open.showModal()
+            if (!open.querySelector('[autofocus]')) open.querySelector('.body')?.focus()
+        }
+        fit()
+        paint()
+        pictures()
+        comparing()
+        place()
     }
-    function guard(fn) {
-        try { fn() } catch (error) { say(error.message) }
+
+    /** The page grows out of its tile, and back. */
+    function zoom(apply) {
+        if (still.matches || !document.startViewTransition || document.hidden) {
+            apply()
+            return render()
+        }
+        document.startViewTransition(() => { apply(); now() })
     }
-    function edit(fn, typing = false) {
-        guard(() => {
-            fn()
-            if (typing) paint()
-            else render()
-            clearTimeout(autosave)
-            if (conflict) return say('Another editor saved changes. Your work is still here.')
-            say(w.dirty ? 'Not saved yet' : 'Saved')
-            if (w.dirty) autosave = setTimeout(()=>save(),1100)
+
+    const say = text => { el('say').textContent = text }
+    let hushing
+    function toast(text, kind = 'ok', act) {
+        const box = el('toast')
+        box.className = kind
+        box.innerHTML = `${icon(kind === 'warn' ? 'warn' : 'check')}<span>${esc(text)}</span>${act ? `<button data-do="${act[1]}">${esc(act[0])}</button>` : ''}<button data-do="hush" aria-label="${t('Close')}">${icon('close', 14)}</button>`
+        // Shown again, so that it lies over a dialog that was opened later.
+        if (box.matches(':popover-open')) box.hidePopover()
+        box.showPopover()
+        clearTimeout(hushing)
+        hushing = setTimeout(function away() { box.matches(':hover,:focus-within') ? hushing = setTimeout(away, 2000) : act_.hush() }, 7000)
+        say(text)
+    }
+
+    // The canvas
+
+    const previews = new Previews(api.preview)
+    let frame, drawing, wanted = '', revealing = null
+
+    /** What the picture needs of the document: one page, and nothing kept for later. */
+    function slim(document, page) {
+        const { templates, pages, css, season, ...rest } = document, here = JSON.stringify([pages[page], document.shared])
+        const node = Object.fromEntries(Object.entries(css?.node || {}).filter(([id]) => here.includes(`"${id}"`)))
+        return JSON.parse(JSON.stringify({ ...rest, pages: { [page]: pages[page] || { regions: {} } }, css: css && { global: css.global, page: css.page?.[page] && { [page]: css.page[page] }, node } }))
+    }
+
+    function fit() {
+        const canvas = el('canvas'), sheet = canvas?.querySelector('.sheet')
+        if (!sheet) { frame = null; wanted = ''; return }
+        if (frame?.host !== sheet) {
+            frame = new Frame(sheet, t('Preview'))
+            frame.onlength = long
+            wanted = ''
+            canvas.addEventListener('scroll', () => { frame?.scroll(canvas.scrollTop); place() }, { passive: true })
+        }
+        const [, width, height] = devices[ws.ui.device], pad = ui.full ? 0 : narrow() ? 8 : 20, desktop = ws.ui.device === 'desktop'
+        const w = ui.full && desktop ? Math.max(320, canvas.clientWidth) : width, z = Math.min(1, (canvas.clientWidth - pad * 2) / w), free = Math.max(240, (canvas.clientHeight - pad * 2) / z)
+        const h = Math.round(desktop ? free : Math.min(height, free))
+        Object.assign(sheet.style, { width: w * z + 'px', height: h * z + 'px', top: pad + 'px' })
+        if (frame.width !== w || frame.height !== h || frame.scale !== z) frame.fit(w, h, z)
+        long()
+    }
+    function long() {
+        const canvas = el('canvas'), run = canvas?.querySelector('.run')
+        if (!run || !frame?.frame) return
+        run.style.height = canvas.clientHeight + Math.max(0, frame.length - frame.height) * frame.scale + 'px'
+        frame.scroll(canvas.scrollTop)
+    }
+
+    async function paint() {
+        if (!frame || ws.ui.view === 'pages') return
+        const { page, stage, night } = ws.ui, source = ui.full && ui.live ? setup.live : ws.doc, sent = slim(source, page), key = JSON.stringify([sent, page, stage, night]), into = frame
+        if (key === wanted) return
+        wanted = key
+        drawing?.abort()
+        const { signal } = drawing = new AbortController()
+        try {
+            await new Promise(done => setTimeout(done, 70))
+            signal.throwIfAborted()
+            const answer = await previews.get(sent, page, stage, signal)
+            signal.throwIfAborted()
+            if (into !== frame) return
+            const other = into.page !== page
+            await into.show(picture(answer, page), { layout: ws.pages[page].layout, page, theme: sent.parent, shop: setup.shop, night })
+            if (other) el('canvas')?.scrollTo(0, 0)
+            note('')
+        } catch (error) {
+            if (signal.aborted) return
+            wanted = ''
+            note(`${t('Preview not available')}. ${error.message === 'Preview not available' ? '' : error.message}`)
+        }
+        if (revealing) reveal(revealing)
+        place()
+        pictures()
+    }
+    const picture = (answer, page) => ({ ...answer, closed: answer.closed && t('Customers do not come here until the shop has: :what', { what: setup.capabilities[ws.pages[page].needs]?.name || '' }) })
+    function note(text) {
+        if (ui.note === text) return
+        ui.note = text
+        render()
+    }
+
+    function reveal(id) {
+        const part = frame?.part(id), canvas = el('canvas')
+        if (!part) { revealing = id; return }
+        revealing = null
+        const box = frame.box(part), area = canvas.getBoundingClientRect()
+        if (box.top < area.top + 56 || box.top > area.bottom - 90) canvas.scrollBy({ top: box.top - area.top - 70, behavior: still.matches ? 'auto' : 'smooth' })
+    }
+
+    /** Puts the line around the chosen part, and its tools above it. */
+    function place(over) {
+        const line = el('sel'), caps = el('caps'), hov = el('hov'), canvas = el('canvas')
+        if (!line) return
+        const area = canvas.getBoundingClientRect(), part = !ui.full && !drag && frame?.part(ws.ui.selected)
+        const put = (node, target, grow) => {
+            node.hidden = !target
+            if (!target) return null
+            const r = frame.box(target)
+            Object.assign(node.style, { left: r.left - area.left - grow + 'px', top: r.top - area.top - grow + 'px', width: r.width + grow * 2 + 'px', height: r.height + grow * 2 + 'px' })
+            return r
+        }
+        const r = put(line, part, 6)
+        put(hov, over && over !== part && !drag ? over : null, 5)
+        caps.hidden = !r || r.bottom < area.top + 10 || r.top > area.bottom - 20
+        if (caps.hidden) return
+        const { offsetWidth: w, offsetHeight: h } = caps, above = r.top - area.top - h - 14
+        caps.style.top = (above >= 4 ? above : Math.min(Math.max(6, r.top - area.top + 6), area.height - h - 6)) + 'px'
+        caps.style.left = Math.max(6, Math.min(r.left - area.left - 6, area.width - w - 6)) + 'px'
+        caps.classList.toggle('up', r.top - area.top > area.height * .55)
+    }
+
+    // One page of the wall at a time, for someone who rests on it.
+
+    let resting, peeking
+    function peek(page) {
+        if (peeking?.page === page) return
+        clearTimeout(resting)
+        peeking?.stop.abort()
+        peeking?.host.replaceChildren()
+        peeking = null
+        if (!page) return
+        const stop = new AbortController()
+        peeking = { page, stop, host: root.querySelector(`[data-key="peek-${page}"]`) }
+        const { host } = peeking
+        resting = setTimeout(async () => {
+            try {
+                const { stage, night } = ws.ui, sent = slim(ws.doc, page), answer = await previews.get(sent, page, stage, stop.signal)
+                if (!host.isConnected || stop.signal.aborted) return
+                const small = new Frame(host, ''), [, width] = devices[ws.ui.device], z = host.clientWidth / width
+                small.fit(width, Math.ceil(host.clientHeight / z), z)
+                await small.show(picture(answer, page), { layout: ws.pages[page].layout, page, theme: sent.parent, shop: setup.shop, night })
+                if (stop.signal.aborted) host.replaceChildren()
+            } catch {
+                if (stop.signal.aborted) return
+                ui.missed = page
+                render()
+            }
+        }, 260)
+    }
+
+    // Small pictures of widgets and looks, in the shop's own style
+
+    const kept = new Map()
+    let picturing = 0
+    async function pictures() {
+        const turn = ++picturing
+        for (const host of root.querySelectorAll('[data-thumbs]')) {
+            const cards = [...host.querySelectorAll('[data-thumb]')], into = host.querySelector('.thumbs'), chosen = ws.locate(ws.ui.selected)?.node
+            const { parent, tokens, at } = ws.doc, style = JSON.stringify([parent, tokens, at])
+            const nodes = cards.map(card => {
+                const [type, variant] = card.dataset.thumb.split('|'), base = host.dataset.thumbs === 'looks' && chosen?.type === type ? chosen : { type, version: ws.widgets[type].version, props: words[type] }
+                return [card, { type, version: base.version, variant, props: base.props, style: base.style, children: base.children }]
+            }).filter(([, node]) => !ws.widgets[node.type].children || node.children?.length)
+            const ask = nodes.filter(([, node]) => !kept.has(style + JSON.stringify(node)))
+            try {
+                if (ask.length) {
+                    // Not while the page itself is waiting to be drawn.
+                    await new Promise(done => setTimeout(done, 350))
+                    if (turn !== picturing) return
+                    let count = 0
+                    const fresh = node => ({ ...node, id: 'th' + count++, when: undefined, hidden: undefined, children: node.children?.map(fresh) })
+                    const pages = { dashboard: [], home: [] }
+                    for (const [, node] of ask) pages[ws.widgets[node.type].pages.includes('dashboard') ? 'dashboard' : 'home'].push([style + JSON.stringify(node), fresh(node)])
+                    for (const [page, list] of Object.entries(pages)) {
+                        for (let i = 0; i < list.length; i += 40) {
+                            const some = list.slice(i, i + 40), main_ = []
+                            for (let j = 0; j < some.length; j += 10) main_.push({ id: 'box' + j, type: 'core.section', version: 1, children: some.slice(j, j + 10).map(([, node]) => node) })
+                            const answer = await previews.get(JSON.parse(JSON.stringify({ schema: 1, contract: 1, parent, tokens, at, child: ws.doc.child, pages: { [page]: { regions: { main: ws.widgets[some[0][1].type].root ? some.map(([, node]) => node) : main_ } } } })), page, 'active')
+                            const found = document.createElement('template')
+                            found.innerHTML = answer.regions.main
+                            for (const [key, node] of some) kept.set(key, { html: found.content.querySelector(`[data-node="${node.id}"]`)?.outerHTML || '', answer })
+                            if (kept.size > 200) kept.delete(kept.keys().next().value)
+                        }
+                    }
+                }
+                if (turn !== picturing || !host.isConnected) return
+                const from = host.getBoundingClientRect(), cells = []
+                let data
+                for (const [card, node] of nodes) {
+                    const one = kept.get(style + JSON.stringify(node))
+                    card.classList.toggle('drawn', !!one?.html)
+                    if (!one?.html) continue
+                    data = one.answer
+                    const r = card.getBoundingClientRect()
+                    cells.push({ key: card.dataset.thumb, html: one.html, x: r.left - from.left + host.scrollLeft, y: r.top - from.top + host.scrollTop, w: r.width, h: r.height, z: host.dataset.thumbs === 'looks' ? .55 : .36 })
+                }
+                if (!data) continue
+                into.pictures ??= new Pictures(into)
+                await into.pictures.draw(data, parent, cells, host.scrollWidth, Math.max(...cells.map(one => one.y + one.h)), ws.ui.night)
+            } catch { /* The icon stands there already. */ }
+        }
+    }
+
+    async function comparing() {
+        for (const host of root.querySelectorAll('[data-compare]')) {
+            if (host.frame) continue
+            const { page, stage, night } = ws.ui, sent = slim(host.dataset.compare === 'live' ? setup.live : ws.doc, page), small = host.frame = new Frame(host, '')
+            try {
+                const answer = await previews.get(sent, page, stage)
+                small.fit(390, 700, Math.min(1, host.clientWidth / 390))
+                await small.show(picture(answer, page), { layout: ws.pages[page].layout, page, theme: sent.parent, shop: setup.shop, night })
+                small.fit(390, Math.max(700, small.length), small.scale)
+                host.style.setProperty('--long', small.length * small.scale + 'px')
+            } catch { host.textContent = t('Preview not available') }
+        }
+    }
+
+    // Changing
+
+    let autosave, reviewing
+    function changed() {
+        clearTimeout(autosave)
+        clearTimeout(reviewing)
+        ui.sure = ''
+        if (saving.state === 'failed') saving.state = ''
+        if (ws.dirty) autosave = setTimeout(save, 1100)
+        reviewing = setTimeout(review, 500)
+        render()
+    }
+    async function review() {
+        const document = ws.doc
+        try {
+            const found = await api.review(document)
+            if (document !== ws.doc) return
+            ui.problems = found.problems
+            ui.away = found.away
+            render()
+        } catch { /* The server checks again when it is published. */ }
+    }
+    /** Does it, or says why not. */
+    function attempt(apply) {
+        try {
+            const did = apply()
+            changed()
+            return did !== false
+        } catch (error) {
+            if (!(error instanceof Error) || error instanceof TypeError) console.error(error)
+            toast(error.message, 'warn')
+            render()
+            return false
+        }
+    }
+    function told(id) {
+        const row = ws.locate(id)
+        if (row) say(t(':name is now number :at of :all in :where', { name: ws.nameOf(row.node), at: row.at + 1, all: row.list.length, where: ws.locate(row.parent) ? ws.nameOf(ws.locate(row.parent).node) : ws.pages[row.page].layout.find(one => one.region === row.region)?.name || '' }))
+    }
+    const place_ = (what, to) => attempt(() => ws.place(what, ...to)) && (what.id ? select(what.id) : reveal(ws.ui.selected), told(ws.ui.selected))
+    function replace(label, document) {
+        ws.edit(label, draft => {
+            for (const key of Object.keys(draft)) delete draft[key]
+            Object.assign(draft, structuredClone(clean(document)))
+            return null
         })
     }
-    async function save(publish = false, note = '') {
-        if (busy || conflict || !root.isConnected) return
+    function select(id) {
+        const row = ws.locate(id)
+        ws.ui.selected = row ? id : null
+        if (row) {
+            if (row.page !== ws.ui.page && !row.shared) ws.ui.page = row.page
+            if (ws.ui.view === 'pages') view('edit')
+            reveal(id)
+        }
+        render()
+    }
+
+    // Saving
+
+    const save = () => saving.line = saving.line.then(() => write(false))
+    async function write(publish, words_ = '') {
         clearTimeout(autosave)
-        const copy = structuredClone(w.doc)
-        busy = true
-        say(publish ? 'Publishing…' : 'Saving…')
+        if (saving.paused || !root.isConnected || (!publish && !ws.dirty)) return
+        const document = ws.doc
+        saving.state = 'saving'
+        render()
         try {
-            const answer = await setup.write(copy,publish,note)
+            const answer = await api.write(document, publish, words_)
             if (answer.conflict) {
-                conflict = true
-                return say('Another editor saved changes. Your work is still here.')
+                saving.state = ''
+                return meet(answer.theirs, publish)
             }
-            if (!answer.saved) return say(answer.error || 'Could not save. Try again.')
-            w.markSaved(copy)
-            if (copy.child) copies[copy.child.id]=copy.child.name
-            themeAddress()
-            if (publish) setup.live = copy
-            say(publish ? 'Published' : 'Draft saved ' + new Date().toLocaleTimeString())
-            if (w.dirty) autosave = setTimeout(()=>save(),1100)
-        } catch { say('Could not save. Try again.') }
-        finally { busy = false }
-    }
-    function review() {
-        const dialog = node('dialog'), note = node('input')
-        note.placeholder = 'Version note'
-        note.setAttribute('aria-label',note.placeholder)
-        note.maxLength = 120
-        dialog.append(node('h2','Review publication'))
-        for (const [id,page] of Object.entries(w.pages)) {
-            if (JSON.stringify(setup.live?.pages[id]) !== JSON.stringify(w.doc.pages[id])) dialog.append(node('p',page.name+' layout changed'))
-        }
-        dialog.append(node('p','Includes saved theme field changes for this design.'),note,button('Cancel',()=>dialog.close()))
-        if (setup.canPublish) dialog.append(button('Publish changes',()=>{ dialog.close(); save(true,note.value) }))
-        else dialog.append(node('p','Your role can edit and save. Ask an owner to publish.'))
-        dialog.onclose = () => dialog.remove()
-        main.append(dialog)
-        dialog.showModal()
-    }
-    function changeView(view, push = true) {
-        inspecting=false
-        w.switchView(view)
-        if (push) {
-            const to = new URL(location.href)
-            to.searchParams.set('view',view)
-            history.pushState(null,'',to)
+            if (!answer.saved) throw Error(answer.error || '')
+            Object.assign(saving, { state: 'saved', at: answer.at })
+            ws.markSaved(document)
+            if (document.child) {
+                setup.copies[document.child.id] = document.child.name
+                const url = new URL(location.href)
+                if (url.searchParams.get('copy') !== document.child.id) {
+                    url.searchParams.set('copy', document.child.id)
+                    history.replaceState(history.state, '', url)
+                }
+            }
+            if (publish) {
+                setup.live = clean(answer.live)
+                setup.version = answer.version
+                setup.active = true
+                ui.words = ''
+                act_.close()
+                toast(t('Published. This is what customers see now.'))
+            }
+            if (ws.dirty) autosave = setTimeout(save, 1100)
+        } catch (error) {
+            Object.assign(saving, { state: 'failed', why: error.message })
+            if (publish) toast(error.message || t('Could not publish. Your draft is still here.'), 'warn')
         }
         render()
     }
-    function readView() {
-        const view = new URL(location.href).searchParams.get('view')
-        changeView(['customer','pages','edit'].includes(view) ? view : 'customer',false)
-    }
-    function choose(page, view = u.view) {
-        if (u.page !== page) u.selected = null
-        u.page = page
-        changeView(view)
-    }
-    function pick(id) {
-        inspecting=false
-        u.selected = id
-        render()
-        openPanel('Tools')
-        right.querySelector('textarea,input,select')?.focus()
-    }
-    function handle(name, initial, min, max, sign) {
-        const splitter = node('div',undefined,'grip')
-        const horizontal = name !== 'strip'
-        const key = pref+'.'+name
-        splitter.tabIndex = 0
-        splitter.setAttribute('role','separator')
-        splitter.setAttribute('aria-label','Resize '+name)
-        splitter.setAttribute('aria-orientation',horizontal?'vertical':'horizontal')
-        splitter.setAttribute('aria-valuemin',min)
-        splitter.setAttribute('aria-valuemax',max)
-        let size
-        function apply(n) {
-            size = Math.min(max,Math.max(min,n))
-            main.style.setProperty('--'+name,size+'px')
-            splitter.setAttribute('aria-valuenow',size)
-            localStorage.setItem(key,size)
+    /** Someone else saved meanwhile. What does not collide is put together; for the rest the person chooses. */
+    function meet(theirs, publishing) {
+        const other = clean(theirs || ws.base), rows = compare(ws.base, ws.doc, other)
+        if (rows.some(row => row.mine && row.theirs)) {
+            saving.paused = true
+            ui.theirs = other
+            ui.clash = rows.map(row => ({ ...row, keep: true }))
+            ui.dialog = ['conflict']
+            return render()
         }
-        apply(Number(localStorage.getItem(key)) || initial)
-        splitter.ondblclick = () => apply(initial)
-        splitter.onkeydown = e => {
-            if (e.key==='Home' || e.key==='End') {
-                e.preventDefault()
-                apply(e.key==='Home' ? min : max)
-                return
-            }
-            const delta = (horizontal ? {ArrowLeft:-1,ArrowRight:1} : {ArrowUp:-1,ArrowDown:1})[e.key]
-            if (delta) { e.preventDefault(); apply(size+10*sign*delta) }
-        }
-        splitter.onpointerdown = e => {
-            splitter.setPointerCapture(e.pointerId)
-            const start = size
-            splitter.onpointermove = move => apply(start+sign*(horizontal ? move.clientX-e.clientX : move.clientY-e.clientY))
-            splitter.onlostpointercapture = () => { splitter.onpointermove = null }
-        }
-        return splitter
+        together(other, [])
+        toast(publishing ? t('Someone else changed the draft a moment ago. Both are in it now: look it over, then publish again.') : t('Someone else changed other things here. Both are in your draft.'), 'ok', [t('Undo'), 'undo'])
     }
-    body.append(left,handle('spine',232,48,360,1),canvas,handle('tools',304,280,520,-1),right)
-    const vertical = handle('strip',140,120,420,-1)
-    // Pointer capture keeps a move alive when a browser would start dragging
-    // selected text. Resolve the destination from the release coordinates.
-    const targets = new WeakMap()
-    function target(element, parent, index) {
-        targets.set(element,{parent,index})
+    function together(theirs, keep) {
+        const next = combine(ws.base, ws.doc, theirs, keep)
+        replace(t('Put together'), next)
+        ws.markSaved(theirs)
+        saving.paused = false
+        ui.clash = ui.theirs = null
+        changed()
     }
-    function destination(event) {
-        let el = document.elementFromPoint(event.clientX,event.clientY)
-        while (el && main.contains(el)) {
-            if (targets.has(el)) return el
-            el = el.parentElement
-        }
+    function file(name, text) {
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+        link.download = name
+        link.click()
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+    }
+    /** Asks the server and shows what it refused. */
+    async function ask(call) {
+        try {
+            const answer = await call()
+            if (!answer?.error) return answer
+            toast(answer.error, 'warn')
+        } catch { toast(t('The shop did not answer. Try again.'), 'warn') }
         return null
     }
-    function draggable(element, value) {
-        element.classList.add('movable')
-        element.onpointerdown = start => {
-            if (!start.isPrimary || start.button !== 0) return
-            if (start.pointerType==='touch' && !start.target.closest('.touch-grip')) return
-            if (start.pointerType==='touch') start.preventDefault()
-            element.setPointerCapture(start.pointerId)
-            let over
-            const previous=status.textContent
-            const clear = () => {
-                over?.classList.remove('drop','after-drop','refused','within')
-                if (drag) say(previous)
-                element.onpointermove = element.onpointerup = element.onpointercancel = null
-                drag = null
-            }
-            element.onpointermove = event => {
-                if (Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)<4 && !drag) return
-                drag = value
-                const next=destination(event)
-                if (next===over) return
-                over?.classList.remove('drop','after-drop','refused','within')
-                over=next
-                if (!over) return say('Drop on a part or inside a region')
-                const {parent,index}=targets.get(over)
-                const reason=targets.get(over).reason || w.refusal(value,parent,index)
-                const inside=index===undefined
-                const source=value.id && w.locate(value.id)
-                const after=source && source.parent===parent && source.at<index
-                over.classList.add(reason?'refused':inside?'within':after?'after-drop':'drop')
-                say(reason || (inside?'Place inside':'Place at this position'))
-            }
-            element.onpointerup = event => {
-                const end = destination(event)
-                const moved = drag || Math.hypot(event.clientX-start.clientX,event.clientY-start.clientY)>=4
-                clear()
-                if (!moved) return
-                const block = event => {event.stopImmediatePropagation(); event.preventDefault()}
-                main.addEventListener('click',block,{capture:true,once:true})
-                setTimeout(()=>main.removeEventListener('click',block,true),0)
-                if (!end) return say('Drop on a part or inside a region')
-                if (targets.get(end).reason) return say(targets.get(end).reason)
-                const {parent,index} = targets.get(end)
-                edit(()=>value.id ? w.move(value.id,parent,index) : w.add(value.type,parent,index))
-            }
-            element.onpointercancel = clear
+
+    // The three views of one draft
+
+    function view(to, push = true) {
+        const was = ws.ui.view
+        ws.ui.view = to
+        if (to === 'pages') { ui.kept = [ws.ui.page, ws.ui.selected]; ws.ui.selected = null; ui.lens = 'story' }
+        else {
+            if (was === 'pages' && ui.kept?.[0] === ws.ui.page && ws.locate(ui.kept[1])) ws.ui.selected = ui.kept[1]
+            if (to === 'customer') { ui.lens = 'story'; ui.group = 'when' }
+            else { if (ui.lens === 'story') ui.lens = 'design'; if (ui.group === 'when') ui.group = null }
         }
+        ui.low = to === 'customer' ? 'story' : to === 'pages' && tall() ? 'story' : ''
+        ui.sheet = false
+        peek(null)
+        if (was !== to) say(t({ customer: 'Customer', pages: 'Pages', edit: 'Edit' }[to]))
+        if (!push) return
+        const url = new URL(location.href)
+        url.searchParams.set('view', to)
+        if (url.href !== location.href) history.pushState(null, '', url)
     }
-    let widgetSearch=''
-    function miniature(type) {
-        const sample=node('span',undefined,'miniature')
-        sample.setAttribute('aria-hidden','true')
-        sample.dataset.kind=type.split('.').pop()
-        for (let i=0;i<4;i++) sample.append(node('i'))
-        return sample
-    }
-    function fixed(area) {
-        const item=button('🔒 '+area.label,()=>say(area.reason))
-        item.className='slot'
-        item.dataset.slot=area.slot
-        item.title=area.reason
-        item.setAttribute('aria-description',area.reason)
-        targets.set(item,{reason:area.reason})
-        return item
-    }
-    function library() {
-        left.replaceChildren(node('h2','Structure'))
-        const rows = w.entries()
-        for (const entry of w.pages[u.page].layout) {
-            if (entry.slot) {
-                left.append(fixed(entry))
-                continue
+    const sheet = () => { ui.sheet = narrow() }
+
+    /** What the buttons do: data-do="name and values". */
+    const act_ = {
+        hush: () => { if (el('toast').matches(':popover-open')) el('toast').hidePopover() },
+        ui: (key, to) => { ws.ui[key] = value(to); if (key === 'device') ws.ui.only &&= ws.screen !== 'desktop'; if (key === 'mode') remember('mode', to); render() },
+        set: (key, to) => { ui[key] = value(to); render() },
+        open: (...what) => {
+            ui.dialog = what
+            ui.sure = ui.failed = ''
+            if (what[0] === 'find') Object.assign(ui, { find: '', hit: 0 })
+            if (what[0] === 'details') ui.detail = ''
+            if (what[0] === 'publish') review()
+            if (what[0] === 'history' && !what[1]) {
+                ui.versions = null
+                api.versions().then(list => { ui.versions = list; render() }, () => { ui.failed = t('The shop did not answer. Try again.'); render() })
             }
-            const group = button(entry.region,()=>{ u.region=entry.region; u.selected=null; render() },u.region===entry.region)
-            group.className='region'
-            target(group,entry.region)
-            left.append(group)
-            for (const row of rows.filter(r=>r.region===entry.region)) {
-                const n = row.node
-                const item = button((n.locked?'🔒 ':'')+w.widgets[n.type].name+(n.hidden?' · hidden':''),()=>pick(n.id),u.selected===n.id)
-                item.style.paddingInlineStart = row.depth*12+'px'
-                draggable(item,{id:n.id})
-                target(item,row.parent,row.at)
-                left.append(item)
-            }
-        }
-        const search = node('input')
-        search.placeholder='Find a widget'
-        search.setAttribute('aria-label',search.placeholder)
-        search.value=widgetSearch
-        const groups=new Map()
-        const empty=node('p','No matching widgets')
-        search.oninput=()=>{
-            widgetSearch=search.value
-            const query=widgetSearch.trim().toLowerCase()
-            let total=0
-            for (const [category,group] of groups) {
-                let found=0
-                for (const el of group.querySelectorAll('.widget')) {
-                    el.hidden=!(category+' '+el.textContent).toLowerCase().includes(query)
-                    if (!el.hidden) found++
-                }
-                group.hidden=!found
-                total+=found
-            }
-            empty.hidden=!!total
-        }
-        left.append(node('h2','Widgets'),search,empty)
-        for (const [type,schema] of Object.entries(w.widgets)) {
-            const category=schema.category
-            if (!groups.has(category)) {
-                const group=node('div')
-                group.append(node('p',category))
-                groups.set(category,group)
-                left.append(group)
-            }
-            const item = button('Add '+schema.name,()=>edit(()=>{
-                const row = w.locate(u.selected)
-                if (schema.root) w.add(type,row?.region || u.region)
-                else if (row && w.widgets[row.node.type].children) w.add(type,row.node.id)
-                else w.add(type,row?.parent || u.region,row ? row.at+1 : undefined)
-                openPanel('Tools')
-            }))
-            draggable(item,{type})
-            if (!schema.pages.includes(u.page)) {
-                item.disabled=true
-                item.textContent+=' · Switch to '+schema.pages.map(key=>w.pages[key].name).join(', ')
-            }
-            item.className='widget'
-            item.prepend(miniature(type))
-            groups.get(category).append(item)
-        }
-        search.oninput()
-    }
-    function tokenControl(panel,key,part) {
-        const rule=setup.tokens[key]
-        const current=(part ? part.style : w.doc.tokens)?.[key]
-        if (current===undefined && u.mode!=='advanced') return
-        const options={'':'From '+setup.designs[w.doc.parent]}
-        for (let i=rule.min;i<=rule.max;i+=rule.step) options[i]=i+rule.unit
-        panel.append(node('p',rule.name+' · '+(current===undefined?'Inherited':part?'Only this part':'Your theme')),
-            select(rule.name,options,current??'',value=>edit(()=>w.token(key,value===''?null:Number(value),part?.id))))
-    }
-    function inspector() {
-        const row = w.locate(u.selected)
-        right.replaceChildren(node('h2',row ? w.widgets[row.node.type].name : 'Story'))
-        tokenControl(right,'radius')
-        if (!row) {
-            right.append(node('p',stages[u.stage]+' · Simulated customer'),node('p','Select a part to edit it or choose a widget to add.'))
-            return
-        }
-        const parent=w.locate(row.parent)
-        if (parent) right.prepend(button('Inside '+w.widgets[parent.node.type].name,()=>pick(parent.node.id)))
-        const n = row.node, schema = w.widgets[n.type]
-        right.append(node('p','Changes are for all screens'))
-        const controls = node('fieldset')
-        controls.disabled = !!(row.locked || n.locked)
-        tokenControl(controls,'weight',n)
-        for (const field of schema.fields) {
-            const label = node('label',field.name)
-            if (field.type==='choice') {
-                label.append(select(field.name,field.choices,n.props?.[field.id] ?? field.default,value=>{
-                    const current = w.locate(n.id).node
-                    edit(()=>w.change(n.id,{props:{...current.props,[field.id]:value}}))
-                }))
-                controls.append(label)
-                continue
-            }
-            const control = node(field.type==='range'?'input':'textarea')
-            if (field.type==='range') Object.assign(control,{type:'range',min:field.min,max:field.max})
-            else control.maxLength = field.max
-            control.value = n.props?.[field.id] ?? field.default
-            control.oninput = () => edit(()=>{
-                const current = w.locate(n.id).node
-                w.change(n.id,{props:{...current.props,[field.id]:field.type==='range'?Number(control.value):control.value}},field.id)
-            },true)
-            label.append(control)
-            controls.append(label)
-        }
-        if (schema.variants.length>1) {
-            const variants=select('Variant',Object.fromEntries(schema.variants.map(v=>[v,v])),n.variant||schema.variants[0],variant=>edit(()=>w.change(n.id,{variant})))
-            controls.append(variants)
-            for (const option of variants.options) {
-                const required=schema.designs?.[option.value]
-                if (!required || required.includes(w.doc.parent)) continue
-                const names=required.map(key=>setup.designs[key] || key).join(', ') || 'another theme'
-                option.disabled=true
-                option.textContent+=' · '+names
-                if (option.selected) {
-                    variants.value=schema.variants[0]
-                    controls.append(node('p','Using '+variants.value+' because '+n.variant+' requires '+names))
-                }
-            }
-        }
-        const destinations = Object.fromEntries(w.pages[u.page].layout.filter(a=>a.region).map(a=>[a.region,a.region]))
-        for (const entry of w.entries()) if (entry.node.id!==n.id && w.widgets[entry.node.type].children) destinations[entry.node.id]=w.widgets[entry.node.type].name+' · '+entry.node.id.slice(1,5)
-        const move=select('Move to',{'':'Move to…',...destinations},'',parent=>edit(()=>w.move(n.id,parent)))
-        for (const option of move.options) {
-            if (!option.value) continue
-            const reason=w.refusal({id:n.id},option.value)
-            if (reason) {
-                option.disabled=true
-                option.textContent+=' · '+reason
-            }
-        }
-        controls.append(move)
-        for (const [title,action] of [
-            ['Move up',()=>w.move(n.id,row.parent,Math.max(0,row.at-1))],
-            ['Move down',()=>w.move(n.id,row.parent,row.at+1)],
-            ['Duplicate',()=>w.duplicate(n.id)],
-            [n.hidden?'Show':'Hide',()=>w.change(n.id,{hidden:!n.hidden})],
-            ['Reset',()=>w.change(n.id,{props:{},variant:schema.variants[0],hidden:false})],
-            ['Remove',()=>w.remove(n.id)]
-        ]) controls.append(button(title,()=>edit(action)))
-        right.append(controls,button(n.locked?'Unlock':'Lock',()=>edit(()=>w.change(n.id,{locked:!n.locked}))))
-        right.append(node('h2','Who sees it'))
-        for (const [stage,name] of Object.entries(stages)) {
-            const visible = !n.when || n.when.stages.includes(stage)
-            const item=button(name,()=>edit(()=>w.paint([{id:n.id,stage,visible:!visible}])),visible)
-            item.setAttribute('aria-label',schema.name+' for '+name)
-            item.disabled=!!(row.locked || n.locked || (stage==='guest' && schema.policy==='owner'))
-            right.append(item)
-        }
-        if (u.mode==='advanced') right.append(node('p',row.region+' / '+n.type+' · v'+n.version))
-    }
-    function sample(page) {
-        const sample = node('div', undefined, 'sample')
-        if (page === 'home') {
-            sample.append(node('small','STOREFRONT'),node('h2','Find your next plan'),node('p','Explore products and subscriptions.'))
-            return sample
-        }
-        const messages = {guest:'Sign in to see your account',new:'Ready to get started?',active:'Your access is active',many:'Three active services',unpaid:'An invoice is due',expired:'Your plan has ended'}
-        const summary = node('div',undefined,'summary')
-        summary.append(node('small',messages[u.stage]),node('h2',u.stage==='guest'?'Welcome':'Hello Alex'))
-        sample.append(summary)
-        if (!['new','guest'].includes(u.stage)) {
-            const card=node('div',undefined,'plan')
-            const words=node('div')
-            words.append(node('strong','Standard plan'), node('p',u.stage==='unpaid'?'Payment due':u.stage==='expired'?'Expired':'Renews in 19 days'))
-            card.append(words,node('strong','$12.00'),node('span',u.stage==='unpaid'?'Pay invoice':'Manage','mock-action'))
-            sample.append(card)
-        }
-        return sample
-    }
-    function outline(page, editable) {
-        const sheet = node('div',undefined,'sheet')
-        const menu = node('div',undefined,'sample-nav')
-        menu.append(node('strong',w.doc.child?.name || setup.designs[w.doc.parent]),node('span','Home'),node('span','Shop'),node('span','Account'))
-        sheet.append(menu)
-        if (!editable) sheet.append(node('h2',w.pages[page].name))
-        if (w.pages[page].readOnly) sheet.append(node('p','Not editable yet'))
-        const draw = (parent,list,key) => {
-            if (editable) target(parent,key)
-            list.forEach((n,i)=>{
-                if (!w.visible(n)) return
-                const part=node('div',undefined,'part')
-                const title=[n.props?.title,n.props?.text,n.props?.alt].filter(Boolean).join('\n') || w.widgets[n.type].name
-                if (editable) {
-                    const el=button(title,()=>pick(n.id),u.selected===n.id)
-                    el.dataset.id=n.id
-                    if (n.style?.weight!=null) el.style.fontWeight=n.style.weight
-                    if (w.doc.tokens?.radius!=null) el.style.borderRadius=w.doc.tokens.radius+'px'
-                    el.tabIndex=-1
-                    el.className='display-'+n.type.split('.').pop()+' variant-'+(n.variant || 'default')
-                    const grip=node('span','⠿','touch-grip')
-                    grip.setAttribute('aria-hidden','true')
-                    el.prepend(grip)
-                    draggable(el,{id:n.id})
-                    target(el,key,i)
-                    part.append(el)
-                } else part.append(miniature(n.type),node('span',title))
-                if (w.widgets[n.type].children) {
-                    const inside=node('div',undefined,'inside')
-                    if (n.type!=='core.section') inside.style.setProperty('--count',n.props?.columns||2)
-                    else inside.style.textAlign=n.props?.align||'start'
-                    draw(inside,n.children||[],n.id)
-                    part.append(inside)
-                }
-                parent.append(part)
-            })
-        }
-        for(const area of w.pages[page].layout) {
-            if (area.slot) {
-                if (['access','membership'].includes(area.slot)) {
-                    const mock=sample(page)
-                    targets.set(mock,{reason:area.reason})
-                    mock.onclick=()=>say(area.reason)
-                    sheet.append(mock)
-                }
-                sheet.append(editable ? fixed(area) : node('div','🔒 '+area.label,'slot'))
-            }
+            // At once, so that what is typed next lands in it.
+            now()
+        },
+        close: () => { ui.dialog = null; el('dlg')?.close(); render() },
+        view: to => { if (to !== ws.ui.view) (to === 'pages' || ws.ui.view === 'pages') ? zoom(() => view(to)) : (view(to), render()) },
+        enter: (page, stage) => { act_.close(); zoom(() => { ws.ui.page = page; if (stage) ws.ui.stage = stage; view(stage ? 'customer' : 'edit') }) },
+        go: page => { ws.ui.page = page; ws.ui.selected = null; if (ws.ui.view === 'pages') view('edit'); render() },
+        sel: id => select(id), group: id => { ui.group = id; sheet(); render() },
+        lens: id => { ui.lens = id; ws.ui.selected = null; if (id === 'css') ws.ui.mode = 'advanced'; sheet(); render() },
+        low: id => {
+            const closing = s.low() === id, pages = ws.ui.view === 'pages'
+            ui.sheet = false
+            if (id === 'story' && !pages) view(closing ? 'edit' : 'customer')
             else {
-                const region=node('div',undefined,'area')
-                const parts=w.doc.pages[page]?.regions?.[area.region]||[]
-                if (!parts.length) region.append(node('span',area.region))
-                draw(region,parts,area.region)
-                sheet.append(region)
+                if (!pages && ws.ui.view === 'customer') view('edit')
+                ui.low = closing ? '' : id
             }
-        }
-        return sheet
-    }
-    let pendingPreview
-    function cancel(keepFrame=false) {
-        pendingPreview?.abort()
-        pendingPreview=undefined
-        clearTimeout(hover)
-        ++ticket
-        if (keepFrame!==true) canvas.querySelector('iframe')?.remove()
-    }
-    // Copy only passive markup. Template contents never join the admin document.
-    function passive(html) {
-        const template=node('template')
-        template.innerHTML=html
-        for (const el of template.content.querySelectorAll('*')) {
-            if (!/^(DIV|SECTION|ASIDE|P|SPAN|H2|STRONG|A|HR|UL|LI|SUMMARY|DETAILS)$/.test(el.tagName)) {
-                el.remove()
-                continue
-            }
-            for (const attr of Array.from(el.attributes)) {
-                if (!['class','data-node','data-region','data-radius','data-weight','open'].includes(attr.name)) el.removeAttribute(attr.name)
-            }
-        }
-        return template
-    }
-    function connectFrame(frame,holder) {
-        const doc=frame.contentDocument
-        if (!doc?.body?.inert || !holder.isConnected) return
-        const outline=node('div',undefined,'frame-selection')
-        outline.hidden=true
-        holder.append(outline)
-        const parts=()=>Array.from(doc.querySelectorAll('[data-node]'))
-        function mark(el) {
-            outline.hidden=!el
-            if (!el) return
-            const r=el.getBoundingClientRect()
-            Object.assign(outline.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'})
-        }
-        const selected=()=>mark(parts().find(el=>el.dataset.node===u.selected))
-        // Same inert rectangle hit testing as the classic Theme Studio.
-        function hit(event) {
-            return parts().reverse().find(el=>{
-                const r=el.getBoundingClientRect()
-                return r.width && r.height && event.clientX>=r.left && event.clientX<=r.right &&
-                    event.clientY>=r.top && event.clientY<=r.bottom
-            })
-        }
-        doc.addEventListener('mousemove',e=>mark(hit(e)))
-        doc.addEventListener('click',e=>{
-            e.preventDefault()
-            const id=hit(e)?.dataset.node
-            if (!id || !w.locate(id)) return
-            u.selected=id
-            library()
-            inspector()
-            storyline()
-            selected()
-            openPanel('Tools')
-        })
-        doc.addEventListener('scroll',selected)
-        frame.contentWindow.addEventListener('resize',selected)
-        frame.onmouseleave=selected
-        frame.refresh=template=>{
-            const before=doc.querySelectorAll('body > [data-region]')
-            const after=template.content.querySelectorAll('[data-region]')
-            if (before.length!==after.length || !Array.from(before).every((el,i)=>el.dataset.region===after[i].dataset.region)) return false
-            before.forEach((el,i)=>{
-                if (!el.isEqualNode(after[i])) el.replaceWith(doc.importNode(after[i],true))
-            })
-            selected()
-            return true
-        }
-        selected()
-    }
-    function frameSource(html,page) {
-        const color=(key,fallback)=>{
-            const value=palette()['night-'+key]||''
-            return /^(?:#[0-9a-f]{6}|hsl\([0-9.,% ]+\))$/i.test(value) ? value : fallback
-        }
-        // The frame receives no scripts, cookie-bearing page URL, forms or customer records.
-        const header=sample(page)
-        const style='body{margin:0;padding:24px;font:15px/1.5 system-ui;overflow-wrap:anywhere;'+
-            'background:'+color('background','#10131f')+';color:'+color('base','#eef0f7')+'}'+
-            'a{color:inherit}.slot{opacity:.7;padding:12px 0}.plan,.pw-studio-card{background:'+color('background-secondary','#1b2033')+';border-radius:14px;padding:14px}'+
-            '.plan{display:flex;align-items:center;justify-content:space-between}'+
-            (setup.componentStyles || '')
-        return '<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'; base-uri \'none\'; form-action \'none\'"><style>'+style+'</style><body inert>'+header.outerHTML+html
-    }
-    function preview(tile,page,delay=260) {
-        const interactive=tile.classList.contains('frame-holder')
-        cancel(interactive)
-        const token = ticket
-        hover = setTimeout(async()=>{
-            try {
-                const request=new AbortController()
-                pendingPreview=request
-                const html=await setup.preview(w.doc,page,u.stage,request.signal)
-                if (ticket!==token || !tile.isConnected) return
-                const safe=passive(html)
-                const current=tile.querySelector('iframe')
-                if (current?.refresh?.(safe)) return
-                tile.replaceChildren()
-                const frame=node('iframe')
-                frame.setAttribute('sandbox',interactive?'allow-same-origin':'')
-                if (interactive) frame.addEventListener('load',()=>connectFrame(frame,tile),{once:true})
-                frame.setAttribute('referrerpolicy','no-referrer')
-                frame.tabIndex=-1
-                frame.title='Simulated '+w.pages[page].name
-                frame.srcdoc=frameSource(safe.innerHTML,page)
-                tile.append(frame)
-            } catch {
-                if(ticket===token) {
-                    if (interactive) tile.replaceChildren()
-                    say('Preview not available')
-                }
-            }
-            finally { if(ticket===token) pendingPreview=undefined }
-        },delay)
-    }
-    function paint() {
-        const current=canvas.querySelector('.frame-holder')
-        const identity=JSON.stringify([u.page,u.stage,w.doc.parent,w.doc.child?.id])
-        if (inspecting && current?.dataset.identity===identity) {
-            canvas.dataset.device=u.device
-            preview(current,u.page,100)
-            return
-        }
-        cancel()
-        canvas.replaceChildren()
-        canvas.dataset.device=u.device
-        if(u.view==='pages') {
-            for(const page of Object.keys(w.pages)) {
-                const tile=button('',()=>choose(page,'edit'))
-                tile.className='tile'
-                tile.append(outline(page,false))
-                if (w.pages[page].readOnly) {
-                    canvas.append(tile)
-                    continue
-                }
-                tile.onpointerenter=e=>{ if(e.pointerType!=='touch') preview(tile,page) }
-                tile.onfocus=()=>preview(tile,page)
-                tile.onblur=tile.onpointerleave=cancel
-                canvas.append(tile)
-            }
-        } else if (inspecting) {
-            const holder=node('div',undefined,'frame-holder')
-            holder.dataset.identity=identity
-            canvas.append(holder)
-            preview(holder,u.page,0)
-        } else canvas.append(outline(u.page,true))
-    }
-    function storyline() {
-        strip.replaceChildren(vertical,node('strong','Simulated customer'))
-        for(const [id,name] of Object.entries(stages)) strip.append(button(name,()=>{u.stage=id;render()},id===u.stage))
-        if (u.view==='pages') {
-            for(const [id,page] of Object.entries(w.pages)) {
-                strip.append(node('span',page.name))
-                for(const stage of Object.keys(stages)) {
-                    const reachable = page.audience==='signed' ? stage!=='guest' : page.audience!=='guest' || stage==='guest'
-                    const denial=page.audience==='guest'?'Guests only':'Sign in required'
-                    const cell = button(reachable?String(w.count(id,stage)):denial,()=>{dismiss();u.stage=stage;choose(id,'customer')})
-                    cell.disabled = !reachable
-                    cell.title=reachable?'Visible parts':denial
-                    cell.setAttribute('aria-label',page.name+' for '+stages[stage])
-                    strip.append(cell)
-                }
-            }
-            return
-        }
-        if(u.view!=='customer') return
-        let stroke
-        const enter = cell => {
-            if (!cell?.dataset.part || cell.disabled) return
-            const id=cell.dataset.part, stage=cell.dataset.stage
-            stroke.cells.set(id+':'+stage,{id,stage,visible:stroke.visible})
-            cell.setAttribute('aria-pressed',String(stroke.visible))
-            cell.textContent=stroke.visible?'✓':'–'
-        }
-        for(const row of w.entries()) {
-            const n=row.node, spec=w.widgets[n.type]
-            if (n.id!==u.selected && !n.when && !(u.mode==='advanced' && row.depth===1)) continue
-            strip.append(button(spec.name,()=>pick(n.id),n.id===u.selected))
-            for(const [stage,name] of Object.entries(stages)) {
-                const visible=!n.when || n.when.stages.includes(stage)
-                const cell=button(visible?'✓':'–',e=>{ if(e.detail===0) edit(()=>w.paint([{id:n.id,stage,visible:!visible}])) },visible)
-                cell.dataset.part=n.id
-                cell.dataset.stage=stage
-                cell.disabled=!!(n.locked || row.locked || (stage==='guest' && spec.policy==='owner'))
-                if (cell.disabled) {
-                    const reason=(n.locked || row.locked) ? 'Unlock this part first' : 'Requires a signed-in customer'
-                    cell.setAttribute('aria-description',reason)
-                    cell.title=reason
-                    cell.textContent='–'
-                    cell.setAttribute('aria-pressed','false')
-                }
-                cell.setAttribute('aria-label',spec.name+' visibility for '+name)
-                cell.onpointerdown=e=>{
-                    if (e.button!==0) return
-                    stroke={cells:new Map(),visible:!visible}
-                    cell.setPointerCapture(e.pointerId)
-                    enter(cell)
-                }
-                cell.onpointermove=e=>{if(stroke) enter(document.elementFromPoint(e.clientX,e.clientY))}
-                cell.onpointerup=()=>{
-                    if(!stroke) return
-                    const edits=[...stroke.cells.values()]
-                    stroke=null
-                    edit(()=>w.paint(edits))
-                }
-                cell.onpointercancel=()=>{stroke=null;render()}
-                strip.append(cell)
-            }
-        }
-    }
-    function render() {
-        if (!u.region || !w.pages[u.page].layout.some(a=>a.region===u.region)) u.region='main'
-        if (w.pages[u.page].readOnly) inspecting=false
-        for (const [key,value] of Object.entries(palette())) {
-            if (/^night-[a-z-]+$/.test(key) && CSS.supports('color',value)) main.style.setProperty('--'+key,value)
-        }
-        themeAddress()
-        main.dataset.stage = u.stage
-        main.dataset.view = u.view
-        main.classList.toggle('full',fullscreen)
-        const switcher=node('div',undefined,'views')
-        switcher.setAttribute('role','group')
-        switcher.setAttribute('aria-label','Workspace')
-        const views = ['customer','pages','edit'].map(v=>button(v[0].toUpperCase()+v.slice(1),()=>changeView(v),u.view===v))
-        const picks = Object.fromEntries(Object.entries(w.pages).map(([id,p])=>[id,p.name]))
-        switcher.append(...views)
-        const compact=node('div',undefined,'views')
-        compact.append(...views.map((view,i)=>button(view.textContent,()=>views[i].click(),view.getAttribute('aria-pressed')==='true')))
-        quick.replaceChildren(compact,...Object.keys(panels).filter(name=>name!=='Audience'||u.view!=='edit').map(name=>button(name,()=>openPanel(name))))
-        const themes={...setup.designs}
-        for (const [id,label] of Object.entries(copies)) themes['copy:'+id]=label
-        const current=w.doc.child ? 'copy:'+w.doc.child.id : setup.design
-        if (w.doc.child) themes[current]=w.doc.child.name
-        bar.replaceChildren(close,switcher,select('Theme',themes,current,design=>{
-            const next=new URL(location.href)
-            next.searchParams.delete('copy')
-            if (design.startsWith('copy:')) {
-                next.searchParams.set('design',setup.design)
-                next.searchParams.set('copy',design.slice(5))
-            } else next.searchParams.set('design',design)
-            location.assign(next)
-        }),button('Theme options',themeOptions),select('Page',picks,u.page,p=>choose(p)))
-        for (const [id,name] of Object.entries(devices)) bar.append(button(name,()=>{u.device=id;render()},u.device===id))
-        if(u.view!=='pages' && !w.pages[u.page].readOnly) bar.append(button(inspecting?'Back to editing':'Preview',()=>{inspecting=!inspecting;render()}))
-        bar.append(button(u.mode==='simple'?'Advanced':'Simple',()=>{u.mode=u.mode==='simple'?'advanced':'simple';render()}),
-            button('Undo',()=>edit(()=>w.undo())),button('Redo',()=>edit(()=>w.undo(1))),
-            button(fullscreen?'Exit full screen':'Full screen',()=>{fullscreen=!fullscreen;render()}),
-            button(main.dataset.theme==='dark'?'Light':'Dark',()=>{
-                main.dataset.theme=main.dataset.theme==='dark'?'light':'dark'
-                localStorage.setItem(pref+'.theme',main.dataset.theme)
-                render()
-            }),status,button('Save draft',()=>save()),w.doc.child ? node('span','Draft copy') : button('Publish',review))
-        storyline()
-        library()
-        inspector()
-        paint()
-    }
-    main.onkeydown = e => {
-        if (drawer.open || e.target.closest('input,textarea,select,dialog')) return
-        const id=u.selected, row=w.locate(id)
-        const command = e.ctrlKey || e.metaKey
-        const onCanvas=canvas.contains(e.target) && u.view!=='pages'
-        if(onCanvas && !e.altKey && ['ArrowDown','ArrowUp'].includes(e.key)) {
-            const parts=[...canvas.querySelectorAll('[data-id]')]
-            const at=parts.findIndex(p=>p.dataset.id===id)
-            const next=parts[at+(e.key==='ArrowDown'?1:-1)]
-            if(next) {
-                u.selected=next.dataset.id
-                render()
-                canvas.querySelector('[data-id="'+u.selected+'"]')?.focus()
-            }
-            e.preventDefault()
-            return
-        }
-        if(command && e.key.toLowerCase()==='k') {
-            e.preventDefault()
-            fullscreen=false
-            if (u.view==='pages') changeView('edit')
-            else render()
-            openPanel('Widgets')
-            left.querySelector('input').focus()
-            return
-        }
-        if(command && e.key.toLowerCase()==='z') edit(()=>w.undo(e.shiftKey?1:-1))
-        else if(command && e.key.toLowerCase()==='s') save()
-        else if(command && e.key.toLowerCase()==='d' && id) edit(()=>w.duplicate(id))
-        else if(e.key==='Escape') {
-            if (inspecting) inspecting=false
-            else if (fullscreen) fullscreen=false
-            else if (u.selected) u.selected=null
-            else if (u.view!=='pages') { e.preventDefault(); changeView('pages'); return }
             render()
+        },
+        spine: () => { ui.spine = !ui.spine; remember('spineOpen', ui.spine); render() },
+        appearance: () => { ui.look = ui.look === 'light' ? 'dark' : 'light'; remember('look', ui.look); render() },
+        full: () => { ui.full = !ui.full; ui.live = false; render() },
+        undo: () => { const what = ws.undo(-1); if (what) { say(t('Undone: :what', { what })); changed() } }, redo: () => { const what = ws.undo(1); if (what) { say(t('Done again: :what', { what })); changed() } },
+        save: () => { saving.state = ''; save() },
+        why: slot => { const area = ws.pages[ws.ui.page].layout.find(one => one.slot === slot); toast(`${t(':name stays here.', { name: area.label })} ${area.reason}`, 'warn') },
+
+        add: type => { const what = { node: { ...ws.make(type), ...(words[type] ? { props: Object.fromEntries(Object.entries(words[type]).map(([k, v]) => [k, k === 'link' ? v : t(v)])) } : {}) } }; place_(what, ws.spot(what)) },
+        addShared: ref => { act_.close(); const what = { type: 'core.shared', ref }; place_(what, ws.spot(what)) },
+        up: id => nudge(id, 'up'), down: id => nudge(id, 'down'), in: id => nudge(id, 'in'), out: id => nudge(id, 'out'),
+        place: (id, parent) => { act_.close(); place_({ id }, [parent]) },
+        dup: id => attempt(() => ws.duplicate(id)) && reveal(ws.ui.selected),
+        del: id => { const name = ws.nameOf(ws.locate(id).node); if (attempt(() => ws.remove(id))) toast(t(':name is removed', { name }), 'ok', [t('Undo'), 'undo']) },
+        hide: id => { const { node } = ws.locate(id); attempt(() => ws.change(id, t(node.hidden ? 'Show :name' : 'Hide :name', { name: ws.nameOf(node) }), { hidden: node.hidden ? undefined : true })) },
+        lock: id => { const { node } = ws.locate(id); attempt(() => ws.change(id, t(node.locked ? 'Unlock :name' : 'Lock :name', { name: ws.nameOf(node) }), { locked: node.locked ? undefined : true })) },
+        reset: id => attempt(() => ws.reset(id)), detach: id => attempt(() => ws.detach(id)),
+        variant: (id, variant) => attempt(() => ws.change(id, t('Look'), { variant })),
+        effect: (id, effect) => { if (attempt(() => ws.change(id, t('Movement'), { effect: effect === 'none' ? undefined : effect }))) setTimeout(act_.replay, 500) },
+        prop: (id, key, ...to) => attempt(() => ws.setProp(id, field(id, key), to.join(' '))),
+        step: (id, key, by) => { const one = field(id, key), { node } = ws.locate(id); attempt(() => ws.setProp(id, one, Math.min(one.max, Math.max(one.min, Number(ws.prop(node, one)) + Number(by))))) },
+        token: (scope, id, key, to) => attempt(() => ws.setToken(scope, id, key, to)), untoken: (scope, id, key) => attempt(() => ws.setToken(scope, id, key, null)),
+        preset: key => attempt(() => ws.usePreset(key)),
+        parent: key => attempt(() => {
+            const child = ws.doc.child, name = child?.name || `${setup.parents[key].name} ${t('copy')}`
+            if (key === ws.doc.parent) return false
+            ws.theme(name, key, !child)
+            if (!child) toast(t('You now work in a copy, “:name”. The theme you came from is untouched.', { name }), 'ok', [t('Undo'), 'undo'])
+        }),
+        level: motion => { attempt(() => ws.edit(t('Movement'), doc => { doc.motion = motion })); setTimeout(act_.replay, 500) },
+        season: key => attempt(() => ws.edit(t('Season'), doc => { doc.season = key })),
+        replay: () => frame?.replay(),
+        when: (id, kind, one) => {
+            const { node } = ws.locate(id)
+            if (kind === 'stages') return attempt(() => ws.paint([{ id, stage: one, visible: !ws.who(node).now.includes(one) }]))
+            const all = ['desktop', 'tablet', 'mobile'], had = node.when?.devices || all, next = all.filter(key => (key === one) !== had.includes(key))
+            attempt(() => { if (!next.length) throw Error(t('Then nobody would see it. Use Hide instead')); return ws.setWhen(id, kind, next, next.length === 3) })
+        },
+        need: (id, kind, one) => {
+            const had = (ws.locate(id).node.when?.[kind] || []).map(String), next = had.includes(one) ? had.filter(key => key !== one) : [...had, one]
+            attempt(() => ws.setWhen(id, kind, kind === 'needs' ? next : next.map(Number)))
+        },
+        onlyFor: () => {
+            const { stage } = ws.ui, text = { guest: 'Create an account and be ready in two minutes.', new: 'New here? Every plan starts at once.', unpaid: 'A payment is waiting. Pay, and nothing stops.', expired: 'Welcome back. Start again and keep your settings.' }[stage] || 'Thank you for being with us.'
+            const what = { node: { ...ws.make('core.banner'), props: { text: t(text) }, when: { stages: [stage] } } }
+            ui.group = 'content'
+            place_(what, ws.spot(what))
+        },
+        idea: key => {
+            const idea = setup.ideas[key], old = { page: ws.ui.page, stage: ws.ui.stage }
+            act_.close()
+            Object.assign(ws.ui, { page: idea.page, stage: idea.stage, selected: null })
+            if (ws.ui.view === 'pages') view('customer')
+            if (!attempt(() => { ws.drop(t(idea.name), idea.nodes, idea.region) })) return void Object.assign(ws.ui, old)
+            reveal(ws.ui.selected)
+            toast(t('Done. You now see it as: :name', { name: t(stages[idea.stage]) }), 'ok', [t('Undo'), 'undo'])
+        },
+        useTemplate: key => { act_.close(); let left = 0; if (attempt(() => { left = ws.drop(t('Use a template'), ws.doc.templates[key].nodes) }) && left) toast(t(':count parts do not fit on this page and were left out', { count: left }), 'warn') },
+        forget: (kind, key) => attempt(() => ws.forget(kind, key)),
+
+        menu: (what, id, one) => {
+            const { item } = ws.menuItem(id) || {}, all = { devices: ['desktop', 'tablet', 'mobile'], stages: Object.keys(stages).filter(key => key !== 'guest') }[what]
+            if (what === 'sel') { ui.item = ui.item === id ? null : id; return render() }
+            if (what === 'preset') return attempt(() => ws.menuPreset(id, one))
+            if (what === 'group') return attempt(() => { ui.item = ws.menuAdd({ label: t('New group'), children: [] }) })
+            if (what === 'del') return attempt(() => ws.menuRemove(id))
+            if (what === 'icon') return attempt(() => ws.menuEdit(t('Icon'), id, found => { found.item.icon = one }))
+            if (all) { const had = item.when?.[what] || all, next = all.filter(key => (key === one) !== had.includes(key)); return attempt(() => ws.menuWhen(id, what, next, next.length === all.length)) }
+            attempt(() => ws.menuMove(id, what))
+        },
+
+        css: scope => { ui.css = scope; ws.ui.mode = 'advanced'; if (ws.ui.view === 'pages') view('edit'); if (narrow()) { ui.lens = 'css'; ws.ui.selected = null; ui.sheet = true } else { if (ws.ui.view === 'customer') view('edit'); ui.low = 'css' } act_.close() },
+        cssClear: () => { if (attempt(() => ws.setCss(ui.css, ''))) toast(t('The CSS here is cleared'), 'ok', [t('Undo'), 'undo']) },
+        cssLine: line => { const area = el('css'), lines = area.value.split('\n'), from = lines.slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0); area.focus(); area.setSelectionRange(from, from + (lines[line - 1] || '').length) },
+        goToken: key => { act_.close(); if (!setup.tokens[key].simple) ws.ui.mode = 'advanced'; ui.scope = 'theme'; act_.lens('design'); requestAnimationFrame(() => requestAnimationFrame(() => { const one = el('t-theme-' + key) || root.querySelector(`[data-key="t-theme-${key}"] button`); one?.scrollIntoView({ block: 'center' }); one?.focus() })) },
+        problem: at => {
+            const one = ui.problems[at]
+            act_.close()
+            if (one.page && ws.pages[one.page]) ws.ui.page = one.page
+            if (one.kind === 'colour') return act_.goToken(one.token || 'ink')
+            if (one.kind === 'css') return act_.css(one.where === 'global' ? 'global' : one.where === 'page' ? (ws.ui.page = one.id, 'page') : one.id)
+            if (one.id) { ui.group = 'content'; select(one.id) }
+        },
+
+        publish: () => { saving.line = saving.line.then(() => write(true, ui.words)) },
+        restore: async number => {
+            // What waits is saved first, so the version comes back over the newest draft.
+            await save()
+            const answer = await ask(() => api.restore(number))
+            if (!answer) return
+            const { child } = ws.doc, document = clean({ ...answer.document, ...(child ? { child } : {}) })
+            act_.close()
+            replace(t('Bring a version back'), document)
+            if (!child) ws.markSaved(ws.doc)
+            changed()
+            toast(t('Version :number is in your draft. Customers do not see it yet.', { number: Number(number) }), 'ok', [t('Undo'), 'undo'])
+        },
+        theirs: () => { const other = ui.theirs; act_.close(); replace(t('Use only theirs'), other); ws.markSaved(other); saving.paused = false; ui.clash = null; changed() },
+        merge: () => { const { clash, theirs } = ui; ui.clash = clash; act_.close(); together(theirs, clash.filter(row => row.keep).map(row => row.key)) },
+        discard: async () => {
+            if (ui.sure !== 'draft') { ui.sure = 'draft'; return render() }
+            await saving.line
+            if (!await ask(api.discard)) return
+            act_.close()
+            replace(t('Back to what is live'), setup.live)
+            ws.markSaved(ws.doc)
+            changed()
+            toast(t('Your draft is now the same as what is live'), 'ok', [t('Undo'), 'undo'])
+        },
+        deleteCopy: async id => {
+            if (ui.sure !== id) { ui.sure = id; return render() }
+            if (await ask(() => api.remove(id))) delete setup.copies[id]
+            ui.sure = ''
+            render()
+        },
+        export: async () => { const answer = await ask(() => api.export(ws.doc)); if (answer) file(`${(ws.doc.child?.name || setup.parents[ws.doc.parent].name).toLowerCase().replace(/[^a-z0-9]+/g, '-')}.json`, answer.file) },
+        raw: async () => { const answer = await ask(api.raw); if (answer) file('draft.json', answer.file) },
+        fresh: () => { saving.paused = setup.broken = false; act_.close(); ws.markSaved({}); save() },
+        guide: () => act_.open('guide'),
+        run: at => { const one = s.found[at]; act_.close(); act(one.act) },
+    }
+    const field = (id, key) => ws.widget(ws.locate(id).node).fields.find(one => one.id === key)
+    function nudge(id, way) { if (attempt(() => ws.nudge(id, way))) { ws.ui.selected = id; reveal(id); told(id) } }
+    const act = line => { const [name, ...rest] = line.split(' '); act_[name]?.(...rest.map(one => one === '-' ? null : one)) }
+
+    /** What typing and choosing does: data-in="name and values". */
+    const type = {
+        page: to => act_.go(to), set: (to, key) => { ui[key] = to; render() }, find: to => { Object.assign(ui, { find: to, hit: 0 }); render() },
+        prop: (to, id, key) => attempt(() => ws.setProp(id, field(id, key), to)),
+        token: (to, scope, id, key) => attempt(() => ws.setToken(scope, id, key, setup.tokens[key].type === 'range' ? Number(to) : to)),
+        hex: (to, scope, id, key) => { if (/^#[0-9a-f]{6}$/i.test(to)) attempt(() => ws.setToken(scope, id, key, to.toLowerCase())) },
+        link: (to, id, key) => { const at = `${id} ${key}`; delete ui.bad[at]; ui.linkOpen = to === '…' ? at : ''; to === '…' ? render() : attempt(() => ws.setProp(id, field(id, key), to)) },
+        url: (to, id, key) => address(`${id} ${key}`, to, () => ws.setProp(id, field(id, key), to)),
+        menuLabel: (to, id) => attempt(() => ws.menuEdit(t('Text in the menu'), id, ({ item }) => { if (to || !item.place) item.label = to || t('Link'); else delete item.label }, 'menu' + id)),
+        menuLink: (to, id) => address('menu ' + id, to, () => ws.menuEdit(t('Address'), id, ({ item }) => { item.link = to })),
+        menuPlace: place => place && attempt(() => { ui.item = ws.menuAdd({ place }) }),
+        css: to => attempt(() => ws.setCss(ui.css, to)),
+        name: to => { if (to.trim()) attempt(() => ws.theme(to.trim(), ws.doc.parent)) },
+        keep: (key, mine) => { ui.clash.find(row => row.key === key).keep = mine === '1'; render() },
+        file: async (_, input) => {
+            const chosen = input.files[0]
+            if (!chosen) return
+            ui.failed = ''
+            try {
+                const answer = chosen.size > setup.limits.bytes * 2 ? { error: t('This file is too large to be a theme.') } : await api.import(await chosen.text())
+                if (answer.error) throw Error(answer.error)
+                await save()
+                act_.close()
+                replace(t('Import a theme'), answer.document)
+                changed()
+                toast(t('The theme is a copy of its own now. Customers do not see it yet.'), 'ok', [t('Undo'), 'undo'])
+            } catch (error) { ui.failed = error.message || t('The shop did not answer. Try again.'); input.value = ''; render() }
+        },
+    }
+    function address(at, to, apply) {
+        const why = badLink(to, setup.places)
+        if (why) { ui.bad[at] = { value: to, why: t(why) }; return render() }
+        delete ui.bad[at]
+        attempt(apply)
+    }
+
+    let caret = null
+    const forms = {
+        address: ({ link }) => address('address', link, () => { ui.item = ws.menuAdd({ link, label: t('New link'), icon: 'link' }) }),
+        copy: ({ name }) => { act_.close(); if (attempt(() => ws.theme(name.trim(), ws.doc.parent, true))) toast(t('You now work in “:name”. The theme you came from is untouched.', { name })) },
+        reuse: ({ name }, id) => { if (attempt(() => ws.reuse(id, name.trim()))) act_.close() }, template: ({ name }) => attempt(() => ws.saveTemplate(name.trim())),
+        detail: ({ format, missing }, id, key, detail) => {
+            const one = field(id, key), was = String(ws.prop(ws.locate(id).node, one) ?? ''), at = caret?.[0] === `${id} ${key}` ? caret[1] : was.length
+            act_.close()
+            attempt(() => ws.setProp(id, one, `${was.slice(0, at)}{{${detail}|${format || ''}|${missing.replace(/[|{}]/g, '')}}}${was.slice(at)}`))
+        },
+    }
+
+    // Listening
+
+    const read = attribute => attribute.split(' ').map(one => one === '-' ? null : one)
+    root.addEventListener('click', event => {
+        if (swallow) { swallow = false; return event.preventDefault() }
+        const canvas = event.target.closest('.canvas')
+        if (canvas) return choose(event)
+        for (const open of root.querySelectorAll('details.pop[open]')) if (!open.contains(event.target)) open.open = false
+        const off = event.target.closest('[aria-disabled=true]')
+        if (off) { const why = off.title || off.querySelector('small')?.textContent; return why ? toast(why, 'warn') : undefined }
+        const button = event.target.closest('[data-do]')
+        if (!button) return
+        const pop = button.closest('details.pop')
+        if (pop) pop.open = false
+        act(button.dataset.do)
+    })
+    function choose(event) {
+        if (ui.full) return
+        const hit = frame?.at(event.clientX, event.clientY), part = hit?.closest('[data-node]'), slot = hit?.closest('[data-slot]')
+        if (part) { ui.sheet = false; ws.ui.selected = part.dataset.node; if (!ws.locate(part.dataset.node)) ws.ui.selected = null; render() }
+        else if (slot) act_.why(slot.dataset.slot)
+        else if (hit?.closest('.pw-menu')) act_.lens('nav')
+        else { ws.ui.selected = null; render() }
+    }
+    const late = ['url', 'menuLink', 'file', 'menuPlace', 'link', 'page', 'name', 'keep']
+    const typed = event => {
+        const line = event.target.dataset?.in
+        if (!line) return
+        const [name, ...rest] = read(line)
+        if ((event.type === 'change') !== (late.includes(name) || event.target.nodeName === 'SELECT')) return
+        type[name](event.target.value, ...rest, event.target)
+    }
+    root.addEventListener('input', typed)
+    root.addEventListener('change', typed)
+    root.addEventListener('focusout', event => { const line = event.target.dataset?.in; if (line?.startsWith('prop ')) caret = [line.slice(5), event.target.selectionStart] })
+    root.addEventListener('submit', event => {
+        event.preventDefault()
+        const [name, ...rest] = event.target.dataset.form.split(' ')
+        forms[name](Object.fromEntries(new FormData(event.target)), ...rest)
+    })
+    root.addEventListener('close', event => {
+        if (event.target.id !== 'dlg' || !ui.dialog || event.target.dataset.key !== 'dlg-' + ui.dialog[0]) return
+        // These two have to be answered: until then nothing is saved.
+        if (!(ui.dialog[0] === 'broken' && setup.broken) && !(ui.dialog[0] === 'conflict' && ui.clash)) ui.dialog = null
+        remember('seen', 1)
+        render()
+    }, true)
+    for (const kind of ['pointerover', 'focusin']) root.addEventListener(kind, event => {
+        if (ws.ui.view !== 'pages' || event.pointerType === 'touch') return
+        const tile = event.target.closest('[data-tile]')?.dataset.tile
+        if (tile || kind === 'pointerover') peek(tile)
+    })
+    root.addEventListener('pointermove', event => {
+        if (drag || ui.full || event.pointerType !== 'mouse') return
+        place(event.target.closest('.canvas') ? frame?.at(event.clientX, event.clientY)?.closest('[data-node]') : null)
+    }, { passive: true })
+
+    const keys = event => {
+        const command = event.ctrlKey || event.metaKey, key = event.key.toLowerCase(), hold = event.target.closest('[data-hold]'), stop = () => event.preventDefault()
+        const writing = event.target.matches('input:not([type=range],[type=checkbox],[type=radio],[type=color]),textarea,select'), open = ui.dialog?.[0], id = ws.ui.selected
+        if (open === 'find') {
+            const count = s.found.length
+            if (key === 'arrowdown' || key === 'arrowup') { stop(); ui.hit = count ? (ui.hit + (key === 'arrowdown' ? 1 : count - 1)) % count : 0; render(); return void requestAnimationFrame(() => requestAnimationFrame(() => el('hit' + ui.hit)?.scrollIntoView({ block: 'nearest' }))) }
+            if (key === 'enter' && count) { stop(); return act_.run(ui.hit) }
         }
-        else if(onCanvas && e.key.toLowerCase()==='f') {fullscreen=!fullscreen;render()}
-        else if(onCanvas && row && e.key.toLowerCase()==='h') edit(()=>w.change(id,{hidden:!row.node.hidden}))
-        else if(onCanvas && row && e.key.toLowerCase()==='m') {
-            openPanel('Tools')
-            right.querySelector('[aria-label="Move to"]')?.focus()
-            e.preventDefault()
+        if (command && key === 'k') { stop(); return act_.open('find') }
+        if (command && key === 's') { stop(); return act_.save() }
+        if (open) return
+        if (hold && resize(hold.dataset.hold, event.key)) return stop()
+        if (key === 'escape') {
+            stop()
+            if (drag) return drop(false)
+            if (ui.full) return act_.full()
+            if (ui.sheet) { ui.sheet = false; return render() }
+            if (writing) return event.target.blur()
+            if (id) return select(null)
+            return ws.ui.view === 'pages' ? undefined : act_.view('pages')
+        }
+        if (command && !writing && (key === 'z' || key === 'y')) { stop(); return key === 'y' || event.shiftKey ? act_.redo() : act_.undo() }
+        if (writing || ws.ui.view === 'pages' || ui.full && key !== 'f') return
+        const way = { arrowup: 'up', arrowdown: 'down', arrowleft: 'out', arrowright: 'in' }[key]
+        if (event.altKey && way && id) { stop(); return nudge(id, way) }
+        if (command && key === 'd' && id) { stop(); return act_.dup(id) }
+        if (command || event.altKey || !event.target.closest('.canvas,.spine')) return
+        if ((key === 'arrowup' || key === 'arrowdown') && event.target.closest('.canvas')) {
+            stop()
+            const rows = ws.entries(), at = rows.findIndex(row => row.node.id === id), next = rows[key === 'arrowdown' ? Math.min(at + 1, rows.length - 1) : Math.max(at - 1, 0)]
+            if (next) { select(next.node.id); say([ws.nameOf(next.node), ws.widget(next.node)?.name, ws.unseen(next.node)].filter(Boolean).join(', ')) }
             return
         }
-        else if(row && e.altKey && e.key==='ArrowRight') edit(()=>w.move(id,row.list[row.at-1]?.id))
-        else if(row && e.altKey && e.key==='ArrowLeft') {
-            const parent=w.locate(row.parent)
-            if(parent) edit(()=>w.move(id,parent.parent,parent.at+1))
-        }
-        else if(row && e.altKey && ['ArrowDown','ArrowUp'].includes(e.key)) edit(()=>w.move(id,row.parent,Math.max(0,row.at+(e.key==='ArrowUp'?-1:1))))
-        else if(row && canvas.contains(e.target) && e.key==='Delete') edit(()=>w.remove(id))
-        else return
-        if(onCanvas) (canvas.querySelector('[data-id="'+u.selected+'"]') || canvas).focus()
-        e.preventDefault()
+        if (key === 'f') return act_.full()
+        if (!id) return
+        if (key === 'delete' || key === 'backspace') { stop(); act_.del(id) } else if (key === 'h') act_.hide(id); else if (key === 'm') act_.open('move', id)
     }
-    const unload=e=>{if(w.dirty)e.preventDefault()}
-    window.addEventListener('beforeunload',unload)
-    window.addEventListener('popstate',readView)
-    const cleanup=new MutationObserver(()=>{
-        if (root.isConnected) return
-        cancel()
-        clearTimeout(autosave)
-        window.removeEventListener('beforeunload',unload)
-        mobile.removeEventListener('change',dismiss)
-        window.removeEventListener('popstate',readView)
-        cleanup.disconnect()
+
+    // The handles between the panels
+
+    function resize(name, key, to) {
+        const sign = name === 'spine' ? 1 : -1, step = { ArrowRight: 10, ArrowDown: 10, ArrowLeft: -10, ArrowUp: -10 }[key], [least, most] = limits[name]
+        const room = name === 'strip' ? innerHeight - 380 : innerWidth - 500 - (name === 'spine' ? s.sizes.tools : ui.spine ? s.sizes.spine : 48)
+        const next = to ?? (key === 'Home' ? least : key === 'End' ? most : key === 'Enter' ? sizes[name] : step ? s.sizes[name] + step * sign : NaN)
+        if (Number.isNaN(next)) return false
+        s.sizes[name] = Math.round(Math.max(least, Math.min(most, Math.max(least, room), next)))
+        remember(name, s.sizes[name])
+        render()
+        return true
+    }
+    root.addEventListener('dblclick', event => { const hold = event.target.closest('[data-hold]'); if (hold) resize(hold.dataset.hold, 'Enter') })
+
+    // Dragging, with mouse, pen or finger; and drawing over the squares
+
+    let drag = null, press = null, swallow = false, stroke = null
+    root.addEventListener('pointerdown', event => {
+        swallow = false
+        if (event.button) return
+        const hold = event.target.closest('[data-hold]'), cell = event.target.closest('[data-paint]'), handle = event.target.closest('[data-drag]')
+        if (hold) {
+            const name = hold.dataset.hold, from = name === 'strip' ? event.clientY : event.clientX, was = s.sizes[name]
+            event.preventDefault()
+            hold.focus()
+            hold.setPointerCapture(event.pointerId)
+            hold.onpointermove = move => resize(name, '', was + ((name === 'strip' ? move.clientY : move.clientX) - from) * (name === 'spine' ? 1 : -1))
+            hold.onpointerup = hold.onpointercancel = () => { hold.onpointermove = null }
+            return
+        }
+        if (cell) { stroke = { on: cell.getAttribute('aria-pressed') !== 'true', first: cell, cells: new Map() }; return }
+        if (handle && (event.pointerType === 'mouse' || handle.classList.contains('grip'))) press = { what: handle.dataset.drag, x: event.clientX, y: event.clientY }
+        else if (event.pointerType === 'mouse' && !ui.full && event.target.closest('.canvas')) {
+            const part = frame?.at(event.clientX, event.clientY)?.closest('[data-node]')
+            const row = part && ws.locate(part.dataset.node)
+            if (row && !row.shared && !row.locked && !row.node.locked) press = { what: 'move ' + part.dataset.node, x: event.clientX, y: event.clientY }
+        }
     })
-    cleanup.observe(document.body,{childList:true,subtree:true})
-    readView()
-    return w
+    addEventListener('pointermove', moving, { passive: false })
+    function moving(event) {
+        if (stroke) {
+            const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest?.('[data-paint]')
+            if (cell && (cell !== stroke.first || stroke.cells.size)) for (const one of [stroke.first, cell]) {
+                const [id, stage] = one.dataset.paint.split(' ')
+                stroke.cells.set(one.dataset.paint, { id, stage, visible: stroke.on })
+                one.setAttribute('aria-pressed', stroke.on)
+            }
+            return
+        }
+        if (!press && !drag) return
+        if (!drag) {
+            if (Math.hypot(event.clientX - press.x, event.clientY - press.y) < 6) return
+            const [kind, id] = press.what.split(' '), node = kind === 'move' ? ws.locate(id).node : ws.make(kind === 'new' ? id : 'core.shared', kind === 'shared' ? id : undefined)
+            drag = { inside: kind === 'move', what: kind === 'move' ? { id } : kind === 'new' ? { type: id } : { type: 'core.shared', ref: id }, kind, node }
+            el('ghost').textContent = ws.nameOf(node)
+            el('ghost').hidden = false
+            document.documentElement.classList.add('studio-drag')
+            frame?.doc?.documentElement.classList.add('drag')
+            getSelection()?.removeAllRanges()
+            place()
+        }
+        event.preventDefault()
+        const { clientX: x, clientY: y } = event, canvas = el('canvas'), area = canvas?.getBoundingClientRect()
+        el('ghost').style.translate = `${x + 14}px ${y + 12}px`
+        if (area && x > area.left && x < area.right && y > area.top - 40 && y < area.bottom + 40) {
+            const by = y < area.top + 40 ? -14 : y > area.bottom - 40 ? 14 : 0
+            // Something carried in from the shelf passes the edge first; that is no wish to scroll.
+            if (!by) drag.inside = true
+            if (drag.inside) canvas.scrollBy(0, by)
+        }
+        aim(x, y)
+    }
+    function show(r, why, inside) {
+        const line = el('drop'), area = el('canvas')?.getBoundingClientRect()
+        let { left, top, width, height } = r
+        if (inside && area && top < area.bottom && top + height > area.top && left > area.left - 9) { height = Math.min(top + height, area.bottom) - Math.max(top, area.top); top = Math.max(top, area.top) }
+        line.hidden = false
+        line.className = `${why ? 'no' : ''} ${inside ? 'fill' : ''}`
+        Object.assign(line.style, { left: left + 'px', top: top + 'px', width: width + 'px', height: height + 'px' })
+        line.textContent = why || ''
+    }
+    /** Where it would land, by the same rules as every other way of placing. */
+    function aim(x, y) {
+        const under = document.elementFromPoint(x, y), row = under?.closest?.('[data-row]'), head = under?.closest?.('[data-area]')
+        const to = (parent, index, r, inside) => { drag.to = [parent, index]; drag.why = ws.refusal(drag.what, parent, settle(parent, index)); show(r, drag.why, inside) }
+        el('drop').hidden = true
+        drag.to = null
+        if (head) { const r = head.getBoundingClientRect(); return to(head.dataset.area, 0, { left: r.left, top: r.bottom - 2, width: r.width, height: 3 }) }
+        if (row) {
+            const at = ws.locate(row.dataset.row), r = row.getBoundingClientRect(), part = (y - r.top) / r.height
+            if (ws.widget(at.node)?.children && part > .3 && part < .8) return to(at.node.id, undefined, r, true)
+            return to(at.parent, at.at + (part > .5 ? 1 : 0), { left: r.left, top: (part > .5 ? r.bottom : r.top) - 1, width: r.width, height: 3 })
+        }
+        const doc = frame?.doc
+        if (!under?.closest?.('.canvas') || !doc) return
+        const hit = frame.at(x, y), slot = hit?.closest('[data-slot]')
+        if (slot) { const area = ws.pages[ws.ui.page].layout.find(one => one.slot === slot.dataset.slot); drag.to = []; drag.why = t(':name is fixed. Place it above or below', { name: area.label }); return show(frame.box(slot), drag.why, true) }
+        const holds = node => node.dataset.region || (node.dataset.node !== drag.what.id && !ws.widget(drag.node)?.root && !ws.locate(node.dataset.node)?.shared && ws.widget(ws.locate(node.dataset.node)?.node || {})?.children)
+        let box = hit?.closest('[data-node],[data-region]')
+        while (box && !holds(box)) box = box.parentElement?.closest('[data-node],[data-region]')
+        if (!box) {
+            const middle = one => { const r = frame.box(one); return Math.max(r.top - y, y - r.bottom, 0) }
+            box = [...doc.querySelectorAll('[data-region]')].sort((a, b) => middle(a) - middle(b))[0]
+            if (!box) return
+        }
+        const parent = box.dataset.region || box.dataset.node, kids = [...box.querySelectorAll('[data-node]')].filter(one => one.parentElement.closest('[data-node],[data-region]') === box)
+        const list = box.dataset.region ? ws.doc.pages[ws.ui.page]?.regions[parent] || [] : ws.locate(parent).node.children || [], r = frame.box(box)
+        if (!kids.length) return to(parent, undefined, r, true)
+        const beside = kids[0].parentElement === box && doc.defaultView.getComputedStyle(box).gridTemplateColumns.split(' ').length > 1
+        const at = kids.findIndex(kid => { const k = frame.box(kid); return beside ? y < k.bottom && x < k.left + k.width / 2 : y < k.top + k.height / 2 })
+        const next = kids[at], k = frame.box(next || kids.at(-1)), index = next ? list.findIndex(node => node.id === next.dataset.node) : list.findIndex(node => node.id === kids.at(-1).dataset.node) + 1
+        to(parent, index, beside ? { left: (next ? k.left - 6 : k.right + 3) - 1, top: k.top, width: 3, height: k.height } : { left: r.left, top: (next ? k.top - 8 : k.bottom + 5) - 1, width: r.width, height: 3 })
+    }
+    /** Moving down in the same list: it leaves a gap behind first. */
+    function settle(parent, index) {
+        const row = drag.what.id && ws.locate(drag.what.id)
+        return row && index !== undefined && row.parent === parent && row.at < index ? index - 1 : index
+    }
+    function drop(ok) {
+        const { to, why, what, kind } = drag || {}
+        for (const id of ['ghost', 'drop']) el(id).hidden = true
+        document.documentElement.classList.remove('studio-drag')
+        frame?.doc?.documentElement.classList.remove('drag')
+        const index = to?.length && settle(...to)
+        press = drag = null
+        swallow = true
+        setTimeout(() => { swallow = false })
+        if (!ok || !to) return place()
+        if (why) return toast(why, 'warn')
+        if (kind === 'new') return place_({ node: { ...ws.make(what.type), ...(words[what.type] ? { props: Object.fromEntries(Object.entries(words[what.type]).map(([k, v]) => [k, k === 'link' ? v : t(v)])) } : {}) } }, [to[0], index])
+        place_(what, [to[0], index])
+    }
+    const up = () => {
+        if (stroke) {
+            const cells = [...stroke.cells.values()]
+            stroke = null
+            if (cells.length) { swallow = true; setTimeout(() => { swallow = false }); attempt(() => ws.paint(cells)) }
+            return
+        }
+        drag ? drop(true) : press = null
+    }
+    const cancel = () => { stroke = press = null; if (drag) drop(false) }
+    const noselect = event => { if (drag) event.preventDefault() }
+
+    // Coming and going
+
+    const back = () => { const to = new URL(location.href).searchParams.get('view'); view(['customer', 'pages', 'edit'].includes(to) ? to : 'customer', false); render() }
+    const leaving = event => { if (ws.dirty || saving.state === 'saving') event.preventDefault() }
+    const listen = [['pointerup', up], ['pointercancel', cancel], ['resize', render], ['popstate', back], ['beforeunload', leaving]]
+    listen.forEach(([name, call]) => addEventListener(name, call))
+    document.addEventListener('selectstart', noselect)
+    document.addEventListener('keydown', keys)
+    still.addEventListener('change', render)
+    const gone = new MutationObserver(() => {
+        if (root.isConnected) return
+        gone.disconnect()
+        listen.forEach(([name, call]) => removeEventListener(name, call))
+        removeEventListener('pointermove', moving)
+        document.removeEventListener('selectstart', noselect)
+        document.removeEventListener('keydown', keys)
+        clearTimeout(autosave)
+        drawing?.abort()
+    })
+    gone.observe(document.body, { childList: true, subtree: true })
+
+    back()
+    if (setup.broken) { saving.paused = true; ui.dialog = ['broken'] }
+    else if (!recall('seen')) ui.dialog = ['guide']
+    now()
+    review()
+    return s
 }
+export { cellName }
