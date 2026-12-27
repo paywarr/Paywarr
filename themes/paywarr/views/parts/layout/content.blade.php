@@ -3,4 +3,5 @@
         @include('wizarr::client.shop-progress', ['step' => $premiumStep])
     </div>
 @endisset
-{{ $slot }}
+@php($around = (require base_path('themes/paywarr/data/around.php'))())
+{!! $around[0] !!}{{ $slot }}{!! $around[1] !!}

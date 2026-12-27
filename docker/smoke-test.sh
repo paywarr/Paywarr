@@ -154,7 +154,7 @@ docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-
 artisan tinker --execute='$end = microtime(true) + 15; while (microtime(true) < $end) { \Illuminate\Support\Facades\DB::table("settings")->where("key", "theme")->update(["updated_at" => now()]); usleep(2000); }' >/dev/null &
 writer=$!
 saved="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeStudio\Designs::class; sleep(2);
-  for ($i = 0; $i < 40; $i++) { $rev = $d::saveDraft("paywarr", ["hero_title" => "Draft $i"], null); if (!$rev || !$d::discardDraft("paywarr", $rev)) { throw new \RuntimeException("draft $i"); } } echo "drafts-saved";' | tail -n 1)"
+  for ($i = 0; $i < 40; $i++) { $rev = $d::saveDraft("paywarr", ["hero_title" => "Draft $i"], $d::snapshot("paywarr")["revision"]); if (!$rev || !$d::discardDraft("paywarr", $rev)) { throw new \RuntimeException("draft $i"); } } echo "drafts-saved";' | tail -n 1)"
 wait "$writer"
 docker exec "$NAME" supervisorctl -c /etc/supervisord.conf start queue-worker scheduler >/dev/null
 case "$saved" in *drafts-saved) ;; *) echo "Theme Studio could not save while the database was in use: $saved"; exit 1 ;; esac
@@ -163,7 +163,10 @@ own="$(artisan tinker --execute='$d = \Paymenter\Extensions\Others\PaywarrThemeS
   \Illuminate\Support\Facades\Event::listen($d::EVENT, fn ($design) => [["name" => "x_tone", "label" => "Tone", "type" => "select", "default" => "quiet", "options" => ["quiet" => "Quiet", "bright" => "Bright"], "selector" => ".x"], ["name" => "hero_title", "type" => "color"], ["name" => "../x", "type" => "text"], "x"]);
   $all = $d::fields("paywarr"); $clean = fn ($v) => $d::clean("paywarr", ["x_tone" => $v])["x_tone"];
   $ok = isset($all["x_tone"]) && $all["hero_title"]["type"] === "text" && !isset($all["../x"]) && $clean("bright") === "bright" && $clean("<b>") === "quiet";
-  $ok = $ok && $d::publish("paywarr", ["x_tone" => "bright"], null) && \App\Models\Setting::where("key", "theme_paywarr_x_tone")->value("value") === "bright";
+  $base = $d::snapshot("paywarr")["revision"];
+  $ok = $ok && $d::publish("paywarr", ["x_tone" => "bright"], $base)
+    && !$d::publish("paywarr", [], $base) && !$d::saveDraft("paywarr", [], $base)
+    && !$d::publish("paywarr", [], null) && \App\Models\Setting::where("key", "theme_paywarr_x_tone")->value("value") === "bright";
   \App\Models\Setting::where("key", "like", "theme_paywarr_%")->delete(); \App\Models\Extension::where("extension", "PaywarrThemeStudio")->first()->settings()->delete();
   \Illuminate\Support\Facades\Cache::forget("settings"); echo $ok ? "own-field" : "refused";' | tail -n 1)"
 case "$own" in *own-field) ;; *) echo "Theme Studio does not take an extension's own field: $own"; exit 1 ;; esac

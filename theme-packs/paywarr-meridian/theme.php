@@ -35,4 +35,8 @@ $theme['parts']['button'] .= ', .mr-button:not(.is-quiet, .is-ghost)';
 // The dashboard's lists have no frame here, so a line around cards leaves them alone.
 $theme['parts']['card'] = str_replace('.hub-tile', '.hub-tile:not(.hub-detail)', $theme['parts']['card']) . ', .mr-panel, .mr-sheet';
 
+// The member's own menu, and what it holds in place: gone on the screens where Theme Studio's owner chose another kind. "shape": which of Studio's kinds it looks like, for the preview.
+$theme['menu'] = ['shape' => ['desktop' => 'sidebar', 'tablet' => 'bottom', 'mobile' => 'bottom'],
+    'own' => 'body .mr-side, body .mr-dock', 'reset' => '.is-member .mr-top, .is-member .mr-stage { margin-inline-start: 0; } .is-member.mr-shell { padding-bottom: 0; } .is-member .mr-top .mr-top-brand { display: block; }'];
+
 return $theme;

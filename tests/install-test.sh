@@ -30,7 +30,7 @@ for source in "$ROOT"/theme-packs/paywarr-*/; do
   (cd "$ROOT/theme-packs/$name/views" && find . -type f) | while read -r view; do cmp "$ROOT/theme-packs/$name/views/$view" "$pack/views/$view"; done
   cmp "$ROOT/themes/paywarr/views/parts/checkout/submit.blade.php" "$pack/views/parts/checkout/submit.blade.php"
   cmp "$ROOT/themes/paywarr/views/layouts/app.blade.php" "$pack/views/layouts/app.blade.php"
-  cat "$ROOT/theme-packs/common/common.css" "$ROOT/theme-packs/$name/appearance.css" | cmp - "$pack/css/appearance.css"
+  cat "$ROOT/theme-packs/common/common.css" "$ROOT/themes/paywarr/data/studio/components.css" "$ROOT/theme-packs/$name/appearance.css" | cmp - "$pack/css/appearance.css"
   for font in "$ROOT/theme-packs/$name"/fonts/*; do [ ! -e "$font" ] || cmp "$font" "$public/assets/$(basename "$font")"; done
   file="$(php -r '$m = json_decode(file_get_contents($argv[1]), true, flags: JSON_THROW_ON_ERROR); echo $m["themes/".$argv[2]."/css/appearance.css"]["file"];' "$public/manifest.json" "$name")"
   cmp "$pack/css/appearance.css" "$public/$file"

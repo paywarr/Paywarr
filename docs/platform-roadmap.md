@@ -211,3 +211,9 @@ Optional BTC block counter follow-up: use the documented store wallet transactio
 ## Legacy server identity (#150)
 
 [Inventory and migration gates](server-identity-migration.md): phase 1 adds a read-only database inventory and extends the existing real SQLite/MariaDB upgrade/restore fixture with server identity, settings and queue history. No runtime or persisted rename in this phase; require green CI and subsequent explicit migration work before closing #150.
+
+## Paywarr Studio V3
+
+[S0 audit and S1–S10 gates](paywarr-studio-v3.md) · [handover](studio-v3/HANDOVER.md) · [open decisions](studio-v3/DECISIONS.md) · [designs and recommendation](studio-v3/DESIGN.md) · [specification](studio-v3/SPEC.md) · [implementation](studio-v3/IMPLEMENTATION.md)
+
+S0 documents feasibility on the merged Next Experience views. Extend optional Theme Studio and the six native packs. Prioritize protected regions and concurrent edit safety before broader page editing. **Design approved by the owner (checkpoint 2026-12-26):** Storyline (prototype C) with the resizable panels and advanced tools of A and the guided setup and ready-made ideas of B. Staff change freely between customer, all pages and one page; the page overview uses light outlines with lazy loading. **S1–S9 are built** on draft PR #294 (Claude, 2026-12-26); S10 needs real devices, a screen reader by ear and the owner's word on the earlier editor ([state](studio-v3/PROGRESS.md#claude-from-2026-12-26)). Nothing is merged. Keep existing settings and classic admin usable during rollback.

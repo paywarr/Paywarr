@@ -2,6 +2,7 @@
 <header class="nv-header">
     <x-navigation.scope class="nv-top">
         <div class="nv-brand">@include('parts.nav.brand')</div>
+        @include('parts.nav.studio-bar')
         @auth
         <x-find />
         @else

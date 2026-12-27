@@ -52,6 +52,26 @@ customers will see it on the right.
 - It needs the permission to change settings (`admin.settings.update`).
 - Uninstalling it removes the drafts and the versions. What is published stays.
 
+# Storyline
+
+*Storyline*, at the top of Theme Studio, builds pages from parts and lets you decide who sees each of them. It works beside the fields above,
+in the six designs of Paywarr, and changes nothing until you publish.
+
+- **Three views of one draft:** *Customer* (one page as one kind of customer), *Pages* (all of them) and *Edit*. Change freely; nothing is lost.
+- **Customers:** guest, new, active, several subscriptions, unpaid and expired. Paint the squares under the page to choose who sees a part;
+  *Who* also has products, categories and kinds of screen. It decides what is shown, never what somebody may do.
+- **Parts:** drag them in from *Widgets*, or press one to place it after the chosen part. The keys do everything dragging does (*Keys* lists them).
+  Membership, products, cart, totals, payment, invoices and sign-in cannot be moved or removed.
+- **Design:** colors, text, room, corners and shadow for the theme, one page or one part, for all screens or only one. Each value says where it
+  comes from and can be given back. *Advanced* adds every value, movement for each part and CSS. CSS is limited to looks: what could hide a price, cover a button or
+  fetch something from elsewhere is refused, with the reason.
+- **Menu:** a kind for computer, tablet and phone, with groups, own names, icons and links. Home, Billing and Account stay.
+- **Themes:** copy a design under your own name, move the copy to another design with your changes kept, and save it to a file.
+- **The draft saves itself.** *Publish* first lists what customers will notice and what must be put right. *History* brings an earlier version back to the draft.
+  If somebody else published meanwhile, both changes are kept where they do not meet, and you choose where they do.
+- **Previews** use made-up customers, never real ones, and ask no connected service. *Story* can show what a page says when a media server is slow or away.
+- Rights for roles: edit, preview, publish, import and restore.
+
 # Audit of Paymenter 1.5.9's theme system
 
 Read from Paymenter v1.5.9's source and the bundled designs

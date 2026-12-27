@@ -15,7 +15,7 @@
 @if($as === 'tabs')
 <nav class="jd-tabs" aria-label="{{ __('Main pages') }}">
     @foreach(array_intersect_key($places, array_flip($dock)) as $link)
-    <a href="{{ $link['url'] }}" @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="$link['icon']" aria-hidden="true" /><span>{{ $link['name'] }}</span><x-navigation.count :link="$link" /></a>
+    <a href="{{ $link['url'] }}" @if(!empty($link['screens'])) data-screens="{{ implode(' ', $link['screens']) }}" @endif @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="$link['icon']" aria-hidden="true" /><span>{{ $link['name'] }}</span><x-navigation.count :link="$link" /></a>
     @endforeach
 </nav>
 @else
@@ -23,7 +23,7 @@
 <nav class="jd-ways" data-pw-places aria-label="{{ __('Main pages') }}">
     @foreach($places as $link)
     @php($say = $behind[$link['key']] ?? null)
-    <a class="jd-way" href="{{ $link['url'] }}" @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><b>{{ $link['name'] }}<x-navigation.count :link="$link" /></b>@if($say)<span aria-hidden="true"><b>{{ $say[0] }}</b>{{ $say[1] }}</span>@endif</a>
+    <a class="jd-way" href="{{ $link['url'] }}" @if(!empty($link['screens'])) data-screens="{{ implode(' ', $link['screens']) }}" @endif @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><b>{{ $link['name'] }}<x-navigation.count :link="$link" /></b>@if($say)<span aria-hidden="true"><b>{{ $say[0] }}</b>{{ $say[1] }}</span>@endif</a>
     @endforeach
     <i class="jd-lens" aria-hidden="true"></i>
     <x-navigation.more :links="$more" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false; $el.firstElementChild.focus()" />

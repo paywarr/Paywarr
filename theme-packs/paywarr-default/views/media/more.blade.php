@@ -1,4 +1,4 @@
-{{-- What the media servers know, drawn after the page has shown (docs/media-experience.md, mediaMore()). Each part goes to its place on Home; one that nothing gave is left out. --}}
+{!! (require base_path('themes/paywarr/data/region.php'))('dashboard.media', $media) !!}{{-- What the media servers know, drawn after the page has shown (docs/media-experience.md, mediaMore()). Each part goes to its place on Home; one that nothing gave is left out. --}}
 @php($media += ['playing' => [], 'shelves' => [], 'episodes' => [], 'requests' => null, 'library' => [], 'libraries' => [], 'coming' => [], 'comingUrl' => null, 'stats' => null, 'states' => [], 'streams' => 0])
 @php($t = '\Paymenter\Extensions\Servers\Paywarr\Paywarr::t')
 @php($w = require base_path('themes/paywarr/data/media-words.php'))

@@ -82,3 +82,11 @@ Select competencies by task: design (UX, web design, QA); payments (backend, sec
 ## BTCPay completion work
 
 Read `docs/platform-roadmap.md` (Bitcoin gateway) and `docs/btcpay-gateway.md` on develop before changing the gateway. PR #183 already implements automatic credit, signed webhooks, Lightning and the customer/staff pages. Reuse the existing gateway and native Paymenter lifecycle; do not recreate them. Refunds are a separate planned capability, disabled by default, with separate least-privilege permissions and provider-controlled payout. Never mark simulated provider results as real receipt evidence or enable mainnet before the documented gates. No hardcoded customer/admin strings, no changes to MoneroPay or Bitcart unless a proven shared-claim regression requires a scoped fix. Keep the private roadmap evidence current. Do not merge or publish without explicit owner approval.
+
+## Paywarr Studio V3
+
+Follow the shared [checkpoint procedure](AGENTS.md#studio-v3-checkpoints) on takeover, at every milestone and before expensive work. Read the [design handover](docs/studio-v3/HANDOVER.md) before prototyping. Keep prototypes separate from runtime views. Claude owns the production work since 2026-12-26 (branch `feature/studio-v3`, draft PR #294); all phases to S9 are built, S10 waits for real devices and the owner.
+
+- The server judges every whole document (`themes/paywarr/data/studio/`, below the editor so pages survive without it); the browser (`public/paywarr/studio/`, plain modules, no build step) asks the same questions only to explain. A new rule goes in both, with the reason in the same words.
+- What an extension adds comes through the event `paywarr.studio`, never as a name in the editor. Editor texts are English in the modules and translated through the words the page sends.
+- Tests: `tests/studio/` (`editor.mjs`, `browser.cjs [engine] [group]`, and the PHP files the overlay runs on both databases).

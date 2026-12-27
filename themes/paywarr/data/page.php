@@ -6,6 +6,8 @@ return function (): string {
 
     return match (true) {
         $route === 'home', $route === 'dashboard' => $route,
+        $route === 'login' => 'login',
+        str_ends_with($route, '.watch') => 'watch',
         in_array($route, ['cart', 'products.checkout'], true) => 'checkout',
         in_array($route, ['category.show', 'products.show'], true) => 'shop',
         str_starts_with($route, 'services') => 'services',

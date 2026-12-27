@@ -13,6 +13,9 @@
             <b x-show="!dirty">{{ __($changes ? 'Draft' : ($draft ? 'Draft without changes' : 'Published')) }}</b>
             <span>{{ $changes ? trans_choice('{1} :count change customers don\'t see|[2,*] :count changes customers don\'t see', count($changes)) : __($active ? 'This is what customers see' : 'The shop uses another design') }}</span>
         </p>
+        @if($this::allowsStudio('edit') && $this::allowsStudio('preview') && \Paymenter\Extensions\Others\PaywarrThemeStudio\Designs::supportsLayout($this->design))
+            <a href="{{ $this::getUrl(['studio' => 'storyline', 'design' => $this->design]) }}" x-show="!dirty">{{ __('Storyline') }}</a>
+        @endif
         <span class="ts-gap"></span>
         <div class="ts-set" role="group" aria-label="{{ __('Width') }}">
             @foreach([390 => ['Phone', 'ri-smartphone-line'], 820 => ['Tablet', 'ri-tablet-line'], 1440 => ['Computer', 'ri-computer-line']] as $width => [$name, $icon])

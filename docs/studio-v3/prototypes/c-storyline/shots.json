@@ -1,0 +1,14 @@
+[
+{"name":"wall-active-customer"},
+{"name":"wall-guest","do":["set stage guest"]},
+{"name":"focused-edit","do":["page dashboard","look edit","sel @1","group style"]},
+{"name":"page-part-in-hand","do":["page dashboard","sel @1","group look"]},
+{"name":"paint-who-sees-it","do":["page dashboard","set stage expired","onlyFor expired"]},
+{"name":"widgets-dragged-up","do":["page dashboard","low widgets"],"drag":["[data-key='w-core.text']",1]},
+{"name":"unpaid-light-default","do":["set theme light","parent default","page dashboard","set stage unpaid","lens design"]},
+{"name":"command","do":["page dashboard","sel @2"],"js":"Studio.ui.find='invoice';Studio.act('open find')"},
+{"name":"advanced-all-tracks","do":["set mode advanced","page dashboard","set spine true","sel @3","group style"]},
+{"name":"phone-page","w":390,"h":844,"do":["page dashboard","sel @1"]},
+{"name":"phone-wall","w":390,"h":844,"do":["low story"]},
+{"name":"phone-part-sheet","w":390,"h":844,"do":["page dashboard","sel @1","group content"]}
+]

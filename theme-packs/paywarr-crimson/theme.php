@@ -60,4 +60,8 @@ $theme['parts']['button'] .= ', .cr-btn';
 $theme['parts']['card'] .= ', .cr-pane';
 $theme['space'] = ['--cr-gap' => 20, '--cr-pad' => 26];
 
+// The member's own menu, and what it holds in place: gone on the screens where Theme Studio's owner chose another kind. "shape": which of Studio's kinds it looks like, for the preview.
+$theme['menu'] = ['shape' => ['desktop' => 'top', 'tablet' => 'bottom', 'mobile' => 'bottom'],
+    'own' => 'body .cr-tabs, .cr-member .cr-top .cr-words, .cr-member .cr-head', 'reset' => 'body[data-paywarr-theme="paywarr-crimson"].wh-v2:has(.cr-tabs) { --cr-dock: 0px !important; }'];
+
 return $theme;

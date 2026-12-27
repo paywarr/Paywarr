@@ -15,6 +15,7 @@ parameters:
     paths:
         - /app/extensions/Servers/Paywarr
         - /app/extensions/Others/PaywarrThemeStudio
+        - /src/themes/paywarr/data/studio
         - /app/extensions/Others/PaywarrConsole
     tmpDir: /tmp/phpstan
     ignoreErrors:

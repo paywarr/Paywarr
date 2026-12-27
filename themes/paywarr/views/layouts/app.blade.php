@@ -26,6 +26,7 @@
     @vite(['themes/paywarr/css/v2.css'], 'paywarr')
     @includeIf('layouts.pack-styles')
     @include('layouts.shape')
+    @include('layouts.studio')
 
     @if (config('settings.favicon'))
     <link rel="icon" href="{{ Storage::url(config('settings.favicon')) }}">
@@ -53,7 +54,7 @@
 
 {{-- Paywarr: light or dark follows the design's background color; a design that is both follows the class on <html> (layouts/mode). "theme" stays defined for anything that reads it. --}}
 @php($privateGuest = app()->bound('wizarr.guestLocked') && app('wizarr.guestLocked'))
-<body data-paywarr-theme="{{ config('settings.theme') }}" data-pw-page="{{ $look['page'] }}" data-pw-hero="{{ theme('hero_layout', 'design') }}" data-pw-columns="{{ theme('plan_columns', 'design') }}" data-pw-plans="{{ theme('art_plans', 'films') }}" @if(theme('art_front')) data-pw-front @endif @if(theme('art_door')) data-pw-door @endif @if($look['background']) data-pw-background @endif class="wh-v2 {{ (isset($sidebar) && $sidebar) ? 'hub-has-sidebar' : '' }} {{ $light || $mode ? '' : 'dark' }} w-full bg-background text-base min-h-screen flex flex-col antialiased {{ theme('motion', true) ? 'ag-motion' : '' }}"
+<body data-paywarr-theme="{{ config('settings.theme') }}" data-pw-page="{{ $look['page'] }}" @if(request()->routeIs('cart', 'products.checkout', 'invoices.show', 'services.upgrade', 'account.*', 'login', 'register', 'password.*', '2fa', 'verification.*')) data-pw-guarded @endif data-pw-hero="{{ theme('hero_layout', 'design') }}" data-pw-columns="{{ theme('plan_columns', 'design') }}" data-pw-plans="{{ theme('art_plans', 'films') }}" @if(theme('art_front')) data-pw-front @endif @if(theme('art_door')) data-pw-door @endif @if($look['background']) data-pw-background @endif class="wh-v2 {{ (isset($sidebar) && $sidebar) ? 'hub-has-sidebar' : '' }} {{ $light || $mode ? '' : 'dark' }} w-full bg-background text-base min-h-screen flex flex-col antialiased {{ theme('motion', true) ? 'ag-motion' : '' }}"
     x-cloak
     x-data="{ theme: '{{ $light ? 'light' : 'dark' }}', isDark: {{ $light ? 'false' : 'true' }} }"
 >
@@ -61,6 +62,7 @@
     <div class="ag-backdrop" aria-hidden="true"><span></span><span></span><span></span></div>
     {!! hook('body') !!}
     @include('layouts.shell')
+    @include('parts.nav.studio')
     @livewireScriptConfig
     {!! hook('footer') !!}
 </body>

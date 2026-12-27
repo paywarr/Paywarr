@@ -19,8 +19,9 @@ for source do
     cp -R "$base/views" "$theme/views"
     cp -R "$packs/common/views/." "$theme/views/"
     cp -R "$source/views/." "$theme/views/"
+    if [ -f "$source/studio-variants.json" ]; then cp "$source/studio-variants.json" "$theme/"; fi
     cp "$source/theme.php" "$theme/theme.php"
-    cat "$packs/common/common.css" "$source/appearance.css" > "$theme/css/appearance.css"
+    cat "$packs/common/common.css" "$base/data/studio/components.css" "$source/appearance.css" > "$theme/css/appearance.css"
     # Fonts of its own, next to the stylesheet: url(name.woff2).
     if [ -d "$source/fonts" ]; then cp "$source"/fonts/* "$assets/assets/"; fi
     # Pictures of its own, the same way.

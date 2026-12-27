@@ -57,6 +57,7 @@ jobs:
 
       - uses: ./.github/actions/chromium
         with:
+          # Browser coverage for Studio shares this Playwright installation.
           prefix: tests/banner
 
       - name: Browser test of the access box
@@ -67,6 +68,10 @@ jobs:
           node btcpay-checkout.test.cjs
           node monero-wallet.test.cjs
           node dashboard-theme.test.cjs
+          node --test ../studio/editor.mjs
+          NODE_PATH="$PWD/node_modules" node ../studio/browser.cjs
+          node_modules/.bin/playwright install firefox
+          NODE_PATH="$PWD/node_modules" node ../studio/browser.cjs firefox
 
       - name: install.sh on a made-up Paymenter folder
         run: bash tests/install-test.sh

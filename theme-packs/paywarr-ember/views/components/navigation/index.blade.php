@@ -11,7 +11,7 @@
     <a class="em-logo" href="{{ route('dashboard') }}" aria-label="{{ config('app.name') }}" wire:navigate><x-logo class="h-8" /></a>
     <div class="em-places" data-pw-places>
         @foreach($places as $link)
-        <a href="{{ $link['url'] }}" @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="$link['icon']" aria-hidden="true" /><span>{{ $link['name'] }}</span><x-navigation.count :link="$link" /></a>
+        <a href="{{ $link['url'] }}" @if(!empty($link['screens'])) data-screens="{{ implode(' ', $link['screens']) }}" @endif @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="$link['icon']" aria-hidden="true" /><span>{{ $link['name'] }}</span><x-navigation.count :link="$link" /></a>
         @endforeach
     </div>
     <x-navigation.more :links="$more" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false; $el.firstElementChild.focus()"><x-ri-more-2-line aria-hidden="true" /></x-navigation.more>
@@ -22,6 +22,7 @@
         <div class="em-brand">@include('parts.nav.brand')</div>
         @if($member)
         <b class="em-here">{{ $here }}</b>
+        @include('parts.nav.studio-bar')
         <x-finder :links="collect($places)->values()->merge(collect($places)->flatMap(fn ($place) => $place['links']))->merge($more)->merge($accountLinks)" />
         @else
         <nav class="em-links" aria-label="{{ __('Main pages') }}">

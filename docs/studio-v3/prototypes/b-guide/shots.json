@@ -1,0 +1,14 @@
+[
+{"name":"overview-and-ideas"},
+{"name":"look","do":["go look"]},
+{"name":"idea-former-customers","do":["idea back"]},
+{"name":"page-from-top-to-bottom","do":["go page dashboard"]},
+{"name":"part-as-questions","do":["sel @1","q look"]},
+{"name":"library","do":["go page dashboard","addHere main 1"]},
+{"name":"menu-on-a-phone","do":["set device mobile","go menu"]},
+{"name":"advanced-dark-ember","do":["set theme dark","parent ember","set mode advanced","sel @1","q style"]},
+{"name":"publish-with-problems","do":["idea sale","token theme - muted #55585f","open publish"]},
+{"name":"phone-guide","w":390,"h":844},
+{"name":"phone-part","w":390,"h":844,"do":["sel @1"]},
+{"name":"phone-see","w":390,"h":844,"do":["side see"]}
+]

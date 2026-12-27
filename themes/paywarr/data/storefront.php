@@ -56,6 +56,8 @@ return function ($categories): array {
         ])->all(),
     ])->all();
 
+    request()->attributes->set('paywarr.studio.shelves', $shelves);
+
     // The parts under the welcome, in the order chosen in the design's fields.
     $parts = ['plans', 'guide', 'faq'];
     $blocks = array_values(array_intersect((require __DIR__ . '/chosen.php')('home_blocks'), $parts)) ?: $parts;

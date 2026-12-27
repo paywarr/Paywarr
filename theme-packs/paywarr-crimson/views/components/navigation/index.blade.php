@@ -7,6 +7,7 @@
         @else
         <x-navigation.places as="words" />
         @endguest
+        @include('parts.nav.studio-bar')
         <div class="cr-tools">
             @auth
             <x-servers />
