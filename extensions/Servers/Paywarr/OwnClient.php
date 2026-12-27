@@ -109,15 +109,24 @@ class OwnClient implements MediaAccessClient
     public function watching(int $user, int $limit = 20): array
     {
         if ($this->type !== 'jellyfin') {
-            return ['resume' => [], 'next' => []];
+            return ['resume' => [], 'next' => [], 'unread' => false];
         }
         $id = rawurlencode($this->remoteId('users', $user));
         $rows = fn (string $path) => array_values(array_filter((array) ($this->json('GET', $path)['Items'] ?? []), fn ($item) => is_array($item) && preg_match('/^[A-Za-z0-9-]{1,64}$/', (string) ($item['Id'] ?? '')) === 1));
 
-        return [
-            'resume' => $rows("/UserItems/Resume?userId=$id&limit=$limit&includeItemTypes=Movie,Episode&enableTotalRecordCount=false"),
-            'next' => $rows("/Shows/NextUp?userId=$id&limit=$limit&enableResumable=false&enableTotalRecordCount=false"),
-        ];
+        $result = ['resume' => [], 'next' => [], 'unread' => false];
+        foreach ([
+            'resume' => "/UserItems/Resume?userId=$id&limit=$limit&includeItemTypes=Movie,Episode&enableTotalRecordCount=false",
+            'next' => "/Shows/NextUp?userId=$id&limit=$limit&enableResumable=false&enableTotalRecordCount=false",
+        ] as $kind => $path) {
+            try {
+                $result[$kind] = $rows($path);
+            } catch (WizarrException $error) {
+                $result['unread'] = $result['unread'] || !$error->isNotFound();
+            }
+        }
+
+        return $result;
     }
 
     /** An answer as a picture; null when it is something else, or a drawing that could carry a script. */

@@ -12,7 +12,7 @@
 <div data-place="pd-continue">
 <section class="pd-film" aria-labelledby="pd-go" x-data="{ lit: 0 }">
     <h2 class="sr-only" id="pd-go">{{ $t('Continue watching') }}</h2>
-    <div class="pd-film-back" aria-hidden="true">@foreach($lit as $i => $item)<img src="{{ $item['backdrop'] ?? $item['src'] }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="(max-width: 60rem) 100vw, 1100px" @endif alt="" @if($i) loading="lazy" @endif decoding="async" referrerpolicy="no-referrer" onerror="this.srcset ? this.removeAttribute('srcset') : this.remove()" x-bind:class="lit === {{ $i }} && 'is-lit'" @class(['is-lit' => $i === 0])>@endforeach</div>
+    <div class="pd-film-back" aria-hidden="true">@foreach($lit as $i => $item)@if($item['backdrop'] ?? $item['src'])<img src="{{ $item['backdrop'] ?? $item['src'] }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="(max-width: 60rem) 100vw, 1100px" @endif alt="" @if($i) loading="lazy" @endif decoding="async" referrerpolicy="no-referrer" onerror="this.srcset ? this.removeAttribute('srcset') : this.remove()" x-bind:class="lit === {{ $i }} && 'is-lit'" @class(['is-lit' =>@endif $i === 0])>@endforeach</div>
     @foreach($lit as $i => $item)
     @php($now = $w['item']($item))
     <div class="pd-film-now" x-show="lit === {{ $i }}" @if($i) x-cloak @endif>

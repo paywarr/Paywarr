@@ -34,6 +34,8 @@ def handle(state: dict, kind: str, method: str, path: str, body: dict, headers, 
         if find(query.get("userId")) is None:
             return 404, {"title": "User not found"}
         items = st.get("resume" if path.endswith("Resume") else "next", {}).get(query["userId"], [])
+        if isinstance(items, int):
+            return items, {"title": "Watch list unavailable"}
         return 200, {"Items": items, "TotalRecordCount": 0, "StartIndex": 0}
     if method == "GET" and path == "/System/Info":
         return 200, {"Id": "srv-" + kind, "ServerName": kind.title() + " at home", "Version": "10.10.3"}

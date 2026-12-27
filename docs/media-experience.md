@@ -148,6 +148,10 @@ is read, never when it is kept.
 A part that fails or takes too long is left out and logged; the others are shown. Several Tautulli count as one: when one
 of them is down, all keep the last good answer.
 
+Plex progress comes from the configured Tracearr or Tautulli source. A Plex connection alone gives customers a way into
+Plex. Jellyfin 10.9 or newer also reads resume progress directly for the linked Jellyfin user. Resume and Next Up are
+independent. Continue watching shows known progress even if a title's artwork is unavailable.
+
 ## What the servers cannot do
 
 | Wish | Plex | Jellyfin | Emby | Silo |

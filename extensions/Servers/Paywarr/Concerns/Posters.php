@@ -252,7 +252,7 @@ trait Posters
         foreach ($plays as $p) {
             $percent = (float) ($p['percent'] ?? 0);
             $key = strtolower(($p['show'] ?? '') . '|' . $p['title']);
-            if (isset($titles[$key]) || $p['path'] === '') {
+            if (isset($titles[$key])) {
                 continue;
             }
             $titles[$key] = $percent >= 3 && $percent <= 90 && empty($p['watched']) ? $p : false;
@@ -325,6 +325,7 @@ trait Posters
         $key = 'paywarr:plays:v3:' . $user->id;
         $kept = Cache::remember($key, 600, function () use ($user) {
             $plays = [];
+            $unread = false;
             $services = $this->dashboardServices($user);
             if ($this->playSource() !== null) {
                 try {
@@ -341,10 +342,9 @@ trait Posters
                             'path' => self::isPosterPath($poster) ? $poster : '', 'art' => $this->backdropPath($p), 'id' => (string) ($p['rating_key'] ?? ''), 'at' => strtotime((string) ($p['started_at'] ?? '')) ?: 0];
                     }
                 } catch (Throwable $e) {
-                    // Without Tracearr's plays.
+                    $unread = true;
                 }
             }
-            $unread = false;
             foreach ($this->siloUsers($services) as $silo) {
                 try {
                     foreach ($silo['client']->watchHistory($silo['id'], 50) as $p) {
@@ -446,8 +446,13 @@ trait Posters
                 $client = $record !== null ? $this->instanceForServer($record)->ownClient() : null;
                 foreach ($client ? $users : [] as $user) {
                     try {
-                        foreach ($client->watching((int) $user['id']) as $kind => $items) {
-                            array_push($found[$kind], ...array_map(fn ($item) => self::jellyfinItem($item, $record, $label), $items));
+                        $watching = $client->watching((int) $user['id']);
+                        foreach (['resume', 'next'] as $kind) {
+                            array_push($found[$kind], ...array_map(fn ($item) => self::jellyfinItem($item, $record, $label), $watching[$kind]));
+                        }
+                        if ($watching['unread']) {
+                            $found['unread'] = true;
+                            Log::info('Paywarr: a Jellyfin watch list was unavailable on server ' . $record . '.');
                         }
                     } catch (Throwable $e) {
                         // 404: a user it does not know, or a Jellyfin from before 10.9. That is an answer.
@@ -561,7 +566,7 @@ trait Posters
         foreach ($items as $item) {
             $url = (string) ($item['url'] ?? '');
             $label = $item['type'] === 'episode' && ($item['show'] ?? '') !== '' ? $item['show'] : $item['title'];
-            $card = '<img src="' . $e($item['src']) . '" alt="' . ($titles ? $e($label) : '') . '" loading="lazy" onerror="this.parentNode.style.display=\'none\'" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:.7rem;background:rgba(127,127,127,.18);display:block">'
+            $card = (empty($item['src']) ? '' : '<img src="' . $e($item['src']) . '" alt="' . ($titles ? $e($label) : '') . '" loading="lazy" onerror="this.remove()" style="width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:.7rem;background:rgba(127,127,127,.18);display:block">')
                 . (isset($item['percent']) ? '<div style="height:4px;border-radius:4px;background:rgba(127,127,127,.3);margin-top:.35rem;overflow:hidden"><div style="height:100%;width:' . (int) $item['percent'] . '%;background:#0891b2"></div></div>' : '')
                 . ($titles ? '<div style="font-size:.85rem;font-weight:600;margin-top:.35rem;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical">' . $e($label) . '</div>' : '')
                 . ($titles && ($item['count'] ?? 0) > 1 ? '<div style="font-size:.78rem;opacity:.7">👀 ' . $e(self::t(':n watched it this week', ['n' => (int) $item['count']])) . '</div>' : '');
@@ -607,16 +612,17 @@ trait Posters
         $all = $allowed && ($this->showsMedia('new') || $this->showsMedia('popular')) ? $this->shelves() : ['new' => [], 'popular' => []];
         $recs = $allowed && $this->showsMedia('because') ? $this->recommendations($user) : ['seed' => null, 'items' => []];
         $bad = Cache::get('paywarr:posters:bad', []);
-        $shelf = fn (array $items, int $limit) => array_map(function (array $item) use ($links) {
+        $shelf = fn (array $items, int $limit, bool $requireArtwork = true) => array_map(function (array $item) use ($links, $bad) {
             $base = $links[$item['server_type'] ?? ''] ?? '';
             $url = $base === '' ? '' : self::titleLink($item, $base);
+            $src = $item['path'] !== '' && !isset($bad[$item['key']]) ? $this->posterSrc($item['key']) : null;
 
-            return $item + ['src' => $this->posterSrc($item['key']), 'url' => $url, 'direct' => $url !== $base];
-        }, self::usablePosters($items, $bad, $limit));
+            return $item + ['src' => $src, 'url' => $url, 'direct' => $url !== $base];
+        }, self::usablePosters($items, $requireArtwork ? $bad : [], $limit));
         $on = fn (string $part, callable $items) => $this->showsMedia($part) ? $items() : [];
 
         $shelves = [
-            'continue' => $on('continue', fn () => array_map(fn (array $item) => $this->withBackdrop($item, $bad), $shelf($this->continueWatching($user), 12))),
+            'continue' => $on('continue', fn () => array_map(fn (array $item) => $this->withBackdrop($item, $bad), $shelf($this->continueWatching($user), 12, requireArtwork: false))),
             // A server of the shop's own did not say what the customer started.
             'unread' => $this->showsMedia('continue') && $this->myPlays($user)['unread'],
             'next' => $on('continue', fn () => $shelf($this->myPlays($user)['next'], 12)),
@@ -626,7 +632,7 @@ trait Posters
             'popular' => $on('popular', fn () => $shelf($inCatalog($all['popular']), 20)),
         ];
         $shown = array_merge($shelves['continue'], $shelves['next'], $shelves['seen'], $shelves['because']['items'], $shelves['new'], $shelves['popular']);
-        self::givePictures((string) $user->id, array_merge(array_column($shown, 'path', 'key'), ...array_column($shown, 'arts')));
+        self::givePictures((string) $user->id, array_merge(array_column(array_filter($shown, fn ($item) => !empty($item['src'])), 'path', 'key'), ...array_column($shown, 'arts')));
 
         return $shelves;
     }

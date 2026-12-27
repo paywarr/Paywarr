@@ -23,7 +23,7 @@
         @foreach($shelves['continue'] as $item)
         @php($url = $item['url'] ?? '')
         <li>
-            <img src="{{ $item['backdrop'] ?? $item['src'] }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="(max-width: 40rem) 85vw, 22rem" @endif alt="" loading="lazy" decoding="async" onerror="this.remove()">
+            @if($item['backdrop'] ?? $item['src'])<img src="{{ $item['backdrop'] ?? $item['src'] }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="(max-width: 40rem) 85vw, 22rem" @endif alt="" loading="lazy" decoding="async" onerror="this.remove()">@endif
             <div><b>{{ $name($item) }}</b><small>{{ implode(', ', array_filter([$part($item), $left($item), $item['server'] ?? ''])) }}</small>
                 <span class="wa-bar" aria-hidden="true"><i style="width: {{ (int) $item['percent'] }}%"></i></span>
                 @if($url)<a href="{{ $url }}" target="_blank" rel="noopener">{{ !empty($item['direct']) ? $t('Go on') : $t('Open the server') }}<span class="sr-only">: {{ $name($item) }}</span></a>@endif</div>

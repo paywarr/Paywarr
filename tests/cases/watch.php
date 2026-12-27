@@ -71,6 +71,9 @@ test('watch: Jellyfin tells what one user started and what comes next, by its ow
         $found = mediaCall($ext, 'ownWatching', [$service]);
         same([['Harbour', 40.0, 3600000, 'cover:9:m1', 'art:9:m1']], array_map(fn ($p) => [$p['title'], round($p['percent'], 1), $p['left'], $p['path'], $p['art']], $found['resume']), 'hers, not Bo\'s, and nothing with an ID that is none');
         same([['Tides', 'The Third', 1, 3, 'cover:9:s1', 'e3']], array_map(fn ($p) => [$p['show'], $p['title'], $p['season'], $p['episode'], $p['path'], $p['id']], $found['next']), 'the series\' poster, the episode\'s own link');
+        stub('/_test/set', ['jellyfin' => ['next' => ['u-anna' => 503]]]);
+        $partial = mediaCall($ext, 'ownWatching', [$service]);
+        same([$found['resume'], [], true], [$partial['resume'], $partial['next'], $partial['unread']], 'Next Up failing keeps valid Resume items');
 
         $older = ['title' => 'Harbour', 'show' => '', 'percent' => 12.0, 'watched' => false, 'path' => '/p', 'at' => time() - 7200];
         $plays = [$found['resume'][0], $older];
@@ -89,10 +92,34 @@ test('watch: Jellyfin tells what one user started and what comes next, by its ow
         same([], mediaCall($ext, 'ownWatching', [$service])['resume'], 'an answer that is none: nothing');
         \TestWizarr::$additionalServers = [(object) ['id' => 9, 'name' => 'North', 'extension' => 'Paywarr', 'settings' => settings(['api_key' => 'changed'] + $settings)]];
         same(['resume' => [], 'next' => [], 'unread' => true], mediaCall(own('jellyfin', ['api_key' => 'changed']), 'ownWatching', [$service]), 'refused: not known, which is not "nothing started"');
-        same(['resume' => [], 'next' => []], (new ReflectionMethod(Paywarr::class, 'ownClient'))->invoke(own('emby'))->watching(1), 'Emby is not asked');
+        same(['resume' => [], 'next' => [], 'unread' => false], (new ReflectionMethod(Paywarr::class, 'ownClient'))->invoke(own('emby'))->watching(1), 'Emby is not asked');
     } finally {
         \TestWizarr::$additionalServers = [];
         stub('/_test/reset');
+    }
+});
+
+test('watch: an owned Plex or Jellyfin title stays visible without a poster', function () {
+    $W = Paywarr::class;
+    $cache = \Illuminate\Support\Facades\Cache::class;
+    $user = (object) ['id' => 204];
+    $plex = ['title' => 'North Shore', 'type' => 'movie', 'server_type' => 'plex', 'id' => '42', 'path' => '', 'percent' => 40];
+    $jellyfin = ['title' => 'Harbour', 'type' => 'movie', 'server_type' => 'jellyfin', 'id' => 'm1', 'path' => 'cover:9:m1', 'percent' => 55];
+    $items = array_map(fn ($item) => $item + ['key' => $W::posterKey($item['path'])], $W::continueTitles([$plex, $jellyfin]));
+    $cache::put('paywarr:plays:v3:204', ['continue' => $items, 'seen' => [], 'next' => [], 'unread' => false], 60);
+    $cache::put('paywarr:posters:bad', [$W::posterKey($jellyfin['path']) => true], 60);
+    try {
+        $shelves = mediaCall(ext(), 'posterShelves', $user, [
+            ['label' => 'Open Plex', 'url' => 'https://app.plex.tv/'],
+            ['label' => 'Open Jellyfin', 'url' => 'https://watch.example.test/'],
+        ], [], ['one' => 'plex', 'two' => 'jellyfin']);
+        same([['North Shore', null, 'https://app.plex.tv/'], ['Harbour', null, 'https://watch.example.test/web/index.html#/details?id=m1']],
+            array_map(fn ($item) => [$item['title'], $item['src'], $item['url']], $shelves['continue']), 'the title and usable link are kept');
+        same([], $cache::get('paywarr:pictures:204'), 'no unusable poster path is granted');
+    } finally {
+        foreach (['paywarr:plays:v3:204', 'paywarr:posters:bad', 'paywarr:pictures:204', 'paywarr:pictures:kept:204'] as $key) {
+            $cache::forget($key);
+        }
     }
 });
 
