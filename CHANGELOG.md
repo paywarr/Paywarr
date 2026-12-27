@@ -5,12 +5,13 @@ Paywarr continues its existing version series. Earlier releases remain available
 ## 2.30.0
 
 New designs, a new administration, a visual design editor and much more for shops with media servers. The admin stays as it is until you
-choose the new one. A shop on the Paywarr Theme gets a new design, and every shop has one thing to do first ([below](#before-you-update)).
+choose the new one. A shop on the Paywarr Theme gets a new design, and a shop on MariaDB has one thing to do first ([below](#before-you-update)).
 
 ### Before you update
 
 - **Back up the database, the key (`/app/var`) and the uploads.** The image goes from Paymenter 1.5.9 to 1.6.1 and the database gets new tables. Going back to 2.29.0 needs that backup.
-- **A shop from 2.29.0 or earlier does not start before you confirm the backup.** Stop the container, take the backup, and add the variable `PAYWARR_SERVER_IDENTITY_CUTOVER` with the value `1` to it (in Unraid: Edit → Add another Path, Port, Variable). Then update and start. Without it the container stops again, changes nothing, and says why in its log. Remove the variable when the shop runs. A new shop does not need it ([why](docs/server-identity-migration.md#canonical-cutover-candidate--not-yet-approved-or-published)).
+- **With the built-in database (SQLite)** the image also copies the database by itself before the upgrade, to `database-before-upgrade.sqlite` in `/app/var`. It needs as much free room as the database takes. If the copy fails, the container stops, changes nothing and says why in its log. Delete the file when you no longer need it. It holds your customers' data and does not replace a backup of the whole folder.
+- **With MariaDB the shop does not start before you confirm the backup,** when a media server was added in 2.29.0 or earlier. Stop the container, take the backup, and add the variable `PAYWARR_SERVER_IDENTITY_CUTOVER` with the value `1` (in Unraid: Edit → Add another Path, Port, Variable). Then update and start. Without it the container stops and changes nothing. Remove the variable when the shop runs. The same goes for an installation without Docker, whatever its database ([why](docs/server-identity-migration.md)).
 - **A shop on the Paywarr Theme** (now called Paywarr V2) opens in the new Paywarr Default, with its own texts, logo, pictures, layout and accent. Other colors do not come along. The old design can be chosen again under Settings → Theme ([how](docs/theme.md)). Shops on another design are not touched.
 - **A connection that answers with a redirect** (usually from http to https) stops working: enter the final address. This also goes for the alert webhook and the heartbeat URL.
 - **If Tracearr calls a media server something else than Paywarr does,** choose it on the server under *This server in Tracearr*. Until then what customers watched is left empty; the health check says which server it is ([why](docs/media-experience.md#whose-data-it-is)).

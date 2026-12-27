@@ -127,9 +127,12 @@ a consistent pre-cutover backup of DB, APP_KEY, uploads, extensions and
 configuration, and retain the exact previous image. Do not upgrade a running
 multi-replica installation. Inspect the read-only inventory above. Mixed server
 identities or case variants cause the database migration to fail closed. For
-the Docker upgrade, set `PAYWARR_SERVER_IDENTITY_CUTOVER=1` only for the
+the Docker upgrade with MariaDB, set `PAYWARR_SERVER_IDENTITY_CUTOVER=1` only for the
 maintenance cutover; startup refuses legacy records without this confirmation.
 Fresh/canonical databases need no flag. Remove the flag after verification.
+With the built-in SQLite the image needs no flag (owner, 2026-12-27): nothing else
+runs at that point, so `docker/copy-database.php` copies and checks the database first
+(`database-before-upgrade.sqlite`), and the start stops if it cannot.
 The non-Docker installer requires the same consent and moves old source outside
 extension discovery, retaining it for restore (do not skip the full backup).
 

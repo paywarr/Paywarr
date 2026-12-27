@@ -13,7 +13,7 @@ Target: stable 2.30.0, from 2.29.0. Being prepared since 2026-12-26; **not appro
 | Watch, My stats and requests against real media servers | Owner |
 | Customer pages, console and Storyline on a real phone | Owner; Storyline opened on an iPhone 2026-12-26 |
 | The payment check below, on the candidate's own image | Owner, on a test shop |
-| Shops from 2.29.0 stop at the first start until `PAYWARR_SERVER_IDENTITY_CUTOVER=1` is set | **Open decision, owner:** keep the stop, or let the container take the backup itself and go on. The upgrade test sets the variable, so it does not show this |
+| First start after 2.29.0 | Decided by the owner 2026-12-27: with SQLite the image copies the database itself and goes on; with MariaDB, or without Docker, the owner confirms a backup first. Both are in the upgrade test |
 | Approval to merge and to tag | Owner |
 
 ### The payment check
