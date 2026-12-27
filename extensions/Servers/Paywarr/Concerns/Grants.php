@@ -268,11 +268,14 @@ trait Grants
      */
     private function watchUrl(array $settings, array $properties = [], ?Service $service = null): string
     {
-        if ($this->isAdditionalGrant($this->grant)) {
+        if ($this->isOwn() || $this->isSilo()) {
             try {
                 $this->assertGrantConnection($properties);
+                $connection = $this->grantConnection();
+                $configured = $this->httpWatchAddress((string) $connection->config('public_url'));
+                $fallback = $this->isAdditionalGrant($this->grant) ? '' : $this->httpWatchAddress((string) ($settings['login_url'] ?? ''));
 
-                return $this->webAddress((string) $this->grantConnection()->config('public_url'));
+                return $configured ?: ($fallback ?: ($connection->isOwn() && $connection->config('media_type') === 'plex' ? 'https://app.plex.tv/' : ''));
             } catch (WizarrException) {
                 return '';
             }
@@ -297,6 +300,15 @@ trait Grants
         }
 
         return count($this->idList($settings['server_ids'] ?? null)) <= 1 ? $productUrl : '';
+    }
+
+    private function httpWatchAddress(string $address): string
+    {
+        $url = $this->webAddress($address);
+        $parsed = parse_url($url);
+
+        return is_array($parsed) && in_array(strtolower($parsed['scheme'] ?? ''), ['http', 'https'], true)
+            && !empty($parsed['host']) && !isset($parsed['user']) && !preg_match('/[\s\\\\]/', $url) ? $url : '';
     }
 
     /**
@@ -713,7 +725,8 @@ trait Grants
             return [];
         }
 
-        $all = $this->client()->users();
+        $client = $this->client();
+        $all = $client->users();
         $found = $this->invitationUsers($invitation ?? [], $all);
 
         // Recorded users are only trusted when id AND username still match;
@@ -726,7 +739,7 @@ trait Grants
                     $matched = true;
                 }
             }
-            if ($matched) {
+            if ($matched || $client instanceof \Paymenter\Extensions\Servers\Paywarr\PlexAccessClient) {
                 continue;
             }
             // Wizarr re-imported its users (new ids): the same name on the same

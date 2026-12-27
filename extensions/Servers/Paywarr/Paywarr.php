@@ -1406,7 +1406,7 @@ class Paywarr extends Server
         AccessControl\AdmissionPayments::register();
 
         // The theme's front page: what each subscription includes (see Storefront).
-        app()->bind('wizarr.storefront', fn () => $this->storefront());
+        app()->bind('wizarr.storefront', fn () => once(fn () => $this->storefront()));
         // A few posters for a design's decoration, under the same setting as the showcase.
         app()->bind('wizarr.showcase', fn () => $this->showcaseImages(8));
         // Everything of the signed-in customer's media servers, for a design that draws it (docs/media-experience.md).
@@ -1439,19 +1439,18 @@ class Paywarr extends Server
                 return [];
             }
             $items = [];
-            // Where to watch, with a dot for how the servers are doing; or, before the user exists, "Create your user".
+            // Put server and setup shortcuts in Watch. The status signal belongs under Support.
             $nb = fn (string $text) => str_replace(' ', "\u{00A0}", $text); // one line each in the top bar
             $links = $this->navWatchLinks($user);
             if ($links) {
-                $dot = $this->navStatusDot($user);
-                $watchItems = array_map(fn ($watch) => ['name' => $nb($dot . ' ' . $watch['label']), 'url' => $watch['url'], 'spa' => false], $links);
+                $watchItems = array_map(fn ($watch) => ['name' => $watch['label'], 'url' => $watch['url'], 'spa' => false], $links);
                 $items[] = (count($watchItems) === 1 ? $watchItems[0] : ['name' => self::t('Watch'), 'children' => $watchItems])
-                    + ['spa' => false, 'icon' => 'ri-play-circle', 'priority' => 5];
+                    + ['spa' => false, 'icon' => 'ri-play-circle', 'priority' => 5, 'paywarr_place' => 'watch'];
             } elseif ($invites = $this->navInviteLinks($user)) {
                 // One item; with several waiting users a menu, one per subscription or server.
                 $items[] = count($invites) === 1
-                    ? ['name' => $nb('✨ ' . self::t('Create your user')), 'url' => $invites[0]['url'], 'spa' => false, 'icon' => 'ri-user-add', 'priority' => 5]
-                    : ['name' => $nb('✨ ' . self::t('Create your user')), 'spa' => false, 'icon' => 'ri-user-add', 'priority' => 5,
+                    ? ['name' => $invites[0]['label'], 'url' => $invites[0]['url'], 'spa' => false, 'icon' => 'ri-user-add', 'priority' => 5, 'paywarr_place' => 'watch']
+                    : ['name' => self::t('Set up access'), 'spa' => false, 'icon' => 'ri-user-add', 'priority' => 5, 'paywarr_place' => 'watch',
                         'children' => array_map(fn ($l) => ['name' => $l['label'] !== self::t('Create your user') ? trim(str_replace(trim(self::t('Create your user on :server', ['server' => ''])), '', $l['label'])) : (($l['product'] ?? '') ?: $l['label']), 'url' => $l['url'], 'spa' => false], $invites)];
             }
             // "My <site>": the page, and what's on now.
@@ -1480,8 +1479,14 @@ class Paywarr extends Server
                 $children[] = ['name' => self::t('Report a problem'), 'url' => route('extensions.wizarr.report'), 'spa' => false];
             }
             $unseen = $this->unseenNewsFor($user);
-            $children[] = ['name' => $unseen > 0 ? self::t('What\'s new (:count)', ['count' => $unseen]) : self::t('What\'s new'), 'url' => $this->whatsNewUrl(), 'spa' => false];
-            $children[] = ['name' => self::t('Service status'), 'url' => $this->statusPageUrl(), 'spa' => false];
+            $children[] = ['name' => self::t('What\'s new'), 'url' => $this->whatsNewUrl(), 'spa' => false, 'count' => $unseen,
+                'count_says' => self::t(':count unread updates', ['count' => $unseen])];
+            $status = match ($this->navStatusDot($user)) {
+                '🔴' => ['kind' => 'outage', 'label' => self::t('Server outage')],
+                '🟠' => ['kind' => 'maintenance', 'label' => self::t('Server maintenance')],
+                default => null,
+            };
+            $children[] = ['name' => self::t('Service status'), 'url' => $this->statusPageUrl(), 'spa' => false, 'status' => $status];
             $items[] = ['name' => $nb(self::t('My :name', ['name' => $this->siteName()])), 'url' => $this->hubUrl(), 'children' => $children, 'spa' => false, 'icon' => 'ri-apps-2', 'priority' => 8];
             if ($this->requestKinds($user) !== []) {
                 $items[] = ['name' => self::t('Requests'), 'url' => route('extensions.wizarr.requests'), 'icon' => 'ri-movie-2', 'priority' => 10];
@@ -1629,7 +1634,7 @@ class Paywarr extends Server
 
         // One invitation per chosen server. Run twice (a retried job), it hands
         // back what exists instead of minting a second seat for one payment.
-        $invitations = $this->syncGrants($service, $settings, $properties);
+        $invitations = $this->syncGrants($service, $this->keepGrantedAdditionalServers($settings, $properties), $properties);
         $this->syncRolesQuietly($service, active: true);
         // Usually nothing yet: Seerr follows once the customer has created their user.
         $this->syncSeerrQuietly($service, 'active');
@@ -1786,7 +1791,7 @@ class Paywarr extends Server
         // A server whose unused link was withdrawn at suspension (or that never
         // got one) gets a new invitation now.
         $after = ExtensionHelper::getServiceProperties($service);
-        foreach ($this->syncGrants($service, $settings, $after) as $grant => $invitation) {
+        foreach ($this->syncGrants($service, $this->keepGrantedAdditionalServers($settings, $properties), $after) as $grant => $invitation) {
             if (!in_array((string) $grant, $before, true) && ($invitation['code'] ?? '') !== '' && empty($invitation['has_user'])) {
                 $this->notifyNewInvitation($service, $this->mailDataFor([$grant => $invitation], $settings));
             }
@@ -2138,7 +2143,7 @@ class Paywarr extends Server
             $label = self::t('Get Plex access');
         }
 
-        return ['type' => 'button', 'label' => $label, 'url' => $url, 'target' => '_blank'];
+        return ['type' => 'button', 'label' => $label, 'url' => $url, 'target' => '_blank', 'paywarr_access' => 'invite'];
     }
 
     /* ------------------------------------------------------------------

@@ -1,31 +1,13 @@
 <livewire:components.cart />
 
 <div class="items-center hidden md:flex mr-1">
-    <livewire:components.locale-switch />
+    @guest<livewire:components.locale-switch />@endguest
     <x-theme-toggle />
 </div>
 
 @if(auth()->check())
 <livewire:components.notifications />
-<div class="hidden lg:flex">
-    <x-dropdown :showArrow="false">
-        <x-slot:trigger>
-            <img src="{{ auth()->user()->avatar }}" class="size-8 rounded-full border border-neutral bg-background" alt="avatar" />
-        </x-slot:trigger>
-        <x-slot:content>
-            <div class="flex flex-col p-2">
-                <span class="text-sm text-base break-words">{{ auth()->user()->name }}</span>
-                <span class="text-sm text-base break-words">{{ auth()->user()->email }}</span>
-            </div>
-            @foreach ($accountLinks as $nav)
-            <x-navigation.link :href="$nav['url']" :spa="isset($nav['spa']) ? $nav['spa'] : true">
-                {{ $nav['name'] }}
-            </x-navigation.link>
-            @endforeach
-            <livewire:auth.logout />
-        </x-slot:content>
-    </x-dropdown>
-</div>
+@include('parts.nav.profile')
 @else
 <div class="hidden lg:flex flex-row gap-3">
     <a href="{{ route('login') }}" wire:navigate>

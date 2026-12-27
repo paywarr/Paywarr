@@ -205,10 +205,7 @@ class PlexAccessClient extends OwnClient
 
     public function redeem(int $invitationId, string $username, string $password): int
     {
-        $email = mb_strtolower(trim($username));
-        if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
-            throw new WizarrException('Enter the email address of your Plex account.', 422);
-        }
+        $email = self::invitationEmail($username);
 
         return $this->locally(function (array $state) use ($invitationId, $email) {
             $invitation = $state['invitations'][$invitationId] ?? null;
@@ -227,7 +224,7 @@ class PlexAccessClient extends OwnClient
                 }
             }
             foreach ($state['plex_access'] ?? [] as $access) {
-                if (($access['machine'] ?? null) === $machine && $access['email'] === $email) {
+                if (($access['machine'] ?? null) === $machine && empty($access['customer_cancelled']) && $access['email'] === $email) {
                     throw new WizarrException(isset($access['adopted_at'])
                         ? 'This Plex account has this server shared already. Contact us, and we link it to your subscription.'
                         : 'This Plex account already has a Paywarr subscription on this server.', 409);
@@ -241,6 +238,98 @@ class PlexAccessClient extends OwnClient
             $state['invitations'][$invitationId]['used_at'] = time();
 
             return [$state, $invitationId];
+        }, 120);
+    }
+
+    private static function invitationEmail(string $email): string
+    {
+        $email = mb_strtolower(trim($email));
+        if (strlen($email) > 190 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            throw new WizarrException('Enter the email address of your Plex account.', 422);
+        }
+
+        return $email;
+    }
+
+    /** Only for a subscription that still holds this invitation code. */
+    public function customerInvitation(string $code): ?array
+    {
+        if ($code === '') {
+            return null;
+        }
+        $state = $this->state();
+        foreach ($state['invitations'] ?? [] as $id => $invitation) {
+            if (hash_equals((string) $invitation['code'], $code) && (int) ($invitation['used_by'] ?? 0) === (int) $id
+                && isset($state['plex_access'][$id])) {
+                return ['id' => (int) $id] + $state['plex_access'][$id];
+            }
+        }
+
+        return null;
+    }
+
+    public function customerInvitationStatus(array $access): string
+    {
+        if (($access['machine'] ?? null) !== $this->machine()) {
+            return 'unavailable';
+        }
+        if ($access['share'] === null) {
+            return empty($access['customer_cancelled']) ? 'unavailable' : 'cancelled';
+        }
+
+        return in_array($access['share'], array_column($this->plex->shares($access['machine']), 'share_id'), true) ? 'accepted' : 'pending';
+    }
+
+    /**
+     * Cancel or replace the exact unaccepted share in the current revision.
+     * @return array{access: array, error: ?\Throwable} A failed replacement can still have revoked the old share.
+     */
+    public function changeCustomerInvitation(int $id, string $code, int $revision, string $action, string $email): array
+    {
+        if (!in_array($action, ['cancel', 'edit', 'resend'], true)) {
+            throw new WizarrException('Choose an invitation action.', 422);
+        }
+        $email = $action === 'edit' ? self::invitationEmail($email) : '';
+        return $this->locally(function (array $state) use ($id, $code, $revision, $action, $email) {
+            $access = $state['plex_access'][$id] ?? null;
+            $invitation = $state['invitations'][$id] ?? [];
+            if (!$access || !hash_equals((string) ($invitation['code'] ?? ''), $code)
+                || (int) ($invitation['used_by'] ?? 0) !== $id || (int) ($access['revision'] ?? 0) !== $revision) {
+                throw new WizarrException('The invitation changed. Reload the page and try again.', 409);
+            }
+            $status = $this->customerInvitationStatus($access);
+            if (!in_array($status, ['pending', 'cancelled'], true)) {
+                throw new WizarrException('Only an unaccepted Plex invitation can be changed.', 409);
+            }
+            $recipient = $action === 'edit' ? $email : $access['email'];
+            if ($action !== 'cancel') {
+                foreach ($state['plex_access'] as $otherId => $other) {
+                    if ((int) $otherId !== $id && empty($other['customer_cancelled'])
+                        && $other['machine'] === $access['machine'] && $other['email'] === $recipient) {
+                        throw new WizarrException('This Plex account already has access or an invitation.', 409);
+                    }
+                }
+            }
+            if ($access['share'] !== null) {
+                $this->plex->revokeShare($access['share']);
+            }
+            $access['share'] = null;
+            $access['email'] = $recipient;
+            $access['customer_cancelled'] = true;
+            $access['revision'] = $revision + 1;
+            $failure = null;
+            if ($action !== 'cancel') {
+                try {
+                    $access['share'] = $this->plex->inviteShare($access['machine'], $recipient, $access['libraries']);
+                    unset($access['customer_cancelled']);
+                } catch (\Throwable $e) {
+                    // The old share is already revoked. Keep recovery available on this seat.
+                    $failure = $e;
+                }
+            }
+            $state['plex_access'][$id] = $access;
+
+            return [$state, ['access' => $access, 'error' => $failure]];
         }, 120);
     }
 
@@ -286,7 +375,7 @@ class PlexAccessClient extends OwnClient
             if (($access['machine'] ?? null) !== $this->machine()) {
                 throw new WizarrException('The configured Plex server has changed. Old shares cannot be changed through this connection.');
             }
-            if ($action === 'enable' && $access['share'] === null) {
+            if ($action === 'enable' && $access['share'] === null && empty($access['customer_cancelled'])) {
                 // A friend taken in from outside Paywarr without known libraries gets all of them again.
                 $libraries = $access['libraries'] ?? null ?: array_column($this->libraries(), 'id');
                 $access['share'] = $this->plex->inviteShare($access['machine'], $access['email'], $libraries);

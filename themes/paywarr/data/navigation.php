@@ -9,7 +9,7 @@ return function (): array {
     // that is in both (Requests, My stats, Report a problem) is shown once.
     $chosen = require __DIR__ . '/chosen.php';
     $hidden = array_map('mb_strtolower', $chosen('menu_hide'));
-    $shown = fn ($link) => !in_array(mb_strtolower(trim((string) ($link['name'] ?? ''))), $hidden, true);
+    $shown = fn ($link) => ($link['condition'] ?? true) && !in_array(mb_strtolower(trim((string) ($link['name'] ?? ''))), $hidden, true);
     // Paymenter compares whole addresses. Behind a proxy it does not know, the page is http and its links are https.
     $here = url()->current();
     $mark = function (array $links) use (&$mark, $here): array {
@@ -41,6 +41,9 @@ return function (): array {
     $accountUrl = rtrim(route('account'), '/');
     $ticketUrl = rtrim(route('tickets'), '/');
     $accountItems = $memberLinks->filter(fn ($nav) => collect($nav['children'] ?? [])->contains(fn ($child) => rtrim($child['url'] ?? '', '/') === $accountUrl));
+    $billingUrls = array_map(fn ($name) => rtrim(route($name), '/'), ['account.credits', 'account.payment-methods']);
+    $accountChildren = $accountItems->flatMap(fn ($nav) => array_filter($nav['children'], $shown));
+    $billingChildren = $accountChildren->filter(fn ($link) => in_array(rtrim($link['url'] ?? '', '/'), $billingUrls, true));
     $supportItems = $memberLinks->filter(fn ($nav) => rtrim($nav['url'] ?? '', '/') === $ticketUrl || ($nav['route'] ?? '') === 'extensions.wizarr.report');
     $mainItems = $memberLinks->reject(fn ($nav) => $accountItems->containsStrict($nav) || $supportItems->containsStrict($nav));
     $replies = $supportItems->isNotEmpty() && app()->bound('paywarr.replies') ? (int) app('paywarr.replies') : 0;
@@ -48,16 +51,35 @@ return function (): array {
     $danish = app()->getLocale() === 'da';
     $staffPanel = auth()->check() && auth()->user()->role_id !== null;
     $sections = [
-        ['key' => 'main', 'name' => $danish ? 'Medlemscenter' : 'Member center', 'links' => $mainItems],
+        ['key' => 'main', 'name' => $danish ? 'Medlemscenter' : 'Member center', 'links' => $mainItems->merge($billingChildren)],
         ['key' => 'support', 'name' => 'Support', 'links' => $supportItems],
         ['key' => 'account', 'name' => $danish ? 'Konto' : 'Account', 'links' => $accountItems],
         ['key' => 'staff', 'name' => 'Administration', 'links' => $staffLinks, 'staffPanel' => $staffPanel],
     ];
-    // Account actions stay in the avatar menu; navigation belongs in the member center.
-    $accountLinks = auth()->check() ? array_filter(\App\Classes\Navigation::getAccountDropdownLinks(),
-        fn ($link) => !in_array(rtrim($link['url'] ?? '', '/'), array_map(fn ($url) => rtrim($url, '/'), [
-            route('dashboard'), route('tickets'), route('filament.admin.pages.dashboard'),
-        ]), true)) : [];
+    $accountLinks = [];
+    $profileSeen = [];
+    if (auth()->check()) {
+        $staffUrl = rtrim(route('filament.admin.pages.dashboard'), '/');
+        $excluded = [rtrim(route('dashboard'), '/'), $ticketUrl, ...$billingUrls];
+        $dropdown = collect($mark(\App\Classes\Navigation::getAccountDropdownLinks()))->filter($shown);
+        $sectionsForProfile = [
+            $accountChildren,
+            $dropdown->reject(fn ($link) => rtrim($link['url'] ?? '', '/') === $staffUrl),
+            $staffPanel ? $dropdown->filter(fn ($link) => rtrim($link['url'] ?? '', '/') === $staffUrl) : [],
+            $staffLinks,
+        ];
+        foreach ($sectionsForProfile as $links) {
+            foreach ($links as $link) {
+                foreach ($link['children'] ?? [$link] as $entry) {
+                    $url = rtrim($entry['url'] ?? '', '/');
+                    if ($url !== '' && $shown($entry) && !in_array($url, $excluded, true) && !isset($profileSeen[$url])) {
+                        $accountLinks[] = $entry;
+                        $profileSeen[$url] = true;
+                    }
+                }
+            }
+        }
+    }
 
     return compact('topLinks', 'topUrls', 'dashboardUrls', 'sections', 'accountLinks');
 };

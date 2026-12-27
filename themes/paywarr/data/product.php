@@ -4,10 +4,11 @@
 // In a view: $card = (require base_path('themes/paywarr/data/product.php'))($product, $category)
 require __DIR__ . '/texts.php';
 
-return function ($product, $category): array {
+return function ($product, $category, ?array $store = null): array {
     $h = 'paywarr-theme::home.';
     // From Paywarr: what each subscription includes; without it, prices and descriptions only.
-    $info = (app()->bound('wizarr.storefront') ? (array) app('wizarr.storefront') : [])[$product->id] ?? [];
+    $store ??= app()->bound('wizarr.storefront') ? (array) app('wizarr.storefront') : [];
+    $info = $store[$product->id] ?? [];
     $currency = session('currency', config('settings.default_currency'));
     $plan = null;
     $lowest = null;

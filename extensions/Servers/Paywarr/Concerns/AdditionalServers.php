@@ -76,6 +76,23 @@ trait AdditionalServers
         return array_map(fn (int $id) => self::ADDITIONAL_SERVER_OFFSET + $id, $this->idList($settings['additional_server_ids'] ?? null));
     }
 
+    /** A catalogue edit affects new sales. A retry or renewal keeps the additional servers already sold. */
+    private function keepGrantedAdditionalServers(array $settings, array $properties): array
+    {
+        if (!$this->isOwn() && !$this->isSilo()) {
+            return $settings;
+        }
+        $recorded = $this->idList($properties[self::PROP_SERVERS] ?? null);
+        $grants = $this->grantKeys($properties);
+        if (!$recorded && !$grants) {
+            return $settings;
+        }
+        $additional = array_filter([...$recorded, ...array_map('intval', $grants)], fn (int $id) => $this->isAdditionalGrant((string) $id));
+        $settings['additional_server_ids'] = array_values(array_unique(array_map(fn (int $id) => $id - self::ADDITIONAL_SERVER_OFFSET, $additional)));
+
+        return $settings;
+    }
+
     private function additionalServerFields(array $values): array
     {
         if (!$this->isOwn() && !$this->isSilo()) {
@@ -83,10 +100,6 @@ trait AdditionalServers
         }
         $connections = $this->additionalConnections();
         $selected = $this->idList($values['additional_server_ids'] ?? null);
-        if (!$connections && !$selected) {
-            return [];
-        }
-
         $libraries = [];
         foreach ($selected as $id) {
             if (!isset($connections[$id])) {

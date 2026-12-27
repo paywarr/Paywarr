@@ -67,3 +67,7 @@ h2,h3{letter-spacing:0;font-family:inherit}kbd{background:none;border:0;padding:
 .studio-drag,.studio-drag *{cursor:grabbing!important;user-select:none!important}
 ::view-transition-group(shot){animation-duration:.42s;animation-timing-function:cubic-bezier(.3,.7,.1,1)}
 @media(prefers-reduced-motion:reduce){.story,.story *{transition-duration:.01ms!important;animation-duration:.01ms!important}}
+.top .exit-editor,.preview-data button{white-space:nowrap}
+[data-key="dlg-exit"] .saved{display:inline}
+@media(max-width:1180px){.top{flex-wrap:wrap}.top .crumb{flex-basis:190px}.top .ask span,.top .ask kbd{display:none}}
+@media(max-width:900px){.top .crumb{flex-basis:90px}.top .exit-editor{order:5}.top .preview-data{order:5}.top .preview-data button{padding-inline:7px}.top .exit-editor{padding-inline:8px}}

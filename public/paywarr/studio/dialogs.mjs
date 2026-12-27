@@ -23,6 +23,8 @@ function unit({ ws, ui }, path) {
 const steps = { look: ['Give the shop its look', 'brush'], menu: ['Choose the menu', 'nav'], pages: ['Change a page', 'page'], motion: ['Movement and seasons', 'motion'], publish: ['Show it to customers', 'share'] }
 
 export const dialogs = {
+    exit: s => shell(s, t('Exit Editor'), `<p>${t('Return to Eclipse. Your last saved draft stays available.')}</p>${s.saved(false)}`,
+        b('close', t('Continue editing'), '', s.ui.exiting) + b('exit discard', t('Discard unsaved changes & exit'), '', s.ui.exiting) + b('exit save', t('Save draft & exit'), 'main', s.ui.exiting)),
     publish: s => {
         const { ws, ui } = s, changes = s.changes(), stop = ui.problems.length, may = ws.setup.may.publish, elsewhere = ws.doc.child || !ws.setup.active
         return shell(s, t('Publish'), `${may ? '' : warn(t('Your role can edit and save. Ask an owner to publish.'), 'lock')}${stop ? `<h3>${t('Put this right first')}</h3><ul class="probs">${ui.problems.map((one, i) => `<li>${I('warn', 15)}<span>${one.kind === 'css' && one.line ? `CSS, ${e(t('Line :line', { line: one.line })).toLowerCase()}: ` : ''}${e(one.text)}</span><button data-do="problem ${i}">${t('Show')}</button></li>`).join('')}</ul>` : ''}${ui.away ? `<p class="hint">${e(t('Parts from an extension that is off: :count. Customers do not see them.', { count: ui.away }))}</p>` : ''}

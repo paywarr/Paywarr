@@ -10,9 +10,6 @@
             @foreach($places as $place)<x-navigation.place :place="$place" />@endforeach
             <x-navigation.more :links="$rest"><x-ri-more-2-line aria-hidden="true" /></x-navigation.more>
         </nav>
-        @if($staff && ($staff['staffPanel'] ?? false))
-        <a class="pd-staff" href="{{ route('filament.admin.pages.dashboard') }}"><x-ri-settings-3-line aria-hidden="true" /><span>{{ __('navigation.admin') }}</span></a>
-        @endif
     </aside>
     @endauth
     <header class="pd-top">

@@ -1188,6 +1188,14 @@ test('front page: each subscription\'s servers, screens, trial, requests and the
         $row = $W::storefrontRows([(object) ['id' => 5, 'server_id' => 10, 'settings' => $set(['additional_server_ids' => $saved])]], [10 => 'plex', 11 => 'silo', 12 => 'emby'], []);
         same(is_string($saved) && str_contains($saved, '12') ? ['plex', 'silo', 'emby'] : ['plex', 'silo'], $row[5]['types'], 'additional servers saved as ' . json_encode($saved));
     }
+    $products[0]->settings['additional_server_ids'] = [];
+    same(['plex'], $W::storefrontRows($products, [10 => 'plex', 11 => 'silo'], [1 => 4])[1]['types'], 'cleared relationships take effect even with cached counts');
+    $ext = own('plex');
+    $removed = ['server_ids' => ['1'], 'additional_server_ids' => []];
+    same([1], $ext->chosenServerIds($removed, []), 'new provisioning uses the edited product');
+    $sold = ['wizarr_servers' => '1,1000000011'];
+    $retained = mediaCall($ext, 'keepGrantedAdditionalServers', $removed, $sold);
+    same([1, 1000000011], $ext->chosenServerIds($retained, $sold), 'a previously sold server survives a retry or reactivation');
     $home = file_get_contents(dirname(__DIR__) . '/../themes/paywarr/views/home.blade.php');
     ok(str_contains(file_get_contents(dirname(__DIR__) . '/../themes/paywarr/data/storefront.php'), "->where('hidden', false)"), 'hidden products stay hidden');
     ok(str_contains($home, "prefers-reduced-motion: reduce"), 'nothing moves for visitors who asked for less motion');
@@ -1201,8 +1209,8 @@ test('navigation: child links own their SPA flag and mobile menu controls are tr
     ok(str_contains($nav, 'x-bind:aria-expanded="slideOverOpen"'), 'announce the menu state');
     ok(str_contains($nav, "addNamespace('paywarr-theme', base_path('themes/paywarr/lang'))"), 'Paymenter 1.5.9 needs the translation namespace even outside the home page');
     ok(str_contains($nav, '@resize.window') && str_contains($nav, 'x-on:livewire:navigating.window'), 'dismiss mobile overlays on desktop or navigation');
-    ok(str_contains($nav, 'max-height:100dvh;overflow-y:auto'), 'scroll account actions on short screens');
-    foreach (['toggle_menu', 'open_user_menu', 'back_to_menu'] as $label) {
+    ok(str_contains($nav, '100dvh - 15rem));overflow-y:auto'), 'scroll account actions on short screens');
+    foreach (['toggle_menu', 'open_user_menu'] as $label) {
         ok(str_contains($nav, "paywarr-theme::home.$label"), 'use translated control label');
         foreach (['en', 'da'] as $locale) {
             $messages = require "$root/lang/$locale/home.php";

@@ -69,7 +69,14 @@ in the six designs of Paywarr, and changes nothing until you publish.
 - **Themes:** copy a design under your own name, move the copy to another design with your changes kept, and save it to a file.
 - **The draft saves itself.** *Publish* first lists what customers will notice and what must be put right. *History* brings an earlier version back to the draft.
   If somebody else published meanwhile, both changes are kept where they do not meet, and you choose where they do.
-- **Previews** use made-up customers, never real ones, and ask no connected service. *Story* can show what a page says when a media server is slow or away.
+- **Demo** has the Guest, New, Active, Several, Unpaid and Expired scenarios. It uses sample products, options,
+  subscriptions, invoices and media. *Story* can show what a page says when a media server is slow or away. Demo records
+  are generated in memory.
+- **Live Preview** uses the visible catalogue, available plan prices and customer options. Account widgets use the signed-in
+  staff member's own subscriptions and invoices. Media can show existing titles when the public showcase is enabled and its
+  cache contains them. The preview does not refresh providers, execute third-party widget callbacks or open checkout.
+- **Exit Editor** returns to the selected design in Theme Studio. Choose **Save draft & exit**, **Discard unsaved changes & exit**
+  or **Continue editing**. Discard preserves the last completed autosave or manual save. Publishing remains an explicit action.
 - Rights for roles: edit, preview, publish, import and restore.
 
 # Audit of Paymenter 1.5.9's theme system

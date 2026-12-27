@@ -18,9 +18,6 @@
             @endforeach
             <x-navigation.more :links="$rest" />
         </nav>
-        @if($staff && ($staff['staffPanel'] ?? false))
-        <nav class="mr-side-staff" aria-label="{{ $staff['name'] }}"><x-navigation.item :link="['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false]" /></nav>
-        @endif
     </aside>
     @endauth
     <header class="mr-top">

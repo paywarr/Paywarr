@@ -95,3 +95,26 @@ test('watch: Jellyfin tells what one user started and what comes next, by its ow
         stub('/_test/reset');
     }
 });
+
+test('watch: direct Plex, Silo, Jellyfin and Emby open the configured grant URL', function () {
+    global $STUB;
+    foreach (['plex', 'silo', 'jellyfin', 'emby'] as $type) {
+        $service = viewer(20, ucfirst($type), $type);
+        $direct = $type === 'silo' ? ['backend' => 'silo'] : ['backend' => 'own', 'media_type' => $type];
+        $connection = $direct + ['host' => $STUB, 'public_url' => $type . '.example.test', 'api_key' => 'test-key'];
+        $service->product->server->settings = settings($connection);
+        $ext = new \TestWizarr($connection);
+        $rows = mediaCall($ext, 'mediaServers', $service, $service->propertyArray(), ['login_url' => 'https://legacy.example.test'], [], [], [], time());
+        same('https://' . $type . '.example.test', $rows[0]['open']['url'], "$type configured customer URL");
+        same('Open ' . ucfirst($type), $rows[0]['open']['label'], "$type action belongs to the correct grant");
+
+        $connection['public_url'] = 'ftp://invalid.example.test';
+        $service->product->server->settings = settings($connection);
+        $ext = new \TestWizarr($connection);
+        $rows = mediaCall($ext, 'mediaServers', $service, $service->propertyArray(), [], [], [], [], time());
+        same($type === 'plex' ? 'https://app.plex.tv/' : null, $rows[0]['open']['url'] ?? null, "$type fallback with no usable HTTP URL");
+        $service->status = 'suspended';
+        $rows = mediaCall($ext, 'mediaServers', $service, $service->propertyArray(), [], [], [], [], time());
+        same(null, $rows[0]['open'], "$type no open action for a suspended subscription");
+    }
+});

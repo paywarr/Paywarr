@@ -12,8 +12,8 @@ function start({ setup, more }) {
     Object.assign(window, { writes: [], asked: 0, called: 0, off: 0, answer: null })
     const node = one => `<section data-node="${one.id}" style="padding:12px;min-height:40px">${one.type} ${one.props?.text || one.props?.title || ''}${(one.children || []).map(node).join('')}</section>`
     const api = {
-        preview: async (document, page, stage, signal, answers) => {
-            asked++; window.answers = answers
+        preview: async (document, page, stage, signal, answers, data) => {
+            asked++; window.answers = answers; window.previewData = data
             await new Promise((done, stop) => { setTimeout(done, asked === 1 ? 300 : 30); signal?.addEventListener('abort', () => { off++; stop(signal.reason) }) })
             if (window.broken) return { error: 'Preview not available' }
             const regions = {}
@@ -48,7 +48,7 @@ async function run(name) {
         await page.goto('https://studio.test/')
         await page.evaluate(more.guide ? () => {} : () => localStorage.setItem('paywarr.studio.1.seen', 1))
         await page.evaluate(start, { setup, more })
-        await page.frameLocator('.sheet iframe').locator('[data-region]').first().waitFor({ state: 'attached' })
+        await page.frameLocator('.sheet iframe').locator('[data-region]').first().waitFor({ state: 'attached', timeout: 10000 })
         return page
     }
     const step = async (what, call) => {
@@ -137,7 +137,8 @@ async function run(name) {
             await step('the keys choose, move, copy, hide and remove', async () => {
                 await page.locator('#canvas').focus()
                 await page.keyboard.press('Escape')
-                await page.evaluate(() => { editor.ws.ui.selected = null; editor.ws.ui.view = 'edit' })
+                await act(page, 'view edit')
+                await settle(page)
                 await page.locator('#canvas').focus()
                 for (const key of ['ArrowDown', 'Alt+ArrowDown']) { await page.keyboard.press(key); await settle(page) }
                 assert.deepEqual(await order(page), ['two', 'one', 'three'])
@@ -223,8 +224,12 @@ async function run(name) {
                     assert.equal(await page.locator('.wall iframe').count(), 1)
                 }
                 const asked = await page.evaluate(() => window.asked)
-                for (const tile of ['checkout', 'billing', 'watch']) await page.locator(`[data-tile=${tile}]`).hover()
-                await page.mouse.move(800, 3)
+                await page.evaluate(() => {
+                    for (const tile of ['checkout', 'billing', 'watch']) {
+                        document.querySelector(`[data-tile=${tile}]`).dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
+                    }
+                    document.querySelector('.top').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))
+                })
                 await page.waitForTimeout(350)
                 assert.equal(await page.evaluate(() => window.asked), asked)
                 await act(page, 'view edit')
@@ -367,6 +372,28 @@ async function run(name) {
                 await page.context().close()
             })
         },
+        async () => {
+            await step('live data stays outside drafts and Exit Editor keeps the last saved draft', async () => {
+                for (const choice of ['save', 'discard']) {
+                    const page = await open(1280, 800, { leave: 'https://studio.test/eclipse' })
+                    await page.route('https://studio.test/eclipse', route => route.fulfill({ contentType: 'text/html', body: 'Eclipse' }))
+                    await act(page, 'previewData live')
+                    await page.waitForFunction(() => window.previewData === 'live')
+                    assert.deepEqual(await page.evaluate(() => [editor.ws.dirty, writes.length]), [false, 0])
+                    await act(page, 'open exit')
+                    await page.getByRole('button', { name: 'Continue editing' }).click()
+                    await page.evaluate(() => {
+                        editor.ws.add('core.text', 'main')
+                        addEventListener('pagehide', () => sessionStorage.setItem('test-writes', JSON.stringify(writes.map(row => row.publish))))
+                    })
+                    await act(page, 'open exit')
+                    await act(page, 'exit ' + choice)
+                    await page.waitForURL('**/eclipse')
+                    assert.deepEqual(await page.evaluate(() => JSON.parse(sessionStorage.getItem('test-writes'))), choice === 'save' ? [false] : [])
+                    await page.context().close()
+                }
+            })
+        },
         ...[[1280, 800], [1024, 768], [768, 1024], [390, 844], [320, 640]].map(([width, height]) => () => step(`everything fits at ${width} px`, async () => {
             const page = await open(width, height, {}, { hasTouch: width < 800 && name !== 'firefox' })
             const fits = async where => assert.deepEqual(await page.evaluate(() => [document.documentElement.scrollWidth - innerWidth, ...[...document.querySelectorAll('.story button,.story select,.story input')].filter(one => one.checkVisibility() && !one.closest('.tabs,.shelfrow,.menu,.tablebox')).filter(one => { const r = one.getBoundingClientRect(); return r.width > 1 && (r.right > innerWidth + 1 || r.left < -1) }).map(one => one.outerHTML.slice(0, 90))]), [0], where)
@@ -385,7 +412,9 @@ async function run(name) {
                 assert.equal(await page.locator('.lens').isVisible(), false)
             }
             if (width === 390 && name === 'chromium') {
-                // A finger on the handle of the chosen part.
+                // Close the widget shelf so both the handle and the drop target fit on the phone.
+                if (await page.evaluate(() => editor.low() === 'widgets')) await act(page, 'low widgets')
+                await settle(page)
                 await page.evaluate(() => { document.querySelector('#canvas').scrollTo(0, 0) })
                 await page.mouse.click(...middle(await box(page, '[data-node=three]')))
                 await settle(page)

@@ -48,11 +48,11 @@ final class Draw
         $type = $node['type'];
 
         if (isset($widget['render']) || isset($widget['draw'][$variant])) {
-            return $this->contributed($widget, $widget['draw'][$variant] ?? $widget['render'], $props, $variant, $id);
+            return $this->audience->readOnly() ? '' : $this->contributed($widget, $widget['draw'][$variant] ?? $widget['render'], $props, $variant, $id);
         }
         if ($widget['policy'] === 'owner') {
             $heading = '<h2>' . ($say('title') ?: self::escape(__($widget['name']))) . '</h2>';
-            if (isset(MediaFragments::SOURCES[$type]) && $this->audience->isLive()) {
+            if (isset(MediaFragments::SOURCES[$type]) && $this->audience->isLive() && !$this->audience->readOnly()) {
                 return $this->audience->mediaEnabled($type)
                     ? "<section $id class=\"pw-studio-widget pw-studio-$variant\">$heading<div data-studio-media id=\"studio-$within{$node['id']}\" aria-live=\"polite\">" . self::note(__('Loading')) . '</div></section>' : '';
             }

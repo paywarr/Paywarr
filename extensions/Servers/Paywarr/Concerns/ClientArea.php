@@ -120,6 +120,7 @@ trait ClientArea
             'label' => self::t('Open the media library'),
             'url' => $url,
             'target' => '_blank',
+            'paywarr_access' => 'open',
         ]];
 
         return $this->withGrant($grants[0] ?? '', fn () => $this->actionsForGrant($service, $settings, $this->grantView($properties), $watch));
@@ -128,6 +129,10 @@ trait ClientArea
     /** The client area for a subscription with one media server (one invitation). */
     private function actionsForGrant(Service $service, array $settings, array $properties, array $watch): array
     {
+        $management = $this->plexInvitationActions($service, $properties);
+        if ($management && $management[0]['type'] !== 'button') {
+            return $management;
+        }
         if (!empty($properties[self::PROP_USERS])) {
             // A trial whose user was recorded before its clock existed (or before
             // the hourly run): start the clock now, so the end date shows at once.
@@ -136,7 +141,7 @@ trait ClientArea
                 $properties = $this->grantView(ExtensionHelper::getServiceProperties($service));
             }
 
-            return array_merge($this->activeActions($this->parseUsers((string) $properties[self::PROP_USERS]), $watch, $properties), $this->grantedLinkButton($properties, 0));
+            return array_merge($this->activeActions($this->parseUsers((string) $properties[self::PROP_USERS]), $watch, $properties), $management, $this->grantedLinkButton($properties, 0));
         }
 
         $storedUrl = (string) ($properties[self::PROP_INVITE_URL] ?? '');
@@ -172,7 +177,7 @@ trait ClientArea
                 return $this->spentLinkActions($properties, 0);
             }
 
-            return array_merge($this->activeActions($users, $watch, $properties), $this->grantedLinkButton($properties, 0));
+            return array_merge($this->activeActions($users, $watch, $properties), $management, $this->grantedLinkButton($properties, 0));
         }
 
         if ($status === 'pending') {
@@ -206,8 +211,12 @@ trait ClientArea
             [$grantUsers, $entries] = $this->withGrant($grant, function () use ($service, $properties, $number) {
                 $view = $this->grantView($properties);
                 $server = $this->grantLabel($properties);
+                $management = $this->plexInvitationActions($service, $view, $server);
+                if ($management && $management[0]['type'] !== 'button') {
+                    return [[], $management];
+                }
                 if (!empty($view[self::PROP_USERS])) {
-                    return [$this->parseUsers((string) $view[self::PROP_USERS]), $this->grantedLinkButton($view, $number, $server)];
+                    return [$this->parseUsers((string) $view[self::PROP_USERS]), [...$management, ...$this->grantedLinkButton($view, $number, $server)]];
                 }
                 try {
                     $invitation = $this->findInvitation($view);
@@ -236,7 +245,7 @@ trait ClientArea
                         return [[], $this->spentLinkActions($view, $number, $server)];
                     }
 
-                    return [$found, $this->grantedLinkButton($view, $number, $server)];
+                    return [$found, [...$management, ...$this->grantedLinkButton($view, $number, $server)]];
                 }
                 if ($status === 'pending') {
                     return [[], [
@@ -257,7 +266,7 @@ trait ClientArea
             if ($grantUsers) {
                 [$url, $label] = $this->withGrant($grant, fn () => [$this->watchUrl($settings, $properties, $service), $this->grantLabel($properties)]);
                 if ($url !== '') {
-                    $watch[] = ['type' => 'button', 'label' => $label !== '' ? self::t('Open :server', ['server' => $label]) : self::t('Open the media library'), 'url' => $url, 'target' => '_blank'];
+                    $watch[] = ['type' => 'button', 'label' => $label !== '' ? self::t('Open :server', ['server' => $label]) : self::t('Open the media library'), 'url' => $url, 'target' => '_blank', 'paywarr_access' => 'open'];
                 }
             }
             foreach ($grantUsers as $user) {
@@ -278,6 +287,39 @@ trait ClientArea
 
         // "Active" first, then what the other servers still need.
         return array_merge(array_slice($active, 0, 1), $pending, array_slice($active, 1));
+    }
+
+    private function plexInvitationActions(Service $service, array $view, string $server = ''): array
+    {
+        if ($service->status !== 'active' || empty($view[self::PROP_INVITE_URL])) {
+            return [];
+        }
+        $access = $this->customerPlexInvitation($view);
+        if ($access === null) {
+            return [];
+        }
+
+        $actions = empty($access['customer_cancelled']) ? [] : [$this->statusField(self::t('Plex invitation cancelled'), $server)];
+        $actions[] = ['type' => 'button', 'label' => $server === '' ? self::t('Manage Plex invitation') : self::t('Manage invitation for :server', ['server' => $server]),
+            'url' => (string) $view[self::PROP_INVITE_URL], 'paywarr_access' => $actions ? 'invite' : 'manage'];
+
+        return $actions;
+    }
+
+    private function customerPlexInvitation(array $view): ?array
+    {
+        $code = (string) ($view[self::PROP_INVITE_CODE] ?? '');
+        if ($code === '') {
+            return null;
+        }
+        try {
+            $connection = $this->grantConnection();
+            $client = $connection->config('media_type') === 'plex' ? $connection->primaryClient() : null;
+
+            return $client instanceof \Paymenter\Extensions\Servers\Paywarr\PlexAccessClient ? $client->customerInvitation($code) : null;
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /** The grant behind button number $number, or null when it is gone. */

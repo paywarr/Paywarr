@@ -32,6 +32,8 @@ The owner asked for all remaining phases without a stop at each gate. Anything h
 | Before S1 | Approve additive region contracts, Home and Dashboard first, protected native slots elsewhere. This limits free placement in exchange for preserving native flows. Approve prototyping a shared draft with revision conflicts and an always-available published reader. |
 | Before S5 | Choose tokens only or constrained CSS after security review. Default to local raster assets, no external CSS resources. Agree approved external navigation hosts. |
 | Before S6 | Keep previews synthetic unless separately approved real-data access, audit retention and privacy controls are specified. |
+
+2026-12-27: the approved Storyline maintenance request adds Live Preview for the visible shop catalogue, the signed-in staff member's own account and cached public showcase titles. The data source stays outside the draft schema. Live Preview uses read-only projections inside the sandbox and does not dispatch customer routes, call provider refreshes or execute third-party widget callbacks.
 | Before S6 | Approve the six customer stages and which one wins when several fit ([table](IMPLEMENTATION.md#3-customer-stages)). They decide what is shown, never what is allowed. |
 | Before S7 | Approve role mapping, retention (start with 20, pin recovery versions), table versus settings evidence, explicit update adoption and uninstall behavior. Retained versions increase storage. |
 | Before S9–10 | Decide whether scheduling and customer preferences are in scope. Default both off. Agree performance budgets, device/service evidence and release gates before promotion. |

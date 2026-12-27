@@ -2,6 +2,9 @@
 
 namespace Paymenter\Extensions\Others\PaywarrThemeStudio;
 
+use App\Models\Category;
+use App\Models\ConfigOption;
+use App\Models\Product;
 use Closure;
 use Paywarr\Studio\Audience;
 use Paywarr\Studio\Capabilities;
@@ -27,34 +30,40 @@ final class Preview
 {
     public const QUERY = 'theme-studio';
 
-    /** The parts of a page for one made-up customer. A synthetic frame must never dispatch a customer route or invoke a real integration. */
-    public static function fragments(string $design, array $document, string $page, string $stage, string $answer = 'ready'): array
+    /** The parts of a page. A preview never dispatches a customer route or refreshes a provider. */
+    public static function fragments(string $design, array $document, string $page, string $stage, string $answer = 'ready', ?Audience $audience = null, ?array $shelves = null): array
     {
         require_once base_path('themes/paywarr/data/studio/Layout.php');
-        $audience = Audience::sample($stage, $answer);
+        $audience ??= Audience::sample($stage, $answer);
         $pages = Layout::pages();
         abort_unless(isset($pages[$page]), 404);
         Layout::validate($document, $design, false, true);
         $html = [];
         foreach ($pages[$page]['layout'] as $entry) {
             if (isset($entry['slot'])) {
-                $html[$entry['slot']] = '<div class="slot" data-slot="' . e($entry['slot']) . '">' . Slots::html($entry['slot'], $audience) . '</div>';
+                $html[$entry['slot']] = '<div class="slot" data-slot="' . e($entry['slot']) . '">' . Slots::html($entry['slot'], $audience, $shelves) . '</div>';
 
                 continue;
             }
             $region = $entry['region'];
-            $html[$region] = '<div data-region="' . e($region) . '">' . Layout::render($document, $design, "$page.$region", $audience) . '</div>';
+            $html[$region] = '<div data-region="' . e($region) . '">' . Layout::render($document, $design, "$page.$region", $audience, $shelves) . '</div>';
         }
 
         return $html;
     }
 
     /** The page as Studio's frame shows it: the parts, the menu, and the design's real stylesheets under what the document chose. */
-    public static function page(string $design, array $values, array $document, string $page, string $stage, string $answer = 'ready'): array
+    public static function page(string $design, array $values, array $document, string $page, string $stage, string $answer = 'ready', string $data = 'demo'): array
     {
-        $regions = self::fragments($design, $document, $page, $stage, $answer);
+        if (!in_array($data, ['demo', 'live'], true)) {
+            throw new \InvalidArgumentException('Unknown preview data source');
+        }
+        require_once base_path('themes/paywarr/data/studio/Layout.php');
+        $audience = $data === 'live' ? Audience::readOnlyPreview(Auth::user()) : Audience::sample($stage, $answer);
+        $shelves = $data === 'live' ? (in_array($page, ['home', 'shop', 'checkout'], true) ? self::catalog($page === 'checkout') : []) : null;
+        $regions = self::fragments($design, $document, $page, $stage, $answer, $audience, $shelves);
         $theme = Designs::theme($design);
-        $audience = Audience::sample($stage);
+        $stage = $audience->stage();
         $bars = $sides = '';
         $drawn = $document;
         if ($stage !== 'guest') {
@@ -72,6 +81,34 @@ final class Preview
         return ['regions' => $regions, 'bar' => $bars, 'menu' => $sides, 'head' => self::head($design, $values, $page),
             'css' => Look::css($document, $theme) . ($stage === 'guest' ? '' : Menu::css($drawn, [])) . implode("\n", Layout::moving($document)),
             'closed' => isset(Layout::pages()[$page]['needs']) && !Capabilities::has(Layout::pages()[$page]['needs'])];
+    }
+
+    /** A bounded storefront projection. Never mount Paymenter's checkout, which may add an item on GET. */
+    private static function catalog(bool $withOptions): array
+    {
+        $relations = ['category', 'plans.prices.currency'];
+        if ($withOptions) {
+            $relations[] = 'configOptions.children';
+        }
+        $products = Product::where('hidden', false)->whereHas('category')->with($relations)->orderBy('sort')->orderBy('id')->limit(24)->get();
+        $card = require base_path('themes/paywarr/data/product.php');
+        $shelves = [];
+        foreach ($products as $product) {
+            /** @var Category $category */
+            $category = $product->category;
+            $shelves[$product->category_id] ??= ['name' => (string) $category->name, 'products' => []];
+            $row = $card($product, $category, []);
+            $row['url'] = '#';
+            /** @var \Illuminate\Database\Eloquent\Collection<int, ConfigOption> $options */
+            $options = $withOptions ? $product->configOptions : new \Illuminate\Database\Eloquent\Collection();
+            $row['options'] = $options->map(fn (ConfigOption $option) => [
+                'name' => (string) $option->name,
+                'choices' => $option->children->where('hidden', false)->pluck('name')->all(),
+            ])->all();
+            $shelves[$product->category_id]['products'][] = $row;
+        }
+
+        return array_values($shelves);
     }
 
     /** @return array{key: string, html: string, dark: bool, both: bool} */

@@ -11,7 +11,7 @@
             const { mount, transport } = await import(@js(route('paywarr.studio.script', [$version, 'editor.mjs'])));
             const setup = await $wire.openWorkspace();
             if (!root.isConnected) return;
-            mount(root, { ...setup, designs: @js($designs), words: @js(app()->getLocale() === 'en' ? null : app('translator')->getLoader()->load(app()->getLocale(), '*', '*')), leave: @js($this::getUrl()) }, transport($wire));
+            mount(root, { ...setup, designs: @js($designs), words: @js(app()->getLocale() === 'en' ? null : app('translator')->getLoader()->load(app()->getLocale(), '*', '*')), leave: @js($this::getUrl(['design' => $this->design])) }, transport($wire));
         } catch (error) {
             console.error(error);
             root.querySelector('[role=status]').textContent = @js(__('Studio could not open. Return to Theme Studio to recover your draft.'));

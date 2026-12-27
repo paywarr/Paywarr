@@ -225,12 +225,15 @@ class OwnClient implements MediaAccessClient
             $code = strtolower(bin2hex(random_bytes(8)));
             $expires = $days > 0 ? time() + $days * 86400 : null;
             $state['invitations'][$id] = ['code' => $code, 'libraries' => $libraries, 'expires' => $expires, 'created' => time(), 'used_by' => null] + $metadata;
-            // Used and expired invitations are kept a month, then forgotten.
-            $state['invitations'] = array_filter($state['invitations'], function (array $i): bool {
+            // Keep the link between a Plex share and its invitation for recovery.
+            $state['invitations'] = array_filter($state['invitations'], function (array $i, int $id) use ($state): bool {
+                if (isset($state['plex_access'][$id])) {
+                    return true;
+                }
                 $over = !empty($i['used_by']) ? (int) ($i['used_at'] ?? 0) : (!empty($i['expires']) ? (int) $i['expires'] : PHP_INT_MAX);
 
                 return $over > time() - 30 * 86400;
-            });
+            }, ARRAY_FILTER_USE_BOTH);
 
             return [$state, ['id' => $id, 'code' => $code, 'url' => $this->joinUrl($code), 'expires' => $expires ? gmdate('Y-m-d\TH:i:s\Z', $expires) : null, 'status' => 'pending']];
         });

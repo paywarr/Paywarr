@@ -47,6 +47,11 @@ connection and select the libraries on the product.
 
 After payment, the customer opens **Get Plex access** in Paywarr and enters
 the email address of their Plex account. They accept the invitation in Plex.
+Before acceptance, **Manage Plex invitation** on the subscription shows its
+status and lets the customer edit the email, resend or cancel. Paywarr withdraws
+the previous Plex share before sending another one for the same seat. The
+subscription stays available if Plex rejects the new invitation. Once accepted,
+changes to the account still go through support.
 Admins can issue the Paywarr link from **Paywarr → Invitations**. Suspension
 revokes the Plex share. When payment resumes, Paywarr shares the same libraries
 with the same account again. Plex may require the customer to accept again.
@@ -76,6 +81,12 @@ selection uses its own default libraries. Every customer who buys the
 product receives a separate invitation per server. Suspension, resumed payment
 and cancellation apply to those servers too. Silo’s paid request packages
 use the main connection when it is Silo.
+
+Removing an additional server changes what new customers see under **Included**
+and what new subscriptions receive. A provisioning retry or payment resumption
+keeps previously granted additional servers, while a paid upgrade still applies
+the new subscription options. Watch links use the customer URL of each grant.
+Plex can also open at `https://app.plex.tv/` when no customer or product URL is set.
 
 ## Silo
 

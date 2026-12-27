@@ -222,9 +222,6 @@ final class Menu
             // The design's own logo and tools share the bar with these.
             $own = $preset === 'top' ? ['desktop' => 5, 'tablet' => 3, 'mobile' => 0][$screen] : self::PRESETS[$preset]['own'];
             $more = array_merge(array_slice($items, $own, null, true), $nav['rest']);
-            if ($nav['staff']['staffPanel'] ?? false) {
-                $more[] = ['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false];
-            }
             $html .= '<nav class="pw-menu is-' . $preset . '" data-pw-places data-screens="' . $screen . '" aria-label="' . Draw::escape(__('Main pages')) . '"><ul>';
             foreach (array_slice($items, 0, $own, true) as $item) {
                 $html .= self::item($item, $icon, in_array($preset, ['sidebar', 'collapsible'], true));
