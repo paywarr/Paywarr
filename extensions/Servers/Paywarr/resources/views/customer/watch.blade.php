@@ -14,6 +14,9 @@
     </form>
     @endif
 </header>
+@if(view()->exists('components.places-under'))
+    <x-dynamic-component component="places-under" key="watch" />
+@endif
 @if($servers)
 <section class="wa-servers" aria-labelledby="wa-servers">
     <h2 id="wa-servers">{{ $t('Your servers') }}</h2>

@@ -412,7 +412,9 @@ async function run(name) {
                 assert.equal(await page.locator('.lens').isVisible(), false)
             }
             if (width === 390 && name === 'chromium') {
-                // A finger on the handle of the chosen part.
+                // Close the widget shelf so both the handle and the drop target fit on the phone.
+                if (await page.evaluate(() => editor.low() === 'widgets')) await act(page, 'low widgets')
+                await settle(page)
                 await page.evaluate(() => { document.querySelector('#canvas').scrollTo(0, 0) })
                 await page.mouse.click(...middle(await box(page, '[data-node=three]')))
                 await settle(page)

@@ -194,27 +194,46 @@ if (require.main === module) (async () => {
         if (width < 1024) {
           const menu = member.locator('[data-paywarr-menu]');
           await member.locator('[x-ref="menuToggle"]').click();
-          await menu.locator('.hub-nav-label').first().waitFor();
+          await menu.locator('nav').waitFor();
           // The menu fades in; look at it when that is done.
-          await member.waitForFunction(() => getComputedStyle(document.querySelector('[data-paywarr-menu] > div')).opacity === '1');
+          await member.waitForFunction(() => getComputedStyle(document.querySelector('[data-paywarr-menu] > nav')).opacity === '1');
           if (shots) await member.screenshot({ path: path.join(shots, `${pack}-menu-${width}.png`) });
           for (const url of ['/', '/stats', '/services', '/invoices', '/tickets']) {
             same(await menu.locator(`a[href="${base}${url}"]:visible, a[href="${base}${url === '/' ? '' : url}"]:visible`).count(), 1, `${url} once in the menu`, width);
           }
+          same(await menu.locator('a[href$="/account/security"], a[href$="/admin"]').count(), 0, 'account and admin links stay in the profile', width);
           for (const what of await look(member)) problem(what, `the open menu ${width}px`);
           await member.keyboard.press('Escape');
         }
-        const more = member.locator('nav .pw-more').last();
-        // A design with places (data/places.php) has My stats as one of them, and "More" only for links that fit none.
+        const profile = member.locator('summary[x-ref="profile"]');
+        await profile.click();
+        const profileMenu = member.locator('details[open]:has(> summary[x-ref="profile"])');
+        for (const url of ['/account', '/account/security', '/account/notifications']) {
+          same(await profileMenu.locator(`a[href="${base}${url}"]:visible`).count(), 1, `${url} is in the profile`, width);
+        }
+        same(await profileMenu.locator('a[href$="/admin"]').count(), 0, 'customers do not get Admin', width);
+        for (const what of await look(member)) problem(what, `the open profile ${width}px`);
+        await member.keyboard.press('Escape');
+        const more = member.locator('nav .pw-more:visible').last();
+        // My stats is a destination for shops without Watch and a related page inside Watch elsewhere.
         const places = member.locator('[data-pw-places] > a');
-        if (width >= 1024 && await places.count()) same(await member.locator(`[data-pw-places] a[href="${base}/stats"]`).count(), 1, 'My stats is one of the places', width);
-        if (width >= 1024 && (await more.count() || !await places.count())) {
+        if (width >= 1024 && await places.count()) {
+          const watch = member.locator(`[data-pw-places] a[href="${base}/paywarr/watch"]`);
+          if (await watch.count()) {
+            await visit(member, '/paywarr/watch', width, 'member');
+            same(await member.locator(`.pw-subtabs a[href="${base}/stats"]`).count(), 1, 'My stats is linked from Watch', width);
+            await member.goto(base + '/dashboard', { waitUntil: 'networkidle' });
+          } else {
+            same(await member.locator(`[data-pw-places] a[href="${base}/stats"]`).count(), 1, 'My stats is one of the places', width);
+          }
+        }
+        if (width >= 1024 && await more.count()) {
           await more.locator('summary').click();
           for (const link of await more.locator('a').all()) {
             const at = await link.boundingBox();
             if (!at || at.x < 0 || at.x + at.width > width) problem('a link under More is off the screen', `${width}px`);
           }
-          if (!await places.count()) same(await more.locator(`a[href="${base}/stats"]`).count(), 1, 'My stats is under More', width);
+          same(await more.locator('a[href$="/admin"]').count(), 0, 'Admin stays out of More', width);
           if (shots) await member.screenshot({ path: path.join(shots, `${pack}-more-${width}.png`) });
           await more.locator('summary').click();
         }
