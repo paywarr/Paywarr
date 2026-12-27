@@ -3,7 +3,7 @@
 function __(string $value): string { return $value; }
 use Paywarr\Studio\MediaFragments;
 
-require_once __DIR__ . '/../../themes/paywarr/data/studio/MediaFragments.php';
+require_once __DIR__ . '/../../themes/paywarr/data/studio/Layout.php';
 
 $payload = [
     'shelves' => ['continue' => [['title' => '<a>Film</a>']], 'new' => [['title' => 'A film']]],
@@ -21,7 +21,6 @@ if (str_contains(MediaFragments::content('stats.minutes', []), '0')) {
 }
 echo "Media fields scoped and escaped\n";
 
-require_once __DIR__ . '/../../themes/paywarr/data/studio/Layout.php';
 use Paywarr\Studio\Audience;
 use Paywarr\Studio\Layout;
 

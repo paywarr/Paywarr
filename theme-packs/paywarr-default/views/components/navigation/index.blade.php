@@ -25,6 +25,7 @@
             @endforeach
         </nav>
         @endguest
+        @include('parts.nav.studio-bar')
         <div class="pd-tools">@include('parts.nav.tools')</div>
     </header>
     @auth

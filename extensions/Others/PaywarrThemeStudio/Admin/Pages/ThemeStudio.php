@@ -133,14 +133,11 @@ class ThemeStudio extends Page implements HasForms
     #[Locked]
     public array $copyRevisions = [];
 
-    /** Keep native fields on the server. Expose only the preview palette. */
-    private static function palette(array $values): array
-    {
-        return array_intersect_key($values, array_flip([
-            'night-primary', 'night-base', 'night-background', 'night-background-secondary', 'night-muted', 'night-neutral',
-        ]));
-    }
+    /** Values a theme brought in from a file has, until it is saved for the first time. @var array<string, array<string, mixed>> */
+    #[Locked]
+    public array $imported = [];
 
+    /** What a new copy keeps of the design's own fields: the ones the owner changed. */
     private function sourceOverrides(array $state): array
     {
         if ($this->openedCopy !== '') {
@@ -152,106 +149,294 @@ class ThemeStudio extends Page implements HasForms
             fn ($value, $key) => $value !== ($defaults[$key] ?? null), ARRAY_FILTER_USE_BOTH);
     }
 
+    /** The design's fields under a document: of the design itself, or of the copy the document says it is. */
+    private function valuesFor(array $state, string $parent, ?string $copy): array
+    {
+        if ($copy === null && $parent === $this->design) {
+            return $state['draft']['values'] ?? $state['published'];
+        }
+        $own = $copy !== null ? $this->imported[$copy] ?? Designs::copyDraft($copy)['overrides'] ?? null : null;
+
+        return Designs::copyValues(['parent' => $parent, 'overrides' => $own ?? $this->sourceOverrides($state)]);
+    }
+
+    /** Splits what the browser sends in the document itself and the copy it belongs to. @return array{0: array<string, mixed>, 1: ?array{id: string, name: string}} */
+    private static function split(array $document): array
+    {
+        $child = $document['child'] ?? null;
+        $has = array_key_exists('child', $document);
+        unset($document['child']);
+        if (!$has) {
+            return [$document, null];
+        }
+        if (!is_array($child) || count($child) !== 2 || !is_string($child['id'] ?? null) || !is_string($child['name'] ?? null)) {
+            throw new \InvalidArgumentException('Invalid theme copy');
+        }
+
+        return [$document, $child];
+    }
+
+    private function parentOf(array $document): string
+    {
+        $parent = $document['parent'] ?? null;
+        abort_unless(is_string($parent) && Designs::supportsLayout($parent), 403);
+
+        return $parent;
+    }
+
+    /** Movement and season have an owner outside the document; what it says there is what Studio shows. */
+    private static function settled(array $document, string $design, array $values, bool $keepSeason): array
+    {
+        if ($field = Designs::movementField($design)) {
+            $document['motion'] = $values[$field];
+        }
+        if (!$keepSeason) {
+            unset($document['season']);
+        }
+
+        return $document;
+    }
+
     public function openWorkspace(): array
     {
         $this->authorizeStudio();
         $state = Designs::snapshot($this->design);
         $this->rev = $state['revision'];
-
-        $document = $state['layout'];
+        $drafted = isset($state['draft']['layout']);
+        $broken = $drafted && $state['layout'] === null;
+        $document = self::settled($state['layout'] ?? $state['live'], $this->design, $state['draft']['values'] ?? $state['published'], $drafted);
+        $savedAt = $state['draft']['at'] ?? null;
         if ($this->openedCopy !== '') {
             $copy = Designs::copyDraft($this->openedCopy);
             abort_unless($copy !== null, 404);
             $this->copyRevisions[$this->openedCopy] = $copy['rev'];
-            $document = $copy['document'] + ['child' => ['id' => $this->openedCopy, 'name' => $copy['name']]];
+            $broken = $copy['document'] === null;
+            $document = self::settled($copy['document'] ?? $state['live'], $this->design, Designs::copyValues($copy), true) + ['child' => ['id' => $this->openedCopy, 'name' => $copy['name']]];
+            $savedAt = $copy['at'];
         }
-        $parents = $palettes = [];
-        $overrides = $this->sourceOverrides($state);
+        $parents = [];
         foreach (Designs::all() as $key => $name) {
             if (Designs::supportsLayout($key)) {
-                $parents[$key] = $name;
-                $palettes[$key] = self::palette(Designs::clean($key, $overrides + Designs::published($key)));
+                $theme = Designs::theme($key);
+                $values = $this->valuesFor($state, $key, $this->openedCopy ?: null);
+                $parents[$key] = ['name' => $name, 'base' => Designs::base($key, $values), 'dark' => empty($theme['modes']) ? null : Designs::base($key, $values, true), 'menu' => $theme['menu']['shape'] ?? null];
             }
         }
 
         return [
-            'colors' => self::palette($state['draft']['values'] ?? $state['published']),
-            'parents' => $parents, 'palettes' => $palettes, 'copies' => Designs::copies(),
-            'document' => $document, 'live' => $state['live'],
-            'componentStyles' => file_get_contents(base_path('themes/paywarr/data/studio/components.css')),
-            'tokens' => Layout::TOKENS, 'widgets' => Layout::widgets(), 'pages' => Layout::pages(),
-            'canPublish' => self::allowsStudio('publish'),
-            'design' => $this->design, 'user' => Auth::id(),
-        ];
+            'parents' => $parents, 'copies' => Designs::copies(), 'document' => $document,
+            'live' => self::settled($state['live'], $this->design, $state['published'], false),
+            'version' => (int) array_key_first(Designs::versions($this->design)), 'liveAt' => (Designs::versions($this->design)[array_key_first(Designs::versions($this->design)) ?? ''] ?? [])['at'] ?? null,
+            'savedAt' => $savedAt, 'broken' => $broken, 'liveBroken' => $state['liveBroken'], 'season' => Designs::season(),
+            'may' => ['publish' => self::allowsStudio('publish'), 'restore' => self::allowsStudio('restore'), 'import' => self::allowsStudio('import')],
+            'active' => (string) config('settings.theme') === $this->design, 'design' => $this->design, 'user' => Auth::id(), 'shop' => config('app.name'),
+        ] + Layout::contract($this->design);
     }
 
     #[\Livewire\Attributes\Renderless]
     public function studioPreview(array $document, string $page, string $stage): array
     {
         $this->authorizeStudio();
+        try {
+            [$document, $child] = self::split($document);
+            $parent = $this->parentOf($document);
+            $values = $this->valuesFor(Designs::snapshot($this->design), $parent, $child['id'] ?? null);
 
-        $parent = $document['parent'] ?? null;
-        abort_unless(is_string($parent) && Designs::supportsLayout($parent), 403);
-
-        return Preview::fragments($parent, $document, $page, $stage);
+            return Preview::page($parent, $values, $document, $page, $stage);
+        } catch (\InvalidArgumentException $invalid) {
+            return ['error' => __($invalid->getMessage())];
+        }
     }
 
+    /** What stands in the way of publishing. */
+    #[\Livewire\Attributes\Renderless]
+    public function reviewWorkspace(array $document): array
+    {
+        $this->authorizeStudio();
+        try {
+            [$document, $child] = self::split($document);
+            $parent = $this->parentOf($document);
+            // Checked as a draft first: the list below reads it.
+            Layout::validate($document, $parent, false, true);
+
+            return ['problems' => Designs::problems($parent, $this->valuesFor(Designs::snapshot($this->design), $parent, $child['id'] ?? null), $document), 'away' => count(Layout::unknown($document))];
+        } catch (\InvalidArgumentException $invalid) {
+            return ['problems' => [['kind' => 'document', 'text' => __($invalid->getMessage())]], 'away' => 0];
+        }
+    }
+
+    #[\Livewire\Attributes\Renderless]
     public function writeWorkspace(array $document, bool $publish = false, string $note = ''): array
     {
         $this->authorizeStudio();
         abort_if($publish && !self::allowsStudio('publish'), 403);
-        $state = Designs::snapshot($this->design);
-        if (array_key_exists('child', $document)) {
-            $child = $document['child'];
-            unset($document['child']);
-            abort_if($publish, 403);
-            if (!is_array($child) || !is_string($child['id'] ?? null) || !is_string($child['name'] ?? null)
-                || count($child) !== 2) {
-                return ['error' => __('Invalid theme copy')];
-            }
-            $id = $child['id'];
-            try {
-                $rev = Designs::saveCopy($id, $child['name'], $document, $this->copyRevisions[$id] ?? null, $this->sourceOverrides($state));
-            } catch (\InvalidArgumentException $invalid) {
-                return ['error' => __($invalid->getMessage())];
-            }
-            if ($rev === null) {
-                return ['conflict' => true];
-            }
-            $this->copyRevisions[$id] = $rev;
-
-            return ['saved' => true];
-        }
-        abort_if($this->openedCopy !== '', 403);
-        if ($state['revision'] !== $this->rev) {
-            return ['conflict' => true];
-        }
-        $values = $state['draft']['values'] ?? $state['published'];
-        if ($publish && Designs::unreadable($this->design, $values)) {
-            return ['error' => __('Resolve contrast problems in Theme Studio before publishing.')];
-        }
         try {
-            if (!$publish) {
-                $rev = Designs::saveDraft($this->design, $values, $this->rev, $document);
-            } else {
-                if (!Designs::publish($this->design, $values, $this->rev, false, $note, $document)) {
-                    return ['conflict' => true];
-                }
-                $latest = Designs::snapshot($this->design);
-                if ($latest['draft'] !== null || $latest['live'] !== $document) {
-                    return ['conflict' => true];
-                }
-                $rev = $latest['revision'];
+            [$document, $child] = self::split($document);
+            $parent = $this->parentOf($document);
+            $state = Designs::snapshot($this->design);
+            if ($publish && Designs::problems($parent, $this->valuesFor($state, $parent, $child['id'] ?? null), $document)) {
+                return ['error' => __('Something must be put right before this can be published.')];
             }
+
+            return $child !== null ? $this->writeCopy($state, $document, $child, $publish, $note) : $this->writeDesign($state, $document, $publish, $note);
         } catch (\InvalidArgumentException $invalid) {
             return ['error' => __($invalid->getMessage())];
         }
+    }
+
+    /** @param array{id: string, name: string} $child */
+    private function writeCopy(array $state, array $document, array $child, bool $publish, string $note): array
+    {
+        $id = $child['id'];
+        $rev = Designs::saveCopy($id, $child['name'], $document, $this->copyRevisions[$id] ?? null, $this->imported[$id] ?? $this->sourceOverrides($state), $this->design);
         if ($rev === null) {
-            return ['conflict' => true];
+            $theirs = Designs::copyDraft($id);
+            $this->copyRevisions[$id] = $theirs['rev'] ?? null;
+
+            return ['conflict' => true, 'theirs' => isset($theirs['document']) ? $theirs['document'] + ['child' => ['id' => $id, 'name' => $theirs['name']]] : null];
+        }
+        unset($this->imported[$id]);
+        $this->copyRevisions[$id] = $rev;
+        if ($publish && !Designs::publishCopy($id, $rev, $note)) {
+            return ['error' => __('Someone changed this shop\'s theme a moment ago. Publish again.')];
+        }
+
+        return ['saved' => true, 'at' => time()] + ($publish ? $this->nowLive($document['parent']) : []);
+    }
+
+    private function writeDesign(array $state, array $document, bool $publish, string $note): array
+    {
+        abort_if($this->openedCopy !== '' || $document['parent'] !== $this->design, 403);
+        $values = $state['draft']['values'] ?? $state['published'];
+        $rev = null;
+        if ($state['revision'] === $this->rev) {
+            $rev = $publish
+                ? (Designs::publish($this->design, $values, $this->rev, false, $note, $document) ? Designs::snapshot($this->design)['revision'] : null)
+                : Designs::saveDraft($this->design, $values, $this->rev, $document);
+        }
+        if ($rev === null) {
+            // The browser has both now and combines them; the next save is against what the other one left.
+            $now = Designs::snapshot($this->design);
+            $this->rev = $now['revision'];
+
+            return ['conflict' => true, 'theirs' => self::settled($now['layout'] ?? $now['live'], $this->design, $now['draft']['values'] ?? $now['published'], isset($now['draft']['layout']))];
         }
         $this->rev = $rev;
 
-        return ['saved' => true];
+        return ['saved' => true, 'at' => time()] + ($publish ? $this->nowLive($this->design) : []);
+    }
+
+    private function nowLive(string $design): array
+    {
+        $state = Designs::snapshot($design);
+
+        return ['live' => self::settled($state['live'], $design, $state['published'], false), 'version' => (int) array_key_first(Designs::versions($design)), 'liveDesign' => $design];
+    }
+
+    /** The published versions, newest first. */
+    #[\Livewire\Attributes\Renderless]
+    public function workspaceVersions(): array
+    {
+        $this->authorizeStudio();
+        $versions = Designs::versions($this->design);
+        $people = User::whereIn('id', array_filter(array_column($versions, 'by')))->get()->mapWithKeys(fn (User $user) => [$user->id => $user->name]);
+        $rows = [];
+        foreach ($versions as $number => $version) {
+            $rows[] = ['number' => (string) $number, 'at' => $version['at'], 'by' => $people[$version['by']] ?? null, 'note' => $version['note'] ?? '', 'document' => Designs::versionLayout($this->design, $version)];
+        }
+
+        return $rows;
+    }
+
+    /** Brings a version back into the draft: the document for the browser, the design's own fields here. */
+    #[\Livewire\Attributes\Renderless]
+    public function restoreWorkspace(string $number): array
+    {
+        $this->authorizeStudio();
+        abort_unless(self::allowsStudio('restore'), 403);
+        $version = Designs::versions($this->design)[$number] ?? null;
+        $document = $version ? Designs::versionLayout($this->design, $version) : null;
+        if ($document === null) {
+            return ['error' => __('This version can no longer be read.')];
+        }
+        $values = Designs::version($this->design, $number);
+        $document = self::settled($document, $this->design, $values, false);
+        if ($this->openedCopy === '') {
+            $rev = Designs::saveDraft($this->design, $values, $this->rev, $document);
+            if ($rev === null) {
+                return ['error' => __('Someone else changed this draft. Open Studio again.')];
+            }
+            $this->rev = $rev;
+        }
+
+        return ['document' => $document];
+    }
+
+    /** Puts the draft away: back to what customers see. */
+    #[\Livewire\Attributes\Renderless]
+    public function discardWorkspace(): array
+    {
+        $this->authorizeStudio();
+        abort_if($this->openedCopy !== '', 403);
+        if (!Designs::discardDraft($this->design, $this->rev)) {
+            return ['error' => __('Someone else changed this draft. Open Studio again.')];
+        }
+        $this->rev = Designs::snapshot($this->design)['revision'];
+
+        return ['discarded' => true];
+    }
+
+    #[\Livewire\Attributes\Renderless]
+    public function deleteWorkspaceCopy(string $id): array
+    {
+        $this->authorizeStudio();
+        $rev = $this->copyRevisions[$id] ?? Designs::copyDraft($id)['rev'] ?? null;
+
+        return Designs::deleteCopy($id, $rev) ? ['deleted' => true] : ['error' => __('Someone else changed this theme. Open Studio again.')];
+    }
+
+    #[\Livewire\Attributes\Renderless]
+    public function exportWorkspace(array $document): array
+    {
+        $this->authorizeStudio();
+        try {
+            [$document, $child] = self::split($document);
+            $parent = $this->parentOf($document);
+            Layout::validate($document, $parent, false, true);
+        } catch (\InvalidArgumentException $invalid) {
+            return ['error' => __($invalid->getMessage())];
+        }
+
+        return ['file' => Designs::export($parent, $this->valuesFor(Designs::snapshot($this->design), $parent, $child['id'] ?? null), $document, $child['name'] ?? Designs::all()[$parent])];
+    }
+
+    /** A theme from a file becomes a copy of its own; nothing the shop has is replaced. */
+    #[\Livewire\Attributes\Renderless]
+    public function importWorkspace(string $file): array
+    {
+        $this->authorizeStudio();
+        abort_unless(self::allowsStudio('import'), 403);
+        try {
+            $theme = Designs::importTheme($file);
+        } catch (\InvalidArgumentException $invalid) {
+            return ['error' => __($invalid->getMessage())];
+        }
+        if ($theme === null) {
+            return ['error' => __('This is not a theme from Paywarr Studio, or this shop does not have its design.')];
+        }
+        $id = bin2hex(random_bytes(16));
+        $this->imported[$id] = $theme['overrides'];
+
+        return ['document' => $theme['document'] + ['child' => ['id' => $id, 'name' => $theme['name']]]];
+    }
+
+    /** The stored text of a draft Studio cannot open, for the owner to keep. */
+    #[\Livewire\Attributes\Renderless]
+    public function rawWorkspace(): array
+    {
+        $this->authorizeStudio();
+
+        return ['file' => (string) Designs::rawDraft($this->openedCopy !== '' ? 'copy:' . $this->openedCopy : $this->design)];
     }
 
     public function mount(): void

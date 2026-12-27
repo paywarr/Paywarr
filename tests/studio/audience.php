@@ -4,7 +4,6 @@ function __(string $value): string { return $value; }
 use Paywarr\Studio\Audience;
 use Paywarr\Studio\Layout;
 
-require_once __DIR__ . '/../../themes/paywarr/data/studio/Audience.php';
 require_once __DIR__ . '/../../themes/paywarr/data/studio/Layout.php';
 
 foreach ([

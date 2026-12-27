@@ -11,12 +11,18 @@ final class MediaFragments
         'media.coming' => 'coming', 'media.libraries' => 'library',
     ];
 
-    public static function content(string $type, array $media, int $limit = 5): string
+    /** @return array<int, array<string, mixed>>|null rows as Audience::rows() has them; null: the source gave nothing, which is not the same as none */
+    public static function rows(string $type, array $media): ?array
     {
         if ($type === 'stats.minutes') {
             $ms = $media['stats']['windows']['last_30']['watch_time_ms'] ?? null;
+            if (!is_numeric($ms)) {
+                return null;
+            }
+            $minutes = (int) floor($ms / 60000);
+            $days = array_values(array_map(fn ($day): int => (int) round((is_numeric($day) ? $day : 0) / 60000), array_slice((array) ($media['stats']['days'] ?? []), -30)));
 
-            return is_numeric($ms) ? '<p>' . (int) floor($ms / 60000) . ' ' . htmlspecialchars(__('minutes in the last 30 days')) . '</p>' : htmlspecialchars(__('Unavailable'));
+            return [['title' => $minutes < 120 ? $minutes . ' ' . __('minutes') : (int) round($minutes / 60) . ' ' . __('hours'), 'note' => __('in the last 30 days'), 'bars' => $days]];
         }
         $items = match ($type) {
             'media.continue' => $media['shelves']['continue'] ?? null,
@@ -27,23 +33,39 @@ final class MediaFragments
             default => null,
         };
         if (!is_array($items)) {
-            return htmlspecialchars(__('Unavailable'));
+            return null;
         }
-        $html = '';
-        foreach (array_slice($items, 0, $limit) as $item) {
-            $title = $item['title'] ?? $item['name'] ?? null;
-            if (is_string($title)) {
-                $html .= '<li>' . htmlspecialchars($title, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') . '</li>';
+        $rows = [];
+        foreach ($items as $item) {
+            $title = ($item['show'] ?? '') ?: ($item['title'] ?? $item['name'] ?? null);
+            if (!is_string($title)) {
+                continue;
             }
+            $percent = isset($item['percent']) && is_numeric($item['percent']) ? max(0, min(100, (int) $item['percent'])) : null;
+            $rows[] = ['title' => $title,
+                'note' => match (true) {
+                    $type === 'media.continue' && ($item['left'] ?? 0) > 0 => __(':count min left', ['count' => max(1, intdiv((int) $item['left'], 60000))]),
+                    $type === 'media.coming' && is_numeric($item['at'] ?? null) => Details::date(now()->setTimestamp((int) $item['at']), 'long'),
+                    default => (string) ($item['year'] ?? ''),
+                },
+                'value' => $type === 'media.requests' ? (string) ($item['text'] ?? '') : '',
+                'art' => in_array($type, ['media.continue', 'media.added', 'media.coming'], true)]
+                + ($percent !== null && $type === 'media.continue' ? ['percent' => $percent] : [])
+                + array_filter(['src' => $item['src'] ?? $item['poster'] ?? null, 'url' => $item['url'] ?? null], 'is_string');
         }
-        $state = $media['states'][$type === 'media.continue' ? 'plays' : self::SOURCES[$type]]['state'] ?? null;
-        $notice = match ($state) {
-            'stale', 'old' => __('Last known data'),
-            'away' => __('Unavailable'),
-            default => '',
-        };
 
-        return ($html ? "<ul>$html</ul>" : ($notice === '' ? htmlspecialchars(__('No records')) : '')) . htmlspecialchars($notice);
+        return $rows;
+    }
+
+    public static function content(string $type, array $media, int $limit = 5, string $variant = ''): string
+    {
+        $rows = self::rows($type, $media);
+        $state = $media['states'][$type === 'media.continue' ? 'plays' : self::SOURCES[$type]]['state'] ?? null;
+        if ($rows === null || ($rows === [] && $state === 'away')) {
+            return Draw::note(__('Unavailable'));
+        }
+
+        return Draw::rows($type, array_slice($rows, 0, $limit), $variant) . (in_array($state, ['stale', 'old'], true) ? Draw::note(__('Last known data')) : ($state === 'away' ? Draw::note(__('Unavailable')) : ''));
     }
 
     /** Only the authenticated dashboard response calls this. Never read data for a different account. */
@@ -53,24 +75,29 @@ final class MediaFragments
             return '';
         }
         $allowed = null;
-        $walk = static function (array $nodes) use (&$walk, $media, $audience, &$allowed): string {
+        $walk = static function (array $nodes, string $within = '') use (&$walk, $doc, $media, $audience, &$allowed): string {
             $html = '';
             foreach ($nodes as $node) {
-                if (!Layout::visible($node, $audience)) {
+                $type = $node['type'];
+                $widget = Layout::widgets()[$type] ?? null;
+                if ($widget === null || !Layout::visible($node, $audience)) {
                     continue;
                 }
-                $type = $node['type'];
-                if (isset(self::SOURCES[$type]) && ($allowed ??= $audience->hasActiveMedia()) && config('settings.theme_' . config('settings.theme') . '_media_' . self::SOURCES[$type], true)) {
-                    $html .= '<div data-place="studio-' . $node['id'] . '">' . self::content($type, $media, $node['props']['count'] ?? 5) . '</div>';
+                if ($type === 'core.shared') {
+                    $html .= isset($doc['shared'][$node['ref']]) ? $walk([$doc['shared'][$node['ref']]['node']], $node['id'] . '.') : '';
+                } elseif (isset(self::SOURCES[$type]) && ($allowed ??= $audience->hasActiveMedia()) && config('settings.theme_' . config('settings.theme') . '_media_' . self::SOURCES[$type], true)) {
+                    $html .= '<div data-place="studio-' . $within . $node['id'] . '">' . self::content($type, $media, $node['props']['count'] ?? 5, $node['variant'] ?? $widget['variants'][0]) . '</div>';
                 }
-                $html .= $walk($node['children'] ?? []);
+                $html .= $walk($node['children'] ?? [], $within);
             }
 
             return $html;
         };
         $html = '';
-        foreach ($doc['pages']['dashboard']['regions'] ?? [] as $nodes) {
-            $html .= $walk($nodes);
+        foreach (['dashboard', 'watch'] as $page) {
+            foreach ($doc['pages'][$page]['regions'] ?? [] as $nodes) {
+                $html .= $walk($nodes);
+            }
         }
 
         return $html;

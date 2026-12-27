@@ -20,15 +20,15 @@ final class Documents
         if (!is_array($doc)) {
             throw new InvalidArgumentException('Cannot read layout');
         }
-        Layout::validate($doc, $design);
+        Layout::validate($doc, $design, false, true);
 
         return $doc;
     }
 
     /** Called under the Designs write lock. Published documents are never updated in place. */
-    public static function store(string $design, array $doc, ?string $owner = null): int
+    public static function store(string $design, array $doc, ?string $owner = null, array|bool|null $known = null): int
     {
-        Layout::validate($doc, $design);
+        Layout::validate($doc, $design, false, $known);
 
         return DB::table('paywarr_layouts')->insertGetId([
             'design' => $owner ?? $design,

@@ -88,6 +88,7 @@ elif [ "$what" = console ] || [ "$what" = setup ]; then
     artisan tinker --execute='require "/pw-source/tests/studio/isolation.php";' | grep -Fx studio-isolation-ok
     artisan tinker --execute='require "/pw-source/tests/studio/preview.php";' | grep -Fx studio-preview-ok
     artisan tinker --execute='require "/pw-source/tests/studio/lifecycle.php";' | tee /dev/stderr | grep -Fx studio-lifecycle-ok
+    artisan tinker --execute='require "/pw-source/tests/studio/workspace.php";' | tee /dev/stderr | grep -Fx studio-workspace-ok
     artisan tinker --execute='require "/pw-source/tests/studio/views.php";' | tee /dev/stderr | grep -Fx studio-views-ok
   fi
   if [ "$what" = setup ]; then

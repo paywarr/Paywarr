@@ -64,4 +64,8 @@ $theme['parts']['button'] .= ', .em-btn:not(.is-quiet)';
 $theme['parts']['card'] .= ', .em-card';
 $theme['space'] = ['--em-gap' => 16, '--em-pad' => 22];
 
+// The member's own menu, and what it holds in place: gone on the screens where Theme Studio's owner chose another kind. "shape": which of Studio's kinds it looks like, for the preview.
+$theme['menu'] = ['shape' => ['desktop' => 'collapsible', 'tablet' => 'collapsible', 'mobile' => 'bottom'],
+    'own' => 'body .em-rail', 'reset' => '.em-shell.is-member { padding-inline-start: 0; padding-bottom: 0; }'];
+
 return $theme;

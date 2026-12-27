@@ -7,7 +7,7 @@
 // $rest: links no place knows. A link may say where it belongs itself: 'paywarr_place' => 'watch'.
 require __DIR__ . '/texts.php';
 
-return function (): array {
+return function (bool $arranged = true): array {
     $o = 'paywarr-theme::overview.places.';
     $nav = (require __DIR__ . '/navigation.php')();
     $path = fn (?string $url): string => rtrim((string) $url, '/');
@@ -91,5 +91,8 @@ return function (): array {
     $dock = array_slice(array_values(array_intersect(['home', 'watch', 'subscriptions', 'stats', 'shop', 'support'], array_keys($places))), 0, 4);
     $staff = collect($nav['sections'])->firstWhere('key', 'staff');
 
-    return ['places' => $places, 'dock' => $dock, 'rest' => $rest, 'staff' => $staff, 'accountLinks' => $nav['accountLinks']];
+    $all = ['places' => $places, 'dock' => $dock, 'rest' => $rest, 'staff' => $staff, 'accountLinks' => $nav['accountLinks']];
+    $studio = (require __DIR__ . '/studio.php')();
+
+    return $arranged && isset($studio['document']['navigation']) && auth()->check() ? Paywarr\Studio\Menu::apply($studio['document']['navigation'], $all, $studio['audience']) : $all;
 };

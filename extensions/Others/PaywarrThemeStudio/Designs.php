@@ -13,6 +13,8 @@ use Spatie\Color\Factory;
 use Throwable;
 use Paywarr\Studio\Documents;
 use Paywarr\Studio\Layout;
+use Paywarr\Studio\Look;
+use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
 
 /**
  * The designs in themes/, the fields of their theme.php, and their values:
@@ -74,7 +76,7 @@ final class Designs
     }
 
     /** What theme.php returns. @return array<string, mixed> */
-    private static function theme(string $design): array
+    public static function theme(string $design): array
     {
         abort_unless(isset(self::all()[$design]), 404);
 
@@ -180,13 +182,15 @@ final class Designs
             $published = self::published($design);
             $liveId = (int) self::pointer($design, 'studio_layout')?->value;
             $layoutId = (int) ($draft['layout'] ?? $liveId);
-            $live = self::layout($design, $liveId);
+            // What customers see when the published one cannot be read is what an editor starts from then (themes/paywarr/data/studio.php).
+            $live = self::readable($design, $liveId) ?? self::readable($design, (int) self::pointer($design, 'studio_previous')?->value) ?? self::layout($design, 0);
             $active = Setting::whereNull('settingable_type')->where('key', 'theme')->first()?->value;
 
             return [
                 'draft' => $draft,
                 'published' => $published,
-                'live' => $live, 'layout' => $layoutId === $liveId ? $live : self::layout($design, $layoutId),
+                'live' => $live, 'layout' => $layoutId === $liveId ? $live : self::readable($design, $layoutId),
+                'liveBroken' => $liveId > 0 && self::readable($design, $liveId) === null,
                 'revision' => self::revision($design, $generation, [$published, $liveId], $active),
             ];
         });
@@ -204,12 +208,115 @@ final class Designs
         return Documents::read($design, $id);
     }
 
+    /** Null for a document that cannot be read: damaged, or made by a newer Paywarr. */
+    private static function readable(string $design, int $id): ?array
+    {
+        try {
+            return self::layout($design, $id);
+        } catch (\InvalidArgumentException) {
+            return null;
+        }
+    }
+
+    /** The document of a draft as it is stored, for the owner to keep when Studio cannot open it. $owner: a design, or copyOwner(). */
+    public static function rawDraft(string $owner): ?string
+    {
+        $id = self::extension()->settings()->where('key', "draft_$owner")->first()?->value['layout'] ?? null;
+
+        return $id ? DB::table('paywarr_layouts')->where('design', $owner)->where('id', $id)->value('document') : null;
+    }
+
+    /** Parts of extensions that are away may stay as they were, and only those (Layout::unknown). */
+    private static function known(string $design, ?array ...$more): array
+    {
+        $state = self::snapshot($design);
+
+        return array_merge(...array_map(fn (?array $doc) => $doc ? Layout::unknown($doc) : [], [$state['live'], $state['layout'], ...$more]));
+    }
+
+    /** The design's own choice of how much moves, which data/movement.php reads. */
+    public static function movementField(string $design): ?string
+    {
+        $fields = self::fields($design);
+        foreach (['movement', str_replace(['paywarr-', '-'], ['', '_'], $design) . '_effects'] as $name) {
+            if (isset($fields[$name])) {
+                return $name;
+            }
+        }
+
+        return null;
+    }
+
+    /** Movement has one owner, the design's own field: a document's choice is written there, and read from there. */
+    private static function moved(string $design, array $values, ?array $document): array
+    {
+        $field = self::movementField($design);
+
+        return $field && isset($document['motion']) ? [$field => $document['motion']] + $values : $values;
+    }
+
+    /** Paywarr Seasons, when it is on. */
+    private static function seasons(): ?Extension
+    {
+        return class_exists(PaywarrSeasons::class) ? Extension::where('extension', 'PaywarrSeasons')->where('type', 'other')->where('enabled', true)->first() : null;
+    }
+
+    /** @return array{now: string, choices: array<string, string>}|null null without Paywarr Seasons */
+    public static function season(): ?array
+    {
+        $seasons = self::seasons();
+
+        return $seasons ? ['now' => (string) ($seasons->settings()->where('key', 'effect')->first()?->value ?: 'auto'),
+            'choices' => ['auto' => __('Follows the calendar'), 'off' => __('None')] + array_map(fn (string $name) => __($name), PaywarrSeasons::EFFECTS)] : null;
+    }
+
+    /** The design's own colours as a document writes them: name => #rrggbb. $dark: the second set of a design that is both. */
+    public static function base(string $design, array $values, bool $dark = false): array
+    {
+        $found = [];
+        foreach (['accent' => 'primary', 'onAccent' => 'on-primary', 'background' => 'background', 'surface' => 'background-secondary', 'ink' => 'base', 'muted' => 'muted', 'line' => 'neutral'] as $token => $name) {
+            $value = $values[($dark ? 'dark-' : 'night-') . $name] ?? null;
+            if ($value && ($hex = self::color($value, 'hex')) !== null) {
+                $found[$token] = strtolower(substr($hex, 0, 7));
+            }
+        }
+
+        return $found;
+    }
+
+    /** @return array<int, array<string, mixed>> what keeps this from being published; "text" for the owner */
+    public static function problems(string $design, array $values, array $document): array
+    {
+        require_once base_path('themes/paywarr/data/studio/Documents.php');
+        $found = array_map(fn (string $text) => ['kind' => 'colour', 'text' => $text], self::unreadable($design, self::moved($design, $values, $document)));
+        $values = self::clean($design, $values);
+        $seen = Look::unreadable($document, self::base($design, $values));
+        if (!empty(self::theme($design)['modes'])) {
+            $night = $document;
+            $night['tokens'] = ($document['at']['dark']['tokens'] ?? []) + array_diff_key($document['tokens'] ?? [], array_flip(Look::colors()));
+            $seen = array_merge($seen, Look::unreadable($night, self::base($design, $values, true)));
+        }
+        foreach ($seen as $pair) {
+            $found[] = ['kind' => 'colour', 'page' => $pair['where'], 'token' => $pair['text'], 'text' => __(':text on :on is :ratio to 1 and needs :least', [
+                'text' => __(Look::TOKENS[$pair['text']]['name']), 'on' => __(Look::TOKENS[$pair['on']]['name']), 'ratio' => $pair['ratio'], 'least' => $pair['least'],
+            ])];
+        }
+        foreach (Layout::cssProblems($document) as $wrong) {
+            $found[] = ['kind' => 'css', 'where' => $wrong['where'], 'id' => $wrong['id'], 'line' => $wrong['line'], 'text' => $wrong['text'] . ': ' . __($wrong['reason'])];
+        }
+        foreach (Layout::undescribed($document) as [$page, $id]) {
+            $found[] = ['kind' => 'part', 'page' => $page, 'id' => $id, 'text' => __('A picture has no description')];
+        }
+
+        return $found;
+    }
+
     public static function supportsLayout(string $design): bool
     {
         return isset(self::all()[$design]) && (self::theme($design)['contract'] ?? null) === 1;
     }
 
-    private static function checkLayout(string $design, ?array $document, bool $publish = false): void
+    private static function checkLayout(string $design, ?array $document, bool $publish = false, array $known = []): void
     {
         if ($document === null) {
             return;
@@ -218,13 +325,14 @@ final class Designs
         if (!self::supportsLayout($design)) {
             throw new \InvalidArgumentException('Design does not support layouts');
         }
-        Layout::validate($document, $design, $publish);
+        Layout::validate($document, $design, $publish, $known);
     }
 
     /** Keeps the draft and returns its revision; null when someone saved another one after $rev. */
     public static function saveDraft(string $design, array $values, ?string $rev, ?array $document = null): ?string
     {
-        self::checkLayout($design, $document);
+        self::checkLayout($design, $document, false, $document ? self::known($design) : []);
+        $values = self::moved($design, $values, $document);
 
         return self::unchanged($design, $rev, function (Extension $extension) use ($design, $values, $document): string {
             self::writeDraft($extension, $design, $design, $document, ['values' => self::clean($design, $values)], self::draft($design));
@@ -237,7 +345,7 @@ final class Designs
     private static function writeDraft(Extension $extension, string $owner, string $parent, ?array $document, array $metadata, ?array $previous): string
     {
         $old = $previous['layout'] ?? null;
-        $layout = $document === null ? $old : Documents::store($parent, $document, $owner);
+        $layout = $document === null ? $old : Documents::store($parent, $document, $owner, true);
         $new = Str::random(32);
         $extension->settings()->updateOrCreate(['key' => "draft_$owner"], ['type' => 'array', 'value' => [
             'layout' => $layout, 'rev' => $new, 'by' => Auth::id(), 'at' => time(),
@@ -272,7 +380,13 @@ final class Designs
             }
             require_once base_path('themes/paywarr/data/studio/Documents.php');
 
-            return ['document' => Documents::read($row['parent'], $row['layout'], $owner)] + $row;
+            try {
+                $document = Documents::read($row['parent'], $row['layout'], $owner);
+            } catch (\InvalidArgumentException) {
+                $document = null;
+            }
+
+            return ['document' => $document] + $row;
         });
     }
 
@@ -288,7 +402,7 @@ final class Designs
         return $names;
     }
 
-    public static function saveCopy(string $id, string $name, array $document, ?string $rev, array $overrides = []): ?string
+    public static function saveCopy(string $id, string $name, array $document, ?string $rev, array $overrides = [], ?string $from = null): ?string
     {
         $owner = self::copyOwner($id);
         $parent = $document['parent'] ?? null;
@@ -296,7 +410,9 @@ final class Designs
         if (!is_string($parent) || $name === '' || mb_strlen($name) > 80 || preg_match('/[[:cntrl:]]/u', $name)) {
             throw new \InvalidArgumentException('Choose a theme name of 1 to 80 characters');
         }
-        self::checkLayout($parent, $document);
+        $before = self::copyDraft($id)['document'] ?? null;
+        $source = $from !== null && $from !== $parent ? self::snapshot($from)['layout'] : null;
+        self::checkLayout($parent, $document, false, self::supportsLayout($parent) ? self::known($parent, $before, $source) : []);
 
         return self::locked(function (Extension $extension) use ($owner, $parent, $document, $rev, $name, $overrides) {
             $previous = $extension->settings()->where('key', "draft_$owner")->first()?->value;
@@ -311,6 +427,41 @@ final class Designs
 
             return self::writeDraft($extension, $owner, $parent, $document, compact('parent', 'name', 'overrides'), $previous);
         });
+    }
+
+    public static function deleteCopy(string $id, ?string $rev): bool
+    {
+        $owner = self::copyOwner($id);
+
+        return (bool) self::locked(function (Extension $extension) use ($owner, $rev) {
+            $row = $extension->settings()->where('key', "draft_$owner")->first();
+            if ($row === null || $rev === null || ($row->value['rev'] ?? null) !== $rev) {
+                return false;
+            }
+            DB::table('paywarr_layouts')->where('design', $owner)->delete();
+            $row->delete();
+
+            return true;
+        });
+    }
+
+    /** What a copy would publish: the design's own values under the ones the copy was made with. */
+    public static function copyValues(array $copy): array
+    {
+        return self::clean($copy['parent'], ($copy['overrides'] ?? []) + self::published($copy['parent']));
+    }
+
+    /**
+     * Puts a copy on the design it stands on, and that design on the shop. The design's own draft stays, and what it had is its version before this one.
+     */
+    public static function publishCopy(string $id, ?string $rev, string $note = ''): bool
+    {
+        $copy = self::copyDraft($id);
+        if ($copy === null || $copy['document'] === null || $rev === null || $copy['rev'] !== $rev) {
+            return false;
+        }
+
+        return self::publish($copy['parent'], self::copyValues($copy), self::snapshot($copy['parent'])['revision'], true, $note === '' ? $copy['name'] : $copy['name'] . ': ' . $note, $copy['document'], true);
     }
 
     public static function discardDraft(string $design, ?string $rev): bool
@@ -332,20 +483,20 @@ final class Designs
     }
 
     /** Puts the values in Paymenter's settings, as its own Settings page does, keeps them as a version and removes the draft. */
-    public static function publish(string $design, array $values, ?string $rev, bool $activate = false, string $note = '', ?array $document = null): bool
+    public static function publish(string $design, array $values, ?string $rev, bool $activate = false, string $note = '', ?array $document = null, bool $keepDraft = false): bool
     {
-        self::checkLayout($design, $document, true);
-        $values = self::clean($design, $values);
+        self::checkLayout($design, $document, true, $document ? self::known($design, $document) : []);
+        $values = self::clean($design, self::moved($design, $values, $document));
 
-        return (bool) self::unchanged($design, $rev, function (Extension $extension) use ($design, $values, $activate, $note, $document): bool {
+        return (bool) self::unchanged($design, $rev, function (Extension $extension) use ($design, $values, $activate, $note, $document, $keepDraft): bool {
             if ($document === null && !empty(self::draft($design)['layout'])) {
                 return false;
             }
             $pointer = self::pointer($design, 'studio_layout');
             $old = (int) $pointer?->value;
             $next = $old;
-            if ($document !== null && $document !== self::layout($design, $old)) {
-                $next = Documents::store($design, $document);
+            if ($document !== null && $document !== self::readable($design, $old)) {
+                $next = Documents::store($design, $document, null, true);
                 self::put(self::pointer($design, 'studio_previous'), "theme_{$design}_studio_previous", (string) $old, 'string');
                 self::put($pointer, "theme_{$design}_studio_layout", (string) $next, 'string');
             }
@@ -367,7 +518,13 @@ final class Designs
                 }
                 self::keep($extension, $design, time(), $values, $note, $next);
             }
-            self::clearDraft($extension, $design);
+            if (isset($document['season']) && ($season = self::season()) && isset($season['choices'][$document['season']]) && $season['now'] !== $document['season']) {
+                PaywarrSeasons::save(self::seasons(), ['effect' => $document['season']]);
+            }
+            if (!$keepDraft) {
+                self::clearDraft($extension, $design);
+            }
+            self::prune($design);
 
             return true;
         });
@@ -394,6 +551,12 @@ final class Designs
         return $version ? self::clean($design, $version['values'] ?? []) : null;
     }
 
+    /** The pages of a version; one from before Studio has none of its own. */
+    public static function versionLayout(string $design, array $version): ?array
+    {
+        return self::readable($design, (int) ($version['layout'] ?? 0));
+    }
+
     private static function keep(Extension $extension, string $design, int $at, array $values, string $note, int $layout): void
     {
         $last = (int) array_key_first(self::versions($design));
@@ -405,24 +568,48 @@ final class Designs
         }
     }
 
+    /** Published documents no version, pointer or draft names any more. */
+    private static function prune(string $design): void
+    {
+        $used = array_column(self::versions($design), 'layout');
+        array_push($used, self::draft($design)['layout'] ?? 0, (int) self::pointer($design, 'studio_layout')?->value, (int) self::pointer($design, 'studio_previous')?->value);
+        DB::table('paywarr_layouts')->where('design', $design)->whereNotIn('id', array_filter($used))->delete();
+    }
+
     /** The design's values as a file for another shop. Pictures are files of this shop, so they stay here. */
-    public static function export(string $design, array $values): string
+    public static function export(string $design, array $values, ?array $document = null, string $name = ''): string
     {
         $pictures = array_filter(self::fields($design), fn (array $field) => $field['type'] === 'file');
 
-        return (string) json_encode(['paywarr-theme' => 1, 'design' => $design, 'values' => array_diff_key(self::clean($design, $values), $pictures)], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        return (string) json_encode(['paywarr-theme' => 1, 'design' => $design, 'values' => array_diff_key(self::clean($design, $values), $pictures)] + ($document ? ['name' => $name, 'document' => $document] : []), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     }
 
     /** The values in such a file that this design has a field for; null when it is not one. @return array<string, mixed>|null */
     public static function import(string $design, string $file): ?array
     {
-        $read = json_decode($file, true, 8);
+        $read = json_decode($file, true, 32);
         if (!is_array($read) || ($read['paywarr-theme'] ?? null) !== 1 || !is_array($read['values'] ?? null)) {
             return null;
         }
         $fields = array_filter(self::fields($design), fn (array $field) => $field['type'] !== 'file');
 
         return array_intersect_key($read['values'], $fields);
+    }
+
+    /** A whole theme from such a file. @return array{parent: string, name: string, document: array<string, mixed>, overrides: array<string, mixed>}|null */
+    public static function importTheme(string $file): ?array
+    {
+        $read = strlen($file) <= 1000000 ? json_decode($file, true, 40) : null;
+        $design = $read['design'] ?? null;
+        if (!is_array($read) || !is_string($design) || !is_array($read['document'] ?? null) || !self::supportsLayout($design) || ($values = self::import($design, $file)) === null) {
+            return null;
+        }
+        // Nothing from another shop is taken on trust: parts this shop has no extension for are refused by name.
+        self::checkLayout($design, $read['document']);
+        $name = trim((string) preg_replace('/[[:cntrl:]]+/u', ' ', is_string($read['name'] ?? null) ? $read['name'] : ''));
+
+        return ['parent' => $design, 'name' => Str::limit($name ?: __('Imported theme'), 80, ''), 'document' => $read['document'],
+            'overrides' => array_intersect_key(self::clean($design, $values), $values)];
     }
 
     private static function put(?Setting $row, string $key, mixed $value, string $type): void

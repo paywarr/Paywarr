@@ -11,7 +11,7 @@
         <nav class="mr-side-links" data-pw-places aria-label="{{ __('paywarr-theme::overview.places.menu') }}">
             @foreach($places as $place)
             @php($child = $place['active'] && collect($place['links'])->contains('active', true))
-            <a class="mr-link" href="{{ $place['url'] }}" @if($place['spa']) wire:navigate @endif @if($place['active']) aria-current="{{ $child ? 'true' : 'page' }}" @endif>{{ $place['name'] }}<x-navigation.count :link="$place" /></a>
+            <a class="mr-link" href="{{ $place['url'] }}" @if(!empty($place['screens'])) data-screens="{{ implode(' ', $place['screens']) }}" @endif @if($place['spa']) wire:navigate @endif @if($place['active']) aria-current="{{ $child ? 'true' : 'page' }}" @endif>{{ $place['name'] }}<x-navigation.count :link="$place" /></a>
             @if($place['active'])
             @foreach($place['links'] as $link)<x-navigation.item :link="$link" child />@endforeach
             @endif
@@ -30,6 +30,7 @@
             @foreach($topLinks as $link)<x-navigation.item :link="$link" />@endforeach
         </nav>
         @endguest
+        @include('parts.nav.studio-bar')
         <div class="mr-top-tools">
             @include('parts.nav.tools')
         </div>

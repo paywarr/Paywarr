@@ -9,6 +9,7 @@
             @foreach($topLinks as $link)<x-navigation.item :link="$link" />@endforeach
         </nav>
         @endauth
+        @include('parts.nav.studio-bar')
         <div class="jd-tools">@auth<x-find />@endauth @include('parts.nav.tools')</div>
         @include('parts.nav.drawer')
     </x-navigation.scope>

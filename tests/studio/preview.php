@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\DB;
+use Paymenter\Extensions\Others\PaywarrThemeStudio\Designs;
 use Paymenter\Extensions\Others\PaywarrThemeStudio\Preview;
 use Paywarr\Studio\Layout;
 
@@ -26,7 +27,30 @@ foreach (['https://shop.test.bad/path', 'https://shop.test@evil.test/', 'http://
 if (!Preview::sameOrigin('https://shop.test', 'https://shop.test/dashboard')) {
     throw new RuntimeException('Own destination rejected');
 }
-if (!isset($partial["main"], $partial["membership"]) || isset($partial["end"]) || DB::getQueryLog()) {
-    throw new RuntimeException("Unexpected partial preview output");
+if (!isset($partial['main'], $partial['membership'], $partial['end'])) {
+    throw new RuntimeException('Unexpected partial preview output');
+}
+// Each design's own stylesheets and colours, a menu for every screen, the owner's values last, and nothing of the shop's that runs.
+$designs = array_filter(array_keys(Designs::all()), Designs::supportsLayout(...));
+$defaults = array_combine($designs, array_map(Designs::defaults(...), $designs));
+$before = config('settings');
+DB::flushQueryLog();
+foreach ($designs as $name) {
+    $own = ['parent' => $name, 'tokens' => ['accent' => '#112233'], 'navigation' => ['preset' => ['desktop' => 'dock']]] + $doc;
+    foreach (['active', 'guest'] as $stage) {
+        $seen = Preview::page($name, $defaults[$name], $own, 'dashboard', $stage);
+        if (!str_contains($seen['head']['html'], "/$name/") || !str_contains($seen['head']['html'], '--color-primary:') || str_contains($seen['head']['html'], '<script')
+            || !str_contains($seen['css'], '--color-primary') || ($stage === 'guest') !== ($seen['menu'] === '') || ($stage === 'active' && !str_contains($seen['menu'], 'is-dock'))) {
+            throw new RuntimeException("Incomplete preview of $name for $stage");
+        }
+    }
+}
+if (count($designs) !== 6 || config('settings') !== $before) {
+    throw new RuntimeException('A design is missing, or the preview changed the shop\'s settings');
+}
+foreach (DB::getQueryLog() as $query) {
+    if (!preg_match('/from ["`](extensions|settings)["`]/', $query['query'])) {
+        throw new RuntimeException('The preview asked for customer data: ' . $query['query']);
+    }
 }
 echo "studio-preview-ok\n";

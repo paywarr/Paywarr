@@ -63,4 +63,8 @@ $theme['parts']['button'] .= ', .jd-btn:not(.is-alt)';
 $theme['parts']['card'] .= ', .jd-plate, .jd-blade';
 $theme['space'] = ['--jd-gap' => 18, '--jd-pad' => 26];
 
+// The member's own menu, and what it holds in place: gone on the screens where Theme Studio's owner chose another kind. "shape": which of Studio's kinds it looks like, for the preview.
+$theme['menu'] = ['shape' => ['desktop' => 'top', 'tablet' => 'bottom', 'mobile' => 'bottom'],
+    'own' => 'body .jd-tabs, body .jd-ways', 'reset' => 'body[data-paywarr-theme="paywarr-jade"].wh-v2:has(.jd-tabs) { --jd-deck: 0px !important; }'];
+
 return $theme;

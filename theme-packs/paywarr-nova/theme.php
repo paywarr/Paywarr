@@ -63,4 +63,8 @@ $theme['parts']['button'] .= ', .nv-btn:not(.is-quiet)';
 $theme['parts']['card'] .= ', .nv-pane';
 $theme['space'] = ['--nv-gap' => 18, '--nv-pad' => 26];
 
+// The member's own menu, and what it holds in place: gone on the screens where Theme Studio's owner chose another kind. "shape": which of Studio's kinds it looks like, for the preview.
+$theme['menu'] = ['shape' => ['desktop' => 'dock', 'tablet' => 'dock', 'mobile' => 'bottom'],
+    'own' => 'body .nv-deck', 'reset' => 'body[data-paywarr-theme="paywarr-nova"].wh-v2:has(.nv-deck) { --nv-deck: 0px !important; }'];
+
 return $theme;

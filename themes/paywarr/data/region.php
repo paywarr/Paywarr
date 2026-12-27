@@ -1,37 +1,23 @@
 <?php
 
-use Paywarr\Studio\Audience;
-use Paywarr\Studio\Documents;
 use Paywarr\Studio\Layout;
 use Paywarr\Studio\MediaFragments;
 
+// A free area of a page ("home.main"), or with $media the parts that were waiting for the media servers' answer.
 return static function (string $area, ?array $media = null): string {
-    $design = (string) config('settings.theme');
-    foreach (['studio_layout', 'studio_previous'] as $field) {
-        $id = (int) theme($field, 0);
-        if (!$id) {
-            continue;
-        }
-        require_once __DIR__ . '/studio/Documents.php';
-        try {
-            $key = "paywarr.layout.$design.$id";
-            $attributes = request()->attributes;
-            if (!$attributes->has($key)) {
-                $attributes->set($key, Documents::read($design, $id));
-            }
-
-            $audience = $attributes->has('theme-studio') ? Audience::sample('active') : Audience::current();
-
-            if ($media !== null) {
-                return $audience->isLive() ? MediaFragments::render($attributes->get($key), $media, $audience) : '';
-            }
-
-            return Layout::render($attributes->get($key), $design, $area, $audience,
-                $attributes->has('theme-studio') ? null : $attributes->get('paywarr.studio.shelves', []));
-        } catch (InvalidArgumentException|Illuminate\Database\QueryException $error) {
-            report($error);
-        }
+    $studio = (require __DIR__ . '/studio.php')();
+    if ($studio === null) {
+        return '';
     }
+    try {
+        if ($media !== null) {
+            return MediaFragments::render($studio['document'], $media, $studio['audience']);
+        }
 
-    return '';
+        return Layout::render($studio['document'], $studio['design'], $area, $studio['audience'], $studio['preview'] ? null : request()->attributes->get('paywarr.studio.shelves', []));
+    } catch (InvalidArgumentException|Illuminate\Database\QueryException $error) {
+        report($error);
+
+        return '';
+    }
 };

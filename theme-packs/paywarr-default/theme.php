@@ -82,4 +82,8 @@ $theme['parts']['button'] .= ', .pd-btn.is-main';
 $theme['parts']['card'] = str_replace('.hub-tile', '.hub-tile:not(.hub-detail)', $theme['parts']['card']) . ', .pd-card';
 $theme['space'] = ['--pd-g' => 20, '--pd-p' => 24];
 
+// The member's own menu, and what it holds in place: gone on the screens where Theme Studio's owner chose another kind. "shape": which of Studio's kinds it looks like, for the preview.
+$theme['menu'] = ['shape' => ['desktop' => 'sidebar', 'tablet' => 'collapsible', 'mobile' => 'bottom'],
+    'own' => 'body .pd-side, body .pd-dock', 'reset' => '.is-member.pd-shell { padding-inline-start: 0; padding-bottom: 0; } .is-member .pd-top .pd-top-brand { display: block; } body .is-member .pd-tools button[aria-label][x-ref="menuToggle"] { position: relative; inset: auto; width: 44px; height: 44px; }'];
+
 return $theme;
