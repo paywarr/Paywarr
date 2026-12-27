@@ -36,6 +36,11 @@ Remove or revise proposed roadmap components if the audit shows they are redunda
 
 ## Delivery phases
 
+The customer UX maintenance branch covers shared navigation, Storyline's read-only data preview and editor exit,
+catalogue and Watch consistency, and pending Plex invitation recovery. Rollout requires the PR's exact-revision CI
+and image verification. See [Next Experience](next-experience.md), [Theme Studio](theme-studio.md#storyline) and
+[media setup](media-servers.md#plex).
+
 | Phase | Deliverable | Exit gate |
 | --- | --- | --- |
 | 0 – Foundation | Inventory existing lifecycle, billing, tests and extension points; characterize behavior; record baseline and release blockers | Current scenarios and exact candidate CI recorded; regression gaps explicitly tracked |

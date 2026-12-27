@@ -2,7 +2,6 @@
 @php(extract((require base_path('themes/paywarr/data/places.php'))()))
 @php(extract((require base_path('themes/paywarr/data/overview.php'))()))
 @php($o = 'paywarr-theme::overview.')
-@php($more = array_merge($rest, ($staff['staffPanel'] ?? false) ? [['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false]] : [], collect($staff['links'] ?? [])->filter(fn ($link) => !empty($link['url']))->all()))
 @php($paying = request()->routeIs('invoices.show', 'extensions.paywarr-btcpay.*', 'extensions.paywarr-moneropay.*'))
 @php($soon = collect($renewals)->firstWhere('renews'))
 <div class="nv-deck">
@@ -12,7 +11,7 @@
             <a href="{{ $link['url'] }}" @if(!empty($link['screens'])) data-screens="{{ implode(' ', $link['screens']) }}" @endif @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="$link['icon']" aria-hidden="true" /><span>{{ $link['name'] }}</span><x-navigation.count :link="$link" /></a>
             @endforeach
         </div>
-        <x-navigation.more :links="$more" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false; $el.firstElementChild.focus()"><x-ri-more-2-line aria-hidden="true" /></x-navigation.more>
+        <x-navigation.more :links="$rest" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false; $el.firstElementChild.focus()"><x-ri-more-2-line aria-hidden="true" /></x-navigation.more>
     </nav>
     @if($nextDue)
     <div class="nv-next is-due" data-nv-next="{{ $nextDue['url'] }}">

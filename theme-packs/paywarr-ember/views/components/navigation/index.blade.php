@@ -1,8 +1,7 @@
 @php($member = auth()->check())
 @if($member)
 @php(extract((require base_path('themes/paywarr/data/places.php'))()))
-@php($more = array_merge($rest, ($staff['staffPanel'] ?? false) ? [['name' => __('navigation.admin'), 'url' => route('filament.admin.pages.dashboard'), 'spa' => false]] : [], collect($staff['links'] ?? [])->filter(fn ($link) => !empty($link['url']))->all()))
-@php($here = collect($places)->merge($more)->firstWhere('active', true)['name'] ?? config('app.name'))
+@php($here = collect($places)->merge($rest)->firstWhere('active', true)['name'] ?? config('app.name'))
 @else
 @php(extract((require base_path('themes/paywarr/data/navigation.php'))()))
 @endif
@@ -14,7 +13,7 @@
         <a href="{{ $link['url'] }}" @if(!empty($link['screens'])) data-screens="{{ implode(' ', $link['screens']) }}" @endif @if($link['spa']) wire:navigate @endif @if($link['active']) aria-current="page" @endif><x-dynamic-component :component="$link['icon']" aria-hidden="true" /><span>{{ $link['name'] }}</span><x-navigation.count :link="$link" /></a>
         @endforeach
     </div>
-    <x-navigation.more :links="$more" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false; $el.firstElementChild.focus()"><x-ri-more-2-line aria-hidden="true" /></x-navigation.more>
+    <x-navigation.more :links="$rest" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false; $el.firstElementChild.focus()"><x-ri-more-2-line aria-hidden="true" /></x-navigation.more>
 </nav>
 @endif
 <header class="em-header">
@@ -23,7 +22,7 @@
         @if($member)
         <b class="em-here">{{ $here }}</b>
         @include('parts.nav.studio-bar')
-        <x-finder :links="collect($places)->values()->merge(collect($places)->flatMap(fn ($place) => $place['links']))->merge($more)->merge($accountLinks)" />
+        <x-finder :links="collect($places)->values()->merge(collect($places)->flatMap(fn ($place) => $place['links']))->merge($rest)->merge($accountLinks)" />
         @else
         <nav class="em-links" aria-label="{{ __('Main pages') }}">
             @foreach($topLinks as $link)

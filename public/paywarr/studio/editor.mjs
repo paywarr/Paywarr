@@ -8,7 +8,7 @@ import { dialog } from './dialogs.mjs'
 /** The calls of the Livewire page. Only a drawing can be called off, so a save on its way is never lost. */
 export function transport(wire) {
     return {
-        preview: async (document, page, stage, signal, answers = 'ready') => {
+        preview: async (document, page, stage, signal, answers = 'ready', data = 'demo') => {
             signal?.throwIfAborted()
             const stop = signal && wire.$interceptAction('studioPreview', ({ action, onFinish }) => {
                 const abort = () => action.cancel()
@@ -16,7 +16,7 @@ export function transport(wire) {
                 onFinish(() => signal.removeEventListener('abort', abort))
             })
             let answer
-            try { answer = wire.studioPreview(document, page, stage, answers) } finally { stop?.() }
+            try { answer = wire.studioPreview(document, page, stage, answers, data) } finally { stop?.() }
             return signal ? Promise.race([answer, new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason), { once: true }))]) : answer
         },
         review: document => wire.reviewWorkspace(document), write: (document, publish, note) => wire.writeWorkspace(document, publish, note),
@@ -59,13 +59,14 @@ export function mount(root, setup, api = setup) {
             const count = s.changes().length, version = Number(setup.version)
             return !version ? t('Nothing published from Studio yet') : !count ? t('Version :version is live, and your draft is the same', { version }) : t(count === 1 ? 'Version :version is live. 1 change waits here' : 'Version :version is live. :count changes wait here', { version, count })
         },
-        saved: () => {
+        saved: (retry = true) => {
             const clock = saving.at && new Date(saving.at * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             const say = saving.state === 'failed' ? `${t('Could not save.')} ${esc(saving.why || '')}` : saving.state === 'saving' ? t('Saving…') : ws.dirty ? t('Not saved yet') : clock ? t('Draft saved :time', { time: clock }) : ''
-            return `<span class="saved ${saving.state}" role="status">${say}${saving.state === 'failed' ? `<button data-do="save">${t('Try again')}</button>` : ''}</span>`
+            return `<span class="saved ${saving.state}" role="status">${say}${retry && saving.state === 'failed' ? `<button data-do="save">${t('Try again')}</button>` : ''}</span>`
         },
     }
     const { ui } = s, saving = { state: '', at: setup.savedAt, line: Promise.resolve(), paused: false }
+    ui.previewData = 'demo'
     if (narrow()) ws.ui.device = 'mobile'
     if (recall('mode') === 'advanced') ws.ui.mode = 'advanced'
 
@@ -163,7 +164,7 @@ export function mount(root, setup, api = setup) {
 
     async function paint() {
         if (!frame || ws.ui.view === 'pages') return
-        const { page, stage, night } = ws.ui, source = ui.full && ui.live ? setup.live : ws.doc, sent = slim(source, page), key = JSON.stringify([sent, page, stage, night, ws.ui.answers]), into = frame
+        const { page, stage, night } = ws.ui, source = ui.full && ui.live ? setup.live : ws.doc, sent = slim(source, page), key = JSON.stringify([sent, page, stage, night, ws.ui.answers, ui.previewData]), into = frame
         if (key === wanted) return
         wanted = key
         drawing?.abort()
@@ -171,7 +172,7 @@ export function mount(root, setup, api = setup) {
         try {
             await new Promise(done => setTimeout(done, 70))
             signal.throwIfAborted()
-            const answer = await previews.get(sent, page, stage, signal, ws.ui.answers)
+            const answer = await previews.get(sent, page, stage, signal, ws.ui.answers, ui.previewData)
             signal.throwIfAborted()
             if (into !== frame) return
             const other = into.page !== page
@@ -239,7 +240,7 @@ export function mount(root, setup, api = setup) {
         const { host } = peeking
         resting = setTimeout(async () => {
             try {
-                const { stage, night } = ws.ui, sent = slim(ws.doc, page), answer = await previews.get(sent, page, stage, stop.signal)
+                const { stage, night } = ws.ui, sent = slim(ws.doc, page), answer = await previews.get(sent, page, stage, stop.signal, ws.ui.answers, ui.previewData)
                 if (!host.isConnected || stop.signal.aborted) return
                 const small = new Frame(host, ''), [, width] = devices[ws.ui.device], z = host.clientWidth / width
                 small.fit(width, Math.ceil(host.clientHeight / z), z)
@@ -311,7 +312,7 @@ export function mount(root, setup, api = setup) {
             if (host.frame) continue
             const { page, stage, night } = ws.ui, sent = slim(host.dataset.compare === 'live' ? setup.live : ws.doc, page), small = host.frame = new Frame(host, '')
             try {
-                const answer = await previews.get(sent, page, stage)
+                const answer = await previews.get(sent, page, stage, undefined, ws.ui.answers, ui.previewData)
                 small.fit(390, 700, Math.min(1, host.clientWidth / 390))
                 await small.show(picture(answer, page), { layout: ws.pages[page].layout, page, theme: sent.parent, shop: setup.shop, night })
                 small.fit(390, Math.max(700, small.length), small.scale)
@@ -328,7 +329,7 @@ export function mount(root, setup, api = setup) {
         clearTimeout(reviewing)
         ui.sure = ''
         if (saving.state === 'failed') saving.state = ''
-        if (ws.dirty) autosave = setTimeout(save, 1100)
+        if (ws.dirty && ui.dialog?.[0] !== 'exit') autosave = setTimeout(save, 1100)
         reviewing = setTimeout(review, 500)
         render()
     }
@@ -381,9 +382,9 @@ export function mount(root, setup, api = setup) {
     // Saving
 
     const save = () => saving.line = saving.line.then(() => write(false))
-    async function write(publish, words_ = '') {
+    async function write(publish, words_ = '', exiting = false) {
         clearTimeout(autosave)
-        if (saving.paused || !root.isConnected || (!publish && !ws.dirty)) return
+        if (saving.paused || !root.isConnected || (!publish && !ws.dirty) || (!exiting && ui.dialog?.[0] === 'exit')) return
         const document = ws.doc
         saving.state = 'saving'
         render()
@@ -412,7 +413,7 @@ export function mount(root, setup, api = setup) {
                 act_.close()
                 toast(t('Published. This is what customers see now.'))
             }
-            if (ws.dirty) autosave = setTimeout(save, 1100)
+            if (ws.dirty && ui.dialog?.[0] !== 'exit') autosave = setTimeout(save, 1100)
         } catch (error) {
             Object.assign(saving, { state: 'failed', why: error.message })
             if (publish) toast(error.message || t('Could not publish. Your draft is still here.'), 'warn')
@@ -482,7 +483,7 @@ export function mount(root, setup, api = setup) {
     /** What the buttons do: data-do="name and values". */
     const act_ = {
         hush: () => { if (el('toast').matches(':popover-open')) el('toast').hidePopover() },
-        ui: (key, to) => { ws.ui[key] = value(to); if (key === 'device') ws.ui.only &&= ws.screen !== 'desktop'; if (key === 'mode') remember('mode', to); render() },
+        ui: (key, to) => { ws.ui[key] = value(to); if (key === 'device') ws.ui.only &&= ws.screen !== 'desktop'; if (key === 'mode') remember('mode', to); if (['stage', 'answers'].includes(key)) ui.previewData = 'demo'; render() },
         set: (key, to) => { ui[key] = value(to); render() },
         open: (...what) => {
             ui.dialog = what
@@ -490,6 +491,7 @@ export function mount(root, setup, api = setup) {
             if (what[0] === 'find') Object.assign(ui, { find: '', hit: 0 })
             if (what[0] === 'details') ui.detail = ''
             if (what[0] === 'publish') review()
+            if (what[0] === 'exit') clearTimeout(autosave)
             if (what[0] === 'history' && !what[1]) {
                 ui.versions = null
                 api.versions().then(list => { ui.versions = list; render() }, () => { ui.failed = t('The shop did not answer. Try again.'); render() })
@@ -497,9 +499,24 @@ export function mount(root, setup, api = setup) {
             // At once, so that what is typed next lands in it.
             now()
         },
-        close: () => { ui.dialog = null; el('dlg')?.close(); render() },
+        close: () => { const exiting = ui.dialog?.[0] === 'exit'; ui.dialog = null; el('dlg')?.close(); if (exiting && ws.dirty) changed(); else render() },
+        previewData: data => { ui.previewData = data; render() },
+        exit: async choice => {
+            if (ui.exiting) return
+            ui.exiting = true
+            render()
+            await saving.line
+            if (choice === 'save' && ws.dirty && ui.dialog?.[0] === 'exit') await write(false, '', true)
+            if (ui.dialog?.[0] === 'exit' && (choice === 'discard' || !ws.dirty)) {
+                ui.leaving = true
+                location.assign(s.leave)
+                return
+            }
+            ui.exiting = false
+            render()
+        },
         view: to => { if (to !== ws.ui.view) (to === 'pages' || ws.ui.view === 'pages') ? zoom(() => view(to)) : (view(to), render()) },
-        enter: (page, stage) => { act_.close(); zoom(() => { ws.ui.page = page; if (stage) ws.ui.stage = stage; view(stage ? 'customer' : 'edit') }) },
+        enter: (page, stage) => { act_.close(); zoom(() => { ws.ui.page = page; if (stage) { ws.ui.stage = stage; ui.previewData = 'demo' } view(stage ? 'customer' : 'edit') }) },
         go: page => { ws.ui.page = page; ws.ui.selected = null; if (ws.ui.view === 'pages') view('edit'); render() },
         sel: id => select(id), group: id => { ui.group = id; sheet(); render() },
         lens: id => { ui.lens = id; ws.ui.selected = null; if (id === 'css') ws.ui.mode = 'advanced'; sheet(); render() },
@@ -727,6 +744,7 @@ export function mount(root, setup, api = setup) {
     })
     root.addEventListener('close', event => {
         if (event.target.id !== 'dlg' || !ui.dialog || event.target.dataset.key !== 'dlg-' + ui.dialog[0]) return
+        if (ui.dialog[0] === 'exit') return act_.close()
         // These two have to be answered: until then nothing is saved.
         if (!(ui.dialog[0] === 'broken' && setup.broken) && !(ui.dialog[0] === 'conflict' && ui.clash)) ui.dialog = null
         remember('seen', 1)
@@ -927,7 +945,7 @@ export function mount(root, setup, api = setup) {
     // Coming and going
 
     const back = () => { const to = new URL(location.href).searchParams.get('view'); view(['customer', 'pages', 'edit'].includes(to) ? to : 'customer', false); render() }
-    const leaving = event => { if (ws.dirty || saving.state === 'saving') event.preventDefault() }
+    const leaving = event => { if (!ui.leaving && (ws.dirty || saving.state === 'saving')) event.preventDefault() }
     const listen = [['pointerup', up], ['pointercancel', cancel], ['resize', render], ['popstate', back], ['beforeunload', leaving]]
     listen.forEach(([name, call]) => addEventListener(name, call))
     document.addEventListener('selectstart', noselect)

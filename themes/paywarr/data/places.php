@@ -50,14 +50,14 @@ return function (bool $arranged = true): array {
             $seen[$url] = true;
             [$place, $at] = $where[$url] ?? [$link['paywarr_place'] ?? $parent, 50];
             // A link out of the shop that a media extension registered is the way in to a server.
-            $place ??= parse_url($url, PHP_URL_HOST) !== $host && ($link['icon'] ?? '') === 'ri-play-circle' ? 'watch' : null;
-            $link = ['name' => trim((string) $link['name']), 'url' => $link['url'], 'spa' => $link['spa'] ?? true, 'active' => (bool) ($link['active'] ?? false), 'at' => $at, 'count' => $link['count'] ?? 0, 'count_says' => $link['count_says'] ?? null];
+            $place ??= parse_url($url, PHP_URL_HOST) !== $host && in_array($link['icon'] ?? '', ['ri-play-circle', 'ri-play-circle-line', 'ri-play-circle-fill'], true) ? 'watch' : null;
+            $link = ['name' => trim((string) $link['name']), 'url' => $link['url'], 'spa' => $link['spa'] ?? true, 'active' => (bool) ($link['active'] ?? false), 'at' => $at, 'count' => $link['count'] ?? 0, 'count_says' => $link['count_says'] ?? null, 'status' => $link['status'] ?? null];
             $place !== null ? $found[$place][] = $link : $rest[] = $link;
         }
     };
     $sort($nav['topLinks']);
     foreach ($nav['sections'] as $section) {
-        if ($section['key'] !== 'staff') {
+        if (in_array($section['key'], ['main', 'support'], true)) {
             $sort($section['links']);
         }
     }
@@ -75,7 +75,7 @@ return function (bool $arranged = true): array {
         }
         $main = array_shift($links);
         $under = $key !== 'shop' && $key !== 'home' && str_starts_with($here, $path($main['url']) . '/');
-        $places[$key] = ['key' => $key, 'name' => __($o . $key), 'icon' => $icon, 'url' => $main['url'], 'spa' => $main['spa'], 'count' => 0, 'count_says' => null, 'links' => $links,
+        $places[$key] = ['key' => $key, 'name' => __($o . $key), 'icon' => $icon, 'url' => $main['url'], 'spa' => $main['spa'], 'count' => $main['count'], 'count_says' => $main['count_says'], 'status' => $main['status'], 'links' => $links,
             'active' => $main['active'] || $under || $here === $path($main['url']) || array_filter($links, fn (array $link): bool => $link['active'] || $here === $path($link['url'])) !== []];
     }
     if (isset($places['shop']) && request()->routeIs('category.show', 'products.*', 'cart')) {
@@ -83,16 +83,21 @@ return function (bool $arranged = true): array {
     }
     if (isset($places['support'])) {
         $places['support']['count'] = (int) collect($nav['sections'])->firstWhere('key', 'support')['links']->sum('count');
+        $places['support']['status'] = collect([$places['support'], ...$places['support']['links']])->pluck('status')->filter()->first();
     }
     if (isset($places['billing']) && auth()->check()) {
         $places['billing']['count'] = auth()->user()->invoices()->where('status', 'pending')->count();
         $places['billing']['count_says'] = __($o . 'to_pay', ['count' => $places['billing']['count']]);
     }
-    $dock = array_slice(array_values(array_intersect(['home', 'watch', 'subscriptions', 'stats', 'shop', 'support'], array_keys($places))), 0, 4);
+    $studio = (require __DIR__ . '/studio.php')();
+    if (isset($places['watch'], $places['stats']) && !isset($studio['document']['navigation']['items'])) {
+        $places['watch']['links'][] = $places['stats'];
+        $places['watch']['active'] = $places['watch']['active'] || $places['stats']['active'];
+        unset($places['stats']);
+    }
+    $dock = array_values(array_intersect(['home', isset($places['watch']) ? 'watch' : 'shop', 'subscriptions', 'support'], array_keys($places)));
     $staff = collect($nav['sections'])->firstWhere('key', 'staff');
 
     $all = ['places' => $places, 'dock' => $dock, 'rest' => $rest, 'staff' => $staff, 'accountLinks' => $nav['accountLinks']];
-    $studio = (require __DIR__ . '/studio.php')();
-
     return $arranged && isset($studio['document']['navigation']) && auth()->check() ? Paywarr\Studio\Menu::apply($studio['document']['navigation'], $all, $studio['audience']) : $all;
 };

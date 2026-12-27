@@ -78,7 +78,13 @@ class PlexClient
     public function shares(string $machine): array
     {
         $rows = [];
-        foreach ($this->json($this->clients . '/api/v2/shared_servers/owned/accepted', 'plex.tv') as $share) {
+        $response = self::request('GET', $this->clients . '/api/v2/shared_servers/owned/accepted', self::headers($this->clientId, $this->token), [], 'plex.tv', $this->timeout);
+        self::checkResponse($response, 'plex.tv');
+        $shares = $response->json();
+        if (!is_array($shares) || !array_is_list($shares)) {
+            throw new WizarrException('Plex did not return the list of accepted shares.');
+        }
+        foreach ($shares as $share) {
             if (!is_array($share) || ($share['machineIdentifier'] ?? null) !== $machine || !isset($share['id'])) {
                 continue;
             }

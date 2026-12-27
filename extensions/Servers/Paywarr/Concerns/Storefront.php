@@ -13,7 +13,8 @@ use Throwable;
  * What the theme's front page shows about each subscription: the media
  * servers, screens at once, the trial, requests and extra users, and which
  * one most customers have. Read from the products' settings and the
- * database only (never a media server), and kept 10 minutes. The Paywarr
+ * database only (never a media server). Only subscription counts are cached.
+ * The Paywarr
  * theme asks for it through app('wizarr.storefront'); without Paywarr the
  * front page shows prices and descriptions only.
  */
@@ -22,24 +23,23 @@ trait Storefront
     /** [product id => ['types', 'streams', 'trial_days', 'requests', 'extra_users', 'popular']]. */
     public function storefront(): array
     {
-        return Cache::remember('wizarr:storefront', 600, function () {
-            try {
-                $types = [];
-                foreach (Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
-                    $types[(int) $server->id] = self::serverType(self::serverSettings($server));
-                }
-                $products = Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with('settings')->get();
-                $active = Service::where('status', 'active')->whereIn('product_id', $products->pluck('id'))
-                    ->selectRaw('product_id, count(*) as n')->groupBy('product_id')->pluck('n', 'product_id')->all();
-
-                return self::storefrontRows($products, $types, $active);
-            } catch (Throwable $e) {
-                // No database yet (installing), or settings it can't read: the front page shows prices and descriptions only.
-                report($e);
-
-                return [];
+        try {
+            $types = [];
+            foreach (Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
+                $types[(int) $server->id] = self::serverType(self::serverSettings($server));
             }
-        });
+            $products = Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with('settings')->get();
+            $active = Cache::remember('wizarr:storefront:counts', 600, fn () => Service::where('status', 'active')
+                ->whereIn('product_id', $products->pluck('id'))->selectRaw('product_id, count(*) as n')
+                ->groupBy('product_id')->pluck('n', 'product_id')->all());
+
+            return self::storefrontRows($products, $types, $active);
+        } catch (Throwable $e) {
+            // No database yet (installing), or settings it can't read: the front page shows prices and descriptions only.
+            report($e);
+
+            return [];
+        }
     }
 
     /** The media server type of a Paymenter server's settings ('' = not set up). */

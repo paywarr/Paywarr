@@ -48,7 +48,7 @@ return function ($categories): array {
     $shelves = $shopLocked ? [] : $categories->map(fn ($category) => [
         'name' => $category->name,
         'description' => $descriptions ? (string) $category->description : '',
-        'products' => $category->products->where('hidden', false)->sortBy('sort')->map(fn ($product) => $card($product, $category))->values()->all(),
+        'products' => $category->products->where('hidden', false)->sortBy('sort')->map(fn ($product) => $card($product, $category, $store))->values()->all(),
         'groups' => $category->children()->orderBy('sort')->get()->map(fn ($child) => [
             'name' => $child->name,
             'description' => $descriptions ? (string) $child->description : '',

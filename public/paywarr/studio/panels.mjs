@@ -10,15 +10,17 @@ const logo = '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"
 
 export const deviceSwitch = ({ ws }) => `<div class="seg dev" role="group" aria-label="${t('Screen')}">${Object.entries(devices).map(([k, d]) => button(`ui device ${k}`, I(k === 'small' ? 'mobile' : k, k === 'small' ? 14 : 17), `${pressed(ws.ui.device === k)} aria-label="${e(t(':name, :width pixels', { name: t(d[0]), width: d[1] }))}" title="${e(t(d[0]))}, ${d[1]} px"`)).join('')}</div>`
 
+const dataSource = ({ ui }) => `<div class="seg preview-data" role="group" aria-label="${t('Preview data')}">${button('previewData demo', t('Demo'), pressed(ui.previewData === 'demo'))}${button('previewData live', t('Live Preview'), pressed(ui.previewData === 'live'))}</div>`
+
 export function top(s) {
     const { ws } = s, { ui } = ws, page = ui.view !== 'pages', undo = ws.undoLabel, redo = ws.redoLabel, waits = s.changes().length
-    return `<header class="top" data-key="top"><a class="ib logo" href="${e(s.leave)}" aria-label="${t('Leave Studio')}" title="${t('Leave Studio')}">${logo}</a>
+    return `<header class="top" data-key="top"><span class="ib logo">${logo}</span>
         <nav class="crumb" aria-label="${t('Where you are')}">${button('view pages', t('All pages'), page ? '' : 'aria-current="page"')}${page ? `<label><select data-in="page" aria-label="${t('Page')}">${Object.entries(ws.pages).map(([k, p]) => `<option value="${k}" ${k === ui.page ? 'selected' : ''}>${e(p.name)}</option>`).join('')}</select></label>` : ''}</nav>
         <div class="seg look3" role="group" aria-label="${t('View')}">${[['customer', 'user', 'Customer'], ['pages', 'grid', 'Pages'], ['edit', 'brush', 'Edit']].map(([k, i, n]) => button(`view ${k}`, `${I(i, 16)}<span>${t(n)}</span>`, `${pressed(ui.view === k)} aria-label="${t(n)}"`)).join('')}</div>
         <button class="ask" data-do="open find" aria-label="${t('Find or do anything')}">${I('search', 16)}<span>${t('Find or do anything')}</span><kbd>Ctrl K</kbd></button>${deviceSwitch(s)}
         <div class="seg mode" role="group" aria-label="${t('Mode')}">${button('ui mode simple', t('Simple'), pressed(ui.mode === 'simple'))}${button('ui mode advanced', t('Advanced'), pressed(ui.mode === 'advanced'))}</div>
         <button class="ib" data-do="undo" aria-label="${t('Undo')}" title="${e(undo ? t('Undo: :what', { what: undo }) : t('Nothing to undo'))}" ${undo ? '' : 'aria-disabled="true"'}>${I('undo')}</button><button class="ib" data-do="redo" aria-label="${t('Redo')}" title="${e(redo ? t('Redo: :what', { what: redo }) : t('Nothing to redo'))}" ${redo ? '' : 'aria-disabled="true"'}>${I('redo')}</button>
-        <button class="b main" data-do="open publish">${s.ui.problems.length ? I('warn', 15) : ''}${t('Publish')}${waits ? `<i aria-label="${e(t(':count changes', { count: waits }))}">${waits}</i>` : ''}</button></header>`
+        ${dataSource(s)}<button class="b exit-editor" data-do="open exit">${t('Exit Editor')}</button><button class="b main" data-do="open publish">${s.ui.problems.length ? I('warn', 15) : ''}${t('Publish')}${waits ? `<i aria-label="${e(t(':count changes', { count: waits }))}">${waits}</i>` : ''}</button></header>`
 }
 
 // The parts of the page

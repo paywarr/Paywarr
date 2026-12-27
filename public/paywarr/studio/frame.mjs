@@ -140,12 +140,13 @@ export class Previews {
         this.kept = new Map()
     }
 
-    async get(document, page, stage, signal, answers = 'ready') {
-        const key = JSON.stringify([document, page, stage, answers])
+    async get(document, page, stage, signal, answers = 'ready', data = 'demo') {
+        const key = JSON.stringify([document, page, stage, answers, data])
         if (!this.kept.has(key)) {
-            const answer = await this.ask(document, page, stage, signal, answers)
+            const answer = await this.ask(document, page, stage, signal, answers, data)
             signal?.throwIfAborted()
             if (answer?.error || !answer?.regions) throw Error(answer?.error || 'Preview not available')
+            if (data === 'live') return answer
             this.kept.set(key, answer)
             if (this.kept.size > 24) this.kept.delete(this.kept.keys().next().value)
         }

@@ -53,15 +53,8 @@
 
     <div class="flex flex-col gap-2">
         @foreach ($sections as $section)
-        @if($section['links']->isNotEmpty() || ($section['staffPanel'] ?? false))
+        @if(in_array($section['key'], ['main', 'support'], true) && $section['links']->isNotEmpty())
         <div class="hub-nav-label">{{ $section['name'] }}</div>
-        @if($section['staffPanel'] ?? false)
-            <div class="flex items-center rounded-lg hover:bg-primary/5">
-                <x-navigation.link :href="route('filament.admin.pages.dashboard')" :spa="false" class="w-full">
-                    <x-ri-settings-3-line class="size-5 fill-base/50" /> {{ __('navigation.admin') }}
-                </x-navigation.link>
-            </div>
-        @endif
         @foreach ($section['links'] as $nav)
         @if (!empty($nav['children']))
         <div x-data="{ activeAccordion: {{ $nav['active'] ? 'true' : 'false' }} }"

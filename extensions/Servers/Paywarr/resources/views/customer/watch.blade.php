@@ -23,7 +23,11 @@
         <li>
             <span><b>{{ $server['name'] }}</b><small>{{ implode(', ', array_filter([ucfirst($server['type']) !== $server['name'] ? ucfirst($server['type']) : '', implode(', ', $server['users']), $server['for']])) }}</small></span>
             @if($server['up'] !== null)<span class="wa-up" data-up="{{ $server['up'] ? 'yes' : 'no' }}">{{ $server['up'] ? $t('Running') : $t('Down') }}</span>@endif
-            @if($way)<a href="{{ $way['url'] }}" @if($server['open']) target="_blank" rel="noopener" @endif>{{ $way['label'] }}</a>@endif
+            @if($way)
+                <a href="{{ $way['url'] }}" @if($server['open']) target="_blank" rel="noopener" @endif>{{ $way['label'] }}</a>
+            @else
+                <small>{{ $server['users'] ? $t('No customer link is available. Check your subscription or contact support.') : $t('Check your subscription to set up access.') }}</small>
+            @endif
         </li>
         @endforeach
     </ul>

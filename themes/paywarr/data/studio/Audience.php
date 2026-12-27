@@ -15,7 +15,17 @@ final class Audience
 
     private array $memo = [];
 
-    private function __construct(private ?User $customer, private ?string $fixture, private string $answer = 'ready') {}
+    private function __construct(private ?User $customer, private ?string $fixture, private string $answer = 'ready', private bool $readOnly = false) {}
+
+    public static function readOnlyPreview(User $user): self
+    {
+        return new self($user, null, readOnly: true);
+    }
+
+    public function readOnly(): bool
+    {
+        return $this->readOnly;
+    }
 
     public static function sample(string $stage, string $answer = 'ready'): self
     {
@@ -92,7 +102,7 @@ final class Audience
 
     public function mediaEnabled(string $type): bool
     {
-        if (!$this->isLive()) {
+        if ($this->readOnly || !$this->isLive()) {
             return false;
         }
         $media = (require dirname(__DIR__) . '/media.php')();
@@ -151,7 +161,7 @@ final class Audience
                 return is_string($own['sample'] ?? null) ? $own['sample'] : null;
             }
             try {
-                $value = is_callable($own['value'] ?? null) && $this->isLive() ? $own['value']($this->customer, $format) : null;
+                $value = !$this->readOnly && is_callable($own['value'] ?? null) && $this->isLive() ? $own['value']($this->customer, $format) : null;
 
                 return is_scalar($value) && (string) $value !== '' ? (string) $value : null;
             } catch (\Throwable $error) {
@@ -260,6 +270,9 @@ final class Audience
         if (!$user || auth()->id() !== $user->getKey()) {
             return null;
         }
+        if ($this->readOnly && isset(MediaFragments::SOURCES[$type])) {
+            return $this->memo[$type] ??= $this->previewMedia($type);
+        }
         $row = static fn (string $title, string $note = '', string $value = '', string $state = '', array $more = []) => compact('title', 'note', 'value', 'state') + $more;
         if ($type === 'media.status') {
             if (!$this->mediaEnabled($type)) {
@@ -306,5 +319,21 @@ final class Audience
             'shop.credit' => $user->credits()->with('currency')->get()->map(fn ($credit) => $row((string) $credit->formattedAmount))->all(),
             default => null,
         };
+    }
+
+    /** The public showcase's already cached titles. The preview never refreshes providers or loads poster endpoints. */
+    private function previewMedia(string $type): ?array
+    {
+        $gate = \Paymenter\Extensions\Servers\Paywarr\ShopGate::class;
+        $paywarr = class_exists($gate) ? $gate::$extension : null;
+        if ($type !== 'media.added' || !$paywarr?->showcaseOn()) {
+            return null;
+        }
+        $shelves = \Illuminate\Support\Facades\Cache::get(\Paymenter\Extensions\Servers\Paywarr\Shared::SHELVES);
+        if (!is_array($shelves)) {
+            return null;
+        }
+
+        return array_map(fn (array $item) => ['title' => (string) $item['title'], 'art' => true], array_slice($shelves['new'] ?? [], 0, 12));
     }
 }

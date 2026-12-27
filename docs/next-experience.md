@@ -156,9 +156,10 @@ Seven places instead of a list of pages. A place without content is not shown, s
 | **Support** | Status, help, report a problem, tickets in one entrance | `/tickets*`, `/paywarr/help`, `report`, `/status` | Always |
 | **Shop** | Products, options, checkout | `/products*`, `/cart` | Always |
 
-- **Account** (profile, security, notifications, invitations, rewards) opens from the avatar.
-- **Phone:** at most five entries at the bottom: Home, Watch *or* Shop, Subscriptions, Support, More. Billing shows as a
-  mark on Home when something is due.
+- **Profile** opens from the avatar on desktop and phone. It contains account settings, language and permission-gated
+  admin links. Billing and support remain customer destinations.
+- **Phone:** the primary destinations are Home, Watch or Shop, Subscriptions and Support. The menu groups the remaining
+  destinations and their related pages. Support carries unread replies and current service notices.
 - **Addresses stay.** Links in mails, bookmarks and other extensions keep working; places are navigation, not new routes.
 - **Ways in** (application, invitation, Buy Access) become one path with visible steps. The rules in `AccessControl/` do
   not change.
@@ -368,3 +369,4 @@ Approved by the owner 2026-12-25.
 | D11 | Six designs instead of ten: Paywarr Default (new), Meridian, Nova, Ember, Jade and Crimson. Bento, Cinema, Modern Commerce and Premium Portal are retired |
 | D12 | Paywarr Default gets a look of its own, independent of Paymenter's. The present default stays until the new one is finished and checked |
 | D13 | Shops on a retired design are moved with the settings that fit. Files, tests and docs of the old designs are removed only when the move is verified. Paymenter's own fallback stays |
+| D14 | Customer navigation prototype approved 2026-12-27. Shared profile and mobile groups apply across the six designs. [Browser prototype](prototypes/customer-navigation/index.html) |

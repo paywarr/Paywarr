@@ -129,11 +129,9 @@ trait Requests
                 } catch (Throwable $e) {
                     continue;
                 }
-                // The "Open ..." buttons; not "Create your user" or Seerr's "Request movies and shows".
-                $open = strtok(self::t('Open the media library'), ' ');
                 foreach ($actions as $action) {
                     $label = (string) ($action['label'] ?? '');
-                    if (($action['type'] ?? '') === 'button' && !empty($action['url']) && str_starts_with($label, $open . ' ')) {
+                    if (($action['paywarr_access'] ?? '') === 'open' && !empty($action['url'])) {
                         if ($label === self::t('Open the media library')) {
                             $label = ($name = $this->mediaServerName($service)) !== '' ? self::t('Open :server', ['server' => $name]) : self::t('Watch');
                         }
@@ -206,7 +204,6 @@ trait Requests
         $links = Cache::get($key)[$locale] ?? null;
         if (!is_array($links)) {
             $links = [];
-            $create = self::t('Create your user');
             foreach (Service::where('user_id', $user->id)->where('status', 'active')->with(['product.server', 'product.settings', 'properties'])->orderBy('id')->get() as $service) {
                 if ($service->product?->server?->extension !== 'Paywarr') {
                     continue;
@@ -218,7 +215,7 @@ trait Requests
                 }
                 foreach ($actions as $action) {
                     $label = (string) ($action['label'] ?? '');
-                    if (($action['type'] ?? '') === 'button' && !empty($action['url']) && str_starts_with($label, $create) && !in_array($action['url'], array_column($links, 'url'), true)) {
+                    if (($action['paywarr_access'] ?? '') === 'invite' && !empty($action['url']) && !in_array($action['url'], array_column($links, 'url'), true)) {
                         $links[] = ['label' => $label, 'url' => (string) $action['url'], 'product' => (string) ($service->product->name ?? ''), 'services' => [(int) $service->id]];
                     }
                 }

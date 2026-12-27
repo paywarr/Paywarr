@@ -3,6 +3,7 @@
 // Use disposable overlay accounts. Both live readers and previews run in the same process.
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Paymenter\Extensions\Others\PaywarrThemeStudio\Preview;
 use Paywarr\Studio\Audience;
 
 require_once base_path('themes/paywarr/data/studio/Layout.php');
@@ -45,6 +46,18 @@ try {
         throw new RuntimeException('Unexpected net payment total');
     }
     DB::enableQueryLog();
+    DB::flushQueryLog();
+    $live = Audience::readOnlyPreview($owners[1]);
+    $real = Preview::fragments('paywarr-default', \Paywarr\Studio\Layout::blank('paywarr-default'), 'invoices', 'unpaid', audience: $live, shelves: []);
+    $invoice = $real['invoices'];
+    if (!str_contains($invoice, '98001') || str_contains($invoice, '98000') || str_contains($invoice, '1042') || str_contains($invoice, '<form')) {
+        throw new RuntimeException('Live preview must show only owned invoice data in an inert slot');
+    }
+    foreach (DB::getQueryLog() as $query) {
+        if (!preg_match('/^select\b/i', $query['query'])) {
+            throw new RuntimeException('Live preview wrote data');
+        }
+    }
     DB::flushQueryLog();
     for ($i = 0; $i < 20; $i++) {
         $second->rows('shop.invoices');

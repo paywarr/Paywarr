@@ -123,26 +123,43 @@ trait MediaExperience
             'extra' => $this->isGift($settings) || $this->isTopUp($settings),
             'streams' => max(0, (int) ($settings['max_streams'] ?? 0)),
             'seats' => 1 + $this->extraUsers($settings, $properties),
-            'servers' => $service->status === 'pending' || !$this->showsMedia('servers') ? [] : $this->mediaServers($service, $properties, $service->status === 'active' ? $mine($watch) : [], $service->status === 'active' ? $mine($create) : [], $uptime, $now),
+            'servers' => $service->status === 'pending' || !$this->showsMedia('servers') ? [] : $this->mediaServers($service, $properties, $settings, $service->status === 'active' ? $mine($watch) : [], $service->status === 'active' ? $mine($create) : [], $uptime, $now),
         ];
     }
 
     /** The media servers of a subscription, each once: name, type, the customer's users there, up, uptime, and "open" or "create" (label, url). */
-    private function mediaServers(Service $service, array $properties, array $watch, array $create, array $uptime, int $now): array
+    private function mediaServers(Service $service, array $properties, array $settings, array $watch, array $create, array $uptime, int $now): array
     {
         $ext = $this->forServiceServer($service);
         $servers = [];
         foreach ($ext->grantKeys($properties) as $grant) {
-            [$name, $users, $invite] = $ext->withGrant((string) $grant, function () use ($ext, $properties) {
+            [$name, $users, $invite, $direct, $type, $url] = $ext->withGrant((string) $grant, function () use ($ext, $properties, $settings, $service) {
                 $view = $ext->grantView($properties);
+                $users = $ext->parseUsers((string) ($view[self::PROP_USERS] ?? ''));
+                $direct = $ext->isOwn() || $ext->isSilo();
+                $type = strtolower((string) ($users[0]['type'] ?? ''));
+                if ($direct && $type === '') {
+                    try {
+                        $connection = $ext->grantConnection();
+                        $type = $connection->isSilo() ? 'silo' : (string) ($connection->config('media_type') ?: 'jellyfin');
+                    } catch (\Paymenter\Extensions\Servers\Paywarr\WizarrException) {
+                        // The recorded grant can still be displayed after a connection was removed.
+                    }
+                }
+                if ($type === 'plex' && !empty($ext->customerPlexInvitation($view)['customer_cancelled'])) {
+                    $users = [];
+                }
+                $url = $direct && $users && $service->status === 'active' ? $ext->watchUrl($settings, $properties) : '';
 
-                return [(string) ($view[self::PROP_SERVER_LABEL] ?? ''), $ext->parseUsers((string) ($view[self::PROP_USERS] ?? '')), (string) ($view[self::PROP_INVITE_URL] ?? '')];
+                return [(string) ($view[self::PROP_SERVER_LABEL] ?? ''), $users, (string) ($view[self::PROP_INVITE_URL] ?? ''), $direct, $type, $url];
             });
-            $type = strtolower((string) ($users[0]['type'] ?? '')) ?: self::serverType(self::serverSettings($service->product->server));
             $name = $name !== '' && !preg_match('/^server \d+$/', $name) ? $name : ucfirst($type);
             // Extra seats are on the same server: one row, with every user.
-            $key = strtolower($type . '|' . $name);
-            $servers[$key] ??= ['name' => $name, 'type' => $type, 'users' => [], 'invite' => ''];
+            $key = $direct ? (string) (int) $grant : strtolower($type . '|' . $name);
+            $servers[$key] ??= ['name' => $name, 'type' => $type, 'users' => [], 'invite' => '', 'direct' => $direct, 'url' => ''];
+            if ($url !== '') {
+                $servers[$key]['url'] = $url;
+            }
             array_push($servers[$key]['users'], ...array_column($users, 'username'));
             if (!$users) {
                 $servers[$key]['invite'] = $invite;
@@ -153,9 +170,11 @@ trait MediaExperience
             $named = fn (array $links) => array_values(array_filter($links, fn ($l) => ($server['name'] !== '' && stripos($l['label'], $server['name']) !== false)
                 || ($server['type'] !== '' && stripos($l['label'], $server['type']) !== false)))[0] ?? (count($links) === 1 && count($servers) === 1 ? $links[0] : null);
             $invited = array_values(array_filter($create, fn ($l) => $l['url'] === $server['invite']))[0] ?? null;
-            $row = ['name' => $server['name'] !== '' ? $server['name'] : (string) ($service->product->name ?? ''), 'type' => $server['type'],
+            $name = $server['name'] !== '' ? $server['name'] : (string) ($service->product->name ?? '');
+            $open = $server['direct'] ? ($server['url'] === '' ? null : ['url' => $server['url'], 'label' => self::t('Open :server', ['server' => $name])]) : $named($watch);
+            $row = ['name' => $name, 'type' => $server['type'],
                 'users' => array_values(array_unique($server['users'])),
-                'open' => $server['users'] ? $named($watch) : null, 'create' => $invited ?? ($server['users'] ? null : $named($create))];
+                'open' => $server['users'] ? $open : null, 'create' => $invited ?? ($server['users'] || $server['direct'] ? null : $named($create))];
             $rows[] = $row + self::mediaServerState($row['type'], $row['name'], (int) ($service->product->server_id ?? 0), $uptime, $now);
         }
 
@@ -247,7 +266,7 @@ trait MediaExperience
             'streams' => count($streams = array_filter(array_map(fn ($service) => (int) (ExtensionHelper::settingsToArray($service->product->settings ?? [])['max_streams'] ?? 0), [...$services]))) === 1 ? reset($streams) : 0,
             // Names as in "services", for a design that puts a title on its server's row.
             'servers' => $on('servers', fn () => array_values(array_unique(array_merge([], ...array_map(fn ($service) => array_map(fn ($server) => ['name' => $server['name'], 'type' => $server['type']],
-                $this->mediaServers($service, ExtensionHelper::getServiceProperties($service), [], [], [], time())), [...$services])), SORT_REGULAR))),
+                $this->mediaServers($service, ExtensionHelper::getServiceProperties($service), ExtensionHelper::settingsToArray($service->product->settings ?? []), [], [], [], time())), [...$services])), SORT_REGULAR))),
             'playing' => $playing,
             'shelves' => $shelves,
             'episodes' => $on('episodes', fn () => $this->myNewEpisodes($user, $services)),
