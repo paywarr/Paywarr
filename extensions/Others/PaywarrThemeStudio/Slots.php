@@ -29,7 +29,12 @@ final class Slots
             ['name' => 'Hosting', 'products' => [['name' => 'Business', 'price' => '$90.00', 'period' => __('per month')]]],
         ];
         $demo = !$audience->readOnly();
-        $checkout = $demo ? $catalog[0]['products'][1] : collect($shelves ?? [])->pluck('products')->flatten(1)->first(fn ($product) => $product['available']);
+        if ($demo) {
+            $checkout = $catalog[0]['products'][1];
+        } else {
+            $available = collect($shelves ?? [])->pluck('products')->flatten(1)->where('available', true);
+            $checkout = $available->first(fn ($product) => $product['options'] !== []) ?? $available->first();
+        }
 
         return match ($slot) {
             'access' => '',

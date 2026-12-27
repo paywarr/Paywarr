@@ -2,8 +2,10 @@
 
 namespace Paymenter\Extensions\Others\PaywarrThemeStudio;
 
-use Closure;
+use App\Models\Category;
+use App\Models\ConfigOption;
 use App\Models\Product;
+use Closure;
 use Paywarr\Studio\Audience;
 use Paywarr\Studio\Capabilities;
 use Paywarr\Studio\Layout;
@@ -28,7 +30,7 @@ final class Preview
 {
     public const QUERY = 'theme-studio';
 
-    /** The parts of a page for one made-up customer. A synthetic frame must never dispatch a customer route or invoke a real integration. */
+    /** The parts of a page. A preview never dispatches a customer route or refreshes a provider. */
     public static function fragments(string $design, array $document, string $page, string $stage, string $answer = 'ready', ?Audience $audience = null, ?array $shelves = null): array
     {
         require_once base_path('themes/paywarr/data/studio/Layout.php');
@@ -92,13 +94,17 @@ final class Preview
         $card = require base_path('themes/paywarr/data/product.php');
         $shelves = [];
         foreach ($products as $product) {
-            $shelves[$product->category_id] ??= ['name' => (string) $product->category->name, 'products' => []];
-            $row = $card($product, $product->category, []);
+            /** @var Category $category */
+            $category = $product->category;
+            $shelves[$product->category_id] ??= ['name' => (string) $category->name, 'products' => []];
+            $row = $card($product, $category, []);
             $row['url'] = '#';
-            $row['options'] = $withOptions ? $product->configOptions->map(fn ($option) => [
+            /** @var \Illuminate\Database\Eloquent\Collection<int, ConfigOption> $options */
+            $options = $withOptions ? $product->configOptions : new \Illuminate\Database\Eloquent\Collection();
+            $row['options'] = $options->map(fn (ConfigOption $option) => [
                 'name' => (string) $option->name,
                 'choices' => $option->children->where('hidden', false)->pluck('name')->all(),
-            ])->all() : [];
+            ])->all();
             $shelves[$product->category_id]['products'][] = $row;
         }
 

@@ -48,7 +48,7 @@ try {
     DB::enableQueryLog();
     DB::flushQueryLog();
     $live = Audience::readOnlyPreview($owners[1]);
-    $real = Preview::fragments('paywarr-default', \Paywarr\Studio\Layout::blank('paywarr-default'), 'invoices', 'unpaid', audience: $live, shelves: []);
+    $real = Preview::fragments('paywarr-default', \Paywarr\Studio\Layout::blank('paywarr-default'), 'billing', 'unpaid', audience: $live, shelves: []);
     $invoice = $real['invoices'];
     if (!str_contains($invoice, '98001') || str_contains($invoice, '98000') || str_contains($invoice, '1042') || str_contains($invoice, '<form')) {
         throw new RuntimeException('Live preview must show only owned invoice data in an inert slot');

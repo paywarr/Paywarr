@@ -48,7 +48,7 @@ async function run(name) {
         await page.goto('https://studio.test/')
         await page.evaluate(more.guide ? () => {} : () => localStorage.setItem('paywarr.studio.1.seen', 1))
         await page.evaluate(start, { setup, more })
-        await page.frameLocator('.sheet iframe').locator('[data-region]').first().waitFor({ state: 'attached' })
+        await page.frameLocator('.sheet iframe').locator('[data-region]').first().waitFor({ state: 'attached', timeout: 10000 })
         return page
     }
     const step = async (what, call) => {

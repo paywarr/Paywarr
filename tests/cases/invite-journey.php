@@ -65,11 +65,17 @@ test('Plex invitation: edit, resend and cancel the same subscription seat', func
         $client->enableUser($id);
         same(null, $read()['share'], 'a subscription reactivation cannot resend a cancelled invitation');
         $client->changeCustomerInvitation($id, $code, 3, 'resend', '');
+        $shares = [...state()['plex']['shares'], ['id' => 602, 'machineIdentifier' => 'machine-1', 'invitedEmail' => 'taken@example.test', 'pending' => true]];
+        stub('/_test/set', ['plex' => ['shares' => $shares]]);
+        $refused = $client->changeCustomerInvitation($id, $code, 4, 'edit', 'taken@example.test');
+        ok($refused['error'] instanceof \Paymenter\Extensions\Servers\Paywarr\WizarrException, 'Plex reports the failed replacement');
+        same('cancelled', $client->customerInvitationStatus($read()), 'the revoked share is never shown as still pending');
+        $client->changeCustomerInvitation($id, $code, 5, 'edit', 'recovered@example.test');
         $received = $read();
         $shares = array_map(fn ($share) => (string) $share['id'] === $received['share'] ? ['pending' => false] + $share : $share, state()['plex']['shares']);
         stub('/_test/set', ['plex' => ['shares' => $shares]]);
         same('accepted', $client->customerInvitationStatus($received), 'acceptance is confirmed by Plex');
-        throws(fn () => $client->changeCustomerInvitation($id, $code, 4, 'cancel', ''), 'Only an unaccepted', 'accepted access is protected');
+        throws(fn () => $client->changeCustomerInvitation($id, $code, 6, 'cancel', ''), 'Only an unaccepted', 'accepted access is protected');
         same($received, $read(), 'accepted share stays attached');
     } finally {
         $client->deleteUser($id);
