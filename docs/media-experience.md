@@ -152,6 +152,10 @@ Plex progress comes from the configured Tracearr or Tautulli source. A Plex conn
 Plex. Jellyfin 10.9 or newer also reads resume progress directly for the linked Jellyfin user. Resume and Next Up are
 independent. Continue watching shows known progress even if a title's artwork is unavailable.
 
+Watch checks configured direct Jellyfin connections through Jellyfin's authenticated system endpoint, independently of
+playback monitoring. A refused API key leaves the connection status unknown. The check is per configured connection,
+including additional servers on a subscription, and does not create outage announcements.
+
 ## What the servers cannot do
 
 | Wish | Plex | Jellyfin | Emby | Silo |

@@ -99,6 +99,42 @@ test('watch: Jellyfin tells what one user started and what comes next, by its ow
     }
 });
 
+test('watch: direct Jellyfin has connection status without a playback monitor', function () {
+    global $STUB;
+    $now = time();
+    $settings = ['backend' => 'own', 'media_type' => 'jellyfin', 'host' => $STUB . '/jellyfin', 'public_url' => 'https://watch.example.com', 'api_key' => 'jf-key'];
+    $service = viewer(1, 'North');
+    $service->product->server->settings = settings($settings);
+    $server = (object) ['id' => 9, 'name' => 'North', 'extension' => 'Paywarr', 'settings' => settings($settings)];
+    $other = (object) ['id' => 10, 'name' => 'North', 'extension' => 'Paywarr', 'settings' => settings(['host' => $STUB . '/other-jellyfin'] + $settings)];
+    \TestWizarr::$additionalServers = [$server, $other];
+    $ext = own();
+    $unrelated = [['server_name' => 'Another Jellyfin', 'server_type' => 'jellyfin', 'status' => 'up']];
+    $cards = fn (int $at) => mediaCall($ext, 'mediaServers', $service, props($service), [], [], [], [], $at);
+    try {
+        \App\Models\Property::$rows = [];
+        $ext->monitorStatus($now, [], []);
+        same(true, $cards($now)[0]['up'], 'the configured Jellyfin answers without Tracearr');
+        same(null, $cards($now + 601)[0]['up'], 'stale checks are unknown');
+        stub('/_test/set', ['jellyfin' => ['system_status' => 503]]);
+        $ext->monitorStatus($now + 60, [], []);
+        same(true, $cards($now + 60)[0]['up'], 'a single failure does not mark the connection unavailable');
+        $ext->monitorStatus($now + 120, [], []);
+        same(false, $cards($now + 120)[0]['up'], 'two failures mark the connection unavailable');
+        stub('/_test/set', ['jellyfin' => ['system_status' => 200]]);
+        $ext->monitorStatus($now + 180, [], []);
+        same(true, $cards($now + 180)[0]['up'], 'a successful check restores the connection');
+        $server->settings = settings(['api_key' => 'invalid'] + $settings);
+        $ext->monitorStatus($now + 240, $unrelated, []);
+        same(null, $cards($now + 240)[0]['up'], 'an unrelated server cannot substitute for invalid credentials');
+        same([], Paywarr::activeNotices($now + 240), 'no outage notice was created');
+    } finally {
+        \TestWizarr::$additionalServers = [];
+        \App\Models\Property::$rows = [];
+        stub('/_test/reset');
+    }
+});
+
 test('watch: an owned Plex or Jellyfin title stays visible without a poster', function () {
     $W = Paywarr::class;
     $cache = \Illuminate\Support\Facades\Cache::class;

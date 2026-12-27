@@ -41,6 +41,11 @@ catalogue and Watch consistency, and pending Plex invitation recovery. Rollout r
 and image verification. See [Next Experience](next-experience.md), [Theme Studio](theme-studio.md#storyline) and
 [media setup](media-servers.md#plex).
 
+[PR #299](https://github.com/paywarr/Paywarr/pull/299) covers partial playback-source failures and direct Jellyfin Watch
+status. WaffleHub verification still requires the installed revision and read-only evidence for the affected play sources
+and linked accounts. Jellyfin history, customer display names, Silo history reconciliation and Seasons reward strategies
+remain separate delivery checkpoints.
+
 | Phase | Deliverable | Exit gate |
 | --- | --- | --- |
 | 0 – Foundation | Inventory existing lifecycle, billing, tests and extension points; characterize behavior; record baseline and release blockers | Current scenarios and exact candidate CI recorded; regression gaps explicitly tracked |

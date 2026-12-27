@@ -132,8 +132,9 @@ trait MediaExperience
     {
         $ext = $this->forServiceServer($service);
         $servers = [];
+        $nativeStatus = self::storeGet('status_native_jellyfin', []);
         foreach ($ext->grantKeys($properties) as $grant) {
-            [$name, $users, $invite, $direct, $type, $url] = $ext->withGrant((string) $grant, function () use ($ext, $properties, $settings, $service) {
+            [$name, $users, $invite, $direct, $type, $url, $statusKey] = $ext->withGrant((string) $grant, function () use ($ext, $properties, $settings, $service, $grant) {
                 $view = $ext->grantView($properties);
                 $users = $ext->parseUsers((string) ($view[self::PROP_USERS] ?? ''));
                 $direct = $ext->isOwn() || $ext->isSilo();
@@ -151,12 +152,27 @@ trait MediaExperience
                 }
                 $url = $direct && $users && $service->status === 'active' ? $ext->watchUrl($settings, $properties) : '';
 
-                return [(string) ($view[self::PROP_SERVER_LABEL] ?? ''), $users, (string) ($view[self::PROP_INVITE_URL] ?? ''), $direct, $type, $url];
+                $statusKey = null;
+                if ($direct && $type === 'jellyfin') {
+                    try {
+                        $connection = $ext->grantConnection();
+                        $ext->assertGrantConnection($properties);
+                        $serverId = $ext->isAdditionalGrant((string) $grant)
+                            ? (int) $grant - self::ADDITIONAL_SERVER_OFFSET : (int) ($service->product->server_id ?? 0);
+                        if ($connection->isOwn() && ($connection->config('media_type') ?: 'jellyfin') === 'jellyfin') {
+                            $statusKey = $connection->nativeJellyfinStatusKey($serverId);
+                        }
+                    } catch (\Paymenter\Extensions\Servers\Paywarr\WizarrException) {
+                        // A removed or replaced connection cannot report health for the recorded grant.
+                    }
+                }
+
+                return [(string) ($view[self::PROP_SERVER_LABEL] ?? ''), $users, (string) ($view[self::PROP_INVITE_URL] ?? ''), $direct, $type, $url, $statusKey];
             });
             $name = $name !== '' && !preg_match('/^server \d+$/', $name) ? $name : ucfirst($type);
             // Extra seats are on the same server: one row, with every user.
             $key = $direct ? (string) (int) $grant : strtolower($type . '|' . $name);
-            $servers[$key] ??= ['name' => $name, 'type' => $type, 'users' => [], 'invite' => '', 'direct' => $direct, 'url' => ''];
+            $servers[$key] ??= ['name' => $name, 'type' => $type, 'users' => [], 'invite' => '', 'direct' => $direct, 'url' => '', 'status_key' => $statusKey];
             if ($url !== '') {
                 $servers[$key]['url'] = $url;
             }
@@ -175,20 +191,28 @@ trait MediaExperience
             $row = ['name' => $name, 'type' => $server['type'],
                 'users' => array_values(array_unique($server['users'])),
                 'open' => $server['users'] ? $open : null, 'create' => $invited ?? ($server['users'] || $server['direct'] ? null : $named($create))];
-            $rows[] = $row + self::mediaServerState($row['type'], $row['name'], (int) ($service->product->server_id ?? 0), $uptime, $now);
+            $native = $nativeStatus[$server['status_key'] ?? ''] ?? [];
+            $directJellyfin = $server['status_key'] !== null;
+            $state = self::mediaServerState($row['type'], $row['name'], (int) ($service->product->server_id ?? 0), $uptime, $now, $directJellyfin);
+            if ($state['up'] === null && ($native['checked'] ?? 0) > $now - self::GONE_AFTER_SECONDS) {
+                $state = ['up' => $native['up'], 'since' => $native['since'], 'uptime' => null];
+            }
+            $rows[] = $row + $state;
         }
 
         return $rows;
     }
 
     /** What the monitor knows of a server: up (null: not watched, or not looked at lately), since, and uptime over 30 days. */
-    private static function mediaServerState(string $type, string $name, int $server, array $uptime, int $now): array
+    private static function mediaServerState(string $type, string $name, int $server, array $uptime, int $now, bool $namedOnly = false): array
     {
         $state = self::storeGet('status_servers', []);
         $same = array_filter($state, fn ($s) => $type !== '' && ($s['type'] ?? '') === $type && ($s['checked'] ?? 0) > $now - 900);
-        $found = array_filter($same, fn ($s) => strcasecmp((string) ($s['name'] ?? ''), $name) === 0)
-            ?: array_filter($same, fn ($s) => in_array($server, $s['servers'] ?? [], true))
-            ?: (count($same) === 1 ? $same : []);
+        $found = array_filter($same, fn ($s) => strcasecmp((string) ($s['name'] ?? ''), $name) === 0);
+        if (!$found && !$namedOnly) {
+            $found = array_filter($same, fn ($s) => in_array($server, $s['servers'] ?? [], true))
+                ?: (count($same) === 1 ? $same : []);
+        }
         $key = count($found) === 1 ? (string) array_key_first($found) : null;
 
         return ['up' => $key === null ? null : (bool) $state[$key]['up'], 'since' => $key === null ? null : (int) ($state[$key]['since'] ?? 0), 'uptime' => $key === null ? null : ($uptime[$key]['percent'] ?? null)];

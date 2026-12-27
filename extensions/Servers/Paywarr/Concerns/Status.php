@@ -227,11 +227,64 @@ trait Status
         }
         self::storePut('status_servers', $state);
         $this->recordUptime($seen, $now);
+        $this->monitorNativeJellyfin($now);
         if ($changed) {
             self::saveNotices($notices);
         }
 
         return $state;
+    }
+
+    /** Connection health for Watch cards. A rejected credential is not an outage alert. */
+    private function monitorNativeJellyfin(int $now): void
+    {
+        $previous = self::storeGet('status_native_jellyfin', []);
+        $checked = [];
+        try {
+            $servers = $this->additionalServerRecords();
+        } catch (Throwable) {
+            return;
+        }
+        foreach ($servers as $server) {
+            $connection = new static(self::serverSettings($server));
+            if (!$connection->isOwn() || ($connection->config('media_type') ?: 'jellyfin') !== 'jellyfin') {
+                continue;
+            }
+
+            $key = $connection->nativeJellyfinStatusKey((int) $server->id);
+            $last = $previous[$key] ?? [];
+            if (($last['checked'] ?? 0) <= $now - self::GONE_AFTER_SECONDS) {
+                $last = [];
+            }
+            $up = null;
+            $failures = 0;
+            try {
+                $client = $connection->ownClient();
+                if ($client !== null) {
+                    $client->status();
+                    $up = true;
+                }
+            } catch (Throwable $e) {
+                if (!in_array($e->getCode(), [401, 403, 404], true)) {
+                    $failures = ($last['failures'] ?? 0) + 1;
+                    $up = $failures >= self::DOWN_AFTER ? false : ($last['up'] ?? null);
+                }
+            }
+            $checked[$key] = [
+                'up' => $up,
+                'since' => $up === null ? null : ($up === ($last['up'] ?? null) ? $last['since'] : $now),
+                'checked' => $now,
+                'failures' => $failures,
+            ];
+        }
+        if ($checked !== $previous) {
+            self::storePut('status_native_jellyfin', $checked);
+        }
+    }
+
+    private function nativeJellyfinStatusKey(int $server): string
+    {
+        return $server . ':' . hash('sha256', $this->connectionIdentity());
     }
 
     /** Whether a media server Paywarr itself connects to calls itself this, and answers now. */
