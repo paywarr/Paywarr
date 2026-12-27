@@ -93,7 +93,7 @@ export class Workspace {
         this.setup = setup
         this.pages = setup.pages
         this.widgets = setup.widgets
-        this.ui = { view: 'customer', page: setup.pages.dashboard ? 'dashboard' : Object.keys(setup.pages)[0], stage: 'active', device: 'desktop', mode: 'simple', only: false, night: false, selected: null }
+        this.ui = { view: 'customer', page: setup.pages.dashboard ? 'dashboard' : Object.keys(setup.pages)[0], stage: 'active', device: 'desktop', answers: 'ready', mode: 'simple', only: false, night: false, selected: null }
         this.open(setup.document)
     }
 

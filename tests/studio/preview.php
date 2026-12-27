@@ -24,6 +24,14 @@ foreach (['https://shop.test.bad/path', 'https://shop.test@evil.test/', 'http://
         throw new RuntimeException('Cross-origin redirect accepted');
     }
 }
+// A server that is empty, slow, behind or away says so in words; never a figure nobody reported.
+$media = ['pages' => ['dashboard' => ['regions' => ['main' => [['id' => 'minutes', 'type' => 'stats.minutes', 'version' => 1]]]]]] + $doc;
+foreach (['ready' => ['16 hours', 'Loading'], 'loading' => ['Loading', '16 hours'], 'away' => ['Unavailable', '16 hours'], 'stale' => ['Last known data', 'Loading'], 'empty' => ['pw-studio-note', '16 hours']] as $answer => [$has, $not]) {
+    $seen = Preview::fragments($design, $media, 'dashboard', 'active', $answer)['main'];
+    if (!str_contains($seen, $has) || str_contains($seen, $not)) {
+        throw new RuntimeException("Wrong words when a service is $answer");
+    }
+}
 if (!Preview::sameOrigin('https://shop.test', 'https://shop.test/dashboard')) {
     throw new RuntimeException('Own destination rejected');
 }

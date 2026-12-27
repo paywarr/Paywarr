@@ -10,17 +10,26 @@ final class Audience
 {
     public const STAGES = ['guest', 'new', 'active', 'many', 'unpaid', 'expired'];
 
+    /** How a connected service answers in a preview. */
+    public const ANSWERS = ['ready', 'empty', 'loading', 'stale', 'away'];
+
     private array $memo = [];
 
-    private function __construct(private ?User $customer, private ?string $fixture) {}
+    private function __construct(private ?User $customer, private ?string $fixture, private string $answer = 'ready') {}
 
-    public static function sample(string $stage): self
+    public static function sample(string $stage, string $answer = 'ready'): self
     {
-        if (!in_array($stage, self::STAGES, true)) {
+        if (!in_array($stage, self::STAGES, true) || !in_array($answer, self::ANSWERS, true)) {
             throw new InvalidArgumentException('Unknown customer stage');
         }
 
-        return new self(null, $stage);
+        return new self(null, $stage, $answer);
+    }
+
+    /** How the services answer here; a real customer's parts say it themselves. */
+    public function answer(): string
+    {
+        return $this->answer;
     }
 
     public static function current(): self

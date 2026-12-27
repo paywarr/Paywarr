@@ -1,25 +1,19 @@
 # Studio V3 production handover
 
-S3u: Theme options now connects to the locked Livewire workspace. S3v verifies radius retention and heading weight. Check PHPStan and Firefox on the latest push, then S4. Never route a copy through native publication. See lifecycle.php for storage tests.
+**Claude builds production since 2026-12-26** on `feature/studio-v3`, draft PR #294 on #293 on #292. Nothing is merged, no image is built. State per phase and evidence: [PROGRESS](PROGRESS.md#claude-from-2026-12-26).
 
-**Owner clarification:** implement the parent switch and theme copy prerequisites now in S3. Keep remaining design inheritance and management work in S5/S7. Retain all six native parents and isolate copies from their source drafts.
+| Where | What |
+|---|---|
+| `themes/paywarr/data/studio/` | The document: rules (`Layout`), look and inheritance (`Look`), CSS (`Css`), menu, links, details, stages, drawing, what extensions add. Works without the editor |
+| `extensions/Others/PaywarrThemeStudio/` | Drafts, versions and rights (`Designs`), the preview, the Livewire calls (`Admin/Pages/ThemeStudio.php`), the page (`storyline.blade.php`) |
+| `public/paywarr/studio/` | The editor. `workspace` is the editing logic without a page; `frame` the preview; `fields`, `panels`, `dialogs` what is drawn; `editor` puts it together |
+| `tests/studio/` | `editor.mjs` logic, `browser.cjs` a stand-in shop in three engines, PHP files for the shop on SQLite and MariaDB |
 
-**S3 in progress** on feature/studio-v3, draft PR #294 on #293 on #292. No merges or builds. S1 introduced guarded drafts, immutable published bodies, schemas and Home/Dashboard contracts. S2 design approved. Detailed evidence and prior CI failures are in PROGRESS.md.
+Open it at `/admin/theme-studio?design=paywarr-default&studio=storyline`, or with *Storyline* in the earlier editor.
 
-Open /admin/theme-studio?design=paywarr-default&studio=storyline on disposable Paymenter with settings, Studio edit and preview permissions. Customer, Pages and Edit share one workspace. Canvas is approximate. Preview renders server regions with synthetic data. Live media uses the existing private dashboard response. Exercise authorized media fixtures before release.
+**Left (S10):** real phones, a screen reader by ear, real media servers, two or three shop owners trying it, and the owner's word on removing the earlier editor.
 
-1. Check gh pr checks 294, including Firefox (grip regression passed at 6afa5fd). Run bash tests/run.sh theme, node --test tests/studio/editor.mjs and node tests/studio/browser.cjs with each Playwright engine. Database tests are wired into the Console overlay for SQLite and MariaDB.
-2. S3r added eight page outlines. Six read-only contracts await S9. S3q added stage counts and navigation. S3p added in-frame selection. S3o verified incremental region requests and Livewire cancellation. S3l added placement feedback. S3m added grouped library previews and variant fallback. Finish S3 widget availability, advanced tools, preview fidelity and theme switching, touch and keyboard parity. Compare all S3 criteria in IMPLEMENTATION.md and prototype checks. Emulation does not cover real devices or assistive technology.
-3. Continue S4–S10 in dependency order. Keep the matrix, decisions, progress, handover and draft PR current.
-
-> **Design approved, production handed to Codex** (2026-12-26). The owner chose C, Storyline, with the resizable panels and advanced tools of A and the guided setup and ready-made ideas of B.
->
-> 1. Read [DECISIONS](DECISIONS.md), [IMPLEMENTATION.md](IMPLEMENTATION.md), then [SPEC.md](SPEC.md). Open the [prototypes](prototypes/README.md); C is the main reference.
-> 2. Start with S1: failing tests for the two simultaneous first saves and for all six designs drawing unchanged, then region contracts for Home and Dashboard.
-> 3. Keep three things in every phase: staff can always change between customer, all pages and one page without losing anything; the page overview uses outlines and at most one real preview; no row of [the requirements](IMPLEMENTATION.md#7-every-requirement-and-where-it-lands) is dropped without the owner.
-> 4. Work on a new branch. No merge, Docker build or release without a new approval. Design questions go back to Claude.
->
-> The brief below is kept as the list of tasks the prototypes were checked against.
+The brief below is kept as the list of tasks the prototypes were checked against.
 
 S0 stops at documentation. After authorization, Claude can explore S2 using the [S1 example and page matrix](../paywarr-studio-v3.md#page-and-component-contracts) while Codex validates contracts. Do not repeat the audit. Review [progress](PROGRESS.md) and [approval gates](DECISIONS.md), confirm the current branch and coordinate files. Reserve docs/studio-v3/prototypes/ for three self-contained interactive demos, local assets, sample data, run instructions and a short comparison. No runtime edits or real requests.
 
@@ -37,4 +31,4 @@ S0 stops at documentation. After authorization, Claude can explore S2 using the 
 3. Bind renewal date with fallback, compare missing and stale media, choose Calm and show reduced motion. Show a rejected CSS import and a recovery path.
 4. Save, simulate a concurrent publication, preserve local work, compare a diff and restore a historical version to draft. Simulate publisher and editor-only permissions. Record interaction gaps and trade-offs for owner selection.
 
-When rerunning views.php include the active Seasons card fixture. Each comparison represents a new request. Continue S3 behind the optional editor entry.
+When rerunning views.php include the active Seasons card fixture. Each comparison represents a new request.

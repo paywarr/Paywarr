@@ -8,7 +8,7 @@ import { dialog } from './dialogs.mjs'
 /** The calls of the Livewire page. Only a drawing can be called off, so a save on its way is never lost. */
 export function transport(wire) {
     return {
-        preview: async (document, page, stage, signal) => {
+        preview: async (document, page, stage, signal, answers = 'ready') => {
             signal?.throwIfAborted()
             const stop = signal && wire.$interceptAction('studioPreview', ({ action, onFinish }) => {
                 const abort = () => action.cancel()
@@ -16,7 +16,7 @@ export function transport(wire) {
                 onFinish(() => signal.removeEventListener('abort', abort))
             })
             let answer
-            try { answer = wire.studioPreview(document, page, stage) } finally { stop?.() }
+            try { answer = wire.studioPreview(document, page, stage, answers) } finally { stop?.() }
             return signal ? Promise.race([answer, new Promise((_, no) => signal.addEventListener('abort', () => no(signal.reason), { once: true }))]) : answer
         },
         review: document => wire.reviewWorkspace(document), write: (document, publish, note) => wire.writeWorkspace(document, publish, note),
@@ -163,7 +163,7 @@ export function mount(root, setup, api = setup) {
 
     async function paint() {
         if (!frame || ws.ui.view === 'pages') return
-        const { page, stage, night } = ws.ui, source = ui.full && ui.live ? setup.live : ws.doc, sent = slim(source, page), key = JSON.stringify([sent, page, stage, night]), into = frame
+        const { page, stage, night } = ws.ui, source = ui.full && ui.live ? setup.live : ws.doc, sent = slim(source, page), key = JSON.stringify([sent, page, stage, night, ws.ui.answers]), into = frame
         if (key === wanted) return
         wanted = key
         drawing?.abort()
@@ -171,7 +171,7 @@ export function mount(root, setup, api = setup) {
         try {
             await new Promise(done => setTimeout(done, 70))
             signal.throwIfAborted()
-            const answer = await previews.get(sent, page, stage, signal)
+            const answer = await previews.get(sent, page, stage, signal, ws.ui.answers)
             signal.throwIfAborted()
             if (into !== frame) return
             const other = into.page !== page

@@ -11,8 +11,19 @@ S0 constraints from the brief and develop: Paymenter owns business actions. Reta
 | 2026-12-26 | Staff change freely between customer, all pages and focused editing of one page | One draft and one state behind three views |
 | 2026-12-26 | All pages are shown as light outlines with lazy loading, never eight full previews at once | At most one real preview at a time |
 | 2026-12-26 | Codex takes over production implementation; Claude does not start it. No merge, Docker build or release | Each of those needs its own approval |
+| 2026-12-26 | Claude takes over production from Codex and carries out all remaining phases. The parts of S5 and S7 that S3 needs (theme copy, changing parent with own values kept) are built in S3 | Replaces the row above on who builds. Merge, image and release still need approval |
 
 Evidence: the owner's message in the design session of 2026-12-26; prototypes and CI on draft PR #293.
+
+## Settled while building, on the recommendations below (Claude, 2026-12-26)
+
+The owner asked for all remaining phases without a stop at each gate. Anything here can be changed before release.
+
+- **S5:** constrained CSS: parsed, checked against a list of properties and written again by the server; no at-rules, `url()`, `var()` or `!important`. Pictures are the design's own files. Links go to pages of the shop or to an `https` address.
+- **S6:** previews use made-up customers only. The stage order in the table stands; a stage never gives access.
+- **S7:** rights `edit`, `preview`, `publish`, `import` and `restore`; bodies in a table of their own, bound to their draft.
+- **S9–S10:** scheduling and customer preferences are not built. The earlier editor stays until the owner approves its removal.
+- A preview can show how a service answers (nothing, loading, behind, away). It is not part of the document.
 
 ## Owner decisions still open
 

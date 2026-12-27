@@ -121,6 +121,19 @@ Mark the menu with `data-pw-places`. `<x-places-under key="billing" />` shows a 
 A link in `$sections` or `$places` can carry `count`: what waits behind it, now the tickets with an answer the customer has not opened.
 Draw it with `<x-navigation.count :link="$link" />`, which says it to a screen reader too and is nothing when there is nothing.
 
+The kind of menu a design draws itself is in its `theme.php`, so Studio can show it and replace it: `$theme['menu']['shape']` gives
+`desktop`, `tablet` and `mobile` one of `sidebar`, `collapsible`, `top`, `dock` or `bottom`. When the owner chooses another kind, the shared parts draw it; `own` is then the
+selector of the design's own menu, which is hidden, and `reset` the CSS that gives back the room it took.
+
+## Areas for Studio's parts
+
+Studio (Storyline) puts parts in fixed areas of a page; the pages and their areas are in `Layout::pages()` (`data/studio/Layout.php`). A design that draws such a
+page itself keeps the shared area markers in its view; an empty area prints nothing. A design without them shows its page as before.
+
+An extension adds widgets, variants, customer details, menu places, movements and ready-made ideas by listening for `paywarr.studio`; the
+shape of each is at the top of `data/studio/Extensions.php`. Names start with the extension's own word, and `render` escapes its own HTML. Turned off, its
+settings stay in the document and nothing is drawn.
+
 ## Shared parts for the new pages
 
 | Part | What it gives |

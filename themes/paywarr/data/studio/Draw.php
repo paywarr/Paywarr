@@ -60,9 +60,14 @@ final class Draw
             if ($rows === null) {
                 return '';
             }
+            $answer = isset($widget['states']['loading']) ? $this->audience->answer() : 'ready';
+            if ($answer === 'loading' || $answer === 'away') {
+                return "<section $id class=\"pw-studio-widget pw-studio-$variant\">$heading" . self::note(__($answer === 'away' ? 'Unavailable' : 'Loading')) . '</section>';
+            }
+            $rows = $answer === 'empty' ? [] : $rows;
             $count = $type === 'stats.spend' ? count($rows) : $props['count'] ?? 5;
 
-            return "<section $id class=\"pw-studio-widget pw-studio-$variant\">$heading" . self::rows($type, array_slice($rows, 0, $count), $variant) . '</section>';
+            return "<section $id class=\"pw-studio-widget pw-studio-$variant\">$heading" . self::rows($type, array_slice($rows, 0, $count), $variant) . ($answer === 'stale' ? self::note(__('Last known data')) : '') . '</section>';
         }
         $text = $say('text');
         $title = $say('title');

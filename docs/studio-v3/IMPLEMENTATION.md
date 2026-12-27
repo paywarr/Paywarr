@@ -1,8 +1,8 @@
 # Studio V3: implementation handover
 
-**Approved direction (owner, 2026-12-26):** C, Storyline, as the primary design, with the resizable panels and advanced editing tools of A and the guided setup and ready-made ideas of B. All functional requirements of the owner's brief stay in force; [section 7](#7-every-requirement-and-where-it-lands) traces them. Codex owns production; Claude does not start it. No merge, Docker build or release without a new approval.
+**Approved direction (owner, 2026-12-26):** C, Storyline, as the primary design, with the resizable panels and advanced editing tools of A and the guided setup and ready-made ideas of B. All functional requirements of the owner's brief stay in force; [section 7](#7-every-requirement-and-where-it-lands) traces them. No merge, image or release without a new approval.
 
-For Codex. Builds on [the S0 proposal](../paywarr-studio-v3.md#proposed-architecture-and-contracts), which still holds except where section 1 says otherwise. Nothing here is built yet; no production file was touched in S1–S2. Prototype code shows behaviour and is not to be copied: it draws a likeness, trusts the browser and stores in `localStorage`.
+Built by Codex (S1, part of S3) and Claude (the rest). Builds on [the S0 proposal](../paywarr-studio-v3.md#proposed-architecture-and-contracts), which still holds except where section 1 says otherwise. Prototype code shows behaviour and is not to be copied: it draws a likeness, trusts the browser and stores in `localStorage`.
 
 ## 1. Changes to the S0 proposal
 
@@ -140,30 +140,30 @@ Keep `check.cjs` as the list of behaviours: port each step, do not reuse its sel
 
 ## 7. Every requirement and where it lands
 
-The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demonstrate it; production coverage is tracked inline and in PROGRESS.md.
+The owner's brief for Studio V3, unchanged. "Shown" is where the prototypes demonstrate it; "Built" names what covers it in production; what no test here can show is in PROGRESS.md.
 
-| Requirement | Specified | Shown | Phase |
+| Requirement | Specified | Shown | Production |
 |---|---|---|---|
-| Choose page and theme, page hierarchy, choose sections | SPEC 1, 2 | A, B, C | S3 eight outlines, two editable, S9 remaining |
-| Free change between customer, all pages, focused editing | SPEC 2, Three views | C | S3 shared state, visible counts and preview cancellation tested, parity partial |
-| Sections, containers, columns, grids, widgets; duplicate and remove | SPEC 2, 4 | A, B, C | S1 regions tested with active Seasons card, ten content and layout widgets, S3 operations tested |
-| Drag and drop with drop targets, outlines, handles, lines, empty places, refusals; keyboard and list instead | SPEC 2, Placing | A, B, C | S3 placement feedback, automated mouse, emulated touch and key ordering |
-| Fixed and locked parts | section 2, Page areas | A, B, C (system locks). An owner's own lock on a part is not shown | S3 protected explanations and server refusals tested, S9 editable regions pending |
-| Reusable sections, global components | SPEC 2, Widgets | A, B, C | S7 |
-| Who sees a part: customer states, screens, capabilities; also product and category | section 3 | A, B, C, without product and category | Stage subset in S3, S6 pending |
-| Widget library: search, categories, pictures, variants, unavailable, extensions | SPEC 2, 4 | A, B, C | S3 grouped search, miniatures, typed fields, variant fallback, availability partial, S8 pending |
-| Navigation Builder: sidebar, top, bottom, dock, folding, hybrid; groups, labels, icons, links, order, per screen, who sees it; protected items | SPEC 2, Menu | A, B, C, visibility per screen only | S4 |
-| Simple and Advanced over one configuration | SPEC 2 | A, B, C | S3 partial |
-| Design for theme, page, part; inheritance shown; reset | SPEC 3 | A, B, C | S5 |
-| Custom CSS: colours, scopes, live, checked, reset, draft and publish, recovery; no JS or PHP | section 4, CSS | A, B, C | S5 |
-| Details with search, categories, availability, fallback, format | section 2 | A, B, C | S6 |
-| Motion Studio with Seasons, Full/Calm/Off, effects, reduced motion | SPEC 7 | A, B, C | S5 |
-| Six themes; duplicate, name, manage, inherit improvements, reset; templates; import and export | section 2, S0 | A, B, C. Adopting a changed parent is not shown | S3 named copy, switch and undo tested, radius and heading weight tested, remainder S5 and S7 |
-| Ordinary shops and media hosting | SPEC 2 | A, B, C | S3 plans, paid totals, account and six lazy dashboard media widgets partial, S6 pending |
-| Autosave, drafts, preview, publish, undo, history, summaries, bringing back, conflicts, recovery | SPEC 2, section 4 | A, B, C | S1 local DB tests passed (snapshot guard, document persistence and history), S3 selectable incremental synthetic regions, full canvas partial, S7 pending |
-| Desktop, tablet, phone and 320 px previews; full screen | SPEC 5 | A, B, C | S3 partial, editor widths tested |
-| Editor in light and dark, on small screens, WCAG 2.2 AA | SPEC 3, 5, 6 | A, B, C | S3 reduced motion and compact drawers tested in Chromium and WebKit, S10 pending |
-| Resizable panels, layer tree, CSS drawer | SPEC 2, Panels | A | S3 panel controls tested in Chromium and WebKit, layer tree partial, CSS S5 |
-| Guided setup and ready-made ideas | SPEC 2, Guided setup | B | S7 |
+| Choose page and theme, page hierarchy, choose sections | SPEC 1, 2 | A, B, C | Built: eight pages, each with its fixed parts and its areas (`contracts.php`, `views.php`) |
+| Free change between customer, all pages, focused editing | SPEC 2, Three views | C | Built: `browser.cjs`, one preview at a time |
+| Sections, containers, columns, grids, widgets; duplicate and remove | SPEC 2, 4 | A, B, C | Built: `editor.mjs`, `browser.cjs` |
+| Drag and drop with drop targets, outlines, handles, lines, empty places, refusals; keyboard and list instead | SPEC 2, Placing | A, B, C | Built: mouse, touch handle, keys, *Move to*; same reasons from browser and server |
+| Fixed and locked parts | section 2, Page areas | A, B, C (system locks). An owner's own lock on a part is not shown | Built, with an owner's own lock on a part |
+| Reusable sections, global components | SPEC 2, Widgets | A, B, C | Built: shared parts, *Make independent* |
+| Who sees a part: customer states, screens, capabilities; also product and category | section 3 | A, B, C, without product and category | Built, with product and category (`audience.php`) |
+| Widget library: search, categories, pictures, variants, unavailable, extensions | SPEC 2, 4 | A, B, C | Built, with extension widgets (`design.php`) |
+| Navigation Builder: sidebar, top, bottom, dock, folding, hybrid; groups, labels, icons, links, order, per screen, who sees it; protected items | SPEC 2, Menu | A, B, C, visibility per screen only | Built: presets, groups, order, per screen and customer (`design.php`) |
+| Simple and Advanced over one configuration | SPEC 2 | A, B, C | Built |
+| Design for theme, page, part; inheritance shown; reset | SPEC 3 | A, B, C | Built: `design.php`, `editor.mjs` |
+| Custom CSS: colours, scopes, live, checked, reset, draft and publish, recovery; no JS or PHP | section 4, CSS | A, B, C | Built: `Css.php`, checked and written again by the server |
+| Details with search, categories, availability, fallback, format | section 2 | A, B, C | Built: `design.php`, `isolation.php` |
+| Motion Studio with Seasons, Full/Calm/Off, effects, reduced motion | SPEC 7 | A, B, C | Built; Seasons keeps its own settings |
+| Six themes; duplicate, name, manage, inherit improvements, reset; templates; import and export | section 2, S0 | A, B, C. Adopting a changed parent is not shown | Built: `lifecycle.php`, `workspace.php`; a copy stores only what differs, so it follows its parent |
+| Ordinary shops and media hosting | SPEC 2 | A, B, C | Built: `media.php`, `preview.php` with a service that is empty, slow, behind or away |
+| Autosave, drafts, preview, publish, undo, history, summaries, bringing back, conflicts, recovery | SPEC 2, section 4 | A, B, C | Built: `lifecycle.php`, `race.sh`, `workspace.php` |
+| Desktop, tablet, phone and 320 px previews; full screen | SPEC 5 | A, B, C | Built |
+| Editor in light and dark, on small screens, WCAG 2.2 AA | SPEC 3, 5, 6 | A, B, C | Built: light and dark, 320 px, keyboard; screen reader by ear and real phones remain |
+| Resizable panels, layer tree, CSS drawer | SPEC 2, Panels | A | Built |
+| Guided setup and ready-made ideas | SPEC 2, Guided setup | B | Built |
 
 Dropping or postponing a row needs the owner's decision, recorded in [DECISIONS](DECISIONS.md).

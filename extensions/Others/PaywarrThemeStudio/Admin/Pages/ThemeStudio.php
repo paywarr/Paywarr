@@ -238,7 +238,7 @@ class ThemeStudio extends Page implements HasForms
     }
 
     #[\Livewire\Attributes\Renderless]
-    public function studioPreview(array $document, string $page, string $stage): array
+    public function studioPreview(array $document, string $page, string $stage, string $answer = 'ready'): array
     {
         $this->authorizeStudio();
         try {
@@ -246,7 +246,7 @@ class ThemeStudio extends Page implements HasForms
             $parent = $this->parentOf($document);
             $values = $this->valuesFor(Designs::snapshot($this->design), $parent, $child['id'] ?? null);
 
-            return Preview::page($parent, $values, $document, $page, $stage);
+            return Preview::page($parent, $values, $document, $page, $stage, $answer);
         } catch (\InvalidArgumentException $invalid) {
             return ['error' => __($invalid->getMessage())];
         }

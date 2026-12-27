@@ -87,3 +87,23 @@ S3t. Named copies use the same write-first transaction, extension settings and i
 S3u. Theme options creates independent draft copies and allows parent switches with undo. Named saves use locked per-copy revisions. Only palettes reach the browser. Nine Node tests, Chromium/WebKit harness passed. Real Chromium + SQLite created Harbor winter, changed to Meridian, saved, reloaded and previewed successfully. Copies are drafts until S7. Next add explicit radius/weight prerequisites, check CI and verify retention.
 
 S3v. Strict radius and heading weight schemas with native rendering and Simple/Advanced controls. Theme suite, ten Node tests, Chromium/WebKit harness passed. Real Paymenter SQLite Chromium copy switched to Meridian and retained 14px on reload. PHPStan on 419d9ad flagged nullable arrays used as booleans. Changed both guards to explicit null tests. Recheck CI. Next verify remaining step 1 parity, then S4.
+
+## Claude, from 2026-12-26
+
+Took over at `b7488a38`. Codex' storage, regions, stages and preview isolation are kept; the editor's page was written again from the approved prototype on top of them.
+
+| Phase | State | Evidence |
+|---|---|---|
+| S1–S2 | Done | Codex' entries above |
+| S3 editing | Done, with the parts of S5 and S7 it needs | `editor.mjs`, `browser.cjs` |
+| S4 menu | Done: every kind of menu on every screen in six designs, one level of groups | `design.php`, live pages in six designs at three widths |
+| S5 design, CSS, movement | Done: theme, page and part, each with its own tablet and phone values and its source shown | `design.php` |
+| S6 details and stages | Done, with products and categories | `audience.php`, `isolation.php`, `media.php` |
+| S7 safety and reuse | Done: copies, versions, files, conflicts, shared parts, templates, ideas, guided setup | `lifecycle.php`, `workspace.php`, `race.sh` |
+| S8 extensions | Done: event `paywarr.studio` | `design.php` |
+| S9 more pages | Done: areas on every page of the table; checkout takes text and questions only | `contracts.php`, `views.php` |
+| S10 finish | Open | See below |
+
+**Simulated:** the browser tests use a stand-in shop in Chromium, Firefox and WebKit. **Real, but local:** the editor and the customer pages in a Paymenter with SQLite, in Chromium. **Not run:** real phones, Safari on a device, a screen reader by ear, real media servers, other people.
+
+Faults found on the way: the check before publishing crashed because the page had not loaded the document reader; list boxes had no room at the sides; shortcuts did nothing until something had focus; squares for guests could be painted on pages guests never see.

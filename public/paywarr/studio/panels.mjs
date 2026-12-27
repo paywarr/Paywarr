@@ -52,6 +52,8 @@ export function ideas(s, stage) {
     }).join('')
 }
 
+const answers = { ready: 'Answers', empty: 'Has nothing', loading: 'Is loading', stale: 'Is behind', away: 'Is away' }
+
 function story(s) {
     const { ws } = s, { ui } = ws, page = ui.view !== 'pages', only = [], not = [], offers = ideas(s, ui.stage)
     if (page) for (const { node } of ws.entries()) {
@@ -62,6 +64,7 @@ function story(s) {
     const list = rows => `<ul class="tl">${rows.map(([node, note]) => `<li><button data-do="sel ${node.id}">${I(iconOf(node.type), 16)}<span>${e(ws.nameOf(node))}</span><small>${e(note)}</small></button></li>`).join('')}</ul>`
     return `<p class="big">${t(about[ui.stage])}</p>${!page ? `<p class="hint">${t('The outlines show what this customer meets on each page. Rest on one to see it for real.')}</p>` : ws.reaches(ui.page, ui.stage) ? '' : warn(e(t('This customer does not come to :page.', { page: ws.pages[ui.page].name.toLowerCase() })))}
         ${page ? `<h3>${t('Made for them')}</h3>${only.length ? list(only) : `<p class="hint">${t('Nothing yet. They see what everyone sees.')}</p>`}<button class="b" data-do="onlyFor">${I('plus', 15)}${t('Something only for them')}</button>` : ''}
+        ${page && ws.entries().some(({ node }) => ws.widgets[node.type]?.states?.loading) ? `<h3>${t('Try what a service can do')}</h3><div class="chips" role="group" aria-label="${t('Try what a service can do')}">${Object.entries(answers).map(([k, n]) => button(`ui answers ${k}`, t(n), pressed(ui.answers === k))).join('')}</div><p class="hint">${t('Only changes this preview.')}</p>` : ''}
         ${not.length ? `<h3>${t('They do not see')}</h3>${list(not)}` : ''}${offers ? `<h3>${t('Ready-made ideas')}</h3>${offers}` : ''}
         <h3>${t('Need a hand?')}</h3><button class="b" data-do="guide">${I('star', 15)}${t('Guided setup')}</button>`
 }

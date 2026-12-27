@@ -140,10 +140,10 @@ export class Previews {
         this.kept = new Map()
     }
 
-    async get(document, page, stage, signal) {
-        const key = JSON.stringify([document, page, stage])
+    async get(document, page, stage, signal, answers = 'ready') {
+        const key = JSON.stringify([document, page, stage, answers])
         if (!this.kept.has(key)) {
-            const answer = await this.ask(document, page, stage, signal)
+            const answer = await this.ask(document, page, stage, signal, answers)
             signal?.throwIfAborted()
             if (answer?.error || !answer?.regions) throw Error(answer?.error || 'Preview not available')
             this.kept.set(key, answer)

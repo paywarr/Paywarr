@@ -28,10 +28,10 @@ final class Preview
     public const QUERY = 'theme-studio';
 
     /** The parts of a page for one made-up customer. A synthetic frame must never dispatch a customer route or invoke a real integration. */
-    public static function fragments(string $design, array $document, string $page, string $stage): array
+    public static function fragments(string $design, array $document, string $page, string $stage, string $answer = 'ready'): array
     {
         require_once base_path('themes/paywarr/data/studio/Layout.php');
-        $audience = Audience::sample($stage);
+        $audience = Audience::sample($stage, $answer);
         $pages = Layout::pages();
         abort_unless(isset($pages[$page]), 404);
         Layout::validate($document, $design, false, true);
@@ -50,9 +50,9 @@ final class Preview
     }
 
     /** The page as Studio's frame shows it: the parts, the menu, and the design's real stylesheets under what the document chose. */
-    public static function page(string $design, array $values, array $document, string $page, string $stage): array
+    public static function page(string $design, array $values, array $document, string $page, string $stage, string $answer = 'ready'): array
     {
-        $regions = self::fragments($design, $document, $page, $stage);
+        $regions = self::fragments($design, $document, $page, $stage, $answer);
         $theme = Designs::theme($design);
         $audience = Audience::sample($stage);
         $bars = $sides = '';

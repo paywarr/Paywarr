@@ -12,8 +12,8 @@ function start({ setup, more }) {
     Object.assign(window, { writes: [], asked: 0, called: 0, off: 0, answer: null })
     const node = one => `<section data-node="${one.id}" style="padding:12px;min-height:40px">${one.type} ${one.props?.text || one.props?.title || ''}${(one.children || []).map(node).join('')}</section>`
     const api = {
-        preview: async (document, page, stage, signal) => {
-            asked++
+        preview: async (document, page, stage, signal, answers) => {
+            asked++; window.answers = answers
             await new Promise((done, stop) => { setTimeout(done, asked === 1 ? 300 : 30); signal?.addEventListener('abort', () => { off++; stop(signal.reason) }) })
             if (window.broken) return { error: 'Preview not available' }
             const regions = {}
@@ -122,6 +122,17 @@ async function run(name) {
                 await act(page, 'undo')
                 await act(page, 'undo')
                 assert.equal((await order(page)).length, 3)
+            })
+            await step('what a service can do is tried in the preview only', async () => {
+                assert.equal(await page.getByText('Try what a service can do').count(), 0)
+                await page.evaluate(() => { editor.ws.ui.selected = null; editor.ws.doc.pages.dashboard.regions.main.push({ id: 'four', type: 'media.added', version: 1 }) })
+                await act(page, 'view customer')
+                await act(page, 'lens story')
+                await act(page, 'ui answers away')
+                await page.waitForFunction(() => window.answers === 'away')
+                await act(page, 'ui answers ready')
+                assert.ok(!JSON.stringify(await page.evaluate(() => editor.ws.doc)).includes('away'))
+                await page.evaluate(() => { editor.ws.doc.pages.dashboard.regions.main.pop() })
             })
             await step('the keys choose, move, copy, hide and remove', async () => {
                 await page.locator('#canvas').focus()
