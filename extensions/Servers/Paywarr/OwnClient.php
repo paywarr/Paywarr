@@ -129,6 +129,39 @@ class OwnClient implements MediaAccessClient
         return $result;
     }
 
+    /** The native user's current media sessions, without any control IDs. */
+    public function playing(int $user): array
+    {
+        if ($this->type !== 'jellyfin') {
+            return [];
+        }
+        $id = strtolower($this->remoteId('users', $user));
+        $rows = [];
+        foreach ($this->json('GET', '/Sessions?activeWithinSeconds=180') as $session) {
+            if (!is_array($session) || strtolower((string) ($session['UserId'] ?? '')) !== $id || !is_array($session['NowPlayingItem'] ?? null)) {
+                continue;
+            }
+
+            $item = $session['NowPlayingItem'];
+            $state = is_array($session['PlayState'] ?? null) ? $session['PlayState'] : [];
+            $rows[] = [
+                'server_type' => 'jellyfin',
+                'username' => (string) ($session['UserName'] ?? ''),
+                'media_title' => (string) ($item['Name'] ?? ''),
+                'show_title' => (string) ($item['SeriesName'] ?? ''),
+                'season_number' => $item['ParentIndexNumber'] ?? null,
+                'episode_number' => $item['IndexNumber'] ?? null,
+                'duration_ms' => intdiv((int) ($item['RunTimeTicks'] ?? 0), 10000),
+                'progress_ms' => isset($state['PositionTicks']) ? intdiv((int) $state['PositionTicks'], 10000) : null,
+                'device' => (string) ($session['DeviceName'] ?? ''),
+                'player' => (string) ($session['Client'] ?? ''),
+                'state' => !empty($state['IsPaused']) ? 'paused' : 'playing',
+            ];
+        }
+
+        return $rows;
+    }
+
     /** An answer as a picture; null when it is something else, or a drawing that could carry a script. */
     public static function picture($response): ?array
     {

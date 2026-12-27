@@ -429,37 +429,19 @@ trait Posters
     private function ownWatching(iterable $services): array
     {
         $found = ['resume' => [], 'next' => [], 'unread' => false];
-        foreach ($services as $service) {
-            if (($service->status ?? '') !== 'active') {
-                continue;
-            }
-            $properties = ExtensionHelper::getServiceProperties($service);
-            foreach ($properties as $key => $value) {
-                if ($key !== self::PROP_USERS && !str_starts_with((string) $key, self::PROP_USERS . ':')) {
-                    continue;
+        foreach ($this->nativeJellyfinAccounts($services) as [, $record, $label, $user, $client]) {
+            try {
+                $watching = $client->watching($user);
+                foreach (['resume', 'next'] as $kind) {
+                    array_push($found[$kind], ...array_map(fn ($item) => self::jellyfinItem($item, $record, $label), $watching[$kind]));
                 }
-                $users = array_filter($this->parseUsers((string) $value), fn ($u) => strtolower($u['type']) === 'jellyfin');
-                $suffix = substr((string) $key, strlen(self::PROP_USERS));
-                $identity = $users ? $this->grantServer($service, $suffix, $properties)[0] : '';
-                $label = trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? ''));
-                $record = $identity !== '' ? ($this->shopServers()[$identity]['record'] ?? null) : null;
-                $client = $record !== null ? $this->instanceForServer($record)->ownClient() : null;
-                foreach ($client ? $users : [] as $user) {
-                    try {
-                        $watching = $client->watching((int) $user['id']);
-                        foreach (['resume', 'next'] as $kind) {
-                            array_push($found[$kind], ...array_map(fn ($item) => self::jellyfinItem($item, $record, $label), $watching[$kind]));
-                        }
-                        if ($watching['unread']) {
-                            $found['unread'] = true;
-                            Log::info('Paywarr: a Jellyfin watch list was unavailable on server ' . $record . '.');
-                        }
-                    } catch (Throwable $e) {
-                        // 404: a user it does not know, or a Jellyfin from before 10.9. That is an answer.
-                        $found['unread'] = $found['unread'] || !($e instanceof WizarrException) || !$e->isNotFound();
-                        Log::info('Paywarr: what a user has started was not read from server ' . $record . ': ' . $e->getMessage());
-                    }
+                if ($watching['unread']) {
+                    $found['unread'] = true;
+                    Log::info('Paywarr: a Jellyfin watch list was unavailable on server ' . $record . '.');
                 }
+            } catch (Throwable $e) {
+                $found['unread'] = $found['unread'] || !($e instanceof WizarrException) || !$e->isNotFound();
+                Log::info('Paywarr: what a user has started was not read from server ' . $record . ': ' . $e->getMessage());
             }
         }
 

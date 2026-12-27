@@ -154,7 +154,9 @@ independent. Continue watching shows known progress even if a title's artwork is
 
 Watch checks configured direct Jellyfin connections through Jellyfin's authenticated system endpoint, independently of
 playback monitoring. A refused API key leaves the connection status unknown. The check is per configured connection,
-including additional servers on a subscription, and does not create outage announcements.
+including additional servers on a subscription, and does not create outage announcements. Active Jellyfin playback and
+position for the linked user can also come from native sessions when a connected playback monitor does not cover that
+server. Native sessions are read-only and do not supply historical playback events.
 
 ## What the servers cannot do
 

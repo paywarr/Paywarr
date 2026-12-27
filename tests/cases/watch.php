@@ -135,6 +135,49 @@ test('watch: direct Jellyfin has connection status without a playback monitor', 
     }
 });
 
+test('watch: standalone Jellyfin playback is scoped to the linked user and keeps unknown progress', function () {
+    global $STUB;
+    $host = $STUB . '/jellyfin';
+    $settings = ['backend' => 'own', 'media_type' => 'jellyfin', 'host' => $host, 'public_url' => 'https://watch.example.com', 'api_key' => 'jf-key'];
+    \TestWizarr::$additionalServers = [(object) ['id' => 9, 'name' => 'North', 'extension' => 'Paywarr', 'settings' => settings($settings)]];
+    $ext = own();
+    $service = viewer(1, 'North');
+    $service->product->server->settings = settings($settings);
+    $makeUser = fn ($id, $name) => ['Id' => $id, 'Name' => $name, 'Policy' => ['IsAdministrator' => false]];
+    $movie = ['Name' => 'Harbour', 'RunTimeTicks' => 60000000000];
+    $mine = ['Id' => 'session-a', 'UserId' => 'user-a', 'UserName' => 'anna', 'NowPlayingItem' => $movie, 'PlayState' => ['PositionTicks' => 24000000000, 'IsPaused' => true]];
+    $asked = [];
+    $method = new ReflectionMethod(Paywarr::class, 'nativeJellyfinPlaying');
+    $read = function (array $covered = []) use ($method, $ext, $service, &$asked) {
+        return $method->invokeArgs($ext, [[$service, $service], $covered, &$asked]);
+    };
+
+    try {
+        stub('/_test/set', ['jellyfin' => ['users' => [$makeUser('user-a', 'anna'), $makeUser('user-b', 'bo')], 'sessions' => [
+            $mine,
+            ['Id' => 'session-b', 'UserId' => 'user-b', 'UserName' => 'anna', 'NowPlayingItem' => ['Name' => 'Other customer']],
+            ['Id' => 'idle', 'UserId' => 'user-a', 'UserName' => 'anna'],
+            ['Id' => 'unknown', 'NowPlayingItem' => ['Name' => 'Unknown progress'], 'PlayState' => []] + $mine,
+        ]]]);
+        $client = mediaCall($ext, 'ownClient');
+        $local = array_column($client->users(), 'id', 'username');
+        $service->properties()->updateOrCreate(['key' => 'wizarr_users:1'], ['name' => 'users', 'value' => $local['anna'] . ':anna:jellyfin']);
+        $service->loadedProperties = null;
+        $rows = array_map(Paywarr::playingRow(...), $read());
+        same([['Harbour', 'North', 40, true, ''], ['Unknown progress', 'North', null, false, '']],
+            array_map(fn ($row) => [$row['title'], $row['server'], $row['percent'], $row['paused'], $row['id']], $rows),
+            'only active sessions of the current native user, once each, without control IDs');
+        same([], $read(['jellyfin|' . $host => ['id' => 'external-id']]), 'a linked playback monitor already covers the connection');
+        $service->properties()->updateOrCreate(['key' => 'paywarr_server_connection:1'], ['name' => 'connection', 'value' => hash('sha256', 'previous-server')]);
+        $service->loadedProperties = null;
+        same([], $read(), 'a grant pinned to another connection cannot use even a cached session');
+    } finally {
+        \Paymenter\Extensions\Servers\Paywarr\Shared::forget(...$asked);
+        \TestWizarr::$additionalServers = [];
+        stub('/_test/reset');
+    }
+});
+
 test('watch: an owned Plex or Jellyfin title stays visible without a poster', function () {
     $W = Paywarr::class;
     $cache = \Illuminate\Support\Facades\Cache::class;

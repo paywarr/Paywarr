@@ -318,11 +318,13 @@ trait MediaExperience
         $source = $this->playSource();
         $services = $this->deviceServices($user);
         $rows = [];
+        $usingPlaySource = false;
         // One question to each source for everyone who opens their dashboard in the same quarter minute.
         if ($source && ($accounts = $this->deviceAccounts($services))) {
             $asked[] = Shared::PLAYING;
             try {
                 $rows = self::streamsFor(Shared::get(Shared::PLAYING, 15, fn () => $source->streams(), 60), $accounts);
+                $usingPlaySource = true;
             } catch (Throwable) {
                 // Shared has noted why; Silo may still answer.
             }
@@ -340,7 +342,35 @@ trait MediaExperience
             }
         }
 
+        array_push($rows, ...$this->nativeJellyfinPlaying($services, $usingPlaySource ? $this->playServers() : [], $asked));
+
         return array_map(self::playingRow(...), $rows);
+    }
+
+    /** Native playback on connections the current external source does not cover. */
+    private function nativeJellyfinPlaying(iterable $services, array $covered, array &$asked): array
+    {
+        $rows = [];
+        $seen = [];
+        foreach ($this->nativeJellyfinAccounts($services) as [$identity, , $label, $user, $client]) {
+            $key = Shared::PLAYING . ':jellyfin:' . hash('sha256', $identity) . ':' . $user;
+            if (isset($covered[$identity]) || isset($seen[$key])) {
+                continue;
+            }
+
+            try {
+                $answer = Shared::get($key, 15, fn () => $client->playing($user), 60);
+                foreach ($answer as $session) {
+                    $rows[] = ['server_name' => $label] + $session;
+                }
+                $asked[] = $key;
+            } catch (\Paymenter\Extensions\Servers\Paywarr\WizarrException) {
+                $asked[] = $key;
+            }
+            $seen[$key] = true;
+        }
+
+        return $rows;
     }
 
     /** A session of Silo's with the names a play source uses. No "id": Paywarr cannot stop it. */

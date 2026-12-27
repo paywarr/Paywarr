@@ -139,6 +139,41 @@ trait Devices
         return [$identity, strtolower(trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')))];
     }
 
+    /** Direct Jellyfin accounts on active grants, identified by connection and provider user ID. */
+    private function nativeJellyfinAccounts(iterable $services): iterable
+    {
+        foreach ($services as $service) {
+            if ($service->status !== 'active') {
+                continue;
+            }
+            $properties = ExtensionHelper::getServiceProperties($service);
+            foreach ($properties as $key => $value) {
+                if ($key !== self::PROP_USERS && !str_starts_with((string) $key, self::PROP_USERS . ':')) {
+                    continue;
+                }
+                $users = array_filter($this->parseUsers((string) $value), fn ($user) => strtolower($user['type']) === 'jellyfin');
+                if (!$users) {
+                    continue;
+                }
+                $suffix = substr((string) $key, strlen(self::PROP_USERS));
+                [$identity] = $this->grantServer($service, $suffix, $properties);
+                $stored = (string) ($properties[self::PROP_SERVER_CONNECTION . $suffix] ?? '');
+                if ($identity === '' || ($stored !== '' && !hash_equals($stored, hash('sha256', $identity)))) {
+                    continue;
+                }
+                $record = $this->shopServers()[$identity]['record'] ?? null;
+                $client = $record !== null ? $this->instanceForServer($record)->ownClient() : null;
+                if ($client === null) {
+                    continue;
+                }
+                $label = trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')) ?: 'Jellyfin';
+                foreach ($users as $user) {
+                    yield [$identity, $record, $label, (int) $user['id'], $client];
+                }
+            }
+        }
+    }
+
     private ?array $playServers = null;
 
     /**
