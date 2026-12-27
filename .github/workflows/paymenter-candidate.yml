@@ -148,21 +148,30 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          tmp="$(mktemp -d)"
-          trap 'rm -rf "$tmp"' EXIT
-          if [[ "$GITHUB_EVENT_NAME" = pull_request ]]; then
-            git show "$BASE_SHA:paymenter-compat.json" > "$tmp/compat.json"
-            if git cat-file -e "$BASE_SHA:paymenter-candidate.json" 2>/dev/null; then
-              git show "$BASE_SHA:paymenter-candidate.json" > "$tmp/candidate.json"
-            fi
-            ref="$(bash tools/paymenter-build-ref.sh "$PINNED" "$tmp/compat.json" "$tmp/candidate.json" dev)"
-          else
-            ref="$(bash tools/paymenter-build-ref.sh "$PINNED" paymenter-compat.json paymenter-candidate.json dev)"
-          fi
-          docker buildx build --builder default --load --platform linux/amd64 \
-            --file docker/Dockerfile --tag paywarr:compat-baseline \
-            --build-arg "PAYMENTER_VERSION=$PINNED" --build-arg "PAYMENTER_BASE=$ref" .
           source tools/ci-pull-image.sh
+          build=true; compat=paymenter-compat.json; candidate=paymenter-candidate.json
+          if [[ "$GITHUB_EVENT_NAME" = pull_request ]]; then
+            tmp="$(mktemp -d)"
+            trap 'rm -rf "$tmp"' EXIT
+            compat="$tmp/compat.json"; candidate="$tmp/candidate.json"
+            git show "$BASE_SHA:paymenter-compat.json" > "$compat"
+            if git cat-file -e "$BASE_SHA:paymenter-candidate.json" 2>/dev/null; then
+              git show "$BASE_SHA:paymenter-candidate.json" > "$candidate"
+            else
+              # A base from before the record (main at 2.29.0) has a Paymenter that is no longer built: upgrade from its published image.
+              build=false
+              version="$(git show "$BASE_SHA:extensions/Servers/Paywarr/Paywarr.php" | grep -oP "version: '\K[^']+")"
+              [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+              ci_pull_image "ghcr.io/paywarr/paywarr:$version"
+              docker tag "ghcr.io/paywarr/paywarr:$version" paywarr:compat-baseline
+            fi
+          fi
+          if [[ "$build" = true ]]; then
+            ref="$(bash tools/paymenter-build-ref.sh "$PINNED" "$compat" "$candidate" dev)"
+            docker buildx build --builder default --load --platform linux/amd64 \
+              --file docker/Dockerfile --tag paywarr:compat-baseline \
+              --build-arg "PAYMENTER_VERSION=$PINNED" --build-arg "PAYMENTER_BASE=$ref" .
+          fi
           ci_pull_image mariadb:11.4
           bash docker/upgrade-test.sh paywarr:compat-baseline paywarr:check sqlite
           bash docker/upgrade-test.sh paywarr:compat-baseline paywarr:check mariadb
