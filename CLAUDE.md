@@ -85,8 +85,9 @@ Read `docs/platform-roadmap.md` (Bitcoin gateway) and `docs/btcpay-gateway.md` o
 
 ## Paywarr Studio V3
 
-Follow the shared [checkpoint procedure](AGENTS.md#studio-v3-checkpoints) on takeover, at every milestone and before expensive work. Read the [design handover](docs/studio-v3/HANDOVER.md) before prototyping. Keep prototypes separate from runtime views. Claude owns the production work since 2026-12-26 (branch `feature/studio-v3`, draft PR #294); all phases to S9 are built, S10 waits for real devices and the owner.
+Follow the shared [checkpoint procedure](AGENTS.md#studio-v3-checkpoints) on takeover, at every milestone and before expensive work. Read the [design handover](docs/studio-v3/HANDOVER.md) before prototyping. Keep prototypes separate from runtime views. Claude owns the production work since 2026-12-26 (merged with #294); all phases to S9 are built, S10 waits for real devices and the owner.
 
 - The server judges every whole document (`themes/paywarr/data/studio/`, below the editor so pages survive without it); the browser (`public/paywarr/studio/`, plain modules, no build step) asks the same questions only to explain. A new rule goes in both, with the reason in the same words.
 - What an extension adds comes through the event `paywarr.studio`, never as a name in the editor. Editor texts are English in the modules and translated through the words the page sends.
 - Tests: `tests/studio/` (`editor.mjs`, `browser.cjs [engine] [group]`, and the PHP files the overlay runs on both databases).
+- Studio's modules reach the browser through the route `paywarr.studio.script`, not as files: the image's nginx does not know `.mjs`.

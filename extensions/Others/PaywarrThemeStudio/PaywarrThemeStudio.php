@@ -8,6 +8,7 @@ use App\Classes\Extension\Extension;
 use App\Helpers\ExtensionHelper;
 use Filament\Forms\Components\Field;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Livewire\Livewire;
 use Paymenter\Extensions\Others\PaywarrThemeStudio\Admin\Pages\ThemeStudio;
@@ -35,8 +36,26 @@ class PaywarrThemeStudio extends Extension
             'import' => __('Import Studio layouts'),
         ]]]);
         Event::listen('footer', fn () => Preview::footer());
+        Route::get('/paywarr-studio/{version}/{file}', [self::class, 'script'])->where(['version' => '[a-f0-9]{12}', 'file' => '[a-z]+\.mjs'])->name('paywarr.studio.script');
         View::addNamespace('paywarr-theme-studio', __DIR__ . '/resources/views');
         Field::configureUsing(fn (Field $field) => self::onePlace($field));
+    }
+
+    /**
+     * The editor's modules, sent by the shop itself: many web servers do not know .mjs, and a browser refuses a module of another type.
+     * They import each other by name, so the version is a folder: a cache can never mix two releases.
+     */
+    public static function script(string $version, string $file): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        abort_unless(is_file($path = public_path("paywarr/studio/$file")), 404);
+
+        return response()->file($path, ['Content-Type' => 'text/javascript; charset=utf-8', 'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => $version === self::version() ? 'public, max-age=31536000, immutable' : 'no-store']);
+    }
+
+    public static function version(): string
+    {
+        return substr(md5(implode('', array_map('md5_file', glob(public_path('paywarr/studio/*')) ?: []))), 0, 12);
     }
 
     /**

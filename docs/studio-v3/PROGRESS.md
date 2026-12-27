@@ -109,3 +109,5 @@ Took over at `b7488a38`. Codex' storage, regions, stages and preview isolation a
 In Firefox the browser test does one page at a time; several at once share a pointer and hang on a small machine.
 
 Faults found on the way: the check before publishing crashed because the page had not loaded the document reader; list boxes had no room at the sides; shortcuts did nothing until something had focus; squares for guests could be painted on pages guests never see.
+
+2026-12-27: the first Dev image (3e559d81) could not open Storyline. Its nginx does not know `.mjs` and sent the modules as `application/octet-stream`; the local shop runs PHP's own server, and no image gate opened Storyline. The shop now sends the modules itself, in a folder named after their content, and `docker/theme-studio-test.cjs` opens Storyline in every image at two widths. Reproduced and checked with the image's nginx, Chromium and WebKit.
