@@ -1406,7 +1406,7 @@ class Paywarr extends Server
         AccessControl\AdmissionPayments::register();
 
         // The theme's front page: what each subscription includes (see Storefront).
-        app()->bind('wizarr.storefront', fn () => $this->storefront());
+        app()->bind('wizarr.storefront', fn () => once(fn () => $this->storefront()));
         // A few posters for a design's decoration, under the same setting as the showcase.
         app()->bind('wizarr.showcase', fn () => $this->showcaseImages(8));
         // Everything of the signed-in customer's media servers, for a design that draws it (docs/media-experience.md).

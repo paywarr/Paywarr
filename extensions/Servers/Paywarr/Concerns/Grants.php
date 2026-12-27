@@ -275,7 +275,7 @@ trait Grants
                 $configured = $this->httpWatchAddress((string) $connection->config('public_url'));
                 $fallback = $this->isAdditionalGrant($this->grant) ? '' : $this->httpWatchAddress((string) ($settings['login_url'] ?? ''));
 
-                return $configured ?: ($fallback ?: ($connection->config('media_type') === 'plex' ? 'https://app.plex.tv/' : ''));
+                return $configured ?: ($fallback ?: ($connection->isOwn() && $connection->config('media_type') === 'plex' ? 'https://app.plex.tv/' : ''));
             } catch (WizarrException) {
                 return '';
             }
