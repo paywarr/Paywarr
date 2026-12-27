@@ -1,6 +1,33 @@
 # Release readiness and supported scope
 
-Target: stable 2.29.0, continuing the existing version series and superseding 1.0.0. Owner approved the numbering change on 2026-12-17. Exact-candidate CI and registry verification are still required. Historical 1.0.0 and legacy 2.28.0 remain recovery baselines.
+Target: stable 2.30.0, from 2.29.0. Being prepared since 2026-12-26; **not approved for release yet**. What is left is [below](#stable-2300-what-is-left).
+2.29.0, 1.0.0 and legacy 2.28.0 remain recovery baselines.
+
+## Stable 2.30.0: what is left
+
+| Check | State |
+|---|---|
+| Version, changelog, README, templates, links | Done in the release pull request |
+| Tests, designs, fresh install, sign-in, scan; upgrade and recovery on SQLite and MariaDB | Run by CI on the exact candidate |
+| A shop with real customers' data on the Dev image for some days | Owner |
+| Watch, My stats and requests against real media servers | Owner |
+| Customer pages, console and Storyline on a real phone | Owner; Storyline opened on an iPhone 2026-12-26 |
+| The payment check below, on the candidate's own image | Owner, on a test shop |
+| First start after 2.29.0 | Decided by the owner 2026-12-27: with SQLite the image copies the database itself and goes on; with MariaDB, or without Docker, the owner confirms a backup first. Both are in the upgrade test |
+| Approval to merge and to tag | Owner |
+
+### The payment check
+
+On a **separate test shop** with its own appdata, the candidate's image by its full version, and the gateway's own **test mode**. Never real cards, coins or customers.
+
+1. Make a product with a monthly price on a test media server, and buy it as a new customer. The invoice is paid **once**, the service is active, the invitation arrives.
+2. Send the gateway's message again from its test panel. No second payment appears, and no second invitation.
+3. Try a card that is declined. The invoice stays unpaid and no access is given.
+4. Let the next invoice pass its date without a payment. Access is paused; pay it, and access returns.
+5. Cancel the subscription. Access ends when the period does.
+6. Refund a test payment, and see that the invoice and the subscription say what happened.
+
+Note the version, the date, the gateway and the outcome of each step, without names or keys. Crypto needs [its own evidence](#remaining-crypto-acceptance-191-193-151); without it, it is released as off and for test networks only.
 
 ## Checklist for every release
 

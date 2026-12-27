@@ -46,7 +46,8 @@ create_volumes() {
 start() {
   local image=$1 data=$2 code=000
   local dbargs=() cutover=()
-  if [[ "$image" == "$CANDIDATE" ]]; then cutover=(-e PAYWARR_SERVER_IDENTITY_CUTOVER=1); fi
+  # SQLite needs no word from the owner: the image copies the database itself.
+  if [[ "$image" == "$CANDIDATE" && "$DB" = mariadb ]]; then cutover=(-e PAYWARR_SERVER_IDENTITY_CUTOVER=1); fi
   if [[ "$DB" = mariadb ]]; then
     dbargs=(--network "$NET" -e DB_HOST="$NAME-db-$data" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=upgrade-db)
   fi
@@ -246,8 +247,28 @@ docker run --rm --entrypoint tar \
   -v "$NAME-live-theme:/backup/theme:ro" -v "$NAME-live-assets:/backup/assets:ro" \
   "$BASELINE" -czf - -C /backup var uploads theme assets > "$WORK/before-upgrade.tar.gz"
 
+if [[ "$DB" = mariadb ]]; then
+  # Without the owner's word the container stops by itself and leaves the database as it was.
+  tables() { docker exec "$NAME-db-live" mariadb -uroot -pupgrade-root -N -e 'SELECT COUNT(*), (SELECT COUNT(*) FROM paymenter.migrations) FROM information_schema.tables WHERE table_schema = "paymenter"'; }
+  before="$(tables)"
+  docker run -d --name "$NAME" --network "$NET" -e DB_HOST="$NAME-db-live" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=upgrade-db \
+    -v "$NAME-live-var:/app/var" "$CANDIDATE" >/dev/null
+  test "$(timeout 120 docker wait "$NAME")" = 1
+  docker logs "$NAME" 2>&1 | grep -F 'PAYWARR_SERVER_IDENTITY_CUTOVER=1' >/dev/null
+  test "$(tables)" = "$before"
+  docker rm -v "$NAME" >/dev/null
+fi
 start "$CANDIDATE" live
 verify Upgrade
+if [[ "$DB" = sqlite ]]; then
+  # The copy the image took is the database from before: old server record, none of the new migrations.
+  docker exec "$NAME" php -r '
+    $old = new PDO("sqlite:/app/var/database-before-upgrade.sqlite"); $now = new PDO("sqlite:/app/var/database.sqlite");
+    $n = fn ($db, $sql) => (int) $db->query($sql)->fetchColumn();
+    $legacy = "SELECT COUNT(*) FROM extensions WHERE type = \"server\" AND LOWER(extension) = \"wizarr\"";
+    exit($n($old, $legacy) > 0 && $n($now, $legacy) === 0 && $n($old, "SELECT COUNT(*) FROM migrations") < $n($now, "SELECT COUNT(*) FROM migrations") ? 0 : 1);'
+  echo "The image copied the SQLite database by itself before the upgrade."
+fi
 # Run only a copy of the real synthetic old payload on a dedicated queue.
 # The delayed original and historical failure remain unchanged.
 docker exec "$NAME" supervisorctl -c /etc/supervisord.conf stop scheduler queue-worker

@@ -261,12 +261,12 @@ class AdminOverview
 
     private function siloStream(array $session, array $customers): array
     {
-        $series = (string) ($session['series_name'] ?? '');
-        $episode = (string) ($session['episode_name'] ?? '') ?: (string) ($session['media_title'] ?? '');
+        $series = (string) ($session['series_title'] ?? '');
+        $episode = (string) ($session['media_title'] ?? '');
         $duration = (float) ($session['file_duration'] ?? 0);
         $id = (string) ($session['user_id'] ?? '');
         $key = $this->mapping !== '' ? PlaybackCheck::siloKey($this->mapping, 'id', $id) : 'silo|' . $id;
-        $item = (string) ($session['media_item_id'] ?? $session['content_id'] ?? '');
+        $item = (string) ($session['media_item_id'] ?? '');
 
         return self::siloPlayback($session) + [
             'customer' => $this->who($id !== '' ? ($customers[$key] ?? null) : null, (string) ($session['username'] ?? '')),

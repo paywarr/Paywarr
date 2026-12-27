@@ -54,7 +54,11 @@ identity="$(run tinker --execute='echo \Illuminate\Support\Facades\Schema::hasTa
 case "$identity" in
   ready) ;;
   legacy)
-    if [ "${PAYWARR_SERVER_IDENTITY_CUTOVER:-}" != 1 ]; then
+    # Nothing else runs yet, so the built-in database can be copied here; a MariaDB is the owner's to back up.
+    if [ "$DB_CONNECTION" = sqlite ]; then
+      su-exec nginx:nginx php /usr/local/share/paywarr/copy-database.php "$DB_DATABASE" || { echo "Paywarr: the upgrade was not started and nothing was changed. Make room or check the folder at /app/var, then start again." >&2; exit 1; }
+      export PAYWARR_SERVER_IDENTITY_CUTOVER=1
+    elif [ "${PAYWARR_SERVER_IDENTITY_CUTOVER:-}" != 1 ]; then
       echo "Paywarr: stop all writers, verify a pre-cutover backup, and explicitly set PAYWARR_SERVER_IDENTITY_CUTOVER=1 before upgrading legacy server records." >&2
       exit 1
     fi ;;

@@ -405,3 +405,63 @@ test('media: the kept ways in are in the language of the page, not of the one be
         ok(!in_array('Åbn Silo', array_column(mediaCall(ext(), $method, $user), 'label'), true), "$method: not shown on an English page");
     }
 });
+
+/** A customer whose user is number 7 on a Silo, as Silo has answered since 19 November 2026. */
+function siloViewer(int $id = 1): \App\Models\Service
+{
+    $service = viewer($id, '', 'silo');
+    $service->properties()->updateOrCreate(['key' => 'wizarr_users:1'], ['name' => 'users', 'value' => '7:anna:silo']);
+    $service->product->server = (object) ['id' => 9, 'name' => 'Silo', 'extension' => 'Paywarr',
+        'settings' => settings(['backend' => 'silo', 'host' => $GLOBALS['STUB'] . '/silo', 'api_key' => 'sa_full'])];
+
+    return $service;
+}
+
+/** What Watch gets for these subscriptions: [playing, state of playing, plays]. */
+function siloWatch(Paywarr $ext, array $services): array
+{
+    Cache::$store = [];
+    \App\Models\Service::$all = $services;
+    $services[0]->user_id = 1;
+    $user = (object) ['id' => 1];
+    $asked = [];
+    $playing = (new ReflectionMethod(Paywarr::class, 'mediaPlaying'))->invokeArgs($ext, [$user, &$asked]);
+
+    return [$playing, mediaCall($ext, 'mediaStates', $asked)['playing']['state'], mediaCall($ext, 'myPlays', $user)];
+}
+
+test('media: what plays on Silo, and what was started there, comes from Silo itself', function () {
+    $live = ['session_id' => 's1', 'user_id' => '7', 'username' => 'anna', 'media_item_id' => 'ep-3', 'media_title' => 'Undertow', 'media_type' => 'episode', 'series_title' => 'Glass Harbor',
+        'season_number' => 1, 'episode_number' => 3, 'position_seconds' => 600, 'file_duration' => 2400, 'is_paused' => false, 'client_label' => 'Living room TV', 'client_ip' => '192.0.2.7'];
+    $ended = ['session_id' => 'h1', 'user_id' => '7', 'username' => 'anna', 'media_item_id' => 'mov-1', 'media_title' => 'Arrival Point', 'media_type' => 'movie', 'series_title' => '', 'season_number' => null, 'episode_number' => null,
+        'started_at' => date('c', time() - 7200), 'ended_at' => date('c', time() - 3600), 'end_position_seconds' => 1500, 'played_seconds' => 1400, 'duration_seconds' => 6000.0, 'completed' => false];
+    $watch = fn (array $what) => stub('/_test/silo-watch', $what);
+    $watch(['watching' => [$live, ['session_id' => 's2', 'user_id' => '8', 'media_title' => 'Someone else\'s'] + $live], 'plays' => [$ended]]);
+
+    foreach (['without Tracearr' => ext(), 'with a Tracearr that does not watch it' => mediaExt(plays([['server_id' => 'n', 'server_name' => 'North', 'server_type' => 'jellyfin']])), 'with a Tracearr that is down' => mediaExt(brokenPlays())] as $how => $ext) {
+        [$playing, $state, $plays] = siloWatch($ext, [siloViewer()]);
+        same([['Glass Harbor', 'S01E03 · Undertow', 'Living room TV', 25, '', 'Silo']], array_map(fn ($p) => [$p['title'], $p['episode'], $p['device'], $p['percent'], $p['id'], $p['server']], $playing), "$how: their own only, and no Stop");
+        same('ready', $state, "$how: known");
+        same([['Arrival Point', 25.0, 4500000]], array_map(fn ($p) => [$p['title'], $p['percent'], $p['left']], $plays['continue']), "$how: to go on with");
+        same([1, false], [count($plays['seen']), $plays['unread']], "$how: seen this week");
+    }
+
+    $watch(['plays' => [array_diff_key($ended, ['end_position_seconds' => 1]) + ['watched_seconds' => 1500]],
+        'watching' => [array_diff_key(['media_title' => 'Glass Harbor S1', 'episode_name' => 'Undertow', 'series_name' => 'Glass Harbor'] + $live, ['series_title' => 1, 'media_item_id' => 1])]]);
+    [$playing, , $plays] = siloWatch(ext(), [siloViewer()]);
+    same(['S01E03 · Undertow', 25.0], [$playing[0]['episode'], $plays['continue'][0]['percent']], 'a Silo from before the new names');
+
+    $watch(['watching' => null, 'plays' => null]);
+    [$playing, $state, $plays] = siloWatch(ext(), [siloViewer()]);
+    same([[], 'away', true], [$playing, $state, $plays['unread']], 'a Silo that does not answer is told, never taken for nothing');
+
+    $watch(['watching' => [$live], 'plays' => [$ended]]);
+    $source = plays([['server_id' => 'x', 'server_name' => 'Silo', 'server_type' => 'silo']], [], [['id' => 't1', 'server_id' => 'x', 'server_type' => 'silo', 'server_name' => 'Silo', 'username' => 'anna', 'media_title' => 'From Tracearr']]);
+    $service = siloViewer();
+    \TestWizarr::$additionalServers = [$service->product->server];
+    try {
+        same(['From Tracearr'], array_column(siloWatch(mediaExt($source), [$service])[0], 'title'), 'a Tracearr that watches it: once, and it can be stopped there');
+    } finally {
+        \TestWizarr::$additionalServers = [];
+    }
+});

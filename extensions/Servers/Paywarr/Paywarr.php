@@ -60,7 +60,7 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.29.0',
+    version: '2.30.0',
     author: 'Paywarr',
     url: 'https://github.com/paywarr/Paywarr',
 )]

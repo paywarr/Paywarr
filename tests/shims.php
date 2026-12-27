@@ -263,6 +263,11 @@ namespace App\Models {
             return null;
         }
 
+        public function whereIn($column, array $values): static
+        {
+            return $this;
+        }
+
         /** Relation filters are not modelled: callers check the rows again. */
         public function whereHas($relation, $callback = null): static
         {

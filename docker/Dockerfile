@@ -103,6 +103,7 @@ RUN apk add --no-cache su-exec \
 COPY docker/entrypoint.sh /usr/local/bin/paywarr-entrypoint
 COPY docker/paywarr-admin.sh /usr/local/bin/paywarr-admin
 COPY docker/paywarr-env.sh /usr/local/bin/paywarr-env
+COPY docker/copy-database.php /usr/local/share/paywarr/copy-database.php
 COPY docker/healthcheck.sh /usr/local/bin/paywarr-healthcheck
 RUN chmod 755 /usr/local/bin/paywarr-entrypoint /usr/local/bin/paywarr-admin /usr/local/bin/paywarr-env /usr/local/bin/paywarr-healthcheck
 

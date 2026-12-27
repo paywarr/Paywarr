@@ -45,7 +45,7 @@ come, and bring `views/media/more.blade.php`, which gets `$media`:
 
 | Key | What | Needs |
 | --- | --- | --- |
-| `playing` | What plays on the customer's own users: title, episode, device, how far, `id` to stop it | Tracearr or Tautulli |
+| `playing` | What plays on the customer's own users: title, episode, device, how far, `id` to stop it (empty for what Silo itself reports: Paywarr cannot stop that) | Tracearr, Tautulli or Silo |
 | `streams` | How many may play at the same time, when one subscription says so; else 0 | Nothing |
 | `servers` | Name and type of each media server, as in `services` | Nothing |
 | `shelves` | `continue`, `next` (the next episode of each series, from Jellyfin itself), `seen` (the last week, with the time in `at`), `because`, `new`, `popular`, each with posters | Tracearr, Tautulli or Silo; `continue` and `next` also from a Jellyfin (10.9 or newer) that Paywarr keeps the users on |
@@ -97,6 +97,8 @@ print the hook. A design without it keeps the classic cards, and nothing changes
 - Tracearr's public API does not give the media server's own machine ID. That is why the link is Tracearr's ID.
 - My stats also finds a customer by the media server's own user ID, which Paywarr keeps. Not for Silo: every Silo numbers
   its accounts from 1, so its ID counts together with the server only.
+- Silo is asked itself, by its own account number, for every customer whose Silo the play source does not watch or cannot
+  answer for (`siloUsers()`). Silo renamed fields on 19 November 2026; `SiloClient` gives both versions the new names.
 - Tautulli watches one Plex server, and Plex user names are unique: there the name is enough.
 - Mails about new episodes and new devices, challenges and "Watch something" follow the same rule
   (`deviceAccounts()` and `playOwners()` in `Concerns/Devices.php`). Use them; never compare user names yourself.

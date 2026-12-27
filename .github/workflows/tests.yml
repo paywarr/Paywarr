@@ -106,6 +106,9 @@ jobs:
       - name: Unraid templates
         run: php tests/beta-template.php
 
+      - name: The copy of the database before an upgrade
+        run: php tests/copy-database.php
+
       - name: Sandbox local accounting evidence validation
         run: python3 tests/crypto/sandbox-evidence-test.py
 

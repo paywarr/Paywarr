@@ -6,7 +6,7 @@ Theme](../docs/theme.md)**. The web
 server, the queue and the scheduler all run inside it, and the database is
 built in (SQLite) unless you give it your MariaDB.
 
-The official stable image is `ghcr.io/paywarr/paywarr:stable` (also `:latest`). Version 2.29.0 resumes the original version series; its immutable tag is available after successful publication. The old `ghcr.io/lolles1911/paywarr:latest` is retained for recovery; see [registry migration](../docs/public-version-reset.md).
+The official stable image is `ghcr.io/paywarr/paywarr:stable` (also `:latest`). Every version also has a tag of its own that never changes, such as `2.30.0`. The old `ghcr.io/lolles1911/paywarr:latest` is retained for recovery; see [registry migration](../docs/public-version-reset.md).
 
 ## Unraid
 
