@@ -398,9 +398,9 @@ async function run(name) {
     ]
     if (process.argv[3]) parts.splice(0, parts.length, parts[process.argv[3]])
     try {
-        // Three at a time: a machine that is busy makes a slow page, not a wrong one.
+        // Three at a time, but not in Firefox: its pages share one pointer, so a press in one can hang or land in another.
         const line = async () => { for (let next; (next = parts.shift());) await next() }
-        await Promise.all([line(), line(), line()])
+        await Promise.all(name === 'firefox' ? [line()] : [line(), line(), line()])
         await step('no errors on any page', async () => assert.deepEqual([...new Set(errors)], []))
     } finally { await browser.close() }
     console.log(name, failed ? `${failed} failed` : 'passed')

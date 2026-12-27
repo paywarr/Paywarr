@@ -106,4 +106,6 @@ Took over at `b7488a38`. Codex' storage, regions, stages and preview isolation a
 
 **Simulated:** the browser tests use a stand-in shop in Chromium, Firefox and WebKit. **Real, but local:** the editor and the customer pages in a Paymenter with SQLite, in Chromium. **Not run:** real phones, Safari on a device, a screen reader by ear, real media servers, other people.
 
+In Firefox the browser test does one page at a time; several at once share a pointer and hang on a small machine.
+
 Faults found on the way: the check before publishing crashed because the page had not loaded the document reader; list boxes had no room at the sides; shortcuts did nothing until something had focus; squares for guests could be painted on pages guests never see.
