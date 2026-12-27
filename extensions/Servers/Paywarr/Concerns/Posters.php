@@ -3,6 +3,7 @@
 namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
+use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
@@ -13,6 +14,7 @@ use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
 use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Paymenter\Extensions\Servers\Paywarr\Shared;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
 use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 use Throwable;
 
@@ -320,23 +322,10 @@ trait Posters
     /** The customer's plays (Tracearr, and Silo itself when Tracearr doesn't watch it): "continue" and "seen", the last week. Kept 10 minutes. */
     private function myPlays($user): array
     {
-        $key = 'paywarr:plays:v2:' . $user->id;
+        $key = 'paywarr:plays:v3:' . $user->id;
         $kept = Cache::remember($key, 600, function () use ($user) {
             $plays = [];
-            $silo = [];
-            $viaTracearr = $this->tracearrHasSilo();
             $services = $this->dashboardServices($user);
-            foreach ($services as $service) {
-                foreach (ExtensionHelper::getServiceProperties($service) as $key => $value) {
-                    if ($key === self::PROP_USERS || str_starts_with((string) $key, self::PROP_USERS . ':')) {
-                        foreach ($this->parseUsers((string) $value) as $u) {
-                            if (!$viaTracearr && strtolower($u['type']) === 'silo') {
-                                $silo[] = [$service, (int) $u['id']];
-                            }
-                        }
-                    }
-                }
-            }
             if ($this->playSource() !== null) {
                 try {
                     $accounts = $this->deviceAccounts($services);
@@ -355,31 +344,82 @@ trait Posters
                     // Without Tracearr's plays.
                 }
             }
-            foreach ($silo as [$service, $id]) {
+            $unread = false;
+            foreach ($this->siloUsers($services) as $silo) {
                 try {
-                    foreach ($this->forServiceServer($service)->client()->watchHistory($id, 50) as $p) {
+                    foreach ($silo['client']->watchHistory($silo['id'], 50) as $p) {
                         $duration = (float) ($p['duration_seconds'] ?? 0);
+                        $end = min($duration, (float) ($p['end_position_seconds'] ?? 0));
                         $item = (string) ($p['media_item_id'] ?? '');
-                        $plays[] = ['server' => 'Silo', 'season' => $p['season_number'] ?? null, 'episode' => $p['episode_number'] ?? null, 'left' => null,
+                        $plays[] = ['server' => $silo['server'], 'season' => $p['season_number'] ?? null, 'episode' => $p['episode_number'] ?? null, 'left' => $duration > 0 ? (int) round(1000 * ($duration - $end)) : null,
                             'title' => (string) ($p['media_title'] ?? ''), 'show' => (string) ($p['series_title'] ?? ''), 'type' => (string) ($p['media_type'] ?? ''), 'server_type' => 'silo',
-                            'percent' => $duration > 0 ? 100 * min(1, (float) ($p['watched_seconds'] ?? 0) / $duration) : 0, 'watched' => !empty($p['completed']),
-                            'path' => $item !== '' ? 'silo:' . (int) $service->product->server_id . ':' . $item : '', 'id' => $item, 'at' => strtotime((string) ($p['started_at'] ?? '')) ?: 0];
+                            'percent' => $duration > 0 ? 100 * $end / $duration : 0, 'watched' => !empty($p['completed']),
+                            'path' => $item !== '' ? 'silo:' . $silo['record'] . ':' . $item : '', 'id' => $item, 'at' => strtotime((string) ($p['started_at'] ?? '')) ?: 0];
                     }
                 } catch (Throwable $e) {
-                    // Without that account.
+                    $unread = true;
+                    Log::info('Paywarr: what a user has started was not read from server ' . $silo['record'] . ': ' . $e->getMessage());
                 }
             }
             $own = $this->ownWatching($services);
             array_push($plays, ...$own['resume']);
             usort($plays, fn ($a, $b) => $b['at'] <=> $a['at']);
 
-            return ['unread' => $own['unread'], 'next' => self::keyPosters($own['next']), 'continue' => self::keyPosters(self::continueTitles($plays)), 'seen' => self::keyPosters(self::seenTitles($plays, time() - 8 * 86400))];
+            return ['unread' => $unread || $own['unread'], 'next' => self::keyPosters($own['next']), 'continue' => self::keyPosters(self::continueTitles($plays)), 'seen' => self::keyPosters(self::seenTitles($plays, time() - 8 * 86400))];
         });
         if ($kept['unread'] && Cache::add($key . ':unread', 1, 60)) {
             Cache::put($key, $kept, 60); // Asked again soon.
         }
 
         return $kept;
+    }
+
+    /**
+     * The customer's users on Silo that Silo itself is asked about: every one whose server the play source does not watch, or
+     * not right now. By Silo's own number and the server, never the name.
+     *
+     * @return array<int, array{client: SiloClient, connection: string, record: int, id: int, server: string}>
+     */
+    private function siloUsers(iterable $services): array
+    {
+        $found = [];
+        foreach ($services as $service) {
+            $properties = ExtensionHelper::getServiceProperties($service);
+            foreach ($properties as $key => $value) {
+                if ($key !== self::PROP_USERS && !str_starts_with((string) $key, self::PROP_USERS . ':')) {
+                    continue;
+                }
+                $users = array_filter($this->parseUsers((string) $value), fn ($u) => strtolower($u['type']) === 'silo');
+                $suffix = substr((string) $key, strlen(self::PROP_USERS));
+                if (!$users || $this->siloIsWatched($service, $suffix, $properties)) {
+                    continue;
+                }
+                $ext = $this->forServiceServer($service);
+                $record = (int) ($service->product->server_id ?? 0);
+                if ((int) ltrim($suffix, ':') > self::ADDITIONAL_SERVER_OFFSET) {
+                    $record = (int) ltrim($suffix, ':') - self::ADDITIONAL_SERVER_OFFSET;
+                    $ext = $this->grantServer($service, $suffix, $properties)[0] !== '' ? $ext->additionalConnections()[$record]['ext'] : null;
+                }
+                $client = $ext?->isSilo() ? $ext->primaryClient() : null;
+                if (!$client instanceof SiloClient) {
+                    continue; // its server is another kind by now, or gone
+                }
+                foreach ($users as $user) {
+                    $found[$ext->connectionIdentity() . '|' . $user['id']] = ['client' => $client, 'connection' => $ext->connectionIdentity(), 'record' => $record, 'id' => (int) $user['id'],
+                        'server' => trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')) ?: 'Silo'];
+                }
+            }
+        }
+
+        return array_values($found);
+    }
+
+    /** Whether the play source answers and watches the Silo of this grant. */
+    private function siloIsWatched(Service $service, string $suffix, array $properties): bool
+    {
+        $watched = array_filter($this->playSourceServers() ?? [], fn ($row) => empty($row['historical']) && strtolower((string) ($row['server_type'] ?? '')) === 'silo');
+
+        return $watched && array_intersect($this->serverMarks($service, $suffix, $properties), array_merge(...array_map(self::rowMarks(...), array_values($watched)))) !== [];
     }
 
     /**

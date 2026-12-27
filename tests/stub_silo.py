@@ -56,6 +56,8 @@ def fresh() -> dict:
         ],
         "media_requests": [],
         "sessions": {},
+        "watching": [],
+        "plays": [],
         "catalog": [
             {"content_id": "movie:heat-1995", "type": "movie", "title": "Heat", "year": 1995, "poster_url": "/img/heat.jpg"},
             {"content_id": "series:heat-house", "type": "series", "title": "Heat House", "year": 2024, "series_poster_url": "/img/heat-house.jpg"},
@@ -186,6 +188,12 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
         from urllib.parse import unquote
         item = next((i for i in silo["catalog"] if i["content_id"] == unquote(parts[4])), None)
         return (200, {"genres": [], **item}, {}) if item else (*problem(404, "not_found"), {})
+
+    if method == "GET" and path in ("/api/v2/admin/sessions", "/api/v2/admin/playback-history"):
+        rows = silo["watching" if path.endswith("sessions") else "plays"]
+        if rows is None:
+            return (*problem(503, "unavailable"), {})
+        return 200, page([r for r in rows if query.get("user_id") in (None, r["user_id"])], query), {}
 
     if method == "GET" and path == "/api/v2/admin/invitations/capabilities":
         return 200, {"revision": "1", "state": "available", "default_profile": True, "profileless": True, "email_delivery": False}, {}
@@ -399,6 +407,9 @@ def handle_test(state: dict, path: str, body: dict) -> object:
         return {"ok": True}
     if path == "/_test/silo-stale":  # the next N account reads are outdated by the time Paywarr writes
         silo["stale_next"] = int(body.get("times", 1))
+        return {"ok": True}
+    if path == "/_test/silo-watch":  # what plays now ("watching") and what has ended ("plays"); null: Silo does not answer
+        silo.update({k: body[k] for k in ("watching", "plays") if k in body})
         return {"ok": True}
     if path == "/_test/silo-set-limit":  # an administrator changes requests by hand
         for acc in silo["accounts"]:

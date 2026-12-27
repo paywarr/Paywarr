@@ -1549,7 +1549,7 @@ class PaywarrStats extends Extension
             'type' => (string) ($play['media_type'] ?? ''),
             'server' => 'Silo',
             'started_at' => (string) ($play['started_at'] ?? ''),
-            'percent' => !empty($play['completed']) ? 100 : ($duration > 0 ? (int) round(100 * min(1, (float) ($play['watched_seconds'] ?? 0) / $duration)) : null),
+            'percent' => !empty($play['completed']) ? 100 : ($duration > 0 ? (int) round(100 * min(1, (float) ($play['end_position_seconds'] ?? 0) / $duration)) : null),
             'watched_ms' => (int) round(1000 * $seconds),
             'device' => trim((string) ($play['client_name'] ?? '')) ?: trim((string) ($play['device_platform'] ?? '')),
             'transcode' => isset($play['video_decision']) ? $play['video_decision'] === 'transcode' : null,

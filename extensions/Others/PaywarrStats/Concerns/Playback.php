@@ -73,14 +73,14 @@ trait Playback
         if ($nativeSilo) {
             try {
                 foreach ($this->silo()->sessions() as $session) {
-                    $series = (string) ($session['series_name'] ?? '');
+                    $series = (string) ($session['series_title'] ?? '');
                     $streams[] = AdminOverview::siloPlayback($session) + [
                         'type' => 'silo',
                         'user_id' => (string) ($session['user_id'] ?? ''),
                         'username' => (string) ($session['username'] ?? ''),
                         'server' => $mapping !== '' ? $mapping : 'Silo',
                         'title' => $series !== '' ? $series : (string) ($session['media_title'] ?? ''),
-                        'sub' => $series !== '' ? (isset($session['season_number'], $session['episode_number']) ? sprintf('S%02dE%02d · ', $session['season_number'], $session['episode_number']) : '') . ((string) ($session['episode_name'] ?? '') ?: (string) ($session['media_title'] ?? '')) : '',
+                        'sub' => $series !== '' ? (isset($session['season_number'], $session['episode_number']) ? sprintf('S%02dE%02d · ', $session['season_number'], $session['episode_number']) : '') . (string) ($session['media_title'] ?? '') : '',
                         'device' => trim((string) ($session['client_label'] ?? '')) ?: trim((string) ($session['client_name'] ?? '')) ?: trim((string) ($session['device_platform'] ?? '')),
                         'paused' => !empty($session['is_paused']),
                     ];

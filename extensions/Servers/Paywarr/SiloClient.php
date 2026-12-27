@@ -330,7 +330,7 @@ class SiloClient implements MediaAccessClient
         $rows = [];
         foreach ($this->request('get', '/api/v2/admin/playback-history?' . http_build_query(['user_id' => (string) $id, 'limit' => max(1, min(200, $limit))]))['items'] ?? [] as $play) {
             if ((string) ($play['user_id'] ?? '') === (string) $id) {
-                $rows[] = $play;
+                $rows[] = self::play($play);
             }
         }
 
@@ -382,7 +382,7 @@ class SiloClient implements MediaAccessClient
                         }
                         $sessions[$id] = true;
                     }
-                    $plays[] = $play;
+                    $plays[] = self::play($play);
                     if (count($plays) >= $max) {
                         return $plays;
                     }
@@ -402,6 +402,22 @@ class SiloClient implements MediaAccessClient
         } while ($cursor !== null && count($plays) < $max);
 
         return $plays;
+    }
+
+    /** Silo called where a play ended "watched_seconds" until 19 November 2026; here it always has the new name. */
+    private static function play(array $row): array
+    {
+        return $row + ['end_position_seconds' => $row['watched_seconds'] ?? null];
+    }
+
+    /** The same day a session got the names the history has: before, "content_id", "series_name" and "episode_name". */
+    private static function session(array $row): array
+    {
+        if (($row['episode_name'] ?? '') !== '') {
+            $row['media_title'] = $row['episode_name'];
+        }
+
+        return $row + ['media_item_id' => $row['content_id'] ?? null, 'series_title' => $row['series_name'] ?? null];
     }
 
     /** Every account as Silo has it: id, username, role, enabled. */
@@ -427,7 +443,7 @@ class SiloClient implements MediaAccessClient
                 if (!is_string($id) || $id === '') {
                     throw new WizarrException('Missing Silo session ID.');
                 }
-                $sessions[$id] ??= $session;
+                $sessions[$id] ??= self::session($session);
             }
             if (empty($page['page']['has_more'])) {
                 return array_values($sessions);

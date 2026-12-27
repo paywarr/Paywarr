@@ -344,7 +344,7 @@ trait People
             'year' => null,
             'episode' => $episode ? $code . (string) ($play['media_title'] ?? '') : null,
             'type' => $episode ? 'episode' : (($play['media_type'] ?? '') === 'movie' ? 'movie' : 'other'),
-            'ms' => (int) round(((float) ($play['watched_seconds'] ?? $play['played_seconds'] ?? 0)) * 1000),
+            'ms' => (int) round(((float) ($play['played_seconds'] ?? $play['end_position_seconds'] ?? 0)) * 1000),
             'started' => strtotime((string) ($play['started_at'] ?? '')) ?: 0,
             'stopped' => strtotime((string) ($play['ended_at'] ?? '')) ?: null,
             'watched' => (bool) ($play['completed'] ?? false),

@@ -53,6 +53,7 @@ choose the new one. A shop on the Paywarr Theme gets a new design, and a shop on
 - Shops on SQLite: checkout, queue and scheduler no longer fail with "database is locked" when they write at the same moment ([how](docs/sqlite.md)).
 - Free access, At risk, challenges and reminders no longer take "can't tell" for "watched nothing". Nobody is warned, removed or mailed because a service did not answer.
 - A media server is no longer called down when only Tautulli or Tracearr lost its connection.
+- Silo: what plays now shows on Watch and Home without Tracearr, and what a customer started shows again with a Silo from 19 November 2026 or newer, which renamed what it reports. When Silo does not answer, the page says so.
 - Silo: a deleted account is said to be deleted, and an account made administrator cannot get a second one.
 - Customer pages no longer freeze now and then when going to the next page, and nothing lies over the page on a phone.
 - Paymenter's *Verify Email* link works behind an https reverse proxy without Trusted Proxies.

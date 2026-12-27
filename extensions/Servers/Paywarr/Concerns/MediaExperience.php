@@ -76,7 +76,7 @@ trait MediaExperience
             'community' => !$this->showsMedia('community') ? [] : $quietly(fn () => $this->dashboardCommunity($user)),
             'links' => $quietly(fn () => $this->mediaLinks($user)),
             // From the last answer that was kept: true, false, or null when nobody has asked lately.
-            'started' => is_array($kept = Cache::get('paywarr:plays:v2:' . $user->id)) ? ($kept['continue'] ?? []) !== [] : null,
+            'started' => is_array($kept = Cache::get('paywarr:plays:v3:' . $user->id)) ? ($kept['continue'] ?? []) !== [] : null,
             'later' => $running !== [] ? $this->routeOr('extensions.wizarr.dashboard.more', '/paywarr/dashboard/more') : null,
         ];
     }
@@ -233,7 +233,11 @@ trait MediaExperience
         $links = $quietly(fn () => $this->navWatchLinks($user));
 
         $shelves = $quietly(fn () => $this->posterShelves($user, $links, $catalog, array_column($targets, 'type', 'connection')));
-        $states = $quietly(fn () => $this->mediaStates());
+        $asked = [];
+        $playing = $on('playing', function () use ($user, &$asked) {
+            return $this->mediaPlaying($user, $asked);
+        });
+        $states = $quietly(fn () => $this->mediaStates($asked));
         if (!empty($shelves['unread']) && in_array($states['plays']['state'] ?? 'none', ['none', 'ready'], true)) {
             $states['plays'] = ['state' => 'away', 'at' => null];
         }
@@ -244,7 +248,7 @@ trait MediaExperience
             // Names as in "services", for a design that puts a title on its server's row.
             'servers' => $on('servers', fn () => array_values(array_unique(array_merge([], ...array_map(fn ($service) => array_map(fn ($server) => ['name' => $server['name'], 'type' => $server['type']],
                 $this->mediaServers($service, ExtensionHelper::getServiceProperties($service), [], [], [], time())), [...$services])), SORT_REGULAR))),
-            'playing' => $on('playing', fn () => $this->mediaPlaying($user)),
+            'playing' => $playing,
             'shelves' => $shelves,
             'episodes' => $on('episodes', fn () => $this->myNewEpisodes($user, $services)),
             'requests' => $on('requests', fn () => $this->dashboardRequests($user), null),
@@ -265,17 +269,44 @@ trait MediaExperience
             'count' => (int) ($l['movie_count'] ?? 0) + (int) ($l['show_count'] ?? 0)], $catalog), fn (array $l): bool => $l['name'] !== ''));
     }
 
-    /** What plays on the customer's own users now. "id" is what POST /paywarr/devices takes to stop it. */
-    private function mediaPlaying($user): array
+    /** What plays on the customer's own users now. "id" is what POST /paywarr/devices takes to stop it. $asked: the shared answers it came from, for mediaStates(). */
+    private function mediaPlaying($user, array &$asked = []): array
     {
         $source = $this->playSource();
-        $accounts = $source ? $this->deviceAccounts($this->deviceServices($user)) : [];
-        if (!$accounts) {
-            return [];
+        $services = $this->deviceServices($user);
+        $rows = [];
+        // One question to each source for everyone who opens their dashboard in the same quarter minute.
+        if ($source && ($accounts = $this->deviceAccounts($services))) {
+            $asked[] = Shared::PLAYING;
+            try {
+                $rows = self::streamsFor(Shared::get(Shared::PLAYING, 15, fn () => $source->streams(), 60), $accounts);
+            } catch (Throwable) {
+                // Shared has noted why; Silo may still answer.
+            }
+        }
+        foreach ($this->siloUsers($services) as $silo) {
+            $asked[] = $key = Shared::PLAYING . ':' . md5($silo['connection']);
+            try {
+                foreach (Shared::get($key, 15, fn () => array_map(self::siloStream(...), $silo['client']->sessions()), 60) as $stream) {
+                    if ($stream['user_id'] === (string) $silo['id']) {
+                        $rows[] = ['server_name' => $silo['server']] + $stream;
+                    }
+                }
+            } catch (Throwable) {
+                // Told by mediaStates().
+            }
         }
 
-        // One question to the play source for everyone who opens their dashboard in the same quarter minute.
-        return array_map(fn (array $s) => self::playingRow($s), self::streamsFor(Shared::get(Shared::PLAYING, 15, fn () => $source->streams(), 60), $accounts));
+        return array_map(self::playingRow(...), $rows);
+    }
+
+    /** A session of Silo's with the names a play source uses. No "id": Paywarr cannot stop it. */
+    public static function siloStream(array $s): array
+    {
+        return ['user_id' => (string) ($s['user_id'] ?? ''), 'server_type' => 'silo', 'username' => (string) ($s['username'] ?? ''), 'media_title' => (string) ($s['media_title'] ?? ''), 'show_title' => (string) ($s['series_title'] ?? ''),
+            'season_number' => $s['season_number'] ?? null, 'episode_number' => $s['episode_number'] ?? null, 'duration_ms' => (int) (1000 * (float) ($s['file_duration'] ?? 0)), 'progress_ms' => (int) (1000 * (float) ($s['position_seconds'] ?? 0)),
+            'device' => trim((string) ($s['client_label'] ?? '')) ?: trim((string) ($s['device_platform'] ?? '')), 'player' => trim((string) ($s['client_name'] ?? '')),
+            'started_at' => (string) ($s['started_at'] ?? ''), 'state' => !empty($s['is_paused']) ? 'paused' : 'playing'];
     }
 
     public static function playingRow(array $s): array
@@ -303,18 +334,19 @@ trait MediaExperience
      * How far the parts can be trusted: playing, plays (shelves) and coming, each with "state" and "at" (see Shared::state()).
      * "none": no service is connected for it. A part that is "away" is not known; that is not the same as empty.
      */
-    private function mediaStates(): array
+    private function mediaStates(array $playing = []): array
     {
         $none = ['state' => 'none', 'at' => null];
         $watch = $this->playSource() !== null;
         $coming = array_map(fn (array $arr) => Shared::state(self::comingKey($arr, 30), 1800), $this->arrConnections());
-        $worst = fn (string $state) => array_filter($coming, fn (array $c) => $c['state'] === $state);
+        $worst = fn (string $state, array $of) => array_values(array_filter($of, fn (array $one) => $one['state'] === $state))[0] ?? null;
+        $playing = array_map(fn (string $key) => Shared::state($key, 15), $playing ?: ($watch ? [Shared::PLAYING] : []));
 
         return [
-            'playing' => $watch ? Shared::state(Shared::PLAYING, 15) : $none,
+            'playing' => $playing === [] ? $none : ($worst('away', $playing) ?? $worst('old', $playing) ?? reset($playing)),
             'plays' => $watch ? Shared::state(Shared::PLAYS, 300) : $none,
             // One Sonarr away while another answers: the list is there, and not complete.
-            'coming' => $coming === [] ? $none : (array_values($worst('away') ?: $worst('old'))[0] ?? reset($coming)),
+            'coming' => $coming === [] ? $none : ($worst('away', $coming) ?? $worst('old', $coming) ?? reset($coming)),
         ];
     }
 
