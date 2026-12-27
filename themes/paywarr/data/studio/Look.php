@@ -182,12 +182,16 @@ final class Look
     {
         $css = '';
         foreach ($nodes as $node) {
+            if (!isset(Layout::widgets()[$node['type']])) {
+                // An extension's part that is not drawn now needs no look, and nobody has checked what is in it.
+                continue;
+            }
             $css .= self::rules('part', $node['id'], $node['style'] ?? [], $theme);
             $self = self::BODY . ' [data-node="' . $node['id'] . '"]';
             foreach ($node['at'] ?? [] as $screen => $own) {
                 $rules = self::rules('part', $node['id'], $own['style'] ?? [], $theme);
                 if (isset($own['props']['columns'])) {
-                    $rules .= "$self { grid-template-columns: repeat({$own['props']['columns']}, minmax(0, 1fr)) !important; }\n";
+                    $rules .= "$self { grid-template-columns: repeat(" . (int) $own['props']['columns'] . ', minmax(0, 1fr)) !important; }' . "\n";
                 }
                 $css .= self::on($screen, $rules);
             }

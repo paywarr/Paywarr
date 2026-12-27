@@ -149,6 +149,15 @@ try {
     throw new RuntimeException('A part nobody provides was changed');
 } catch (InvalidArgumentException) {
 }
+$away = $gone;
+$away['pages']['home']['regions']['main'][0]['at'] = ['mobile' => ['props' => ['columns' => '1fr) } </style><script>alert(1)</script>']]];
+$ok(!str_contains(Look::css($away, []), 'script') && !str_contains(Look::css($away, []), 'data-node="a"'), 'A part nobody provides writes no styles');
+$away['pages']['home']['regions']['main'][0]['at'] = ['</style>' => ['style' => []]];
+try {
+    Layout::validate($away, $design, true, true);
+    throw new RuntimeException('Anything went in as a screen of a part nobody provides');
+} catch (InvalidArgumentException) {
+}
 $ok(!str_contains($html = $draw($gone), 'data-node="a"') && str_contains($html, 'Here'), 'The rest of the page is still drawn');
 
 // Movement.

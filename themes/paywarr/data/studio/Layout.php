@@ -525,6 +525,12 @@ final class Layout
             if (array_key_exists('name', $node)) {
                 self::named($node['name']);
             }
+            // Before the part of an extension that is off is let through: its look by screen is ours to check, whatever drew it.
+            self::fields($node['at'] ?? [], ['tablet', 'mobile']);
+            foreach ($node['at'] ?? [] as $own) {
+                self::fields($own, ['props', 'style']);
+                Look::check($own['style'] ?? []);
+            }
             $widget = $widgets[is_string($node['type'] ?? null) ? $node['type'] : ''] ?? null;
             if ($widget === null && is_string($node['type'] ?? null) && preg_match('/^[a-z][a-z0-9]*[.-][a-z0-9_-]+$/D', $node['type'])
                 && self::tolerated($rules['known'], $id, 'type', array_diff_key($node, array_flip(['hidden', 'locked', 'when', 'at', 'style'])))) {
@@ -549,11 +555,8 @@ final class Layout
             }
             $schema = array_column($widget['fields'], null, 'id');
             self::values($node['props'] ?? [], $schema);
-            self::fields($node['at'] ?? [], ['tablet', 'mobile']);
             foreach ($node['at'] ?? [] as $own) {
-                self::fields($own, ['props', 'style']);
                 self::values($own['props'] ?? [], array_filter($schema, fn (array $field) => !empty($field['screen'])));
-                Look::check($own['style'] ?? []);
             }
             if ($rules['publish'] && $node['type'] === 'core.image' && empty($node['hidden']) && trim($node['props']['alt'] ?? '') === '') {
                 throw new InvalidArgumentException('Describe every image before publishing');

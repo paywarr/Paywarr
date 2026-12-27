@@ -461,7 +461,7 @@ final class Designs
             return false;
         }
 
-        return self::publish($copy['parent'], self::copyValues($copy), self::snapshot($copy['parent'])['revision'], true, $note === '' ? $copy['name'] : $copy['name'] . ': ' . $note, $copy['document'], true);
+        return self::publish($copy['parent'], self::copyValues($copy), self::snapshot($copy['parent'])['revision'], true, $note === '' ? $copy['name'] : $copy['name'] . ': ' . $note, $copy['document'], true, $copy['document']);
     }
 
     public static function discardDraft(string $design, ?string $rev): bool
@@ -483,9 +483,10 @@ final class Designs
     }
 
     /** Puts the values in Paymenter's settings, as its own Settings page does, keeps them as a version and removes the draft. */
-    public static function publish(string $design, array $values, ?string $rev, bool $activate = false, string $note = '', ?array $document = null, bool $keepDraft = false): bool
+    public static function publish(string $design, array $values, ?string $rev, bool $activate = false, string $note = '', ?array $document = null, bool $keepDraft = false, ?array $stored = null): bool
     {
-        self::checkLayout($design, $document, true, $document ? self::known($design, $document) : []);
+        // Never the document itself: it would vouch for what it brings. $stored is one that was checked when it was saved.
+        self::checkLayout($design, $document, true, $document ? self::known($design, $stored) : []);
         $values = self::clean($design, self::moved($design, $values, $document));
 
         return (bool) self::unchanged($design, $rev, function (Extension $extension) use ($design, $values, $activate, $note, $document, $keepDraft): bool {

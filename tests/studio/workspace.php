@@ -60,6 +60,8 @@ try {
     $ok(in_array('css', $kinds, true) && in_array('colour', $kinds, true), 'The problems are listed');
     $ok(isset($two->writeWorkspace($wrong, true)['error']) && isset($two->writeWorkspace($wrong)['saved']), 'A draft may have mistakes, the shop may not');
     $two->discardWorkspace();
+    $smuggled = ['pages' => ['home' => ['regions' => ['main' => [['id' => 'x1', 'type' => 'loyalty.stamps', 'version' => 1, 'at' => ['mobile' => ['props' => ['columns' => '1fr) } </style>']]]]]]]]] + $document;
+    $ok(isset($two->writeWorkspace($smuggled, true)['error']) && isset($two->writeWorkspace($smuggled)['error']), 'A document does not vouch for its own unknown parts');
 
     // A copy on another design, with what the owner changed; publishing it takes the shop there and leaves the first design's draft alone.
     $two->writeWorkspace(['tokens' => ['radius' => 2]] + $document);
