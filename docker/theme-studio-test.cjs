@@ -340,6 +340,25 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     assert.deepEqual(await shop(guest), before, 'the design is as it was');
     assert.equal(await guest.evaluate(() => getComputedStyle(document.body).getPropertyValue('--pw-background').includes('/storage/')), true, 'and so is its picture');
 
+    // Storyline from the image's own web server: it opens, draws the page, and saves a part, on a computer and a phone.
+    if (pack.startsWith('paywarr-')) {
+      for (const width of [1440, 390]) {
+        await admin.setViewportSize({ width, height: 900 });
+        await admin.goto(studio(pack) + '&studio=storyline', { waitUntil: 'networkidle' });
+        const page = admin.frameLocator('.pw-story .sheet iframe');
+        await page.locator('[data-region]').first().waitFor({ state: 'attached' }).catch(async () => assert.fail(`Storyline does not open: ${await admin.locator('.pw-story').innerText()}`));
+        if (await admin.locator('.pw-story dialog[open]').count()) await admin.keyboard.press('Escape');
+        await admin.locator('[data-do="view edit"]:visible').first().click();
+        await admin.locator('[data-do="low widgets"]:visible').first().click();
+        const parts = await page.locator('[data-node]').count();
+        await admin.locator('[data-key="w-core.divider"]').click();
+        await page.locator('[data-node]').nth(parts).waitFor({ state: 'attached' });
+        await admin.getByText(/Draft saved/).first().waitFor({ state: 'attached' });
+      }
+      await admin.setViewportSize({ width: 1440, height: 1000 });
+      assert.deepEqual(await shop(guest), before, 'a layout in a draft is not in the shop');
+    }
+
     // Another design: its own values, and it becomes the shop's when asked to.
     await admin.goto(studio('paywarr'), { waitUntil: 'networkidle' });
     await (await headline(admin)).fill('Other design');

@@ -1,6 +1,6 @@
-@php($files = collect(glob(public_path('paywarr/studio/*')))->max(fn ($file) => filemtime($file)))
+@php($version = \Paymenter\Extensions\Others\PaywarrThemeStudio\PaywarrThemeStudio::version())
 <div wire:ignore class="pw-story" aria-label="{{ __('Paywarr Studio') }}">
-    <link rel="stylesheet" href="{{ asset('paywarr/studio/editor.css') }}?v={{ $files }}">
+    <link rel="stylesheet" href="{{ asset('paywarr/studio/editor.css') }}?v={{ $version }}">
     <p role="status">{{ __('Opening Studio…') }}</p>
 </div>
 @script
@@ -8,7 +8,7 @@
     (async () => {
         const root = $wire.$el.querySelector('.pw-story') ?? $wire.$el;
         try {
-            const { mount, transport } = await import(@js(asset('paywarr/studio/editor.mjs')));
+            const { mount, transport } = await import(@js(route('paywarr.studio.script', [$version, 'editor.mjs'])));
             const setup = await $wire.openWorkspace();
             if (!root.isConnected) return;
             mount(root, { ...setup, designs: @js($designs), words: @js(app()->getLocale() === 'en' ? null : app('translator')->getLoader()->load(app()->getLocale(), '*', '*')), leave: @js($this::getUrl()) }, transport($wire));
