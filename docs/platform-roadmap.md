@@ -63,6 +63,12 @@ Base: `01dfd60ba56e` on develop. Keep the following draft slices independent.
 | Email and Membership | Native Paymenter notification templates and Paywarr Mail Design already appear together under Communication. | Move Paywarr mail triggers to the shared template path before moving the last Membership settings and removing any legacy menu entry. |
 | Media and System | [#304](https://github.com/paywarr/Paywarr/pull/304) moves Media operations into Experiences, retains recent media connection evidence and consolidates the Updates menu. | Finish combined media server management, Requests overlap, System Health and Updates evidence UX. Confirm Stripe HTTP failures and migration warnings on a site with matching configuration. |
 
+Paymenter v1.6.1 sends `new_server_created` from its server creation job and
+the manual admin activation action. Paywarr sends its optional welcome mail
+during provisioning, before Paymenter sends that notification. Unify that
+trigger per service and retain Paymenter's in-app notification and per-product
+mail text. Admission still sends through its own delivery service.
+
 | Phase | Deliverable | Exit gate |
 | --- | --- | --- |
 | 0 – Foundation | Inventory existing lifecycle, billing, tests and extension points; characterize behavior; record baseline and release blockers | Current scenarios and exact candidate CI recorded; regression gaps explicitly tracked |
