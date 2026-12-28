@@ -185,6 +185,25 @@ test('watch: standalone Jellyfin playback is scoped to the linked user and keeps
     }
 });
 
+test('stats: a separate API key can use the linked server from the same Tracearr directory', function () {
+    $host = 'http://tracearr.test/monitor';
+    $watch = new \Paymenter\Extensions\Servers\Paywarr\TracearrClient($host, 'watch-key');
+    $stats = new \Paymenter\Extensions\Servers\Paywarr\TracearrClient($host . '/', 'stats-key');
+    $other = new \Paymenter\Extensions\Servers\Paywarr\TracearrClient($host . '/other', 'stats-key');
+    $ext = mediaExt($watch);
+    foreach (['plex', 'jellyfin', 'emby', 'silo'] as $type) {
+        $service = viewer(42, 'Previous label', $type);
+        $properties = props($service);
+        [$identity] = mediaCall($ext, 'grantServer', $service, ':1', $properties);
+        $id = $type . '-id';
+        (new ReflectionProperty(Paywarr::class, 'playServers'))->setValue($ext, [$identity => ['id' => $id, 'name' => 'renamed']]);
+
+        same($id, $ext->tracearrServerId($service, ':1', $properties, $stats), "$type: same directory, different credentials");
+        same('', $ext->tracearrServerId($service, ':1', $properties, $other), "$type: another directory cannot reuse the server ID");
+    }
+    ok($watch->scope() !== $stats->scope(), 'results cached for one key remain isolated');
+});
+
 test('watch and devices: stable Tracearr accounts survive renames and cannot borrow another account', function () {
     $id = 'f7936c05c91c46038db6c5134cad6b14';
     $accounts = [

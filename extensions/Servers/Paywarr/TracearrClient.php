@@ -29,6 +29,12 @@ class TracearrClient implements PlaySource
         return hash('sha256', rtrim($this->baseUrl, '/') . '|' . $this->apiKey);
     }
 
+    /** Server and account IDs belong to the directory, regardless of which API key reads it. */
+    public function directoryScope(): string
+    {
+        return hash('sha256', rtrim($this->baseUrl, '/'));
+    }
+
     public static function isPosterPath(string $path): bool
     {
         return str_starts_with($path, '/api/v1/images/proxy?');

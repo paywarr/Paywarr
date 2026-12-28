@@ -84,6 +84,14 @@ Paywarr, and the Docker image has it already.
 **My stats** then appears in the client area menu and in the top bar, next to
 Home and Shop, for customers with a Paywarr subscription.
 
+If Watch shows a Jellyfin title but My stats does not, check whether Tracearr
+has the title in its playback history after stopping the session. Watch can
+use Jellyfin's resume point before a play appears in Tracearr. When Stats uses
+its own API key for the same Tracearr URL, it can reuse the linked server ID
+and still reads the history with its own key for Plex, Jellyfin, Emby and Silo
+when they are connected through Tracearr. If Stats uses a different
+Tracearr URL, check which server and account that instance reports.
+
 ## Updating
 
 Paywarr Stats updates with Paywarr: `git pull` and `bash install.sh` in the
