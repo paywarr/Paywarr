@@ -702,7 +702,7 @@ class ThemeStudio extends Page implements HasForms
                 if (($values = $this->checked('Not saved')) === null) {
                     return;
                 }
-                $this->done(Designs::saveDraft($this->design, $values, $this->rev) !== null, 'Draft saved. Customers don\'t see it yet.');
+                $this->done($this->saveFormDraft($values), 'Draft saved. Customers don\'t see it yet.');
             }),
             Action::make('publish')->label('Publish')->requiresConfirmation()
                 ->modalDescription('Customers see these values from their next page.')
@@ -722,6 +722,37 @@ class ThemeStudio extends Page implements HasForms
                     $this->done(Designs::publish($this->design, $values, $this->rev, (bool) ($data['activate'] ?? false), (string) ($data['note'] ?? '')), 'Published');
                 }),
         ];
+    }
+
+    /** Recover a classic form save once, using the exact values loaded into the form. */
+    private function saveFormDraft(array $values): bool
+    {
+        if (Designs::saveDraft($this->design, $values, $this->rev) !== null) {
+            return true;
+        }
+
+        $baseline = Preview::values($this->design, $this->saved);
+        if ($baseline === null) {
+            return false;
+        }
+        $state = Designs::snapshot($this->design);
+        $current = $state['draft']['values'] ?? $state['published'];
+        $merged = Designs::mergeDraftFields($baseline, $values, $current);
+        if ($merged === null) {
+            return false;
+        }
+
+        $this->authorizeChange();
+        if (($state['draft'] === null || $merged !== $current)
+            && Designs::saveDraft($this->design, $merged, $state['revision']) === null) {
+            return false;
+        }
+
+        // Old undo steps predate the other editor's changes.
+        $this->steps = [];
+        $this->at = 0;
+
+        return true;
     }
 
     /**

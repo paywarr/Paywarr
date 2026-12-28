@@ -346,6 +346,25 @@ final class Designs
         });
     }
 
+    /** Apply only the form's edits, when no edited field has a different saved value. */
+    public static function mergeDraftFields(array $baseline, array $values, array $current): ?array
+    {
+        foreach ($values as $key => $value) {
+            if (!array_key_exists($key, $baseline) || !array_key_exists($key, $current)) {
+                return null;
+            }
+            if ($value === $baseline[$key]) {
+                continue;
+            }
+            if ($current[$key] !== $baseline[$key] && $current[$key] !== $value) {
+                return null;
+            }
+            $current[$key] = $value;
+        }
+
+        return $current;
+    }
+
     /** Both native and named drafts share the same writer and immutable document store. */
     private static function writeDraft(Extension $extension, string $owner, string $parent, ?array $document, array $metadata, ?array $previous): string
     {
