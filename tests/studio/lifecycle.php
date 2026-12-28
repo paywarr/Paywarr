@@ -1,7 +1,9 @@
 <?php
 
 // Execute inside tests/overlay after installing the Console fixtures. All changes roll back.
+use App\Models\Setting;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Paymenter\Extensions\Others\PaywarrThemeStudio\Designs;
 use Paywarr\Studio\Layout;
 
@@ -56,6 +58,30 @@ try {
     }
     if (Designs::snapshot($design)['revision'] !== $after['revision'] || count(Designs::versions($design)) !== 2) {
         throw new RuntimeException('Invalid save changed live data or missing baseline');
+    }
+    $design = 'paywarr-crimson';
+    $requestDefault = 'From the opening request';
+    Event::listen(Designs::EVENT, static function (string $parent) use (&$requestDefault): array {
+        return $parent === 'paywarr-crimson'
+            ? [['name' => 'revision_test_field', 'type' => 'text', 'default' => $requestDefault]]
+            : [];
+    });
+    $opened = Designs::snapshot($design);
+    $requestDefault = 'From the save request';
+    $duringSave = Designs::snapshot($design);
+    if ($opened['published']['revision_test_field'] === $duringSave['published']['revision_test_field']
+        || $opened['revision'] !== $duringSave['revision']) {
+        throw new RuntimeException('Request-dependent defaults caused a false draft conflict');
+    }
+    $saved = Designs::saveDraft($design, $opened['published'], $opened['revision']);
+    if (!$saved || Designs::saveDraft($design, $opened['published'], $opened['revision']) !== null) {
+        throw new RuntimeException('A fresh draft must save while an actual stale draft still conflicts');
+    }
+    Setting::updateOrCreate(['key' => 'theme_paywarr-crimson_revision_test_field', 'settingable_type' => null], [
+        'type' => 'string', 'value' => 'Changed in published settings',
+    ]);
+    if (Designs::saveDraft($design, $opened['published'], $saved) !== null) {
+        throw new RuntimeException('A change to stored theme settings must still invalidate the revision');
     }
     echo "studio-lifecycle-ok\n";
 } finally {
