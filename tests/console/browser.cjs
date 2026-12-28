@@ -426,7 +426,7 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
         await studio.goto(base + '/admin/theme-studio?design=paywarr-crimson', { waitUntil: 'networkidle' });
         assert.equal(await studio.getByLabel('Design', { exact: true }).inputValue(), 'paywarr-crimson');
         await studio.getByRole('button', { name: 'Save draft', exact: true }).click();
-        await studio.getByText(/Draft saved/).waitFor();
+        await studio.getByRole('heading', { name: /^Draft saved[.]/ }).waitFor();
         await studio.reload({ waitUntil: 'networkidle' });
         await studio.getByText('Draft without changes', { exact: true }).waitFor();
       } finally {
