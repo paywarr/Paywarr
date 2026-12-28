@@ -179,11 +179,16 @@ final class Designs
         return DB::transaction(function () use ($design) {
             $draft = self::draft($design);
             $generation = $draft['rev'] ?? self::extension()->settings()->where('key', "generation_$design")->first()?->value;
-            $published = self::published($design);
-            $liveId = (int) self::pointer($design, 'studio_layout')?->value;
+            $prefix = "theme_{$design}_";
+            $rows = Setting::whereNull('settingable_type')->where('key', 'like', $prefix . '%')->get()
+                ->filter(fn (Setting $row) => str_starts_with($row->key, $prefix))->keyBy('key')->sortKeys();
+            $published = self::clean($design, array_map(fn (string $key) => $rows[$key]->value ?? null, self::keys($design)));
+            $liveId = (int) ($rows[$prefix . 'studio_layout']->value ?? 0);
+            // Defaults and extension fields can vary between requests. Guard the stored state only.
+            $persisted = $rows->map(fn (Setting $row) => [$row->getRawOriginal('type'), $row->getRawOriginal('value')])->all();
             $layoutId = (int) ($draft['layout'] ?? $liveId);
             // What customers see when the published one cannot be read is what an editor starts from then (themes/paywarr/data/studio.php).
-            $live = self::readable($design, $liveId) ?? self::readable($design, (int) self::pointer($design, 'studio_previous')?->value) ?? self::layout($design, 0);
+            $live = self::readable($design, $liveId) ?? self::readable($design, (int) ($rows[$prefix . 'studio_previous']->value ?? 0)) ?? self::layout($design, 0);
             $active = Setting::whereNull('settingable_type')->where('key', 'theme')->first()?->value;
 
             return [
@@ -191,7 +196,7 @@ final class Designs
                 'published' => $published,
                 'live' => $live, 'layout' => $layoutId === $liveId ? $live : self::readable($design, $layoutId),
                 'liveBroken' => $liveId > 0 && self::readable($design, $liveId) === null,
-                'revision' => self::revision($design, $generation, [$published, $liveId], $active),
+                'revision' => self::revision($design, $generation, $persisted, $active),
             ];
         });
     }

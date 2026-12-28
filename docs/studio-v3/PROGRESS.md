@@ -113,3 +113,9 @@ Faults found on the way: the check before publishing crashed because the page ha
 2026-12-27: the first Dev image (3e559d81) could not open Storyline. Its nginx does not know `.mjs` and sent the modules as `application/octet-stream`; the local shop runs PHP's own server, and no image gate opened Storyline. The shop now sends the modules itself, in a folder named after their content, and `docker/theme-studio-test.cjs` opens Storyline in every image at two widths. Reproduced and checked with the image's nginx, Chromium and WebKit.
 
 2026-12-27 maintenance, based on develop `6855361`. Storyline now switches between Demo and a read-only shop projection in the existing sandbox. Exit Editor stays on the draft lifecycle and preserves the last completed save. The affected editor and preview files were checked against open develop PRs. Local PHP scenarios and Node unit tests passed. Integration and exact-revision CI remain the verification gates.
+
+### Draft conflicts reported on Crimson
+
+On develop `3146b64d2dbd`, the reported toast comes from the earlier Theme Studio editor. The Storyline editor has a separate conflict flow. Existing Studio PRs and branches were checked before isolating this fix to shared revision storage and the lifecycle fixture. No layout or toolbar changes.
+
+The revision is now derived from stored theme settings, draft generation and active theme. A request-dependent field default can change the editor's effective values while leaving the stored revision unchanged. The lifecycle regression covers that case, stale writes and updates to published settings. The original conflict on WaffleHub still needs a real-device check. A tab opened before this revision change must be reopened before it can save.
