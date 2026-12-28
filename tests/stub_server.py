@@ -840,7 +840,7 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["discord"].update(body["discord"])
             if "plex" in body:
                 STATE["plex"].update(body["plex"])
-            for name in ("seerr", "seerr2", "seerr3", "silo", "jellyfin"):
+            for name in ("seerr", "seerr2", "seerr3", "silo", "jellyfin", "emby"):
                 if name in body:
                     STATE[name].update(body[name])
             return self.send_json(200, {"ok": True})

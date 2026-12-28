@@ -36,6 +36,8 @@ class PaywarrSettings extends Page
     /** @var array<string, mixed> */
     public array $data = [];
 
+    public const WELCOME_FIELDS = ['welcome_mail', 'welcome_text'];
+
     private const ICONS = ['Shop' => 'ri-store-2-line', 'Reminders' => 'ri-alarm-line', 'Loyalty' => 'ri-heart-line', 'Discord' => 'ri-discord-line',
         'Connections' => 'ri-plug-line', 'Alerts and clean-up' => 'ri-notification-3-line'];
 
@@ -75,7 +77,7 @@ class PaywarrSettings extends Page
             'Storefront' => ['showcase', 'coming_soon', 'app_icon'],
             'Requests and support' => ['requests_page_for', 'more_requests_url', 'request_refund_days', 'report_department'],
             'Subscriptions and refunds' => ['refund_action', 'streams_over_limit'],
-            'Welcome email' => ['welcome_mail', 'welcome_text'],
+            'Welcome email' => self::WELCOME_FIELDS,
         ],
         'Reminders' => [
             'Invitations and renewals' => ['remind_link', 'remind_trial', 'remind_renewal'],
@@ -158,6 +160,9 @@ class PaywarrSettings extends Page
         $center = self::center();
         // Paywarr Console has one page for every connection: the same settings are not also here then.
         $moved = $center === null ? [] : array_merge(Paywarr::SETTING_TABS['Connections'], ...array_column(Connections::types(), 'keys'));
+        if (self::welcomeIsInMail()) {
+            $moved = [...$moved, ...self::WELCOME_FIELDS];
+        }
         foreach (Paywarr::SETTING_TABS as $label => $names) {
             if (($names = array_diff($names, $moved)) === []) {
                 continue;
@@ -173,6 +178,11 @@ class PaywarrSettings extends Page
             ...($center === null ? [] : [Text::make(new HtmlString(e(__('Sonarr, Radarr, Seerr, Discord, statistics and alerts are connected in one place.')) . ' <a class="fi-link" href="' . e($center) . '">' . e(__('Open the Integration Center')) . '</a>'))]),
             Tabs::make('settings')->tabs($tabs)->persistTabInQueryString(),
         ]);
+    }
+
+    private static function welcomeIsInMail(): bool
+    {
+        return app()->bound('paywarr.console') && app('paywarr.console')() && PaywarrMails::canAccess();
     }
 
     /** Where connections are set up instead of here; null in the classic admin. */
@@ -284,6 +294,9 @@ class PaywarrSettings extends Page
         return [
             Action::make('save')->label('Save')->icon('ri-save-line')->action(function () {
                 $state = $this->form->getState();
+                if (self::welcomeIsInMail()) {
+                    $state = array_diff_key($state, array_flip(self::WELCOME_FIELDS));
+                }
                 // Secrets are not in the form: an empty one keeps what is stored (Paywarr::updateGlobalSettings).
                 Paywarr::updateGlobalSettings(array_intersect_key($state, array_flip(Paywarr::globalKeys())));
                 foreach (Paywarr::secretKeys() as $secret) {

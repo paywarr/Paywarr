@@ -54,6 +54,12 @@ test('admin console: every admin page has one place, or a stated reason', functi
     }
 });
 
+test('admin console: one Email templates group opens Paywarr mail, native templates and branding', function () {
+    $groups = Map::GOALS['communication'][2];
+    $pages = array_map(fn (string $class) => substr($class, strrpos($class, '\\') + 1), array_keys($groups['Email templates']));
+    same(['PaywarrMails', 'NotificationTemplateResource', 'PaywarrMailDesign'], $pages, 'existing template and design pages share one section');
+});
+
 test('admin console: access stays with the pages, and nothing is folded', function () {
     foreach (glob(consoleDir() . 'Admin/Pages/*.php') as $file) {
         $code = (string) file_get_contents($file);

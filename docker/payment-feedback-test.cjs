@@ -78,7 +78,7 @@ async function checkZoom(page, choice, radio, width, scheme, subject) {
                 await banner.locator('button[data-close]').click();
                 await banner.waitFor({state:'hidden'});
             }
-            assert.equal(await page.locator('[data-paywarr-gateway-coin="BTC"]').count(),0,'staff-only testnet offered to a customer');
+            assert.equal(await page.locator('[data-paywarr-gateway-coin="BTC"]').count(),0,'staff-only Bitcoin sandbox offered to a customer');
             const fixture=page.getByText('Payment feedback fixture',{exact:true});
             const pay=page.locator('button[wire\\:click="processPayment"]');
             const alert=page.locator('[data-paywarr-payment-error]');
@@ -155,14 +155,14 @@ async function checkZoom(page, choice, radio, width, scheme, subject) {
             await staff.goto(base+'/invoices/'+staffInvoice+'?pay=true',{waitUntil:'networkidle'});
             const btc=staff.locator('[data-paywarr-gateway-coin="BTC"]');
             await btc.waitFor();
-            assert.equal(await btc.getAttribute('data-paywarr-gateway-mode'),'testnet');
-            assert.match(await btc.innerText(),/Bitcoin \(BTC\) — Testnet/);
+            assert.equal(await btc.getAttribute('data-paywarr-gateway-mode'),'sandbox');
+            assert.match(await btc.innerText(),/Bitcoin \(BTC\) — Testnet sandbox/);
             const method=staff.locator('[data-paywarr-payment-choice]').filter({has:btc});
             const btcRadio=method.getByRole('radio');
             await btcRadio.focus();
             await staff.keyboard.press('Space');
             assert.ok(await btcRadio.isChecked(),'Bitcoin not keyboard selectable');
-            assert.match(await method.innerText(),/Test coins only\. Does not pay the invoice\./);
+            assert.match(await method.innerText(),/Test coins only\. Pays the invoice and activates test services\./);
             assert.match(await method.innerText(),/Gateway name: Bitcoin live label fixture/);
             assert.ok(await btc.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1),'cryptocurrency mode overflows mobile dialog');
             await checkTextContrast(btc,'Bitcoin network title');

@@ -8,9 +8,10 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
-use Paymenter\Extensions\Servers\Paywarr\Shared;
+use Paymenter\Extensions\Servers\Paywarr\OwnClient;
 use Paymenter\Extensions\Servers\Paywarr\PlaySource;
 use Paymenter\Extensions\Servers\Paywarr\PlaySources;
+use Paymenter\Extensions\Servers\Paywarr\Shared;
 use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Throwable;
 
@@ -27,6 +28,8 @@ use Throwable;
  */
 trait MediaExperience
 {
+    private const NATIVE_PLAYBACK_TYPES = ['jellyfin', 'emby'];
+
     /** Whether the active design draws the media parts itself: then the classic ones are left out. */
     private function designDrawsMedia(string $view = 'media.more'): bool
     {
@@ -327,7 +330,7 @@ trait MediaExperience
             $asked[] = $key = self::playbackCacheKey(Shared::PLAYING, $source);
             try {
                 $rows = self::streamsFor(Shared::get($key, 15, fn () => ($source instanceof TracearrClient || ($source instanceof PlaySources && $source->name() === 'Tracearr')) ? $source->customerStreams() : $source->streams(), 60), $accounts);
-                $covered = $this->jellyfinCoverage($rows);
+                $covered = $this->nativeCoverage($rows, self::NATIVE_PLAYBACK_TYPES);
             } catch (Throwable) {
                 // Shared has noted why; Silo may still answer.
             }
@@ -345,43 +348,53 @@ trait MediaExperience
             }
         }
 
-        array_push($rows, ...$this->nativeJellyfinPlaying($services, $covered, $asked));
+        array_push($rows, ...$this->nativePlaying($services, $covered, $asked));
 
         return array_map(self::playingRow(...), $rows);
     }
 
-    private function jellyfinCoverage(array $rows): array
+    private function nativeCoverage(array $rows, array $types): array
     {
-        $ids = array_column(array_filter($rows, fn ($row) => ($row['type'] ?? $row['server_type'] ?? '') === 'jellyfin'), 'server_id');
+        $ids = array_column(array_filter($rows, fn ($row) => in_array($row['type'] ?? $row['server_type'] ?? '', $types, true)), 'server_id');
 
         return $ids ? array_filter($this->playServers(), fn ($link) => in_array($link['id'], $ids, true)) : [];
     }
 
-    /** Read-only fallback for customer pages which already verified ownership of their external rows. */
+    /** Compatibility entry point for older Paywarr Stats installations. */
     public function customerJellyfinPlayback(iterable $services, array $ownedRows, ?PlaySource $source, bool $fresh = false): array
     {
-        $rows = array_values(array_filter($ownedRows, fn ($row) => ($row['type'] ?? $row['server_type'] ?? '') === 'jellyfin'));
-        $current = $rows ? $this->playSource() : null;
-        if ($rows && (!($source instanceof TracearrClient || $source instanceof PlaySources)
+        $native = $this->customerNativePlayback($services, $ownedRows, $source, $fresh, ['jellyfin']);
+
+        return ['rows' => $native['rows'], 'checked' => $native['checked'], 'unavailable' => $native['missing'] !== []];
+    }
+
+    /** Read-only fallback for customer pages which already verified ownership of their external rows. */
+    public function customerNativePlayback(iterable $services, array $ownedRows, ?PlaySource $source, bool $fresh = false, array $types = self::NATIVE_PLAYBACK_TYPES): array
+    {
+        $external = array_filter(array_map(fn ($row) => $row['type'] ?? $row['server_type'] ?? '', $ownedRows),
+            fn ($type) => in_array($type, $types, true));
+        $current = $external ? $this->playSource() : null;
+        if ($external && (!($source instanceof TracearrClient || $source instanceof PlaySources)
             || !($current instanceof TracearrClient || $current instanceof PlaySources) || $source->scope() !== $current->scope())) {
             // Different directories may describe the same server. Do not mix their live rows.
-            return ['rows' => [], 'checked' => false, 'unavailable' => false];
+            $types = array_diff($types, $external);
         }
-        $asked = [];
-        $failed = false;
-        $native = $this->nativeJellyfinPlaying($services, $this->jellyfinCoverage($rows), $asked, $fresh, $failed);
 
-        return ['rows' => $native, 'checked' => $asked !== [],
-            'unavailable' => $failed || (!$fresh && array_filter($asked, fn ($key) => Shared::state($key, 15)['state'] === 'away') !== [])];
+        $asked = [];
+        $missing = [];
+        $native = $this->nativePlaying($services, $this->nativeCoverage($ownedRows, $types), $asked, $fresh, $missing, $types);
+
+        return ['rows' => $native, 'checked' => $asked !== [], 'missing' => array_values(array_unique($missing))];
     }
 
     /** Native playback on connections the current external source does not cover. */
-    private function nativeJellyfinPlaying(iterable $services, array $covered, array &$asked, bool $fresh = false, ?bool &$failed = null): array
+    private function nativePlaying(iterable $services, array $covered, array &$asked, bool $fresh = false, array &$missing = [], array $types = self::NATIVE_PLAYBACK_TYPES): array
     {
         $rows = [];
         $seen = [];
-        foreach ($this->nativeJellyfinAccounts($services) as [$identity, , $label, $user, $client]) {
-            $key = Shared::PLAYING . ':jellyfin:' . hash('sha256', $identity) . ':' . $user;
+        foreach ($this->nativePlaybackAccounts($services, $types) as [$identity, , $label, $user, $client]) {
+            $type = strstr($identity, '|', true);
+            $key = Shared::PLAYING . ':' . $type . ':' . hash('sha256', $identity) . ':' . $user;
             if (isset($covered[$identity]) || isset($seen[$key])) {
                 continue;
             }
@@ -392,8 +405,11 @@ trait MediaExperience
                 foreach ($answer as $session) {
                     $rows[] = ['server_name' => $label] + $session;
                 }
+                if (!$fresh && Shared::state($key, 15)['state'] === 'away') {
+                    $missing[] = OwnClient::TYPES[$type];
+                }
             } catch (\Paymenter\Extensions\Servers\Paywarr\WizarrException) {
-                $failed = true;
+                $missing[] = OwnClient::TYPES[$type];
             }
             $seen[$key] = true;
         }

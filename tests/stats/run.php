@@ -695,13 +695,14 @@ test('account check: settings, the noted users, Tracearr and the page, and it as
     ];
     \Illuminate\Support\Facades\Cache::put('paywarr-stats:v5:1', ['state' => 'old'], 600);
     $lines = checkLines(stats(), 1);
-    same(['Settings', 'Subscriptions', 'Media servers', 'My stats'], array_keys($lines), 'four steps');
+    same(['Settings', 'Subscriptions', 'Media servers', 'My stats', 'Playback history'], array_keys($lines), 'includes the completed-playback sample');
     same('ok Tracearr: set up (' . parse_url($STUB, PHP_URL_HOST) . ':' . parse_url($STUB, PHP_URL_PORT) . ')', $lines['Settings'][0], 'where it points: the host, not the whole address');
     same(['ok Subscription #41 "Gold" (active, server "Home", Wizarr): mette (jellyfin)', 'info Subscription #41 "Gold" (cancelled, server "Home", Wizarr): no media server user noted yet'],
         $lines['Subscriptions'], 'the users Paywarr noted; a cancelled one only noted');
     same(['ok Tracearr: found (1 user)'], $lines['Media servers'], 'found in Tracearr');
     ok(str_starts_with($lines['My stats'][0], 'ok My stats: 40 plays'), 'the page, read afresh: ' . $lines['My stats'][0]);
     same(null, \Illuminate\Support\Facades\Cache::get('paywarr-stats:v5:1'), 'the kept numbers are forgotten');
+    same('ok Recent finished plays: 1 eligible plays in the recent sample', $lines['Playback history'][0], 'mapped Tracearr identity can read its finished history');
 
     $none = checkLines(stats(), 2);
     same(['Settings', 'Subscriptions'], array_keys($none), 'no users noted: it stops there');
@@ -711,6 +712,7 @@ test('account check: settings, the noted users, Tracearr and the page, and it as
     $missing = checkLines(stats(), 3);
     same(['fail Tracearr: none of these users found. Is the username the same there, and is the server added?'], $missing['Media servers'], 'not in Tracearr');
     same('info My stats: nothing watched yet', $missing['My stats'][0], 'so nothing to show yet');
+    same('info Recent finished plays: no eligible plays in the recent sample', $missing['Playback history'][0], 'an empty sample is separate from connectivity failure');
 });
 
 test('account check: Silo asked directly; a source that is down is a problem, and no API key is ever in a line', function () {
@@ -2309,6 +2311,31 @@ test('overview: measured zero-second expired Silo sessions at EOF are not plays 
     $title = array_values(array_filter($overview['titles'], fn ($title) => $title['title'] === 'Expired Film'))[0];
     same(2, $title['plays'], 'only the two positively verified zero-play sessions are excluded');
     same(200000, $title['watch_ms'], 'verified zero-play wall time excluded, unmatched and genuine records retained');
+});
+
+test('native Silo totals exclude verified expired attempts across history pages without losing real plays', function () {
+    $end = strtotime('2026-12-27T18:00:00Z');
+    $history = [];
+    for ($i = 0; $i < 320; $i++) {
+        $history[] = siloPlay('7', $i < 208 ? 'film-one' : 'film-two', 'Sample film', gmdate('c', $end - $i * 3), [
+            'session_id' => 'expired-' . $i, 'completed' => true, 'played_seconds' => 0, 'start_position_seconds' => 6000, 'end_reason' => 'expired',
+        ]);
+    }
+    for ($i = 0; $i < 4; $i++) {
+        $history[] = siloPlay('7', 'real-' . $i, 'Genuine play ' . $i, gmdate('c', $end - 1000 - $i), ['played_seconds' => 75]);
+    }
+    $summary = ['plays' => 324, 'watched_seconds' => 300, 'since' => '2026-12-21T02:11:00.500Z', 'last_played_at' => gmdate('c', $end)];
+    stub('/_test/set', ['silo' => ['summary' => ['7' => array_fill_keys([7, 30, 365], $summary)], 'history' => ['7' => $history]]]);
+    $stats = siloStats()->statsFor([['type' => 'silo', 'username' => 'mette', 'id' => '7']]);
+    same(['plays' => 4, 'watch_time_ms' => 300000], $stats['windows']['all_time'], 'measured time and genuine short plays remain');
+    same(4, count($stats['recent']), 'only genuine plays remain in the recent list');
+    $count = \Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::nativeSiloPlayCount(...);
+    same(323, $count($summary, [$history[0], $history[0]]), 'the same session only offsets the total once');
+    same(324, $count($summary, [
+        ['ended_at' => '2026-12-21T02:11:00.499Z'] + $history[0],
+        ['ended_at' => '2026-12-27T18:00:00.001Z'] + $history[1],
+        ['session_id' => ''] + $history[2],
+    ]), 'rows outside the exact summary snapshot and unidentifiable records stay out of reconciliation');
 });
 
 test('native Silo EOF expiration needs positive measured zero-play evidence', function () {

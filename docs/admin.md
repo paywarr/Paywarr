@@ -442,6 +442,9 @@ server**.
 
 ## Mail
 
+In Eclipse, **Communication → Email templates** gives access to Paywarr's
+automatic mail, Paymenter's notification templates and mail design together.
+
 - **Automatic mails:** every mail Paywarr sends by itself (welcome,
   reminders, movie nights, anniversaries, the survey and more), with when it
   goes and what customers unsubscribe from it as. **Preview** shows it with

@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
+use Paymenter\Extensions\Servers\Paywarr\OwnClient;
 use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Throwable;
@@ -184,8 +185,38 @@ trait Devices
         return [$identity, strtolower(trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')))];
     }
 
-    /** Direct Jellyfin accounts on active grants, identified by connection and provider user ID. */
-    private function nativeJellyfinAccounts(iterable $services): iterable
+    /** Restore missing native account IDs from the same local registry Watch uses. */
+    public function statsNativeUserIds(Service $service, string $suffix, array $properties): string
+    {
+        $encoded = (string) ($properties[self::PROP_USER_IDS . $suffix] ?? '');
+        $ids = $this->parseUserIds($encoded);
+        $users = array_filter($this->parseUsers((string) ($properties[self::PROP_USERS . $suffix] ?? '')),
+            fn ($user) => in_array(strtolower($user['type']), ['jellyfin', 'emby'], true) && !isset($ids[$user['id']]));
+        if (!$users) {
+            return $encoded;
+        }
+
+        [$identity] = $this->grantServer($service, $suffix, $properties);
+        $stored = (string) ($properties[self::PROP_SERVER_CONNECTION . $suffix] ?? '');
+        if ($identity === '' || !hash_equals(hash('sha256', $identity), $stored)) {
+            return $encoded;
+        }
+        $record = $this->shopServers()[$identity]['record'] ?? null;
+        $client = $record !== null ? $this->instanceForServer($record)->ownClient() : null;
+        foreach ($client !== null ? $users : [] as $user) {
+            if (!str_starts_with($identity, strtolower($user['type']) . '|')) {
+                continue;
+            }
+            if (($remote = $client->rememberedUserId($user['id'])) !== null) {
+                $encoded .= ($encoded === '' ? '' : ',') . $user['id'] . ':' . rawurlencode($remote);
+            }
+        }
+
+        return $encoded;
+    }
+
+    /** Direct media accounts on active grants, identified by connection and provider user ID. */
+    private function nativePlaybackAccounts(iterable $services, array $types): iterable
     {
         foreach ($services as $service) {
             if ($service->status !== 'active') {
@@ -196,7 +227,7 @@ trait Devices
                 if ($key !== self::PROP_USERS && !str_starts_with((string) $key, self::PROP_USERS . ':')) {
                     continue;
                 }
-                $users = array_filter($this->parseUsers((string) $value), fn ($user) => strtolower($user['type']) === 'jellyfin');
+                $users = array_filter($this->parseUsers((string) $value), fn ($user) => in_array(strtolower($user['type']), $types, true));
                 if (!$users) {
                     continue;
                 }
@@ -206,14 +237,20 @@ trait Devices
                 if ($identity === '' || ($stored !== '' && !hash_equals($stored, hash('sha256', $identity)))) {
                     continue;
                 }
+                $type = strstr($identity, '|', true);
+                if (!in_array($type, $types, true) || ($type === 'emby' && $stored === '')) {
+                    continue;
+                }
                 $record = $this->shopServers()[$identity]['record'] ?? null;
                 $client = $record !== null ? $this->instanceForServer($record)->ownClient() : null;
                 if ($client === null) {
                     continue;
                 }
-                $label = trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')) ?: 'Jellyfin';
+                $label = trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')) ?: OwnClient::TYPES[$type];
                 foreach ($users as $user) {
-                    yield [$identity, $record, $label, (int) $user['id'], $client];
+                    if (strtolower($user['type']) === $type) {
+                        yield [$identity, $record, $label, (int) $user['id'], $client];
+                    }
                 }
             }
         }
@@ -537,10 +574,10 @@ trait Devices
             }
         }
 
-        $native = $this->customerJellyfinPlayback($services, $streams, $source);
+        $native = $this->customerNativePlayback($services, $streams, $source);
         array_push($streams, ...$native['rows']);
 
         return CustomerPage::show('devices', self::t('My devices'), ['streams' => $streams, 'devices' => $devices, 'services' => $services,
-            'available' => ($source !== null && $accounts !== []) || $native['checked'], 'unavailable' => $streamsUnavailable || $native['unavailable'], 'notice' => $notice, 'error' => $error]);
+            'available' => ($source !== null && $accounts !== []) || $native['checked'], 'unavailable' => $streamsUnavailable || $native['missing'] !== [], 'notice' => $notice, 'error' => $error]);
     }
 }

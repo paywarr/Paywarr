@@ -43,9 +43,35 @@ and image verification. See [Next Experience](next-experience.md), [Theme Studio
 
 [PR #299](https://github.com/paywarr/Paywarr/pull/299) covers partial playback-source failures, direct Jellyfin Watch
 status and live playback, and Tracearr's display-label and stable account mapping across live playback and history.
-WaffleHub verification still requires the installed revision and read-only evidence for the affected play sources and
-linked accounts. Jellyfin-native history, customer display names, Silo history reconciliation and Seasons reward
-strategies remain separate delivery checkpoints.
+[PR #300](https://github.com/paywarr/Paywarr/pull/300) keeps the linked server when Stats has a separate API key
+for the same Tracearr instance. Both shipped to Dev. WaffleHub reports the title in Tracearr history and Watch,
+with the title absent from both My stats and See all. The follow-up shares native Jellyfin and Emby account IDs
+with Stats for pinned grants where Watch already knows the account. Live ownership and history response still
+need verification on WaffleHub. Server display names and Silo history reconciliation remain separate checkpoints.
+
+### Bugfix and admin maintenance checkpoint
+
+Base: `01dfd60ba56e` on develop. Keep the following draft slices independent.
+
+| Scope | Evidence and delivery | Next check |
+| --- | --- | --- |
+| Watch and Stats | [#301](https://github.com/paywarr/Paywarr/pull/301) supplies the direct native account ID for pinned Jellyfin and Emby grants and samples the history endpoint in staff diagnostics. [#310](https://github.com/paywarr/Paywarr/pull/310) adds read-only live Emby sessions for pinned accounts. | Confirm WaffleHub against the updated build. The current report establishes that Watch and Tracearr History see the title while My stats and See all omit it. Customer display names remain open. |
+| Silo counts | [#308](https://github.com/paywarr/Paywarr/pull/308) reconciles native watch-summary counts against positively identified zero-play expirations without changing saved history. | Verify the reported installation and Tracearr's separate aggregate totals. |
+| Access and rewards | [#302](https://github.com/paywarr/Paywarr/pull/302) binds accepted invitations through native email verification. [#305](https://github.com/paywarr/Paywarr/pull/305) adds opt-in calendar reward queueing and history in the existing UI. | Review production-style permissions and theme access states. Shop-access, welcome and verification layout remain open. |
+| Bitcoin and Monero | [#303](https://github.com/paywarr/Paywarr/pull/303) removes BTCPay diagnostic Testnet from invoice choices while keeping existing sandbox and settlement gates. | Separate Sandbox and Mainnet profiles, preserve old credentials, and demonstrate isolated settlement for both gateways before changing deployment activation. |
+| Customer designs and Studio | [#307](https://github.com/paywarr/Paywarr/pull/307) prototypes six purchase and access screens across the six designs. | Approve the browser prototype and coordinate production changes through the Studio handover. |
+| Email and Membership | [#309](https://github.com/paywarr/Paywarr/pull/309) groups both template systems and branding, and moves welcome settings in Eclipse. | Move Paywarr mail triggers to the shared template path before moving the last Membership settings and removing any legacy menu entry. |
+| Media and System | [#304](https://github.com/paywarr/Paywarr/pull/304) moves Media operations into Experiences, retains recent media connection evidence and consolidates the Updates menu. | Finish combined media server management, Requests overlap, System Health and Updates evidence UX. Confirm Stripe HTTP failures and migration warnings on a site with matching configuration. |
+
+Paymenter v1.6.1 sends `new_server_created` from its server creation job and
+the manual admin activation action. Paywarr sends its optional welcome mail
+during provisioning, before Paymenter sends that notification. Unify that
+trigger per service and retain Paymenter's in-app notification and per-product
+mail text. Admission still sends through its own delivery service.
+
+[Candidate #306](https://github.com/paywarr/Paywarr/pull/306) passed full CI at
+`3bfabbbed13f` for #301–#305 and #308. The next local candidate adds #309 and
+#310 and passed 476 Paywarr scenarios. The browser prototype stays separate.
 
 | Phase | Deliverable | Exit gate |
 | --- | --- | --- |

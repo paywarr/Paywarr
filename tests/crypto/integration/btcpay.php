@@ -94,9 +94,11 @@ $hook=static function(string $id,string $env='live',?string $secret=null,?string
 $row=static fn(Invoice $invoice)=>(array)DB::table('paywarr_btcpay_attempts')->where('invoice_id',$invoice->id)->orderByDesc('id')->first();
 $start=static function(Invoice $invoice) use($plugin,$row): array { $link=$plugin()->pay($invoice,99); $r=$row($invoice); checkCrypto(str_ends_with($link,'/btcpay/checkout/'.$r['order_id']),'wrong checkout page'); return $r; };
 
-// Off by default, testnet for staff only, mainnet for the customer.
+// Off by default, diagnostic testnet excluded from invoice checkout, mainnet for the customer.
 Auth::login($user);
-checkCrypto(collect($plugin()->getConfig())->firstWhere('name','checkout_mode')['default']==='disabled','mainnet is not off by default');
+$modes=collect($plugin()->getConfig())->firstWhere('name','checkout_mode');
+checkCrypto($modes['default']==='disabled','mainnet is not off by default');
+checkCrypto(array_keys($modes['options'])===['disabled','sandbox','mainnet'],'diagnostic testnet is selectable in checkout settings');
 $mode('disabled'); checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'BTCPay offered while off');
 $mode('testnet'); checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'testnet offered to a customer');
 rejectsCrypto(fn()=>$plugin()->pay($makeInvoice(),99),'customer started a testnet payment');
@@ -247,8 +249,10 @@ $set('lightning',false);
 // Testnet: staff only, its own server and key, and no trace on the invoice.
 $mode('testnet'); $staff=\App\Models\User::query()->whereNotNull('role_id')->first()??tap($other,fn($u)=>$u->forceFill(['role_id'=>\App\Models\Role::query()->value('id')])->save())->fresh();
 Auth::login($staff); $inv=$makeInvoice(); DB::table('invoices')->where('id',$inv->id)->update(['user_id'=>$staff->id]); $inv=$inv->fresh();
-checkCrypto($plugin()->canUseGateway(99,'USD','invoice'),'testnet not offered to staff');
-$link=$plugin()->pay($inv,99); $a=Runtime::find(basename($link));
+checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'diagnostic testnet offered to staff in checkout');
+rejectsCrypto(fn()=>$plugin()->pay($inv,99),'staff started diagnostic testnet from an invoice');
+$orderId=Runtime::begin($bp->fresh(),'test',['currency'=>'USD','price'=>'99.00'],null,(int)$staff->id,route('invoices.show',$inv));
+$a=Runtime::find($orderId);
 checkCrypto($a['environment']==='test'&&$a['invoice_id']===null&&str_starts_with(json_decode($a['pin_json'],true)['address'],'tb1'),'testnet mixed with mainnet');
 $pays($a['provider_id'],['t'=>0.001],'Processing'); checkCrypto($hook($a['provider_id'],'test')===204,'test processing webhook refused');
 $waiting=$status($a);

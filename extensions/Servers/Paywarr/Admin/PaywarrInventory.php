@@ -16,13 +16,20 @@ class PaywarrInventory
 {
     private const KEY = 'paywarr:admin:inventory';
 
+    private const OBSERVATION = self::KEY . ':last';
+
     /** @return array<int, array> one entry per Wizarr or Silo */
     public static function get(): array
     {
-        $inventory = Cache::remember(self::KEY, 60, fn () => (new Paywarr([]))->adminInventory(
-            Server::where('extension', 'Paywarr')->with('settings')->get(),
-            self::services(),
-        ));
+        $inventory = Cache::remember(self::KEY, 60, function () {
+            $inventory = (new Paywarr([]))->adminInventory(
+                Server::where('extension', 'Paywarr')->with('settings')->get(),
+                self::services(),
+            );
+            Cache::put(self::OBSERVATION, $inventory, 3600);
+
+            return $inventory;
+        });
         // For the menu badge and the dashboard, which never ask themselves.
         Cache::put(self::KEY . ':down', count(array_filter($inventory, fn ($backend) => !$backend['ok'])), 3600);
 
@@ -32,7 +39,7 @@ class PaywarrInventory
     /** What was asked last, without asking again (null: nothing kept). */
     public static function cached(): ?array
     {
-        $value = Cache::get(self::KEY);
+        $value = Cache::get(self::KEY) ?? Cache::get(self::OBSERVATION);
 
         return is_array($value) ? $value : null;
     }
@@ -47,6 +54,7 @@ class PaywarrInventory
     public static function forget(): void
     {
         Cache::forget(self::KEY);
+        Cache::forget(self::OBSERVATION);
         Cache::forget(self::KEY . ':down');
     }
 

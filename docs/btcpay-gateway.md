@@ -19,7 +19,7 @@ You need BTCPay Server 2.x with its own HTTPS address, which the Paywarr contain
    - Mainnet: `https://your-shop.example/btcpay/webhook/live`
    - Testnet: `https://your-shop.example/btcpay/webhook/test`
 5. Open **Bitcoin payments** in the menu and press **Test connection**.
-6. Set **Network** to testnet. Open one of your own unpaid invoices, choose the gateway and pay with testnet coins. Only staff who manage gateways are offered testnet, and a test payment never pays an invoice.
+6. Run the test-network connection check in the Bitcoin payments page. A stored diagnostic Testnet setting leaves the gateway unavailable on invoices. Its test store settings and existing diagnostic attempts are kept.
 7. To try everything from the order to the active service, use **Sandbox** (below).
 8. Keep customer mainnet disabled until all real testnet, security and exact-candidate gates in the roadmap have passed. Only then may the owner explicitly authorize and perform the isolated small mainnet smoke; do not advertise the gateway before approval. Mainnet also requires the explicit deployment environment variable `PAYWARR_BTCPAY_LIVE_ENABLED=1`; leave it unset or `0` until approval. Existing receipts can still be reconciled while disabled.
 

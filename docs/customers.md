@@ -42,7 +42,9 @@ link", see [Admin](admin.md#customers)), so one subscription never turns into tw
 
 ## Welcome mail
 
-Tick **Send Paywarr's welcome mail** on the server, and customers get Paywarr's
+In Eclipse, open **Communication → Email templates → Automatic mail → Welcome email settings**.
+In Classic, or for staff without access to Automatic mail, open **Paywarr settings → Shop → Welcome email**.
+Tick **Send Paywarr's welcome mail**, and customers get Paywarr's
 own welcome instead of a bare link: the button(s) to create their user, three
 steps to get going (create the user, where to watch, where Requests and "Report
 a problem" are), **where to watch** with the apps for their media server
@@ -51,9 +53,9 @@ a problem" are), **where to watch** with the apps for their media server
 later (a new link, a reset, a new media server) sends "Your new link" the same
 way.
 
-Paymenter still sends its own "Service activated" mail. Turn that template's
-mail off (Admin → Notification Templates → Service activated), or empty the
-products' Email template, so customers don't get two.
+Paymenter can also send its own **Service activated** email. Its delivery
+setting applies to every product. The product-level Email template controls
+the product details inserted into that email.
 
 ## Reminders
 

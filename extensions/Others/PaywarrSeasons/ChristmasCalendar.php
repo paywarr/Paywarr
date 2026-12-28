@@ -174,7 +174,7 @@ class ChristmasCalendar
         self::storePut(self::PLAN_KEY . '-' . $to, $from === null ? Calendar::plan(null) : self::plan($from));
     }
 
-    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[], catch_up: bool, eve_rare: bool} */
+    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[], catch_up: bool, eve_rare: bool, discount_queue: bool, discount_valid_days: int, pool: array} */
     public static function rules(): array
     {
         return Calendar::rules(self::storeGet(self::RULES_KEY));
@@ -480,38 +480,41 @@ class ChristmasCalendar
      */
     public static function pendingDiscount(User $user, ?int $now = null, bool $lock = false): ?array
     {
-        $decoded = self::storedDiscount($user, $lock);
-        if ($decoded === null || isset($decoded['used_at']) || (int) ($decoded['until'] ?? 0) <= ($now ?? time()) || (int) ($decoded['percent'] ?? 0) < 1) {
-            return null;
-        }
+        $rewards = self::storedRewards($user, $lock);
+        $next = RewardWallet::next($rewards, $now ?? time());
 
-        return ['percent' => (int) $decoded['percent'], 'until' => (int) $decoded['until']];
+        return $next === null ? null : array_intersect_key($rewards[$next], ['percent' => true, 'until' => true]);
     }
 
-    /**
-     * The customer's last discount from a door as stored, with its state:
-     * waiting, used (on which invoice) or expired. Null: none.
-     *
-     * @return array{percent: int, until: int, state: string, used_at?: int, invoice_id?: int}|null
-     */
+    /** The next reward, or the latest award when none is waiting. */
     public static function discountStatus(User $user, ?int $now = null): ?array
     {
-        $stored = self::storedDiscount($user);
-        if ($stored === null) {
-            return null;
-        }
-        $state = isset($stored['used_at']) ? 'used' : ((int) ($stored['until'] ?? 0) <= ($now ?? time()) ? 'expired' : 'waiting');
+        $now ??= time();
+        $rewards = self::rewardHistory($user, $now);
+        $next = RewardWallet::next($rewards, $now);
 
-        return ['percent' => (int) ($stored['percent'] ?? 0), 'until' => (int) ($stored['until'] ?? 0), 'state' => $state]
-            + array_map('intval', array_intersect_key($stored, ['used_at' => 1, 'invoice_id' => 1]));
+        return $next === null ? ($rewards === [] ? null : $rewards[array_key_last($rewards)]) : $rewards[$next];
     }
 
-    private static function storedDiscount(User $user, bool $lock = false): ?array
+    public static function rewardHistory(User $user, ?int $now = null): array
+    {
+        $now ??= time();
+
+        return array_map(fn (array $reward) => ['state' => RewardWallet::state($reward, $now)] + $reward, self::storedRewards($user));
+    }
+
+    private static function storedRewards(User $user, bool $lock = false): array
     {
         $query = $user->properties()->where('key', self::DISCOUNT_KEY);
         $decoded = json_decode((string) ($lock ? $query->lockForUpdate() : $query)->value('value'), true);
 
-        return is_array($decoded) ? $decoded : null;
+        return RewardWallet::read(is_array($decoded) ? $decoded : null);
+    }
+
+    private static function storeRewards(User $user, array $rewards): void
+    {
+        $user->properties()->updateOrCreate(['key' => self::DISCOUNT_KEY], ['name' => 'Christmas calendar discount',
+            'value' => json_encode(['rewards' => $rewards], JSON_THROW_ON_ERROR)]);
     }
 
     private static function storeGet(string $key): ?array
@@ -660,7 +663,7 @@ class ChristmasCalendar
             }
             $door = Calendar::withPool(self::plan($year)[$day], $rules['pool']);
             $gift = Calendar::pick($door, $rules['off'], $service !== null, fn (int $min, int $max) => random_int($min, $max), $day === 24 && $rules['eve_rare']);
-            $got = self::give($user, $service, $gift, $now->getTimestamp(), $eligible);
+            $got = self::give($user, $service, $gift, $now->getTimestamp(), $eligible, $rules);
             if ($gift['type'] === 'note' && $door['type'] !== 'note') {
                 // Not the door's gift: say why, so its text promises nothing.
                 $got['text'] = in_array($door['type'], $rules['off'], true) || $door['type'] === 'surprise'
@@ -686,7 +689,7 @@ class ChristmasCalendar
      *
      * @return array{text: string, code?: string, service_id?: int}
      */
-    private static function give(User $user, ?Service $service, array $gift, int $now, array $eligible): array
+    private static function give(User $user, ?Service $service, array $gift, int $now, array $eligible, array $rules): array
     {
         $amount = (int) $gift['amount'];
         if ($service === null && in_array($gift['type'], Calendar::NEEDS_SUBSCRIPTION, true)) {
@@ -710,8 +713,17 @@ class ChristmasCalendar
             case 'discount':
                 // Until the next renewal has been invoiced, and at least VALID_DAYS (without a subscription: the first order).
                 $until = max($now + Calendar::VALID_DAYS * 86400, $service ? (int) strtotime((string) $service->expires_at) + 7 * 86400 : 0);
-                $kept = Calendar::betterDiscount(self::pendingDiscount($user, $now), $amount, $until, $now);
-                $user->properties()->updateOrCreate(['key' => self::DISCOUNT_KEY], ['name' => 'Christmas calendar discount', 'value' => json_encode($kept)]);
+                $queue = $rules['discount_queue'];
+                if ($queue && $rules['discount_valid_days'] > 0) {
+                    $until = $now + $rules['discount_valid_days'] * 86400;
+                }
+                $rewards = RewardWallet::award(self::storedRewards($user, true), $amount, $until, $now, $queue);
+                self::storeRewards($user, $rewards);
+                if ($queue) {
+                    return ['text' => PaywarrSeasons::t(':percent% was saved for an upcoming invoice. No code needed.', ['percent' => $amount])];
+                }
+                $legacy = array_filter($rewards, fn (array $reward) => empty($reward['queued']));
+                $kept = $legacy[RewardWallet::next($legacy, $now)];
 
                 return ['text' => $kept['percent'] === $amount
                     ? PaywarrSeasons::t('No code needed: :percent% is taken off your next invoice by itself.', ['percent' => $amount])
@@ -789,12 +801,15 @@ class ChristmasCalendar
             return;
         }
         $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->first();
-        $discount = self::pendingDiscount($user, $now, true);
-        if ($discount === null) {
+        $now ??= time();
+        $rewards = self::storedRewards($user, true);
+        $index = RewardWallet::forInvoice($rewards, (int) $invoice->id, $now);
+        if ($index === null) {
             return;
         }
-        $user->properties()->updateOrCreate(['key' => self::DISCOUNT_KEY], ['name' => 'Christmas calendar discount',
-            'value' => json_encode($discount + ['used_at' => $now ?? time(), 'invoice_id' => (int) $invoice->id])]);
+        $discount = $rewards[$index];
+        $rewards[$index] = $discount + ['used_at' => $now, 'invoice_id' => (int) $invoice->id];
+        self::storeRewards($user, $rewards);
         $item->price = Calendar::discounted((float) $item->price, $discount['percent']);
         $item->description = trim((string) $item->description) . ' (' . PaywarrSeasons::t('Christmas calendar') . ': -' . $discount['percent'] . '%)';
         $item->getConnection()->afterCommit(fn () => Log::info('Paywarr Seasons: Christmas calendar discount of ' . $discount['percent'] . '% on invoice ' . $invoice->id . ' (service ' . $service->id . ').'));
@@ -820,11 +835,8 @@ class ChristmasCalendar
         $imageUrl = fn (string $path) => Storage::disk('public')->url($path);
         $plan = self::plan((int) $now->format('Y'));
         $e = fn ($v) => e((string) $v);
-        $discount = self::pendingDiscount($user);
         $side = self::countdown($now)
-            . ($discount ? '<div class="xc-card xc-wait"><div class="xc-label">' . $e(PaywarrSeasons::t('Waiting for you')) . '</div><strong>'
-                . $e(PaywarrSeasons::t(':percent% off your next invoice is waiting for you (until :date).', ['percent' => $discount['percent'], 'date' => date(PaywarrSeasons::t('M j, Y'), $discount['until'])])) . '</strong><p>'
-                . $e(PaywarrSeasons::t('No code needed: it is taken off by itself when your next invoice is made, and you see it on the invoice.')) . '</p></div>' : '')
+            . self::rewardCard($user)
             . self::winnings($opened, $imageUrl)
             . self::oddsBox(Calendar::odds($plan, $rules), $rules, in_array($plan[24]['type'] ?? '', ['surprise', 'random'], true) ? Calendar::odds([24 => $plan[24]], $rules) : null);
         $html = '<div class="container xc xc-festive">' . self::styles() . self::festiveStyles() . self::festiveScene()
@@ -840,6 +852,41 @@ class ChristmasCalendar
         $title = PaywarrSeasons::t('Christmas calendar');
 
         return view('layouts.app', ['slot' => new HtmlString($html), 'title' => $title]);
+    }
+
+    private static function rewardCard(User $user): string
+    {
+        $now = time();
+        $rewards = self::rewardHistory($user, $now);
+        if ($rewards === []) {
+            return '';
+        }
+
+        $e = fn (string $text) => e($text);
+        $date = fn (int $until) => date(PaywarrSeasons::t('M j, Y'), $until);
+        $next = RewardWallet::next($rewards, $now);
+        $html = '<div class="xc-card xc-wait"><div class="xc-label">'
+            . $e($next === null ? PaywarrSeasons::t('Invoice rewards') : PaywarrSeasons::t('Waiting for you')) . '</div>';
+        if ($next !== null) {
+            $reward = $rewards[$next];
+            $html .= '<strong>' . $e(PaywarrSeasons::t(':percent% off your next invoice is waiting for you (until :date).', ['percent' => $reward['percent'], 'date' => $date($reward['until'])]))
+                . '</strong><p>' . $e(PaywarrSeasons::t('No code needed: it is taken off by itself when your next invoice is made, and you see it on the invoice.')) . '</p>';
+        }
+
+        $items = '';
+        foreach (array_reverse($rewards, true) as $index => $reward) {
+            if ($index === $next) {
+                continue;
+            }
+            $label = match ($reward['state']) {
+                'used' => ':percent% applied to invoice #:invoice',
+                'expired' => ':percent% expired on :date',
+                default => ':percent% available until :date',
+            };
+            $items .= '<li>' . $e(PaywarrSeasons::t($label, ['percent' => $reward['percent'], 'date' => $date($reward['until']), 'invoice' => $reward['invoice_id'] ?? ''])) . '</li>';
+        }
+
+        return $html . ($items === '' ? '' : '<ul>' . $items . '</ul>') . '</div>';
     }
 
     /** Celebrate the persisted result, never a client-side prediction of a reward. */

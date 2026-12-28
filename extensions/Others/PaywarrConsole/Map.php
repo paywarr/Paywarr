@@ -46,12 +46,13 @@ final class Map
             'Media accounts' => [self::W . 'Customers' => ['Account setup', 'provisioning media wizarr invitation status plex'], self::W . 'Users' => ['Server users', 'media accounts'], self::W . 'Sharing' => ['Streams and sharing', 'limits'], self::W . 'Plex' => ['Plex shares', 'audit']],
         ]],
         'communication' => ['Communication', 'ri-megaphone-line', [
-            '' => [self::W . 'Messages' => ['Write to customers', 'message broadcast'], self::W . 'Mails' => ['Automatic mail', 'reminders'], self::W . 'MailSent' => ['Sent', 'history'],
+            '' => [self::W . 'Messages' => ['Write to customers', 'message broadcast'], self::W . 'MailSent' => ['Sent', 'history'],
                 self::W . 'MailRecipients' => ['Recipients', 'newsletter'], self::W . 'WhatsNew' => ["What's new", 'news']],
-            'Templates' => [self::R . 'NotificationTemplateResource' => ['Notification texts', 'templates notification email'], self::W . 'MailDesign' => ['Mail design', '']],
+            'Email templates' => [self::W . 'Mails' => ['Automatic mail', 'reminders welcome'], self::R . 'NotificationTemplateResource' => ['Notification texts', 'templates notification email'], self::W . 'MailDesign' => ['Mail design', '']],
         ]],
         'experiences' => ['Experiences', 'ri-sparkling-2-line', [
             '' => [self::W . 'Parties' => ['Movie nights', 'events'], self::W . 'Challenges' => ['Challenges', '']],
+            'Media Center' => [self::W . 'MediaOperations' => ['Media operations', 'requests downloads sonarr radarr prowlarr uptime kuma subtitles indexers']],
             'Through the year' => [self::E . 'Effects' => ['Seasons', 'effects snow seasonal halloween easter schedule'], self::E . 'EventCards' => ['Event cards', ''], self::E . 'Votes' => ['Votes', 'poll']],
             'Christmas' => [self::E . 'Calendar' => ['Christmas calendar', 'advent'], self::E . 'Rewards' => ['Christmas rewards', ''], self::E . 'Winners' => ['Christmas winners', '']],
         ]],
@@ -73,10 +74,10 @@ final class Map
         'system' => ['System', 'ri-equalizer-line', [
             '' => [self::N . 'Setup' => ['Shop settings', 'configuration general'], self::W . 'Settings' => ['Membership settings', 'paywarr reminders loyalty discord'], self::R . 'RoleResource' => ['Team roles', 'permissions staff'],
                 self::R . 'ApiResource' => ['API keys', 'token'], self::R . 'OauthClientResource' => ['Sign-in clients', 'oauth']],
-            'Health' => [self::W . 'Checks' => ['Checks', 'problems setup'], self::W . 'MediaOperations' => ['Media operations', 'downloads sonarr radarr lidarr prowlarr bazarr uptime kuma subtitles indexers'],
+            'Health' => [self::W . 'Checks' => ['Checks', 'problems setup'],
                 self::C . 'CronStats' => ['Scheduled jobs', 'cron'], self::R . 'FailedJobResource' => ['Failed jobs', 'queue']],
             'Logs' => [self::R . 'Audits\\AuditResource' => ['Audit log', 'history changes'], self::R . 'EmailLogResource' => ['Mail log', 'emails'], self::R . 'ErrorLogResource' => ['Error log', 'debug'], self::R . 'HttpLogResource' => ['HTTP log', 'debug']],
-            'Maintenance' => [self::R . 'ExtensionResource' => ['Extension records', 'modules install advanced'], self::W . 'Updates' => ['Paywarr updates', 'version'], self::C . 'Updates' => ['Platform updates', 'paymenter version'], self::W . 'Backup' => ['Backup', 'restore export'], self::N . 'About' => ['About', 'version licence credits']],
+            'Maintenance' => [self::R . 'ExtensionResource' => ['Extension records', 'modules install advanced'], self::W . 'Updates' => ['Updates', 'paywarr paymenter channel compatibility version'], self::W . 'Backup' => ['Backup', 'restore export'], self::N . 'About' => ['About', 'version licence credits']],
         ]],
     ];
 
@@ -84,6 +85,7 @@ final class Map
     public const ELSEWHERE = [
         self::C . 'Dashboard' => 'Dashboard; the old one is in the classic admin',
         self::C . 'Settings' => 'Shop settings (the same form)',
+        self::C . 'Updates' => 'Updates; native platform management is available in the classic admin',
         self::C . 'Extension' => 'Not in the console: Paymenter\'s marketplace. The classic admin still has it',
         self::W . 'Overview' => 'The navigation itself',
         self::N . 'Customer' => 'Customers',

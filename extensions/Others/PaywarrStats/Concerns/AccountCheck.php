@@ -157,8 +157,24 @@ trait AccountCheck
 
             return [$missing ? 'fail' : ($page['state'] === 'ok' ? 'ok' : 'info'), $text . ($missing ? '; ' . implode(' and ', $missing) . ' could not be reached' : '')];
         });
-        $add('info', 'The customer\'s kept numbers were forgotten: their next visit to My stats asks afresh.');
         $close('My stats');
+
+        // Sample the same completed rows as See all without enumerating the full
+        // history. A matching directory account can still have no visible history.
+        Cache::forget($this->historyKey($user, $accounts));
+        $try('Recent finished plays', function () use ($accounts) {
+            $history = $this->historyFor($accounts, 20);
+            $count = count($history['plays']);
+            $missing = $history['missing'];
+            $text = $count === 0 ? 'no eligible plays in the recent sample' : $count . ' eligible plays in the recent sample';
+            if ($missing) {
+                return ['fail', $text . '; ' . implode(' and ', $missing) . ' could not be reached'];
+            }
+
+            return [$count === 0 ? 'info' : 'ok', $text];
+        });
+        $add('info', "My stats and See all will read again on the customer's next visit.");
+        $close('Playback history');
 
         return $steps;
     }

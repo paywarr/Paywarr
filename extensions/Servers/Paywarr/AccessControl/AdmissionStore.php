@@ -60,6 +60,44 @@ final class AdmissionStore
         return 'shop_admission:user:' . $userId;
     }
 
+    /** Proof tied to the newly registered native account, outside of customer-editable properties. */
+    public function rememberRegistration(int $userId, string $digest): void
+    {
+        if (preg_match('/\A[a-f0-9]{64}\z/', $digest) !== 1) {
+            throw new DomainException('Invalid invitation registration.');
+        }
+        DB::table('properties')->insert([
+            'model_type' => 'paywarr', 'model_id' => 0, 'key' => self::registrationKey($userId),
+            'name' => 'Shop invitation registration', 'value' => $digest, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    public function registrationDigest(int $userId): ?string
+    {
+        $digest = $this->registrationRow($userId)->value('value');
+
+        return is_string($digest) ? $digest : null;
+    }
+
+    public function forgetRegistration(int $userId): void
+    {
+        $this->registrationRow($userId)->delete();
+    }
+
+    private function registrationRow(int $userId): Builder
+    {
+        return DB::table('properties')->where('model_type', 'paywarr')->where('model_id', 0)->where('key', self::registrationKey($userId));
+    }
+
+    private static function registrationKey(int $userId): string
+    {
+        if ($userId < 1) {
+            throw new DomainException('Invalid admission account.');
+        }
+
+        return 'shop_admission:registration:' . $userId;
+    }
+
     public static function encode(array $record): string
     {
         self::validate($record);

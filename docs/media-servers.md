@@ -157,6 +157,16 @@ separately (nothing is counted twice). Paywarr Stats 1.12.0 does the same.
 Without Silo in Tracearr, Paywarr asks Silo itself, as before. Tracearr matches
 Silo users by their username, as for the other servers.
 
+## Native Emby live playback
+
+For an active subscription linked to its Emby connection, Watch and My
+devices can read the customer's current session directly when the external
+playback source has no matching session. Check my playback requests the live
+session at the time of the check. Paywarr matches by Emby's account ID on the
+recorded connection and reports playback method, progress and stream details
+as returned by Emby. The fallback reads sessions without remote control,
+history or device history. [Emby session API](https://dev.emby.media/reference/RestAPI/SessionsService/getSessions.html).
+
 ## Tautulli instead of Tracearr (Plex)
 
 With Plex and no Tracearr, Tautulli can tell Paywarr what is watched. In

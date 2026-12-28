@@ -25,18 +25,34 @@ final class AdmissionOnboarding
             return false;
         }
 
+        return $this->complete(hash('sha256', $token));
+    }
+
+    public function redeemRegistered(): bool
+    {
+        return $this->complete(null);
+    }
+
+    private function complete(?string $digest): bool
+    {
         try {
             $actor = Auth::user();
             if (!$actor instanceof User || (int) $actor->id < 1 || session()->has('impersonating')) {
                 return false;
             }
 
-            return DB::transaction(function () use ($actor, $token): bool {
+            return DB::transaction(function () use ($actor, $digest): bool {
                 // Use fresh native identity evidence, not the cached session model.
                 // Native checkout also locks the user row before creating an order.
                 $user = User::query()->lockForUpdate()->find((int) $actor->id);
                 if ($user === null || $user->email_verified_at === null
                     || !in_array($this->store->mode(), ['application', 'invite'], true)) {
+                    return false;
+                }
+
+                $id = (int) $user->id;
+                $proof = $digest ?? $this->store->registrationDigest($id);
+                if ($proof === null) {
                     return false;
                 }
 
@@ -46,7 +62,7 @@ final class AdmissionOnboarding
                     return false;
                 }
 
-                $next = AdmissionWorkflow::redeem($record, $email, (int) $user->id, true, $token, time());
+                $next = AdmissionWorkflow::redeemDigest($record, $email, $id, true, $proof, time());
 
                 // Store binds the account and consumes the invitation together.
                 // Existing or revoked account bindings cannot be overridden.
@@ -56,6 +72,7 @@ final class AdmissionOnboarding
                 if (!$this->store->replace($record, $next)) {
                     throw new StaleAdmission;
                 }
+                $this->store->forgetRegistration($id);
                 AdmissionSettings::audit('redeem', $email, $next['version']);
 
                 return true;

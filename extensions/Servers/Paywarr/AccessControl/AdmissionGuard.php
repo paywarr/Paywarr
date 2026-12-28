@@ -10,8 +10,10 @@ use App\Models\Order;
 use App\Models\Service;
 use App\Models\ServiceUpgrade;
 use App\Models\User;
+use Illuminate\Auth\Events\Verified;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Event;
 
 /**
  * Admission at the purchase transaction boundary, for every product (not
@@ -42,6 +44,12 @@ final class AdmissionGuard
         }
         self::$registered = true;
         User::creating(fn (User $user) => AdmissionRegistration::check($user));
+        User::created(fn (User $user) => AdmissionRegistration::bind($user));
+        Event::listen(Verified::class, function (Verified $event): void {
+            if ($event->user instanceof User && (int) $event->user->id === (int) Auth::id()) {
+                (new AdmissionOnboarding(new AdmissionStore))->redeemRegistered();
+            }
+        });
         // Premium Access: a customer who is not admitted may buy a chosen premium product (PremiumAccess reserves its place).
         // Never return false from these listeners: Eloquent would silently skip the save.
         Order::creating(function (Order $order): void {

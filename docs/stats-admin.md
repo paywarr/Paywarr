@@ -41,10 +41,11 @@ button at the top of them opens everyone's plays in the client area.
   same customer under Paywarr → Customers. "Check account" checks, step by
   step and asked afresh, what My stats needs for this customer: the settings,
   the media server users Paywarr noted on their subscriptions, whether
-  Tracearr (or Tautulli) and Silo know them, and what the page shows. It
-  names the problem where one is (for example a user not found in Tracearr,
-  or a source that can't be reached), never shows an API key, and makes the
-  customer's next visit to My stats ask afresh.
+  Tracearr (or Tautulli) and Silo know them, and what the page shows. The
+  **Playback history** section samples up to 20 recent records per matched
+  identity or native account through the same provider path as **See all**.
+  It distinguishes an empty sample from a provider failure and clears this
+  customer's cached My stats and See all responses. API keys are redacted.
 - **Viewing per server:** a tab per media server, last 30 days: viewers (and how
   many are customers), plays, watch time, the most streams at the same time,
   share transcoded, busiest hours and weekdays, who watches most, most watched
