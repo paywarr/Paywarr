@@ -49,6 +49,20 @@ with the title absent from both My stats and See all. The follow-up shares nativ
 with Stats for pinned grants where Watch already knows the account. Live ownership and history response still
 need verification on WaffleHub. Server display names and Silo history reconciliation remain separate checkpoints.
 
+### Bugfix and admin maintenance checkpoint
+
+Base: `01dfd60ba56e` on develop. Keep the following draft slices independent.
+
+| Scope | Evidence and delivery | Next check |
+| --- | --- | --- |
+| Watch and Stats | [#301](https://github.com/paywarr/Paywarr/pull/301) supplies the direct native account ID for pinned Jellyfin and Emby grants and samples the history endpoint in staff diagnostics. | Confirm WaffleHub against the updated build. The current report establishes that Watch and Tracearr History see the title while My stats and See all omit it. Customer display names remain open. |
+| Silo counts | The prior expiration filter runs on history rows. Native My stats period totals still use Silo's separate watch-summary aggregates. | Compare affected sessions and aggregate responses from the same time range before altering historical counts. |
+| Access and rewards | [#302](https://github.com/paywarr/Paywarr/pull/302) binds accepted invitations through native email verification. [#305](https://github.com/paywarr/Paywarr/pull/305) adds opt-in calendar reward queueing and history in the existing UI. | Review production-style permissions and theme access states. Shop-access, welcome and verification layout remain open. |
+| Bitcoin and Monero | [#303](https://github.com/paywarr/Paywarr/pull/303) removes BTCPay diagnostic Testnet from invoice choices while keeping existing sandbox and settlement gates. | Separate Sandbox and Mainnet profiles, preserve old credentials, and demonstrate isolated settlement for both gateways before changing deployment activation. |
+| Customer designs and Studio | Existing checkout and theme contracts remain the starting point. | Approve browser prototypes for redesigned customer pages and coordinate production changes through the Studio handover. |
+| Email and Membership | Native Paymenter notification templates and Paywarr Mail Design already appear together under Communication. | Move Paywarr mail triggers to the shared template path before moving the last Membership settings and removing any legacy menu entry. |
+| Media and System | [#304](https://github.com/paywarr/Paywarr/pull/304) moves Media operations into Experiences, retains recent media connection evidence and consolidates the Updates menu. | Finish combined media server management, Requests overlap, System Health and Updates evidence UX. Confirm Stripe HTTP failures and migration warnings on a site with matching configuration. |
+
 | Phase | Deliverable | Exit gate |
 | --- | --- | --- |
 | 0 – Foundation | Inventory existing lifecycle, billing, tests and extension points; characterize behavior; record baseline and release blockers | Current scenarios and exact candidate CI recorded; regression gaps explicitly tracked |

@@ -695,13 +695,14 @@ test('account check: settings, the noted users, Tracearr and the page, and it as
     ];
     \Illuminate\Support\Facades\Cache::put('paywarr-stats:v5:1', ['state' => 'old'], 600);
     $lines = checkLines(stats(), 1);
-    same(['Settings', 'Subscriptions', 'Media servers', 'My stats'], array_keys($lines), 'four steps');
+    same(['Settings', 'Subscriptions', 'Media servers', 'My stats', 'Playback history'], array_keys($lines), 'includes the completed-playback sample');
     same('ok Tracearr: set up (' . parse_url($STUB, PHP_URL_HOST) . ':' . parse_url($STUB, PHP_URL_PORT) . ')', $lines['Settings'][0], 'where it points: the host, not the whole address');
     same(['ok Subscription #41 "Gold" (active, server "Home", Wizarr): mette (jellyfin)', 'info Subscription #41 "Gold" (cancelled, server "Home", Wizarr): no media server user noted yet'],
         $lines['Subscriptions'], 'the users Paywarr noted; a cancelled one only noted');
     same(['ok Tracearr: found (1 user)'], $lines['Media servers'], 'found in Tracearr');
     ok(str_starts_with($lines['My stats'][0], 'ok My stats: 40 plays'), 'the page, read afresh: ' . $lines['My stats'][0]);
     same(null, \Illuminate\Support\Facades\Cache::get('paywarr-stats:v5:1'), 'the kept numbers are forgotten');
+    same('ok Recent finished plays: 1 eligible plays in the recent sample', $lines['Playback history'][0], 'mapped Tracearr identity can read its finished history');
 
     $none = checkLines(stats(), 2);
     same(['Settings', 'Subscriptions'], array_keys($none), 'no users noted: it stops there');
@@ -711,6 +712,7 @@ test('account check: settings, the noted users, Tracearr and the page, and it as
     $missing = checkLines(stats(), 3);
     same(['fail Tracearr: none of these users found. Is the username the same there, and is the server added?'], $missing['Media servers'], 'not in Tracearr');
     same('info My stats: nothing watched yet', $missing['My stats'][0], 'so nothing to show yet');
+    same('info Recent finished plays: no eligible plays in the recent sample', $missing['Playback history'][0], 'an empty sample is separate from connectivity failure');
 });
 
 test('account check: Silo asked directly; a source that is down is a problem, and no API key is ever in a line', function () {

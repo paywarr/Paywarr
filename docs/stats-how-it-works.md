@@ -41,6 +41,10 @@ Where the numbers come from, and what to do when they don't show.
   together with its server. When the shop has several Silo servers and Paywarr
   Stats asks one of them directly, only the customers of that one are shown it;
   let Tracearr watch them all to show the others.
+- **Check my playback** requests live sessions on each check and sends
+  `Cache-Control: private, no-store`. Watch can reuse a 15-second native
+  Jellyfin session observation. A live session and a finished history row
+  come from different provider endpoints.
 - **Fast pages.** The numbers are kept for 10 minutes per customer, so page
   views don't load Tracearr or Silo. "Nothing watched yet" is kept for only a
   minute, so a new customer's first play shows up soon.
