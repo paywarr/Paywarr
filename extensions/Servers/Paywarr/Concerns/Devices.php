@@ -9,6 +9,8 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Throwable;
 
 /**
@@ -44,12 +46,22 @@ trait Devices
                 }
                 $suffix = substr((string) $key, strlen(self::PROP_USERS));
                 $marks = $tautulli ? [] : $this->serverMarks($service, $suffix, $properties);
-                foreach ($this->streamAccounts([$key => $value]) as $account) {
+                $remoteIds = $tautulli ? [] : $this->parseUserIds((string) ($properties[self::PROP_USER_IDS . $suffix] ?? ''));
+                foreach ($this->parseUsers((string) $value) as $recorded) {
+                    $type = strtolower($recorded['type']);
+                    if ($type === 'silo' && !$this->tracearrHasSilo()) {
+                        continue;
+                    }
+                    $account = $type . '|' . strtolower($recorded['username']);
+                    $remote = $remoteIds[$recorded['id']] ?? ($type === 'silo' ? (string) $recorded['id'] : '');
                     if ($tautulli && str_starts_with($account, 'plex|')) {
                         $accounts[$account] = true;
                     }
                     foreach ($marks as $mark) {
-                        $accounts[$account][$mark] = true;
+                        $accounts[$account][$mark] = $remote === '' ? true : TracearrClient::accountId($remote);
+                        if ($remote !== '' && str_starts_with($mark, '#')) {
+                            $accounts['@' . $type . '|' . TracearrClient::accountId($remote)][$mark] = true;
+                        }
                     }
                 }
             }
@@ -112,6 +124,35 @@ trait Devices
         return $link === null ? $names : ['#' . $link['id'], ...array_map(fn ($name) => '~' . $name, $names)];
     }
 
+    /** Tracearr's linked server for this grant, when both readers use the same Tracearr. */
+    public function tracearrServerId(Service $service, string $suffix, array $properties, TracearrClient|PlaySources $source): string
+    {
+        $current = $this->playSource();
+        if ((!$current instanceof TracearrClient && !$current instanceof PlaySources) || $current->scope() !== $source->scope()) {
+            return '';
+        }
+        [$identity] = $this->grantServer($service, $suffix, $properties);
+
+        return $this->playServers()[$identity]['id'] ?? '';
+    }
+
+    /** Counts links for the active Tracearr without exposing the underlying server names. */
+    public function tracearrLinkStatus(TracearrClient $client): ?array
+    {
+        $current = $this->playSource();
+        if (!$current instanceof TracearrClient || $current->scope() !== $client->scope()) {
+            return null;
+        }
+        $watched = $this->watchedServers();
+        if ($watched === null) {
+            return null;
+        }
+        $shop = array_filter($this->shopServers(), fn ($server) => in_array($server['type'], array_column($watched, 'type'), true));
+        $linked = array_intersect_key($this->playServers(), $shop);
+
+        return ['linked' => count($linked), 'unlinked' => count($shop) - count($linked)];
+    }
+
     /** How a play or a stream may name its server: by ID when it has one; a linked server's name counts only without. */
     private static function rowMarks(array $row): array
     {
@@ -125,18 +166,57 @@ trait Devices
     private function grantServer(Service $service, string $suffix, array $properties): array
     {
         $grant = (int) ltrim($suffix, ':');
+        $stored = (string) ($properties[self::PROP_SERVER_CONNECTION . $suffix] ?? '');
         $ext = $this->forServiceServer($service);
         $identity = $ext->connectionIdentity();
         if ($grant > self::ADDITIONAL_SERVER_OFFSET) {
             $connection = $ext->additionalConnections()[$grant - self::ADDITIONAL_SERVER_OFFSET] ?? null;
             $identity = $connection !== null ? $connection['ext']->connectionIdentity() : '';
             // The Paywarr server points at another media server by now: only the recorded name is left.
-            if (($properties[self::PROP_SERVER_CONNECTION . $suffix] ?? '') !== hash('sha256', $identity)) {
+            if ($stored !== hash('sha256', $identity)) {
                 $identity = '';
             }
         }
+        if ($stored !== '' && !hash_equals($stored, hash('sha256', $identity))) {
+            return ['', ''];
+        }
 
         return [$identity, strtolower(trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')))];
+    }
+
+    /** Direct Jellyfin accounts on active grants, identified by connection and provider user ID. */
+    private function nativeJellyfinAccounts(iterable $services): iterable
+    {
+        foreach ($services as $service) {
+            if ($service->status !== 'active') {
+                continue;
+            }
+            $properties = ExtensionHelper::getServiceProperties($service);
+            foreach ($properties as $key => $value) {
+                if ($key !== self::PROP_USERS && !str_starts_with((string) $key, self::PROP_USERS . ':')) {
+                    continue;
+                }
+                $users = array_filter($this->parseUsers((string) $value), fn ($user) => strtolower($user['type']) === 'jellyfin');
+                if (!$users) {
+                    continue;
+                }
+                $suffix = substr((string) $key, strlen(self::PROP_USERS));
+                [$identity] = $this->grantServer($service, $suffix, $properties);
+                $stored = (string) ($properties[self::PROP_SERVER_CONNECTION . $suffix] ?? '');
+                if ($identity === '' || ($stored !== '' && !hash_equals($stored, hash('sha256', $identity)))) {
+                    continue;
+                }
+                $record = $this->shopServers()[$identity]['record'] ?? null;
+                $client = $record !== null ? $this->instanceForServer($record)->ownClient() : null;
+                if ($client === null) {
+                    continue;
+                }
+                $label = trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')) ?: 'Jellyfin';
+                foreach ($users as $user) {
+                    yield [$identity, $record, $label, (int) $user['id'], $client];
+                }
+            }
+        }
     }
 
     private ?array $playServers = null;
@@ -312,9 +392,26 @@ trait Devices
     private static function ownsDeviceRow(array $accounts, array $row, string $username): bool
     {
         $type = strtolower((string) ($row['server_type'] ?? ''));
-        $servers = $accounts[$type . '|' . strtolower($username)] ?? [];
+        if ($type === '' || !empty($row['account_unmapped'])) {
+            return false;
+        }
+        $remote = TracearrClient::accountId((string) ($row['external_user_id'] ?? ''));
+        $server = (string) ($row['server_id'] ?? '');
+        if ($remote !== '' && $server !== '' && isset($accounts['@' . $type . '|' . $remote]['#' . $server])) {
+            return true;
+        }
 
-        return $type !== '' && $username !== '' && ($servers === true || array_intersect_key($servers, array_flip(self::rowMarks($row))) !== []);
+        $servers = $accounts[$type . '|' . strtolower($username)] ?? [];
+        if ($username === '' || $servers === true) {
+            return $username !== '';
+        }
+        foreach (array_intersect_key($servers, array_flip(self::rowMarks($row))) as $expected) {
+            if ($remote === '' || $expected === true || $expected === $remote) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** deviceAccounts() of many customers: "type|username" => [server => user ID], or the user ID where the name is enough. */
@@ -365,8 +462,10 @@ trait Devices
             $at = strtotime((string) ($row['started_at'] ?? '')) ?: 0;
             $devices[$key] ??= ['device' => $device, 'player' => $player, 'platform' => (string) ($row['platform'] ?? ''), 'server' => ucfirst((string) ($row['server_type'] ?? '')), 'last' => 0, 'plays' => 0, 'profiles' => []];
             $devices[$key]['plays']++;
-            if (trim((string) ($row['profile'] ?? '')) !== '') {
-                $devices[$key]['profiles'][trim((string) $row['profile'])] = true;
+            $profile = $row['profile'] ?? '';
+            $profile = trim((string) (is_array($profile) ? ($profile['name'] ?? '') : $profile));
+            if ($profile !== '') {
+                $devices[$key]['profiles'][$profile] = true;
             }
             $devices[$key]['last'] = max($devices[$key]['last'], $at);
         }
@@ -384,11 +483,13 @@ trait Devices
         $source = $this->playSource();
         $notice = $error = '';
         $streams = [];
+        $streamsUnavailable = false;
         if ($source && $accounts) {
             try {
-                $streams = self::streamsFor($source->streams(), $accounts);
+                $streams = self::streamsFor(($source instanceof TracearrClient || $source instanceof PlaySources) ? $source->customerStreams() : $source->streams(), $accounts);
             } catch (Throwable $e) {
-                Log::info('Paywarr: streams for user ' . $user->id . ' not read: ' . $e->getMessage());
+                $streamsUnavailable = true;
+                Log::info('Paywarr: customer streams could not be checked.');
             }
         }
 
@@ -436,7 +537,10 @@ trait Devices
             }
         }
 
+        $native = $this->customerJellyfinPlayback($services, $streams, $source);
+        array_push($streams, ...$native['rows']);
+
         return CustomerPage::show('devices', self::t('My devices'), ['streams' => $streams, 'devices' => $devices, 'services' => $services,
-            'available' => $source !== null, 'notice' => $notice, 'error' => $error]);
+            'available' => ($source !== null && $accounts !== []) || $native['checked'], 'unavailable' => $streamsUnavailable || $native['unavailable'], 'notice' => $notice, 'error' => $error]);
     }
 }

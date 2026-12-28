@@ -39,7 +39,7 @@
 @php($now = $w['item']($item))
 {{-- Without a wide picture the poster stands in, and without that the pane is plain. --}}
 <section class="nv-pane nv-stopped" data-place="nv-stopped" aria-labelledby="nv-stopped-h">
-    <img src="{{ $item['backdrop'] ?? $item['src'] }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="(max-width: 64rem) 100vw, 760px" @endif alt="" decoding="async" referrerpolicy="no-referrer" data-poster="{{ $item['src'] }}" onerror="this.removeAttribute('srcset'); if (this.dataset.poster) { this.src = this.dataset.poster; this.dataset.poster = '' } else this.remove()">
+    @if($item['backdrop'] ?? $item['src'])<img src="{{ $item['backdrop'] ?? $item['src'] }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="(max-width: 64rem) 100vw, 760px" @endif alt="" decoding="async" referrerpolicy="no-referrer" data-poster="{{ $item['src'] }}" onerror="this.removeAttribute('srcset'); if (this.dataset.poster) { this.src = this.dataset.poster; this.dataset.poster = '' } else this.remove()">@endif
     <p class="nv-mut">{{ __('Where you stopped') }}</p>
     <h2 id="nv-stopped-h" @class(['is-long' => mb_strlen($now['name']) > 28])>{{ $now['name'] }}</h2>
     @if($now['part'])<p>{{ $now['part'] }}</p>@endif

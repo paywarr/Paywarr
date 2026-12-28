@@ -936,13 +936,17 @@ class PaywarrStats extends Extension
     private function accountsOf(array $services): array
     {
         $paywarr = self::paywarr('serverNames');
+        $source = $this->watchKind() === 'tracearr' ? $this->client() : null;
 
-        return $this->mediaAccounts(array_map(function ($service) use ($paywarr) {
+        return $this->mediaAccounts(array_map(function ($service) use ($paywarr, $source) {
             $properties = $this->propertiesOf($service);
             foreach ($paywarr ? array_keys($properties) : [] as $key) {
                 if ($key === 'wizarr_users' || str_starts_with((string) $key, 'wizarr_users:')) {
                     $suffix = substr((string) $key, strlen('wizarr_users'));
                     $properties['wizarr_server_names' . $suffix] = $paywarr->serverNames($service, $suffix, $properties);
+                    if (($source instanceof TracearrClient || $source instanceof PlaySources) && method_exists($paywarr, 'tracearrServerId')) {
+                        $properties['tracearr_server_id' . $suffix] = $paywarr->tracearrServerId($service, $suffix, $properties, $source);
+                    }
                 }
             }
 
@@ -1001,10 +1005,11 @@ class PaywarrStats extends Extension
                     $username = rawurldecode($username);
                     $type = strtolower(rawurldecode($type));
                     if ($username !== '') {
-                        // The ID is Paywarr's own for the user (Silo: Silo's account ID); Tracearr matches by name and server.
-                        $same = $type . '|' . strtolower($server) . '|' . strtolower($username);
+                        $linked = (string) ($properties['tracearr_server_id' . $suffix] ?? '');
+                        $same = $type . '|' . ($linked ?: strtolower($server)) . '|' . strtolower($username);
                         $accounts[$same] = ['type' => $type, 'username' => $username, 'id' => $id, 'server' => $server,
                             'remote' => ($remotes[$id] ?? '') !== '' ? $remotes[$id] : ($accounts[$same]['remote'] ?? '')]
+                            + ($linked !== '' ? ['tracearr_server_id' => $linked] : [])
                             + (isset($properties['wizarr_server_names' . $suffix]) ? ['names' => $properties['wizarr_server_names' . $suffix]] : []);
                     }
                 }
@@ -1043,8 +1048,10 @@ class PaywarrStats extends Extension
         $groups = [];
         foreach ($accounts as $mine) {
             // Silo: each account by itself, as its ID counts on its own server only.
-            $key = $mine['type'] . '|' . strtolower($mine['username']) . ($mine['type'] === 'silo' ? '|' . ($mine['id'] ?? '') . '|' . ($mine['server'] ?? '') : '');
-            $groups[$key] ??= ['type' => $mine['type'], 'username' => $mine['username'], 'mine' => [], 'servers' => [], 'remotes' => [], 'found' => []];
+            $linked = (string) ($mine['tracearr_server_id'] ?? '');
+            $key = $mine['type'] . '|' . strtolower($mine['username']) . '|' . $linked
+                . ($mine['type'] === 'silo' ? '|' . ($mine['id'] ?? '') . '|' . ($mine['server'] ?? '') : '');
+            $groups[$key] ??= ['type' => $mine['type'], 'username' => $mine['username'], 'mine' => [], 'servers' => [], 'remotes' => [], 'found' => [], 'linked' => $linked];
             $groups[$key]['mine'][strtolower($mine['server'] ?? '') . '#' . ($mine['id'] ?? '')] = true;
             foreach (PlaybackCheck::servers($mine) as $server) {
                 $groups[$key]['servers'][$server] = true;
@@ -1062,9 +1069,15 @@ class PaywarrStats extends Extension
                 }
                 $active[(string) $identity['id']][(string) ($account['server_user_id'] ?? '')] = true;
                 foreach ($groups as $key => $group) {
+                    if ($group['linked'] !== '' && $group['linked'] !== (string) ($account['server_id'] ?? '')) {
+                        continue;
+                    }
                     $sameType = $group['type'] === '' || $group['type'] === strtolower((string) ($account['server_type'] ?? ''));
                     $external = self::sameId((string) ($account['external_user_id'] ?? ''));
                     $sameId = $external !== '' && isset($group['remotes'][$external]);
+                    if ($group['linked'] !== '' && $external !== '' && $group['remotes'] && !$sameId) {
+                        continue;
+                    }
                     if ($group['type'] === 'silo' && !$sameId && ctype_digit($external)) {
                         continue; // another Silo account's ID, whatever its name
                     }
@@ -1095,7 +1108,7 @@ class PaywarrStats extends Extension
                 $found = array_values(array_filter($found, fn ($f) => $f['name'] || ($group['type'] === 'silo' && isset($group['remotes'][$f['external']]))));
                 // The name alone is no proof: it may be someone else's on another server. Only
                 // Tautulli's is: one Plex server, and Plex user names are unique.
-                if (array_filter($found, fn ($f) => !str_ends_with($f['server'], TautulliClient::SERVER_ID))) {
+                if ($group['linked'] === '' && array_filter($found, fn ($f) => !str_ends_with($f['server'], TautulliClient::SERVER_ID))) {
                     try {
                         $names ??= $serverNames !== null ? $serverNames() : [];
                     } catch (Throwable $e) {
@@ -1109,6 +1122,11 @@ class PaywarrStats extends Extension
                     }
                     $found = $named;
                 }
+            }
+            if ($group['linked'] !== '' && count(array_unique(array_column($found, 'account'))) > 1) {
+                $this->ambiguousAccounts++;
+
+                continue;
             }
             foreach ($found as $f) {
                 $mineIn[$f['identity']][$f['account']] = true;

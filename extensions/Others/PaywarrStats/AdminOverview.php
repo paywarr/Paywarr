@@ -342,6 +342,7 @@ class AdminOverview
             'transcode' => $method === 'transcode',
             'playback' => $method,
             'buffering' => ($stream['state'] ?? '') === 'buffering',
+            'resolution' => (string) ($stream['resolution'] ?? ''),
             'bitrate_kbps' => is_int($stream['bitrate'] ?? null) && $stream['bitrate'] > 0 ? $stream['bitrate'] : null,
             'codecs' => self::streamCodecs($stream, 'stream'),
             'hw_decode' => (string) ($info['hwDecoding'] ?? ''),

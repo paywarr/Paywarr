@@ -148,6 +148,54 @@ is read, never when it is kept.
 A part that fails or takes too long is left out and logged; the others are shown. Several Tautulli count as one: when one
 of them is down, all keep the last good answer.
 
+Plex progress comes from the configured Tracearr or Tautulli source. A Plex connection alone gives customers a way into
+Plex. Jellyfin 10.9 or newer also reads resume progress directly for the linked Jellyfin user. Resume and Next Up are
+independent. Continue watching shows known progress even if a title's artwork is unavailable.
+
+Watch checks configured direct Jellyfin connections through Jellyfin's authenticated system endpoint, independently of
+playback monitoring. A refused API key leaves the connection status unknown. The check is per configured connection,
+including additional servers on a subscription, and does not create outage announcements. Active Jellyfin playback and
+position for the linked user can also come from native sessions when a connected playback monitor does not cover that
+server. Native sessions are read-only and do not supply historical playback events.
+
+### Tracearr account mapping
+
+Tracearr's public v2 `streams` endpoint serves the connected media servers. Its `username` is an
+identity display label and may differ from the actual media username. Paywarr resolves it through
+`users` on the same Tracearr server ID. Ambiguous labels are left out. History uses the per-server
+account ID that Tracearr returns with each play. Where Paywarr has the media account's own ID and a
+linked Tracearr server, it uses those IDs to retain access after a rename and reject namesakes on
+another server. Older grants can still use the uniquely matched account name on their server.
+
+If Watch, My devices or Check my playback has no matched live Jellyfin session, a direct Jellyfin
+connection can supply the linked account's session. A connection with a matched external session
+is read from the external source only. This fallback does not add plays to My stats. Direct Play,
+transcoding, resolution and bitrate are shown where the source reports them.
+
+In Integration Center, run **Test** on Tracearr for a timestamped sample of the live feed and the
+account directory. Zero active streams, an unavailable endpoint, denied access, and unresolved
+accounts are distinct results. The sample contains counts only. Check **This server in Tracearr**
+on the media connection if its automatic server link is missing.
+
+### How fresh playback and history are
+
+- **Check my playback** reads Tracearr or Tautulli, native Silo, and any needed native Jellyfin
+  sessions on each request. Responses are private and non-cacheable. The route allows 20 requests
+  per minute. A missing or failed live read does not wait for a scheduled synchronization job.
+- **Watch** shares a live sample for 15 seconds and can keep the last answer for up to 60 seconds.
+  Continue watching keeps its per-customer shelves for 10 minutes (one minute after a failed read).
+  Its shared playback history is fresh for five minutes and is also refreshed by the hourly job
+  when it has recently been used. Native Jellyfin Resume and Next Up are independent of Tracearr.
+- **My stats** and normal history refresh on a visit after the 10-minute TTL, or after one minute for
+  empty or incomplete statistics. The explicit full history can be kept for one hour. My stats
+  reads Tracearr's counted playback history and aggregates. Native Jellyfin Resume can show a title
+  before Tracearr has counted it, and does not add a play to those totals.
+- In the [upstream Tracearr revision verified for this integration](https://github.com/connorgallopo/tracearr/blob/99efdb9a628258d0db1afb245edcdd889d081e9b/packages/shared/src/constants.ts#L516),
+  the live poller uses three seconds when active and ten seconds when idle. Tracearr initializes
+  duration on stop and counts segments with at least two minutes of measured playback or a watched
+  flag. Its daily-play aggregate has a 15-minute materialization policy and can also read recent
+  unmaterialized data. Those figures describe upstream defaults, not a measured delay on a shop.
+
 ## What the servers cannot do
 
 | Wish | Plex | Jellyfin | Emby | Silo |

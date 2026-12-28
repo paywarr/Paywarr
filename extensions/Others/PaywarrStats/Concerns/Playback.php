@@ -7,6 +7,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Paymenter\Extensions\Others\PaywarrStats\AdminOverview;
 use Paymenter\Extensions\Others\PaywarrStats\PlaybackCheck;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Throwable;
 
 /**
@@ -22,15 +24,18 @@ trait Playback
     {
         $user = Auth::user();
         try {
-            $check = $this->playbackFor($this->accountsOf($this->servicesOf($user)));
+            $services = $this->servicesOf($user);
+            $check = $this->playbackFor($this->accountsOf($services), $services);
         } catch (Throwable $e) {
-            Log::warning('Paywarr Stats: the playback check of user ' . $user->id . ' could not be made: ' . $e->getMessage());
+            Log::warning('Paywarr Stats: a playback check could not be completed.');
             $check = null;
         }
 
         $base = rtrim(route('extensions.paywarr-stats'), '/');
 
-        return $this->customerPage('stats-playback', self::t('Check my playback'), $this->playbackHtml($check, $base), ['check' => $check, 'base' => $base]);
+        $page = $this->customerPage('stats-playback', self::t('Check my playback'), $this->playbackHtml($check, $base), ['check' => $check, 'base' => $base]);
+
+        return response($page, 200, ['Cache-Control' => 'private, no-store']);
     }
 
     /**
@@ -38,7 +43,7 @@ trait Playback
      *
      * @return array{state: string, streams: array<int, array>, missing: string[]}
      */
-    public function playbackFor(array $accounts): array
+    public function playbackFor(array $accounts, array $services = []): array
     {
         if (!$accounts) {
             return ['state' => 'no_access', 'streams' => [], 'missing' => []];
@@ -48,22 +53,17 @@ trait Playback
         $failure = null;
         $nativeSilo = $this->configured('silo');
         $mapping = $nativeSilo ? trim((string) $this->config('silo_live_server')) : '';
-        if ($this->watchConfigured()) {
+        $kind = $this->watchKind();
+        $external = $kind === 'tracearr' || ($kind === 'tautulli' && in_array('plex', array_column($accounts, 'type'), true));
+        if ($external) {
             try {
-                foreach ($this->client()->streams() as $raw) {
+                $client = $this->client();
+                $rows = ($client instanceof TracearrClient || $client instanceof PlaySources) ? $client->customerStreams() : $client->streams();
+                foreach ($rows as $raw) {
                     if ($nativeSilo && PlaybackCheck::nativeCovers($raw, $mapping)) {
                         continue;
                     }
-                    $show = (string) ($raw['show_title'] ?? '');
-                    $streams[] = AdminOverview::tracearrPlayback($raw) + [
-                        'type' => strtolower((string) ($raw['server_type'] ?? '')),
-                        'username' => (string) ($raw['username'] ?? ''),
-                        'server' => (string) ($raw['server_name'] ?? ''),
-                        'title' => $show !== '' ? $show : (string) ($raw['media_title'] ?? ''),
-                        'sub' => $show !== '' ? (isset($raw['season_number'], $raw['episode_number']) ? sprintf('S%02dE%02d · ', $raw['season_number'], $raw['episode_number']) : '') . ($raw['media_title'] ?? '') : '',
-                        'device' => trim((string) ($raw['device'] ?? '')) ?: trim((string) ($raw['player'] ?? '')) ?: trim((string) ($raw['platform'] ?? '')),
-                        'paused' => ($raw['state'] ?? '') === 'paused',
-                    ];
+                    $streams[] = self::externalPlaybackRow($raw);
                 }
             } catch (Throwable $e) {
                 $failure ??= $e;
@@ -90,19 +90,60 @@ trait Playback
                 $missing[] = 'Silo';
             }
         }
-        if ($failure !== null && $streams === []) {
-            throw $failure;
-        }
         $mine = [];
+        $owned = [];
+        $unmapped = false;
         $onSilo = $nativeSilo ? $this->siloAccounts($accounts) : [];
         foreach ($streams as $stream) {
+            if (!empty($stream['account_unmapped'])) {
+                foreach ($accounts as $account) {
+                    if (($account['type'] ?? '') === $stream['type'] && ($account['tracearr_server_id'] ?? '') === $stream['server_id']
+                        && strcasecmp((string) ($account['username'] ?? ''), $stream['username']) === 0) {
+                        $unmapped = true;
+                        break;
+                    }
+                }
+            }
             if (PlaybackCheck::mine($stream, isset($stream['user_id']) ? $onSilo : $accounts, $mapping !== '')) {
-                // Only what the page shows; the user's ID and name stay here.
-                $mine[] = array_diff_key($stream, ['user_id' => 1, 'username' => 1]) + ['advice' => PlaybackCheck::advice($stream, fn (string $text, array $replace = []) => self::t($text, $replace))];
+                $owned[] = $stream;
             }
         }
 
-        return ['state' => 'ok', 'streams' => $mine, 'missing' => $missing];
+        $native = $services ? self::paywarr('customerJellyfinPlayback')?->customerJellyfinPlayback($services, $owned, $client ?? null, fresh: true) : null;
+        foreach ($native['rows'] ?? [] as $raw) {
+            $owned[] = self::externalPlaybackRow($raw);
+        }
+        if (!empty($native['unavailable'])) {
+            $missing[] = 'Jellyfin';
+        }
+        if ($failure !== null && $streams === [] && empty($native['checked'])) {
+            throw $failure;
+        }
+        foreach ($owned as $stream) {
+            $mine[] = array_diff_key($stream, ['user_id' => 1, 'username' => 1, 'server_id' => 1, 'external_user_id' => 1, 'account_unmapped' => 1])
+                + ['advice' => PlaybackCheck::advice($stream, fn (string $text, array $replace = []) => self::t($text, $replace))];
+        }
+
+        return ['state' => !$external && !$nativeSilo && empty($native['checked']) ? 'unsupported' : ($unmapped && !$mine ? 'unmapped' : 'ok'),
+            'streams' => $mine, 'missing' => $missing];
+    }
+
+    private static function externalPlaybackRow(array $raw): array
+    {
+        $show = (string) ($raw['show_title'] ?? '');
+
+        return AdminOverview::tracearrPlayback($raw) + [
+            'type' => strtolower((string) ($raw['server_type'] ?? '')),
+            'server_id' => (string) ($raw['server_id'] ?? ''),
+            'external_user_id' => (string) ($raw['external_user_id'] ?? ''),
+            'account_unmapped' => !empty($raw['account_unmapped']),
+            'username' => (string) ($raw['username'] ?? ''),
+            'server' => (string) ($raw['server_name'] ?? ''),
+            'title' => $show !== '' ? $show : (string) ($raw['media_title'] ?? ''),
+            'sub' => $show !== '' ? (isset($raw['season_number'], $raw['episode_number']) ? sprintf('S%02dE%02d · ', $raw['season_number'], $raw['episode_number']) : '') . ($raw['media_title'] ?? '') : '',
+            'device' => trim((string) ($raw['device'] ?? '')) ?: trim((string) ($raw['player'] ?? '')) ?: trim((string) ($raw['platform'] ?? '')),
+            'paused' => ($raw['state'] ?? '') === 'paused',
+        ];
     }
 
     public function playbackHtml(?array $check, string $statsUrl = '/stats'): string
@@ -118,6 +159,12 @@ trait Playback
         }
         if ($check['state'] === 'no_access') {
             return $html . '<p class="ps-card ps-note">' . $e(self::t('You can check your playback once you have created your user.')) . '</p></div>';
+        }
+        if (in_array($check['state'], ['unmapped', 'unsupported'], true)) {
+            $message = $check['state'] === 'unmapped'
+                ? 'Some live playback could not be linked to a media account.'
+                : 'No connected source can check live playback.';
+            return $html . '<p class="ps-card ps-note">' . $e(self::t($message)) . '</p></div>';
         }
         foreach ($check['missing'] as $source) {
             $html .= '<p class="ps-card ps-note">' . $e(self::t(':source can\'t be reached right now, so what plays there is missing here.', ['source' => $source])) . '</p>';
@@ -137,6 +184,9 @@ trait Playback
                 if (!empty($stream['codecs'][$kind])) {
                     $details[] = $label . ' ' . $stream['codecs'][$kind];
                 }
+            }
+            if (!empty($stream['resolution'])) {
+                $details[] = $stream['resolution'];
             }
             if (!empty($stream['bitrate_kbps'])) {
                 $details[] = number_format($stream['bitrate_kbps'] / 1000, 1, self::t('.'), self::t(',')) . ' Mbps';

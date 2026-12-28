@@ -136,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
         if STATE.get("history_down") and path == "/history":
             return self.send_json(503, {"message": "offline"})
         if method == "GET" and path == "/users":
+            if STATE.get("directory_status"):
+                return self.send_json(STATE["directory_status"], {"message": "Directory unavailable"})
             if STATE.get("repeat_cursor"):
                 return self.send_json(200, {"data": [], "meta": {"nextCursor": "0"}})
             start = int(query.get("cursor", "0") or 0)

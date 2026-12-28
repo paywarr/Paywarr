@@ -109,15 +109,67 @@ class OwnClient implements MediaAccessClient
     public function watching(int $user, int $limit = 20): array
     {
         if ($this->type !== 'jellyfin') {
-            return ['resume' => [], 'next' => []];
+            return ['resume' => [], 'next' => [], 'unread' => false];
         }
         $id = rawurlencode($this->remoteId('users', $user));
         $rows = fn (string $path) => array_values(array_filter((array) ($this->json('GET', $path)['Items'] ?? []), fn ($item) => is_array($item) && preg_match('/^[A-Za-z0-9-]{1,64}$/', (string) ($item['Id'] ?? '')) === 1));
 
-        return [
-            'resume' => $rows("/UserItems/Resume?userId=$id&limit=$limit&includeItemTypes=Movie,Episode&enableTotalRecordCount=false"),
-            'next' => $rows("/Shows/NextUp?userId=$id&limit=$limit&enableResumable=false&enableTotalRecordCount=false"),
-        ];
+        $result = ['resume' => [], 'next' => [], 'unread' => false];
+        foreach ([
+            'resume' => "/UserItems/Resume?userId=$id&limit=$limit&includeItemTypes=Movie,Episode&enableTotalRecordCount=false",
+            'next' => "/Shows/NextUp?userId=$id&limit=$limit&enableResumable=false&enableTotalRecordCount=false",
+        ] as $kind => $path) {
+            try {
+                $result[$kind] = $rows($path);
+            } catch (WizarrException $error) {
+                $result['unread'] = $result['unread'] || !$error->isNotFound();
+            }
+        }
+
+        return $result;
+    }
+
+    /** The native user's current media sessions, without any control IDs. */
+    public function playing(int $user): array
+    {
+        if ($this->type !== 'jellyfin') {
+            return [];
+        }
+        $id = strtolower($this->remoteId('users', $user));
+        $rows = [];
+        foreach ($this->json('GET', '/Sessions?activeWithinSeconds=180') as $session) {
+            if (!is_array($session) || strtolower((string) ($session['UserId'] ?? '')) !== $id || !is_array($session['NowPlayingItem'] ?? null)) {
+                continue;
+            }
+
+            $item = $session['NowPlayingItem'];
+            $state = is_array($session['PlayState'] ?? null) ? $session['PlayState'] : [];
+            $transcode = is_array($session['TranscodingInfo'] ?? null) ? $session['TranscodingInfo'] : [];
+            $method = (string) ($state['PlayMethod'] ?? '');
+            $rows[] = [
+                'server_type' => 'jellyfin',
+                'video_decision' => match ($method) {
+                    'DirectPlay' => 'directplay',
+                    'DirectStream' => 'copy',
+                    'Transcode' => 'transcode',
+                    default => null,
+                },
+                'bitrate' => is_numeric($transcode['Bitrate'] ?? null) ? (int) round($transcode['Bitrate'] / 1000) : null,
+                'resolution' => !empty($transcode['Height']) ? (int) $transcode['Height'] . 'p' : '',
+                'username' => (string) ($session['UserName'] ?? ''),
+                'media_title' => (string) ($item['Name'] ?? ''),
+                'show_title' => (string) ($item['SeriesName'] ?? ''),
+                'season_number' => $item['ParentIndexNumber'] ?? null,
+                'episode_number' => $item['IndexNumber'] ?? null,
+                'duration_ms' => intdiv((int) ($item['RunTimeTicks'] ?? 0), 10000),
+                'progress_ms' => isset($state['PositionTicks']) ? intdiv((int) $state['PositionTicks'], 10000) : null,
+                'device' => (string) ($session['DeviceName'] ?? ''),
+                'player' => (string) ($session['Client'] ?? ''),
+                'state' => !empty($state['IsPaused']) ? 'paused' : 'playing',
+            ];
+        }
+
+        return $rows;
     }
 
     /** An answer as a picture; null when it is something else, or a drawing that could carry a script. */

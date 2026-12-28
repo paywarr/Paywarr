@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Paymenter\Extensions\Servers\Paywarr\Shared;
+use Paymenter\Extensions\Servers\Paywarr\PlaySource;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Throwable;
 
 /**
@@ -76,7 +79,7 @@ trait MediaExperience
             'community' => !$this->showsMedia('community') ? [] : $quietly(fn () => $this->dashboardCommunity($user)),
             'links' => $quietly(fn () => $this->mediaLinks($user)),
             // From the last answer that was kept: true, false, or null when nobody has asked lately.
-            'started' => is_array($kept = Cache::get('paywarr:plays:v3:' . $user->id)) ? ($kept['continue'] ?? []) !== [] : null,
+            'started' => is_array($kept = Cache::get('paywarr:plays:v4:' . $user->id)) ? ($kept['continue'] ?? []) !== [] : null,
             'later' => $running !== [] ? $this->routeOr('extensions.wizarr.dashboard.more', '/paywarr/dashboard/more') : null,
         ];
     }
@@ -132,8 +135,9 @@ trait MediaExperience
     {
         $ext = $this->forServiceServer($service);
         $servers = [];
+        $nativeStatus = self::storeGet('status_native_jellyfin', []);
         foreach ($ext->grantKeys($properties) as $grant) {
-            [$name, $users, $invite, $direct, $type, $url] = $ext->withGrant((string) $grant, function () use ($ext, $properties, $settings, $service) {
+            [$name, $users, $invite, $direct, $type, $url, $statusKey] = $ext->withGrant((string) $grant, function () use ($ext, $properties, $settings, $service, $grant) {
                 $view = $ext->grantView($properties);
                 $users = $ext->parseUsers((string) ($view[self::PROP_USERS] ?? ''));
                 $direct = $ext->isOwn() || $ext->isSilo();
@@ -151,12 +155,27 @@ trait MediaExperience
                 }
                 $url = $direct && $users && $service->status === 'active' ? $ext->watchUrl($settings, $properties) : '';
 
-                return [(string) ($view[self::PROP_SERVER_LABEL] ?? ''), $users, (string) ($view[self::PROP_INVITE_URL] ?? ''), $direct, $type, $url];
+                $statusKey = null;
+                if ($direct && $type === 'jellyfin') {
+                    try {
+                        $connection = $ext->grantConnection();
+                        $ext->assertGrantConnection($properties);
+                        $serverId = $ext->isAdditionalGrant((string) $grant)
+                            ? (int) $grant - self::ADDITIONAL_SERVER_OFFSET : (int) ($service->product->server_id ?? 0);
+                        if ($connection->isOwn() && ($connection->config('media_type') ?: 'jellyfin') === 'jellyfin') {
+                            $statusKey = $connection->nativeJellyfinStatusKey($serverId);
+                        }
+                    } catch (\Paymenter\Extensions\Servers\Paywarr\WizarrException) {
+                        // A removed or replaced connection cannot report health for the recorded grant.
+                    }
+                }
+
+                return [(string) ($view[self::PROP_SERVER_LABEL] ?? ''), $users, (string) ($view[self::PROP_INVITE_URL] ?? ''), $direct, $type, $url, $statusKey];
             });
             $name = $name !== '' && !preg_match('/^server \d+$/', $name) ? $name : ucfirst($type);
             // Extra seats are on the same server: one row, with every user.
             $key = $direct ? (string) (int) $grant : strtolower($type . '|' . $name);
-            $servers[$key] ??= ['name' => $name, 'type' => $type, 'users' => [], 'invite' => '', 'direct' => $direct, 'url' => ''];
+            $servers[$key] ??= ['name' => $name, 'type' => $type, 'users' => [], 'invite' => '', 'direct' => $direct, 'url' => '', 'status_key' => $statusKey];
             if ($url !== '') {
                 $servers[$key]['url'] = $url;
             }
@@ -175,20 +194,28 @@ trait MediaExperience
             $row = ['name' => $name, 'type' => $server['type'],
                 'users' => array_values(array_unique($server['users'])),
                 'open' => $server['users'] ? $open : null, 'create' => $invited ?? ($server['users'] || $server['direct'] ? null : $named($create))];
-            $rows[] = $row + self::mediaServerState($row['type'], $row['name'], (int) ($service->product->server_id ?? 0), $uptime, $now);
+            $native = $nativeStatus[$server['status_key'] ?? ''] ?? [];
+            $directJellyfin = $server['status_key'] !== null;
+            $state = self::mediaServerState($row['type'], $row['name'], (int) ($service->product->server_id ?? 0), $uptime, $now, $directJellyfin);
+            if ($state['up'] === null && ($native['checked'] ?? 0) > $now - self::GONE_AFTER_SECONDS) {
+                $state = ['up' => $native['up'], 'since' => $native['since'], 'uptime' => null];
+            }
+            $rows[] = $row + $state;
         }
 
         return $rows;
     }
 
     /** What the monitor knows of a server: up (null: not watched, or not looked at lately), since, and uptime over 30 days. */
-    private static function mediaServerState(string $type, string $name, int $server, array $uptime, int $now): array
+    private static function mediaServerState(string $type, string $name, int $server, array $uptime, int $now, bool $namedOnly = false): array
     {
         $state = self::storeGet('status_servers', []);
         $same = array_filter($state, fn ($s) => $type !== '' && ($s['type'] ?? '') === $type && ($s['checked'] ?? 0) > $now - 900);
-        $found = array_filter($same, fn ($s) => strcasecmp((string) ($s['name'] ?? ''), $name) === 0)
-            ?: array_filter($same, fn ($s) => in_array($server, $s['servers'] ?? [], true))
-            ?: (count($same) === 1 ? $same : []);
+        $found = array_filter($same, fn ($s) => strcasecmp((string) ($s['name'] ?? ''), $name) === 0);
+        if (!$found && !$namedOnly) {
+            $found = array_filter($same, fn ($s) => in_array($server, $s['servers'] ?? [], true))
+                ?: (count($same) === 1 ? $same : []);
+        }
         $key = count($found) === 1 ? (string) array_key_first($found) : null;
 
         return ['up' => $key === null ? null : (bool) $state[$key]['up'], 'since' => $key === null ? null : (int) ($state[$key]['since'] ?? 0), 'uptime' => $key === null ? null : ($uptime[$key]['percent'] ?? null)];
@@ -294,11 +321,13 @@ trait MediaExperience
         $source = $this->playSource();
         $services = $this->deviceServices($user);
         $rows = [];
+        $covered = [];
         // One question to each source for everyone who opens their dashboard in the same quarter minute.
         if ($source && ($accounts = $this->deviceAccounts($services))) {
-            $asked[] = Shared::PLAYING;
+            $asked[] = $key = self::playbackCacheKey(Shared::PLAYING, $source);
             try {
-                $rows = self::streamsFor(Shared::get(Shared::PLAYING, 15, fn () => $source->streams(), 60), $accounts);
+                $rows = self::streamsFor(Shared::get($key, 15, fn () => ($source instanceof TracearrClient || ($source instanceof PlaySources && $source->name() === 'Tracearr')) ? $source->customerStreams() : $source->streams(), 60), $accounts);
+                $covered = $this->jellyfinCoverage($rows);
             } catch (Throwable) {
                 // Shared has noted why; Silo may still answer.
             }
@@ -316,7 +345,60 @@ trait MediaExperience
             }
         }
 
+        array_push($rows, ...$this->nativeJellyfinPlaying($services, $covered, $asked));
+
         return array_map(self::playingRow(...), $rows);
+    }
+
+    private function jellyfinCoverage(array $rows): array
+    {
+        $ids = array_column(array_filter($rows, fn ($row) => ($row['type'] ?? $row['server_type'] ?? '') === 'jellyfin'), 'server_id');
+
+        return $ids ? array_filter($this->playServers(), fn ($link) => in_array($link['id'], $ids, true)) : [];
+    }
+
+    /** Read-only fallback for customer pages which already verified ownership of their external rows. */
+    public function customerJellyfinPlayback(iterable $services, array $ownedRows, ?PlaySource $source, bool $fresh = false): array
+    {
+        $rows = array_values(array_filter($ownedRows, fn ($row) => ($row['type'] ?? $row['server_type'] ?? '') === 'jellyfin'));
+        $current = $rows ? $this->playSource() : null;
+        if ($rows && (!($source instanceof TracearrClient || $source instanceof PlaySources)
+            || !($current instanceof TracearrClient || $current instanceof PlaySources) || $source->scope() !== $current->scope())) {
+            // Different directories may describe the same server. Do not mix their live rows.
+            return ['rows' => [], 'checked' => false, 'unavailable' => false];
+        }
+        $asked = [];
+        $failed = false;
+        $native = $this->nativeJellyfinPlaying($services, $this->jellyfinCoverage($rows), $asked, $fresh, $failed);
+
+        return ['rows' => $native, 'checked' => $asked !== [],
+            'unavailable' => $failed || (!$fresh && array_filter($asked, fn ($key) => Shared::state($key, 15)['state'] === 'away') !== [])];
+    }
+
+    /** Native playback on connections the current external source does not cover. */
+    private function nativeJellyfinPlaying(iterable $services, array $covered, array &$asked, bool $fresh = false, ?bool &$failed = null): array
+    {
+        $rows = [];
+        $seen = [];
+        foreach ($this->nativeJellyfinAccounts($services) as [$identity, , $label, $user, $client]) {
+            $key = Shared::PLAYING . ':jellyfin:' . hash('sha256', $identity) . ':' . $user;
+            if (isset($covered[$identity]) || isset($seen[$key])) {
+                continue;
+            }
+
+            $asked[] = $key;
+            try {
+                $answer = $fresh ? $client->playing($user) : Shared::get($key, 15, fn () => $client->playing($user), 60);
+                foreach ($answer as $session) {
+                    $rows[] = ['server_name' => $label] + $session;
+                }
+            } catch (\Paymenter\Extensions\Servers\Paywarr\WizarrException) {
+                $failed = true;
+            }
+            $seen[$key] = true;
+        }
+
+        return $rows;
     }
 
     /** A session of Silo's with the names a play source uses. No "id": Paywarr cannot stop it. */
@@ -356,14 +438,14 @@ trait MediaExperience
     private function mediaStates(array $playing = []): array
     {
         $none = ['state' => 'none', 'at' => null];
-        $watch = $this->playSource() !== null;
+        $source = $this->playSource();
         $coming = array_map(fn (array $arr) => Shared::state(self::comingKey($arr, 30), 1800), $this->arrConnections());
         $worst = fn (string $state, array $of) => array_values(array_filter($of, fn (array $one) => $one['state'] === $state))[0] ?? null;
-        $playing = array_map(fn (string $key) => Shared::state($key, 15), $playing ?: ($watch ? [Shared::PLAYING] : []));
+        $playing = array_map(fn (string $key) => Shared::state($key, 15), $playing ?: ($source ? [self::playbackCacheKey(Shared::PLAYING, $source)] : []));
 
         return [
             'playing' => $playing === [] ? $none : ($worst('away', $playing) ?? $worst('old', $playing) ?? reset($playing)),
-            'plays' => $watch ? Shared::state(Shared::PLAYS, 300) : $none,
+            'plays' => $source ? Shared::state(self::playbackCacheKey(Shared::PLAYS, $source), 300) : $none,
             // One Sonarr away while another answers: the list is there, and not complete.
             'coming' => $coming === [] ? $none : ($worst('away', $coming) ?? $worst('old', $coming) ?? reset($coming)),
         ];
@@ -372,7 +454,7 @@ trait MediaExperience
     /** Every hour: what a customer asked for within a day is asked for again, so the first one of the day does not see yesterday's. */
     private function renewShared(): void
     {
-        foreach ([Shared::PLAYS => fn () => $this->recentPlays(), Shared::SHELVES => fn () => $this->shelves(), 'paywarr:coming:asked' => fn () => $this->comingSoon()] as $key => $read) {
+        foreach ([self::playbackCacheKey(Shared::PLAYS, $this->playSource()) => fn () => $this->recentPlays(), Shared::SHELVES => fn () => $this->shelves(), 'paywarr:coming:asked' => fn () => $this->comingSoon()] as $key => $read) {
             try {
                 Cache::get($key) === null ?: $read();
             } catch (Throwable) {
@@ -381,11 +463,24 @@ trait MediaExperience
         }
     }
 
+    private static function playbackCacheKey(string $key, ?PlaySource $source): string
+    {
+        if ($source instanceof TracearrClient || ($source instanceof PlaySources && $source->name() === 'Tracearr')) {
+            return $key . ':accounts:' . $source->scope();
+        }
+
+        return $key;
+    }
+
     /** Everyone's plays of the last 30 days, asked once for all customers; every reader filters with ownsDeviceRow(). */
     private function recentPlays(): array
     {
         $source = $this->playSource();
 
-        return $source === null ? [] : Shared::get(Shared::PLAYS, 300, fn () => $source->history(time() - 30 * 86400, 3000));
+        return $source === null ? [] : Shared::get(
+            self::playbackCacheKey(Shared::PLAYS, $source),
+            300,
+            fn () => ($source instanceof TracearrClient || $source instanceof PlaySources) ? $source->customerHistory(time() - 30 * 86400, 3000) : $source->history(time() - 30 * 86400, 3000),
+        );
     }
 }

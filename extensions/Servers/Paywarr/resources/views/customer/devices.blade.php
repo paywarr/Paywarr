@@ -4,13 +4,14 @@
 @php($line = 'display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.6rem 0;border-top:1px solid rgba(127,127,127,.2)')
 <div class="bg-background-secondary" style="border-radius:1rem;padding:1.1rem 1.3rem;margin-bottom:1rem"><div style="font-weight:700;font-size:1.1rem;margin-bottom:.6rem">{{ $t('Playing now') }}</div>
     @foreach ($streams as $s)
-        <div style="{{ $line }}"><div><div style="font-weight:600">{{ trim((string) ($s['show_title'] ?? '')) !== '' ? $s['show_title'] . ' · ' . ($s['media_title'] ?? '') : ($s['media_title'] ?? '') }}</div><div style="opacity:.7;font-size:.9rem">{{ trim(($s['device'] ?? '') . ' · ' . ($s['player'] ?? ''), ' ·') }}{{ trim((string) ($s['profile'] ?? '')) !== '' ? ' · ' . $t('profile :name', ['name' => $s['profile']]) : '' }} · {{ $t('since :time', ['time' => date('H:i', strtotime((string) ($s['started_at'] ?? 'now')))]) }}</div></div>
-            <form method="post">@csrf<input type="hidden" name="stop" value="{{ $s['id'] }}"><button type="submit" class="border border-neutral rounded-lg px-3 py-1">{{ $t('Stop') }}</button></form></div>
+        @php($profile = is_array($s['profile'] ?? null) ? ($s['profile']['name'] ?? '') : ($s['profile'] ?? ''))
+        <div style="{{ $line }}"><div><div style="font-weight:600">{{ trim((string) ($s['show_title'] ?? '')) !== '' ? $s['show_title'] . ' · ' . ($s['media_title'] ?? '') : ($s['media_title'] ?? '') }}</div><div style="opacity:.7;font-size:.9rem">{{ trim(($s['device'] ?? '') . ' · ' . ($s['player'] ?? ''), ' ·') }}{{ trim((string) $profile) !== '' ? ' · ' . $t('profile :name', ['name' => $profile]) : '' }}@if (!empty($s['started_at'])) · {{ $t('since :time', ['time' => date('H:i', strtotime((string) $s['started_at']))]) }}@endif</div></div>
+            @if (!empty($s['id']))<form method="post">@csrf<input type="hidden" name="stop" value="{{ $s['id'] }}"><button type="submit" class="border border-neutral rounded-lg px-3 py-1">{{ $t('Stop') }}</button></form>@endif</div>
     @endforeach
-    @if ($streams)
+    @if (array_filter(array_column($streams, 'id')))
         <p style="opacity:.7;font-size:.85rem;margin-top:.6rem">{{ $t('Something you don\'t recognise? Stop it and choose a new password below.') }}</p>
-    @else
-        <p style="opacity:.8">{{ $available ? $t('Nothing is playing on your users right now.') : $t('This isn\'t available on this server.') }}</p>
+    @elseif (!$streams)
+        <p style="opacity:.8">{{ ($unavailable ?? false) ? $t('Your playback can\'t be checked right now. Please try again later.') : ($available ? $t('Nothing is playing on your users right now.') : $t('This isn\'t available on this server.')) }}</p>
     @endif
 </div>
 <div class="bg-background-secondary" style="border-radius:1rem;padding:1.1rem 1.3rem;margin-bottom:1rem"><div style="font-weight:700;font-size:1.1rem;margin-bottom:.6rem">{{ $t('Devices, last 30 days') }}</div>

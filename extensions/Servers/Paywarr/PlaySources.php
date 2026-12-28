@@ -37,6 +37,21 @@ final class PlaySources implements PlaySource
         return $this->each(fn (PlaySource $source) => $source->streams());
     }
 
+    public function customerStreams(): array
+    {
+        return $this->each(fn (PlaySource $source) => $source instanceof TracearrClient ? $source->customerStreams() : $source->streams());
+    }
+
+    public function customerHistory(int $since, int $max): array
+    {
+        return $this->newest(fn (PlaySource $source) => $source instanceof TracearrClient ? $source->customerHistory($since, $max) : $source->history($since, $max), 'started_at', $max);
+    }
+
+    public function scope(): string
+    {
+        return hash('sha256', serialize(array_map(fn (PlaySource $source) => $source instanceof TracearrClient ? $source->scope() : $source::class, $this->sources)));
+    }
+
     public function terminate(string $sessionId, string $reason): void
     {
         [$source, $id] = $this->from($sessionId);

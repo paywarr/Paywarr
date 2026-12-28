@@ -71,6 +71,9 @@ test('watch: Jellyfin tells what one user started and what comes next, by its ow
         $found = mediaCall($ext, 'ownWatching', [$service]);
         same([['Harbour', 40.0, 3600000, 'cover:9:m1', 'art:9:m1']], array_map(fn ($p) => [$p['title'], round($p['percent'], 1), $p['left'], $p['path'], $p['art']], $found['resume']), 'hers, not Bo\'s, and nothing with an ID that is none');
         same([['Tides', 'The Third', 1, 3, 'cover:9:s1', 'e3']], array_map(fn ($p) => [$p['show'], $p['title'], $p['season'], $p['episode'], $p['path'], $p['id']], $found['next']), 'the series\' poster, the episode\'s own link');
+        stub('/_test/set', ['jellyfin' => ['next' => ['u-anna' => 503]]]);
+        $partial = mediaCall($ext, 'ownWatching', [$service]);
+        same([$found['resume'], [], true], [$partial['resume'], $partial['next'], $partial['unread']], 'Next Up failing keeps valid Resume items');
 
         $older = ['title' => 'Harbour', 'show' => '', 'percent' => 12.0, 'watched' => false, 'path' => '/p', 'at' => time() - 7200];
         $plays = [$found['resume'][0], $older];
@@ -89,10 +92,136 @@ test('watch: Jellyfin tells what one user started and what comes next, by its ow
         same([], mediaCall($ext, 'ownWatching', [$service])['resume'], 'an answer that is none: nothing');
         \TestWizarr::$additionalServers = [(object) ['id' => 9, 'name' => 'North', 'extension' => 'Paywarr', 'settings' => settings(['api_key' => 'changed'] + $settings)]];
         same(['resume' => [], 'next' => [], 'unread' => true], mediaCall(own('jellyfin', ['api_key' => 'changed']), 'ownWatching', [$service]), 'refused: not known, which is not "nothing started"');
-        same(['resume' => [], 'next' => []], (new ReflectionMethod(Paywarr::class, 'ownClient'))->invoke(own('emby'))->watching(1), 'Emby is not asked');
+        same(['resume' => [], 'next' => [], 'unread' => false], (new ReflectionMethod(Paywarr::class, 'ownClient'))->invoke(own('emby'))->watching(1), 'Emby is not asked');
     } finally {
         \TestWizarr::$additionalServers = [];
         stub('/_test/reset');
+    }
+});
+
+test('watch: direct Jellyfin has connection status without a playback monitor', function () {
+    global $STUB;
+    $now = time();
+    $settings = ['backend' => 'own', 'media_type' => 'jellyfin', 'host' => $STUB . '/jellyfin', 'public_url' => 'https://watch.example.com', 'api_key' => 'jf-key'];
+    $service = viewer(1, 'North');
+    $service->product->server->settings = settings($settings);
+    $server = (object) ['id' => 9, 'name' => 'North', 'extension' => 'Paywarr', 'settings' => settings($settings)];
+    $other = (object) ['id' => 10, 'name' => 'North', 'extension' => 'Paywarr', 'settings' => settings(['host' => $STUB . '/other-jellyfin'] + $settings)];
+    \TestWizarr::$additionalServers = [$server, $other];
+    $ext = own();
+    $unrelated = [['server_name' => 'Another Jellyfin', 'server_type' => 'jellyfin', 'status' => 'up']];
+    $cards = fn (int $at) => mediaCall($ext, 'mediaServers', $service, props($service), [], [], [], [], $at);
+    try {
+        \App\Models\Property::$rows = [];
+        $ext->monitorStatus($now, [], []);
+        same(true, $cards($now)[0]['up'], 'the configured Jellyfin answers without Tracearr');
+        same(null, $cards($now + 601)[0]['up'], 'stale checks are unknown');
+        stub('/_test/set', ['jellyfin' => ['system_status' => 503]]);
+        $ext->monitorStatus($now + 60, [], []);
+        same(true, $cards($now + 60)[0]['up'], 'a single failure does not mark the connection unavailable');
+        $ext->monitorStatus($now + 120, [], []);
+        same(false, $cards($now + 120)[0]['up'], 'two failures mark the connection unavailable');
+        stub('/_test/set', ['jellyfin' => ['system_status' => 200]]);
+        $ext->monitorStatus($now + 180, [], []);
+        same(true, $cards($now + 180)[0]['up'], 'a successful check restores the connection');
+        $server->settings = settings(['api_key' => 'invalid'] + $settings);
+        $ext->monitorStatus($now + 240, $unrelated, []);
+        same(null, $cards($now + 240)[0]['up'], 'an unrelated server cannot substitute for invalid credentials');
+        same([], Paywarr::activeNotices($now + 240), 'no outage notice was created');
+    } finally {
+        \TestWizarr::$additionalServers = [];
+        \App\Models\Property::$rows = [];
+        stub('/_test/reset');
+    }
+});
+
+test('watch: standalone Jellyfin playback is scoped to the linked user and keeps unknown progress', function () {
+    global $STUB;
+    $host = $STUB . '/jellyfin';
+    $settings = ['backend' => 'own', 'media_type' => 'jellyfin', 'host' => $host, 'public_url' => 'https://watch.example.com', 'api_key' => 'jf-key'];
+    \TestWizarr::$additionalServers = [(object) ['id' => 9, 'name' => 'North', 'extension' => 'Paywarr', 'settings' => settings($settings)]];
+    $ext = own();
+    $service = viewer(1, 'North');
+    $service->product->server->settings = settings($settings);
+    $makeUser = fn ($id, $name) => ['Id' => $id, 'Name' => $name, 'Policy' => ['IsAdministrator' => false]];
+    $movie = ['Name' => 'Harbour', 'RunTimeTicks' => 60000000000];
+    $mine = ['Id' => 'session-a', 'UserId' => 'user-a', 'UserName' => 'anna', 'NowPlayingItem' => $movie, 'PlayState' => ['PositionTicks' => 24000000000, 'IsPaused' => true]];
+    $asked = [];
+    $method = new ReflectionMethod(Paywarr::class, 'nativeJellyfinPlaying');
+    $read = function (array $covered = []) use ($method, $ext, $service, &$asked) {
+        return $method->invokeArgs($ext, [[$service, $service], $covered, &$asked]);
+    };
+
+    try {
+        stub('/_test/set', ['jellyfin' => ['users' => [$makeUser('user-a', 'anna'), $makeUser('user-b', 'bo')], 'sessions' => [
+            $mine,
+            ['Id' => 'session-b', 'UserId' => 'user-b', 'UserName' => 'anna', 'NowPlayingItem' => ['Name' => 'Other customer']],
+            ['Id' => 'idle', 'UserId' => 'user-a', 'UserName' => 'anna'],
+            ['Id' => 'unknown', 'NowPlayingItem' => ['Name' => 'Unknown progress'], 'PlayState' => []] + $mine,
+        ]]]);
+        $client = mediaCall($ext, 'ownClient');
+        $local = array_column($client->users(), 'id', 'username');
+        $service->properties()->updateOrCreate(['key' => 'wizarr_users:1'], ['name' => 'users', 'value' => $local['anna'] . ':anna:jellyfin']);
+        $service->loadedProperties = null;
+        $rows = array_map(Paywarr::playingRow(...), $read());
+        same([['Harbour', 'North', 40, true, ''], ['Unknown progress', 'North', null, false, '']],
+            array_map(fn ($row) => [$row['title'], $row['server'], $row['percent'], $row['paused'], $row['id']], $rows),
+            'only active sessions of the current native user, once each, without control IDs');
+        same([], $read(['jellyfin|' . $host => ['id' => 'external-id']]), 'a linked playback monitor already covers the connection');
+        stub('/_test/set', ['jellyfin' => ['sessions' => []]]);
+        same(2, count($read()), 'Watch can reuse its short-lived session sample');
+        same(['rows' => [], 'checked' => true, 'unavailable' => false],
+            $ext->customerJellyfinPlayback([$service], [], null, fresh: true), 'the manual check sees the session stop immediately');
+        stub('/_test/set', ['jellyfin' => ['sessions_status' => 403]]);
+        same(['rows' => [], 'checked' => true, 'unavailable' => true],
+            $ext->customerJellyfinPlayback([$service], [], null, fresh: true), 'the manual check reports a refused request even with cached playback');
+        $service->properties()->updateOrCreate(['key' => 'paywarr_server_connection:1'], ['name' => 'connection', 'value' => hash('sha256', 'previous-server')]);
+        $service->loadedProperties = null;
+        same([], $read(), 'a grant pinned to another connection cannot use even a cached session');
+    } finally {
+        \Paymenter\Extensions\Servers\Paywarr\Shared::forget(...$asked);
+        \TestWizarr::$additionalServers = [];
+        stub('/_test/reset');
+    }
+});
+
+test('watch and devices: stable Tracearr accounts survive renames and cannot borrow another account', function () {
+    $id = 'f7936c05c91c46038db6c5134cad6b14';
+    $accounts = [
+        'jellyfin|previous-name' => ['#jelly-north' => $id],
+        '@jellyfin|' . $id => ['#jelly-north' => true],
+    ];
+    $mine = ['id' => 'mine', 'server_type' => 'jellyfin', 'server_id' => 'jelly-north',
+        'username' => 'renamed', 'external_user_id' => 'f7936c05-c91c-4603-8db6-c5134cad6b14'];
+    $rows = [$mine, ['id' => 'wrong-server', 'server_id' => 'jelly-south'] + $mine,
+        ['id' => 'wrong-user', 'username' => 'previous-name', 'external_user_id' => 'someone-else'] + $mine,
+        ['id' => 'ambiguous', 'account_unmapped' => true] + $mine];
+    same(['mine'], array_column(Paywarr::streamsFor($rows, $accounts), 'id'), 'exact server and remote account only');
+    $history = array_map(fn ($row) => $row + ['device' => $row['id'], 'user' => ['username' => $row['username']]], $rows);
+    same(['mine'], array_column(Paywarr::devicesFrom($history, $accounts), 'device'), 'history follows the same account proof');
+});
+
+test('watch: an owned Plex or Jellyfin title stays visible without a poster', function () {
+    $W = Paywarr::class;
+    $cache = \Illuminate\Support\Facades\Cache::class;
+    $user = (object) ['id' => 204];
+    $plex = ['title' => 'North Shore', 'type' => 'movie', 'server_type' => 'plex', 'id' => '42', 'path' => '', 'percent' => 40];
+    $jellyfin = ['title' => 'Harbour', 'type' => 'movie', 'server_type' => 'jellyfin', 'id' => 'm1', 'path' => 'cover:9:m1', 'percent' => 55];
+    $items = array_map(fn ($item) => $item + ['key' => $W::posterKey($item['path'])], $W::continueTitles([$plex, $jellyfin]));
+    $cache::put('paywarr:plays:v4:204', ['continue' => $items, 'seen' => [], 'next' => [], 'unread' => false], 60);
+    $cache::put('paywarr:posters:bad', [$W::posterKey($jellyfin['path']) => true], 60);
+    try {
+        $shelves = mediaCall(ext(), 'posterShelves', $user, [
+            ['label' => 'Open Plex', 'url' => 'https://app.plex.tv/'],
+            ['label' => 'Open Jellyfin', 'url' => 'https://watch.example.test/'],
+        ], [], ['one' => 'plex', 'two' => 'jellyfin']);
+        same([['North Shore', null, 'https://app.plex.tv/'], ['Harbour', null, 'https://watch.example.test/web/index.html#/details?id=m1']],
+            array_map(fn ($item) => [$item['title'], $item['src'], $item['url']], $shelves['continue']), 'the title and usable link are kept');
+        same([], $cache::get('paywarr:pictures:204'), 'no unusable poster path is granted');
+    } finally {
+        foreach (['paywarr:plays:v4:204', 'paywarr:posters:bad', 'paywarr:pictures:204', 'paywarr:pictures:kept:204'] as $key) {
+            $cache::forget($key);
+        }
     }
 });
 
