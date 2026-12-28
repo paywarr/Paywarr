@@ -66,10 +66,19 @@ final class AdmissionWorkflow
 
     public static function redeem(array $record, string $email, int $userId, bool $verified, string $token, int $now): array
     {
+        if (preg_match('/\A[a-f0-9]{64}\z/', $token) !== 1) {
+            throw new DomainException('Invitation is unavailable.');
+        }
+
+        return self::redeemDigest($record, $email, $userId, $verified, hash('sha256', $token), $now);
+    }
+
+    /** The digest has already been validated during native registration. */
+    public static function redeemDigest(array $record, string $email, int $userId, bool $verified, string $digest, int $now): array
+    {
         if ($record['state'] !== 'invited' || !$verified || $userId < 1
             || self::email($email) !== $record['email'] || $now >= $record['expires_at']
-            || preg_match('/\A[a-f0-9]{64}\z/', $token) !== 1
-            || !is_string($record['token_hash']) || !hash_equals($record['token_hash'], hash('sha256', $token))) {
+            || !is_string($record['token_hash']) || !hash_equals($record['token_hash'], $digest)) {
             throw new DomainException('Invitation is unavailable.');
         }
         $next = self::advance($record, 'approved', $record['actor'], $now);

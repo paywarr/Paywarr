@@ -33,7 +33,7 @@ final class AdmissionDelivery
             $body = match ($action) {
                 'decline' => 'Your application was not approved.',
                 'revoke' => 'Your shop access or invitation has been withdrawn. You can still manage existing services and invoices.',
-                default => "Visit $site/shop-access. If you have an account, sign in with this email address. Otherwise use this address and code to open registration. After signing in and verifying your email, redeem the single-use invitation.\n\n"
+                default => "Visit $site/shop-access. If you have an account, sign in with this email address, verify it if necessary and redeem the code. Otherwise register with this address and code. Your invitation will be redeemed when you verify your email.\n\n"
                     . $code . "\n\nExpires " . gmdate('Y-m-d H:i', $expires) . " UTC. This invitation allows shopping only. It does not create a subscription.",
             };
 

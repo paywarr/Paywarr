@@ -126,7 +126,31 @@ final class AdmissionRegistration
             throw ValidationException::withMessages(['email' => self::MESSAGE]);
         }
         $user->email = $email;
-        session()->forget(self::SESSION);
+        if (!isset(session()->get(self::SESSION)['digest'])) {
+            session()->forget(self::SESSION);
+        }
+    }
+
+    /** After the insert the registration can be pinned to the actual account ID. */
+    public static function bind(User $user): void
+    {
+        if (Auth::check() || $user->role_id !== null || !self::sessionAvailable()) {
+            return;
+        }
+        $grant = session()->get(self::SESSION);
+        if (!is_array($grant) || !is_string($grant['digest'] ?? null)) {
+            return;
+        }
+        try {
+            $store = new AdmissionStore;
+            if (in_array($store->mode(), ['application', 'invite'], true) && self::allows((string) $user->email)) {
+                $store->rememberRegistration((int) $user->id, $grant['digest']);
+            }
+        } catch (Throwable) {
+            // The account still has to verify its email. Manual redemption remains available.
+        } finally {
+            session()->forget(self::SESSION);
+        }
     }
 
     private static function matches(?array $record, string $digest): bool
