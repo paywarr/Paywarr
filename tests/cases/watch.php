@@ -147,7 +147,7 @@ test('watch: standalone Jellyfin playback is scoped to the linked user and keeps
     $movie = ['Name' => 'Harbour', 'RunTimeTicks' => 60000000000];
     $mine = ['Id' => 'session-a', 'UserId' => 'user-a', 'UserName' => 'anna', 'NowPlayingItem' => $movie, 'PlayState' => ['PositionTicks' => 24000000000, 'IsPaused' => true]];
     $asked = [];
-    $method = new ReflectionMethod(Paywarr::class, 'nativeJellyfinPlaying');
+    $method = new ReflectionMethod(Paywarr::class, 'nativePlaying');
     $read = function (array $covered = []) use ($method, $ext, $service, &$asked) {
         return $method->invokeArgs($ext, [[$service, $service], $covered, &$asked]);
     };
@@ -226,6 +226,46 @@ test('watch and devices: stable Tracearr accounts survive renames and cannot bor
     same(['mine'], array_column(Paywarr::streamsFor($rows, $accounts), 'id'), 'exact server and remote account only');
     $history = array_map(fn ($row) => $row + ['device' => $row['id'], 'user' => ['username' => $row['username']]], $rows);
     same(['mine'], array_column(Paywarr::devicesFrom($history, $accounts), 'device'), 'history follows the same account proof');
+});
+
+test('watch: Emby live fallback reads the pinned user, reports measured playback and checks afresh', function () {
+    global $STUB;
+    $host = $STUB . '/emby';
+    $settings = ['backend' => 'own', 'media_type' => 'emby', 'host' => $host, 'public_url' => 'https://watch.example.com', 'api_key' => 'jf-key'];
+    \TestWizarr::$additionalServers = [(object) ['id' => 11, 'name' => 'Emby North', 'extension' => 'Paywarr', 'settings' => settings($settings)]];
+    $ext = own('emby');
+    $service = viewer(1, 'Emby North', 'emby');
+    $service->product->server->settings = settings($settings);
+    $session = ['Id' => 'private-session-id', 'UserId' => 'emby-a', 'UserName' => 'anna', 'DeviceName' => 'TV',
+        'NowPlayingItem' => ['Name' => 'River', 'RunTimeTicks' => 60000000000],
+        'PlayState' => ['PositionTicks' => 24000000000, 'PlayMethod' => 'Transcode'],
+        'TranscodingInfo' => ['Bitrate' => 923000, 'Height' => 720]];
+    try {
+        stub('/_test/set', ['emby' => [
+            'users' => [['Id' => 'emby-a', 'Name' => 'anna'], ['Id' => 'emby-b', 'Name' => 'bo']],
+            'sessions' => [$session, ['UserId' => 'emby-b', 'NowPlayingItem' => ['Name' => 'Another user']] + $session],
+        ]]);
+        $client = mediaCall($ext, 'ownClient');
+        $local = array_column($client->users(), 'id', 'username');
+        $service->properties()->updateOrCreate(['key' => 'wizarr_users:1'], ['name' => 'users', 'value' => $local['anna'] . ':anna:emby']);
+        $service->loadedProperties = null;
+        same(false, $ext->customerNativePlayback([$service], [], null, fresh: true)['checked'], 'unbound native account IDs are not treated as ownership');
+
+        $service->properties()->updateOrCreate(['key' => 'paywarr_server_connection:1'], ['name' => 'connection', 'value' => hash('sha256', 'emby|' . $host)]);
+        $service->loadedProperties = null;
+        $result = $ext->customerNativePlayback([$service, $service], [], null, fresh: true);
+        same([true, [], ['River']], [$result['checked'], $result['missing'], array_column($result['rows'], 'media_title')], 'one scoped session from Emby');
+        $row = $result['rows'][0];
+        same(['emby', 'transcode', 923, '720p', 2400000, null], [$row['server_type'], $row['video_decision'], $row['bitrate'], $row['resolution'], $row['progress_ms'], $row['id'] ?? null], 'documented Emby fields without a session control ID');
+
+        stub('/_test/set', ['emby' => ['sessions' => []]]);
+        same(['rows' => [], 'checked' => true, 'missing' => []], $ext->customerNativePlayback([$service], [], null, fresh: true), 'a manual check sees the stopped session');
+        stub('/_test/set', ['emby' => ['sessions_status' => 403]]);
+        same(['rows' => [], 'checked' => true, 'missing' => ['Emby']], $ext->customerNativePlayback([$service], [], null, fresh: true), 'a denied endpoint is not reported as no playback');
+    } finally {
+        \TestWizarr::$additionalServers = [];
+        stub('/_test/reset');
+    }
 });
 
 test('watch: an owned Plex or Jellyfin title stays visible without a poster', function () {
