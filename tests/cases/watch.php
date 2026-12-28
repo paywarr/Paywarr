@@ -168,6 +168,14 @@ test('watch: standalone Jellyfin playback is scoped to the linked user and keeps
             array_map(fn ($row) => [$row['title'], $row['server'], $row['percent'], $row['paused'], $row['id']], $rows),
             'only active sessions of the current native user, once each, without control IDs');
         same([], $read(['jellyfin|' . $host => ['id' => 'external-id']]), 'a linked playback monitor already covers the connection');
+        stub('/_test/set', ['jellyfin' => ['sessions' => []]]);
+        same(2, count($read()), 'Watch can reuse its short-lived session sample');
+        same(['rows' => [], 'checked' => true, 'unavailable' => false],
+            $ext->customerJellyfinPlayback([$service], [], null, fresh: true), 'the manual check sees the session stop immediately');
+        $server = \TestWizarr::$additionalServers[0];
+        $server->settings = settings(['api_key' => 'invalid'] + $settings);
+        same(['rows' => [], 'checked' => true, 'unavailable' => true],
+            $ext->customerJellyfinPlayback([$service], [], null, fresh: true), 'the manual check reports a refused request even with cached playback');
         $service->properties()->updateOrCreate(['key' => 'paywarr_server_connection:1'], ['name' => 'connection', 'value' => hash('sha256', 'previous-server')]);
         $service->loadedProperties = null;
         same([], $read(), 'a grant pinned to another connection cannot use even a cached session');

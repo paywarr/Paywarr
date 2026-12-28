@@ -33,7 +33,9 @@ trait Playback
 
         $base = rtrim(route('extensions.paywarr-stats'), '/');
 
-        return $this->customerPage('stats-playback', self::t('Check my playback'), $this->playbackHtml($check, $base), ['check' => $check, 'base' => $base]);
+        $page = $this->customerPage('stats-playback', self::t('Check my playback'), $this->playbackHtml($check, $base), ['check' => $check, 'base' => $base]);
+
+        return response($page, 200, ['Cache-Control' => 'private, no-store']);
     }
 
     /**
@@ -107,7 +109,7 @@ trait Playback
             }
         }
 
-        $native = $services ? self::paywarr('customerJellyfinPlayback')?->customerJellyfinPlayback($services, $owned, $client ?? null) : null;
+        $native = $services ? self::paywarr('customerJellyfinPlayback')?->customerJellyfinPlayback($services, $owned, $client ?? null, fresh: true) : null;
         foreach ($native['rows'] ?? [] as $raw) {
             $owned[] = self::externalPlaybackRow($raw);
         }

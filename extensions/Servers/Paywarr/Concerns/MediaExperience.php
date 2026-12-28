@@ -358,7 +358,7 @@ trait MediaExperience
     }
 
     /** Read-only fallback for customer pages which already verified ownership of their external rows. */
-    public function customerJellyfinPlayback(iterable $services, array $ownedRows, ?PlaySource $source): array
+    public function customerJellyfinPlayback(iterable $services, array $ownedRows, ?PlaySource $source, bool $fresh = false): array
     {
         $rows = array_values(array_filter($ownedRows, fn ($row) => ($row['type'] ?? $row['server_type'] ?? '') === 'jellyfin'));
         $current = $rows ? $this->playSource() : null;
@@ -368,14 +368,15 @@ trait MediaExperience
             return ['rows' => [], 'checked' => false, 'unavailable' => false];
         }
         $asked = [];
-        $native = $this->nativeJellyfinPlaying($services, $this->jellyfinCoverage($rows), $asked);
+        $failed = false;
+        $native = $this->nativeJellyfinPlaying($services, $this->jellyfinCoverage($rows), $asked, $fresh, $failed);
 
         return ['rows' => $native, 'checked' => $asked !== [],
-            'unavailable' => array_filter($asked, fn ($key) => Shared::state($key, 15)['state'] === 'away') !== []];
+            'unavailable' => $failed || (!$fresh && array_filter($asked, fn ($key) => Shared::state($key, 15)['state'] === 'away') !== [])];
     }
 
     /** Native playback on connections the current external source does not cover. */
-    private function nativeJellyfinPlaying(iterable $services, array $covered, array &$asked): array
+    private function nativeJellyfinPlaying(iterable $services, array $covered, array &$asked, bool $fresh = false, ?bool &$failed = null): array
     {
         $rows = [];
         $seen = [];
@@ -385,14 +386,14 @@ trait MediaExperience
                 continue;
             }
 
+            $asked[] = $key;
             try {
-                $answer = Shared::get($key, 15, fn () => $client->playing($user), 60);
+                $answer = $fresh ? $client->playing($user) : Shared::get($key, 15, fn () => $client->playing($user), 60);
                 foreach ($answer as $session) {
                     $rows[] = ['server_name' => $label] + $session;
                 }
-                $asked[] = $key;
             } catch (\Paymenter\Extensions\Servers\Paywarr\WizarrException) {
-                $asked[] = $key;
+                $failed = true;
             }
             $seen[$key] = true;
         }

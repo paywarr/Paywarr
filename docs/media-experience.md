@@ -177,6 +177,25 @@ account directory. Zero active streams, an unavailable endpoint, denied access, 
 accounts are distinct results. The sample contains counts only. Check **This server in Tracearr**
 on the media connection if its automatic server link is missing.
 
+### How fresh playback and history are
+
+- **Check my playback** reads Tracearr or Tautulli, native Silo, and any needed native Jellyfin
+  sessions on each request. Responses are private and non-cacheable. The route allows 20 requests
+  per minute. A missing or failed live read does not wait for a scheduled synchronization job.
+- **Watch** shares a live sample for 15 seconds and can keep the last answer for up to 60 seconds.
+  Continue watching keeps its per-customer shelves for 10 minutes (one minute after a failed read).
+  Its shared playback history is fresh for five minutes and is also refreshed by the hourly job
+  when it has recently been used. Native Jellyfin Resume and Next Up are independent of Tracearr.
+- **My stats** and normal history refresh on a visit after the 10-minute TTL, or after one minute for
+  empty or incomplete statistics. The explicit full history can be kept for one hour. My stats
+  reads Tracearr's counted playback history and aggregates. Native Jellyfin Resume can show a title
+  before Tracearr has counted it, and does not add a play to those totals.
+- In the [upstream Tracearr revision verified for this integration](https://github.com/connorgallopo/tracearr/blob/99efdb9a628258d0db1afb245edcdd889d081e9b/packages/shared/src/constants.ts#L516),
+  the live poller uses three seconds when active and ten seconds when idle. Tracearr initializes
+  duration on stop and counts segments with at least two minutes of measured playback or a watched
+  flag. Its daily-play aggregate has a 15-minute materialization policy and can also read recent
+  unmaterialized data. Those figures describe upstream defaults, not a measured delay on a shop.
+
 ## What the servers cannot do
 
 | Wish | Plex | Jellyfin | Emby | Silo |

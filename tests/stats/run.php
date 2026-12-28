@@ -1241,6 +1241,8 @@ test('Tracearr public v2: live labels resolve to the exact server account and hi
         $source = new TracearrClient($STUB, 'trr_pub_test');
         $history = $source->customerHistory(0, 10);
         same([$external], array_column($history, 'external_user_id'), 'historical rows join the directory by per-server ID');
+        stub('/_test/set', ['streams' => [$play($north, 'New live title')]]);
+        same(['New live title'], array_column($ext->playbackFor([$grant])['streams'], 'title'), 'repeated checks fetch current Tracearr rows');
 
         $identities[1]['accounts'][] = $account($north, 'd4e5e0c1-5b63-4102-ba60-6880c377d1c4', 'different-user', 'Living room');
         stub('/_test/set', ['identities' => $identities]);
