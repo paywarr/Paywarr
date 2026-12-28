@@ -25,7 +25,7 @@ class PaywarrUpdates extends Page
 
     protected static ?string $navigationLabel = 'Paywarr updates';
 
-    protected static ?string $title = 'Paywarr updates';
+    protected static ?string $title = 'Updates';
 
     protected static ?string $slug = 'paywarr-updates';
 
@@ -110,7 +110,7 @@ class PaywarrUpdates extends Page
         [$color, $text] = match (true) {
             $p['error'] !== '' => ['gray', $p['error']],
             $p['explicit_broken'] => ['danger', __('This version is explicitly blocked for release. Review compatibility before updating.')],
-            $p['state'] === 'blocked' && !$newer && $p['latest'] === $p['installed'] => ['warning', __('Already installed. A recorded candidate check failed or did not complete on its tested revision. This is not a runtime health check or stable approval.')],
+            $p['state'] === 'blocked' && !$newer && $p['latest'] === $p['installed'] => ['info', __('Already installed. A recorded candidate check failed or did not complete on its tested revision. This is not a runtime health check or stable approval.')],
             $p['state'] === 'blocked' => ['danger', __('The compatibility gate blocked this candidate. Stay on the verified image.')],
             !$newer => ['gray', 'No newer upstream version detected.'],
             $p['state'] === 'release_approved' => ['success', 'Listed for release review. Verify that an image for your channel has actually been published.'],
@@ -134,7 +134,8 @@ class PaywarrUpdates extends Page
             ->columns(['default' => 1, 'lg' => 3])->schema([
                 TextEntry::make('paymenterInstalled')->label('Installed')->state($p['installed'] !== '' ? $p['installed'] : '—'),
                 TextEntry::make('paymenterLatest')->label('Latest upstream')->state($p['latest'] ?? '—')->badge()->color($color)->helperText($text),
-                TextEntry::make('paymenterTested')->label('Release review list')->state($p['tested'] !== [] ? implode(', ', array_slice(array_reverse($p['tested']), 0, 5)) : '—'),
+                TextEntry::make('paymenterTested')->label(__('Approved versions for release review'))->state($p['tested'] !== [] ? implode(', ', array_slice(array_reverse($p['tested']), 0, 5)) : '—')
+                    ->helperText(__('This public approval list can be older than the installed version.')),
                 $evidence,
                 TextEntry::make('paymenterPolicy')->label('Release protection')->state('Pinned version; separate approval'),
                 TextEntry::make('paymenterRecovery')->label('Recovery guide')->state('Backup and restore')->url('https://github.com/paywarr/Paywarr/blob/develop/docs/paymenter-compatibility.md', true),

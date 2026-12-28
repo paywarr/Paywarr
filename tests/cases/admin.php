@@ -419,6 +419,21 @@ test('admin: the summary shows users, trial and Discord from what is stored, wit
     same(['movie.fan', '4242', null, false], [$summary['discord'], $summary['discord_id'], $summary['trial'], $summary['new_link']], 'Discord; not a trial');
     same([], state()['requests'], 'no calls to Wizarr');
 });
+test('admin inventory keeps the last measured server status after the fresh cache expires', function () {
+    require_once __DIR__ . '/../../extensions/Servers/Paywarr/Admin/PaywarrInventory.php';
+    $inventory = \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::class;
+    $cache = \Illuminate\Support\Facades\Cache::class;
+    $last = [['paymenter' => [9 => 'Jellyfin'], 'ok' => true, 'checked_at' => time() - 150]];
+    try {
+        $cache::put('paywarr:admin:inventory:last', $last, 3600);
+        same($last, $inventory::cached(), 'read the last observation without another provider request');
+        $inventory::forget();
+        same(null, $inventory::cached(), 'changing a connection invalidates its remembered evidence');
+    } finally {
+        $inventory::forget();
+    }
+});
+
 test('admin: the inventory shows each Wizarr with its servers, libraries, users and invitations, and who owns them', function () {
     $service = adminCustomer();                     // mette, with a user
     $waiting = wizarrService(2);                    // customer2, an unused invitation
