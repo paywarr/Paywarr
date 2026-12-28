@@ -109,13 +109,16 @@ trait Playback
             }
         }
 
-        $native = $services ? self::paywarr('customerJellyfinPlayback')?->customerJellyfinPlayback($services, $owned, $client ?? null, fresh: true) : null;
+        $native = null;
+        if ($services && ($paywarr = self::paywarr('customerNativePlayback'))) {
+            $native = $paywarr->customerNativePlayback($services, $owned, $client ?? null, fresh: true);
+        } elseif ($services && ($paywarr = self::paywarr('customerJellyfinPlayback'))) {
+            $native = $paywarr->customerJellyfinPlayback($services, $owned, $client ?? null, fresh: true);
+        }
         foreach ($native['rows'] ?? [] as $raw) {
             $owned[] = self::externalPlaybackRow($raw);
         }
-        if (!empty($native['unavailable'])) {
-            $missing[] = 'Jellyfin';
-        }
+        array_push($missing, ...($native['missing'] ?? (!empty($native['unavailable']) ? ['Jellyfin'] : [])));
         if ($failure !== null && $streams === [] && empty($native['checked'])) {
             throw $failure;
         }

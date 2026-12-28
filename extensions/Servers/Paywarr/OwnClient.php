@@ -132,12 +132,13 @@ class OwnClient implements MediaAccessClient
     /** The native user's current media sessions, without any control IDs. */
     public function playing(int $user): array
     {
-        if ($this->type !== 'jellyfin') {
+        if (!in_array($this->type, ['jellyfin', 'emby'], true)) {
             return [];
         }
         $id = strtolower($this->remoteId('users', $user));
         $rows = [];
-        foreach ($this->json('GET', '/Sessions?activeWithinSeconds=180') as $session) {
+        $path = $this->type === 'jellyfin' ? '/Sessions?activeWithinSeconds=180' : '/Sessions';
+        foreach ($this->json('GET', $path) as $session) {
             if (!is_array($session) || strtolower((string) ($session['UserId'] ?? '')) !== $id || !is_array($session['NowPlayingItem'] ?? null)) {
                 continue;
             }
@@ -147,7 +148,7 @@ class OwnClient implements MediaAccessClient
             $transcode = is_array($session['TranscodingInfo'] ?? null) ? $session['TranscodingInfo'] : [];
             $method = (string) ($state['PlayMethod'] ?? '');
             $rows[] = [
-                'server_type' => 'jellyfin',
+                'server_type' => $this->type,
                 'video_decision' => match ($method) {
                     'DirectPlay' => 'directplay',
                     'DirectStream' => 'copy',

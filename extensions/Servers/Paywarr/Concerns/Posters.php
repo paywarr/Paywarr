@@ -429,7 +429,7 @@ trait Posters
     private function ownWatching(iterable $services): array
     {
         $found = ['resume' => [], 'next' => [], 'unread' => false];
-        foreach ($this->nativeJellyfinAccounts($services) as [, $record, $label, $user, $client]) {
+        foreach ($this->nativePlaybackAccounts($services, ['jellyfin']) as [, $record, $label, $user, $client]) {
             try {
                 $watching = $client->watching($user);
                 foreach (['resume', 'next'] as $kind) {
