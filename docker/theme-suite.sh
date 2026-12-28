@@ -36,6 +36,28 @@ phone_test() {
     \Illuminate\Support\Facades\Cache::flush();' >/dev/null
   BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$1" node "$suite_dir/mobile-test.cjs"
 }
+# The deferred dashboard response catches rendering errors. Compile the media
+# views explicitly so a broken Blade directive fails this gate with its file.
+theme_media_templates() {
+  local result
+  result="$(artisan tinker --execute='
+    $directory = base_path("themes/" . config("settings.theme") . "/views/media");
+    foreach (["more.blade.php", "started.blade.php"] as $name) {
+      $file = "$directory/$name";
+      if (!is_file($file)) continue;
+      try {
+        token_get_all(app("blade.compiler")->compileString(file_get_contents($file)), TOKEN_PARSE);
+      } catch (ParseError $e) {
+        throw new RuntimeException("$name: " . $e->getMessage(), previous: $e);
+      }
+    }
+    echo "media templates validated";
+  ')"
+  if [[ "$result" != *"media templates validated"* ]]; then
+    printf '%s\n' "$result" >&2
+    return 1
+  fi
+}
 # theme_suite <design>...: reports every problem, then fails once. Paymenter's own theme and the Paywarr
 # theme get the payment test; a pack also gets every page, the dashboard layouts and the closed shop.
 theme_suite() {
@@ -58,6 +80,7 @@ theme_suite() {
       if (in_array($current, $options, true)) echo $current;
     ')"
     test "$selected" = "$pack"
+    theme_media_templates || themes_failed=1
     BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/theme-test.cjs" || themes_failed=1
     # A design that is both light and dark: every page again in dark.
     if artisan tinker --execute='exit(empty((require base_path("themes/" . config("settings.theme") . "/theme.php"))["modes"]) ? 1 : 0);' >/dev/null; then
