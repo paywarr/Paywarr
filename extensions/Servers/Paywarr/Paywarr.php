@@ -532,7 +532,7 @@ class Paywarr extends Server
                 'name' => 'welcome_mail',
                 'label' => 'Send Paywarr\'s welcome mail',
                 'type' => 'checkbox',
-                'description' => 'A welcome mail with the link, three steps to get going, where to watch (the apps for Jellyfin, Emby or Plex) and your Discord, also as "Your new link" when an invitation is made again. Paymenter still sends its own "Service activated" mail: turn that template\'s mail off, or empty the products\' Email template, so customers don\'t get two.',
+                'description' => 'A welcome mail with the link, three steps to get going, where to watch (the apps for Jellyfin, Emby or Plex) and your Discord, also as "Your new link" when an invitation is made again. Paymenter can also send its own "Service activated" email. That template controls delivery for all products.',
             ],
             [
                 'name' => 'welcome_text',

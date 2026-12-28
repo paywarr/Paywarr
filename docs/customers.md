@@ -53,9 +53,9 @@ a problem" are), **where to watch** with the apps for their media server
 later (a new link, a reset, a new media server) sends "Your new link" the same
 way.
 
-Paymenter still sends its own "Service activated" mail. Turn that template's
-mail off (Admin → Notification Templates → Service activated), or empty the
-products' Email template, so customers don't get two.
+Paymenter can also send its own **Service activated** email. Its delivery
+setting applies to every product. The product-level Email template controls
+the product details inserted into that email.
 
 ## Reminders
 
