@@ -2313,6 +2313,31 @@ test('overview: measured zero-second expired Silo sessions at EOF are not plays 
     same(200000, $title['watch_ms'], 'verified zero-play wall time excluded, unmatched and genuine records retained');
 });
 
+test('native Silo totals exclude verified expired attempts across history pages without losing real plays', function () {
+    $end = strtotime('2026-12-27T18:00:00Z');
+    $history = [];
+    for ($i = 0; $i < 320; $i++) {
+        $history[] = siloPlay('7', $i < 208 ? 'film-one' : 'film-two', 'Sample film', gmdate('c', $end - $i * 3), [
+            'session_id' => 'expired-' . $i, 'completed' => true, 'played_seconds' => 0, 'start_position_seconds' => 6000, 'end_reason' => 'expired',
+        ]);
+    }
+    for ($i = 0; $i < 4; $i++) {
+        $history[] = siloPlay('7', 'real-' . $i, 'Genuine play ' . $i, gmdate('c', $end - 1000 - $i), ['played_seconds' => 75]);
+    }
+    $summary = ['plays' => 324, 'watched_seconds' => 300, 'since' => '2026-12-21T02:11:00.500Z', 'last_played_at' => gmdate('c', $end)];
+    stub('/_test/set', ['silo' => ['summary' => ['7' => array_fill_keys([7, 30, 365], $summary)], 'history' => ['7' => $history]]]);
+    $stats = siloStats()->statsFor([['type' => 'silo', 'username' => 'mette', 'id' => '7']]);
+    same(['plays' => 4, 'watch_time_ms' => 300000], $stats['windows']['all_time'], 'measured time and genuine short plays remain');
+    same(4, count($stats['recent']), 'only genuine plays remain in the recent list');
+    $count = \Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::nativeSiloPlayCount(...);
+    same(323, $count($summary, [$history[0], $history[0]]), 'the same session only offsets the total once');
+    same(324, $count($summary, [
+        ['ended_at' => '2026-12-21T02:11:00.499Z'] + $history[0],
+        ['ended_at' => '2026-12-27T18:00:00.001Z'] + $history[1],
+        ['session_id' => ''] + $history[2],
+    ]), 'rows outside the exact summary snapshot and unidentifiable records stay out of reconciliation');
+});
+
 test('native Silo EOF expiration needs positive measured zero-play evidence', function () {
     $base = ['measured' => true, 'played_seconds' => 0, 'end_reason' => 'expired',
         'completed' => true, 'start_position_seconds' => 6507, 'duration_seconds' => 6507];
