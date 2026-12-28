@@ -16,6 +16,7 @@ use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\SiloClient;
 use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
 use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 use Throwable;
 
 /**
@@ -1474,33 +1475,43 @@ class PaywarrStats extends Extension
 
     /**
      * One customer's numbers from Silo, for their Silo accounts. Totals come
-     * from Silo's watch summary (at most a year back); everything else from
-     * the latest 200 plays, with titles, genres and series sizes from Silo's
+     * from Silo's watch summary, less verified zero-play expirations in
+     * recent native history. Titles, genres and series sizes come from Silo's
      * catalog where the key may read it.
      */
     private function siloPart(array $accountIds): array
     {
         $part = ['windows' => [], 'genres' => [], 'plays' => [], 'shows' => [], 'movies' => 0, 'year_only' => true];
         $raw = [];
-        foreach (['last_7' => 7, 'last_30' => 30, 'all_time' => 365] as $key => $days) {
+        $windows = ['last_7' => 7, 'last_30' => 30, 'all_time' => 365];
+        foreach ($windows as $key => $days) {
             $part['windows'][$key] = ['plays' => 0, 'watch_time_ms' => 0];
-            foreach ($accountIds as $id) {
-                $summary = $this->silo()->watchSummary($id, $days);
-                $part['windows'][$key]['plays'] += (int) ($summary['plays'] ?? 0);
-                $part['windows'][$key]['watch_time_ms'] += (int) round(1000 * (float) ($summary['watched_seconds'] ?? 0));
-            }
         }
         foreach ($accountIds as $id) {
-            array_push($raw, ...$this->silo()->history($id));
+            $summaries = array_map(fn (int $days) => $this->silo()->watchSummary($id, $days), $windows);
+            $year = $summaries['all_time'];
+            $limit = isset($year['since'], $year['last_played_at'])
+                ? min(self::HISTORY_MAX_PLAYS, max(200, (int) ($year['plays'] ?? 0))) : 200;
+            try {
+                $history = $this->silo()->history($id, $limit);
+            } catch (WizarrException $e) {
+                if ($limit === 200) {
+                    throw $e;
+                }
+                $history = $this->silo()->history($id);
+            }
+            foreach ($summaries as $key => $summary) {
+                $part['windows'][$key]['plays'] += PlaybackSessions::nativeSiloPlayCount($summary, $history);
+                $part['windows'][$key]['watch_time_ms'] += (int) round(1000 * (float) ($summary['watched_seconds'] ?? 0));
+            }
+            $plays = array_values(array_filter($history, fn (array $row) => !PlaybackSessions::expiredWithoutPlayback($row)));
+            array_push($raw, ...array_slice($plays, 0, 200));
         }
         usort($raw, fn ($a, $b) => strcmp((string) ($b['started_at'] ?? ''), (string) ($a['started_at'] ?? '')));
 
         $movies = [];   // content ID => plays
         $series = [];   // lower-case title => details
         foreach ($raw as $play) {
-            if (PlaybackSessions::expiredWithoutPlayback($play)) {
-                continue;
-            }
             $part['plays'][] = $this->siloPlay($play);
             $item = (string) ($play['media_item_id'] ?? '');
             $title = (string) ($play['series_title'] ?? '');

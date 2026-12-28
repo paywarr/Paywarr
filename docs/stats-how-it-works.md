@@ -149,6 +149,22 @@ Errors are in Paymenter's log:
 grep -h "Paywarr Stats" /opt/paymenter/storage/logs/laravel-$(date +%F).log | tail -5
 ```
 
+### Silo watch-summary reconciliation
+
+Native Silo's `watch-summary` counts all attempts finalized in its response
+window. Paywarr uses the returned `since` and `last_played_at` bounds to remove
+only history sessions with measured zero playback that expired at the end of
+the media. The attempt must have a session ID and an end timestamp inside the
+summary snapshot. Total measured time is unchanged. Up to 2,000 recent native
+attempts per account can be reconciled, with the original recent-history
+limit as a fallback if extended pagination fails. Older records with missing
+measurements are preserved. No history is deleted or rewritten.
+
+The upstream watch-summary query and playback-history API are checked at the
+[Silo contract revision](https://github.com/silo-server/silo-server/blob/117e792bf8784d50f7813f7403e4c92d9a92a422/internal/api/handlers/admin_watch_summary.go).
+Tracearr totals are provider aggregates and do not use this native correction.
+Tracearr history already checks matching native evidence where it is available.
+
 | Message | Fix |
 |---|---|
 | `Tracearr rejected the API key` | Make a new key in Tracearr (Settings → Data & API → API) and paste it again |
