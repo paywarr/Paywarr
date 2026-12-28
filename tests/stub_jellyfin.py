@@ -38,6 +38,8 @@ def handle(state: dict, kind: str, method: str, path: str, body: dict, headers, 
             return items, {"title": "Watch list unavailable"}
         return 200, {"Items": items, "TotalRecordCount": 0, "StartIndex": 0}
     if method == "GET" and kind == "jellyfin" and path == "/Sessions":
+        if st.get("sessions_status", 200) != 200:
+            return st["sessions_status"], {"title": "Session information unavailable"}
         return 200, st.get("sessions", [])
     if method == "GET" and path == "/System/Info":
         if st.get("system_status", 200) != 200:

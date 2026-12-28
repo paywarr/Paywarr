@@ -172,8 +172,7 @@ test('watch: standalone Jellyfin playback is scoped to the linked user and keeps
         same(2, count($read()), 'Watch can reuse its short-lived session sample');
         same(['rows' => [], 'checked' => true, 'unavailable' => false],
             $ext->customerJellyfinPlayback([$service], [], null, fresh: true), 'the manual check sees the session stop immediately');
-        $server = \TestWizarr::$additionalServers[0];
-        $server->settings = settings(['api_key' => 'invalid'] + $settings);
+        stub('/_test/set', ['jellyfin' => ['sessions_status' => 403]]);
         same(['rows' => [], 'checked' => true, 'unavailable' => true],
             $ext->customerJellyfinPlayback([$service], [], null, fresh: true), 'the manual check reports a refused request even with cached playback');
         $service->properties()->updateOrCreate(['key' => 'paywarr_server_connection:1'], ['name' => 'connection', 'value' => hash('sha256', 'previous-server')]);
