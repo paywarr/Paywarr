@@ -128,7 +128,7 @@ trait Devices
     public function tracearrServerId(Service $service, string $suffix, array $properties, TracearrClient|PlaySources $source): string
     {
         $current = $this->playSource();
-        if ((!$current instanceof TracearrClient && !$current instanceof PlaySources) || $current->scope() !== $source->scope()) {
+        if ((!$current instanceof TracearrClient && !$current instanceof PlaySources) || $current->directoryScope() !== $source->directoryScope()) {
             return '';
         }
         [$identity] = $this->grantServer($service, $suffix, $properties);
