@@ -74,7 +74,7 @@ final class Map
         'system' => ['System', 'ri-equalizer-line', [
             '' => [self::N . 'Setup' => ['Shop settings', 'configuration general'], self::W . 'Settings' => ['Membership settings', 'paywarr reminders loyalty discord'], self::R . 'RoleResource' => ['Team roles', 'permissions staff'],
                 self::R . 'ApiResource' => ['API keys', 'token'], self::R . 'OauthClientResource' => ['Sign-in clients', 'oauth']],
-            'Health' => [self::W . 'Checks' => ['Checks', 'problems setup'], self::W . 'MediaOperations' => ['Media operations', 'downloads sonarr radarr lidarr prowlarr bazarr uptime kuma subtitles indexers'],
+            'Health' => [self::W . 'Checks' => ['Checks', 'problems setup'],
                 self::C . 'CronStats' => ['Scheduled jobs', 'cron'], self::R . 'FailedJobResource' => ['Failed jobs', 'queue']],
             'Logs' => [self::R . 'Audits\\AuditResource' => ['Audit log', 'history changes'], self::R . 'EmailLogResource' => ['Mail log', 'emails'], self::R . 'ErrorLogResource' => ['Error log', 'debug'], self::R . 'HttpLogResource' => ['HTTP log', 'debug']],
             'Maintenance' => [self::R . 'ExtensionResource' => ['Extension records', 'modules install advanced'], self::W . 'Updates' => ['Updates', 'paywarr paymenter channel compatibility version'], self::W . 'Backup' => ['Backup', 'restore export'], self::N . 'About' => ['About', 'version licence credits']],
