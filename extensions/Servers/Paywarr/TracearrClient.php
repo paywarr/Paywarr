@@ -154,7 +154,11 @@ class TracearrClient implements PlaySource
     /**
      * Every Tracearr identity with its accounts on each media server.
      *
-     * @return array<int, array{id: string, accounts: array<int, array{server_type: string, username: string, removed_at: ?string}>}>
+     * @return list<array{
+     *     id: string,
+     *     identity_name?: ?string,
+     *     accounts?: list<array{server_id?: string, server_type?: string, server_user_id?: string, external_user_id?: string, username?: string, removed_at?: ?string}>
+     * }>
      */
     public function users(): array
     {
