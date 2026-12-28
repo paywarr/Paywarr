@@ -178,6 +178,22 @@ test('watch: standalone Jellyfin playback is scoped to the linked user and keeps
     }
 });
 
+test('watch and devices: stable Tracearr accounts survive renames and cannot borrow another account', function () {
+    $id = 'f7936c05c91c46038db6c5134cad6b14';
+    $accounts = [
+        'jellyfin|previous-name' => ['#jelly-north' => $id],
+        '@jellyfin|' . $id => ['#jelly-north' => true],
+    ];
+    $mine = ['id' => 'mine', 'server_type' => 'jellyfin', 'server_id' => 'jelly-north',
+        'username' => 'renamed', 'external_user_id' => 'f7936c05-c91c-4603-8db6-c5134cad6b14'];
+    $rows = [$mine, ['id' => 'wrong-server', 'server_id' => 'jelly-south'] + $mine,
+        ['id' => 'wrong-user', 'username' => 'previous-name', 'external_user_id' => 'someone-else'] + $mine,
+        ['id' => 'ambiguous', 'account_unmapped' => true] + $mine];
+    same(['mine'], array_column(Paywarr::streamsFor($rows, $accounts), 'id'), 'exact server and remote account only');
+    $history = array_map(fn ($row) => $row + ['device' => $row['id'], 'user' => ['username' => $row['username']]], $rows);
+    same(['mine'], array_column(Paywarr::devicesFrom($history, $accounts), 'device'), 'history follows the same account proof');
+});
+
 test('watch: an owned Plex or Jellyfin title stays visible without a poster', function () {
     $W = Paywarr::class;
     $cache = \Illuminate\Support\Facades\Cache::class;
@@ -185,7 +201,7 @@ test('watch: an owned Plex or Jellyfin title stays visible without a poster', fu
     $plex = ['title' => 'North Shore', 'type' => 'movie', 'server_type' => 'plex', 'id' => '42', 'path' => '', 'percent' => 40];
     $jellyfin = ['title' => 'Harbour', 'type' => 'movie', 'server_type' => 'jellyfin', 'id' => 'm1', 'path' => 'cover:9:m1', 'percent' => 55];
     $items = array_map(fn ($item) => $item + ['key' => $W::posterKey($item['path'])], $W::continueTitles([$plex, $jellyfin]));
-    $cache::put('paywarr:plays:v3:204', ['continue' => $items, 'seen' => [], 'next' => [], 'unread' => false], 60);
+    $cache::put('paywarr:plays:v4:204', ['continue' => $items, 'seen' => [], 'next' => [], 'unread' => false], 60);
     $cache::put('paywarr:posters:bad', [$W::posterKey($jellyfin['path']) => true], 60);
     try {
         $shelves = mediaCall(ext(), 'posterShelves', $user, [
@@ -196,7 +212,7 @@ test('watch: an owned Plex or Jellyfin title stays visible without a poster', fu
             array_map(fn ($item) => [$item['title'], $item['src'], $item['url']], $shelves['continue']), 'the title and usable link are kept');
         same([], $cache::get('paywarr:pictures:204'), 'no unusable poster path is granted');
     } finally {
-        foreach (['paywarr:plays:v3:204', 'paywarr:posters:bad', 'paywarr:pictures:204', 'paywarr:pictures:kept:204'] as $key) {
+        foreach (['paywarr:plays:v4:204', 'paywarr:posters:bad', 'paywarr:pictures:204', 'paywarr:pictures:kept:204'] as $key) {
             $cache::forget($key);
         }
     }

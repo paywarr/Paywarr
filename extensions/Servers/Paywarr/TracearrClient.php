@@ -24,6 +24,11 @@ class TracearrClient implements PlaySource
         return 'Tracearr';
     }
 
+    public function scope(): string
+    {
+        return hash('sha256', rtrim($this->baseUrl, '/') . '|' . $this->apiKey);
+    }
+
     public static function isPosterPath(string $path): bool
     {
         return str_starts_with($path, '/api/v1/images/proxy?');
@@ -39,6 +44,99 @@ class TracearrClient implements PlaySource
     public function streams(): array
     {
         return $this->call('get', '/api/v2/public/streams')['data'] ?? [];
+    }
+
+    /**
+     * Public v2 uses an identity display name in streams and omits the account ID.
+     * Resolve that label only when the directory identifies one account on that exact server.
+     */
+    public function customerStreams(bool $checkDirectory = false): array
+    {
+        $rows = $this->streams();
+        if (!$checkDirectory && !array_filter($rows, fn ($row) => !empty($row['server_id']))) {
+            return $rows;
+        }
+        $directory = $this->customerDirectory();
+        foreach ($rows as &$row) {
+            if (empty($row['server_id'])) {
+                continue;
+            }
+            $id = (string) ($row['user']['server_user_id'] ?? $row['server_user_id'] ?? '');
+            $matches = $directory['labels'][self::rowAccountKey($row, (string) ($row['username'] ?? ''))] ?? [];
+            $account = $id !== ''
+                ? ($directory['ids'][self::rowAccountKey($row, $id)] ?? null)
+                : (count($matches) === 1 ? reset($matches) : null);
+            if ($account === null || !empty($account['removed_at'])) {
+                $row['account_unmapped'] = true;
+
+                continue;
+            }
+            $row['username'] = $account['username'];
+            $row['external_user_id'] = $account['external_user_id'] ?? '';
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    /** History already includes Tracearr's per-server account ID. */
+    public function customerHistory(int $since, int $max): array
+    {
+        $rows = $this->history($since, $max);
+        if (!array_filter($rows, fn ($row) => !empty($row['user']['server_user_id']))) {
+            return $rows;
+        }
+        $accounts = $this->customerDirectory()['ids'];
+        foreach ($rows as &$row) {
+            $id = (string) ($row['user']['server_user_id'] ?? '');
+            if ($id === '') {
+                continue;
+            }
+            $account = $accounts[self::rowAccountKey($row, $id)] ?? null;
+            if ($account === null) {
+                $row['account_unmapped'] = true;
+
+                continue;
+            }
+            $row['user']['username'] = $account['username'];
+            $row['external_user_id'] = $account['external_user_id'] ?? '';
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    private function customerDirectory(): array
+    {
+        $directory = ['labels' => [], 'ids' => []];
+        foreach ($this->users() as $identity) {
+            foreach ($identity['accounts'] ?? [] as $account) {
+                $id = (string) ($account['server_user_id'] ?? '');
+                if ($id === '' || empty($account['server_id']) || empty($account['username'])) {
+                    continue;
+                }
+                $directory['ids'][self::rowAccountKey($account, $id)] = $account;
+                // Include both values when detecting collisions, including removed accounts.
+                foreach ([$account['username'], $identity['identity_name'] ?? ''] as $label) {
+                    if ($label !== '') {
+                        $directory['labels'][self::rowAccountKey($account, $label)][$id] = $account;
+                    }
+                }
+            }
+        }
+
+        return $directory;
+    }
+
+    private static function rowAccountKey(array $row, string $value): string
+    {
+        return json_encode([$row['server_id'] ?? '', strtolower((string) ($row['server_type'] ?? '')), mb_strtolower(trim($value))], JSON_THROW_ON_ERROR);
+    }
+
+    public static function accountId(string $id): string
+    {
+        return preg_match('/^[a-f0-9]{8}(?:-?[a-f0-9]{4}){3}-?[a-f0-9]{12}$/i', $id)
+            ? strtolower(str_replace('-', '', $id)) : $id;
     }
 
     /** Stops a stream. Plex shows $reason on the screen; Jellyfin and Emby just stop. */
@@ -76,7 +174,7 @@ class TracearrClient implements PlaySource
                 throw new WizarrException('Could not complete Tracearr directory pagination.');
             }
             $seen[$cursor] = true;
-        } while (count($users) < 10000);
+        } while (true);
 
         return $users;
     }

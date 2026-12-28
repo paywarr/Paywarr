@@ -8,6 +8,8 @@ namespace Paymenter\Extensions\Others\PaywarrStats;
  * converted, why, and what the customer can do about it. Pure logic; the
  * page is in Concerns\Playback.
  */
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
+
 final class PlaybackCheck
 {
     public static function siloKey(string $server, string $kind, string $value): string
@@ -39,6 +41,9 @@ final class PlaybackCheck
      */
     public static function mine(array $stream, array $accounts, bool $requireSiloServer = false): bool
     {
+        if (!empty($stream['account_unmapped'])) {
+            return false;
+        }
         $type = strtolower((string) ($stream['type'] ?? ''));
         foreach ($accounts as $account) {
             if ($type === 'silo' && $requireSiloServer
@@ -55,8 +60,14 @@ final class PlaybackCheck
             }
             $sameType = $type !== '' && (($account['type'] ?? '') === '' || ($account['type'] ?? '') === $type);
             $sameName = (string) ($account['username'] ?? '') !== '' && strcasecmp((string) $account['username'], (string) ($stream['username'] ?? '')) === 0;
+            $linked = (string) ($account['tracearr_server_id'] ?? '');
             $streamServer = strtolower(trim((string) ($stream['server'] ?? '')));
-            if ($sameType && $sameName && $streamServer !== '' && in_array($streamServer, self::servers($account), true)) {
+            $sameServer = $linked !== ''
+                ? $linked === ($stream['server_id'] ?? '')
+                : $streamServer !== '' && in_array($streamServer, self::servers($account), true);
+            $expected = TracearrClient::accountId((string) ($account['remote'] ?? ''));
+            $reported = TracearrClient::accountId((string) ($stream['external_user_id'] ?? ''));
+            if ($sameType && $sameServer && ($expected !== '' && $reported !== '' ? $expected === $reported : $sameName)) {
                 return true;
             }
         }

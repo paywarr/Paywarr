@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Paymenter\Extensions\Servers\Paywarr\Shared;
+use Paymenter\Extensions\Servers\Paywarr\PlaySource;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Throwable;
 
 /**
@@ -76,7 +79,7 @@ trait MediaExperience
             'community' => !$this->showsMedia('community') ? [] : $quietly(fn () => $this->dashboardCommunity($user)),
             'links' => $quietly(fn () => $this->mediaLinks($user)),
             // From the last answer that was kept: true, false, or null when nobody has asked lately.
-            'started' => is_array($kept = Cache::get('paywarr:plays:v3:' . $user->id)) ? ($kept['continue'] ?? []) !== [] : null,
+            'started' => is_array($kept = Cache::get('paywarr:plays:v4:' . $user->id)) ? ($kept['continue'] ?? []) !== [] : null,
             'later' => $running !== [] ? $this->routeOr('extensions.wizarr.dashboard.more', '/paywarr/dashboard/more') : null,
         ];
     }
@@ -318,13 +321,13 @@ trait MediaExperience
         $source = $this->playSource();
         $services = $this->deviceServices($user);
         $rows = [];
-        $usingPlaySource = false;
+        $covered = [];
         // One question to each source for everyone who opens their dashboard in the same quarter minute.
         if ($source && ($accounts = $this->deviceAccounts($services))) {
-            $asked[] = Shared::PLAYING;
+            $asked[] = $key = self::playbackCacheKey(Shared::PLAYING, $source);
             try {
-                $rows = self::streamsFor(Shared::get(Shared::PLAYING, 15, fn () => $source->streams(), 60), $accounts);
-                $usingPlaySource = true;
+                $rows = self::streamsFor(Shared::get($key, 15, fn () => ($source instanceof TracearrClient || ($source instanceof PlaySources && $source->name() === 'Tracearr')) ? $source->customerStreams() : $source->streams(), 60), $accounts);
+                $covered = $this->jellyfinCoverage($rows);
             } catch (Throwable) {
                 // Shared has noted why; Silo may still answer.
             }
@@ -342,9 +345,33 @@ trait MediaExperience
             }
         }
 
-        array_push($rows, ...$this->nativeJellyfinPlaying($services, $usingPlaySource ? $this->playServers() : [], $asked));
+        array_push($rows, ...$this->nativeJellyfinPlaying($services, $covered, $asked));
 
         return array_map(self::playingRow(...), $rows);
+    }
+
+    private function jellyfinCoverage(array $rows): array
+    {
+        $ids = array_column(array_filter($rows, fn ($row) => ($row['type'] ?? $row['server_type'] ?? '') === 'jellyfin'), 'server_id');
+
+        return $ids ? array_filter($this->playServers(), fn ($link) => in_array($link['id'], $ids, true)) : [];
+    }
+
+    /** Read-only fallback for customer pages which already verified ownership of their external rows. */
+    public function customerJellyfinPlayback(iterable $services, array $ownedRows, ?PlaySource $source): array
+    {
+        $rows = array_values(array_filter($ownedRows, fn ($row) => ($row['type'] ?? $row['server_type'] ?? '') === 'jellyfin'));
+        $current = $rows ? $this->playSource() : null;
+        if ($rows && (!($source instanceof TracearrClient || $source instanceof PlaySources)
+            || !($current instanceof TracearrClient || $current instanceof PlaySources) || $source->scope() !== $current->scope())) {
+            // Different directories may describe the same server. Do not mix their live rows.
+            return ['rows' => [], 'checked' => false, 'unavailable' => false];
+        }
+        $asked = [];
+        $native = $this->nativeJellyfinPlaying($services, $this->jellyfinCoverage($rows), $asked);
+
+        return ['rows' => $native, 'checked' => $asked !== [],
+            'unavailable' => array_filter($asked, fn ($key) => Shared::state($key, 15)['state'] === 'away') !== []];
     }
 
     /** Native playback on connections the current external source does not cover. */
@@ -410,14 +437,14 @@ trait MediaExperience
     private function mediaStates(array $playing = []): array
     {
         $none = ['state' => 'none', 'at' => null];
-        $watch = $this->playSource() !== null;
+        $source = $this->playSource();
         $coming = array_map(fn (array $arr) => Shared::state(self::comingKey($arr, 30), 1800), $this->arrConnections());
         $worst = fn (string $state, array $of) => array_values(array_filter($of, fn (array $one) => $one['state'] === $state))[0] ?? null;
-        $playing = array_map(fn (string $key) => Shared::state($key, 15), $playing ?: ($watch ? [Shared::PLAYING] : []));
+        $playing = array_map(fn (string $key) => Shared::state($key, 15), $playing ?: ($source ? [self::playbackCacheKey(Shared::PLAYING, $source)] : []));
 
         return [
             'playing' => $playing === [] ? $none : ($worst('away', $playing) ?? $worst('old', $playing) ?? reset($playing)),
-            'plays' => $watch ? Shared::state(Shared::PLAYS, 300) : $none,
+            'plays' => $source ? Shared::state(self::playbackCacheKey(Shared::PLAYS, $source), 300) : $none,
             // One Sonarr away while another answers: the list is there, and not complete.
             'coming' => $coming === [] ? $none : ($worst('away', $coming) ?? $worst('old', $coming) ?? reset($coming)),
         ];
@@ -426,7 +453,7 @@ trait MediaExperience
     /** Every hour: what a customer asked for within a day is asked for again, so the first one of the day does not see yesterday's. */
     private function renewShared(): void
     {
-        foreach ([Shared::PLAYS => fn () => $this->recentPlays(), Shared::SHELVES => fn () => $this->shelves(), 'paywarr:coming:asked' => fn () => $this->comingSoon()] as $key => $read) {
+        foreach ([self::playbackCacheKey(Shared::PLAYS, $this->playSource()) => fn () => $this->recentPlays(), Shared::SHELVES => fn () => $this->shelves(), 'paywarr:coming:asked' => fn () => $this->comingSoon()] as $key => $read) {
             try {
                 Cache::get($key) === null ?: $read();
             } catch (Throwable) {
@@ -435,11 +462,24 @@ trait MediaExperience
         }
     }
 
+    private static function playbackCacheKey(string $key, ?PlaySource $source): string
+    {
+        if ($source instanceof TracearrClient || ($source instanceof PlaySources && $source->name() === 'Tracearr')) {
+            return $key . ':accounts:' . $source->scope();
+        }
+
+        return $key;
+    }
+
     /** Everyone's plays of the last 30 days, asked once for all customers; every reader filters with ownsDeviceRow(). */
     private function recentPlays(): array
     {
         $source = $this->playSource();
 
-        return $source === null ? [] : Shared::get(Shared::PLAYS, 300, fn () => $source->history(time() - 30 * 86400, 3000));
+        return $source === null ? [] : Shared::get(
+            self::playbackCacheKey(Shared::PLAYS, $source),
+            300,
+            fn () => ($source instanceof TracearrClient || $source instanceof PlaySources) ? $source->customerHistory(time() - 30 * 86400, 3000) : $source->history(time() - 30 * 86400, 3000),
+        );
     }
 }

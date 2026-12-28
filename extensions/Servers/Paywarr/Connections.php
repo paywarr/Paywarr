@@ -532,7 +532,7 @@ final class Connections
 
     public static function remember(string $id, array $answer): void
     {
-        Paywarr::storePut(self::HEALTH, [$id => ['ok' => $answer['ok'], 'text' => $answer['text'], 'with' => $answer['with'], 'at' => time()]] + Paywarr::storeGet(self::HEALTH, []));
+        Paywarr::storePut(self::HEALTH, [$id => ['ok' => $answer['ok'], 'text' => $answer['text'], 'with' => $answer['with'], 'playback' => $answer['playback'] ?? null, 'at' => time()]] + Paywarr::storeGet(self::HEALTH, []));
         // No answer says nothing about what it can: the last that is known stays.
         if ($answer['ok'] && isset(self::types()[strtok($id, ':')])) {
             self::note($id, ['version' => ($answer['version'] ?? '') ?: null, 'can' => array_filter((array) ($answer['can'] ?? []), 'is_bool'), 'at' => time()]);
@@ -654,16 +654,39 @@ final class Connections
             throw new \RuntimeException($source->name() . ' answers, but watches no media server yet. Add one there first.');
         }
 
+        if ($source instanceof TracearrClient) {
+            $playback = self::tracearrPlaybackCheck($source) + ((new Paywarr([]))->tracearrLinkStatus($source) ?? []);
+        }
         $exposed = $source instanceof TautulliClient && !$source->keyInHeader();
 
         return ['text' => $exposed ? ':name answers and watches :servers. It takes its key only in the address, where a proxy in between can log it: update it to 2.18 or newer.' : ':name answers and watches :servers.',
-            'with' => ['name' => $source->name(), 'servers' => implode(', ', $servers)], 'can' => array_filter([
-            'streams' => self::allowed(fn () => $source->streams()),
+            'with' => ['name' => $source->name(), 'servers' => implode(', ', $servers)], 'playback' => $playback ?? null, 'can' => array_filter([
+            'streams' => $source instanceof TracearrClient ? ($playback['state'] ?? null) === 'ready' : self::allowed(fn () => $source->streams()),
             'history' => self::allowed(fn () => $source->history(time() - 86400, 1)),
             'libraries' => self::allowed(fn () => $source->libraries()),
             // Tautulli has no sharing rules at all, and its client says so with an empty list.
             'rules' => $source instanceof TracearrClient ? self::allowed(fn () => $source->violations(time() - 86400, 1)) : false,
         ], 'is_bool')];
+    }
+
+    /** An aggregate sample only. Customer names and credentials are never kept. */
+    private static function tracearrPlaybackCheck(TracearrClient $source): array
+    {
+        $at = time();
+        try {
+            $streams = $source->customerStreams(checkDirectory: true);
+        } catch (WizarrException $e) {
+            $state = match ($e->status) {
+                401, 403 => 'denied',
+                404, 405, 501 => 'unsupported',
+                default => 'unavailable',
+            };
+
+            return ['state' => $state, 'at' => $at];
+        }
+
+        return ['state' => 'ready', 'at' => $at, 'active' => count($streams),
+            'unmapped' => count(array_filter($streams, fn ($row) => !empty($row['account_unmapped'])))];
     }
 
     /** true: it answered; false: it refused, or does not know the question; null: nothing was learned. */

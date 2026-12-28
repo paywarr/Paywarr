@@ -144,8 +144,18 @@ class OwnClient implements MediaAccessClient
 
             $item = $session['NowPlayingItem'];
             $state = is_array($session['PlayState'] ?? null) ? $session['PlayState'] : [];
+            $transcode = is_array($session['TranscodingInfo'] ?? null) ? $session['TranscodingInfo'] : [];
+            $method = (string) ($state['PlayMethod'] ?? '');
             $rows[] = [
                 'server_type' => 'jellyfin',
+                'video_decision' => match ($method) {
+                    'DirectPlay' => 'directplay',
+                    'DirectStream' => 'copy',
+                    'Transcode' => 'transcode',
+                    default => null,
+                },
+                'bitrate' => is_numeric($transcode['Bitrate'] ?? null) ? (int) round($transcode['Bitrate'] / 1000) : null,
+                'resolution' => !empty($transcode['Height']) ? (int) $transcode['Height'] . 'p' : '',
                 'username' => (string) ($session['UserName'] ?? ''),
                 'media_title' => (string) ($item['Name'] ?? ''),
                 'show_title' => (string) ($item['SeriesName'] ?? ''),

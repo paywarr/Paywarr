@@ -158,6 +158,25 @@ including additional servers on a subscription, and does not create outage annou
 position for the linked user can also come from native sessions when a connected playback monitor does not cover that
 server. Native sessions are read-only and do not supply historical playback events.
 
+### Tracearr account mapping
+
+Tracearr's public v2 `streams` endpoint serves the connected media servers. Its `username` is an
+identity display label and may differ from the actual media username. Paywarr resolves it through
+`users` on the same Tracearr server ID. Ambiguous labels are left out. History uses the per-server
+account ID that Tracearr returns with each play. Where Paywarr has the media account's own ID and a
+linked Tracearr server, it uses those IDs to retain access after a rename and reject namesakes on
+another server. Older grants can still use the uniquely matched account name on their server.
+
+If Watch, My devices or Check my playback has no matched live Jellyfin session, a direct Jellyfin
+connection can supply the linked account's session. A connection with a matched external session
+is read from the external source only. This fallback does not add plays to My stats. Direct Play,
+transcoding, resolution and bitrate are shown where the source reports them.
+
+In Integration Center, run **Test** on Tracearr for a timestamped sample of the live feed and the
+account directory. Zero active streams, an unavailable endpoint, denied access, and unresolved
+accounts are distinct results. The sample contains counts only. Check **This server in Tracearr**
+on the media connection if its automatic server link is missing.
+
 ## What the servers cannot do
 
 | Wish | Plex | Jellyfin | Emby | Silo |

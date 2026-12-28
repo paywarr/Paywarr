@@ -28,6 +28,17 @@
                                 <a href="{{ $item['url'] }}" wire:navigate><x-filament::icon icon="ri-links-line" />{{ __('Where it is used') }}</a>
                                 <a href="{{ $item['url'] }}?action=delete" wire:navigate><x-filament::icon icon="ri-delete-bin-line" />{{ __('Delete') }}</a></x-paywarr-console::more>@endif
                     </div>
+                    @if ($item['state'] === 'on' && ($playback = $health['playback'] ?? null))
+                        @php($message = match ($playback['state']) {
+                            'denied' => __('Tracearr denied access to live playback or the account directory.'),
+                            'unsupported' => __('This Tracearr version does not expose live playback or the account directory.'),
+                            'unavailable' => __('Tracearr playback data could not be read.'),
+                            default => ($playback['active'] === 0)
+                                ? __('Tracearr reported no active playback.')
+                                : __('Tracearr reported :active active streams. :unmapped could not be linked to a server account.', $playback),
+                        })
+                        <p class="c-test" role="status">{{ $message }} @if (isset($playback['linked'])){{ __('Paywarr media connections linked to Tracearr: :linked. Unlinked: :unlinked.', $playback) }} @endif{{ __('Asked :when', ['when' => \Illuminate\Support\Carbon::createFromTimestamp($playback['at'])->diffForHumans()]) }}</p>
+                    @endif
                     @if ($says)<p class="c-test" data-tone="{{ $down || !($test['ok'] ?? true) ? 'bad' : 'good' }}" role="status"><x-filament::icon :icon="$down || !($test['ok'] ?? true) ? 'ri-close-line' : 'ri-check-line'" /><span>{{ $says }}@if ($test && !$test['ok'] && $kind === 'server' && ($place = Directory::place($test['text']))) <a href="{{ $place }}" wire:navigate>{{ __('Open those settings') }}</a>@endif</span></p>@endif</li>
             @endforeach</ul></section>
     @empty

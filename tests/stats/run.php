@@ -1054,12 +1054,14 @@ test('Silo live: mapped native server and another Tracearr server with the same 
     }
     $servers = state()['servers'];
     $streams = [];
+    $accounts = [];
     foreach (['North', 'South'] as $name) {
         $row = ['server_type' => 'silo', 'server_name' => $name, 'server_id' => strtolower($name)];
         $servers[] = $row + ['status' => 'up'];
         $streams[] = $row + ['username' => 'mette', 'media_title' => "Tracearr $name"];
+        $accounts[] = $row + ['server_user_id' => 'mette-' . strtolower($name), 'external_user_id' => '7', 'username' => 'mette'];
     }
-    stub('/_test/set', ['servers' => $servers, 'streams' => $streams]);
+    stub('/_test/set', ['servers' => $servers, 'streams' => $streams, 'identities' => [['id' => 'mette', 'accounts' => $accounts]]]);
     $ext = overviewStats(['silo_live_server' => 'North']);
     $mine = fn ($name) => array_column($ext->playbackFor([['type' => 'silo', 'username' => 'mette', 'id' => '7', 'server' => $name]])['streams'], 'title');
     same(['Tracearr South'], $mine('South'), 'never match native by ID across servers');
@@ -1205,6 +1207,57 @@ test('playback check: only the customer\'s own streams, never a namesake on anot
     same('no_access', $ext->playbackFor([])['state'], 'no user yet');
 });
 
+
+test('Tracearr public v2: live labels resolve to the exact server account and history uses the account ID', function () {
+    global $STUB;
+    $north = 'e9e073b0-7ba1-4f07-9908-7824ec36fd09';
+    $south = '3dad6a54-6291-45f6-b623-92dde7681fab';
+    $external = 'f7936c05-c91c-4603-8db6-c5134cad6b14';
+    $northUser = '3a6eaa7a-fb9f-45d7-8fd5-a33a101a23f8';
+    $account = fn ($server, $id, $remote, $username) => [
+        'server_id' => $server, 'server_type' => 'jellyfin', 'server_user_id' => $id,
+        'external_user_id' => $remote, 'username' => $username, 'removed_at' => null,
+    ];
+    $mine = $account($north, $northUser, $external, 'renamed-jellyfin-user');
+    $foreign = $account($south, 'aac4124a-d4d6-46ce-86db-559b6f5972dc', $external, 'same-id-elsewhere');
+    $play = fn ($server, $title) => ['server_id' => $server, 'server_type' => 'jellyfin',
+        'server_name' => 'Duplicated label', 'username' => 'Living room', 'media_title' => $title,
+        'video_decision' => 'directplay', 'bitrate' => 6500, 'resolution' => '1080p', 'progress_ms' => 160000];
+    $grant = ['type' => 'jellyfin', 'username' => 'old-jellyfin-user', 'remote' => str_replace('-', '', $external),
+        'server' => 'Previous label', 'tracearr_server_id' => $north];
+    $identities = [
+        ['id' => 'north-account', 'identity_name' => 'Living room', 'accounts' => [$mine]],
+        ['id' => 'south-account', 'identity_name' => 'Living room', 'accounts' => [$foreign]],
+    ];
+    try {
+        stub('/_test/set', ['streams' => [$play($north, 'My movie'), $play($south, 'Other movie')], 'identities' => $identities,
+            'all_history' => [$play($north, 'My history') + ['started_at' => gmdate('c'), 'user' => ['server_user_id' => $northUser, 'username' => 'Living room']]]]);
+        $ext = stats();
+        $check = $ext->playbackFor([$grant]);
+        same(['My movie'], array_column($check['streams'], 'title'), 'server and media ID win over both old names');
+        same(['direct', 6500, '1080p'], array_map(fn ($field) => $check['streams'][0][$field], ['playback', 'bitrate_kbps', 'resolution']), 'Tracearr quality is retained');
+        ok(!isset($check['streams'][0]['external_user_id']), 'the media ID stays out of the customer response');
+        same(['north-account'], $ext->matchIdentities([$grant], $identities), 'history and statistics use the same explicit server ID');
+        $source = new TracearrClient($STUB, 'trr_pub_test');
+        $history = $source->customerHistory(0, 10);
+        same([$external], array_column($history, 'external_user_id'), 'historical rows join the directory by per-server ID');
+
+        $identities[1]['accounts'][] = $account($north, 'd4e5e0c1-5b63-4102-ba60-6880c377d1c4', 'different-user', 'Living room');
+        stub('/_test/set', ['identities' => $identities]);
+        $check = $ext->playbackFor([['username' => 'Living room'] + $grant]);
+        same(['unmapped', []], [$check['state'], $check['streams']], 'a display-label collision is not a match');
+        stub('/_test/set', ['streams' => [], 'directory_status' => 403]);
+        same([], $source->customerStreams(), 'no live rows does not require the directory on customer requests');
+        try {
+            $source->customerStreams(checkDirectory: true);
+            ok(false, 'the integration check must also try the directory when the server is idle');
+        } catch (WizarrException $e) {
+            same(403, $e->status, 'the integration check can report denied directory access');
+        }
+    } finally {
+        stub('/_test/reset');
+    }
+});
 
 test('playback check: unidentified stream server or type does not prove account ownership', function () {
     $accounts = [['type' => 'jellyfin', 'username' => 'anna', 'id' => '7', 'server' => 'Home Jellyfin']];

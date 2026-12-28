@@ -322,7 +322,7 @@ trait Posters
     /** The customer's plays (Tracearr, and Silo itself when Tracearr doesn't watch it): "continue" and "seen", the last week. Kept 10 minutes. */
     private function myPlays($user): array
     {
-        $key = 'paywarr:plays:v3:' . $user->id;
+        $key = 'paywarr:plays:v4:' . $user->id;
         $kept = Cache::remember($key, 600, function () use ($user) {
             $plays = [];
             $unread = false;
