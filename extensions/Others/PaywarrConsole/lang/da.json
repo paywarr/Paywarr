@@ -1,4 +1,5 @@
 {
+    "Sandbox pays the invoice and activates the service with test coins. It is offered only to staff who manage gateways and requires PAYWARR_BTCPAY_SANDBOX_ENABLED=1 on a test installation. Mainnet needs PAYWARR_BTCPAY_LIVE_ENABLED=1 and verified readiness. The two switches cannot be on together.": "Sandkasse betaler fakturaen og aktiverer tjenesten med testmønter. Den vises kun til medarbejdere, der administrerer betalingsmetoder, og kræver PAYWARR_BTCPAY_SANDBOX_ENABLED=1 på en testinstallation. Mainnet kræver PAYWARR_BTCPAY_LIVE_ENABLED=1 og bestået kontrol. De to kontakter kan ikke være slået til samtidig.",
     " and closes when the day is over": " og lukker, når dagen er slut",
     " at most ": " højst ",
     " can still change)": " kan stadig ændres)",
