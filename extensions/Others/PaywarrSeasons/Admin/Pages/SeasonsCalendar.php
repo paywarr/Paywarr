@@ -325,6 +325,11 @@ class SeasonsCalendar extends Page implements HasTable
                         ->helperText('Without a subscription they get the greeting instead of free days and free requests; discounts, codes, pictures and links work.'),
                     Select::make('products')->label('Only these products')->multiple()->options(fn () => self::products())
                         ->helperText('Empty = every Paywarr product. Customers with a paid subscription always count, on these products.'),
+                    Toggle::make('discount_queue')->label(__('Save invoice rewards in a queue'))
+                        ->helperText(__('The largest reward applies first. Turning this off keeps rewards that are already saved.')),
+                    TextInput::make('discount_valid_days')->label(__('Queued reward validity in days'))
+                        ->integer()->minValue(0)->maxValue(366)
+                        ->helperText(__('Use 0 for standard validity through the next renewal, with at least the usual calendar term.')),
                     CheckboxList::make('off')->label('Gifts that are off')
                         ->options(array_diff_key(Calendar::TYPES, array_flip(Calendar::NOT_GIFTS)))
                         ->helperText('A door with a gift that is off gives its greeting only; a surprise or a Random door never draws it.'),
@@ -581,7 +586,7 @@ class SeasonsCalendar extends Page implements HasTable
         }
         $year = $this->year();
 
-        return CalendarReport::gifts($user, $year, ChristmasCalendar::opened($user, $year), ChristmasCalendar::discountStatus($user));
+        return CalendarReport::gifts($user, $year, ChristmasCalendar::opened($user, $year), ChristmasCalendar::discountStatus($user), ChristmasCalendar::rewardHistory($user));
     }
 
     public function table(Table $table): Table

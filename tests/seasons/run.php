@@ -9,6 +9,7 @@ require __DIR__ . '/../../extensions/Others/PaywarrSeasons/PaywarrSeasons.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Calendar.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/ChristmasCalendar.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Rewards.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/RewardWallet.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/CalendarReport.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Events.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/EventStore.php';
@@ -20,6 +21,7 @@ use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\Events;
 use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
 use Paymenter\Extensions\Others\PaywarrSeasons\Rewards;
+use Paymenter\Extensions\Others\PaywarrSeasons\RewardWallet;
 
 $results = ['pass' => 0, 'fail' => []];
 
@@ -136,6 +138,23 @@ same(['percent' => 25, 'until' => $now + 5], Calendar::betterDiscount(['percent'
 same(['percent' => 10, 'until' => $now + 5], Calendar::betterDiscount(['percent' => 50, 'until' => $now - 1], 10, $now + 5, $now), 'an expired one is replaced');
 same([90.0, 0.0, 6.69, 99.99], [Calendar::discounted(100, 10), Calendar::discounted(10, 100), Calendar::discounted(9.99, 33), Calendar::discounted(99.99, 0)], 'a discounted price, in cents');
 
+$wallet = RewardWallet::read(['percent' => 25, 'until' => 100]);
+same($wallet, RewardWallet::award($wallet, 20, 200, 1, false), 'upgraded calendar keeps the legacy strategy until queueing is enabled');
+$wallet = RewardWallet::award($wallet, 20, 200, 1, true);
+$wallet = RewardWallet::award($wallet, 25, 50, 1, true);
+$wallet = RewardWallet::award($wallet, 80, 5, 1, true);
+$first = RewardWallet::forInvoice($wallet, 10, 5);
+same(2, $first, 'expired rewards are skipped and the earliest expiry wins a tie');
+$wallet[$first] += ['used_at' => 5, 'invoice_id' => 10];
+same(null, RewardWallet::forInvoice($wallet, 10, 5), 'another item on the same invoice cannot use a second reward');
+$second = RewardWallet::forInvoice($wallet, 11, 6);
+same(0, $second, 'next invoice receives the remaining largest discount');
+$wallet[$second] += ['used_at' => 6, 'invoice_id' => 11];
+same(1, RewardWallet::forInvoice($wallet, 12, 7), 'the smaller saved discount is still available');
+same('used', RewardWallet::state($wallet[$first], 100), 'applied rewards remain in history after expiry');
+$wallet = RewardWallet::award($wallet, 30, 200, 8, false);
+same([20, 30], [$wallet[1]['percent'], $wallet[4]['percent']], 'switching back to legacy preserves already banked wins');
+
 // Which invoice lines take a door's discount.
 $line = ['in_transaction' => true, 'paywarr' => true, 'price' => 50.0, 'invoice_status' => 'pending', 'same_user' => true,
     'service_status' => 'active', 'due' => '2027-01-05', 'expires' => '2027-01-05'];
@@ -196,7 +215,7 @@ $rules = Calendar::rules(null);
 same(Calendar::DEFAULT_RULES, $rules, 'by default: paying customers, every product, every gift');
 same([true, false, false, false], [Calendar::allows($rules, 'paid', 3), Calendar::allows($rules, 'trial', 3), Calendar::allows($rules, 'free', 3), Calendar::allows($rules, 'gift', 3)], 'by default only paid subscriptions');
 $rules = Calendar::rules(['trial' => '1', 'free' => true, 'products' => ['4', 0, 'x', 4], 'off' => ['discount', 'note', 'surprise', 'bogus']]);
-same(['trial' => true, 'free' => true, 'everyone' => false, 'products' => [4], 'off' => ['discount'], 'catch_up' => true, 'eve_rare' => false, 'pool' => Calendar::DEFAULT_POOL], $rules, 'the rules are cleaned');
+same(['trial' => true, 'free' => true, 'everyone' => false, 'products' => [4], 'off' => ['discount'], 'catch_up' => true, 'eve_rare' => false, 'discount_queue' => false, 'discount_valid_days' => 0, 'pool' => Calendar::DEFAULT_POOL], $rules, 'the rules are cleaned');
 same([false, true], [Calendar::rules(['catch_up' => false])['catch_up'], Calendar::rules(['eve_rare' => '1'])['eve_rare']], 'missed doors and door 24 can be set');
 same([true, true, true, true, false], [Calendar::allows($rules, 'paid', 4), Calendar::allows($rules, 'trial', 4), Calendar::allows($rules, 'free', 4), Calendar::allows($rules, 'gift', 4), Calendar::allows($rules, 'paid', 5)], 'trials, free access and the chosen products');
 

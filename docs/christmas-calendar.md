@@ -73,12 +73,27 @@ changed.
 | **Discount on the next invoice** | N% off the next invoice of a Paywarr subscription, taken off by itself once: **no code**. The door and the calendar page say so, and the invoice line shows "(Christmas calendar: -N%)". It goes only on the line
 Paymenter makes for a renewal (or the first order) of that customer's own
 Paywarr subscription, and is marked used together with that invoice: an
-invoice that is not saved leaves it waiting. It lasts 60 days, or until a week after the next renewal if that is later. Discounts don't add up: the bigger one is kept. |
+invoice that is not saved leaves it waiting. It lasts 60 days, or until a week after the next renewal if that is later. Existing shops keep the biggest pending discount by default. Enable **Save invoice rewards in a queue** under **Who and which gifts** to keep every new win. |
 | **A code for a friend** | A one-time code `XMAS-XXXX-XXXX` with N% off a Paywarr subscription's first period, valid 60 days. It is listed in Paywarr → Discount codes. |
 | **A code for the customer** | The same kind of code, for the customer to use themselves in the checkout (for example a bigger plan). It shows in the opened door. |
 | **A surprise** | 2 to 6 of the gifts above, each with a weight; one is drawn each time a customer opens the door (weights 70, 25 and 5 give them 70%, 25% and 5% of the time). |
 | **Random** | A gift from the **gift pool**, drawn for each customer when they open the door: customers get different gifts behind the same door. |
 | **A greeting** | Only the text. |
+
+The queue applies the largest unexpired reward to an eligible invoice line.
+Only one calendar reward can apply to an invoice, including invoices with
+multiple eligible items. A rolled-back invoice keeps the reward available.
+A saved invoice that is later cancelled retains the applied reward in history
+against that invoice. The other queued rewards remain available. **Queued
+reward validity in days** can override the standard validity for new wins.
+This does not change the odds or the calendar builder's existing budget.
+Customers see the next reward and their saved, applied and expired rewards
+on the calendar. The administrator's customer gift report shows the history.
+
+The existing single-discount record is read in place. Its format changes on
+the first new win or use. Back up these properties before rolling back to a
+release that only reads the legacy single-discount format.
+
 
 ## V2: reward library, odds and the Calendar Builder
 
