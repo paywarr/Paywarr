@@ -943,6 +943,9 @@ class PaywarrStats extends Extension
             foreach ($paywarr ? array_keys($properties) : [] as $key) {
                 if ($key === 'wizarr_users' || str_starts_with((string) $key, 'wizarr_users:')) {
                     $suffix = substr((string) $key, strlen('wizarr_users'));
+                    if ($source !== null && method_exists($paywarr, 'statsNativeUserIds')) {
+                        $properties['wizarr_user_ids' . $suffix] = $paywarr->statsNativeUserIds($service, $suffix, $properties);
+                    }
                     $properties['wizarr_server_names' . $suffix] = $paywarr->serverNames($service, $suffix, $properties);
                     if (($source instanceof TracearrClient || $source instanceof PlaySources) && method_exists($paywarr, 'tracearrServerId')) {
                         $properties['tracearr_server_id' . $suffix] = $paywarr->tracearrServerId($service, $suffix, $properties, $source);

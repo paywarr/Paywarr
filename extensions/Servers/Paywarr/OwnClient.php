@@ -564,6 +564,14 @@ class OwnClient implements MediaAccessClient
         return $id;
     }
 
+    /** The native ID already assigned to this local account. This never calls the server. */
+    public function rememberedUserId(int $id): ?string
+    {
+        $remote = $this->state()['users'][$id] ?? null;
+
+        return is_string($remote) && preg_match('/^[A-Za-z0-9-]{1,64}$/', $remote) === 1 ? $remote : null;
+    }
+
     private function remoteId(string $kind, int $id): string
     {
         $remote = $this->state()[$kind][$id] ?? null;
