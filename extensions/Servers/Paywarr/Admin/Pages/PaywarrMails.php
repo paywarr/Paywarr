@@ -2,6 +2,7 @@
 
 namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
+use App\Classes\FilamentInput;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -84,6 +85,34 @@ class PaywarrMails extends Page implements HasTable
     public function content(Schema $schema): Schema
     {
         return $schema->components([EmbeddedTable::make()]);
+    }
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('welcomeSettings')->label(__('Welcome email settings'))->icon('ri-settings-3-line')
+                ->visible(fn () => PaywarrSettings::canAccess())
+                ->fillForm(function () {
+                    abort_unless(PaywarrSettings::canAccess(), 403);
+                    Paywarr::migrateSettings();
+                    $values = Paywarr::storedSettings() ?? [];
+
+                    return [
+                        'welcome_mail' => in_array(strtolower(trim((string) ($values['welcome_mail'] ?? ''))), ['1', 'true', 'on', 'yes'], true),
+                        'welcome_text' => (string) ($values['welcome_text'] ?? ''),
+                    ];
+                })
+                ->schema(fn () => array_map(
+                    FilamentInput::convert(...),
+                    array_values(array_filter((new Paywarr([]))->allConfigFields(), fn (array $field) => in_array($field['name'], PaywarrSettings::WELCOME_FIELDS, true))),
+                ))
+                ->modalSubmitActionLabel('Save')
+                ->action(function (array $data) {
+                    abort_unless(PaywarrSettings::canAccess(), 403);
+                    Paywarr::updateGlobalSettings(array_intersect_key($data, array_flip(PaywarrSettings::WELCOME_FIELDS)));
+                    Notification::make()->title('Saved')->success()->send();
+                }),
+        ];
     }
 
     public function table(Table $table): Table
