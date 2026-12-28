@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en" data-theme="default">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Paywarr customer flow prototype</title>
+<style>
+:root { color-scheme: dark; --bg:#171429; --panel:#231e37; --ink:#f7f4ff; --muted:#c5bad6; --accent:#d3afff; --radius:22px; --heading:system-ui; }
+[data-theme=meridian] { --bg:#121c1d; --panel:#1b2828; --ink:#fff5da; --muted:#c5c6b3; --accent:#e5c688; --radius:3px; --heading:Georgia; }
+[data-theme=nova] { --bg:#152637; --panel:#243e52; --ink:#f3f9ff; --muted:#c6ddeb; --accent:#9ce7f1; --radius:28px; }
+[data-theme=ember] { --bg:#26211f; --panel:#352a26; --ink:#fff5e7; --muted:#e3cbbb; --accent:#ffb08d; --radius:10px; --heading:Georgia; }
+[data-theme=jade] { --bg:#16171c; --panel:#25272e; --ink:#f5fff8; --muted:#c2d2c8; --accent:#9ae9c3; --radius:16px; }
+[data-theme=crimson] { --bg:#111214; --panel:#1c1e23; --ink:#fcfcfc; --muted:#c3c4ca; --accent:#ffa6ab; --radius:8px; }
+* { box-sizing:border-box; }
+body { margin:0; color:var(--ink); background:var(--bg); font:1rem/1.5 system-ui,sans-serif; }
+[hidden] { display:none !important; }
+header { border-bottom:1px solid color-mix(in srgb,var(--ink) 18%,transparent); }
+.bar, main { width:min(100%,70rem); margin-inline:auto; padding-inline:max(1rem,env(safe-area-inset-left)); }
+.bar { padding-block:1rem; display:flex; flex-wrap:wrap; gap:.75rem 1.5rem; justify-content:space-between; align-items:center; }
+.fields, .steps { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; }
+.fields label { display:grid; gap:.3rem; font-size:.875rem; }
+.steps button[aria-current=step] { box-shadow:inset 0 -3px var(--accent); color:var(--ink); }
+main { padding-block:clamp(1.75rem,5vw,4.5rem) max(2rem,env(safe-area-inset-bottom)); }
+.intro { max-width:42rem; margin-block-end:1.75rem; }
+small, .muted, aside p { color:var(--muted); }
+h1,h2,p { margin:0; }
+h1 { font:700 clamp(2.2rem,6vw,4.5rem)/1.07 var(--heading); letter-spacing:-.04em; margin:.4rem 0 .75rem; }
+h2 { font:700 1.3rem/1.3 var(--heading); margin-bottom:.75rem; }
+.layout { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(0,1fr); align-items:start; gap:1rem; }
+.card { background:var(--panel); border:1px solid color-mix(in srgb,var(--ink) 22%,transparent); border-radius:var(--radius); padding:clamp(1rem,3vw,2rem); }
+.card + .card, .card + p, p + p { margin-block-start:1rem; }
+aside { position:sticky; top:1rem; }
+.row { padding:.85rem 0; border-top:1px solid color-mix(in srgb,var(--ink) 19%,transparent); display:flex; justify-content:space-between; gap:1rem; }
+.row:first-child { border-top:0; padding-block-start:0; }
+.row strong:last-child { white-space:nowrap; }
+button,select,input { font:inherit; }
+button,select { color:var(--ink); background:var(--panel); border:1px solid color-mix(in srgb,var(--ink) 33%,transparent); border-radius:calc(var(--radius) / 2); min-height:44px; padding:.55rem .8rem; }
+button { cursor:pointer; }
+.primary { display:block; width:100%; margin-top:1rem; background:var(--accent); color:var(--bg); font-weight:750; border-color:transparent; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+fieldset { border:0; padding:0; margin:0; }
+fieldset label, .field { display:block; padding:.7rem 0; }
+.field input { display:block; width:100%; background:var(--bg); color:var(--ink); border:1px solid var(--muted); border-radius:6px; min-height:44px; margin-top:.4rem; padding:.5rem; }
+ul { padding-inline-start:1.2rem; margin-bottom:0; }
+li + li { margin-block-start:.4rem; }
+@media (max-width:43rem) { .layout { grid-template-columns:1fr; } aside { position:static; } .bar { align-items:start; } }
+</style>
+</head>
+<body>
+<header><div class="bar">
+    <strong>Paywarr · Design preview</strong>
+    <div class="fields">
+        <label>Theme <select id="theme"><option value="default">Paywarr Default</option><option value="meridian">Meridian</option><option value="nova">Nova</option><option value="ember">Ember</option><option value="jade">Jade</option><option value="crimson">Crimson</option></select></label>
+        <label>Screen <select id="scene"><option value="product">Product details</option><option value="cart">Cart</option><option value="checkout">Checkout</option><option value="access">Shop access</option><option value="verify">Verify email</option><option value="welcome">Welcome</option></select></label>
+    </div>
+</div></header>
+<main id="content">
+    <nav class="steps" aria-label="Purchase steps">
+        <button type="button" data-go="product">Plan</button><button type="button" data-go="cart">Cart</button><button type="button" data-go="checkout">Checkout</button>
+    </nav>
+    <section data-screen="product">
+        <div class="intro"><h1>Home Media</h1><p class="muted">A monthly plan with Plex and Jellyfin access.</p></div>
+        <div class="layout"><div>
+            <div class="card"><h2>Included</h2><div class="row"><strong>Plex</strong><span>Movies and series</span></div><div class="row"><strong>Jellyfin</strong><span>Movies and series</span></div><div class="row"><strong>Simultaneous streams</strong><strong>2</strong></div></div>
+            <div class="card"><h2>After checkout</h2><p class="muted">Open Watch to set up your media accounts and start streaming.</p></div>
+        </div><aside class="card"><h2>Monthly plan</h2><div class="row"><span>Home Media</span><strong>€12 / month</strong></div><button class="primary" data-go="cart">Add to cart</button></aside></div>
+    </section>
+    <section data-screen="cart" hidden>
+        <div class="intro"><h1>Your cart</h1><p class="muted">Review your plan before checkout.</p></div>
+        <div class="layout"><div class="card"><h2>Home Media</h2><div class="row"><span>Billing period</span><strong>Monthly</strong></div><div class="row"><span>Services included</span><strong>Plex, Jellyfin</strong></div><button data-go="product">View plan</button></div>
+            <aside class="card"><h2>Order summary</h2><div class="row"><span>Subtotal</span><strong>€12.00</strong></div><div class="row"><strong>Due today</strong><strong>€12.00</strong></div><p>Renews at €12.00 each month.</p><button class="primary" data-go="checkout">Continue to checkout</button></aside></div>
+    </section>
+    <section data-screen="checkout" hidden>
+        <div class="intro"><h1>Checkout</h1><p class="muted">Select your payment method and review the total.</p></div>
+        <div class="layout"><div><div class="card"><h2>Billing contact</h2><p>customer@example.com</p></div><div class="card"><h2>Payment method</h2><fieldset aria-label="Payment method"><label><input type="radio" name="payment" checked> Card</label><label><input type="radio" name="payment"> PayPal</label></fieldset></div></div>
+            <aside class="card"><h2>Order summary</h2><div class="row"><span>Home Media · monthly</span><strong>€12.00</strong></div><div class="row"><strong>Due today</strong><strong>€12.00</strong></div><p>Renews at €12.00 each month.</p><button class="primary" data-go="welcome">Preview confirmation</button></aside></div>
+    </section>
+    <section data-screen="access" hidden>
+        <div class="intro"><h1>Get shop access</h1><p class="muted">Use your invitation to create an account, or request access.</p></div>
+        <div class="layout"><div class="card"><h2>Accept invitation</h2><label class="field">Invitation code<input placeholder="Enter your code" autocomplete="off"></label><button class="primary" data-go="verify">Continue</button></div>
+            <div class="card"><h2>Request access</h2><p class="muted">Leave your email so the shop can contact you.</p><label class="field">Email<input type="email" placeholder="you@example.com"></label><button class="primary" data-demo="Access request received in this preview.">Request access</button></div></div>
+    </section>
+    <section data-screen="verify" hidden>
+        <div class="intro"><h1>Verify your email</h1><p class="muted">Open the link we sent to customer@example.com to finish setting up your account.</p></div>
+        <div class="layout"><div class="card"><h2>Invitation accepted</h2><p>Your invitation will be applied when your email is verified.</p><button class="primary" data-go="welcome">Preview verified account</button></div>
+            <div class="card"><h2>Need another email?</h2><p class="muted">Check your spam folder before requesting a fresh link.</p><button class="primary" data-demo="Verification email resent in this preview.">Resend verification email</button></div></div>
+    </section>
+    <section data-screen="welcome" hidden>
+        <div class="intro"><h1>Welcome to Home Media</h1><p class="muted">Your account is ready.</p></div>
+        <div class="layout"><div class="card"><h2>Set up streaming</h2><ul><li>Open your subscription.</li><li>Create your Plex or Jellyfin user.</li><li>Open Watch when your access is ready.</li></ul></div>
+            <div class="card"><h2>Your plan</h2><div class="row"><span>Home Media</span><strong>Monthly</strong></div><button class="primary" data-go="product">View plan details</button></div></div>
+    </section>
+    <p id="message" role="status"></p>
+</main>
+<script>
+const theme = document.querySelector('#theme');
+const scene = document.querySelector('#scene');
+const message = document.querySelector('#message');
+function show(name, focus = false) {
+    scene.value = name;
+    message.textContent = '';
+    for (const screen of document.querySelectorAll('[data-screen]')) {
+        screen.hidden = screen.dataset.screen !== name;
+    }
+    const steps = document.querySelector('.steps');
+    for (const step of steps.querySelectorAll('[data-go]')) {
+        step.dataset.go === name ? step.setAttribute('aria-current', 'step') : step.removeAttribute('aria-current');
+    }
+    steps.hidden = !['product', 'cart', 'checkout'].includes(name);
+    if (focus) {
+        const heading = document.querySelector('section:not([hidden]) h1');
+        heading.tabIndex = -1;
+        heading.focus();
+    }
+}
+theme.addEventListener('change', () => { document.documentElement.dataset.theme = theme.value; });
+scene.addEventListener('change', () => show(scene.value));
+document.addEventListener('click', event => {
+    const button = event.target.closest('button');
+    if (button?.dataset.go) show(button.dataset.go, true);
+    if (button?.dataset.demo) message.textContent = button.dataset.demo;
+});
+show(scene.value);
+</script>
+</body>
+</html>
