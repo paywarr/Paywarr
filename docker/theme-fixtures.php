@@ -88,9 +88,9 @@ EventStore::put('card', Events::clean('card', ['title' => 'Movie week', 'text' =
     'link' => '/dashboard', 'where' => 'both', 'starts' => time() - 3600, 'ends' => time() + 86400]));
 EventStore::put('vote', Events::clean('vote', ['question' => 'Which series comes next?', 'options' => ['Drama', 'Comedy'], 'subscribers' => false,
     'starts' => time() - 3600, 'ends' => time() + 86400]));
-// A staff-only Bitcoin test method with a misleading custom name: the actual network must win.
+// A staff-only Bitcoin Sandbox method with a misleading custom name: the actual network must win.
 $btcGateway=Gateway::create(['name'=>'Bitcoin live label fixture','extension'=>'PaywarrBTCPay','type'=>'gateway','enabled'=>true]);
-foreach (['checkout_mode'=>'testnet','test_url'=>'https://btcpay.invalid','test_store'=>'fixture','test_api_key'=>'fixture-token'] as $key=>$value) {
+foreach (['checkout_mode'=>'sandbox','test_url'=>'https://btcpay.invalid','test_store'=>'fixture','test_api_key'=>'fixture-token'] as $key=>$value) {
     $btcGateway->settings()->create(['key'=>$key,'value'=>$value,'encrypted'=>$key==='test_api_key']);
 }
 $staff=User::where('email','smoke@example.com')->firstOrFail();
