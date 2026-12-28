@@ -54,7 +54,7 @@ class Calendar
     public const IMAGE_DIR = 'seasons-calendar';
 
     /** Who opens doors when nothing is chosen: paying customers only, every product, every gift. */
-    public const DEFAULT_RULES = ['trial' => false, 'free' => false, 'everyone' => false, 'products' => [], 'off' => [], 'catch_up' => true, 'eve_rare' => false, 'pool' => self::DEFAULT_POOL];
+    public const DEFAULT_RULES = ['trial' => false, 'free' => false, 'everyone' => false, 'products' => [], 'off' => [], 'catch_up' => true, 'eve_rare' => false, 'discount_queue' => false, 'discount_valid_days' => 0, 'pool' => self::DEFAULT_POOL];
 
     /** The ready plan: small gifts most days, a bigger one on the 24th. */
     public const READY_PLAN = [
@@ -254,7 +254,7 @@ class Calendar
         return ['type' => 'surprise', 'amount' => 0, 'choices' => self::validPool($pool) ? self::cleanChoices($pool) : self::DEFAULT_POOL] + $door;
     }
 
-    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[], catch_up: bool, eve_rare: bool, pool: array} */
+    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[], catch_up: bool, eve_rare: bool, discount_queue: bool, discount_valid_days: int, pool: array} */
     public static function rules(?array $stored): array
     {
         $stored ??= [];
@@ -264,6 +264,8 @@ class Calendar
         return ['trial' => (bool) ($stored['trial'] ?? false), 'free' => (bool) ($stored['free'] ?? false), 'everyone' => (bool) ($stored['everyone'] ?? false),
             'products' => array_values(array_unique(array_filter(array_map('intval', (array) ($stored['products'] ?? [])), fn ($id) => $id > 0))),
             'off' => $off, 'catch_up' => (bool) ($stored['catch_up'] ?? true), 'eve_rare' => (bool) ($stored['eve_rare'] ?? false),
+            'discount_queue' => (bool) ($stored['discount_queue'] ?? false),
+            'discount_valid_days' => max(0, min(366, (int) ($stored['discount_valid_days'] ?? 0))),
             'pool' => self::validPool($stored['pool'] ?? null) ? self::cleanChoices($stored['pool']) : self::DEFAULT_POOL];
     }
 
