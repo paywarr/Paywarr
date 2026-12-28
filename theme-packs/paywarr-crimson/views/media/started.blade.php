@@ -1,7 +1,11 @@
 {{-- What is started: one title fills the room, the others wait in the strip. The words come from media-words.php. --}}
 @php($w = require base_path('themes/paywarr/data/media-words.php'))
 <section class="cr-film" aria-labelledby="cr-keep" x-data="{ lit: 0 }">
-    <div class="cr-film-back" aria-hidden="true">@foreach($items as $i => $item)@if($item['backdrop'] ?? $item['src'])<img src="{{ $item['backdrop'] ?? $item['src'] }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="100vw" @endif alt="" @if($i) loading="lazy" @endif decoding="async" referrerpolicy="no-referrer" onerror="this.srcset ? this.removeAttribute('srcset') : this.remove()" x-bind:class="lit === {{ $i }} && 'cr-on'" @class(['cr-on' =>@endif $i === 0])>@endforeach</div>
+    <div class="cr-film-back" aria-hidden="true">@foreach($items as $i => $item)
+        @if($image = ($item['backdrop'] ?? '') ?: ($item['src'] ?? ''))
+            <img src="{{ $image }}" @if($item['backdropSet'] ?? null) srcset="{{ $item['backdropSet'] }}" sizes="100vw" @endif alt="" @if($i) loading="lazy" @endif decoding="async" referrerpolicy="no-referrer" onerror="this.srcset ? this.removeAttribute('srcset') : this.remove()" x-bind:class="lit === {{ $i }} && 'cr-on'" @class(['cr-on' => $i === 0])>
+        @endif
+    @endforeach</div>
     <h2 class="sr-only" id="cr-keep">{{ $title }}</h2>
     @foreach($items as $i => $item)
     @php($now = $w['item']($item))
