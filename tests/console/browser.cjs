@@ -419,6 +419,21 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       await phone.context().close();
       shown = page;
     });
+    await step('Crimson saves a draft from a freshly opened mobile editor', async () => {
+      const studio = await signIn('smoke', { viewport: { width: 390, height: 760 } });
+      shown = studio;
+      try {
+        await studio.goto(base + '/admin/theme-studio?design=paywarr-crimson', { waitUntil: 'networkidle' });
+        assert.equal(await studio.getByLabel('Design', { exact: true }).inputValue(), 'paywarr-crimson');
+        await studio.getByRole('button', { name: 'Save draft', exact: true }).click();
+        await studio.getByText(/Draft saved/).waitFor();
+        await studio.reload({ waitUntil: 'networkidle' });
+        await studio.getByText('Draft without changes', { exact: true }).waitFor();
+      } finally {
+        await studio.context().close();
+        shown = page;
+      }
+    });
     await step('the classic admin is one choice away, and back', async () => {
       await open('/admin?shell=classic');
       assert.equal(await page.locator('.c-shell').count(), 0);
