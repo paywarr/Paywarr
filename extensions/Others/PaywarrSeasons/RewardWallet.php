@@ -9,7 +9,7 @@ final class RewardWallet
     public static function read(?array $stored): array
     {
         $rewards = $stored['rewards'] ?? ($stored === null ? [] : [$stored]);
-        if (!is_array($rewards)) {
+        if (! is_array($rewards)) {
             return [];
         }
 
