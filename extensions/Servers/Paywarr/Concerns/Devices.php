@@ -184,6 +184,36 @@ trait Devices
         return [$identity, strtolower(trim((string) ($properties[self::PROP_SERVER_LABEL . $suffix] ?? '')))];
     }
 
+    /** Restore missing native account IDs from the same local registry Watch uses. */
+    public function statsNativeUserIds(Service $service, string $suffix, array $properties): string
+    {
+        $encoded = (string) ($properties[self::PROP_USER_IDS . $suffix] ?? '');
+        $ids = $this->parseUserIds($encoded);
+        $users = array_filter($this->parseUsers((string) ($properties[self::PROP_USERS . $suffix] ?? '')),
+            fn ($user) => in_array(strtolower($user['type']), ['jellyfin', 'emby'], true) && !isset($ids[$user['id']]));
+        if (!$users) {
+            return $encoded;
+        }
+
+        [$identity] = $this->grantServer($service, $suffix, $properties);
+        $stored = (string) ($properties[self::PROP_SERVER_CONNECTION . $suffix] ?? '');
+        if ($identity === '' || !hash_equals(hash('sha256', $identity), $stored)) {
+            return $encoded;
+        }
+        $record = $this->shopServers()[$identity]['record'] ?? null;
+        $client = $record !== null ? $this->instanceForServer($record)->ownClient() : null;
+        foreach ($client !== null ? $users : [] as $user) {
+            if (!str_starts_with($identity, strtolower($user['type']) . '|')) {
+                continue;
+            }
+            if (($remote = $client->rememberedUserId($user['id'])) !== null) {
+                $encoded .= ($encoded === '' ? '' : ',') . $user['id'] . ':' . rawurlencode($remote);
+            }
+        }
+
+        return $encoded;
+    }
+
     /** Direct Jellyfin accounts on active grants, identified by connection and provider user ID. */
     private function nativeJellyfinAccounts(iterable $services): iterable
     {

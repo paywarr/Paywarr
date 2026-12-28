@@ -163,6 +163,13 @@ test('watch: standalone Jellyfin playback is scoped to the linked user and keeps
         $local = array_column($client->users(), 'id', 'username');
         $service->properties()->updateOrCreate(['key' => 'wizarr_users:1'], ['name' => 'users', 'value' => $local['anna'] . ':anna:jellyfin']);
         $service->loadedProperties = null;
+        same('', $ext->statsNativeUserIds($service, ':1', props($service)), 'an unpinned grant is not evidence of directory ownership');
+        $service->properties()->updateOrCreate(['key' => 'paywarr_server_connection:1'], ['name' => 'connection', 'value' => hash('sha256', 'jellyfin|' . $host)]);
+        $service->loadedProperties = null;
+        same($local['anna'] . ':user-a', $ext->statsNativeUserIds($service, ':1', props($service)), 'Stats can read the legacy grant ID that Watch already uses');
+        same($local['anna'] . ':existing-id', $ext->statsNativeUserIds($service, ':1', props($service) + [
+            'wizarr_user_ids:1' => $local['anna'] . ':existing-id',
+        ]), 'the native registry cannot override a recorded account ID');
         $rows = array_map(Paywarr::playingRow(...), $read());
         same([['Harbour', 'North', 40, true, ''], ['Unknown progress', 'North', null, false, '']],
             array_map(fn ($row) => [$row['title'], $row['server'], $row['percent'], $row['paused'], $row['id']], $rows),
@@ -178,6 +185,7 @@ test('watch: standalone Jellyfin playback is scoped to the linked user and keeps
         $service->properties()->updateOrCreate(['key' => 'paywarr_server_connection:1'], ['name' => 'connection', 'value' => hash('sha256', 'previous-server')]);
         $service->loadedProperties = null;
         same([], $read(), 'a grant pinned to another connection cannot use even a cached session');
+        same('', $ext->statsNativeUserIds($service, ':1', props($service)), 'Stats cannot read the registry of a replaced connection');
     } finally {
         \Paymenter\Extensions\Servers\Paywarr\Shared::forget(...$asked);
         \TestWizarr::$additionalServers = [];

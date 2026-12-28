@@ -43,9 +43,11 @@ and image verification. See [Next Experience](next-experience.md), [Theme Studio
 
 [PR #299](https://github.com/paywarr/Paywarr/pull/299) covers partial playback-source failures, direct Jellyfin Watch
 status and live playback, and Tracearr's display-label and stable account mapping across live playback and history.
-WaffleHub verification still requires the installed revision and read-only evidence for the affected play sources and
-linked accounts. Jellyfin-native history, customer display names, Silo history reconciliation and Seasons reward
-strategies remain separate delivery checkpoints.
+[PR #300](https://github.com/paywarr/Paywarr/pull/300) keeps the linked server when Stats has a separate API key
+for the same Tracearr instance. Both shipped to Dev. WaffleHub reports the title in Tracearr history and Watch,
+with the title absent from both My stats and See all. The follow-up shares native Jellyfin and Emby account IDs
+with Stats for pinned grants where Watch already knows the account. Live ownership and history response still
+need verification on WaffleHub. Server display names and Silo history reconciliation remain separate checkpoints.
 
 | Phase | Deliverable | Exit gate |
 | --- | --- | --- |
