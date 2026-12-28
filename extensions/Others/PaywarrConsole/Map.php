@@ -46,9 +46,9 @@ final class Map
             'Media accounts' => [self::W . 'Customers' => ['Account setup', 'provisioning media wizarr invitation status plex'], self::W . 'Users' => ['Server users', 'media accounts'], self::W . 'Sharing' => ['Streams and sharing', 'limits'], self::W . 'Plex' => ['Plex shares', 'audit']],
         ]],
         'communication' => ['Communication', 'ri-megaphone-line', [
-            '' => [self::W . 'Messages' => ['Write to customers', 'message broadcast'], self::W . 'Mails' => ['Automatic mail', 'reminders'], self::W . 'MailSent' => ['Sent', 'history'],
+            '' => [self::W . 'Messages' => ['Write to customers', 'message broadcast'], self::W . 'MailSent' => ['Sent', 'history'],
                 self::W . 'MailRecipients' => ['Recipients', 'newsletter'], self::W . 'WhatsNew' => ["What's new", 'news']],
-            'Templates' => [self::R . 'NotificationTemplateResource' => ['Notification texts', 'templates notification email'], self::W . 'MailDesign' => ['Mail design', '']],
+            'Email templates' => [self::W . 'Mails' => ['Automatic mail', 'reminders welcome'], self::R . 'NotificationTemplateResource' => ['Notification texts', 'templates notification email'], self::W . 'MailDesign' => ['Mail design', '']],
         ]],
         'experiences' => ['Experiences', 'ri-sparkling-2-line', [
             '' => [self::W . 'Parties' => ['Movie nights', 'events'], self::W . 'Challenges' => ['Challenges', '']],
