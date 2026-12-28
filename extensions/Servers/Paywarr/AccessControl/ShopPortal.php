@@ -50,6 +50,9 @@ final class ShopPortal
                 $status = 'lapsed';
             }
             if ($status === 'invited' && $user !== null) {
+                if ((new AdmissionOnboarding($store))->redeemRegistered()) {
+                    return redirect()->route('home');
+                }
                 $record = $store->find($user->email);
                 if (($record['expires_at'] ?? PHP_INT_MAX) <= time()) {
                     $status = 'expired';
