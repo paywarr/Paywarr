@@ -88,7 +88,8 @@ If Watch shows a Jellyfin title but My stats does not, check whether Tracearr
 has the title in its playback history after stopping the session. Watch can
 use Jellyfin's resume point before a play appears in Tracearr. When Stats uses
 its own API key for the same Tracearr URL, it can reuse the linked server ID
-and still reads the history with its own key. If Stats uses a different
+and still reads the history with its own key for Plex, Jellyfin, Emby and Silo
+when they are connected through Tracearr. If Stats uses a different
 Tracearr URL, check which server and account that instance reports.
 
 ## Updating

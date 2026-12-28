@@ -191,13 +191,16 @@ test('stats: a separate API key can use the linked server from the same Tracearr
     $stats = new \Paymenter\Extensions\Servers\Paywarr\TracearrClient($host . '/', 'stats-key');
     $other = new \Paymenter\Extensions\Servers\Paywarr\TracearrClient($host . '/other', 'stats-key');
     $ext = mediaExt($watch);
-    $service = viewer(42, 'Previous Jellyfin label');
-    $properties = props($service);
-    [$identity] = mediaCall($ext, 'grantServer', $service, ':1', $properties);
-    (new ReflectionProperty(Paywarr::class, 'playServers'))->setValue($ext, [$identity => ['id' => 'jellyfin-id', 'name' => 'renamed']]);
+    foreach (['plex', 'jellyfin', 'emby', 'silo'] as $type) {
+        $service = viewer(42, 'Previous label', $type);
+        $properties = props($service);
+        [$identity] = mediaCall($ext, 'grantServer', $service, ':1', $properties);
+        $id = $type . '-id';
+        (new ReflectionProperty(Paywarr::class, 'playServers'))->setValue($ext, [$identity => ['id' => $id, 'name' => 'renamed']]);
 
-    same('jellyfin-id', $ext->tracearrServerId($service, ':1', $properties, $stats), 'same directory, different credentials');
-    same('', $ext->tracearrServerId($service, ':1', $properties, $other), 'another directory cannot reuse the server ID');
+        same($id, $ext->tracearrServerId($service, ':1', $properties, $stats), "$type: same directory, different credentials");
+        same('', $ext->tracearrServerId($service, ':1', $properties, $other), "$type: another directory cannot reuse the server ID");
+    }
     ok($watch->scope() !== $stats->scope(), 'results cached for one key remain isolated');
 });
 
