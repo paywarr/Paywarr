@@ -85,6 +85,9 @@ jobs:
       - name: Retired crypto gateway selector
         run: bash tests/gateway-selector-test.sh
 
+      - name: Guided gateway settings callback
+        run: bash tests/gateway-settings-hook-test.sh
+
       - name: CI image pull retry contract
         run: bash tests/ci-pull-test.sh
 
