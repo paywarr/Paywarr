@@ -18,3 +18,12 @@ foreach ([
 if ($first === Designs::revision('paywarr-jade', null, [], 'paywarr-default')) {
     throw new RuntimeException('Revisions crossed designs');
 }
+
+$baseline = ['title' => 'Original', 'color' => 'red'];
+$current = ['title' => 'First editor', 'color' => 'red'];
+if (Designs::mergeDraftFields($baseline, ['title' => 'Original', 'color' => 'blue'], $current) !== ['title' => 'First editor', 'color' => 'blue']
+    || Designs::mergeDraftFields($baseline, $baseline, $current) !== $current
+    || Designs::mergeDraftFields($baseline, $current, $current) !== $current
+    || Designs::mergeDraftFields($baseline, ['title' => 'Second editor', 'color' => 'red'], $current) !== null) {
+    throw new RuntimeException('Draft changes were lost or a conflicting field was overwritten');
+}

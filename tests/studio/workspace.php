@@ -7,6 +7,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Paymenter\Extensions\Others\PaywarrThemeStudio\Admin\Pages\ThemeStudio;
 use Paymenter\Extensions\Others\PaywarrThemeStudio\Designs;
+use Paymenter\Extensions\Others\PaywarrThemeStudio\Preview;
 
 require_once base_path('themes/paywarr/data/studio/Layout.php');
 $ok = function (bool $right, string $what): void {
@@ -33,6 +34,32 @@ try {
             $ok(count(array_filter($setup['parents'], fn (array $one) => empty($one['menu']))) === 0, 'Every design says what its menu looks like');
         }
     }
+
+    // Classic Crimson is a separate form from Storyline. A stale form may save
+    // disjoint edits but cannot overwrite an overlapping field or the layout.
+    $classic = new ThemeStudio();
+    $classic->design = 'paywarr-crimson';
+    $initial = Designs::snapshot($classic->design);
+    $baseline = $initial['published'];
+    $classic->rev = $initial['revision'];
+    $classic->saved = Preview::show($classic->design, $baseline);
+    $classic->steps = [$classic->saved];
+    $saveForm = new ReflectionMethod(ThemeStudio::class, 'saveFormDraft');
+    $document = \Paywarr\Studio\Layout::blank($classic->design);
+    $document['tokens']['radius'] = 6;
+    $ok(Designs::saveDraft($classic->design, ['hero_title' => 'Remote title'] + $baseline, $classic->rev, $document) !== null, 'First Crimson draft');
+    $ok($saveForm->invoke($classic, ['crimson_depth' => 'flat'] + $baseline), 'The stale Crimson form can save a disjoint field');
+    $saved = Designs::snapshot($classic->design);
+    $ok($saved['draft']['values']['hero_title'] === 'Remote title'
+        && $saved['draft']['values']['crimson_depth'] === 'flat'
+        && $saved['layout'] === $document
+        && $saved['published'] === $baseline
+        && $classic->steps === [], 'Crimson keeps both field edits, the layout and the published settings');
+    $ok(!$saveForm->invoke($classic, ['hero_title' => 'Overlapping edit'] + $baseline)
+        && Designs::snapshot($classic->design)['revision'] === $saved['revision'], 'A genuine Crimson conflict leaves the saved draft alone');
+    $ok($saveForm->invoke($classic, $baseline)
+        && Designs::snapshot($classic->design)['revision'] === $saved['revision'], 'An unchanged stale form does not rewrite the saved draft');
+    $ok(Designs::discardDraft($classic->design, $saved['revision']), 'Remove the Crimson fixture draft');
 
     // Two editors: the second learns what the first left, and its next save is against that.
     [$one, $two] = [$open($design), $open($design)];
