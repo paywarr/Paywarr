@@ -160,6 +160,9 @@ sh "$SOURCE_ROOT/tools/paymenter-customer-theme.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-auth-security.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-open-plans.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-gateway-options.sh" "$PAYMENTER"
+if [ -f "$EXTENSIONS/Others/PaywarrConsole/Guided/Guided.php" ]; then
+  php "$SOURCE_ROOT/tools/paymenter-guided-gateway.php" "$PAYMENTER"
+fi
 if [ -d "$PAYMENTER/app/Admin/Resources" ]; then
   php "$SOURCE_ROOT/tools/paymenter-monero-form.php" "$PAYMENTER"
 fi
