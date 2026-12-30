@@ -2,7 +2,7 @@
 
 Change a design's fields in a draft, and publish it when it is ready. Theme
 Studio is an extension of its own: install it under **Extensions → Install
-Extension**, then open **System → Theme Studio**. Paywarr and the designs work
+Extension**, then open **Experience → Theme Studio** in Paywarr Console, or **System → Theme Studio** in the classic admin. Paywarr and the designs work
 without it.
 
 The editor fills the window: the design's settings on the left, the page as your

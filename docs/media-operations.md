@@ -1,6 +1,6 @@
 # Media operations
 
-One staff page that follows a request from asked for to ready, under System → Media operations. It needs at least one of
+One staff page that follows a request from asked for to ready, under Media → Media operations. It needs at least one of
 Seerr, Sonarr and Radarr under Connections; each adds what it knows, and any number of each can be connected.
 
 ## What each part comes from

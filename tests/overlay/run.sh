@@ -103,6 +103,7 @@ elif [ "$what" = console ] || [ "$what" = setup ]; then
     STUB="http://$gateway:8796" node "$ROOT/tests/console/setup.cjs"
   else
     test "$(artisan tinker --execute='require "/tmp/console/sums.php";' | tail -n 1)" = sums-agree
+    test "$(artisan tinker --execute='require "/tmp/console/rights.php";' | tail -n 1)" = rights-agree
     node "$ROOT/tests/console/browser.cjs"
   fi
 else
