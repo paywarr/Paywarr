@@ -7,14 +7,15 @@ Target: stable 2.30.0, from 2.29.0. Being prepared since 2026-12-26; **not appro
 
 | Check | State |
 |---|---|
-| Version, changelog, README, templates, links | Done in the release pull request, with develop up to `72d74f4cc61d` (2026-12-30) |
+| Version, changelog, README, templates, links | Done in the release pull request, with develop up to `66ca4e00cd91` (2026-12-30) |
 | Paymenter 1.6.2 for stable | Approved by the owner 2026-12-30, on the exact digest in `paymenter-candidate.json`. This does not approve the merge or the release |
 | Tests, designs, fresh install, sign-in, scan; upgrade and recovery on SQLite and MariaDB | Run by CI on the exact candidate |
-| A shop with real customers' data on the Dev image for some days | Owner |
-| Watch, My stats and requests against real media servers | Owner |
-| Save a draft in Theme Studio on the owner's shop | Owner. Saving was refused there; #312 and #313 are meant to let it through, but the cause was not found |
-| Customer pages, console and Storyline on a real phone | Owner; Storyline opened on an iPhone 2026-12-26 |
-| The payment check below, on the candidate's own image | Owner, on a test shop |
+| Livewire 4.4.14 (GHSA-cj62-77f8-5j8p) | In since #320. Between the tested image and the candidate only the packages the image updates by itself changed |
+| A shop with real customers' data on the Dev image for some days | Approved by the owner 2026-12-30, before the Livewire fix came in |
+| Watch, My stats and requests against real media servers | Approved by the owner 2026-12-30, before the Livewire fix came in |
+| Save a draft in Theme Studio on the owner's shop | Approved by the owner 2026-12-30, before the Livewire fix came in. Saving was refused there before #312 and #313 |
+| Customer pages, console and Storyline on a real phone | Approved by the owner 2026-12-30, before the Livewire fix came in |
+| The payment check below, on the candidate's own image | Approved by the owner 2026-12-30, before the Livewire fix came in; which gateway and steps were used was not written down |
 | First start after 2.29.0 | Decided by the owner 2026-12-27: with SQLite the image copies the database itself and goes on; with MariaDB, or without Docker, the owner confirms a backup first. Both are in the upgrade test |
 | Approval to merge and to tag | Owner |
 
