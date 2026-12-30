@@ -7,10 +7,12 @@ Target: stable 2.30.0, from 2.29.0. Being prepared since 2026-12-26; **not appro
 
 | Check | State |
 |---|---|
-| Version, changelog, README, templates, links | Done in the release pull request |
+| Version, changelog, README, templates, links | Done in the release pull request, with develop up to `72d74f4cc61d` (2026-12-30) |
+| Paymenter 1.6.2 for stable | Owner. The list in `paymenter-compat.json` is empty, so no stable image can be built before that |
 | Tests, designs, fresh install, sign-in, scan; upgrade and recovery on SQLite and MariaDB | Run by CI on the exact candidate |
 | A shop with real customers' data on the Dev image for some days | Owner |
 | Watch, My stats and requests against real media servers | Owner |
+| Save a draft in Theme Studio on the owner's shop | Owner. Saving was refused there; #312 and #313 are meant to let it through, but the cause was not found |
 | Customer pages, console and Storyline on a real phone | Owner; Storyline opened on an iPhone 2026-12-26 |
 | The payment check below, on the candidate's own image | Owner, on a test shop |
 | First start after 2.29.0 | Decided by the owner 2026-12-27: with SQLite the image copies the database itself and goes on; with MariaDB, or without Docker, the owner confirms a backup first. Both are in the upgrade test |
@@ -86,7 +88,7 @@ The 2026-12-12 candidate at 927545a09ed274a50ec614eb572fc3bd2fef7bf4 passed [tes
 
 ### Remaining crypto acceptance (#191, #193, #151)
 
-Run only against a disposable test installation, with fake products/customer accounts and the mainnet flags off. Use the actual immutable candidate image, not the moving dev tag. Record candidate digest, Paymenter version, provider version/network, timestamps, expected versus actual outcome, and sanitized screenshots. Do not copy addresses, wallet keys, secrets, raw provider responses or real customer records into GitHub.
+Run only against a disposable test installation, with fake products/customer accounts and mainnet not chosen on any gateway. Use the actual immutable candidate image, not the moving dev tag. Record candidate digest, Paymenter version, provider version/network, timestamps, expected versus actual outcome, and sanitized screenshots. Do not copy addresses, wallet keys, secrets, raw provider responses or real customer records into GitHub.
 
 | Check | Expected evidence |
 |---|---|
