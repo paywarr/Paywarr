@@ -242,7 +242,7 @@ const studio = (design) => `${base}/admin/theme-studio?design=${design}`;
     await button(admin, 'Publish').click();
     await confirm(admin, 'Confirm');
     await said(admin, 'Published');
-    await guest.waitForFunction(() => getComputedStyle(document.body).getPropertyValue('--pw-background').includes('/storage/') || (location.reload(), false), null, { polling: 1000 });
+    await guest.waitForFunction(() => !!document.body && (getComputedStyle(document.body).getPropertyValue('--pw-background').includes('/storage/') || (location.reload(), false)), null, { polling: 1000 });
     const stored = await guest.evaluate(() => getComputedStyle(document.body).getPropertyValue('--pw-background').match(/"(.*)"/)[1]);
     assert.equal((await guest.request.get(new URL(stored, base).href)).status(), 200, 'customers can load the picture');
 
