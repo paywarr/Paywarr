@@ -10,7 +10,9 @@ use App\Models\Invoice;
 use App\Models\Service;
 use App\Models\User;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrCustomers;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrShopAccess;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /** One customer with everything this staff member may see, for the side pane and the full page. */
@@ -75,6 +77,47 @@ final class Person
         }
 
         return $data;
+    }
+
+    /**
+     * The access to the media servers, one line per server, from what the shop has stored. Null when this person may not see it.
+     *
+     * @return ?list<array{service: Service, server: string, user: string, word: string, tone: string, can: ?string}>
+     */
+    public static function media(User $user): ?array
+    {
+        if (!class_exists(PaywarrCustomers::class) || !PaywarrCustomers::canAccess()) {
+            return null;
+        }
+        $lines = [];
+        $services = $user->services()->whereIn('status', ['active', 'pending', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
+            ->with(['user', 'product.server', 'product.settings', 'properties'])->latest('id')->get();
+        foreach ($services as $service) {
+            try {
+                $summary = (new Paywarr([]))->adminSummary($service);
+            } catch (Throwable $e) {
+                report($e);
+                $lines[] = ['service' => $service, 'server' => (string) $service->product->server->name, 'user' => '', 'word' => __('Unknown'), 'tone' => 'calm', 'can' => null];
+
+                continue;
+            }
+            $active = $service->status === Service::STATUS_ACTIVE && !$summary['paused'];
+            foreach ($summary['grants'] ?: [['server' => '', 'users' => [], 'invite_url' => '', 'invite_expires' => '']] as $grant) {
+                $until = $grant['invite_expires'] !== '' ? strtotime($grant['invite_expires']) : false;
+                [$word, $tone] = match (true) {
+                    (bool) $summary['paused'] => [__('Paused'), 'calm'],
+                    $service->status === Service::STATUS_SUSPENDED => [__('Suspended'), 'bad'],
+                    (bool) $grant['users'] => [__('Has access'), 'good'],
+                    $grant['invite_url'] === '' => [__('No invitation yet'), 'warn'],
+                    $until !== false && $until < time() => [__('The invitation has expired'), 'bad'],
+                    default => [__('Invited, no user yet'), 'warn'],
+                };
+                $lines[] = ['service' => $service, 'server' => $grant['server'] !== '' ? $grant['server'] : (string) $service->product->server->name, 'user' => implode(', ', $grant['users']),
+                    'word' => $word, 'tone' => $tone, 'can' => $active && !$summary['gift'] ? ($grant['users'] ? 'password' : 'invite') : null];
+            }
+        }
+
+        return $lines;
     }
 
     /** Initials and a steady color number, instead of a drawn avatar. @return array{0: string, 1: int} */

@@ -31,6 +31,8 @@ Paywarr continues its existing version series. Earlier releases remain available
 - **A guide for payment methods, and a way to try one first.** The key is tried before it is saved, and a new method can be for staff only until it is opened to customers.
   A key for tests cannot be opened to them. Methods a shop has now, and what a new one starts as, are not changed
   ([how](docs/admin-console.md#a-payment-method-tried-before-customers-see-it)).
+- **Media access on the customer page, and a staff list.** A customer's page shows the access to each media server and can send a new invitation or a password link.
+  *Settings, Team, Staff* shows who can sign in and who uses a password only ([how](docs/admin-console.md#a-customers-access-and-who-can-sign-in)).
 
 ## 2.30.0
 

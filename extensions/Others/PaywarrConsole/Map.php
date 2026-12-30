@@ -120,7 +120,7 @@ final class Map
                 self::R . 'TaxRateResource' => ['Taxes', 'vat'],
             ],
             'Integrations' => [self::N . 'Integrations' => ['Integration Center', 'connect btcpay monero discord silo plugins sonarr radarr lidarr prowlarr bazarr uptime kuma seerr tracearr tautulli']],
-            'Team' => [self::R . 'RoleResource' => ['Team roles', 'permissions staff']],
+            'Team' => [self::N . 'Staff' => ['Staff', 'team people two-step sign-in security'], self::R . 'RoleResource' => ['Team roles', 'permissions staff']],
             'API and sign-in' => [self::R . 'ApiResource' => ['API keys', 'token'], self::R . 'OauthClientResource' => ['Sign-in clients', 'oauth']],
             'Customer fields' => [self::R . 'CustomPropertyResource' => ['Customer fields', 'custom properties']],
             'Extensions' => [self::R . 'ExtensionResource' => ['Extension records', 'modules install advanced']],

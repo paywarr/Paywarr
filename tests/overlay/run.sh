@@ -111,6 +111,7 @@ elif [ "$what" = console ] || [ "$what" = setup ]; then
     test "$(artisan tinker --execute='require "/tmp/console/guides.php";' | tail -n 1)" = from-nothing-to-ready
     test "$(artisan tinker --execute='require "/tmp/console/checks.php";' | tail -n 1)" = only-asked-and-read
     test "$(artisan tinker --execute='require "/tmp/console/paying.php";' | tail -n 1)" = never-a-test-for-customers
+    test "$(artisan tinker --execute='require "/tmp/console/people.php";' | tail -n 1)" = their-own-access
     node "$ROOT/tests/console/browser.cjs"
   fi
 else
