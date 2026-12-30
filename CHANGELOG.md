@@ -28,6 +28,9 @@ Paywarr continues its existing version series. Earlier releases remain available
   are tried every hour, without making or sending anything. Terms, new customers, staff without two-step sign-in, the age of Paywarr's backup, the alert webhook and
   the heartbeat are there too. What nothing can confirm stays Unknown. *Put off* in Needs action hides one thing until tomorrow, for you only
   ([how](docs/admin-console.md#one-list-of-how-it-is-doing)). The MoneroPay test now asks the network customers pay on, not always the test network.
+- **A guide for payment methods, and a way to try one first.** The key is tried before it is saved, and a new method can be for staff only until it is opened to customers.
+  A key for tests cannot be opened to them. Methods a shop has now, and what a new one starts as, are not changed
+  ([how](docs/admin-console.md#a-payment-method-tried-before-customers-see-it)).
 
 ## 2.30.0
 

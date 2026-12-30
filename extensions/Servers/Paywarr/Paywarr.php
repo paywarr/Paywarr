@@ -1286,8 +1286,14 @@ class Paywarr extends Server
     {
         // Sign-in and session fixes for Paymenter (also from Paymenter's providers in the image and install.sh).
         Security\Security::register();
-        // A method made anew starts as any other.
-        \App\Models\Gateway::deleted(fn (\App\Models\Gateway $gateway) => StaffGateways::has($gateway->extension) ? StaffGateways::put($gateway->extension, false) : null);
+        // Another provider for the same method: still for staff only, before it is saved. One made anew starts as any other.
+        Event::listen('eloquent.updating: App\Models\Gateway', function (\App\Models\Gateway $gateway): void {
+            if ($gateway->isDirty('extension') && StaffGateways::has((string) $gateway->getOriginal('extension'))) {
+                StaffGateways::put($gateway->extension, true);
+                StaffGateways::put((string) $gateway->getOriginal('extension'), false);
+            }
+        });
+        Event::listen('eloquent.deleted: App\Models\Gateway', fn (\App\Models\Gateway $gateway) => StaffGateways::has($gateway->extension) ? StaffGateways::put($gateway->extension, false) : null);
         require __DIR__ . '/routes.php';
         View::addNamespace('wizarr', __DIR__ . '/resources/views');
         if (class_exists(\Livewire\Livewire::class)) {

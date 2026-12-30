@@ -56,16 +56,20 @@ DB::beginTransaction();
 try {
     Auth::setUser($owner);
     Gateway::query()->get()->each->delete();
+    // Which gateway it may not be made for, and why, is said when one is missing.
+    $made = function ($page, string $extension) use ($check): void {
+        $check(Gateway::where('extension', $extension)->exists(), "$extension was not made: " . json_encode($page->errors()) . json_encode($page->get('answer')));
+    };
     $guide = fn (string $extension, array $settings, string $who = 'customers') => Livewire::test(CreateGateway::class)
         ->set('data.extension', $extension)->set('data.name', "Pay with $extension")->set('data.settings', $settings)->set('data.who', $who);
 
     // The usual: as before, at once for everybody.
     $live = ['stripe_secret_key' => 'sk_live_x', 'stripe_publishable_key' => 'pk_live_x'];
-    $guide('Stripe', $live)->call('create')->assertHasNoErrors();
+    $made($guide('Stripe', $live)->call('create'), 'Stripe');
     $check($seen('Stripe') === $everybody, 'a new method is for everybody, as in Paymenter: ' . json_encode($seen('Stripe')));
 
     // A method nobody here has heard of has the same choice.
-    $guide('PayPal_IPN', ['paypal_email' => 'pay@example.com'], 'staff')->call('create')->assertHasNoErrors();
+    $made($guide('PayPal_IPN', ['email' => 'pay@example.com'], 'staff')->call('create'), 'PayPal_IPN');
     $check($seen('PayPal_IPN') === ['owner'], 'only who may set it up: ' . json_encode($seen('PayPal_IPN')));
     $check(Standing::find('gateway:' . Gateway::where('extension', 'PayPal_IPN')->value('id'))['state'] === 'look', 'it is told in the list');
 
@@ -75,7 +79,7 @@ try {
         $check(!in_array('customer', $seen($extension), true) && !in_array('nobody', $seen($extension), true), "$extension for tests is not for customers");
         if (!Gateway::where('extension', $extension)->exists()) {
             $check(!StaffGateways::has($extension), "$extension was refused and nothing is left");
-            $guide($extension, $settings, 'staff')->call('create')->assertHasNoErrors();
+            $made($guide($extension, $settings, 'staff')->call('create'), $extension);
         }
         $check($seen($extension) === ['owner'], "$extension for staff");
         $gateway = Gateway::where('extension', $extension)->firstOrFail();
@@ -86,10 +90,10 @@ try {
     $mollie = Gateway::where('extension', 'Mollie')->firstOrFail();
     $mollie->settings()->where('key', 'api_key')->first()->update(['value' => 'live_x']);
     $say = 401;
-    Livewire::test(EditGateway::class, ['record' => $mollie->id])->callAction('openToCustomers');
+    Livewire::test(EditGateway::class, ['record' => $mollie->id])->call('mountAction', 'openToCustomers')->call('callMountedAction');
     $check($seen('Mollie') === ['owner'], 'a key that is refused is not opened');
     $say = 200;
-    Livewire::test(EditGateway::class, ['record' => $mollie->id])->callAction('openToCustomers');
+    Livewire::test(EditGateway::class, ['record' => $mollie->id])->call('mountAction', 'openToCustomers')->call('callMountedAction');
     $check($seen('Mollie') === $everybody, 'opened');
 
     // Back to staff only, unless customers renew with it.
@@ -103,6 +107,9 @@ try {
     $check(!isset(Paywarr::backupData()['data'][StaffGateways::KEY]), 'a backup does not say who may pay');
     Paywarr::restoreBackup(['paywarr' => 'x', 'data' => [StaffGateways::KEY => []]]);
     $check($seen('Stripe') === ['owner'], 'a backup opens nothing');
+    $stripe->update(['extension' => 'PaywarrCrypto']);
+    $check(StaffGateways::has('PaywarrCrypto') && !StaffGateways::has('Stripe'), 'another provider is still for staff');
+    $stripe->update(['extension' => 'Stripe']);
     $stripe->delete();
     $check(!StaffGateways::has('Stripe'), 'made anew it starts as any other');
 
@@ -114,10 +121,7 @@ try {
     // Who may not set it up opens nothing.
     Auth::setUser($desk);
     $check(!StaffGateways::may($desk), 'the desk');
-    try {
-        Livewire::test(CreateGateway::class)->assertForbidden();
-    } catch (Illuminate\Auth\Access\AuthorizationException) {
-    }
+    $check(!App\Admin\Resources\GatewayResource::canCreate(), 'the desk may make one');
 } finally {
     DB::rollBack();
 }

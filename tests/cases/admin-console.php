@@ -172,9 +172,9 @@ test('admin console: every text is in Danish too', function () {
         array_push($texts, $type['name'], $type['about']);
     }
     // What a test of a connection or a media server answers, and the words of the guided pages.
-    foreach (['Connections', 'MediaServers', 'Admin/Probes', 'Admin/MailServer'] as $class) {
+    foreach (['Connections', 'MediaServers', 'Admin/Probes', 'Admin/MailServer', 'StaffGateways'] as $class) {
         preg_match_all("/(?:'text' => |[a-z]Exception\\(|=> |\\? |: )'((?:[^'\\\\]|\\\\.)* (?:[^'\\\\]|\\\\.)*\\.)'/", (string) file_get_contents(dirname(consoleDir(), 2) . "/Servers/Paywarr/$class.php"), $found);
-        ok(count($found[1]) > 3, "$class has answers");
+        ok(count($found[1]) > ($class === 'StaffGateways' ? 0 : 3), "$class has answers");
         array_push($texts, ...array_map('stripslashes', $found[1]));
     }
     foreach ([...glob(consoleDir() . 'Guided/*.php'), consoleDir() . 'Quick.php', consoleDir() . 'Admin/Pages/Connection.php', consoleDir() . 'Admin/Pages/Catalog.php'] as $file) {

@@ -209,6 +209,21 @@ does not work says why in the words of [the one list](#one-list-of-how-it-is-doi
 - Payment opens Paymenter's own page for a new payment method; there is no guide for it yet.
 - Until the first media server exists, Paymenter does not load the media server extension's pages. The console leaves out what leads to them.
 
+## A payment method, tried before customers see it
+
+*New payment method* asks for the provider, its own settings, who can pay with it, and then shows everything on one page. The fields come from the gateway itself, so a
+gateway Paywarr has never heard of has the same guide.
+
+- Stripe, PayPal, Mollie and other gateways with a test of their own are tried with what is typed, before anything is saved. BTCPay Server and Monero are tested once saved.
+- **Customers, at once** is the default, as in Paymenter. **Only staff** shows it to people who may change payment methods, and to nobody else, until *Open to customers* is
+  pressed. A purchase made that way is an ordinary one: the product is delivered.
+- A key for tests is never offered to customers by the guide, and *Open to customers* refuses it, and a key the provider refuses.
+- *Only staff* on a method customers already use is refused while somebody has saved a card or an agreement with it.
+- Checks shows a method for staff only as *Look*, and can open it, also in the classic admin and with the console turned off.
+- `StaffGateways` keeps which ones; `tools/paymenter-gateway-options.sh` makes both of Paymenter's lists ask it. If the list cannot be read the page fails rather than
+  showing a test to customers. It is not part of a Paywarr backup. The classic admin's own form, and changing the key of a method that is open, work as before; the
+  console warns when that puts a key for tests in front of customers.
+
 ## The Integration Center
 
 It reads Paymenter's own records and Paywarr's settings; there is no new list to
