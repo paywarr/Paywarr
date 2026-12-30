@@ -124,8 +124,8 @@ class Setup extends Settings
             }
         }
 
-        return array_values(array_map(fn (string $id, array $inputs) => Section::make()->key("$form-$id")->inlineLabel()->schema($inputs)
-            ->extraAttributes(fn () => ['class' => 'c-set-card' . ($this->group === $id ? ' is-on' : ''), 'data-c-group' => $id]), array_keys($groups), $groups));
+        return array_map(fn (string $id, array $inputs) => Section::make()->key("$form-$id")->inlineLabel()->schema($inputs)
+            ->extraAttributes(fn () => ['class' => 'c-set-card' . ($this->group === $id ? ' is-on' : ''), 'data-c-group' => $id]), array_keys($groups), $groups);
     }
 
     /** In the order of the page, with what it does not know last. */
