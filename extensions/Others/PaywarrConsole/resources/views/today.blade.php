@@ -1,6 +1,6 @@
 <div class="c-page c-today {{ $editing ? 'is-editing' : '' }}">
-    {{-- What a new shop still has to do; the same as on the classic dashboard. --}}
-    @if (class_exists(\Paymenter\Extensions\Servers\Paywarr\Admin\DashboardSetup::class))<div class="c-setup-next">{!! \Paymenter\Extensions\Servers\Paywarr\Admin\DashboardSetup::render() !!}</div>@endif
+    {{-- What a new shop still has to do. --}}
+    @if (\Paymenter\Extensions\Others\PaywarrConsole\FirstStart::open())@include('paywarr-console::parts.start', ['items' => \Paymenter\Extensions\Others\PaywarrConsole\FirstStart::items()])@endif
     <header class="c-hello"><h1>{{ $hello }}, {{ auth()->user()->first_name }}</h1><p>{{ now()->translatedFormat(__('l j F')) }}</p>
         <div class="c-hello-do">
             <label class="c-pick"><span class="c-sr">{{ __('Dashboard') }}</span><select wire:change="choose($event.target.value)">@foreach ($boards as $name)<option value="{{ $name }}" @selected($name === $board)>{{ in_array($name, $ownBoards, true) ? $name : __($name) }}</option>@endforeach</select></label>

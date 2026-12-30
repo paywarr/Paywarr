@@ -1,4 +1,5 @@
 @php([$groups, $shown] = [$this->groups(), $this->shown()])
+@php($walks = \Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Walkthrough::canAccess() ? array_map(fn ($guide) => \Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Walkthrough::getUrl(['guide' => $guide]), ['shop' => 'shop', 'mail' => 'mail']) : [])
 <div class="c-page c-set" data-c-guard="{{ __('Leave without saving? What you filled in is lost.') }}" data-c-settings="{{ json_encode($shown) }}"
     data-one="{{ __('One change not saved') }}" data-many="{{ __(':count changes not saved') }}" data-found="{{ trans_choice('{1} one setting found|[2,*] :count settings found', 2, ['count' => ':n']) }}" data-found-one="{{ trans_choice('{1} one setting found|[2,*] :count settings found', 1) }}"
     data-none="{{ __('No setting has these words.') }}" data-before="{{ __('before: :name') }}">
@@ -13,7 +14,7 @@
         </nav>
         <div class="c-set-forms">
             @foreach ($groups as $id => $one)
-                <div @class(['c-set-top', 'is-on' => $id === $group]) data-c-group="{{ $id }}"><h2>{{ $one['label'] }}</h2><p>{{ $one['about'] }}</p></div>
+                <div @class(['c-set-top', 'is-on' => $id === $group]) data-c-group="{{ $id }}"><h2>{{ $one['label'] }}</h2><p>{{ $one['about'] }}</p>@if (isset($walks[$id]))<a class="c-button" href="{{ $walks[$id] }}" wire:navigate><x-filament::icon icon="ri-route-line" />{{ __('Set up step by step') }}</a>@endif</div>
             @endforeach
             {{ $this->form }}
             {{ $this->membership }}

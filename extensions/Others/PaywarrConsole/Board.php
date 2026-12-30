@@ -50,7 +50,7 @@ final class Board
     {
         $parts = [];
         foreach (self::PARTS as $id => [$name, $about, $size, $least, $page]) {
-            if ($page === null || (class_exists($page) && $page::canAccess())) {
+            if ($page === null || Map::reaches($page)) {
                 $parts[$id] = ['name' => __($name), 'about' => __($about), 'size' => $size, 'least' => $least];
             }
         }

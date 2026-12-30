@@ -9,15 +9,11 @@ use Filament\Resources\Pages\CreateRecord;
 use Filament\Schemas\Components\Component;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Tabs;
-use Filament\Schemas\Components\View;
-use Filament\Schemas\Components\Wizard;
-use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Catalog;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Integrations;
-use Paymenter\Extensions\Others\PaywarrConsole\Answers;
+use Paymenter\Extensions\Others\PaywarrConsole\Steps;
 use Paymenter\Extensions\Others\PaywarrConsole\Figures;
 use Livewire\Attributes\Locked;
 use Paymenter\Extensions\Others\PaywarrConsole\Guide;
@@ -29,7 +25,7 @@ use Paymenter\Extensions\Others\PaywarrConsole\Map;
  */
 trait Guided
 {
-    use Answers;
+    use Steps;
 
     /** Opened from the Integration Center: the way back leads there. */
     #[Locked]
@@ -57,21 +53,10 @@ trait Guided
             return $schema->columns(1)->components(array_map(fn (string $label, array $step) => Section::make(__($label))->description(__($step[1]))->icon($step[0])->columns($step[2])->schema($step[3])->aside(), array_keys($steps), $steps));
         }
 
-        /** @var view-string $review Registered in PaywarrConsole::boot(), which static analysis does not run. */
-        $review = 'paywarr-console::parts.review';
         $last = $steps['Look it over'][3] ?? [];
         unset($steps['Look it over']);
 
-        return $schema->columns(1)->components([
-            Wizard::make([
-                ...array_map(function (string $label, array $step): Step {
-                    $made = Step::make(__($label))->icon($step[0])->description(__($step[1]))->columns($step[2])->schema($step[3]);
-
-                    return isset($step[4]) ? $made->afterValidation($step[4]) : $made;
-                }, array_keys($steps), $steps),
-                Step::make(__('Look it over'))->icon('ri-check-double-line')->description(__('Everything on one page'))->schema([View::make($review)->viewData(['review' => fn () => $this->answers(array_map(fn ($field) => $field->getName(), $last))]), ...$last]),
-            ])->startOnStep(fn () => $this->firstStep)->submitAction(new HtmlString('<button type="submit" class="c-button is-main" wire:loading.attr="disabled" wire:target="create">' . e(__('Create')) . '</button>')),
-        ]);
+        return $schema->columns(1)->components([$this->wizard($steps, 'Create', 'create', $last, fn () => $this->firstStep)]);
     }
 
     /**

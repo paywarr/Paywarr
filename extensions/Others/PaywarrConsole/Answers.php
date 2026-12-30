@@ -9,6 +9,7 @@ use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
+use Filament\Schemas\Schema;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -20,7 +21,7 @@ trait Answers
     {
         /** @var list<array{0: string, 1: string, 2: bool}> $answers */
         $answers = [];
-        foreach ($this->form->getFlatFields(withHidden: false) as $path => $field) {
+        foreach ($this->asked()->getFlatFields(withHidden: false) as $path => $field) {
             if ($field instanceof Hidden || in_array($field->getName(), $except, true)) {
                 continue;
             }
@@ -57,6 +58,12 @@ trait Answers
         }
 
         return $told;
+    }
+
+    /** The form the answers are in. */
+    protected function asked(): Schema
+    {
+        return $this->form;
     }
 
     /** The words of a list, or of the rich text editor's document. */

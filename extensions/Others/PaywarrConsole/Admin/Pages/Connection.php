@@ -19,17 +19,15 @@ use Filament\Schemas\Components\EmbeddedSchema;
 use Filament\Schemas\Components\Form;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\View;
-use Filament\Schemas\Components\Wizard;
-use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Contracts\Support\Htmlable;
-use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Locked;
-use Paymenter\Extensions\Others\PaywarrConsole\Answers;
 use Paymenter\Extensions\Others\PaywarrConsole\Directory;
+use Paymenter\Extensions\Others\PaywarrConsole\Drafts;
 use Paymenter\Extensions\Others\PaywarrConsole\InConsole;
 use Paymenter\Extensions\Others\PaywarrConsole\Modes;
+use Paymenter\Extensions\Others\PaywarrConsole\Steps;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrSettings;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
@@ -42,9 +40,10 @@ use Paymenter\Extensions\Servers\Paywarr\Paywarr;
  */
 class Connection extends Page
 {
-    use Answers;
+    use Drafts;
     use InConsole;
     use Modes;
+    use Steps;
 
     protected static ?string $slug = 'integrations/{connection}';
 
@@ -94,6 +93,38 @@ class Connection extends Page
             $this->saved = (string) (array_key_first(Connections::working($this->type)) ?? array_key_first($has));
         }
         $this->start();
+        if ($this->saved === null && ($draft = static::drafts($this->draftOf())[0] ?? null)) {
+            $this->takeUpDraft($draft['id']);
+        }
+    }
+
+    public function startOver(): void
+    {
+        $this->dropDraft((string) $this->draft);
+        $this->start();
+        $this->cacheSchema('form', null);
+    }
+
+    protected function draftOf(): string
+    {
+        return "connection:$this->type";
+    }
+
+    protected function mayKeep(): bool
+    {
+        return static::canAccess() && $this->saved === null;
+    }
+
+    protected function draftWhere(): string
+    {
+        return 'Only you can see it. Keys and passwords are not kept.';
+    }
+
+    protected function withoutSecrets(array $data): array
+    {
+        $data['values'] = array_filter((array) ($data['values'] ?? []), fn (string $key) => !Connections::secret($this->type, $key), ARRAY_FILTER_USE_KEY);
+
+        return $data;
     }
 
     private function start(): void
@@ -106,7 +137,7 @@ class Connection extends Page
         }
         $uses = $this->saved === null ? [] : Connections::uses($this->saved);
         $this->data = ['name' => $connection['name'] ?? $this->suggested(), 'values' => $values, 'default' => $connection !== null && Connections::isDefault($connection),
-            'server' => $this->ids($uses, 'server'), 'product' => $this->ids($uses, 'product')];
+            'server' => $this->ids($uses, 'server'), 'product' => $this->ids($uses, 'product'), 'rules' => array_intersect_key(PaywarrSettings::ruleValues(), self::rules($this->type))];
         $this->form->fill($this->data);
         $this->answer = $this->saved === null ? null : Connections::fresh($this->saved);
     }
@@ -135,21 +166,15 @@ class Connection extends Page
         if ($this->saved !== null) {
             return $schema->components(array_map(fn (string $label, array $step) => Section::make(__($label))->description(__($step[1]))->icon($step[0])->columns(['md' => 2])->schema($step[2])->aside(), array_keys($steps), $steps));
         }
-        $answer = 'paywarr-console::parts.answer';
-        $review = 'paywarr-console::parts.review';
         /** @var view-string $answer Registered in PaywarrConsole::boot(), which static analysis does not run. */
-        /** @var view-string $review */
+        $answer = 'paywarr-console::parts.answer';
         $wizard = [];
         foreach ($steps as $label => [$icon, $about, $fields]) {
             $first = $wizard === [];
-            $step = Step::make(__($label))->icon($icon)->description(__($about))->columns(['md' => 2])->schema($first ? [...$fields, View::make($answer)->columnSpanFull()] : $fields);
-            $wizard[] = $first ? $step->afterValidation(fn () => $this->mustAnswer()) : $step;
+            $wizard[$label] = [$icon, $about, ['md' => 2], $first ? [...$fields, View::make($answer)->columnSpanFull()] : $fields, $first ? fn () => $this->mustAnswer() : null];
         }
 
-        return $schema->components([Wizard::make([
-            ...$wizard,
-            Step::make(__('Look it over'))->icon('ri-check-double-line')->description(__('Everything on one page'))->schema([View::make($review)->viewData(['review' => fn () => $this->answers()])]),
-        ])->submitAction(new HtmlString('<button type="submit" class="c-button is-main" wire:loading.attr="disabled" wire:target="save">' . e(__('Save and turn on')) . '</button>'))]);
+        return $schema->components([$this->wizard($wizard, 'Save and turn on', 'save')]);
     }
 
     /** @return array<string, array{0: string, 1: string, 2: list<Component>}> label => icon, what it settles, fields */
@@ -167,8 +192,16 @@ class Connection extends Page
         return array_filter([
             'Connection' => ['ri-plug-2-line', 'The address and the key', [$name, ...$this->inputs($start)]],
             'Settings' => ['ri-equalizer-line', 'How it is used', $this->inputs($rest)],
+            // Afterwards they are among all settings.
+            'Rules' => ['ri-shield-user-line', 'Everything is off until you choose it', $this->saved !== null ? [] : array_map(fn (array $field) => FilamentInput::convert(['name' => 'rules.' . $field['name']] + $field), array_values(self::rules($this->type)))],
             'Where it is used' => ['ri-links-line', 'What belongs to this one', $this->places($about)],
         ], fn (array $step) => $step[2] !== []);
+    }
+
+    /** The shop's rules that come with a connection. @return array<string, array> */
+    private static function rules(string $type): array
+    {
+        return array_filter(PaywarrSettings::ruleFields(), fn (string $name) => str_starts_with($name, "{$type}_"), ARRAY_FILTER_USE_KEY);
     }
 
     /** @return list<Component> */
@@ -308,6 +341,10 @@ class Connection extends Page
         $this->saved = $id;
         $this->dispatch('c-kept');
         if ($new) {
+            $this->dropDraft((string) $this->draft);
+            if ($rules = array_diff_assoc(array_map(fn ($value) => is_bool($value) ? (string) (int) $value : (string) $value, $state['rules'] ?? []), array_map(fn ($value) => is_bool($value) ? (string) (int) $value : (string) $value, PaywarrSettings::ruleValues()))) {
+                PaywarrSettings::saveRules(array_intersect_key($state['rules'], $rules));
+            }
             if ($this->answer !== null) {
                 Connections::remember($id, $this->answer + ['with' => []]);
             }
