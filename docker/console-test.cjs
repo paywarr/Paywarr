@@ -47,9 +47,9 @@ const shell = process.env.PAYWARR_SHELL;
       await signIn();
       assert.equal(await open('/admin'), '/admin/today');
       // Changing the look keeps the page.
-      assert.equal(await open('/admin/paywarr-settings?shell=classic'), '/admin/paywarr-settings');
+      assert.equal(await open('/admin/paywarr-checks?shell=classic'), '/admin/paywarr-checks');
       await is('classic');
-      assert.equal(await open('/admin/paywarr-settings?shell=console'), '/admin/paywarr-settings');
+      assert.equal(await open('/admin/paywarr-checks?shell=console'), '/admin/paywarr-checks');
       await is('console');
       // Both ways from the menus, on a computer and on a phone: at once, as a new document, and nothing before the click is done.
       const way = async (menu, link, wanted) => {
