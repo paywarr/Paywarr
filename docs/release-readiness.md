@@ -8,7 +8,7 @@ Target: stable 2.30.0, from 2.29.0. Being prepared since 2026-12-26; **not appro
 | Check | State |
 |---|---|
 | Version, changelog, README, templates, links | Done in the release pull request, with develop up to `72d74f4cc61d` (2026-12-30) |
-| Paymenter 1.6.2 for stable | Owner. The list in `paymenter-compat.json` is empty, so no stable image can be built before that |
+| Paymenter 1.6.2 for stable | Approved by the owner 2026-12-30, on the exact digest in `paymenter-candidate.json`. This does not approve the merge or the release |
 | Tests, designs, fresh install, sign-in, scan; upgrade and recovery on SQLite and MariaDB | Run by CI on the exact candidate |
 | A shop with real customers' data on the Dev image for some days | Owner |
 | Watch, My stats and requests against real media servers | Owner |
@@ -201,7 +201,7 @@ for a part payment, and a gate ajar without numbers when there is no count. All 
 
 | Area | Scope |
 |---|---|
-| Paymenter | 1.6.2 is pinned and **not yet approved for stable**: that takes the owner's word and its own line in `paymenter-compat.json` on the exact digest in `paymenter-candidate.json`. |
+| Paymenter | 1.6.2 is pinned and approved for stable by the owner on 2026-12-30, on the exact digest in `paymenter-candidate.json`. Another version or digest needs its own approval. |
 | Database | SQLite or MariaDB; matching pre-update database, key and uploads are required for rollback. |
 | Next Experience | The new customer pages, Media operations and Insights are tested against simulated services only ([what was not run](next-experience.md#n10-the-whole-check)). |
 | Media servers | Plex, Jellyfin, Emby and Silo have scenario coverage. Live provisioning, identity, suspension, recovery and revocation need authorized sandbox validation. |
