@@ -3,7 +3,7 @@
 namespace Paymenter\Extensions\Others\PaywarrConsole;
 
 use Closure;
-use Filament\Schemas\Components\Component;
+use Filament\Forms\Components\Field;
 use Filament\Schemas\Components\View;
 use Filament\Schemas\Components\Wizard;
 use Filament\Schemas\Components\Wizard\Step;
@@ -17,7 +17,7 @@ trait Steps
     /**
      * @param  array<string, array>  $steps  label => icon, what it settles, columns, fields and, where a step must pass something, what
      * @param  string  $method  what the last button calls
-     * @param  list<Component>  $last  asked for on the last page, under the answers
+     * @param  list<Field>  $last  asked for on the last page, under the answers
      */
     private function wizard(array $steps, string $button, string $method, array $last = [], int|Closure $first = 1): Wizard
     {
