@@ -26,6 +26,27 @@ function gatewayField(array $gateways): Select {
     ;
 }
 PHP
+HELPER="$WORK/app/Helpers/ExtensionHelper.php"
+mkdir -p "$(dirname "$HELPER")"
+cat > "$HELPER" <<'PHP'
+<?php
+class ExtensionHelper {
+    public static function getCheckoutGateways() {
+        $gateways = [];
+        foreach (Gateway::with('settings')->get() as $gateway) {
+            $gateways[] = $gateway;
+        }
+        return $gateways;
+    }
+    public static function getBillingAgreementGateways() {
+        $gateways = [];
+        foreach (Gateway::with('settings')->get() as $gateway) {
+            $gateways[] = $gateway;
+        }
+        return $gateways;
+    }
+}
+PHP
 cat > "$WORK/check.php" <<'PHP'
 <?php
 require $argv[1];
@@ -49,3 +70,8 @@ sed -i "s/\$name === 'PaywarrCrypto'/in_array(\$name, ['PaywarrCrypto', 'Paywarr
 ! cmp -s "$RESOURCE" "$WORK/first.php"
 sh "$ROOT/tools/paymenter-gateway-options.sh" "$WORK"
 cmp "$RESOURCE" "$WORK/first.php"
+# Both lists leave out what is for staff only, once however often it is patched; an unknown Paymenter is refused.
+php -l "$HELPER"
+[ "$(grep -Fc 'StaffGateways::hides($gateway)' "$HELPER")" -eq 2 ]
+sed -i '/Paywarr staff gateways/d; 0,/Gateway::with/s/Gateway::with/Gateway::query()->with/' "$HELPER"
+! sh "$ROOT/tools/paymenter-gateway-options.sh" "$WORK" 2>/dev/null

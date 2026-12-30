@@ -2,7 +2,9 @@
 
 namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
+use App\Admin\Resources\GatewayResource;
 use App\Admin\Resources\ProductResource;
+use App\Models\Gateway;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
@@ -19,6 +21,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Standing;
+use Paymenter\Extensions\Servers\Paywarr\StaffGateways;
 use Paymenter\Extensions\Servers\Paywarr\Admin\StatsConnections;
 
 /**
@@ -68,6 +71,13 @@ class PaywarrChecks extends Page implements HasTable
                 ->schema([Html::make(new HtmlString(view()->file(__DIR__ . '/../../resources/views/admin/ready.blade.php', ['steps' => $steps])->render()))]),
             EmbeddedTable::make(),
         ]);
+    }
+
+    private static function staffOnly(string $row): ?Gateway
+    {
+        $gateway = str_starts_with($row, 'gateway:') ? Gateway::find((int) substr($row, 8)) : null;
+
+        return $gateway !== null && StaffGateways::has($gateway->extension) ? $gateway : null;
     }
 
     protected function getHeaderActions(): array
@@ -126,6 +136,17 @@ class PaywarrChecks extends Page implements HasTable
                 TextColumn::make('at')->label('Seen')->formatStateUsing(fn (int $state) => Carbon::createFromTimestamp($state)->diffForHumans())->placeholder('Never')->visibleFrom('md'),
             ])
             ->recordActions([
+                Action::make('openToCustomers')->label('Open to customers')->icon('ri-door-open-line')->requiresConfirmation()
+                    ->modalDescription(__('Every customer can choose it when they pay, from now on.'))
+                    ->visible(fn (array $record) => ($gateway = self::staffOnly($record['id'])) !== null && GatewayResource::canEdit($gateway))
+                    ->action(function (array $record): void {
+                        $gateway = self::staffOnly($record['id']);
+                        abort_unless($gateway !== null && GatewayResource::canEdit($gateway), 403);
+                        $why = StaffGateways::open($gateway);
+                        $why === null ? Notification::make()->title(__('Customers can pay with it now.'))->success()->send()
+                            : Notification::make()->title(__('Still only for staff'))->body(__($why['text'], $why['with']))->danger()->persistent()->send();
+                        $this->resetTable();
+                    }),
                 Action::make('fix')->label('Go there')->icon('ri-arrow-right-line')
                     ->url(fn (array $record) => $record['url'])
                     ->visible(fn (array $record) => $record['url'] !== null && $record['state'] !== 'good'),

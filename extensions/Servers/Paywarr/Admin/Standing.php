@@ -17,6 +17,7 @@ use App\Models\Server;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings;
+use Paymenter\Extensions\Servers\Paywarr\StaffGateways;
 use Paymenter\Extensions\Servers\Paywarr\ActionCenter\RetryObservation;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
@@ -250,7 +251,9 @@ final class Standing
         foreach (Gateway::with('settings')->get() as $gateway) {
             if ($gateway->enabled) {
                 $answer = $asked["gateway:$gateway->id"] ?? null;
-                $rows[] = self::asked("gateway:$gateway->id", 'payments', $gateway->name, self::about($answer, Probes::marks($gateway)), Probes::testable($gateway), $now, self::link("gateway:$gateway->id"), GatewayResource::class);
+                $row = self::asked("gateway:$gateway->id", 'payments', $gateway->name, self::about($answer, Probes::marks($gateway)), Probes::testable($gateway), $now, self::link("gateway:$gateway->id"), GatewayResource::class);
+                $rows[] = $row['state'] === 'error' || !StaffGateways::has($gateway->extension) ? $row
+                    : ['state' => 'look', 'says' => __('Only staff can pay with it. Open it to customers when you have tried it.')] + $row;
             }
         }
 

@@ -1286,6 +1286,8 @@ class Paywarr extends Server
     {
         // Sign-in and session fixes for Paymenter (also from Paymenter's providers in the image and install.sh).
         Security\Security::register();
+        // A method made anew starts as any other.
+        \App\Models\Gateway::deleted(fn (\App\Models\Gateway $gateway) => StaffGateways::has($gateway->extension) ? StaffGateways::put($gateway->extension, false) : null);
         require __DIR__ . '/routes.php';
         View::addNamespace('wizarr', __DIR__ . '/resources/views');
         if (class_exists(\Livewire\Livewire::class)) {

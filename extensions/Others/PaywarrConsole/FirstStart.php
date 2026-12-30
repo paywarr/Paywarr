@@ -13,6 +13,7 @@ use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Connection;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Walkthrough;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Standing;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
+use Paymenter\Extensions\Servers\Paywarr\StaffGateways;
 
 /**
  * What a shop needs before it can sell, read from what is there: nothing is ticked off by hand, so nothing is said to be ready
@@ -52,8 +53,10 @@ final class FirstStart
                 self::begun('products'), ProductResource::getUrl('create'), null];
         }
         if (GatewayResource::canCreate()) {
-            $items[] = ['payment', 'Take payments', 'Stripe, PayPal, Bitcoin and others', 'ri-bank-card-line', false, Gateway::all()->contains(fn (Gateway $gateway) => (bool) $gateway->enabled),
-                false, GatewayResource::getUrl('create'), $worst('gateway:')];
+            $all = Gateway::all()->filter(fn (Gateway $gateway) => (bool) $gateway->enabled);
+            [$trying, $open] = $all->partition(fn (Gateway $gateway) => class_exists(StaffGateways::class) && StaffGateways::has($gateway->extension));
+            $items[] = ['payment', 'Take payments', 'Stripe, PayPal, Bitcoin and others', 'ri-bank-card-line', false, $open->isNotEmpty(),
+                $trying->isNotEmpty() || self::begun('gateways'), $open->isEmpty() && $trying->isNotEmpty() ? GatewayResource::getUrl('edit', ['record' => $trying->first()]) : GatewayResource::getUrl('create'), $worst('gateway:')];
         }
         if ($settings) {
             $items[] = ['mail', 'Make mail work', 'Invoices and invitations', 'ri-mail-line', false, !config('settings.mail_disable', true) && filled(config('settings.mail_host')),

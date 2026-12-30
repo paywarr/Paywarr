@@ -18,6 +18,8 @@ use Throwable;
  */
 final class Probes
 {
+    private const PLAIN = ['with' => [], 'unsure' => false, 'look' => false];
+
     /** Known to only read, so they are asked every hour. Another extension's own test runs when a person asks for it. */
     private const HOURLY = ['Stripe', 'PayPal', 'Mollie', 'PaywarrMoneroPay', 'PaywarrBTCPay', 'PaywarrCrypto'];
 
@@ -43,12 +45,44 @@ final class Probes
         return in_array($gateway->extension, self::HOURLY, true) || Standing::testable($gateway);
     }
 
+    /** Asked with what is typed, before anything is saved. BTCPay Server and Monero are asked with what they have saved. */
+    public static function beforeSaving(string $extension): bool
+    {
+        return in_array($extension, ['Stripe', 'PayPal', 'Mollie'], true)
+            || (!in_array($extension, self::HOURLY, true) && $extension !== '' && Standing::testable(self::unsaved($extension)));
+    }
+
+    public static function typed(string $extension, array $values): array
+    {
+        return self::ask(self::unsaved($extension), $values) + self::PLAIN;
+    }
+
+    /** Whether what is typed brings in no real money. Known from the settings alone; an unknown method says nothing. */
+    public static function forTests(string $extension, array $values): bool
+    {
+        return match ($extension) {
+            'Stripe' => (bool) preg_match('/^(sk|rk)_test_/', trim((string) ($values['stripe_secret_key'] ?? ''))),
+            'PayPal', 'PayPal_IPN' => !empty($values['test_mode']),
+            'Mollie' => str_starts_with(trim((string) ($values['api_key'] ?? '')), 'test_'),
+            default => false,
+        };
+    }
+
+    private static function unsaved(string $extension): Gateway
+    {
+        return new Gateway(['name' => $extension, 'extension' => $extension, 'type' => 'gateway']);
+    }
+
     /** @return array{ok: bool, text: string, with: array, unsure: bool, look: bool} */
     public static function gateway(Gateway $gateway): array
     {
+        return self::keep("gateway:$gateway->id", self::ask($gateway, ExtensionHelper::settingsToArray($gateway->settings)), self::marks($gateway));
+    }
+
+    private static function ask(Gateway $gateway, array $values): array
+    {
         try {
-            $values = ExtensionHelper::settingsToArray($gateway->settings);
-            $answer = match ($gateway->extension) {
+            return match ($gateway->extension) {
                 'Stripe' => self::stripe($values),
                 'PayPal' => self::paypal($values),
                 'Mollie' => self::mollie($values),
@@ -57,13 +91,11 @@ final class Probes
             };
         } catch (ConnectionException) {
             // Nothing is known about the key, but nobody can pay either.
-            $answer = ['ok' => false, 'text' => ':name cannot be reached from the shop.', 'with' => ['name' => $gateway->name]];
+            return ['ok' => false, 'text' => ':name cannot be reached from the shop.', 'with' => ['name' => $gateway->name]];
         } catch (Throwable $e) {
             report($e);
-            $answer = ['ok' => false, 'unsure' => true, 'text' => 'The test could not finish. The details are in the error log.'];
+            return ['ok' => false, 'unsure' => true, 'text' => 'The test could not finish. The details are in the error log.'];
         }
-
-        return self::keep("gateway:$gateway->id", $answer, self::marks($gateway));
     }
 
     public static function mail(): array
@@ -94,7 +126,7 @@ final class Probes
 
     private static function keep(string $id, array $answer, string $mark): array
     {
-        $answer += ['with' => [], 'unsure' => false, 'look' => false];
+        $answer += self::PLAIN;
         Connections::remember($id, $answer + ['of' => $mark]);
 
         return $answer;
@@ -111,7 +143,7 @@ final class Probes
         if ($key === '' || $public === '') {
             return self::missing();
         }
-        $test = (bool) preg_match('/^(sk|rk)_test_/', $key);
+        $test = self::forTests('Stripe', $values);
         if (str_starts_with($public, 'pk_') && $test !== str_starts_with($public, 'pk_test_')) {
             return ['ok' => false, 'text' => 'One of the keys is for tests and the other is not. Both have to come from the same place.'];
         }
@@ -134,7 +166,7 @@ final class Probes
     {
         $key = trim((string) ($values['api_key'] ?? ''));
 
-        return $key === '' ? self::missing() : self::answered('Mollie', self::http()->withToken($key)->get('https://api.mollie.com/v2/methods'), str_starts_with($key, 'test_'));
+        return $key === '' ? self::missing() : self::answered('Mollie', self::http()->withToken($key)->get('https://api.mollie.com/v2/methods'), self::forTests('Mollie', $values));
     }
 
     private static function btcpay(Gateway $gateway, array $values): array
