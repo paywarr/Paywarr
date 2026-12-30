@@ -27,11 +27,7 @@ if ($raceDriver==='sqlite') {
 
 $raceGateway=$liveGateway->fresh();
 $raceOldMode=$raceGateway->settings()->where('key','checkout_mode')->value('value');
-$raceOldStage=getenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED');
-$raceOldLive=getenv('PAYWARR_MONEROPAY_LIVE_ENABLED');
 $raceGateway->settings()->where('key','checkout_mode')->update(['value'=>'sandbox']);
-putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=1');
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
 
 $raceArmed=false; $raceHit=false; $raceCompetitor=null; $raceError=null; $raceResult=null;
 DB::listen(static function(QueryExecuted $query) use (
@@ -152,7 +148,5 @@ try {
     DB::setDefaultConnection($raceOriginal);
     DB::purge($raceOther);
     $raceGateway->settings()->where('key','checkout_mode')->update(['value'=>$raceOldMode]);
-    putenv($raceOldStage===false?'PAYWARR_MONEROPAY_SANDBOX_ENABLED':'PAYWARR_MONEROPAY_SANDBOX_ENABLED='.$raceOldStage);
-    putenv($raceOldLive===false?'PAYWARR_MONEROPAY_LIVE_ENABLED':'PAYWARR_MONEROPAY_LIVE_ENABLED='.$raceOldLive);
 }
 echo "CRYPTO-RESERVATION-RACE-OK\n";

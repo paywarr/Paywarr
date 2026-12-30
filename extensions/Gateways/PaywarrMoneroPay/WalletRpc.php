@@ -28,7 +28,7 @@ final class WalletRpc
     {
         $v=ConfigStore::values($network);
         $wallet=$kind==='wallet';
-        $url=$wallet?ConfigPolicy::endpoint($v['WALLET_RPC_URL'],$network,ConfigPolicy::httpHosts()):
+        $url=$wallet?ConfigPolicy::endpoint($v['WALLET_RPC_URL'],$network):
             ConfigPolicy::daemonEndpoint($v['DAEMON_RPC_URL'],$network);
         $mode=ConfigPolicy::authMode($network,$kind,$v);
         $user=$v[$wallet?'RPC_USER':'DAEMON_USER'];
@@ -43,8 +43,7 @@ final class WalletRpc
             throw new RuntimeException('RPC credentials missing or invalid');
         }
         // Public plaintext daemon requests must never carry credentials.
-        if (!$wallet&&str_starts_with($url,'http://')&&$mode!=='none'&&
-            !in_array(parse_url($url,PHP_URL_HOST),ConfigPolicy::httpHosts(),true)) {
+        if (!$wallet&&str_starts_with($url,'http://')&&$mode!=='none'&&!ConfigPolicy::internal($url)) {
             throw new RuntimeException('Public HTTP daemon must be unauthenticated');
         }
         $other=ConfigStore::values($network==='mainnet'?'stagenet':'mainnet');

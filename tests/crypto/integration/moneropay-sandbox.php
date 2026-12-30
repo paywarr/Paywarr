@@ -4,7 +4,6 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Paymenter\Extensions\Gateways\PaywarrMoneroPay\LiveRuntime;
-use Paymenter\Extensions\Gateways\PaywarrMoneroPay\LivePolicy;
 use Paymenter\Extensions\Gateways\PaywarrMoneroPay\MoneroPayClient;
 use Paymenter\Extensions\Gateways\PaywarrMoneroPay\WalletRpc;
 
@@ -60,10 +59,9 @@ $sbDaemonTransport=static function()use(&$sbHeight):array{
 };
 $sbWallet=new WalletRpc('stagenet',$stagePrimary,$sbWalletTransport,$sbDaemonTransport,str_repeat('b',64));
 
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
-putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=0');
-rejectsCrypto(fn()=>LiveRuntime::begin((int)$sandboxInvoice->id,(int)$user->id,$sbClient,$sbWallet),'sandbox deployment gate ignored');
-putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=1');
+$liveMode('disabled');
+rejectsCrypto(fn()=>LiveRuntime::begin((int)$sandboxInvoice->id,(int)$user->id,$sbClient,$sbWallet),'disabled sandbox started');
+$liveMode('sandbox');
 rejectsCrypto(fn()=>LiveRuntime::begin((int)$sandboxInvoice->id,(int)$other->id,$sbClient,$sbWallet),'cross-account sandbox accepted');
 rejectsCrypto(fn()=>LiveRuntime::begin((int)$sandboxInvoice->id,(int)$user->id,$mainClient,$mainWallet),'mainnet client accepted in sandbox');
 // Use Paymenter's real gateway discovery and native pay dispatcher. Only the external HTTP services are faked.
@@ -80,6 +78,11 @@ foreach ($sbEnv as $key=>$value) { putenv('PAYWARR_MONEROPAY_STAGE_'.$key.'='.$v
     'https://sandbox-wallet.example/json_rpc'=>static fn($r)=>\Illuminate\Support\Facades\Http::response(['jsonrpc'=>'2.0','id'=>$r['id'],'result'=>$sbWalletTransport($r['method'],$r['params']??[])]),
     'https://sandbox-daemon.example/json_rpc'=>static fn($r)=>\Illuminate\Support\Facades\Http::response(['jsonrpc'=>'2.0','id'=>$r['id'],'result'=>$sbDaemonTransport()]),
 ]);
+// Test coins are free, so a customer is neither offered them nor able to ask for them.
+checkCrypto(!in_array($liveGateway->id,array_column(\App\Helpers\ExtensionHelper::getCheckoutGateways(99,'USD','invoice',$sandboxInvoice->items),'id')),'sandbox offered to a customer');
+rejectsCrypto(fn()=>\App\Helpers\ExtensionHelper::pay($liveGateway->fresh(),$sandboxInvoice->fresh()),'customer started a sandbox payment');
+checkCrypto($sbCreates===0&&LiveRuntime::find((int)$sandboxInvoice->id)===null,'refused sandbox payment reached the provider');
+$sbRole=$user->role_id; $user->forceFill(['role_id'=>$nativeAdminRole->id])->save(); $user->refresh(); Auth::login($user);
 $available=\App\Helpers\ExtensionHelper::getCheckoutGateways(99,'USD','invoice',$sandboxInvoice->items);
 checkCrypto(in_array($liveGateway->id,array_column($available,'id')),'sandbox missing from native payment options');
 $sbRedirect=\App\Helpers\ExtensionHelper::pay($liveGateway->fresh(),$sandboxInvoice->fresh());
@@ -95,10 +98,10 @@ $sbStatus=static fn()=>$sbPages->status((int)$sandboxInvoice->id)->getData(true)
 $sbReady=$sbStatus();
 checkCrypto($sbReady['phase']==='awaiting'&&$sbReady['payment_available']===true,'pending sandbox status not payable');
 checkCrypto($sbReady['payment']['amount']==='0.099'&&$sbReady['payment']['address']===$stageReceive,'incorrect pinned payment details');
-putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=0');
+$liveMode('disabled');
 $sbDisabled=$sbStatus();
 checkCrypto($sbDisabled['phase']==='unavailable'&&$sbDisabled['payment']===null&&!$sbDisabled['payment_available'],'disabled sandbox still requested funds');
-putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=1');
+$liveMode('sandbox');
 checkCrypto($sbStatus()['payment']===$sbReady['payment']&&$sbCreates===1,'re-enabled sandbox replaced the pinned payment');
 $sbUnavailable=true;
 LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet);
@@ -136,9 +139,9 @@ checkCrypto($sandboxInvoice->fresh()->status==='pending'&&$sbService->fresh()->s
 $sbVerifying=$sbStatus();
 checkCrypto($sbVerifying['phase']==='verifying'&&$sbVerifying['confirmations']===10&&$sbVerifying['payment']===null&&!$sbVerifying['payment_available'],'verification still invited customer to send funds');
 $sbWalletAmount=$sbAmount;
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=1');
-rejectsCrypto(fn()=>LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet),'simultaneous live and sandbox activation allowed');
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
+$liveMode('verified_auto');
+rejectsCrypto(fn()=>LiveRuntime::refresh((int)$sandboxInvoice->id,$sbClient,$sbWallet),'test payment recorded after switching to mainnet');
+$liveMode('sandbox');
 // Simulate elapsed cooldown without changing real system time.
 DB::table('paywarr_monero_live_attempts')->where('invoice_id',$sandboxInvoice->id)
     ->update(['next_check_at'=>now()->timestamp-1]);
@@ -190,7 +193,7 @@ foreach (['transport','unauthorized','redirect','invalid_response'] as $failure)
 }
 \Illuminate\Support\Facades\Queue::swap($sbOriginalQueue);
 foreach (array_keys($sbEnv) as $key) { putenv('PAYWARR_MONEROPAY_STAGE_'.$key); }
-putenv('PAYWARR_MONEROPAY_SANDBOX_ENABLED=0');
+$user->forceFill(['role_id'=>$sbRole])->save(); $user->refresh();
 \Illuminate\Support\Facades\Http::swap(new \Illuminate\Http\Client\Factory());
 $liveGateway->settings()->where('key','checkout_mode')->update(['value'=>'verified_auto']);
 echo "MONEROPAY-SANDBOX-INTEGRATION-OK\n";

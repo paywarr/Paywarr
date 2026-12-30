@@ -140,10 +140,9 @@ A design only draws what the gateway reports, so browser tests with invented
 states show the drawing and prove nothing about a payment. To accept a design
 (e.g. Meridian) with real test coins, on the same disposable installation and
 candidate as above, with the existing BTCPay testnet store and Stagenet wallet
-service, mainnet flags off:
+service, mainnet not chosen on either gateway:
 
-1. Set `PAYWARR_BTCPAY_SANDBOX_ENABLED=1` and `PAYWARR_MONEROPAY_SANDBOX_ENABLED=1`,
-   both gateways to **Sandbox**, and choose the design under Settings → Theme.
+1. Set both gateways to **Sandbox**, and choose the design under Settings → Theme.
    Both **Test connection** checks must pass first.
 2. As staff who manage gateways, make one new order per coin and start the
    checkout. Compare network, amount and address with the wallet before sending.

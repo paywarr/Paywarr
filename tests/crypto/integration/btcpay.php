@@ -102,12 +102,8 @@ checkCrypto(array_keys($modes['options'])===['disabled','sandbox','mainnet'],'di
 $mode('disabled'); checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'BTCPay offered while off');
 $mode('testnet'); checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'testnet offered to a customer');
 rejectsCrypto(fn()=>$plugin()->pay($makeInvoice(),99),'customer started a testnet payment');
-$mode('mainnet'); $previousBtcFlag=getenv('PAYWARR_BTCPAY_LIVE_ENABLED');
-putenv('PAYWARR_BTCPAY_LIVE_ENABLED=0');
-checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'mainnet offered without deployment authorization');
-rejectsCrypto(fn()=>$plugin()->pay($makeInvoice(),99),'mainnet checkout without deployment authorization');
-putenv('PAYWARR_BTCPAY_LIVE_ENABLED=1');
-checkCrypto($plugin()->canUseGateway(99,'USD','invoice'),'authorized mainnet not offered to the customer');
+$mode('mainnet');
+checkCrypto($plugin()->canUseGateway(99,'USD','invoice'),'mainnet not offered to the customer');
 checkCrypto(!$plugin()->canUseGateway(99,'JPY','invoice'),'unsupported currency offered');
 
 // A stale invoice quote must be rejected before the provider receives a creation request.
@@ -322,8 +318,7 @@ if (\Illuminate\Support\Facades\Schema::hasColumn('invoice_transactions','refund
     checkCrypto(!str_contains($adminPage,'data-btcpay-native-refunds'),'old schema incorrectly reports refund balance');
 }
 
-// Sandbox: the same test coins, from the order to the active service. It needs its own switch and staff.
-$previousSandbox=getenv('PAYWARR_BTCPAY_SANDBOX_ENABLED');
+// Sandbox: the same test coins, from the order to the active service. It needs staff.
 $order=static function() use($makeInvoice,$staff): array {
     $slug='sandbox-'.bin2hex(random_bytes(4));
     $category=\App\Models\Category::create(['name'=>'Sandbox','slug'=>$slug,'description'=>'']);
@@ -336,12 +331,6 @@ $order=static function() use($makeInvoice,$staff): array {
     return [$invoice->fresh(),$service];
 };
 [$inv,$service]=$order(); $mode('sandbox');
-putenv('PAYWARR_BTCPAY_SANDBOX_ENABLED'); putenv('PAYWARR_BTCPAY_LIVE_ENABLED');
-checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'sandbox without its switch');
-putenv('PAYWARR_BTCPAY_SANDBOX_ENABLED=1'); putenv('PAYWARR_BTCPAY_LIVE_ENABLED=1');
-checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'both switches accepted');
-$mode('mainnet'); checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'mainnet open on a sandbox installation');
-$mode('sandbox'); putenv('PAYWARR_BTCPAY_LIVE_ENABLED');
 Auth::login($user); checkCrypto(!$plugin()->canUseGateway(99,'USD','invoice'),'sandbox offered to a customer'); Auth::login($staff);
 $set('test_required_confirmations','1'); $set('test_confirmations',true);
 $sandboxHash=hash('sha256','sand');
@@ -359,9 +348,9 @@ checkCrypto($pendingEvidence['invoice_status']==='pending'&&$pendingEvidence['na
 $wallet[$sandboxHash]['confirmations']='1'; $wallet[$sandboxHash]['status']='Confirmed';
 $pays($a['provider_id'],['sand'=>0.001]); $activated=0;
 \Illuminate\Support\Facades\Event::listen(\App\Events\Invoice\Paid::class,static function($e) use(&$activated,$inv) { if ($e->invoice->id===$inv->id) { $activated++; } });
-putenv('PAYWARR_BTCPAY_SANDBOX_ENABLED'); $hook($a['provider_id'],'test');
+$mode('disabled'); $hook($a['provider_id'],'test');
 checkCrypto($inv->fresh()->status==='pending','sandbox recorded while switched off');
-putenv('PAYWARR_BTCPAY_SANDBOX_ENABLED=1');
+$mode('sandbox');
 for ($i=0;$i<3;$i++) { $hook($a['provider_id'],'test'); Runtime::sweep(); }
 checkCrypto($inv->fresh()->status==='paid'&&$inv->transactions()->count()===1&&$service->fresh()->status==='active'&&$activated===1,'sandbox did not activate the service exactly once: '.json_encode([$inv->fresh()->status,$inv->transactions()->count(),$service->fresh()->status,$activated,$row($inv)['state'],$row($inv)['observation_json']]));
 $done=$status($a); $beforeWallet=$walletCalls;
@@ -375,7 +364,6 @@ checkCrypto(!str_contains(json_encode($paidEvidence),$a['order_id'])&&!str_conta
 require __DIR__.'/reservation-race.php';
 // A plain test payment made before can never be recorded afterwards.
 rejectsCrypto(fn()=>Runtime::approve(DB::table('paywarr_btcpay_attempts')->where('state','test_paid')->value('order_id'),str_repeat('0',64),123),'plain test recorded');
-putenv($previousSandbox===false?'PAYWARR_BTCPAY_SANDBOX_ENABLED':'PAYWARR_BTCPAY_SANDBOX_ENABLED='.$previousSandbox);
 $mode('disabled'); Auth::login($user);
-putenv($previousBtcFlag===false?'PAYWARR_BTCPAY_LIVE_ENABLED':'PAYWARR_BTCPAY_LIVE_ENABLED='.$previousBtcFlag);
+
 echo "BTCPAY-AUTOMATIC-INTEGRATION-OK\n";

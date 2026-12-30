@@ -7,10 +7,8 @@ use Paymenter\Extensions\Gateways\PaywarrMoneroPay\PaymentUri;
 require __DIR__.'/../../extensions/Gateways/PaywarrMoneroPay/LivePolicy.php';
 
 $assertLive=static function(bool $ok,string $label):void { if (!$ok) throw new RuntimeException($label); };
-$assertLive(!LivePolicy::enabled([],false),'default live enabled');
-$assertLive(!LivePolicy::enabled(['checkout_mode'=>'verified_auto'],false),'deployment gate ignored');
-$assertLive(!LivePolicy::enabled(['checkout_mode'=>'disabled'],true),'admin gate ignored');
-$assertLive(LivePolicy::enabled(['checkout_mode'=>'verified_auto'],true),'both gates not accepted');
+$assertLive(LivePolicy::network([])===null&&LivePolicy::network(['checkout_mode'=>'disabled'])===null&&LivePolicy::network(['checkout_mode'=>'1'])===null,'on without a choice');
+$assertLive(LivePolicy::network(['checkout_mode'=>'verified_auto'])==='mainnet'&&LivePolicy::network(['checkout_mode'=>'sandbox'])==='stagenet','chosen network not used');
 $address='8'.str_repeat('A',94);
 $order='pw-xmr-live-'.str_repeat('a',32);
 $client=new MoneroPayClient('https://live.example',static fn($method,$path,$data)=>[

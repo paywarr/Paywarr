@@ -67,7 +67,7 @@ final class GatewayForm
         $components=[
             Select::make('settings.checkout_mode')->label(__('Checkout mode'))->required()
                 ->options(['disabled'=>__('Disabled — diagnostic payments only'),'sandbox'=>__('Sandbox — Stagenet test checkout'),'verified_auto'=>__('Mainnet — verified automatic settlement (experimental)')])
-                ->default('disabled')->helperText(__('Sandbox pays real invoices and activates services using test XMR. Use only a disposable test installation, with PAYWARR_MONEROPAY_SANDBOX_ENABLED=1 and Mainnet disabled. Mainnet requires its own deployment switch. Use Save changes to save checkout mode; Save & test connection saves RPC settings only.')),
+                ->default('disabled')->helperText(__('Mainnet takes real Monero from customers as soon as it is saved. Sandbox pays invoices and activates services with test XMR, and is offered only to staff who manage gateways. Use Save changes to save checkout mode; Save & test connection saves RPC settings only.')),
         ];
         foreach (self::NETWORKS as $prefix=>$network) {
             $values=ConfigStore::values($network);
@@ -87,7 +87,7 @@ final class GatewayForm
                     $input->password()->autocomplete('new-password')->placeholder($values[$field]!==''?__('Saved — leave blank to keep'):__('Not configured'));
                 } elseif (str_ends_with($field,'URL')) {
                     $input->url()->helperText($network==='stagenet'
-                        ?($field==='DAEMON_RPC_URL'?__('HTTPS preferred; a credential-free public Stagenet daemon may be explicitly allowlisted by deployment. Omit /json_rpc.'):__('HTTPS, or an explicitly allowlisted internal Docker hostname. RPC base URLs omit /json_rpc.'))
+                        ?($field==='DAEMON_RPC_URL'?__('HTTPS preferred. A public Stagenet daemon may use HTTP without authentication. Omit /json_rpc.'):__('HTTPS, or a container on the Docker network by its name. RPC base URLs omit /json_rpc.'))
                         :__('Authenticated HTTPS required. RPC base URLs omit /json_rpc.'));
                     if ($field==='URL'&&$network==='stagenet') {
                         $input->placeholder('http://moneropay-stagenet:5000');
@@ -126,7 +126,7 @@ final class GatewayForm
                     }),
             ])->columnSpanFull();
             $components[]=Section::make($network==='stagenet'?__('Stagenet — test XMR'):__('Mainnet — real XMR'))
-                ->description($network==='stagenet'?__('Diagnostic payments never credit invoices. Sandbox checkout can activate services on a test deployment. Save & test updates only Stagenet.'):__('Optional production configuration. Save the settings before testing.'))
+                ->description($network==='stagenet'?__('Diagnostic payments never credit invoices. Sandbox checkout can activate services. Save & test updates only Stagenet.'):__('Optional production configuration. Save the settings before testing.'))
                 ->schema($inputs)->columns(2)->columnSpanFull();
         }
         return $components;
@@ -192,7 +192,7 @@ final class GatewayForm
         $status=['api'=>false,'wallet'=>false,'daemon'=>false,'height'=>null,'network'=>$network,
             'wallet_height'=>null,'daemon_height'=>null,'address'=>null,'matches'=>false,'errors'=>[]];
         try { $status['api']=MoneroPayClient::configured($network)->healthy(); } catch (\Throwable) {}
-        if (!$status['api']) { $status['errors'][]=__('API: check saved URL, HTTP allowlist, credentials and Docker network.'); }
+        if (!$status['api']) { $status['errors'][]=__('API: check saved URL, credentials and Docker network.'); }
         try {
             $w=WalletRpc::inspectWallet($network);
             $status['wallet']=true; $status['wallet_height']=$w['height']; $status['address']=$w['address']; $status['matches']=$w['matches'];

@@ -21,16 +21,15 @@ You need BTCPay Server 2.x with its own HTTPS address, which the Paywarr contain
 5. Open **Bitcoin payments** in the menu and press **Test connection**.
 6. Run the test-network connection check in the Bitcoin payments page. A stored diagnostic Testnet setting leaves the gateway unavailable on invoices. Its test store settings and existing diagnostic attempts are kept.
 7. To try everything from the order to the active service, use **Sandbox** (below).
-8. Keep customer mainnet disabled until all real testnet, security and exact-candidate gates in the roadmap have passed. Only then may the owner explicitly authorize and perform the isolated small mainnet smoke; do not advertise the gateway before approval. Mainnet also requires the explicit deployment environment variable `PAYWARR_BTCPAY_LIVE_ENABLED=1`; leave it unset or `0` until approval. Existing receipts can still be reconciled while disabled.
+8. Keep customer mainnet disabled until all real testnet, security and exact-candidate gates in the roadmap have passed. Only then may the owner explicitly authorize and perform the isolated small mainnet smoke; do not advertise the gateway before approval. Mainnet is chosen under **Network** on the gateway and takes real payments as soon as it is saved. There is no environment variable for it. Existing receipts can still be reconciled while disabled.
 
 ### Sandbox: from order to active service
 
 Sandbox uses the testnet server and test coins, but the payment pays the invoice and activates the service, exactly like a real one. Use it on a separate test installation, never in a shop with real customers: test coins are free.
 
-1. Set the environment variable `PAYWARR_BTCPAY_SANDBOX_ENABLED=1` on the test container and leave `PAYWARR_BTCPAY_LIVE_ENABLED` out. With both on, neither works.
-2. Set **Network** to Sandbox on the gateway.
-3. Sign in as staff who manage gateways, order a product, choose the gateway on the invoice and pay with test coins. Customers are never offered Sandbox.
-4. The page follows the payment by itself. After the chosen number of confirmations the invoice is paid and the service is active.
+1. Set **Network** to Sandbox on the gateway.
+2. Sign in as staff who manage gateways, order a product, choose the gateway on the invoice and pay with test coins. Customers are never offered Sandbox.
+3. The page follows the payment by itself. After the chosen number of confirmations the invoice is paid and the service is active.
 
 The native payment selector identifies Bitcoin and the effective network/mode separately from the administrator's chosen gateway name, with the invoice effect stated explicitly. Sandbox payments are marked as such on the payment page and in the records. A payment made in plain Testnet can never pay an invoice afterwards.
 

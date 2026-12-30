@@ -14,9 +14,6 @@
             @foreach($networks as $environment=>$network)
                 <article class="pw-monero__card"><div class="pw-monero__body" style="display:grid;gap:.75rem">
                     <h2 class="font-semibold">{{ $environment==='live' ? __('Mainnet') : __('Testnet') }}</h2>
-                    @if($environment==='live' && getenv('PAYWARR_BTCPAY_LIVE_ENABLED')!=='1')
-                        <p role="note" class="pw-monero__sandbox">{{ __('Mainnet blocked by deployment policy. Keep it off until verification is complete.') }}</p>
-                    @endif
                     <p>{{ $network['server'] ?? __('Not set up yet. Fill in the address, store ID and API key on the gateway.') }}</p>
                     <p>{{ $network['counter'] ? __('Block confirmation counter enabled. The API key needs View wallet permission for this store.') : __('The block confirmation counter is disabled. Enable it in the gateway settings.') }}</p>
                     <p>{{ !$network['webhook'] ? __('No webhook secret: scheduled reconciliation is used instead.') : ($network['delivery'] ? __('Signed webhook received: :time',['time'=>$network['delivery']['checked_at']]) : __('Webhook secret saved — delivery not verified.')) }}</p>
