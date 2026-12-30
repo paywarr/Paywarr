@@ -12,7 +12,7 @@ const dirty = {}; let ui = { chips: 'alle', q: '', pop: '', conn: 'Alle', arrang
 const TONE = { good: 'checkbox-circle-line', warn: 'error-warning-line', bad: 'close-circle-line', calm: 'question-line' };
 const word = (tone, text, icon = true) => `<b class="c-word" data-tone="${tone}">${icon && tone !== 'calm' ? svg(TONE[tone]) : ''}${esc(text)}</b>`;
 const cell = (c) => { const m = /^(good|warn|bad|calm):(.*)$/.exec(c); return m ? word(m[1], m[2]) : esc(c); };
-const go = (to, text, cls = 'c-button', icon = '') => `<a class="${cls}" href="#${to}">${icon && svg(icon)}${esc(text)}</a>`;
+const go = (to, text, cls = 'c-button', icon = '') => `<a class="${cls}" href="#${esc(to)}">${icon && svg(icon)}${esc(text)}</a>`;
 const btn = (act, text, cls = 'c-button', icon = '', more = '') => `<button type="button" class="${cls}" data-act="${esc(act)}" ${more}>${icon && svg(icon)}<span>${esc(text)}</span></button>`;
 const none = (title, text, act = '', icon = 'checkbox-circle-line') => `<div class="p-none">${svg(icon)}<strong>${esc(title)}</strong><p>${esc(text)}</p>${act}</div>`;
 const isNew = () => S.shop === 'ny';
@@ -90,7 +90,7 @@ function shell(at, body, crumb) {
   const bar = ['overblik', 'kunder', 'oekonomi', 'medier'].map((id) => list.find((a) => a.id === id)).filter(Boolean);
   app.innerHTML = `<div class="c-shell ${here ? 'has-places' : ''}"><a class="c-skip" href="#indhold" data-act="skip">Til indholdet</a>
 <nav class="c-rail" aria-label="Områder"><a class="c-mark" href="#overblik-dashboard" aria-label="Paywarr, dashboard"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 26V6h11a7 7 0 0 1 0 14H12"/><path d="M12 20v6" class="is-dot"/></svg></a><ul>${list.map((a, i) => `<li class="${a.low && !list[i - 1]?.low ? 'is-low' : ''}">${nav(a)}</li>`).join('')}</ul></nav>
-${here ? `<nav class="c-places" aria-label="${here.label}"><p class="c-places-title">${here.label}</p><ul>${places(here)}</ul>${S.stars.length ? `<p class="c-places-label">Genveje</p><ul>${S.stars.map(([to, t]) => `<li><a href="#${to}"><span>${esc(t)}</span></a></li>`).join('')}</ul>` : ''}</nav>` : ''}
+${here ? `<nav class="c-places" aria-label="${here.label}"><p class="c-places-title">${here.label}</p><ul>${places(here)}</ul>${S.stars.length ? `<p class="c-places-label">Genveje</p><ul>${S.stars.map(([to, t]) => `<li><a href="#${esc(to)}"><span>${esc(t)}</span></a></li>`).join('')}</ul>` : ''}</nav>` : ''}
 <div class="c-main"><header class="c-top"><p class="c-crumb"><button type="button" class="c-menu" data-act="sheet" aria-label="Alle områder">${svg('menu-line')}</button><span>${crumb}</span>${at.star ? `<button type="button" class="c-star" data-act="star:${esc(at.star)}" aria-pressed="${starred}" aria-label="Gem som genvej">${svg('star-line')}</button>` : ''}</p>
 <button type="button" class="c-find" data-act="find" aria-label="Søg">${svg('search-line')}<span>Søg efter alt</span><kbd>Ctrl K</kbd></button>${pop('ny', `${svg('add-line')}<span class="c-new-word">Ny</span>`, 'c-new', 'Opret nyt')}${pop('proto', `${svg('flask-line')}<span>Prototype</span>`, 'p-lab', 'Prototypens valg')}${pop('mig', `<span class="c-face" data-hue="1">${S.role === 'ejer' ? 'EJ' : 'DD'}</span>`, '', 'Dig og udseende')}</header>
 <main class="c-content" id="indhold" tabindex="-1">${body}</main></div>
@@ -244,7 +244,7 @@ function map() {
   return `${head('Gammel side, ny plads', `Alle ${list.length} sider i menuen i dag, og hvor de er i det nye. Tryk på en adresse for at se, hvor den fører hen.`)}<div class="p-tools"><label class="p-find">${svg('search-line')}<input type="search" data-filter placeholder="Navn eller adresse" aria-label="Søg i siderne"></label></div>${seen.map((a) => `<section class="p-group"><h2>${a}<small>${list.filter(([, o]) => o[0] === a).length}</small></h2><div class="p-card"><table class="p-table"><thead><tr><th scope="col">I dag</th><th scope="col">Adresse, som bliver ved med at virke</th><th scope="col">Ny plads</th></tr></thead><tbody>${list.filter(([, o]) => o[0] === a).map(([k, o]) => `<tr data-row><td data-l="I dag">${o[1]}</td><td data-l="Adresse"><button type="button" data-act="old:${k}" style="font-weight:450">${o[2]}</button></td><td data-l="Ny plads">${go(PLACE[k].to, PLACE[k].name, 'p-link')}</td></tr>`).join('')}</tbody></table></div></section>`).join('')}`;
 }
 function render(focus = true) {
-  const hash = decodeURIComponent(location.hash.slice(1)) || 'overblik-dashboard', moved = hash !== last;
+  const raw = location.hash.slice(1), hash = /^[\w/-]+$/.test(raw) ? raw : 'overblik-dashboard', moved = hash !== last;
   if (hash.startsWith('/admin/')) { const k = Object.keys(OLD).find((x) => OLD[x][2] === hash); location.replace(`#${k ? PLACE[k].to : 'overblik-dashboard'}`); return; }
   if (moved) { ui.pop = ''; ui.busy = false; if (!hash.startsWith('indstillinger-alle')) ui.q = ''; if (hash.split('-').length === 4) ui.q = ''; }
   last = hash;

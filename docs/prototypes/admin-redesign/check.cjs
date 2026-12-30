@@ -43,6 +43,8 @@ if (!process.argv.includes('--browser')) return;
   for (const k of Object.keys(OLD)) { await q.evaluate((h) => { location.hash = h; }, OLD[k][2]); await q.waitForFunction((x) => last === PLACE[x].to, k, { timeout: 3000 }).catch(() => bad.push(`old address ${OLD[k][2]}`)); }
   // Settings: a change asks to be saved, and stays saved.
   await q.evaluate(() => { location.hash = 'indstillinger-alle-butik-tos'; }); await q.locator('#tos').fill('https://shop.example.com/vilkaar'); await q.getByRole('button', { name: 'Gem', exact: true }).click(); assert.equal(await q.evaluate(() => health().find((r) => r.name === 'Handelsbetingelser').tone), 'good');
+  // An address is somebody else's text: neither it nor a stored shortcut may become markup.
+  const x = await open(1440, { stars: [['a"><img src=x onerror=window.hit=1>', 'x']] }); await x.evaluate(() => { location.hash = 'kunder-kunder-"><img src=x onerror=window.hit=1>'; }); await x.waitForTimeout(300); assert.equal(await x.evaluate(() => window.hit || document.querySelectorAll('img').length), 0);
   // Support sees less, also by address.
   const s = await open(1440, { role: 'support' }); await s.evaluate(() => { location.hash = 'oekonomi-fakturaer'; }); await s.getByText('Du har ikke adgang til siden').waitFor(); assert.equal(await s.locator('.c-rail li').count(), 4);
   await walks; await b.close(); console.log(bad.length ? [...new Set(bad)].slice(0, 40).join('\n') : `${places.length} places at 5 settings, set-up, search, old addresses, saving and roles: fine.`); process.exit(bad.length ? 1 : 0);
