@@ -63,7 +63,7 @@ news_mail|Ugens nyt på serveren|b|||`) },
 announce_channel_id|Nyheder skrives i|s:#nyheder,#generelt|#nyheder||
 alert_channel|Advarsler til jer skrives i|s:Ingen,#drift|#drift|Når noget går galt. Samme besked kan også sendes som mail.|
 discord_invite_url|Invitationslink til kunder|t|https://discord.gg/eksempel||`) },
-    { title: 'Login', text: 'Så kunder kan logge ind med Discord og få deres rolle.', fields: rows(`discord_client_id|Client ID|t|118200|Samme app som botten, under OAuth2.|!
+    { title: 'Login', text: 'Så kunder kan logge ind med Discord og få deres rolle. Udfyldes kun her; butikkens login bruger det samme.', fields: rows(`discord_client_id|Client ID|t|118200|Samme app som botten, under OAuth2.|!
 discord_client_secret|Client Secret|p|eksempel||!
 discord_public_key|Offentlig nøgle til kommandoer|t|||+`) },
     { title: 'Regler', text: 'Alt er slået fra, til du vælger det.', fields: rows(`discord_gate_shop|Kun medlemmer kan se butikken|b|||
@@ -84,7 +84,7 @@ products|Bruges af|s:Alle produkter,Kun Familie|Alle produkter||`) },
     { title: 'Forbindelse', text: 'Paywarr laver og lukker brugere på serveren.', fields: (d) => rows(`name|Navn|t|Stue-serveren|Kun til jer selv.|!
 url|Adresse|t|http://${d.type || 'jellyfin'}:8096|Adressen, Paywarr når serveren på.|!
 key|Nøgle|p|eksempel||!
-public|Adresse til kunderne|t|https://se.example.com|Hvis den er en anden.|+`), test: ['Test serveren', (d) => (wrong(d) ? refused('Serveren') : { ok: true, text: `${(MEDIA[d.type] || MEDIA.jellyfin)[0]} svarer. Fandt 4 biblioteker og 18 brugere.` })] },
+public|Adresse til kunderne|t|https://se.example.com|Hvis den er en anden.|+`), test: ['Test serveren', (d) => (wrong(d) ? refused('Serveren') : { ok: true, text: `${(MEDIA[d.type] || MEDIA.jellyfin)[0]} svarer. Fandt 4 biblioteker og 18 brugere.${{ plex: ' Samme forbindelse kontrollerer, hvem serveren er delt med.', silo: ' Samme forbindelse viser, hvad der bliver set.' }[d.type] || ''}` })] },
     { title: 'Biblioteker', text: 'Det, nye kunder kan se. Et produkt kan give mindre eller mere.', fields: rows(`l1|Film|b|1||
 l2|Serier|b|1||
 l3|Børn|b|||
