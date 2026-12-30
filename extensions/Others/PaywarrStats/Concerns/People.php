@@ -115,17 +115,17 @@ trait People
             }
             array_push($plays, ...$this->peopleLastKnown($this->watchName(), $scope, $source, $error, $since, $errors));
         }
-        if ($this->siloDirect()) {
+        foreach ($this->directSilos() as $name => $silo) {
             $source = [];
             $error = null;
             foreach ($owners as $key => $owner) {
-                if (!str_starts_with($key, 'silo|') || !ctype_digit(substr($key, 5))) {
+                if (!str_starts_with($key, 'silo|') || !self::isSiloId(substr($key, 5)) || ($owner['silo'] ?? 'Silo') !== $name) {
                     continue; // "silo|<username>" is only for Tracearr's plays
                 }
                 try {
-                    $history = $this->silo()->history(substr($key, 5), self::PEOPLE_MAX_PLAYS, $since);
+                    $history = $silo->history(substr($key, 5), self::PEOPLE_MAX_PLAYS, $since);
                     if (($back = PlaySources::reach($history, self::PEOPLE_MAX_PLAYS)) !== null) {
-                        $cut['Silo'] = max($cut['Silo'] ?? 0, $back);
+                        $cut[$name] = max($cut[$name] ?? 0, $back);
                     }
                     foreach ($history as $play) {
                         if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
@@ -140,7 +140,7 @@ trait People
                     $error ??= $e->getMessage();
                 }
             }
-            array_push($plays, ...$this->peopleLastKnown('Silo', $scope, $source, $error, $since, $errors));
+            array_push($plays, ...$this->peopleLastKnown($name, $scope, $source, $error, $since, $errors));
         }
 
         return [
@@ -175,6 +175,9 @@ trait People
                 }
                 $suffix = substr((string) $key, strlen('wizarr_users'));
                 $one = [$key => $value, 'wizarr_server' . $suffix => $props['wizarr_server' . $suffix] ?? '', 'wizarr_user_ids' . $suffix => $props['wizarr_user_ids' . $suffix] ?? ''];
+                if ($this->silos()) { // Several: which one an account is on is in the name Paywarr knows its server by.
+                    $one['wizarr_server_names' . $suffix] = self::paywarr('serverNames')->serverNames($service, $suffix, $props);
+                }
                 foreach ($this->mediaAccounts([$one]) as $account) {
                     $server = $account['server'];
                     $owner = ['who' => $who, 'server' => $server !== '' ? $server : ($account['type'] === 'silo' ? 'Silo' : '')];
@@ -183,8 +186,9 @@ trait People
                         $owners['id|' . self::sameId($account['remote'])] = $owner;
                     }
                     if ($account['type'] === 'silo') {
-                        if (!isset($owners['silo|' . $account['id']]) || $active) {
-                            $owners['silo|' . $account['id']] = $owner;
+                        $silo = $this->silos() ? $this->siloAccounts([$account])[0] ?? null : $account;
+                        if ($silo !== null && (!isset($owners['silo|' . $silo['id']]) || $active)) {
+                            $owners['silo|' . $silo['id']] = $owner + (isset($silo['on']) ? ['silo' => $silo['on']] : []);
                             // Tracearr (3.3+) names Silo users by username.
                             $owners['silo|' . strtolower($account['username'])] = $owner;
                         }

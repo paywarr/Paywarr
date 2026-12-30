@@ -66,7 +66,8 @@ class PaywarrStats extends Extension
 
     public function getConfig($values = [])
     {
-        return [
+        // Addresses and keys belong to Connections and Servers. A shop that filled them in here before still sees them, until they are moved.
+        $old = array_filter([
             [
                 'name' => 'tracearr_url',
                 'label' => 'Tracearr URL (internal)',
@@ -74,7 +75,7 @@ class PaywarrStats extends Extension
                 'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:3000',
-                'description' => 'For Plex, Jellyfin and Emby. How Paymenter reaches Tracearr. Never shown to customers. Leave both Tracearr fields empty to use Paywarr\'s (Tracearr, or Tautulli when Paywarr -> Settings -> Connections -> Watch data says so), or if you only use Silo.',
+                'description' => 'From before. Paywarr Stats reads this Tracearr instead of the one under Connections. Checks offers to move it there; after that this field is gone.',
             ],
             [
                 'name' => 'tracearr_api_key',
@@ -91,7 +92,7 @@ class PaywarrStats extends Extension
                 'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:8090',
-                'description' => 'For customers on Silo (a Silo server in Paywarr). Silo records plays itself, so no Tracearr is needed for them. Leave both Tracearr fields empty to use Paywarr\'s Silo server, or without Silo.',
+                'description' => 'From before. Paywarr Stats reads this Silo instead of the Silo servers under Servers. Checks offers to use those; after that this field is gone.',
             ],
             [
                 'name' => 'silo_api_key',
@@ -108,6 +109,10 @@ class PaywarrStats extends Extension
                 'required' => false,
                 'description' => 'For multiple Silo servers, enter the unique server name shared by Paywarr and Tracearr for the native endpoint. Other servers use Tracearr. Leave blank for a single Silo server.',
             ],
+        ], fn (array $field) => trim((string) $this->localSetting($field['name'])) !== '');
+
+        return [
+            ...array_values($old),
             [
                 'name' => 'remind_inactive_days',
                 'label' => 'Remind customers who watched nothing for (days)',
@@ -200,6 +205,85 @@ class PaywarrStats extends Extension
         }
 
         return self::$paywarrTracearr = [];
+    }
+
+    private ?array $silos = null;
+
+    /**
+     * The shop's Silo servers when it has several, each read by itself: name => [n, names, watched, linked, client]. Empty with
+     * one, or with an address of Paywarr Stats' own: then silo() is that one.
+     *
+     * @return array<string, array{n: int, names: string[], watched: bool, linked: bool, key: string, client: SiloClient, scope: string}>
+     */
+    private function silos(): array
+    {
+        if ($this->silos !== null) {
+            return $this->silos;
+        }
+        $this->silos = [];
+        if (trim((string) $this->localSetting('silo_url')) !== '' || trim((string) $this->localSetting('silo_api_key')) !== '') {
+            return $this->silos;
+        }
+        $all = self::paywarr('silos')?->silos() ?? [];
+        foreach (count($all) > 1 ? $all : [] as $n => $silo) {
+            $name = isset($this->silos[$silo['name']]) || $silo['name'] === '' ? trim("$silo[name] #$n") : $silo['name'];
+            $this->silos[$name] = ['n' => $n, 'client' => new SiloClient($silo['url'], $silo['key'], timeout: 10, attempts: 1), 'scope' => hash('sha256', $silo['url'] . '|' . $silo['key'])]
+                + array_intersect_key($silo, ['names' => 1, 'watched' => 1, 'linked' => 1, 'key' => 1]);
+        }
+        // A Tracearr of Paywarr Stats' own: Paywarr's links say nothing about it.
+        if ($this->silos && trim((string) $this->localSetting('tracearr_url')) !== '') {
+            $watched = $this->tracearrHasSilo();
+            $this->silos = array_map(fn (array $silo) => ['watched' => $watched, 'linked' => false] + $silo, $this->silos);
+        }
+
+        return $this->silos;
+    }
+
+    /** The Silo this account is on, by name; null when that is not certain. */
+    private function siloOf(array $account): ?string
+    {
+        $on = array_keys(array_filter($this->silos(), fn (array $silo) => array_intersect(PlaybackCheck::servers($account), $silo['names'])));
+
+        return count($on) === 1 ? $on[0] : null;
+    }
+
+    /** Those asked of Silo itself (by its IDs, see SiloSources), and those asked of the watch data. @return array{0: array<int, array>, 1: array<int, array>} */
+    private function splitAccounts(array $accounts): array
+    {
+        $others = array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
+        if (!$this->silos()) {
+            return $this->tracearrHasSilo() ? [[], $accounts] : [$this->siloAccounts($accounts), $others];
+        }
+        $direct = array_filter($accounts, fn ($account) => $account['type'] === 'silo' && ($on = $this->siloOf($account)) !== null && !$this->silos()[$on]['watched']);
+
+        return [$this->siloAccounts(array_values($direct)), $this->tracearrHasSilo() ? array_values(array_diff_key($accounts, $direct)) : $others];
+    }
+
+    /** Accounts siloAccounts() gave, per Silo: one that is down says nothing about the others. @return array<string, array<int, array>> */
+    private function perSilo(array $silo): array
+    {
+        $groups = [];
+        foreach ($silo as $account) {
+            $groups[$account['on'] ?? 'Silo'][] = $account;
+        }
+
+        return $groups;
+    }
+
+    /** The Silo servers whose plays are read from Silo itself. @return array<string, SiloClient> */
+    private function directSilos(): array
+    {
+        if (!$this->silos()) {
+            return $this->siloDirect() ? ['Silo' => $this->silo()] : [];
+        }
+
+        return array_map(fn (array $silo) => $this->silo()->only($silo['n']), array_filter($this->silos(), fn (array $silo) => !$silo['watched']));
+    }
+
+    /** An account's ID on a Silo, also one of several ("4~7"). */
+    private static function isSiloId(mixed $id): bool
+    {
+        return preg_match('/^(\d+~)?\d+$/', (string) $id) === 1;
     }
 
     private static ?array $paywarrSilo = null;
@@ -414,6 +498,7 @@ class PaywarrStats extends Extension
             (string) (config('app.timezone') ?: 'UTC'),
             $this->configured('silo') ? $this->silo() : null,
             $this->configured('silo') ? trim((string) $this->config('silo_live_server')) : '',
+            array_map(fn (array $silo) => ['read' => $this->silo()->only($silo['n'])] + $silo, $this->silos()),
         ))->gather($this->customerIndex());
         $overview['business'] = $this->business($overview);
         Cache::put($key, $overview, self::ADMIN_CACHE_SECONDS);
@@ -621,7 +706,7 @@ class PaywarrStats extends Extension
                 foreach ($on as $server) {
                     $put($account['type'] . '|' . $server . '|' . strtolower($account['username']), $mine, $who);
                 }
-                foreach (array_unique($account['type'] === 'silo' ? ['silo|' . $account['id'], $name] : [$name]) as $key) {
+                foreach (array_unique([...array_map(fn ($silo) => 'silo|' . $silo['id'], $this->silos() ? $this->siloAccounts([$account]) : ($account['type'] === 'silo' ? [$account] : [])), $name]) as $key) {
                     $put($key, $mine, $who);
                     $names[$key]['who'][$who] = true;
                     $names[$key]['on'][implode('|', $on)] = true;
@@ -718,14 +803,15 @@ class PaywarrStats extends Extension
             $active = false;
             $unknown = false;
             foreach ($accounts as $account) {
-                if ($account['type'] === 'silo' && !$this->tracearrHasSilo()) {
-                    if (!$this->configured('silo')) {
+                [$direct, $others] = $this->splitAccounts([$account]);
+                if ($account['type'] === 'silo' && !$others) {
+                    if (!$direct || !$this->configured('silo')) {
                         $unknown = true;
 
                         continue;
                     }
                     try {
-                        $summary = $this->silo()->watchSummary((string) $account['id'], $days);
+                        $summary = $this->silo()->watchSummary((string) $direct[0]['id'], $days);
                         $active = $active || (int) ($summary['plays'] ?? 0) > 0;
                     } catch (Throwable $e) {
                         $unknown = true;
@@ -913,7 +999,7 @@ class PaywarrStats extends Extension
         return hash('sha256', serialize([
             $accounts, $watch, $provider['tautulli_url'] ?? null, $provider['tautulli_api_key'] ?? null,
             $this->config('tracearr_url'), $this->config('tracearr_api_key'),
-            $this->config('silo_url'), $this->config('silo_api_key'), $this->config('silo_live_server'), ...array_filter([self::paywarrTracearr()['sources'] ?? null]),
+            $this->config('silo_url'), $this->config('silo_api_key'), $this->config('silo_live_server'), ...array_filter([self::paywarrTracearr()['sources'] ?? null, array_map(fn (array $silo) => array_diff_key($silo, ['client' => 1, 'key' => 1]), $this->silos()) ?: null]),
         ]));
     }
 
@@ -962,6 +1048,11 @@ class PaywarrStats extends Extension
     private function siloAccounts(array $accounts): array
     {
         $silo = array_values(array_filter($accounts, fn ($account) => $account['type'] === 'silo'));
+        if ($this->silos()) {
+            $placed = array_map(fn ($account) => ($on = $this->siloOf($account)) === null ? null : ['id' => $this->silo()->idOn($this->silos()[$on]['n'], (string) $account['id']), 'on' => $on] + $account, $silo);
+
+            return array_values(array_filter($placed));
+        }
         $names = $silo ? self::paywarr('siloNames')?->siloNames((string) $this->config('silo_url')) : null;
         if ($names === null) {
             return $silo;
@@ -1176,9 +1267,7 @@ class PaywarrStats extends Extension
             return ['state' => 'no_access'];
         }
         // Silo accounts are asked of Silo itself, unless Tracearr (3.3+) watches Silo; the rest of Tracearr.
-        $viaTracearr = $this->tracearrHasSilo();
-        $silo = $viaTracearr ? [] : $this->siloAccounts($accounts);
-        $others = $viaTracearr ? $accounts : array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
+        [$silo, $others] = $this->splitAccounts($accounts);
         // Each source on its own: one that is down shows its last answer (or nothing), the others as they are.
         $parts = [];
         $missing = [];
@@ -1209,9 +1298,9 @@ class PaywarrStats extends Extension
                 return $ids ? $this->tracearrPart($ids) : null;
             });
         }
-        if ($silo && $this->siloDirect()) {
-            $read('Silo', function () use ($silo): ?array {
-                $part = $this->siloPart(array_values(array_filter(array_column($silo, 'id'), 'ctype_digit')));
+        foreach ($this->configured('silo') ? $this->perSilo($silo) : [] as $name => $on) {
+            $read($name, function () use ($on): ?array {
+                $part = $this->siloPart(array_values(array_filter(array_column($on, 'id'), self::isSiloId(...))));
 
                 return $part['plays'] || $part['windows']['all_time']['plays'] > 0 ? $part : null;
             });
@@ -2399,12 +2488,20 @@ class PaywarrStats extends Extension
 
     private function silo(): SiloClient
     {
+        if ($silos = $this->silos()) {
+            return $this->silo ??= new \Paymenter\Extensions\Servers\Paywarr\SiloSources(array_column($silos, 'client', 'n'), min(array_column($silos, 'n')));
+        }
+
         return $this->silo ??= new SiloClient((string) $this->config('silo_url'), (string) $this->config('silo_api_key'), timeout: 10, attempts: 1);
     }
 
     /** Whether the address and key of 'tracearr' or 'silo' are filled in. */
     private function configured(string $source): bool
     {
+        if ($source === 'silo' && $this->silos()) {
+            return true;
+        }
+
         return trim((string) $this->config($source . '_url')) !== '' && trim((string) $this->config($source . '_api_key')) !== '';
     }
 
@@ -2436,7 +2533,7 @@ class PaywarrStats extends Extension
     /** Normalize history using native Silo evidence where configured. */
     private function normalizeTracearr(array $rows): array
     {
-        return PlaybackSessions::tracearr($rows, $this->client(), $this->configured('silo') ? $this->silo() : null, trim((string) $this->config('silo_live_server')));
+        return PlaybackSessions::tracearr($rows, $this->client(), $this->configured('silo') ? $this->silo() : null, trim((string) $this->config('silo_live_server')), $this->silos());
     }
 
     /** Silo's own API for plays: set up, and Tracearr doesn't watch Silo. */

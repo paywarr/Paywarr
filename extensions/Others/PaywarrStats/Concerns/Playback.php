@@ -53,6 +53,8 @@ trait Playback
         $failure = null;
         $nativeSilo = $this->configured('silo');
         $mapping = $nativeSilo ? trim((string) $this->config('silo_live_server')) : '';
+        $several = $this->silos();
+        $onSilo = $nativeSilo ? $this->siloAccounts($accounts) : [];
         $kind = $this->watchKind();
         $external = $kind === 'tracearr' || ($kind === 'tautulli' && in_array('plex', array_column($accounts, 'type'), true));
         if ($external) {
@@ -60,7 +62,7 @@ trait Playback
                 $client = $this->client();
                 $rows = ($client instanceof TracearrClient || $client instanceof PlaySources) ? $client->customerStreams() : $client->streams();
                 foreach ($rows as $raw) {
-                    if ($nativeSilo && PlaybackCheck::nativeCovers($raw, $mapping)) {
+                    if ($nativeSilo && ($several ? PlaybackCheck::covered($raw, $several) : PlaybackCheck::nativeCovers($raw, $mapping))) {
                         continue;
                     }
                     $streams[] = self::externalPlaybackRow($raw);
@@ -70,15 +72,16 @@ trait Playback
                 $missing[] = $this->client()->name();
             }
         }
-        if ($nativeSilo) {
+        // Several: only those this customer is on.
+        foreach ($several ? $this->perSilo($onSilo) : ($nativeSilo ? ['Silo' => []] : []) as $name => $on) {
             try {
-                foreach ($this->silo()->sessions() as $session) {
+                foreach (($several ? $this->silo()->only($several[$name]['n']) : $this->silo())->sessions() as $session) {
                     $series = (string) ($session['series_title'] ?? '');
                     $streams[] = AdminOverview::siloPlayback($session) + [
                         'type' => 'silo',
                         'user_id' => (string) ($session['user_id'] ?? ''),
                         'username' => (string) ($session['username'] ?? ''),
-                        'server' => $mapping !== '' ? $mapping : 'Silo',
+                        'server' => $several ? $name : ($mapping !== '' ? $mapping : 'Silo'),
                         'title' => $series !== '' ? $series : (string) ($session['media_title'] ?? ''),
                         'sub' => $series !== '' ? (isset($session['season_number'], $session['episode_number']) ? sprintf('S%02dE%02d · ', $session['season_number'], $session['episode_number']) : '') . (string) ($session['media_title'] ?? '') : '',
                         'device' => trim((string) ($session['client_label'] ?? '')) ?: trim((string) ($session['client_name'] ?? '')) ?: trim((string) ($session['device_platform'] ?? '')),
@@ -87,13 +90,12 @@ trait Playback
                 }
             } catch (Throwable $e) {
                 $failure ??= $e;
-                $missing[] = 'Silo';
+                $missing[] = $name;
             }
         }
         $mine = [];
         $owned = [];
         $unmapped = false;
-        $onSilo = $nativeSilo ? $this->siloAccounts($accounts) : [];
         foreach ($streams as $stream) {
             if (!empty($stream['account_unmapped'])) {
                 foreach ($accounts as $account) {
@@ -104,7 +106,7 @@ trait Playback
                     }
                 }
             }
-            if (PlaybackCheck::mine($stream, isset($stream['user_id']) ? $onSilo : $accounts, $mapping !== '')) {
+            if (PlaybackCheck::mine($stream, isset($stream['user_id']) ? $onSilo : $accounts, !$several && $mapping !== '')) {
                 $owned[] = $stream;
             }
         }

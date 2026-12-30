@@ -4,6 +4,7 @@ namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Admin\Resources\ProductResource;
 use Filament\Actions\Action;
+use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
 use Filament\Schemas\Schema;
@@ -13,8 +14,10 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Standing;
+use Paymenter\Extensions\Servers\Paywarr\Admin\StatsConnections;
 
 /**
  * Paywarr → Checks: how everything is doing, worst first, each with where to
@@ -70,6 +73,27 @@ class PaywarrChecks extends Page implements HasTable
                     'productsUrl' => ProductResource::canViewAny() ? ProductResource::getUrl() : null,
                     'invitationsUrl' => PaywarrInvitations::canAccess() ? PaywarrInvitations::getUrl() : null,
                 ])),
+            Action::make('moveStats')->label('Move Paywarr Stats\' addresses')->icon('ri-links-line')->color('warning')
+                ->visible(fn () => StatsConnections::may() && StatsConnections::movable() !== [])
+                ->requiresConfirmation()->modalHeading('One place for each address')
+                ->modalDescription(fn () => new HtmlString(implode('<br>', array_map(e(...), [...StatsConnections::plan(), __('The address can be put back here for 30 days. A new connection then stays.')]))))
+                ->modalSubmitActionLabel('Move')
+                ->action(function (): void {
+                    abort_unless(StatsConnections::may(), 403);
+                    StatsConnections::move();
+                    Notification::make()->title(__('Moved. Paywarr Stats has no address of its own any more.'))->success()->send();
+                    $this->resetTable();
+                }),
+            Action::make('undoStats')->label('Put Paywarr Stats\' addresses back')->icon('ri-arrow-go-back-line')->color('gray')
+                ->visible(fn () => StatsConnections::may() && StatsConnections::canUndo())
+                ->requiresConfirmation()
+                ->modalDescription(__('Paywarr Stats uses its own address and key again, as before the move. A connection that was made stays.'))
+                ->action(function (): void {
+                    abort_unless(StatsConnections::may(), 403);
+                    StatsConnections::undo();
+                    Notification::make()->title(__('Put back.'))->success()->send();
+                    $this->resetTable();
+                }),
             Action::make('refresh')->label('Check again')->icon('ri-refresh-line')->action(function () {
                 PaywarrInventory::forget();
                 Standing::look();

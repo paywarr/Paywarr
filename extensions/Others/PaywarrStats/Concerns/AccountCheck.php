@@ -49,7 +49,12 @@ trait AccountCheck
             ? $this->watchName() . ': set up (' . $this->hostOf($kind === 'tautulli' ? (string) (self::paywarrTracearr()['tautulli_url'] ?? '') : (string) $this->config('tracearr_url')) . ')'
                 . (trim((string) parent::config('tracearr_url')) === '' ? ', from Paywarr\'s settings' : '')
             : 'Tracearr: not set up (neither here nor in Paywarr)');
-        if ($this->configured('silo')) {
+        foreach ($this->silos() as $name => $silo) {
+            $add('ok', "Silo \"$name\": set up" . ($silo['watched'] ? ', its plays come through Tracearr' : ''));
+        }
+        if ($this->silos()) {
+            // Said above, one by one.
+        } elseif ($this->configured('silo')) {
             $add('ok', 'Silo: set up (' . $this->hostOf((string) $this->config('silo_url')) . ')' . ($this->tracearrHasSilo() ? ', its plays come through Tracearr' : ''));
         } else {
             $add('info', 'Silo: not set up');
@@ -92,23 +97,23 @@ trait AccountCheck
         }
 
         // 3. What the media servers know of each user.
-        $viaTracearr = $this->tracearrHasSilo();
         $watched = [];
         foreach ($accounts as $account) {
             $name = ucfirst($account['type'] ?: 'media server') . ' user "' . $account['username'] . '"' . ($account['server'] !== '' ? ' on ' . $account['server'] : '');
-            if ($account['type'] === 'silo' && !$viaTracearr) {
+            [$direct, $others] = $this->splitAccounts([$account]);
+            if ($account['type'] === 'silo' && !$others) {
                 if (!$this->configured('silo')) {
-                    $add('fail', $name . ': fill in Silo\'s address and key above');
+                    $add('fail', $name . ': add the Silo server under Servers, with its key');
 
                     continue;
                 }
-                if ($this->siloAccounts([$account]) === []) {
-                    $add('fail', $name . ': on another Silo than the one asked here. Let Tracearr watch both');
+                if ($direct === []) {
+                    $add('fail', $name . ': it is not certain which Silo server this account is on. Check the server on the subscription\'s product');
 
                     continue;
                 }
-                $try($name . ', last 365 days in Silo', function () use ($account) {
-                    $summary = $this->silo()->watchSummary((string) $account['id'], 365);
+                $try($name . ', last 365 days in Silo', function () use ($direct) {
+                    $summary = $this->silo()->watchSummary((string) $direct[0]['id'], 365);
                     $plays = (int) ($summary['plays'] ?? 0);
 
                     return ['ok', $plays . ' finished plays, ' . $this->duration((int) ($summary['watched_seconds'] ?? 0) * 1000)
@@ -191,7 +196,7 @@ trait AccountCheck
     private function withoutKeys(string $text): string
     {
         $paywarr = self::paywarrTracearr();
-        foreach ([$this->config('tracearr_api_key'), $this->config('silo_api_key'), $paywarr['tautulli_api_key'] ?? null, $paywarr['tracearr_api_key'] ?? null] as $key) {
+        foreach ([$this->config('tracearr_api_key'), $this->config('silo_api_key'), $paywarr['tautulli_api_key'] ?? null, $paywarr['tracearr_api_key'] ?? null, ...array_column($this->silos(), 'key')] as $key) {
             $key = trim((string) $key);
             if (strlen($key) >= 4) {
                 $text = str_replace($key, '***', $text);

@@ -135,6 +135,10 @@ final class Directory
         if (Admin\Pages\Connection::canAccess()) {
             $have = array_count_values(array_column(Connections::all(), 'type'));
             foreach (Connections::types() as $type => $about) {
+                // The share audit reads the Plex media server with its own connection: nothing to enter a second time.
+                if ($type === 'plex' && !isset($have[$type]) && (new Paywarr([]))->plexConfigured()) {
+                    continue;
+                }
                 $groups[isset(self::GROUPS[$about['group']]) ? $about['group'] : 'other'][] = ['name' => __($about['name']), 'about' => __($about['about']), 'icon' => $about['icon'], 'have' => $have[$type] ?? 0, 'several' => $about['several'],
                     'url' => Admin\Pages\Connection::getUrl(['connection' => $type] + ($about['several'] ? ['new' => 1] : []))];
             }

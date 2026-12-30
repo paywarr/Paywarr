@@ -160,6 +160,8 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `tools/paymenter-auth-security.sh` | Adds the fixes' service provider to Paymenter's `bootstrap/providers.php` (Docker image and `install.sh`) |
 | `docker/auth-test.sh`, `docker/auth-test.cjs` | Sign-in and session tests against an image, on SQLite or MariaDB |
 | `extensions/Servers/Paywarr/SiloClient.php` | The calls to Silo, for Paywarr Stats too |
+| `extensions/Servers/Paywarr/SiloSources.php` | Several Silo servers read as one |
+| `extensions/Servers/Paywarr/Admin/StatsConnections.php` | Moves the addresses Paywarr Stats had of its own to Connections and Servers |
 | `extensions/Servers/Paywarr/SeerrClient.php` | The calls to Seerr (import, permissions, deletion) |
 | `extensions/Servers/Paywarr/PlaySource.php` | What Paywarr and Paywarr Stats ask of the watch data (Tracearr or Tautulli), in Tracearr's field names |
 | `extensions/Servers/Paywarr/Shared.php` | Answers all customers share: the last good one at once, renewed after the page |

@@ -45,7 +45,7 @@ class PaywarrPlex extends Page implements HasTable
 
     private const PIN_MINUTES = 15;
 
-    private const SYNC_CACHE = 'paywarr:plex:sync';
+    private const SYNC_CACHE = 'paywarr:plex:sync:2';
 
     public static function canAccess(): bool
     {
@@ -56,7 +56,7 @@ class PaywarrPlex extends Page implements HasTable
     {
         $ext = new Paywarr([]);
 
-        return filled($ext->config('plex_url')) || filled($ext->config('plex_token'));
+        return filled($ext->config('plex_url')) || filled($ext->config('plex_token')) || $ext->plexConfigured();
     }
 
     private function ext(): Paywarr
@@ -95,10 +95,25 @@ class PaywarrPlex extends Page implements HasTable
                 ? 'Plex sign-in is saved. Choose Find Plex and select a reachable server to load its shares.'
                 : 'To review Plex shares here, sign in with Plex and select a server. Set up customer access separately under Servers.';
         }
+        if ($names = $this->mediaServers()) {
+            return __('Reads who has a share on :servers, with the connection under Servers. Nothing has to be entered here.', ['servers' => implode(', ', $names)]);
+        }
         $info = Cache::get('paywarr:plex:info');
 
         return 'Plex: ' . $ext->config('plex_url') . ($info ? ' · ' . $info['name'] . ' (Plex ' . $info['version'] . ', owner ' . $info['owner'] . ')' : '')
             . '. Review Plex shares and their associated subscriptions.';
+    }
+
+    /** The media servers read here, by name; none when Plex is behind Wizarr. @return list<string> */
+    private function mediaServers(): array
+    {
+        return array_column(array_filter($this->ext()->plexSources(), fn (array $source) => !$source['own']), 'name');
+    }
+
+    /** Signing in here is for a shop without a Plex media server, and for the reserve it may still have. */
+    private function ownConnection(): bool
+    {
+        return $this->mediaServers() === [] || filled($this->ext()->config('plex_token'));
     }
 
     /* ---------- the table ---------- */
@@ -111,6 +126,7 @@ class PaywarrPlex extends Page implements HasTable
             ->searchable()
             ->columns([
                 TextColumn::make('username')->label('Plex user')->description(fn (array $record) => $record['email']),
+                TextColumn::make('server')->label('Server')->visible(fn () => count($this->mediaServers()) > 1),
                 TextColumn::make('state')->label('')->badge()
                     ->formatStateUsing(fn (string $state) => self::states()[$state] ?? $state)
                     ->color(fn (string $state) => match ($state) {
@@ -137,8 +153,12 @@ class PaywarrPlex extends Page implements HasTable
                         $this->resetTable();
                     }),
             ])
-            ->emptyStateHeading(fn () => $this->ext()->plexConfigured() ? 'No matching Plex shares' : 'Plex audit is not connected')
-            ->emptyStateDescription(fn () => $this->ext()->plexConfigured() ? 'No Plex shares or subscriptions match this view.' : null);
+            ->emptyStateHeading(fn () => match (true) {
+                !$this->ext()->plexConfigured() => 'Plex audit is not connected',
+                $this->unread !== '' => __('Who has a share is unknown'),
+                default => 'No matching Plex shares',
+            })
+            ->emptyStateDescription(fn () => $this->unread ?: ($this->ext()->plexConfigured() ? 'No Plex shares or subscriptions match this view.' : null));
     }
 
     /** @return array<string, string> */
@@ -147,6 +167,9 @@ class PaywarrPlex extends Page implements HasTable
         return ['not_paying' => 'Share, subscription not active', 'no_subscription' => 'Share without a subscription', 'not_shared' => 'Customer without a share', 'paying' => 'Paying'];
     }
 
+    /** Why the shares could not be read in this request: an empty list is then unknown, not "nobody". */
+    private string $unread = '';
+
     private function rows(?string $search, array $filters): array
     {
         if (!$this->ext()->plexConfigured()) {
@@ -154,8 +177,13 @@ class PaywarrPlex extends Page implements HasTable
         }
 
         try {
-            $rows = Cache::remember(self::SYNC_CACHE, 60, fn () => $this->ext()->plexSync(PaywarrInventory::get()));
+            ['rows' => $rows, 'failed' => $failed] = Cache::remember(self::SYNC_CACHE, 60, fn () => $this->ext()->plexSync(PaywarrInventory::get()));
+            $this->unread = (string) (reset($failed) ?: '');
+            foreach ($failed as $name => $why) {
+                Notification::make('plex-' . md5((string) $name))->title(__(':server could not be read', ['server' => $name]))->body($why)->warning()->send();
+            }
         } catch (Throwable $e) {
+            $this->unread = $e->getMessage();
             Notification::make()->title('Plex could not be read')->body($e->getMessage())->danger()->send();
 
             return [];
@@ -182,6 +210,7 @@ class PaywarrPlex extends Page implements HasTable
         $ext = $this->ext();
         return [
             Action::make('signIn')->label('Sign in with Plex')->icon('ri-login-box-line')->color(fn () => $ext->plexConfigured() ? 'gray' : 'warning')
+                ->visible(fn () => $this->ownConnection())
                 ->extraAttributes(['x-on:click' => "window.paywarrPlex = window.open('about:blank', 'paywarr-plex', 'width=600,height=720')"])
                 ->action(function () {
                     try {
@@ -196,7 +225,7 @@ class PaywarrPlex extends Page implements HasTable
                     $this->js('if (window.paywarrPlex) { window.paywarrPlex.location = ' . Js::from($pin['url']) . ' } else { window.open(' . Js::from($pin['url']) . ') }');
                 }),
             Action::make('find')->label('Find Plex')->icon('ri-search-line')->color(fn () => $ext->config('plex_token') && !$ext->config('plex_url') ? 'warning' : 'gray')
-                ->visible(fn () => filled($ext->config('plex_token')))
+                ->visible(fn () => $this->ownConnection() && filled($ext->config('plex_token')))
                 ->modalHeading('Your Plex servers')->modalSubmitActionLabel('Use this one')
                 ->fillForm(['server' => null])
                 ->schema(fn () => $this->findSchema())
@@ -210,6 +239,7 @@ class PaywarrPlex extends Page implements HasTable
                     $this->useServer($uri, null);
                 }),
             Action::make('manual')->label('Address and token')->icon('ri-edit-line')->color('gray')
+                ->visible(fn () => $this->ownConnection())
                 ->modalDescription('Instead of signing in: the address Paymenter reaches Plex on, and the owner\'s Plex token.')
                 ->fillForm(fn () => ['url' => $ext->config('plex_url')])
                 ->schema([
@@ -221,12 +251,18 @@ class PaywarrPlex extends Page implements HasTable
             Action::make('test')->label('Test')->icon('ri-pulse-line')->color('gray')
                 ->visible(fn () => $ext->plexConfigured())
                 ->action(function () {
-                    try {
-                        $info = $this->ext()->plexTest();
-                        Cache::put('paywarr:plex:info', $info, 86400);
-                        Notification::make()->title('Plex answers')->body($info['name'] . ' · Plex ' . $info['version'] . ' · owner ' . $info['owner'])->success()->send();
-                    } catch (Throwable $e) {
-                        Notification::make()->title('Plex does not answer')->body($e->getMessage())->danger()->send();
+                    foreach ($this->ext()->plexSources() as $source) {
+                        try {
+                            $info = $this->ext()->plexTest($source['url'], $source['token']);
+                            if ($source['own']) {
+                                Cache::put('paywarr:plex:info', $info, 86400);
+                            }
+                            $owns = $this->ext()->plex($source['url'], $source['token'])->owns($info['machine']);
+                            Notification::make()->title(__($owns ? ':server answers' : ':server answers, but its shares cannot be read', ['server' => $info['name']]))
+                                ->body($owns ? 'Plex ' . $info['version'] . ' · ' . $info['owner'] : __('The token is not from the account that owns the server. Connect it again as its owner.'))->status($owns ? 'success' : 'warning')->send();
+                        } catch (Throwable $e) {
+                            Notification::make()->title(__(':server does not answer', ['server' => $source['name']]))->body($e->getMessage())->danger()->send();
+                        }
                     }
                 }),
             Action::make('sync')->label('Synchronise')->icon('ri-refresh-line')

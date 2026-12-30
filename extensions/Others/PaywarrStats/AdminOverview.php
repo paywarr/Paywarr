@@ -21,6 +21,8 @@ class AdminOverview
         private readonly string $timezone = 'UTC',
         private readonly ?SiloClient $liveSilo = null,
         private readonly string $mapping = '',
+        /** @var array<string, array> several Silo servers, as PaywarrStats::silos() gives them, 'read': its client */
+        private readonly array $silos = [],
     ) {}
 
     /**
@@ -65,49 +67,51 @@ class AdminOverview
 
         $native = $this->liveSilo ?? $this->silo;
         $nativeName = $this->mapping !== '' ? $this->mapping : 'Silo';
-        if ($native) {
+        $live = $this->silos ? array_column(array_map(fn ($name, $silo) => [$name, $silo['read']], array_keys($this->silos), $this->silos), 1, 0) : ($native ? [$nativeName => $native] : []);
+        foreach ($live as $nativeName => $native) {
             $server($nativeName, 'silo');
-            $attempt('Silo', function () use (&$streams, &$servers, $customers, $native, $nativeName) {
+            $attempt($this->silos ? $nativeName : 'Silo', function () use (&$streams, &$servers, $customers, $native, $nativeName) {
                 foreach ($native->sessions() as $session) {
-                    $streams[] = $this->siloStream($session, $customers);
+                    $streams[] = $this->siloStream($session, $customers, $nativeName);
                     $servers[$nativeName]['streams']++;
                 }
                 $servers[$nativeName]['status'] = 'up';
             });
         }
-        if ($this->silo) {
-            $server('Silo', 'silo');
-            $attempt('Silo', function () use (&$titles, &$people, &$servers, $customers) {
-                $top = $this->silo->topActivity(30);
+        $counted = $this->silos ? array_intersect_key($live, array_filter($this->silos, fn ($silo) => !$silo['watched'])) : ($this->silo ? ['Silo' => $this->silo] : []);
+        foreach ($counted as $siloName => $silo) {
+            $server($siloName, 'silo');
+            $attempt($siloName, function () use (&$titles, &$people, &$servers, $customers, $silo, $siloName) {
+                $top = $silo->topActivity(30);
                 foreach ($top['titles'] ?? [] as $title) {
                     $this->addTitle($titles, (string) ($title['title'] ?? ''), (string) ($title['media_type'] ?? ''), (int) ($title['plays'] ?? 0),
-                        1000 * (int) ($title['total_seconds'] ?? 0), ($title['media_item_id'] ?? '') !== '' ? 'silo:' . $title['media_item_id'] : '', 'Silo');
+                        1000 * (int) ($title['total_seconds'] ?? 0), ($title['media_item_id'] ?? '') !== '' ? 'silo:' . $title['media_item_id'] : '', $siloName);
                 }
                 foreach ($top['profiles'] ?? [] as $profile) {
                     $who = $customers['silo|' . ($profile['user_id'] ?? '')] ?? null;
                     $plays = (int) ($profile['plays'] ?? 0);
                     $ms = 1000 * (int) ($profile['total_seconds'] ?? 0);
-                    $this->addPerson($people, $who, (string) ($profile['username'] ?? ''), 'Silo', $plays, $ms);
-                    $servers['Silo']['watch_ms'] += $ms;
+                    $this->addPerson($people, $who, (string) ($profile['username'] ?? ''), $siloName, $plays, $ms);
+                    $servers[$siloName]['watch_ms'] += $ms;
                 }
             });
-            $attempt('Silo', function () use (&$days, &$servers) {
+            $attempt($siloName, function () use (&$days, &$servers, $silo, $siloName) {
                 $seen = [];
-                foreach ($this->silo->playsPerHour(720) as $bucket) {
+                foreach ($silo->playsPerHour(720) as $bucket) {
                     $day = ($ts = strtotime((string) ($bucket['hour'] ?? ''))) ? date('Y-m-d', $ts) : null;
                     if ($day !== null && isset($days[$day]) && !isset($seen[$ts])) {
                         $seen[$ts] = true;
                         $count = (int) ($bucket['direct'] ?? 0) + (int) ($bucket['remux'] ?? 0) + (int) ($bucket['transcode'] ?? 0);
-                        $days[$day]['Silo'] = ($days[$day]['Silo'] ?? 0) + $count;
-                        $servers['Silo']['plays'] += $count;
+                        $days[$day][$siloName] = ($days[$day][$siloName] ?? 0) + $count;
+                        $servers[$siloName]['plays'] += $count;
                     }
                 }
             });
             // Accounts need more than monitoring rights: without them the count is left out.
             try {
-                $accounts = array_filter($this->silo->accounts(), fn ($a) => ($a['role'] ?? '') !== 'admin');
-                $servers['Silo']['users'] = count($accounts);
-                $servers['Silo']['customers'] = count(array_filter($accounts, fn ($a) => isset($customers['silo|' . ($a['id'] ?? '')])));
+                $accounts = array_filter($silo->accounts(), fn ($a) => ($a['role'] ?? '') !== 'admin');
+                $servers[$siloName]['users'] = count($accounts);
+                $servers[$siloName]['customers'] = count(array_filter($accounts, fn ($a) => isset($customers['silo|' . ($a['id'] ?? '')])));
             } catch (Throwable $e) {
                 // No count.
             }
@@ -115,24 +119,25 @@ class AdminOverview
 
         if ($this->tracearr) {
             $names = [];
-            $attempt($this->tracearr->name(), function () use (&$names, &$servers, $server, $native, $nativeName) {
+            $attempt($this->tracearr->name(), function () use (&$names, &$servers, $server, $live) {
                 foreach ($this->tracearr->servers() as $row) {
                     $name = (string) ($row['server_name'] ?? '');
                     if ($name === '') {
                         continue;
                     }
                     $names[(string) ($row['server_id'] ?? '')] = $name;
+                    $own = $this->nameOf($name, strtolower((string) ($row['server_type'] ?? '')));
                     $this->known[strtolower(trim($name))] = true;
-                    $server($name, strtolower((string) ($row['server_type'] ?? '')));
-                    if (!$native || $name !== $nativeName || strtolower((string) ($row['server_type'] ?? '')) !== 'silo') {
-                        $servers[$name]['status'] = (string) ($row['status'] ?? 'unknown');
+                    $server($own, strtolower((string) ($row['server_type'] ?? '')));
+                    if (!isset($live[$own]) || strtolower((string) ($row['server_type'] ?? '')) !== 'silo') {
+                        $servers[$own]['status'] = (string) ($row['status'] ?? 'unknown');
                     }
-                    $servers[$name]['historical'] = !empty($row['historical']);
+                    $servers[$own]['historical'] = !empty($row['historical']);
                 }
             });
-            $attempt($this->tracearr->name(), function () use (&$streams, &$servers, $server, $customers, $native) {
+            $attempt($this->tracearr->name(), function () use (&$streams, &$servers, $server, $customers, $live) {
                 foreach ($this->tracearr->streams() as $stream) {
-                    if ($native && PlaybackCheck::nativeCovers($stream, $this->mapping)) {
+                    if ($this->silos ? PlaybackCheck::covered($stream, $this->silos) : $live && PlaybackCheck::nativeCovers($stream, $this->mapping)) {
                         continue;
                     }
                     $streams[] = $this->tracearrStream($stream, $customers);
@@ -149,13 +154,14 @@ class AdminOverview
                     $this->incomplete = $this->tracearr->name() . ' had more than ' . number_format(self::OVERVIEW_MAX_PLAYS)
                         . ' plays in 30 days: the numbers below are only complete from ' . date('M j', $back) . '.';
                 }
-                foreach (PlaybackSessions::tracearr($history, $this->tracearr, $this->liveSilo ?? $this->silo, $this->mapping) as $play) {
+                foreach (PlaybackSessions::tracearr($history, $this->tracearr, $this->liveSilo ?? $this->silo, $this->mapping, $this->silos) as $play) {
                     $name = (string) ($play['server_name'] ?? '');
                     $type = strtolower((string) ($play['server_type'] ?? ''));
                     $username = (string) ($play['user']['username'] ?? '');
                     $ms = max(0, (int) ($play['duration_ms'] ?? 0));
                     $counted = $ms >= self::COUNTED_MS || !empty($play['watched']);
                     $who = $this->owner($customers, $type, $username, $name);
+                    $name = $this->nameOf($name, $type);
                     if ($name !== '') {
                         $server($name, $type);
                         $servers[$name]['watch_ms'] += $ms;
@@ -185,9 +191,10 @@ class AdminOverview
                         if ($name === null || !empty($account['removed_at'])) {
                             continue;
                         }
-                        $servers[$name]['users'] = ($servers[$name]['users'] ?? 0) + 1;
+                        $own = $this->nameOf($name, strtolower((string) ($account['server_type'] ?? '')));
+                        $servers[$own]['users'] = ($servers[$own]['users'] ?? 0) + 1;
                         if ($this->owner($customers, strtolower((string) ($account['server_type'] ?? '')), (string) ($account['username'] ?? ''), $name) !== null) {
-                            $servers[$name]['customers']++;
+                            $servers[$own]['customers']++;
                         }
                     }
                 }
@@ -259,7 +266,19 @@ class AdminOverview
         ];
     }
 
-    private function siloStream(array $session, array $customers): array
+    /** One of several Silo servers goes by its name in the shop, whatever Tracearr calls it. */
+    private function nameOf(string $name, string $type): string
+    {
+        foreach ($type === 'silo' ? $this->silos : [] as $own => $silo) {
+            if ($silo['linked'] && in_array(strtolower(trim($name)), $silo['names'], true)) {
+                return $own;
+            }
+        }
+
+        return $name;
+    }
+
+    private function siloStream(array $session, array $customers, string $server): array
     {
         $series = (string) ($session['series_title'] ?? '');
         $episode = (string) ($session['media_title'] ?? '');
@@ -272,7 +291,7 @@ class AdminOverview
             'customer' => $this->who($id !== '' ? ($customers[$key] ?? null) : null, (string) ($session['username'] ?? '')),
             'title' => $series !== '' ? $series : (string) ($session['media_title'] ?? ''),
             'sub' => $series !== '' ? (isset($session['season_number'], $session['episode_number']) ? sprintf('S%02dE%02d · ', $session['season_number'], $session['episode_number']) : '') . $episode : '',
-            'server' => $this->mapping !== '' ? $this->mapping : 'Silo',
+            'server' => $server,
             'device' => trim((string) ($session['client_label'] ?? '')) ?: trim((string) ($session['client_name'] ?? '')) ?: trim((string) ($session['device_platform'] ?? '')),
             'paused' => !empty($session['is_paused']),
             'progress' => $duration > 0 ? (int) round(100 * min(1, (float) ($session['position_seconds'] ?? 0) / $duration)) : null,

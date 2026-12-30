@@ -426,6 +426,38 @@ trait Devices
         return $name === null ? ($silos[$identity]['names'] ?? []) : ($name === '' ? [] : [$name]);
     }
 
+    /**
+     * The Silo servers with a key, for what is asked of Silo itself. 'names': what an account's server is called when it is
+     * this one. 'watched': Tracearr has its plays (or may have them), so adding them up here too would count them twice.
+     * 'linked': it is certain which one in Tracearr it is.
+     *
+     * @return array<int, array{name: string, url: string, key: string, names: string[], watched: bool, linked: bool}> by the server's number
+     */
+    public function silos(): array
+    {
+        $silos = $seen = [];
+        $links = $this->playServers();
+        $theirs = array_filter($this->playSourceKind() === 'tracearr' ? $this->watchedServers() ?? [] : [], fn ($one) => $one['type'] === 'silo');
+        $loose = array_diff(array_column($theirs, 'id'), array_column($links, 'id')) !== [];
+        foreach ($this->additionalServerRecords() as $server) {
+            $settings = self::serverSettings($server);
+            [$url, $key] = [trim((string) ($settings['host'] ?? '')), trim((string) ($settings['api_key'] ?? ''))];
+            if (self::serverType($settings) !== 'silo' || $url === '' || $key === '') {
+                continue;
+            }
+            $identity = (new static($settings))->connectionIdentity();
+            if (isset($seen[$identity])) {
+                continue;
+            }
+            $seen[$identity] = true;
+            $silos[(int) $server->id] = ['name' => (string) $server->name, 'url' => $url, 'key' => $key, 'names' => $this->siloNames($url) ?? ($this->shopServers()[$identity]['names'] ?? []),
+                'watched' => isset($links[$identity]) || $loose, 'linked' => isset($links[$identity])];
+        }
+        ksort($silos);
+
+        return $silos;
+    }
+
     private static function ownsDeviceRow(array $accounts, array $row, string $username): bool
     {
         $type = strtolower((string) ($row['server_type'] ?? ''));
