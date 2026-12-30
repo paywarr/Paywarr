@@ -157,6 +157,8 @@
         clearInterval(watch); clearTimeout(begin); base = {};
         if (!page()) return;
         const asked = new URLSearchParams(location.search).get('setting');
+        const nav = $('.c-set-nav'), now = $('[aria-current]', nav);
+        if (now) nav.scrollLeft = now.offsetLeft - nav.offsetLeft - 16; // On a phone the groups are one row.
         // The fields finish themselves first (a list, a picture); what they set is not a change.
         begin = setTimeout(() => { if (!page()) return; keepBase('data'); keepBase('ours'); if (asked) openSetting(asked); watch = setInterval(unsaved, 400) }, 500);
     };
