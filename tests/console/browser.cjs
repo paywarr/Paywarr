@@ -234,6 +234,15 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       }
       assert.equal((await page.request.get(base + '/admin/integrations/nothing')).status(), 404);
     });
+    await step('a new payment method asks for what the chosen provider needs', async () => {
+      await open('/admin/gateways/create');
+      await page.locator('.fi-select-input-btn:visible').first().click();
+      await page.getByRole('option', { name: 'Mollie' }).click();
+      await page.locator('[id$=".name"]').fill('Cards');
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await page.locator('[id$=".settings.api_key"]').waitFor();
+    });
+
     await step('a role sees and opens only its own', async () => {
       const desk = await signIn('desk');
       await desk.goto(base + '/admin/today');
