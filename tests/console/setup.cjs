@@ -113,7 +113,12 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
       const secret = field('alert_webhook');
       assert.equal(await secret.getAttribute('autocomplete'), 'new-password');
       await secret.fill('https://discord.com/api/webhooks/1/stray-password');
-      while (!await page.locator('.c-review:visible').count()) { await press('Next'); await settle(); }
+      // Discord does not know this address, so the guide says so and goes on only when told to.
+      await press('Next');
+      await page.locator('.c-anyway input').check();
+      await settle();
+      await press('Next');
+      await page.locator('.c-review:visible').waitFor();
       assert.ok(!(await page.locator('.c-review').innerText()).includes('stray-password'), 'the secret is in the summary');
       await press('Save and turn on');
       await page.waitForURL(/integrations$/);
