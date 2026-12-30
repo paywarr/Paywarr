@@ -543,7 +543,7 @@ html.dark .fi-sidebar-item.fi-active .fi-sidebar-item-label{color:#c5dcff!import
   .fi-ta-table:has(.wa-check-row) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .fi-ta-table:has(.wa-check-row),.fi-ta-table:has(.wa-check-row) tbody{display:block;width:100%}
   .fi-ta-row.wa-check-row{display:grid;grid-template-columns:1fr auto;align-items:center}
-  .wa-check-row .fi-ta-cell-what{grid-column:1/-1;grid-row:2;min-width:0;overflow-wrap:anywhere;padding-top:0}
+  .wa-check-row .fi-ta-cell-name{grid-column:1/-1;grid-row:2;min-width:0;overflow-wrap:anywhere;padding-top:0}
 }
 
 /* Resource lists retain Filament's table controls and narrow into stacked records. */

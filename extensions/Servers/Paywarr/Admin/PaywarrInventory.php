@@ -18,22 +18,28 @@ class PaywarrInventory
 
     private const OBSERVATION = self::KEY . ':last';
 
+    private const ANSWERS = self::KEY . ':answers';
+
     /** @return array<int, array> one entry per Wizarr or Silo */
     public static function get(): array
     {
-        $inventory = Cache::remember(self::KEY, 60, function () {
+        return Cache::remember(self::KEY, 60, function () {
             $inventory = (new Paywarr([]))->adminInventory(
                 Server::where('extension', 'Paywarr')->with('settings')->get(),
                 self::services(),
             );
             Cache::put(self::OBSERVATION, $inventory, 3600);
+            $answers = [];
+            foreach ($inventory as $backend) {
+                foreach (array_keys($backend['paymenter']) as $id) {
+                    $answers[$id] = ['ok' => $backend['ok'], 'text' => match (true) { $backend['ok'] => 'It answers.', trim((string) $backend['host']) === '' => 'The address is not filled in yet.', default => (string) $backend['error'] }, 'at' => (int) $backend['checked_at']];
+                }
+            }
+            Cache::put(self::ANSWERS, $answers, 7 * 86400);
+            Standing::forget();
 
             return $inventory;
         });
-        // For the menu badge and the dashboard, which never ask themselves.
-        Cache::put(self::KEY . ':down', count(array_filter($inventory, fn ($backend) => !$backend['ok'])), 3600);
-
-        return $inventory;
     }
 
     /** What was asked last, without asking again (null: nothing kept). */
@@ -44,10 +50,14 @@ class PaywarrInventory
         return is_array($value) ? $value : null;
     }
 
-    /** How many Wizarr or Silo did not answer the last time a Paywarr page asked (kept an hour). */
-    public static function downCount(): int
+    /**
+     * What each server said the last time it was asked, and when. How old is too old, Standing decides.
+     *
+     * @return array<int, array{ok: bool, text: string, at: int}> by Paymenter's server id
+     */
+    public static function answers(): array
     {
-        return (int) Cache::get(self::KEY . ':down', 0);
+        return (array) Cache::get(self::ANSWERS, []);
     }
 
     /** After a change: the next view asks again. */
@@ -55,7 +65,8 @@ class PaywarrInventory
     {
         Cache::forget(self::KEY);
         Cache::forget(self::OBSERVATION);
-        Cache::forget(self::KEY . ':down');
+        Cache::forget(self::ANSWERS);
+        Standing::forget();
     }
 
     public static function services(): iterable

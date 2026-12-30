@@ -898,7 +898,7 @@ trait Admin
     {
         try {
             $problems = \Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrCustomers::problemCount();
-            $down = \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::downCount();
+            $down = \Paymenter\Extensions\Servers\Paywarr\Admin\Standing::down();
             $queue = self::queueStuckSince();
         } catch (Throwable $e) {
             return '';
@@ -1177,17 +1177,23 @@ trait Admin
     public function adminHealth(array $inventory, iterable $servers, iterable $products, iterable $services): array
     {
         $rows = [];
-        $add = function (string $level, string $what, string $detail, string $where = '') use (&$rows) {
-            $rows[] = compact('level', 'what', 'detail', 'where');
+        // Which part of the setup a row is about: a part without a row is in order (Admin\Standing).
+        $part = 'design';
+        $add = function (string $level, string $what, string $detail, string $where = '') use (&$rows, &$part) {
+            $rows[] = compact('level', 'what', 'detail', 'where', 'part');
         };
+        $unread = fn (string $what) => $add('unknown', $what, 'Could not be read. The details are in the error log.');
         try {
             $missingTheme = class_exists(\Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::class) ? \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::missing() : null;
         } catch (\Throwable $e) {
+            report($e);
             $missingTheme = null;
+            $unread('The design');
         }
         try {
             $moved = class_exists(\Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::class) ? \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::moved() : null;
         } catch (\Throwable $e) {
+            report($e);
             $moved = null;
         }
         if ($moved !== null && $moved['at'] > time() - 30 * 86400) {
@@ -1200,6 +1206,7 @@ trait Admin
         }
 
         // Pages that answered 500 (Security\PageErrors).
+        $part = 'pages';
         $pageErrors = class_exists(\Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::class) ? \Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::recent(86400) : [];
         if ($pageErrors) {
             $last = end($pageErrors);
@@ -1209,32 +1216,25 @@ trait Admin
         }
 
         // Accounts sharing an email address apart from case (sign-ins with them are refused).
+        $part = 'accounts';
         try {
             foreach (\Paymenter\Extensions\Servers\Paywarr\Security\Emails::conflicts() as $address => $accounts) {
                 $add('error', 'Several accounts share the email address ' . $address,
                     'Accounts ' . implode(', ', array_map(fn ($r) => '#' . $r['id'] . ' (' . $r['email'] . ')', $accounts)) . '. A sign-in with another case than the stored one is refused, so nobody lands in the wrong account. Give one of them another address under Users; nothing is merged or deleted by itself.', 'page:users');
             }
         } catch (\Throwable $e) {
-            // No users table to read.
+            report($e);
+            $unread('Customer accounts');
         }
 
+        $part = 'verified';
         $byServer = [];
         foreach ($inventory as $backend) {
             foreach ($backend['paymenter'] as $id => $name) {
                 $byServer[$id] = $backend;
             }
-            if (!$backend['ok'] && trim((string) $backend['host']) === '' && $backend['paymenter']) {
-                foreach ($backend['paymenter'] as $id => $name) {
-                    $add('error', 'Server "' . $name . '" needs a connection', $backend['error'], 'server:' . $id);
-                }
-
-                continue;
-            }
-            $label = (['silo' => 'Silo', 'own' => 'The media server'][$backend['kind']] ?? 'The media connection') . ' at ' . $backend['host'];
             if (!$backend['ok']) {
-                $add('error', $label . ' does not answer', $backend['error'], 'page:paywarr-status');
-
-                continue;
+                continue; // Each server has a row of its own in Admin\Standing.
             }
             foreach ($backend['servers'] as $media) {
                 if (!$media['verified']) {
@@ -1242,6 +1242,7 @@ trait Admin
                 }
             }
         }
+        $part = 'servers';
         foreach ($servers as $server) {
             $config = self::serverSettings($server);
             if (trim((string) ($config['public_url'] ?? '')) === '') {
@@ -1253,6 +1254,7 @@ trait Admin
                 $add('warning', 'Discord is half set up on "' . $server->name . '"', count($discord) . ' of the 4 Discord fields (server ID, client ID, client secret, bot token) are filled in; Discord is off until all are.', 'server:' . $server->id);
             }
         }
+        $part = 'products';
         foreach ($products as $product) {
             $settings = ExtensionHelper::settingsToArray($product->settings);
             $backend = $byServer[(int) $product->server_id] ?? null;
@@ -1277,15 +1279,14 @@ trait Admin
                 $add('warning', 'Trial product "' . $product->name . '" has no "Per user limit"', 'Paywarr allows one trial per server, but a limit of 1 on the product is extra safety.', 'product:' . $product->id);
             }
         }
+        $part = 'mail';
         if (!$this->mailMustBeVerified()) {
             $waiting = count(self::shopInvites());
             $add('warning', 'Customers don\'t have to confirm their email address',
                 'Anyone can sign up with someone else\'s address. A user invited to the shop is only handed over to a confirmed address'
                 . ($waiting ? ' (' . $waiting . ' invitation(s) wait)' : '') . '. Turn on "Must verify email" under Settings → Mail if your shop sends mail.', 'page:settings');
         }
-        if (($since = self::queueStuckSince()) !== null) {
-            $add('error', 'Paymenter\'s queue stands still', 'Since ' . date('M j, H:i', $since) . ' nothing in the queue has run: invitations and mails wait. On the server: systemctl restart paymenter (see journalctl -u paymenter for why it stopped).', '');
-        }
+        $part = 'access';
         $stuck = 0;
         $failed = 0;
         foreach ($services as $service) {

@@ -873,7 +873,7 @@ test('queue watch: a job sent and not run for 15 minutes means Paymenter\'s queu
     same(true, str_contains((string) $w::addressMismatch('', 'shop.example.com'), 'is empty'), 'no address: warning');
     \Illuminate\Support\Facades\Cache::put('paywarr:queue:sent', time() - 1200, 3600);
     \Illuminate\Support\Facades\Cache::put('paywarr:queue:ran', 0, 3600);
-    ok(str_contains(implode(' ', array_column(ext()->adminHealth([], [], [], []), 'what')), 'queue stands still'), 'Checks says so');
+    ok($w::queueStuckSince() !== null, 'sent 20 minutes ago and never run: it stands still');
 });
 test('Checks: says so when customers need not confirm their email address', function () {
     $check = fn (bool $verify) => array_values(array_filter((new class ($verify) extends \Paymenter\Extensions\Servers\Paywarr\Paywarr {

@@ -14,6 +14,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Standing;
 
 /**
  * Paywarr → Connection status: every Wizarr and Silo behind your Paymenter
@@ -36,7 +37,7 @@ class PaywarrStatus extends Page implements HasTable
 
     public static function getNavigationBadge(): ?string
     {
-        return ($down = PaywarrInventory::downCount()) > 0 ? (string) $down : null;
+        return ($down = Standing::down()) > 0 ? (string) $down : null;
     }
 
     public static function getNavigationBadgeColor(): ?string

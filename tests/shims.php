@@ -1217,6 +1217,28 @@ namespace {
     }
 
     class_alias(\Illuminate\Support\Facades\Response::class, \Illuminate\Http\Client\Response::class);
+    if (!function_exists('report')) {
+        /** The error log, which no scenario reads. */
+        function report(\Throwable $e): void {}
+    }
+    if (!function_exists('request')) {
+        /** A request that only remembers what was kept on it. */
+        function request(): object
+        {
+            static $request;
+
+            return $request ??= new class {
+                public object $attributes;
+
+                public function __construct()
+                {
+                    $this->attributes = new class {
+                        public function remove(string $key): void {}
+                    };
+                }
+            };
+        }
+    }
     if (!function_exists('e')) {
         /** Laravel's e(): escapes for HTML. */
         function e($value): string

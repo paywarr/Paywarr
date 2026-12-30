@@ -1,0 +1,1 @@
+<li data-tone="{{ $item['tone'] }}" style="--i: {{ min($loop->index, 12) }}"><x-filament::icon :icon="$item['icon']" /><div><strong>{{ $item['title'] }}</strong><p>{{ $item['text'] }}</p></div><a class="c-button" href="{{ $item['url'] }}" wire:navigate>{{ $item['action'] }}<span class="c-sr"> {{ $item['title'] }}</span></a></li>

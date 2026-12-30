@@ -7,13 +7,14 @@ use Paymenter\Extensions\Others\PaywarrConsole\Columns;
 use Paymenter\Extensions\Others\PaywarrConsole\Directory;
 use Paymenter\Extensions\Others\PaywarrConsole\Guide;
 use Paymenter\Extensions\Others\PaywarrConsole\Map;
+use Paymenter\Extensions\Others\PaywarrConsole\Queue;
 use Paymenter\Extensions\Others\PaywarrConsole\Shell;
 use Paymenter\Extensions\Others\PaywarrConsole\Words;
 use Paymenter\Extensions\Servers\Paywarr\Admin\OptionVariables;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\ProductKinds;
 
-foreach (['Columns', 'Map', 'Shell', 'Guide', 'Board', 'Directory', 'Words'] as $class) {
+foreach (['Columns', 'Map', 'Shell', 'Guide', 'Board', 'Queue', 'Directory', 'Words'] as $class) {
     require_once dirname(__DIR__, 2) . "/extensions/Others/PaywarrConsole/$class.php";
 }
 
@@ -146,11 +147,17 @@ function consoleViews(): array
 test('admin console: every text is in Danish too', function () {
     $texts = [];
     $files = [...consoleViews(), ...glob(consoleDir() . '*.php'), ...glob(consoleDir() . '*/*.php'), ...glob(consoleDir() . 'Admin/Pages/*.php')];
+    array_push($files, dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Standing.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Pages/PaywarrChecks.php');
     foreach (array_unique($files) as $file) {
         preg_match_all("/(?:__|trans_choice)\\(\\(?(?:string\\) )?'((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($file), $found);
         array_push($texts, ...array_map('stripslashes', $found[1]));
     }
     // The tables whose words are translated where they are shown.
+    $standing = \Paymenter\Extensions\Servers\Paywarr\Admin\Standing::class;
+    foreach ((new ReflectionClassConstant($standing, 'PARTS'))->getValue() as [, $name, $fine]) {
+        array_push($texts, $name, $fine);
+    }
+    array_push($texts, ...array_column($standing::WORDS, 0), ...array_values($standing::AREAS), ...array_values(Queue::WHEN), ...array_values(Queue::KINDS));
     foreach (Map::GOALS as [$label, , $sections]) {
         array_push($texts, $label, ...array_keys($sections), ...array_filter(array_merge(...array_map(fn ($pages) => array_column($pages, 0), array_values($sections)))));
     }

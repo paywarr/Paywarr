@@ -23,6 +23,7 @@ final class Map
     public const GOALS = [
         'today' => ['Overview', 'ri-dashboard-3-line', [
             'Dashboard' => [self::N . 'Today' => [null, 'today home overview start']],
+            'Needs action' => [self::N . 'Waiting' => [null, 'waits for you queue inbox tasks todo problems']],
         ]],
         'customers' => ['Customers', 'ri-user-3-line', [
             'Customers' => [

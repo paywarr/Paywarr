@@ -13,7 +13,7 @@ use App\Models\Server;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
 use Paymenter\Extensions\Gateways\PaywarrBTCPay\Diagnostics;
-use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Standing;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
@@ -50,28 +50,19 @@ final class Directory
     public static function all(): array
     {
         $items = [];
-        $health = class_exists(Connections::class) ? Connections::health() : [];
         if (GatewayResource::canViewAny()) {
             foreach (Gateway::with('settings')->get() as $gateway) {
                 $items[] = self::item('gateway:' . $gateway->id, $gateway->extension, $gateway->name, 'payments', $gateway->enabled ? 'on' : 'off', Map::fromCenter(GatewayResource::getUrl('edit', ['record' => $gateway])), [
-                    'test' => $gateway->extension === 'PaywarrBTCPay' || ExtensionHelper::hasFunction($gateway, 'testConfig'), 'note' => self::network($gateway), 'health' => $gateway->enabled ? $health['gateway:' . $gateway->id] ?? null : null]);
+                    'test' => $gateway->extension === 'PaywarrBTCPay' || ExtensionHelper::hasFunction($gateway, 'testConfig'), 'note' => self::network($gateway)]);
             }
         }
         if (ServerResource::canViewAny()) {
-            // What the hourly look at the media servers found, where that is newer than the last test.
-            $seen = [];
-            foreach (class_exists(PaywarrInventory::class) ? PaywarrInventory::cached() ?? [] : [] as $backend) {
-                foreach (array_keys($backend['paymenter'] ?? []) as $id) {
-                    $seen[$id] = ['ok' => !empty($backend['ok']), 'text' => !empty($backend['ok']) ? 'It answers.' : (string) ($backend['error'] ?? ''), 'with' => [], 'at' => (int) ($backend['checked_at'] ?? 0)];
-                }
-            }
             $products = Product::whereNotNull('server_id')->pluck('server_id')->countBy();
             foreach (Server::with('settings')->get() as $server) {
                 $set = $server->extension === 'Paywarr' ? $server->settings->pluck('value', 'key') : collect();
                 $type = $server->extension === 'Paywarr' ? Paywarr::serverType($set->all()) : '';
-                $last = [$health['server:' . $server->id] ?? null, $seen[$server->id] ?? null];
                 $items[] = self::item('server:' . $server->id, $server->extension, $server->name, 'delivery', 'on', Map::fromCenter(ServerResource::getUrl('edit', ['record' => $server])), [
-                    'test' => ExtensionHelper::hasFunction($server, 'testConfig'), 'icon' => 'ri-server-line', 'health' => ($last[0]['at'] ?? 0) >= ($last[1]['at'] ?? 0) ? $last[0] : $last[1], 'uses' => $products[$server->id] ?? 0,
+                    'test' => ExtensionHelper::hasFunction($server, 'testConfig'), 'icon' => 'ri-server-line', 'uses' => $products[$server->id] ?? 0,
                     'about' => $server->extension === 'Paywarr' ? implode(' · ', array_filter([self::MEDIA[$type] ?? __('Media server'), (string) preg_replace('~^https?://|/$~', '', (string) ($set['host'] ?? ''))])) : null]);
             }
         }
@@ -110,7 +101,7 @@ final class Directory
             $items[] = ['id' => "connection:$id", 'name' => $connection['name'], 'group' => isset(self::GROUPS[$about['group']]) ? $about['group'] : 'other', 'icon' => $about['icon'], 'known' => true,
                 'about' => implode(' · ', array_filter([$connection['name'] === $about['name'] ? null : __($about['name']), $address ? (string) preg_replace('~^https?://|/$~', '', $address) : __($about['about'])])),
                 'state' => !$connection['on'] ? 'off' : ($connection['ready'] ? 'on' : 'part'), 'url' => Admin\Pages\Connection::getUrl(['connection' => str_replace(':', '-', $id)]),
-                'test' => $about['test'] !== null && $connection['ready'], 'toggle' => true, 'note' => null, 'alarm' => false, 'health' => $health[$id] ?? null,
+                'test' => $about['test'] !== null && $connection['ready'], 'toggle' => true, 'note' => null, 'alarm' => false, 'standing' => Standing::find("connection:$id"), 'playback' => $health[$id]['playback'] ?? null,
                 'default' => ($many[$connection['type']] > 1 || $about['watch']) && Connections::isDefault($connection), 'choose' => $many[$connection['type']] > 1 && !$about['watch'] && $connection['on'] && $connection['ready'], 'copy' => $about['several'],
                 'uses' => array_sum(array_column(Connections::uses($id), 'count'))];
         }
@@ -195,7 +186,7 @@ final class Directory
 
     public static function needsLook(array $item): bool
     {
-        return $item['state'] === 'part' || ($item['state'] === 'on' && (($item['note'] !== null && $item['alarm']) || ($item['health']['ok'] ?? true) === false));
+        return $item['state'] === 'part' || ($item['state'] === 'on' && (($item['note'] !== null && $item['alarm']) || in_array($item['standing']['state'] ?? null, ['error', 'look'], true)));
     }
 
     /** Runs the integration's own connection test. @return array{ok: bool, text: string} */
@@ -292,6 +283,6 @@ final class Directory
         $known = isset(self::KNOWN[$extension]) || $extension === 'Paywarr';
 
         return array_filter($more, fn ($value) => $value !== null) + ['id' => $id, 'extension' => $extension, 'name' => $group === 'delivery' ? $name : __($title), 'group' => self::KNOWN[$extension][1] ?? $group, 'about' => $known ? __($about) : $about, 'icon' => $icon,
-            'state' => $state, 'url' => $url, 'test' => false, 'toggle' => false, 'note' => null, 'alarm' => false, 'known' => $known, 'health' => null, 'default' => false, 'choose' => false, 'copy' => false, 'uses' => 0];
+            'state' => $state, 'url' => $url, 'test' => false, 'toggle' => false, 'note' => null, 'alarm' => false, 'known' => $known, 'standing' => class_exists(Standing::class) ? Standing::find($id) : null, 'playback' => null, 'default' => false, 'choose' => false, 'copy' => false, 'uses' => 0];
     }
 }

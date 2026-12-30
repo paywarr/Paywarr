@@ -486,14 +486,14 @@ final class Connections
     /**
      * Tries a connection with these values. Nothing is saved.
      *
-     * @return array{ok: bool, text: string, with: array<string, string>, options: array<string, array<string, string>>, serves: ?string}
+     * @return array{ok: bool, text: string, with: array<string, string>, options: array<string, array<string, string>>, serves: ?string, unsure?: bool} unsure: nothing was learned, so it counts as unknown
      */
     public static function test(string $type, array $values): array
     {
         $about = self::types()[$type] ?? null;
         $answer = ['ok' => false, 'text' => '', 'with' => [], 'options' => [], 'serves' => null];
         if (($about['test'] ?? null) === null) {
-            return ['text' => 'There is nothing to test here. It is used the next time something happens.', 'ok' => true] + $answer;
+            return ['text' => 'There is nothing to test here. It is used the next time something happens.', 'ok' => true, 'unsure' => true] + $answer;
         }
         // Discord finds the server and the channel itself once the bot answers.
         if (array_filter($about['start'], fn (string $key) => trim((string) ($values[$key] ?? '')) === '') !== []) {
@@ -514,7 +514,7 @@ final class Connections
         } catch (Throwable $e) {
             report($e);
 
-            return ['text' => 'The test could not finish. The details are in the error log.'] + $answer;
+            return ['text' => 'The test could not finish. The details are in the error log.', 'unsure' => true] + $answer;
         }
     }
 
@@ -532,7 +532,8 @@ final class Connections
 
     public static function remember(string $id, array $answer): void
     {
-        Paywarr::storePut(self::HEALTH, [$id => ['ok' => $answer['ok'], 'text' => $answer['text'], 'with' => $answer['with'], 'playback' => $answer['playback'] ?? null, 'at' => time()]] + Paywarr::storeGet(self::HEALTH, []));
+        Paywarr::storePut(self::HEALTH, [$id => ['ok' => $answer['ok'], 'unsure' => !empty($answer['unsure']), 'text' => $answer['text'], 'with' => $answer['with'], 'playback' => $answer['playback'] ?? null, 'at' => time()]] + Paywarr::storeGet(self::HEALTH, []));
+        Admin\Standing::forget();
         // No answer says nothing about what it can: the last that is known stays.
         if ($answer['ok'] && isset(self::types()[strtok($id, ':')])) {
             self::note($id, ['version' => ($answer['version'] ?? '') ?: null, 'can' => array_filter((array) ($answer['can'] ?? []), 'is_bool'), 'at' => time()]);
@@ -572,6 +573,14 @@ final class Connections
     public static function health(): array
     {
         return Paywarr::storeGet(self::HEALTH, []);
+    }
+
+    /** The last answer, or null where it is too old to say how it is now. */
+    public static function fresh(string $id): ?array
+    {
+        $answer = self::health()[$id] ?? null;
+
+        return $answer !== null && time() - $answer['at'] <= Admin\Standing::OLD ? $answer : null;
     }
 
     /** Every hour, beside the other checks: each connection that is on is asked once. */

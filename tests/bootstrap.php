@@ -15,6 +15,8 @@ require __DIR__ . '/../extensions/Servers/Paywarr/Security/PageErrors.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Admin/PaywarrMenu.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Admin/AdminTheme.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Admin/OptionVariables.php';
+require_once __DIR__ . '/../extensions/Servers/Paywarr/Admin/PaywarrInventory.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Admin/Standing.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/MediaAccessClient.php';
 require __DIR__ . '/StubClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SiloClient.php';

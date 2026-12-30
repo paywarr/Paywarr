@@ -129,7 +129,7 @@ when (links are left out).
 - **Libraries per product:** the media servers and libraries each product
   gives, with its trial, link lifetime and Discord requirement; the libraries
   can be chosen there.
-- **Checks:** what might be wrong, worst first, each with a button to where it
+- **Checks:** how everything is doing ([the four states](admin-console.md#one-list-of-how-it-is-doing)), worst first, each with a button to where it
   is fixed: a media server that does not answer, an unverified media server, a
   product without a media server or with libraries that are gone, a server
   without a public address, Discord half set up, a trial product without a

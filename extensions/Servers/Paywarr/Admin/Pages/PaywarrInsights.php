@@ -198,7 +198,8 @@ class PaywarrInsights extends Page
         return $chosen + [
             'cards' => $cards,
             'chart' => $chosen['figure'] === '' ? null : $this->chart($chosen, $read[$chosen['figure']]),
-            'needs' => Queue::items(),
+            'needs' => array_slice(Queue::items(), 0, 5),
+            'waiting' => Queue::count(),
             'expected' => self::may('services') ? self::expected($chosen['currency']) : null,
             'months' => self::may('services') ? self::months() : null,
             'steps' => self::may('media') ? Cache::get('paywarr:flow:counts') : null,

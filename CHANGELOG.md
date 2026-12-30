@@ -7,6 +7,10 @@ Paywarr continues its existing version series. Earlier releases remain available
 - **Paywarr Console has a new menu:** ten areas (Overview, Customers, Sales, Money, Media, Communication, Experience, Insights, Settings, System) with 47 items instead
   of 82. Pages that belong together are tabs of one item. Every page, address, shortcut and right is as before, search finds pages by their older words too, and the
   classic admin is not changed ([where everything is](docs/admin-console.md#where-everything-is)).
+- **One list of how the shop is doing.** The dashboard, the new page *Needs action*, Checks and the Integration Center now say the same: Works, Look, Fix or
+  Unknown. What was never tested, cannot be tested or was last answered over two hours ago is Unknown, and no longer looks right. When the hourly run stops, that is
+  shown as a fault. Needs action lists everything that waits; before, it stopped at three conversations and three invoices
+  ([how](docs/admin-console.md#one-list-of-how-it-is-doing)).
 - **Small faults in the admin:** Access methods says whether free access is in use and whether the waiting list takes names, not always "Open". Server status fits the
   page: when it was checked, how long it took and the error are under the status. Checks says in plain words which subscriptions could not be stopped. Two headings match
   their menu names in the classic admin, and a connection without an address no longer shows empty parentheses.

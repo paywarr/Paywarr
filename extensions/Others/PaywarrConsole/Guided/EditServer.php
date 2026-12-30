@@ -53,7 +53,7 @@ class EditServer extends Page
             $data['settings']['api_key'] = null;
             $data['settings']['connection_type'] = Paywarr::serverType(ExtensionHelper::settingsToArray($this->server()->settings));
             $data['defaults'] = MediaServers::defaults($this->server());
-            $this->answer = Connections::health()['server:' . $this->server()->id] ?? null;
+            $this->answer = Connections::fresh('server:' . $this->server()->id);
         }
 
         return $data;
