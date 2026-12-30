@@ -9,9 +9,9 @@ choose the new one. A shop on the Paywarr Theme gets a new design, and a shop on
 
 ### Before you update
 
-- **Back up the database, the key (`/app/var`) and the uploads.** The image goes from Paymenter 1.5.9 to 1.6.2 and the database gets new tables. Going back to 2.29.0 needs that backup.
+- **Back up the database, the key (`/app/var`) and the uploads.** The image goes from Paymenter 1.5.9 to 1.6.2 and the database gets new tables. Going back to 2.29.1 needs that backup.
 - **With the built-in database (SQLite)** the image also copies the database by itself before the upgrade, to `database-before-upgrade.sqlite` in `/app/var`. It needs as much free room as the database takes. If the copy fails, the container stops, changes nothing and says why in its log. Delete the file when you no longer need it. It holds your customers' data and does not replace a backup of the whole folder.
-- **With MariaDB the shop does not start before you confirm the backup,** when a media server was added in 2.29.0 or earlier. Stop the container, take the backup, and add the variable `PAYWARR_SERVER_IDENTITY_CUTOVER` with the value `1` (in Unraid: Edit → Add another Path, Port, Variable). Then update and start. Without it the container stops and changes nothing. Remove the variable when the shop runs. The same goes for an installation without Docker, whatever its database ([why](docs/server-identity-migration.md)).
+- **With MariaDB the shop does not start before you confirm the backup,** when a media server was added in 2.29.1 or earlier. Stop the container, take the backup, and add the variable `PAYWARR_SERVER_IDENTITY_CUTOVER` with the value `1` (in Unraid: Edit → Add another Path, Port, Variable). Then update and start. Without it the container stops and changes nothing. Remove the variable when the shop runs. The same goes for an installation without Docker, whatever its database ([why](docs/server-identity-migration.md)).
 - **A shop on the Paywarr Theme** (now called Paywarr V2) opens in the new Paywarr Default, with its own texts, logo, pictures, layout and accent. Other colors do not come along. The old design can be chosen again under Settings → Theme ([how](docs/theme.md)). Shops on another design are not touched.
 - **A connection that answers with a redirect** (usually from http to https) stops working: enter the final address. This also goes for the alert webhook and the heartbeat URL.
 - **Monero is turned on in the admin only.** The variables `PAYWARR_MONEROPAY_LIVE_ENABLED`, `PAYWARR_MONEROPAY_SANDBOX_ENABLED`, `PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS` and `PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS` are no longer read. Remove them after the first start on 2.30.0, not before: a gateway they held back is set to Off, and one that was in use stays on. Its test mode is now offered to staff only.
@@ -73,6 +73,15 @@ choose the new one. A shop on the Paywarr Theme gets a new design, and a shop on
 - At most 20,000 plays are read at a time. Where that cuts a number, the page says from which day it counts.
 - Crypto is off by default. Real Lightning payments and Monero with real money are not approved for use; test networks only.
 - The image is for AMD64. Docker images: `ghcr.io/paywarr/paywarr:2.30.0`, `:stable` and `:latest`.
+
+## 2.29.1
+
+A security update. Update as soon as you can, above all if the shop can be reached from the internet.
+
+- **Livewire 4.4.14** closes a critical hole that could let someone run code on the server through pages with page numbers ([GHSA-cj62-77f8-5j8p](https://github.com/livewire/livewire/security/advisories/GHSA-cj62-77f8-5j8p)). 2.29.0 has Livewire 4.3.5 and is affected.
+- **Without Docker** this update does not change Livewire: Paymenter's own packages do. Run `composer update livewire/livewire --with-all-dependencies --no-dev` in Paymenter's folder, and check that `composer show livewire/livewire` says 4.4.14 or newer.
+- Nothing else in Paywarr changes. Paymenter stays at 1.5.9, and there are no new settings and no database changes.
+- Docker images: `ghcr.io/paywarr/paywarr:2.29.1`, `:stable` and `:latest` (AMD64). Back up the database, the key and the uploads first, as before every update.
 
 ## 2.29.0
 

@@ -1,7 +1,7 @@
 # Release readiness and supported scope
 
-Target: stable 2.30.0, from 2.29.0. Being prepared since 2026-12-26; **not approved for release yet**. What is left is [below](#stable-2300-what-is-left).
-2.29.0, 1.0.0 and legacy 2.28.0 remain recovery baselines.
+Target: stable 2.30.0, from 2.29.1 (2.29.0 with Livewire 4.4.14, released 2026-12-30). Being prepared since 2026-12-26; **not approved for release yet**. What is left is [below](#stable-2300-what-is-left).
+2.29.1, 2.29.0, 1.0.0 and legacy 2.28.0 remain recovery baselines.
 
 ## Stable 2.30.0: what is left
 
