@@ -1,0 +1,49 @@
+// node check.cjs            compares the structure with the code: every page and every setting has exactly one place.
+// node check.cjs --browser  also opens every place at three widths, light and dark (needs playwright; CHROME = path of a browser).
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const at = (f) => path.join(__dirname, f), repo = (f) => fs.readFileSync(path.join(__dirname, '../../..', f), 'utf8');
+const { OLD, AREAS, GROUPS, ICONS, FLOWS } = vm.runInNewContext(`${['old', 'icons', 'data', 'flows'].map((f) => fs.readFileSync(at(`${f}.js`), 'utf8')).join('\n')};({OLD,AREAS,GROUPS,ICONS,FLOWS})`);
+const goals = repo('extensions/Others/PaywarrConsole/Map.php').split('GOALS = [')[1].split('/** Not in the navigation')[0];
+const code = [...goals.matchAll(/(?:self::([A-Z]) \. '([^']+)'|'Paymenter[^']+\\\\(\w+)') => \[(?:null|'|")/g)].map((m) => `${m[1] || 'S'}.${(m[2] || m[3]).split('\\').pop()}`).sort();
+assert.deepStrictEqual(Object.keys(OLD).sort(), code, 'old.js and Map.php differ');
+const placed = [...AREAS.flatMap((a) => a.pages.flatMap((p) => p.views.flatMap((v) => v.old))), ...GROUPS.flatMap((g) => g.old || [])];
+assert.deepStrictEqual([...placed].sort(), code, 'a page is missing, or has two places');
+const fields = GROUPS.flatMap((g) => g.fields.map((f) => f.key)); assert.equal(new Set(fields).size, fields.length, 'a setting is there twice');
+const elsewhere = Object.values(FLOWS).flatMap((F) => F.steps.flatMap((s) => (Array.isArray(s.fields) ? s.fields.map((f) => f.key) : [])));
+const config = repo('extensions/Servers/Paywarr/Paywarr.php');
+for (const g of GROUPS) for (const f of g.fields) if (/^(remind_|winback_|referral_|anniversary_|cleanup_|pause_|discord_|cart_)/.test(f.key)) assert(config.includes(`'${f.key}'`), `${f.key} is no setting`);
+assert(!/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i.test(fs.readFileSync(at('proto.css'), 'utf8')), 'proto.css has a colour of its own');
+assert.equal(AREAS.length, 10); for (const i of AREAS.map((a) => a.icon)) assert(ICONS[i], i);
+console.log(`${code.length} pages and ${fields.length} settings, each in one place; ${AREAS.flatMap((a) => a.pages).length} menu items in 10 areas (${elsewhere.length} fields in the guides).`);
+if (!process.argv.includes('--browser')) return;
+(async () => {
+  const { chromium } = require('playwright'), b = await chromium.launch({ executablePath: process.env.CHROME }), url = `file://${at('index.html')}`, bad = [];
+  const places = [...AREAS.flatMap((a) => a.pages.flatMap((p) => (p.views.length > 1 ? p.views.map((v) => `${a.id}-${p.id}-${v.id}`) : [`${a.id}-${p.id}`]))), ...GROUPS.map((g) => `indstillinger-alle-${g.id}`), ...Object.keys(FLOWS).map((f) => `opsaet-${f}-1`), 'opsaet-start', 'opsaet-produkt-1', 'kunde-mira', 'kunde-noah', 'kortet'];
+  const open = async (w, state = {}, touch = false) => { const c = await b.newContext({ viewport: { width: w, height: w < 700 ? 812 : 900 }, hasTouch: touch }); await c.addInitScript((s) => { if (!localStorage.getItem('paywarr-admin-prototype')) localStorage.setItem('paywarr-admin-prototype', JSON.stringify(s)); }, state); const p = await c.newPage(); p.setDefaultTimeout(6000); p.on('pageerror', (e) => bad.push(`${w} ${e.message}`)); p.on('console', (m) => m.type() === 'error' && bad.push(`${w} ${m.text()}`)); await p.goto(url); return p; };
+  const look = (p) => p.evaluate(() => {
+    const out = [], W = document.documentElement.clientWidth; if (document.documentElement.scrollWidth > W + 1) out.push('wider than the screen');
+    const cover = (c) => { const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data]; };
+    for (const e of document.querySelectorAll('.c-main button, .c-main a, .c-main input, .c-main select, .c-main textarea')) { const r = e.getBoundingClientRect(); if (!r.width) continue; if (!(e.textContent.trim() || e.getAttribute('aria-label') || e.labels?.length)) out.push(`no name: ${e.outerHTML.slice(0, 80)}`); if (W < 1024 && r.height < 24) out.push(`small ${Math.round(r.height)}: ${e.textContent.slice(0, 30)}`); if (r.right > W + 1 && !e.closest('.p-tabs,.c-chips,.p-set-nav,.c-stars')) out.push(`cut: ${e.textContent.slice(0, 30)}`); }
+    const ids = [...document.querySelectorAll('[id]')].map((e) => e.id); if (new Set(ids).size !== ids.length) out.push('an id twice'); if (document.querySelectorAll('main h1').length !== 1 && !document.querySelector('.p-none')) out.push('not one h1'); return out;
+  });
+  const walk = async (w, state) => { const p = await open(w, state, w < 1024); for (const to of places) { await p.evaluate((h) => { location.hash = h; }, to); await p.waitForFunction((h) => last === h, to); for (const x of await look(p)) bad.push(`${w}/${state.theme}/${state.shop} ${to}: ${x}`); } await p.context().close(); };
+  const walks = Promise.all([walk(1440, { theme: 'light', shop: 'drift' }), walk(1440, { theme: 'dark', shop: 'ny' }), walk(768, { theme: 'dark', shop: 'drift' }), walk(375, { theme: 'light', shop: 'drift' }), walk(375, { theme: 'dark', shop: 'ny' })]);
+  // From an empty shop to an open one, by the buttons a person would press.
+  const p = await open(1440, { shop: 'ny', theme: 'light' }), press = (n, o = {}) => p.getByRole('button', { name: n, exact: true, ...o }).first().click(), n = () => p.locator('.p-start [data-tone="good"]').count();
+  assert(await p.getByRole('button', { name: 'Åbn butikken' }).isDisabled());
+  const guide = async (id, picks = {}) => { await p.evaluate((h) => { location.hash = h; }, `opsaet-${id}-1`); await p.waitForFunction((x) => last.startsWith(`opsaet-${x}`), id); for (let k = 1; k <= FLOWS[id].steps.length; k++) { const s = FLOWS[id].steps[k - 1]; await p.waitForFunction((x) => last.endsWith(`-${x}`) && document.querySelector('.p-steps [aria-current]'), k); if (s.pick) await p.locator(`[data-pick="${s.pick}:${picks[s.pick]}"]`).click(); if (await p.locator('[data-act="fill"]').count()) await press('Udfyld med eksempel'); if (s.test) { if (k === 2 || id === 'discord') { await press('Fortsæt'); assert.equal(await p.locator('[aria-current="step"]').textContent().then((x) => x.startsWith(s.title)), true, 'an untested step let me through'); if (await p.locator('[data-act="spoil"]').count()) { await press('Prøv en forkert nøgle'); await p.locator('.p-result[data-tone="bad"]').waitFor(); await press('Udfyld med eksempel'); } } await p.locator('[data-act="try"]').click(); await p.locator('.p-result[data-tone="good"]').waitFor(); } if (s.review) await p.locator('[data-act="finish"]').click(); else await press('Fortsæt'); } await p.waitForFunction(() => last === 'overblik-dashboard'); };
+  await guide('butik'); await guide('medie', { type: 'jellyfin' }); await p.evaluate(() => { location.hash = 'opsaet-produkt-1'; }); await p.locator('[data-act="product"]').click(); await guide('betaling', { type: 'stripe', mode: 'live' }); await guide('mail', { type: 'smtp' }); assert.equal(await n(), 5); await guide('discord');
+  assert(!(await p.evaluate(() => localStorage.getItem('paywarr-admin-prototype'))).includes('rk_test_eksempel'), 'a key was stored');
+  await press('Åbn butikken'); assert.equal(await p.evaluate(() => health().filter((r) => r.ready && r.tone !== 'good').map((r) => r.name).join()), 'Handelsbetingelser');
+  // One truth: mending a connection clears it everywhere.
+  const q = await open(1440, { theme: 'light' }), before = await q.evaluate(() => [inbox().length, count(health(), 'bad')]);
+  await q.evaluate(() => ACT.setup('sonarr')); await q.locator('[data-act="fill"]').click(); await q.locator('[data-act="try"]').click(); await q.locator('.p-result[data-tone="good"]').waitFor(); for (let i = 0; i < 2; i++) await q.getByRole('button', { name: 'Fortsæt', exact: true }).click(); await q.locator('[data-act="finish"]').click(); await q.waitForFunction(() => last === 'indstillinger-integrationer'); assert.deepEqual(await q.evaluate(() => [inbox().length, count(health(), 'bad')]), [before[0] - 1, before[1] - 1]);
+  // Search: a setting, an old name and an old address, by keyboard only.
+  for (const [say, to] of [['smtp', null], ['mailserver', 'indstillinger-alle-mail-mail_host'], ['coupons', 'salg-rabatter'], ['/admin/paywarr-free', 'kunder-gratis']]) { await q.keyboard.press('Control+k'); await q.keyboard.type(say); if (!to) { await q.keyboard.press('Escape'); continue; } await q.keyboard.press('Enter'); await q.waitForFunction((h) => last.startsWith(h), to, { timeout: 4000 }).catch(async () => bad.push(`search ${say} went to ${await q.evaluate(() => last)}`)); }
+  for (const k of Object.keys(OLD)) { await q.evaluate((h) => { location.hash = h; }, OLD[k][2]); await q.waitForFunction((x) => last === PLACE[x].to, k, { timeout: 3000 }).catch(() => bad.push(`old address ${OLD[k][2]}`)); }
+  // Settings: a change asks to be saved, and stays saved.
+  await q.evaluate(() => { location.hash = 'indstillinger-alle-butik-tos'; }); await q.locator('#tos').fill('https://shop.example.com/vilkaar'); await q.getByRole('button', { name: 'Gem', exact: true }).click(); assert.equal(await q.evaluate(() => health().find((r) => r.name === 'Handelsbetingelser').tone), 'good');
+  // Support sees less, also by address.
+  const s = await open(1440, { role: 'support' }); await s.evaluate(() => { location.hash = 'oekonomi-fakturaer'; }); await s.getByText('Du har ikke adgang til siden').waitFor(); assert.equal(await s.locator('.c-rail li').count(), 4);
+  await walks; await b.close(); console.log(bad.length ? [...new Set(bad)].slice(0, 40).join('\n') : `${places.length} places at 5 settings, set-up, search, old addresses, saving and roles: fine.`); process.exit(bad.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
