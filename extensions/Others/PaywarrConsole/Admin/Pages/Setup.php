@@ -12,6 +12,7 @@ use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\Field;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
+use Filament\Notifications\NotificationMailbox;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
@@ -264,9 +265,13 @@ class Setup extends Settings
     /** Paymenter's own saving; what it says about it is said once for both forms. */
     private function saveTheirs(): void
     {
-        $before = session()->get('filament.notifications');
-        parent::save();
-        $before === null ? session()->forget('filament.notifications') : session()->put('filament.notifications', $before);
+        $box = app(NotificationMailbox::class);
+        app()->instance(NotificationMailbox::class, new NotificationMailbox); // Paymenter's "Saved successfully!" goes nowhere: save() says it once for both.
+        try {
+            parent::save();
+        } finally {
+            app()->instance(NotificationMailbox::class, $box);
+        }
     }
 
     public function undo(): void
