@@ -1290,6 +1290,11 @@ class Paywarr extends Server
         Event::listen('eloquent.updating: App\Models\Gateway', function (\App\Models\Gateway $gateway): void {
             if ($gateway->isDirty('extension') && StaffGateways::has((string) $gateway->getOriginal('extension'))) {
                 StaffGateways::put($gateway->extension, true);
+            }
+        });
+        // The old one leaves the list only once the change is kept, so a save that fails leaves the method hidden. The list is in the same database, so a transaction undoes both.
+        Event::listen('eloquent.updated: App\Models\Gateway', function (\App\Models\Gateway $gateway): void {
+            if ($gateway->wasChanged('extension')) {
                 StaffGateways::put((string) $gateway->getOriginal('extension'), false);
             }
         });

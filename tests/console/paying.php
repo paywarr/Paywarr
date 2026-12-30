@@ -107,6 +107,12 @@ try {
     $check(!isset(Paywarr::backupData()['data'][StaffGateways::KEY]), 'a backup does not say who may pay');
     Paywarr::restoreBackup(['paywarr' => 'x', 'data' => [StaffGateways::KEY => []]]);
     $check($seen('Stripe') === ['owner'], 'a backup opens nothing');
+    $stop = true;
+    Gateway::updating(function () use (&$stop) { return $stop ? false : null; });
+    $stripe->update(['extension' => 'PaywarrCrypto']);
+    $check(StaffGateways::has('Stripe'), 'a change that was not kept opens nothing');
+    $stop = false;
+    $stripe->refresh();
     $stripe->update(['extension' => 'PaywarrCrypto']);
     $check(StaffGateways::has('PaywarrCrypto') && !StaffGateways::has('Stripe'), 'another provider is still for staff');
     $stripe->update(['extension' => 'Stripe']);
