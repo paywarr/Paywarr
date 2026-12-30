@@ -44,6 +44,7 @@ choose the new one. A shop on the Paywarr Theme gets a new design, and a shop on
 
 ### Security and privacy
 
+- **Livewire 4.4.14** closes a critical hole that could let someone run code on the server through pages with page numbers ([GHSA-cj62-77f8-5j8p](https://github.com/livewire/livewire/security/advisories/GHSA-cj62-77f8-5j8p)). An image with an older Livewire cannot be built any more.
 - **What a customer watched** is now matched by user name **and** server everywhere. Before, two customers with the same name on two servers could be shown each other's titles or devices, or have their streams counted together.
 - A poster on a customer's page is only given to the customer it was shown to.
 - No connection to a service follows a redirect to another address, and errors no longer show the address. A saved key is only sent to the address it was saved for.
