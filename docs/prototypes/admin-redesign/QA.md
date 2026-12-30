@@ -17,8 +17,8 @@ Checked against the code of this branch running in a separate test shop (Payment
 
 Conflicts found:
 
-1. **Joined pages mix permissions.** 14 menu items hold pages with different permissions (Kunder, Abonnementer, Adgang, Katalog, Rabatkoder, Servere, Konti, Beskeder, Mails og tekster, Alle
-   indstillinger, API og login, Sundhed, Logs, Personale). An item must open the first tab the person may open and hide only when there is none. The prototype now
+1. **Joined pages mix permissions.** 13 menu items hold pages with different permissions (Kunder, Abonnementer, Adgang, Katalog, Rabatkoder, Servere, Konti, Beskeder, Mails og tekster, Alle
+   indstillinger, API og login, Sundhed, Logs). An item must open the first tab the person may open and hide only when there is none. The prototype now
    works from the real permissions (`real.js`), with four roles.
 2. **Settings are not one permission.** Paymenter's need `settings.view`/`settings.update`, Paywarr's `servers.update` or `settings.update`, currencies and tax rates their own. Someone with
    only currencies must still find them there.
