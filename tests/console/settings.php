@@ -10,6 +10,7 @@ use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Setup;
 use Paymenter\Extensions\Others\PaywarrConsole\SettingGroups;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
+ini_set('memory_limit', '512M'); // Thirty pages in one process; a shop opens one at a time.
 $check = function (bool $right, string $what): void {
     if (!$right) {
         throw new RuntimeException($what);

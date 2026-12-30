@@ -26,6 +26,9 @@ use Throwable;
 /**
  * Every setting of the shop in one place. Two forms, Paymenter's ($data) and Paywarr's ($ours), each with its own permission and its
  * own way of saving. Only what was changed here is saved, so somebody else's change in the meantime is not put back.
+ *
+ * @property-read Schema $form
+ * @property-read Schema $membership
  */
 class Setup extends Settings
 {
