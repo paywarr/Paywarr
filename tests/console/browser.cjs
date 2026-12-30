@@ -324,6 +324,36 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       await page.goto(base + '/admin/paywarr-settings');
       assert.match(page.url(), /\/admin\/setup/, 'the old address leads here');
     });
+    await step('getting started: a guide stops at a wrong answer, goes back, and is taken up again without the password', async () => {
+      await page.goto(base + '/admin/start', { waitUntil: 'networkidle' });
+      assert.deepEqual(await page.locator('[data-c-start]').evaluateAll((all) => all.map((one) => one.dataset.cStart)), ['shop', 'media', 'product', 'payment', 'mail', 'discord']);
+      const next = () => page.getByRole('button', { name: 'Next', exact: true }).click(), field = (id) => page.locator(`[id$=".${id}"]`);
+      await page.locator('[data-c-start="mail"] a').click();
+      await page.waitForURL(/\/admin\/start\/mail$/);
+      await page.getByLabel('Gmail or Google Workspace').check();
+      await next();
+      await field('mail_host').waitFor();
+      assert.equal(await field('mail_host').inputValue(), 'smtp.gmail.com');
+      await field('mail_host').fill('127.0.0.1');
+      await field('mail_port').fill('1');
+      await field('mail_username').fill('shop@example.com');
+      await field('mail_password').fill('not-kept');
+      await next();
+      await page.getByText('The mail server cannot be reached.').waitFor();
+      assert.ok(await field('mail_host').isVisible(), 'a wrong answer does not go on');
+      await page.getByRole('button', { name: 'Back', exact: true }).click();
+      await page.getByLabel('Gmail or Google Workspace').waitFor();
+      await page.getByRole('button', { name: 'Save draft' }).click();
+      await page.getByText('Draft saved').first().waitFor();
+      await page.goto(base + '/admin/start/mail', { waitUntil: 'networkidle' });
+      await next();
+      await field('mail_host').waitFor();
+      assert.deepEqual([await field('mail_host').inputValue(), await field('mail_username').inputValue(), await field('mail_password').inputValue()], ['127.0.0.1', 'shop@example.com', '']);
+      await page.getByRole('button', { name: 'Start over' }).click();
+      await page.getByText('This is your draft.').waitFor({ state: 'detached' });
+      await page.goto(base + '/admin/setup?setting=mail_host', { waitUntil: 'networkidle' });
+      assert.notEqual(await field('mail_host').inputValue(), '127.0.0.1', 'nothing was saved on the way');
+    });
     await step('nothing moves for people who asked for less motion', async () => {
       const still = await signIn('smoke', { reducedMotion: 'reduce' });
       await still.goto(base + '/admin/today', { waitUntil: 'networkidle' });

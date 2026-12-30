@@ -161,7 +161,7 @@ class Walkthrough extends Setup
         return $schema->components([Form::make([EmbeddedSchema::make('walk')])->id('walk')->livewireSubmitHandler('save')]);
     }
 
-    protected function asked(): Schema
+    protected function answered(): Schema
     {
         return $this->walk;
     }

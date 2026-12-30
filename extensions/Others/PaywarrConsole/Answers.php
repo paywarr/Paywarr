@@ -21,7 +21,7 @@ trait Answers
     {
         /** @var list<array{0: string, 1: string, 2: bool}> $answers */
         $answers = [];
-        foreach ($this->asked()->getFlatFields(withHidden: false) as $path => $field) {
+        foreach ($this->answered()->getFlatFields(withHidden: false) as $path => $field) {
             if ($field instanceof Hidden || in_array($field->getName(), $except, true)) {
                 continue;
             }
@@ -61,7 +61,7 @@ trait Answers
     }
 
     /** The form the answers are in. */
-    protected function asked(): Schema
+    protected function answered(): Schema
     {
         return $this->form;
     }
