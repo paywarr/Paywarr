@@ -374,7 +374,7 @@ const shots = process.env.PAYWARR_CONSOLE_SHOTS;
       await step('the longest pages open on an iPhone, and answer at once', async () => {
         const safari = await webkit.launch();
         const phone = await signIn('smoke', safari, { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true });
-        for (const url of ['/admin/products/1/edit', '/admin/categories/1/edit', '/admin/paywarr-settings', '/admin/catalog', '/admin/integrations']) {
+        for (const url of ['/admin/products/1/edit', '/admin/categories/1/edit', '/admin/setup', '/admin/catalog', '/admin/integrations']) {
           await phone.goto(base + url);
           // It froze after it was open: a second's work is a lot, ten is a page that never answers.
           for (let i = 0; i < 6; i++) {

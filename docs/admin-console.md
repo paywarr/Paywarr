@@ -150,7 +150,7 @@ view of what is there: every page keeps its class, its address, its saving and i
 | Communication | **Messages:** Write to customers, Sent, Recipients. **Email templates:** Automatic mail, Notification texts, Mail design. **What's new. Status page. Help page** |
 | Experience | **Theme Studio. Seasons. Christmas calendar:** Calendar, Rewards, Winners. **Movie nights. Challenges. Cards and votes:** Event cards, Votes |
 | Insights | **The shop** (PaywarrInsights). **Monthly reports. Viewing:** per customer, per server, Rankings and trends. **Satisfaction** |
-| Settings | **All settings:** Shop settings, Membership settings, Payment methods, Currencies, Taxes. **Integrations. Team** (roles). **API and sign-in:** API keys, Sign-in clients. **Customer fields. Extensions** |
+| Settings | **All settings:** [one page](#all-settings), Payment methods, Currencies, Taxes. **Integrations. Team** (roles). **API and sign-in:** API keys, Sign-in clients. **Customer fields. Extensions** |
 | System | **Health:** Checks, Scheduled jobs, Failed jobs. **Logs:** Audit, Mail, Error, HTTP. **Updates. Backup. About** |
 
 A new page goes in `Map::GOALS`, in an item that exists if one fits. `tests/cases/admin-console.php` fails when a Paywarr page has no
@@ -159,10 +159,27 @@ Sizes of text, corners and the menu's colors are tokens at the top of `console.c
 `--n-rail`, `--n-places`, `--n-nav-*`); a new rule uses them, and a test refuses the written-out values.
 
 Pages without a menu item: the old dashboard (classic admin), Paymenter's Settings
-(the same form is under Shop settings), the marketplace (classic admin only) and the
+and Membership settings (both are in [All settings](#all-settings)), the marketplace (classic admin only) and the
 old Paywarr overview.
 Paymenter hides Taxes, Credit notes and debug logs until they are in use; so does
 the console.
+
+## All settings
+
+Paymenter's settings and Paywarr's are on one page, in thirteen groups. The names are plain, and the search also knows the
+name a setting had before, its key and other words (`smtp`, `vat`). A hit opens the group and puts the cursor in the field;
+the console's own search (Ctrl K) finds settings too. `/admin/setup?setting=mail_host` opens a field and
+`/admin/setup?group=mail` a group. Membership settings leads here. The classic admin keeps its two pages.
+
+- **One Save, and only what was changed.** A bar counts the changes that are not saved, in every group. A field nobody touched
+  is not written, so two people can work at once, and an empty field elsewhere does not stop another change. If one field is
+  refused, the other form is saved all the same and the page opens the field.
+- **Rights are as before.** Paymenter's settings need `admin.settings.view` to be seen and `admin.settings.update` to be changed.
+  Paywarr's need `admin.servers.update` or `admin.settings.update`. A person sees only the part they may open.
+- **A saved password** is never sent to the browser. The field says that there is one; empty keeps it, and *Remove saved value* removes it.
+- Within a group Paymenter's fields come first, then Paywarr's: they are two forms with two permissions.
+- With Theme Studio on, the group Design leads there, as Paymenter's own page does.
+- A setting this page does not know (from a newer Paymenter) is under Advanced with its own name. The groups are in `SettingGroups.php`.
 
 ## The Integration Center
 
@@ -187,7 +204,7 @@ what the chosen type can do is shown, and libraries and groups come from the ser
 products on it start with; each product keeps its own settings. *Update products* gives chosen products the server's
 settings, also for their current customers, and says so first. With the server down its page still opens and saves.
 
-**One place.** With the console on, these connections are not in Membership settings, which keeps the rules for the whole
+**One place.** With the console on, these connections are not among [All settings](#all-settings), which has the rules for the whole
 shop. The classic admin has no Integration Center, so there they stay in Membership settings → Connections.
 
 ### How connections are kept

@@ -15,6 +15,9 @@ Paywarr continues its existing version series. Earlier releases remain available
   new shop. A shop that filled them in keeps them until *Move Paywarr Stats' addresses* under Checks is used, which says what changes and can be put back for 30 days
   ([how](docs/stats.md)). *Plex shares* reads the Plex servers under Servers with the connection they have, several at once, and says when a connection is not the
   owner's instead of showing that nobody has a share ([how](docs/admin.md#plex-share-audit)). Only Plex behind Wizarr needs an address and token of its own.
+- **All settings on one page.** Paywarr Console has the shop's and the membership settings together, in thirteen groups with plain names and a search that also knows
+  the old ones and opens the very field. One Save covers every group and writes only what was changed, so two people no longer undo each other. Saved passwords are not sent
+  to the browser. Rights and the classic admin are as before ([how](docs/admin-console.md#all-settings)).
 - **Small faults in the admin:** Access methods says whether free access is in use and whether the waiting list takes names, not always "Open". Server status fits the
   page: when it was checked, how long it took and the error are under the status. Checks says in plain words which subscriptions could not be stopped. Two headings match
   their menu names in the classic admin, and a connection without an address no longer shows empty parentheses.

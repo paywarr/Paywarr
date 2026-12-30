@@ -289,6 +289,41 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       const shopper = await signIn('customer');
       assert.ok([403, 404].includes((await shopper.request.get(base + '/admin/today')).status()), 'a customer opens the console');
     });
+    await step('all settings: found by an old name, opened at the very field, and saved from any group at once', async () => {
+      await page.goto(base + '/admin/setup?setting=mail_host', { waitUntil: 'networkidle' });
+      const field = (id) => page.locator(`[data-c-field="${id}"]`), bar = page.locator('[data-c-set-save]');
+      await page.waitForFunction(() => document.activeElement?.closest('[data-c-field="data.mail_host"]'));
+      assert.equal(await bar.isVisible(), false, 'nothing is changed yet');
+      await page.locator('[data-c-setting]').fill('App URL');
+      const hit = page.locator('.c-set-hits a').first();
+      assert.match(await hit.innerText(), /Shop address[\s\S]*before: App URL/);
+      await hit.click();
+      await page.waitForFunction(() => document.activeElement?.closest('[data-c-field="data.app_url"]'));
+      await page.locator('[data-c-setting]').fill('zzzz');
+      await page.getByText('No setting has these words.').waitFor();
+      assert.equal(await page.locator('.c-set-hits a').count(), 0);
+      await page.locator('[data-c-setting]').fill('');
+      await page.locator('.c-set-body').waitFor();
+      // One of Paymenter's and one of Paywarr's, in two groups, with one Save.
+      const old = [await field('data.company_name').locator('input').inputValue()];
+      await page.locator('[data-c-to-group="shop"]').click();
+      await field('data.company_name').locator('input').fill('Saved from here');
+      await page.locator('[data-c-to-group="subscriptions"]').click();
+      const pause = field('ours.pause_max_days').locator('input');
+      old.push(await pause.inputValue());
+      await pause.fill('21');
+      await bar.getByText('2 changes not saved').waitFor();
+      await bar.getByRole('button', { name: 'Save' }).click();
+      await bar.waitFor({ state: 'hidden' });
+      await page.reload({ waitUntil: 'networkidle' });
+      assert.deepEqual([await field('data.company_name').locator('input').inputValue(), await pause.inputValue()], ['Saved from here', '21']);
+      await field('data.company_name').locator('input').evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })) }, old[0]);
+      await pause.evaluate((i, v) => { i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })) }, old[1]);
+      await bar.getByRole('button', { name: 'Save' }).click();
+      await bar.waitFor({ state: 'hidden' });
+      await page.goto(base + '/admin/paywarr-settings');
+      assert.match(page.url(), /\/admin\/setup/, 'the old address leads here');
+    });
     await step('nothing moves for people who asked for less motion', async () => {
       const still = await signIn('smoke', { reducedMotion: 'reduce' });
       await still.goto(base + '/admin/today', { waitUntil: 'networkidle' });
@@ -449,12 +484,18 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
 
       // The bar makes room for the keyboard, and what saves a form stays in view.
       await phone.goto(base + '/admin/setup');
-      const kept = await phone.locator('.fi-sc-form .fi-btn', { hasText: 'Save' }).boundingBox(), bar = phone.locator('.c-bar');
-      assert.ok(kept.y + kept.height <= (await bar.boundingBox()).y, 'Save is out of sight');
-      await phone.locator('.fi-sc-form input[type=text]').first().focus();
+      await phone.waitForTimeout(800);
+      const bar = phone.locator('.c-bar'), name = phone.locator('[data-c-field="data.company_name"] input'), was = await name.inputValue();
+      await name.fill('Another name');
       assert.equal(await bar.isVisible(), false);
       await phone.evaluate(() => document.activeElement.blur());
       assert.equal(await bar.isVisible(), true);
+      const saving = phone.locator('[data-c-set-save]');
+      await saving.waitFor();
+      const kept = await saving.boundingBox();
+      assert.ok(kept.y + kept.height <= (await bar.boundingBox()).y, 'Save is out of sight');
+      await name.fill(was);
+      await saving.waitFor({ state: 'hidden' });
 
       // A chosen value that is too long is written out under its field.
       await phone.goto(base + '/admin/coupons/create');

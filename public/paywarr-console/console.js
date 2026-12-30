@@ -102,19 +102,74 @@
     };
     const palette = () => { const d = $('[data-c-palette-dialog]'); if (!d || d.open) return; d.showModal(); const i = $('input', d); i.value = ''; search(); i.focus() };
 
-    /* Settings: find a field by its words, open its tab and point at it. */
-    const setting = (input) => {
-        const root = $('[data-c-setup]'), note = $('[data-c-setting-count]'), word = plain(input.value.trim());
-        root.querySelectorAll('.is-found').forEach((f) => f.classList.remove('is-found'));
-        note.textContent = '';
-        if (word.length < 2) return;
-        const hits = [...root.querySelectorAll('.fi-fo-field')].filter((f) => plain(f.textContent).includes(word)).sort((a, b) => Number(plain($('.fi-fo-field-label-content', b)?.textContent || '').includes(word)) - Number(plain($('.fi-fo-field-label-content', a)?.textContent || '').includes(word)));
-        note.textContent = hits.length ? note.dataset.some.replace(':count', hits.length) : note.dataset.none;
-        if (!hits.length) return;
-        const panel = hits[0].closest('.fi-sc-tabs-tab'), tabs = [...root.querySelectorAll('.fi-sc-tabs-tab')];
-        root.querySelectorAll('.fi-tabs-item')[tabs.indexOf(panel)]?.click();
-        setTimeout(() => { hits[0].classList.add('is-found'); hits[0].scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }, 60);
+    /* All settings: the group that is shown, a search that opens the very field, and what is not saved yet. */
+    const page = () => $('[data-c-settings]');
+    const wired = () => window.Livewire?.find(page()?.closest('[wire\\:id]')?.getAttribute('wire:id'));
+    const settings = () => { try { return JSON.parse(page().dataset.cSettings) } catch { return [] } };
+    const field = (id) => [...page().querySelectorAll('[data-c-field]')].find((f) => f.dataset.cField === id);
+    const address = (query) => history.replaceState(history.state, '', location.pathname + query);
+    const group = (id) => {
+        page().querySelectorAll('[data-c-group]').forEach((part) => part.classList.toggle('is-on', part.dataset.cGroup === id));
+        page().querySelectorAll('[data-c-to-group]').forEach((a) => { a.toggleAttribute('aria-current', false); if (a.dataset.cToGroup === id) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } });
+        wired()?.$set('group', id, false);
     };
+    const closeSearch = () => { $('[data-c-setting]').value = ''; $('[data-c-set-found]').hidden = true; $('.c-set-body').hidden = false };
+    const openSetting = (id) => {
+        const one = settings().find((s) => s.id === id || s.id.split('.').pop() === id), at = one && field(one.id);
+        if (!one) return;
+        closeSearch(); group(one.group); address('?setting=' + encodeURIComponent(one.id));
+        if (!at) return; // Edited elsewhere; the group says where.
+        page().querySelectorAll('.is-found').forEach((f) => f.classList.remove('is-found'));
+        at.classList.add('is-found');
+        at.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        [...($('.fi-fo-field-content-col', at) || at).querySelectorAll('input:not([type=hidden]), select, textarea, button, [contenteditable=true], [tabindex="0"]')].find((c) => c.offsetParent && !c.closest('.fi-ac'))?.focus({ preventScroll: true });
+    };
+    const setting = (input) => {
+        const words = plain(input.value.trim()).split(/\s+/).filter(Boolean), box = $('[data-c-set-found]'), d = page().dataset;
+        if (!words.length) return closeSearch();
+        const has = (text) => words.every((w) => plain(text).includes(w));
+        const hits = settings().filter((s) => has(`${s.name} ${s.before} ${s.words}`)).sort((x, y) => has(y.name) - has(x.name));
+        $('p', box).textContent = !hits.length ? d.none : hits.length === 1 ? d.foundOne : d.found.replace(':n', hits.length);
+        $('ul', box).replaceChildren(...hits.map((s) => {
+            const li = el('li'), a = el('a', null, { href: '?setting=' + encodeURIComponent(s.id) }), where = $(`[data-c-to-group="${s.group}"]`).textContent.trim();
+            a.dataset.cToSetting = s.id;
+            a.append(el('strong', s.name), el('small', where + (s.before !== s.name && !has(s.name) && has(s.before) ? ', ' + d.before.replace(':name', s.before) : '')));
+            li.append(a);
+            return li;
+        }));
+        box.hidden = false; $('.c-set-body').hidden = true;
+    };
+    /* A value as the server compares it: nothing, no and an empty list are the same. */
+    const said = (v) => (v === null || v === undefined || v === false || v === '' || (typeof v === 'object' && !Object.keys(v).length) ? '' : v === true ? '1' : typeof v === 'object' ? JSON.stringify(v) : String(v));
+    let base = {};
+    const keepBase = (form) => { const now = wired()?.[form] || {}; base[form] = Object.fromEntries(Object.entries(now).map(([k, v]) => [k, said(v)])) };
+    const unsaved = () => {
+        if (!page() || !wired() || !base.data) return;
+        const all = ['data', 'ours'].flatMap((form) => Object.entries(wired()[form] || {}).filter(([k, v]) => said(v) !== (base[form][k] ?? '')).map(([k]) => `${form}.${k}`));
+        page().querySelectorAll('[data-c-field]').forEach((f) => f.classList.toggle('is-changed', all.includes(f.dataset.cField)));
+        const bar = $('[data-c-set-save]'), d = page().dataset;
+        bar.hidden = !all.length;
+        const text = all.length === 1 ? d.one : d.many.replace(':count', all.length);
+        if ($('span', bar).textContent !== text) $('span', bar).textContent = text;
+    };
+    let watch, begin;
+    const startSettings = () => {
+        clearInterval(watch); clearTimeout(begin); base = {};
+        if (!page()) return;
+        const asked = new URLSearchParams(location.search).get('setting');
+        // The fields finish themselves first (a list, a picture); what they set is not a change.
+        begin = setTimeout(() => { if (!page()) return; keepBase('data'); keepBase('ours'); if (asked) openSetting(asked); watch = setInterval(unsaved, 400) }, 500);
+    };
+    document.addEventListener('click', (e) => {
+        const to = e.target.closest?.('[data-c-to-group], [data-c-to-setting]');
+        if (!to || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        e.preventDefault();
+        if (to.dataset.cToSetting) return openSetting(to.dataset.cToSetting);
+        group(to.dataset.cToGroup); address('?group=' + to.dataset.cToGroup);
+    });
+    document.addEventListener('keydown', (e) => { if ((e.ctrlKey || e.metaKey) && e.key === 's' && page()) { e.preventDefault(); $('.c-set-body').requestSubmit() } });
+    window.addEventListener('c-settings-kept', (e) => setTimeout(() => { keepBase(e.detail.form); unsaved() }, 60));
+    window.addEventListener('c-setting', (e) => setTimeout(() => openSetting(e.detail.id), 60));
 
     /* Dashboard Studio: dragging. The buttons beside each part do the same from the keyboard. */
     let held = null;
@@ -203,7 +258,7 @@
             if (here) row.scrollBy({ left: here.left + here.width / 2 - all.left - all.width / 2, top: here.top + here.height / 2 - all.top - all.height / 2, behavior: 'instant' });
         }
     };
-    const start = () => { openTab(); quietCells(); fit(); kept = null; dress(); drawStars() };
+    const start = () => { openTab(); quietCells(); fit(); kept = null; dress(); drawStars(); startSettings() };
     // A page change without a reload: a screen reader hears the new page, and Tab goes on from there.
     let first = true;
     document.addEventListener('livewire:navigating', (e) => e.detail?.onSwap?.(dress)); // Before the new page is drawn.
