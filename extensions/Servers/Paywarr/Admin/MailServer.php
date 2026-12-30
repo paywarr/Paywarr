@@ -3,7 +3,6 @@
 namespace Paymenter\Extensions\Servers\Paywarr\Admin;
 
 use Closure;
-use Illuminate\Mail\Mailer;
 use Illuminate\Support\Facades\Mail;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
@@ -39,7 +38,6 @@ final class MailServer
     {
         return self::attempt(function () use ($values, $to): array {
             $mailer = Mail::build(self::config($values));
-            assert($mailer instanceof Mailer);
             $mailer->html('<p>' . e(__('This is a test from your shop. Mail works.')) . '</p>', fn ($mail) => $mail->to($to)
                 ->from((string) ($values['mail_from_address'] ?? ''), (string) ($values['mail_from_name'] ?? ''))->subject(__('Test from :shop', ['shop' => (string) config('app.name')])));
 

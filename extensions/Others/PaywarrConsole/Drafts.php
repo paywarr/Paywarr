@@ -18,9 +18,8 @@ trait Drafts
     public ?string $draft = null;
 
     /** Drafts of this kind, newest first. @return list<array{id: string, name: string, at: int}> */
-    public static function drafts(?string $of = null): array
+    public static function drafts(string $of): array
     {
-        $of ??= static::getResource()::getSlug();
         $drafts = [];
         foreach (self::kept()->where('key', 'like', 'draft:%')->get() as $row) {
             $kept = json_decode((string) $row->value, true);
