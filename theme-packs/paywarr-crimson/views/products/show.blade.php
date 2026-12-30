@@ -4,13 +4,14 @@
     <x-back :href="route('category.show', ['category' => $category->slug ?? $category])">{{ $category->name ?? '' }}</x-back>
     <div class="cr-prod">
         <article class="cr-pane cr-d2 cr-thread">
-            <h1 @class(['cr-p-n', 'cr-long' => mb_strlen($card['name']) > 22])>{{ $card['name'] }}</h1>
+            <header class="pw-offer-h"><x-thumb :src="$card['image']" class="cr-logo" /><h1 class="cr-p-n cr-long">{{ $card['name'] }}</h1></header>
             @if(trim(strip_tags($card['description'])) !== '')<div class="cr-lead">{!! $card['description'] !!}</div>@endif
-            <x-thumb :src="$card['image']" class="cr-large" />
-            @if($card['features'])
+            @if($card['facts'])
             <h2 class="cr-h">{{ __($o . 'included') }}</h2>
-            <ul class="cr-has">@foreach($card['features'] as $feature)<li><x-ri-check-line aria-hidden="true" />{{ $feature }}</li>@endforeach</ul>
+            <x-facts :facts="$card['facts']" class="is-wide" />
             @endif
+            @if($more = array_diff($card['features'], array_column($card['amounts'], 'text'), explode(', ', $card['facts']['server']['value'] ?? '')))<ul class="cr-has">@foreach($more as $feature)<li><x-ri-check-line aria-hidden="true" />{{ $feature }}</li>@endforeach</ul>@endif
+            @foreach($card['watch'] as $where)<p class="pw-offer-on"><x-ri-tv-2-line aria-hidden="true" />{{ $where }}</p>@endforeach
         </article>
         <aside class="cr-pane cr-buy" aria-label="{{ __('product.order_summary') }}">
             @if($card['available'])

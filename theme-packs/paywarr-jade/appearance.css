@@ -313,3 +313,5 @@ body.wh-v2[data-paywarr-theme="paywarr-jade"] .jd-lead h1 { margin-bottom: 6px; 
 .jd-way > span { width: 0; min-width: 100%; }
 @media (min-width: 1024px) and (max-width: 1399px) { .jd-way { padding: 0 7px; font-size: .92rem; } .jd-ways > .pw-more > summary { padding: 0 7px; } .jd-bar { gap: 12px; } }
 @media (min-width: 1024px) and (max-width: 1279px) { .is-member .jd-brand { flex: 0 1 auto; } .is-member .jd-brand:has(img, svg) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+/* One product alone: common/views/components/offer. */
+.pw-offer { --pw-line: var(--jd-line); --pw-side: #0003; }

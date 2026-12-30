@@ -2,6 +2,11 @@
 
 Paywarr continues its existing version series. Earlier releases remain available on GitHub and in [the historical changelog](docs/legacy-changelog.md). The one-off 1.0.0 release remains available as a historical version; 2.29.0 follows 2.28.0 and supersedes it and 1.0.0.
 
+## Unreleased
+
+- **A product that stands alone has a card of its own.** In all six designs a group with one product shows its picture as a logo beside the name, what it gives as a list, and price, access,
+  media server, screens, people, trial and a needed Discord membership beside the button. All of it comes from the product's own settings. The red dot in Crimson is gone from single products.
+
 ## 2.30.0
 
 New designs, a new administration, a visual design editor and much more for shops with media servers. The admin stays as it is until you

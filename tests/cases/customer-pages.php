@@ -1180,7 +1180,7 @@ test('front page: each subscription\'s servers, screens, trial, requests and the
     ];
     $rows = $W::storefrontRows($products, [10 => 'plex', 11 => 'silo'], [1 => 4, 2 => 9, 3 => 50]);
     same([1, 2], array_keys($rows), 'top-ups and gift cards are not on the front page');
-    same(['types' => ['plex', 'silo'], 'streams' => 2, 'trial_days' => 7, 'requests' => true, 'extra_users' => 0, 'popular' => false], $rows[1], 'everything a product includes');
+    same(['types' => ['plex', 'silo'], 'streams' => 2, 'trial_days' => 7, 'requests' => true, 'extra_users' => 0, 'discord' => false, 'popular' => false], $rows[1], 'everything a product includes');
     same([true, 3], [$rows[2]['popular'], $rows[2]['extra_users']], 'the most customers, among the subscriptions');
     same(false, $W::storefrontRows([$products[0]], [10 => 'plex'], [1 => 4])[1]['popular'], 'no "most popular" without a choice');
     // Additional servers as Paymenter saves them: a list from the multi-select, or JSON (2.21.0 showed a 500 on the front page).

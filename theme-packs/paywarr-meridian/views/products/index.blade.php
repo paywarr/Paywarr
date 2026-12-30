@@ -18,6 +18,9 @@
         @endforeach
     </div>
     @endif
+    @if(count($products) === 1)
+    <x-offer class="mr-one" :product="$card($products[0], $category)" :level="2" main="mr-button" quiet="mr-button is-ghost" link="mr-text-link" />
+    @else
     <div class="mr-compare">
         @foreach($products as $item)
         @php($product = $card($item, $category))
@@ -42,5 +45,6 @@
         </article>
         @endforeach
     </div>
+    @endif
     @include('parts.shop.compare')
 </div>

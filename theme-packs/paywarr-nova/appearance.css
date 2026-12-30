@@ -299,3 +299,5 @@ body[data-paywarr-theme="paywarr-nova"] .pw-crypto-checkout:not([data-phase="con
 
 /* The number at Tickets stands on its icon. */
 .nv-places .pw-count { position: absolute; top: 5px; inset-inline-start: calc(50% + 5px); margin: 0; }
+/* One product alone: common/views/components/offer. */
+.pw-offer { --pw-line: var(--nv-line); --pw-side: hsl(var(--color-background) / .28); } .pw-offer .nv-link { color: var(--nv-ink); text-decoration: underline; text-underline-offset: 4px; }

@@ -49,7 +49,7 @@
         <section class="jd-sect">
             <h2>{{ count($shelves) > 1 || $shelf['description'] ? $shelf['name'] : __($o . 'plans_title') }}</h2>
             @if($shelf['description'])<div class="jd-prose">{!! $shelf['description'] !!}</div>@endif
-            @if($shelf['products'])<x-plans :count="count($shelf['products'])">@foreach($shelf['products'] as $product)<x-plan data-pw-product :product="$product" :among="$shelf['products']" :group="$loop->parent->index" />@endforeach</x-plans>@endif
+            @if(count($shelf['products']) === 1)<x-offer class="jd-plate" :product="$shelf['products'][0]" :level="3" main="jd-btn" quiet="jd-btn is-alt" link="jd-link" />@elseif($shelf['products'])<x-plans :count="count($shelf['products'])">@foreach($shelf['products'] as $product)<x-plan data-pw-product :product="$product" :among="$shelf['products']" :group="$loop->parent->index" />@endforeach</x-plans>@endif
             @if($shelf['groups'])<div class="jd-doors">@foreach($shelf['groups'] as $group)<x-door :name="$group['name']" :text="strip_tags($group['description'])" :url="$group['url']" />@endforeach</div>@endif
         </section>
         @endforeach

@@ -14,7 +14,9 @@
     @foreach($childCategories as $child)
     <a class="em-card em-tile" href="{{ route('category.show', ['category' => $child->slug]) }}" wire:navigate><span><b>{{ $child->name }}</b>@if(theme('show_category_description', true))<small>{{ strip_tags($child->description) }}</small>@endif</span><x-ri-arrow-right-line aria-hidden="true" /></a>
     @endforeach
-    @if($cards->isNotEmpty())
+    @if($cards->count() === 1)
+    <x-offer class="em-card" :product="$cards[0]" :level="2" main="em-btn" quiet="em-btn is-quiet" link="em-go" />
+    @elseif($cards->isNotEmpty())
     <fieldset class="em-picks">
         <legend class="sr-only">{{ __('paywarr-theme::overview.plans_title') }}</legend>
         @foreach($cards as $product)<x-pick data-pw-product :product="$product" :on="$product['id'] === $chosen" />@endforeach
