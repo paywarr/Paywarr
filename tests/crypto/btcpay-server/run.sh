@@ -54,7 +54,7 @@ start btcpay --network-alias btcpayserver -e BTCPAY_NETWORK=regtest -e BTCPAY_CH
 printf 'https://btcpay.test {\n  tls internal\n  reverse_proxy btcpayserver:49392\n}\n' > "$TMP/Caddyfile"
 start tls --network-alias btcpay.test -v "$TMP/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine
 mounts=(); for g in PaywarrCrypto PaywarrBTCPay PaywarrMoneroPay; do mounts+=(-v "$ROOT/extensions/Gateways/$g:/app/extensions/Gateways/$g:ro"); done
-start shop --network-alias shop -e APP_URL=http://shop -e PAYWARR_BTCPAY_SANDBOX_ENABLED=1 "${mounts[@]}" -v "$HERE:/it:ro" "$SHOP"
+start shop --network-alias shop -e APP_URL=http://shop "${mounts[@]}" -v "$HERE:/it:ro" "$SHOP"
 root_ready() { docker exec "$N-tls" test -s /data/caddy/pki/authorities/local/root.crt; }
 until_ok 60 'Certificate missing' root_ready
 until_ok 240 'Shop did not start' docker exec "$N-shop" paywarr-healthcheck

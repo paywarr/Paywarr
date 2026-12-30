@@ -54,9 +54,10 @@ $mainWallet=new WalletRpc('mainnet',$mainPrimary,static function($method,$params
     return ['height'=>$mainHeight,'target_height'=>$mainHeight,'nettype'=>'mainnet','synchronized'=>true,
         'offline'=>false,'status'=>'OK','untrusted'=>false];
 },str_repeat('f',64));
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
-rejectsCrypto(fn()=>LiveRuntime::begin((int)$liveInvoice->id,(int)$user->id,$mainClient,$mainWallet),'live deployment gate ignored');
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=1');
+$liveMode=static fn(string $v)=>$liveGateway->settings()->where('key','checkout_mode')->update(['value'=>$v]);
+$liveMode('disabled');
+rejectsCrypto(fn()=>LiveRuntime::begin((int)$liveInvoice->id,(int)$user->id,$mainClient,$mainWallet),'disabled checkout started');
+$liveMode('verified_auto');
 putenv('PAYWARR_MONEROPAY_RATE_DEMO_KEY=fixture-key');
 Cache::forget('paywarr:moneropay:market-rates:v1');
 Http::fake(['https://api.coingecko.com/api/v3/simple/price*'=>static fn()=>Http::response([
@@ -77,10 +78,10 @@ LiveRuntime::refresh((int)$liveInvoice->id,$mainClient,$mainWallet);
 checkCrypto($liveInvoice->fresh()->status==='pending'&&$liveInvoice->transactions()->count()===0&&
     LiveRuntime::find((int)$liveInvoice->id)['state']==='wallet_pending','provider-only or wrong wallet evidence credited');
 $walletAmount=$mainAmount;
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
+$liveMode('disabled');
 rejectsCrypto(fn()=>LiveRuntime::refresh((int)$liveInvoice->id,$mainClient,$mainWallet),'live kill switch ignored');
 checkCrypto($liveInvoice->fresh()->status==='pending','disabled live credited');
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=1');
+$liveMode('verified_auto');
 LiveRuntime::refresh((int)$liveInvoice->id,$mainClient,$mainWallet);
 checkCrypto($liveInvoice->fresh()->status==='paid'&&$liveInvoice->transactions()->count()===1&&
     LiveRuntime::find((int)$liveInvoice->id)['state']==='credited','native XMR credit failed');
@@ -122,6 +123,5 @@ $readOnlyLinks=\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoice
 checkCrypto(isset($readOnlyLinks[$liveInvoice->id])===($nativeInvoicePage==='view'),'read-only staff link did not respect native page availability');
 Auth::login($user);
 checkCrypto(\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([$liveInvoice->id])===[],'customer got native admin invoice link');
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
 putenv('PAYWARR_MONEROPAY_RATE_DEMO_KEY');
 echo "MONEROPAY-NATIVE-CREDIT-INTEGRATION-OK\n";

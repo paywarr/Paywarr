@@ -33,6 +33,7 @@ choose the new one. A shop on the Paywarr Theme gets a new design, and a shop on
 
 ### Better
 
+- **Bitcoin and Monero are turned on in the admin only.** `PAYWARR_BTCPAY_LIVE_ENABLED`, `PAYWARR_BTCPAY_SANDBOX_ENABLED`, `PAYWARR_MONEROPAY_LIVE_ENABLED`, `PAYWARR_MONEROPAY_SANDBOX_ENABLED`, `PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS` and `PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS` are no longer read and can be removed. A gateway they held back is set to Off by the update; choose its network again. Monero's sandbox is now offered to staff only, like Bitcoin's.
 - The checkout always says what is paid later, and a page with several subscriptions shows what differs between them.
 - Before a customer writes a ticket, the page says what is known to be wrong on their servers. A number in the menu counts new answers.
 - Pages no longer wait for Tracearr, Tautulli, Sonarr or Radarr when there is an earlier answer to show. The admin's menu opens faster in shops with many subscriptions.

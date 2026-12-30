@@ -248,7 +248,7 @@ final class LiveRuntime
 
     public static function sweep(): void
     {
-        if (!Schema::hasTable(self::TABLE)||(!LivePolicy::deploymentEnabled()&&!LivePolicy::sandboxDeploymentEnabled())) { return; }
+        if (!Schema::hasTable(self::TABLE)) { return; }
         $network=self::network(self::record());
         if ($network===null) { return; }
         DB::table(self::TABLE)->where('network',$network)->where('state','creating')->where('updated_at','<=',now()->subMinutes(10))

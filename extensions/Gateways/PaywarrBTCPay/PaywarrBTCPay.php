@@ -21,7 +21,7 @@ final class PaywarrBTCPay extends Gateway
     {
         $fields=[
             ['name'=>'checkout_mode','label'=>__('Network'),'type'=>'select','required'=>true,'default'=>'disabled',
-                'description'=>__('Sandbox pays the invoice and activates the service with test coins. It is offered only to staff who manage gateways and requires PAYWARR_BTCPAY_SANDBOX_ENABLED=1 on a test installation. Mainnet needs PAYWARR_BTCPAY_LIVE_ENABLED=1 and verified readiness. The two switches cannot be on together.'),
+                'description'=>__('Mainnet takes real Bitcoin from customers as soon as it is saved. Sandbox pays the invoice and activates the service with test coins, and is offered only to staff who manage gateways.'),
                 'options'=>['disabled'=>__('Off'),'sandbox'=>__('Sandbox: test coins pay the invoice and activate the service'),'mainnet'=>__('Mainnet: real Bitcoin')]],
             ['name'=>'lightning','label'=>__('Also offer Lightning'),'type'=>'checkbox','default'=>false,'database_type'=>'boolean',
                 'description'=>__('Needs a Lightning node connected to the store in BTCPay Server.')],

@@ -79,6 +79,7 @@ async function checkZoom(page, choice, radio, width, scheme, subject) {
                 await banner.waitFor({state:'hidden'});
             }
             assert.equal(await page.locator('[data-paywarr-gateway-coin="BTC"]').count(),0,'staff-only Bitcoin sandbox offered to a customer');
+            assert.equal(await page.locator('[data-paywarr-gateway-coin="XMR"]').count(),0,'staff-only Monero sandbox offered to a customer');
             const fixture=page.getByText('Payment feedback fixture',{exact:true});
             const pay=page.locator('button[wire\\:click="processPayment"]');
             const alert=page.locator('[data-paywarr-payment-error]');
@@ -91,25 +92,6 @@ async function checkZoom(page, choice, radio, width, scheme, subject) {
             assert.ok(await fixtureRadio.evaluate(e=>{ const s=getComputedStyle(e); return e.matches(':focus-visible')&&((s.outlineStyle!=='none'&&parseFloat(s.outlineWidth)>0)||s.boxShadow!=='none'); }),'keyboard focus indicator missing');
             await checkTextContrast(fixture,'payment method title');
             await checkZoom(page,page.locator('[data-paywarr-payment-choice]').filter({has:fixture}),fixtureRadio,width,scheme,'payment');
-            const xmr=page.locator('[data-paywarr-gateway-coin="XMR"]');
-            await xmr.waitFor();
-            assert.equal(await xmr.getAttribute('data-paywarr-gateway-mode'),'sandbox');
-            assert.match(await xmr.innerText(),/Monero \(XMR\) — Stagenet sandbox/);
-            const xmrMethod=page.locator('[data-paywarr-payment-choice]').filter({has:xmr});
-            const xmrRadio=xmrMethod.getByRole('radio');
-            await xmrRadio.focus();
-            await page.keyboard.press('Space');
-            assert.ok(await xmrRadio.isChecked(),'Monero not keyboard selectable');
-            assert.match(await xmrMethod.innerText(),/Test coins only\. Pays the invoice and activates test services\./);
-            assert.match(await xmrMethod.innerText(),/Gateway name: Monero live label fixture/);
-            assert.ok(await xmr.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1),'Monero mode overflows mobile dialog');
-            await checkTextContrast(xmr,'Monero network title');
-            await checkZoom(page,xmrMethod,xmrRadio,width,scheme,'xmr');
-            if(shots) await page.screenshot({path:path.join(shots,`${pack}-xmr-selector-${width}-${scheme}.png`)});
-            // Return to the failure fixture before clicking Pay. Never submit the XMR method.
-            await fixtureRadio.focus();
-            await page.keyboard.press('Space');
-            assert.ok(await fixtureRadio.isChecked());
             if (shots) await page.screenshot({path:path.join(shots,`${pack}-payment-choice-${width}-${scheme}.png`)});
             await pay.click();
             await alert.waitFor();
@@ -168,6 +150,21 @@ async function checkZoom(page, choice, radio, width, scheme, subject) {
             await checkTextContrast(btc,'Bitcoin network title');
             await checkZoom(staff,method,btcRadio,width,scheme,'btc');
             if(shots) await staff.screenshot({path:path.join(shots,`${pack}-btc-selector-${width}-${scheme}.png`)});
+            const xmr=staff.locator('[data-paywarr-gateway-coin="XMR"]');
+            await xmr.waitFor();
+            assert.equal(await xmr.getAttribute('data-paywarr-gateway-mode'),'sandbox');
+            assert.match(await xmr.innerText(),/Monero \(XMR\) — Stagenet sandbox/);
+            const xmrMethod=staff.locator('[data-paywarr-payment-choice]').filter({has:xmr});
+            const xmrRadio=xmrMethod.getByRole('radio');
+            await xmrRadio.focus();
+            await staff.keyboard.press('Space');
+            assert.ok(await xmrRadio.isChecked(),'Monero not keyboard selectable');
+            assert.match(await xmrMethod.innerText(),/Test coins only\. Pays the invoice and activates test services\./);
+            assert.match(await xmrMethod.innerText(),/Gateway name: Monero live label fixture/);
+            assert.ok(await xmr.evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().right<=innerWidth+1),'Monero mode overflows mobile dialog');
+            await checkTextContrast(xmr,'Monero network title');
+            await checkZoom(staff,xmrMethod,xmrRadio,width,scheme,'xmr');
+            if(shots) await staff.screenshot({path:path.join(shots,`${pack}-xmr-selector-${width}-${scheme}.png`)});
             if(width===768&&scheme==='dark'){
                 const id=(await btcRadio.getAttribute('value')).replace(/^gateway-/,'');
                 assert.match(id,/^\d+$/,'expected native gateway record');

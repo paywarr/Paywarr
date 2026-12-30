@@ -38,7 +38,7 @@ checkCrypto(ConfigStore::values('mainnet')['URL']==='','Stagenet settings leaked
 ConfigStore::save('stagenet',['PASSWORD'=>'','RPC_PASSWORD'=>''],(int)$user->id);
 checkCrypto(ConfigStore::values('stagenet')['PASSWORD']==='fixture-provider-secret'&&ConfigStore::values('stagenet')['RPC_PASSWORD']==='fixture-rpc-secret','blank replacement lost password');
 rejectsCrypto(fn()=>ConfigStore::save('mainnet',['URL'=>'http://moneropay-stagenet:5000'],(int)$user->id),'mainnet plaintext accepted');
-rejectsCrypto(fn()=>ConfigStore::save('stagenet',['URL'=>'http://moneropay-stagenet:5000'],(int)$user->id),'unapproved internal HTTP accepted');
+rejectsCrypto(fn()=>ConfigStore::save('stagenet',['URL'=>'http://moneropay.example:5000'],(int)$user->id),'plain HTTP outside Docker accepted');
 checkCrypto(ConfigStore::values('stagenet')['URL']==='https://config-stage.example','failed validation modified saved settings');
 
 Http::fake([
@@ -64,17 +64,18 @@ Http::fake([
 ]);
 checkCrypto(MoneroPayClient::configured()->healthy(),'saved API endpoint health failed');
 checkCrypto(WalletRpc::configured()->status()===['network'=>'stagenet','height'=>500,'wallet_matches'=>true],'saved wallet diagnostic failed');
-putenv('PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS=moneropay-stagenet');
 ConfigStore::save('stagenet',['URL'=>'http://moneropay-stagenet:5000'],(int)$user->id);
 checkCrypto(MoneroPayClient::configured()->url==='http://moneropay-stagenet:5000','allowed Docker DNS failed');
 putenv('PAYWARR_MONEROPAY_STAGE_URL');
-// Public Stagenet daemon opt-in applies only to its own URL and never mainnet.
-putenv('PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS=http://stage-daemon.example:38089');
+// Plain HTTP to a public Stagenet daemon: never on mainnet, for the wallet or API, or with credentials.
 checkCrypto(\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy::daemonEndpoint('http://stage-daemon.example:38089','stagenet')==='http://stage-daemon.example:38089','explicit public stage daemon rejected');
 rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy::daemonEndpoint('http://stage-daemon.example:38089','mainnet'),'mainnet accepted public plaintext daemon');
 rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy::endpoint('http://stage-daemon.example:38089','stagenet'),'daemon exception leaked to wallet/API');
-rejectsCrypto(fn()=>\Paymenter\Extensions\Gateways\PaywarrMoneroPay\ConfigPolicy::daemonEndpoint('http://stage-daemon.example:38090','stagenet'),'unlisted port accepted');
-putenv('PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS');
+$cfgDaemon=ConfigStore::values('stagenet')['DAEMON_RPC_URL'];
+ConfigStore::save('stagenet',['DAEMON_RPC_URL'=>'http://stage-daemon.example:38089','DAEMON_AUTH'=>'basic','DAEMON_USER'=>'fixture','DAEMON_PASSWORD'=>'fixture'],(int)$user->id);
+try { WalletRpc::inspectDaemon('stagenet'); throw new LogicException('credentials sent in plain text'); }
+catch (RuntimeException $e) { checkCrypto($e->getMessage()==='Public HTTP daemon must be unauthenticated','credentials sent to a public HTTP daemon'); }
+ConfigStore::save('stagenet',['DAEMON_RPC_URL'=>$cfgDaemon,'DAEMON_AUTH'=>'none','DAEMON_USER'=>''],(int)$user->id,['DAEMON_PASSWORD']);
 ConfigStore::save('stagenet',['WALLET_PRIMARY'=>''],(int)$user->id);
 checkCrypto(WalletRpc::inspectWallet('stagenet')['address']===$cfgPrimary,'read-only address discovery failed');
 checkCrypto(ConfigStore::values('stagenet')['WALLET_PRIMARY']==='','discovery silently pinned address');
@@ -89,5 +90,4 @@ Http::fake(['https://config-daemon.example/json_rpc'=>static function($request) 
 checkCrypto(WalletRpc::inspectDaemon('stagenet')['height']===501,'authenticated daemon check failed');
 ConfigStore::save('stagenet',['DAEMON_AUTH'=>'none','DAEMON_USER'=>''],(int)$user->id,['DAEMON_PASSWORD']);
 checkCrypto(ConfigStore::values('stagenet')['DAEMON_PASSWORD']==='','explicit secret clearing failed');
-putenv('PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS');
 echo "MONEROPAY-CONFIG-INTEGRATION-OK\n";

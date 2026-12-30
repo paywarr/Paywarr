@@ -26,7 +26,7 @@ final class PaywarrMoneroPay extends Gateway
     {
         try {
             $network=LivePolicy::network($this->config);
-            if ($type!=='invoice'||!Auth::check()||$network===null||
+            if ($type!=='invoice'||!Auth::check()||$network===null||($network==='stagenet'&&!MoneroAccess::canConfigure(Auth::user()))||
                 !\Illuminate\Support\Facades\Schema::hasTable('paywarr_monero_live_attempts')||
                 ($network==='mainnet'&&!MarketRates::configured())||!in_array($currency,FiatQuote::CURRENCIES,true)||
                 !LiveRuntime::enabled(LiveRuntime::record(),$network)) { return false; }
@@ -44,7 +44,8 @@ final class PaywarrMoneroPay extends Gateway
     {
         try {
             $network=LivePolicy::network($this->config);
-            if (!Auth::check()||$network===null) {
+            // Test coins are free: only staff may pay with them.
+            if (!Auth::check()||$network===null||($network==='stagenet'&&!MoneroAccess::canConfigure(Auth::user()))) {
                 throw new \RuntimeException('Checkout disabled');
             }
             LiveRuntime::begin((int)$invoice->id,(int)Auth::id(),MoneroPayClient::configured($network),WalletRpc::configured($network));

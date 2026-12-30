@@ -49,8 +49,7 @@ case "${DB:-sqlite}" in
   *) echo "Unknown database: $DB" >&2; exit 2 ;;
 esac
 docker run -d --name "$NAME" --network "$NAME" "${db[@]}" -p "127.0.0.1:$PORT:80" -v "$ROOT:/pw-source:ro" --entrypoint /bin/ash -e PAYWARR_OVERLAY=1 \
-  -e APP_URL="http://127.0.0.1:$PORT" -e SITE_NAME=Smoke -e PAYWARR_MONEROPAY_LIVE_ENABLED=0 -e PAYWARR_MONEROPAY_SANDBOX_ENABLED=1 \
-  -e PAYWARR_BTCPAY_LIVE_ENABLED=0 -e PAYWARR_BTCPAY_SANDBOX_ENABLED=1 \
+  -e APP_URL="http://127.0.0.1:$PORT" -e SITE_NAME=Smoke \
   "$IMAGE" /pw-source/tests/overlay/entrypoint.sh >/dev/null
 code=000
 for _ in $(seq 1 90); do

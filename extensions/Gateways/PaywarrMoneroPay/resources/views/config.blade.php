@@ -28,7 +28,7 @@
             <label for="monero-URL" class="block">{{ __('API base URL') }}</label>
             <input id="monero-URL" name="URL" type="url" maxlength="512" value="{{ $values['URL'] }}" placeholder="{{ $network==='stagenet'?'http://moneropay-stagenet:5000':'https://moneropay.example' }}" class="w-full rounded border border-neutral bg-background-secondary p-2">
             @if($network==='stagenet')
-                <p class="text-sm">{{ __('Internal HTTP is allowed only for Docker DNS names explicitly authorized by the deployment.') }} {{ implode(', ',$httpHosts) }}</p>
+                <p class="text-sm">{{ __('HTTPS, or a container on the Docker network by its name.') }}</p>
             @endif
             <label for="monero-USER" class="block">{{ __('API username') }}</label>
             <input id="monero-USER" name="USER" value="{{ $values['USER'] }}" maxlength="512" class="w-full rounded border border-neutral bg-background-secondary p-2" autocomplete="off">

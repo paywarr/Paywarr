@@ -15,7 +15,7 @@ final class ConfigPolicy
         return match($network){'stagenet'=>'PAYWARR_MONEROPAY_STAGE_','mainnet'=>'PAYWARR_MONEROPAY_LIVE_',default=>throw new RuntimeException('Invalid network')};
     }
 
-    public static function endpoint(string $url,string $network,array $hosts=[]): string
+    public static function endpoint(string $url,string $network): string
     {
         self::prefix($network);
         if (strlen($url)>512||!filter_var($url,FILTER_VALIDATE_URL)||preg_match('/[\x00-\x20\x7f\\\\]/',$url)) {
@@ -28,26 +28,29 @@ final class ConfigPolicy
         }
         $scheme=$parts['scheme']??'';
         if ($scheme==='https') { return rtrim($url,'/'); }
-        // Plain HTTP is opt-in at deployment level, for exact internal Docker DNS names only.
-        if ($scheme==='http'&&$network==='stagenet'&&preg_match('/\A[a-z][a-z0-9-]{0,62}\z/',$host)&&
-            $host!=='localhost'&&in_array($host,$hosts,true)) { return rtrim($url,'/'); }
-        throw new RuntimeException('HTTPS required unless an internal Stagenet hostname is explicitly allowed');
+        if ($scheme==='http'&&$network==='stagenet'&&self::internal($url)) { return rtrim($url,'/'); }
+        throw new RuntimeException('HTTPS required, except for a Stagenet container by its name');
     }
 
-    public static function httpHosts(): array
+    /** A container's name on the Docker network. It has no dot, so it is never an address on the internet. */
+    public static function internal(string $url): bool
     {
-        return array_values(array_filter(array_map('trim',explode(',',strtolower((string)getenv('PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS'))))));
+        $host=strtolower((string)parse_url($url,PHP_URL_HOST));
+        return $host!=='localhost'&&preg_match('/\A[a-z][a-z0-9-]{0,62}\z/',$host)===1;
     }
 
-    /** Public plaintext daemon is an explicit, credential-free Stagenet exception only. */
+    /** A public Stagenet daemon may be plain HTTP. WalletRpc never sends it credentials. */
     public static function daemonEndpoint(string $url,string $network): string
     {
-        try { return self::endpoint($url,$network,self::httpHosts()); }
+        try { return self::endpoint($url,$network); }
         catch (RuntimeException $e) {
-            $allowed=array_map('trim',explode(',',(string)getenv('PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS')));
+            // An address on the own network is the administrator's to choose; this machine and cloud metadata are not.
+            $host=strtolower((string)parse_url($url,PHP_URL_HOST));
+            $number=preg_match('/(\A|\.)[0-9][^.]*\.?\z/',$host)===1;
+            if (preg_match('/(\A|\.)localhost\.?\z/',$host)||
+                ($number&&!filter_var($host,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4|FILTER_FLAG_NO_RES_RANGE))) { throw $e; }
             if ($network==='stagenet'&&strlen($url)<=512&&filter_var($url,FILTER_VALIDATE_URL)&&
-                preg_match('~\Ahttp://[a-zA-Z0-9.-]+:[0-9]{1,5}/?\z~',$url)&&
-                in_array(rtrim($url,'/'),$allowed,true)) { return rtrim($url,'/'); }
+                preg_match('~\Ahttp://[a-zA-Z0-9.-]+:[0-9]{1,5}/?\z~',$url)) { return rtrim($url,'/'); }
             throw $e;
         }
     }

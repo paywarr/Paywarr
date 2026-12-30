@@ -44,12 +44,9 @@ final class Runtime
     /** disabled, test or live. Anything else, such as a value from the retired version, is disabled. */
     public static function mode(array $config): string
     {
-        // The two deployment switches exclude each other: with both on, neither is.
-        $live=getenv('PAYWARR_BTCPAY_LIVE_ENABLED')==='1'; $sandbox=getenv('PAYWARR_BTCPAY_SANDBOX_ENABLED')==='1';
         return match ($config['checkout_mode']??null) {
-            'testnet'=>'test',
-            'sandbox'=>$sandbox&&!$live?'test':'disabled',
-            'mainnet'=>$live&&!$sandbox?'live':'disabled',
+            'testnet','sandbox'=>'test',
+            'mainnet'=>'live',
             default=>'disabled',
         };
     }
