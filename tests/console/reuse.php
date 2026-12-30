@@ -39,6 +39,19 @@ try {
     Paywarr::updateGlobalSettings(['play_source' => 'tracearr']);
     Paywarr::storePut('stats_moved', null);
 
+    // A shop that has only Paywarr Stats yet: no Paywarr server, no settings. The menu and the numbers still open.
+    DB::beginTransaction();
+    Server::where('extension', 'Paywarr')->get()->each->delete();
+    DB::table('properties')->where('model_type', 'paywarr')->delete();
+    DB::table('settings')->where('key', 'like', 'paywarr%')->delete();
+    Paywarr::forgetGlobalSettings();
+    $check((new Paywarr([]))->silos() === [], 'no server: no Silo, and no error');
+    $check(is_array((new PaywarrStats([]))->overview()), 'and Paywarr Stats has its overview');
+    Standing::all();
+    DB::rollBack();
+    Paywarr::forgetGlobalSettings();
+    Illuminate\Support\Facades\Cache::flush();
+
     // Nothing of its own: no fields, nothing to move, nothing to look at.
     $own($empty);
     $check($fields() === [] && StatsConnections::left() === [] && !StatsConnections::canUndo() && Standing::find('stats:own') === null, 'a new shop never sees the old fields');

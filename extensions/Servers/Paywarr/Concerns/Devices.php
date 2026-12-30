@@ -436,13 +436,21 @@ trait Devices
     public function silos(): array
     {
         $silos = $seen = [];
+        $servers = [];
+        foreach ($this->additionalServerRecords() as $server) {
+            $servers[] = [$server, self::serverSettings($server)];
+        }
+        // Before anything else is read: a shop without a Paywarr server has no settings to read it from.
+        $servers = array_filter($servers, fn (array $one) => self::serverType($one[1]) === 'silo');
+        if ($servers === []) {
+            return [];
+        }
         $links = $this->playServers();
         $theirs = array_filter($this->playSourceKind() === 'tracearr' ? $this->watchedServers() ?? [] : [], fn ($one) => $one['type'] === 'silo');
         $loose = array_diff(array_column($theirs, 'id'), array_column($links, 'id')) !== [];
-        foreach ($this->additionalServerRecords() as $server) {
-            $settings = self::serverSettings($server);
+        foreach ($servers as [$server, $settings]) {
             [$url, $key] = [trim((string) ($settings['host'] ?? '')), trim((string) ($settings['api_key'] ?? ''))];
-            if (self::serverType($settings) !== 'silo' || $url === '' || $key === '') {
+            if ($url === '' || $key === '') {
                 continue;
             }
             $identity = (new static($settings))->connectionIdentity();
