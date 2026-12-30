@@ -18,5 +18,6 @@ cp -R /tmp/pw-packs/public/. public/
 for patch in server-identity server-label dashboard-hook product-form config-options customer-theme auth-security open-plans gateway-options; do
   sh "/pw-source/tools/paymenter-$patch.sh" /app
 done
+php /pw-source/tools/paymenter-guided-gateway.php /app
 php /pw-source/tools/paymenter-monero-form.php /app
 exec /bin/ash /pw-source/docker/entrypoint.sh supervisord -n -c /etc/supervisord.conf
