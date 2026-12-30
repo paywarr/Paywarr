@@ -4,7 +4,6 @@ namespace Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages;
 
 use App\Admin\Resources\RoleResource;
 use App\Admin\Resources\UserResource;
-use App\Models\User;
 use Filament\Pages\Page;
 use Paymenter\Extensions\Others\PaywarrConsole\InConsole;
 
@@ -29,7 +28,6 @@ class Staff extends Page
 
     protected function getViewData(): array
     {
-        return ['people' => UserResource::getEloquentQuery()->reorder()->whereNotNull('role_id')->with('role')->withMax('sessions', 'last_activity')->orderBy('first_name')->orderBy('id')->get()
-            ->each(fn (User $user) => $user->setAttribute('two_step', filled($user->getRawOriginal('tfa_secret'))))];
+        return ['people' => UserResource::getEloquentQuery()->reorder()->whereNotNull('role_id')->with('role')->withMax('sessions', 'last_activity')->orderBy('first_name')->orderBy('id')->get()];
     }
 }
