@@ -9,7 +9,7 @@ choose the new one. A shop on the Paywarr Theme gets a new design, and a shop on
 
 ### Before you update
 
-- **Back up the database, the key (`/app/var`) and the uploads.** The image goes from Paymenter 1.5.9 to 1.6.1 and the database gets new tables. Going back to 2.29.0 needs that backup.
+- **Back up the database, the key (`/app/var`) and the uploads.** The image goes from Paymenter 1.5.9 to 1.6.2 and the database gets new tables. Going back to 2.29.0 needs that backup.
 - **With the built-in database (SQLite)** the image also copies the database by itself before the upgrade, to `database-before-upgrade.sqlite` in `/app/var`. It needs as much free room as the database takes. If the copy fails, the container stops, changes nothing and says why in its log. Delete the file when you no longer need it. It holds your customers' data and does not replace a backup of the whole folder.
 - **With MariaDB the shop does not start before you confirm the backup,** when a media server was added in 2.29.0 or earlier. Stop the container, take the backup, and add the variable `PAYWARR_SERVER_IDENTITY_CUTOVER` with the value `1` (in Unraid: Edit → Add another Path, Port, Variable). Then update and start. Without it the container stops and changes nothing. Remove the variable when the shop runs. The same goes for an installation without Docker, whatever its database ([why](docs/server-identity-migration.md)).
 - **A shop on the Paywarr Theme** (now called Paywarr V2) opens in the new Paywarr Default, with its own texts, logo, pictures, layout and accent. Other colors do not come along. The old design can be chosen again under Settings → Theme ([how](docs/theme.md)). Shops on another design are not touched.
@@ -46,6 +46,7 @@ choose the new one. A shop on the Paywarr Theme gets a new design, and a shop on
 - **What a customer watched** is now matched by user name **and** server everywhere. Before, two customers with the same name on two servers could be shown each other's titles or devices, or have their streams counted together.
 - A poster on a customer's page is only given to the customer it was shown to.
 - No connection to a service follows a redirect to another address, and errors no longer show the address. A saved key is only sent to the address it was saved for.
+- Paymenter 1.6.2, with its own security fix. Its safer texts in confirmation dialogs are in Paywarr's designs too.
 - Tautulli's key is sent in a header instead of the address, from Tautulli 2.18.0.
 
 ### Fixed

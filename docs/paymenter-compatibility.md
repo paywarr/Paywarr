@@ -8,6 +8,9 @@ The Paymenter check is scheduled at 06:17 UTC once the workflow is on the defaul
 
 A separate reporting job updates a GitHub compatibility review issue and writes version-specific evidence to `compatibility-status/paymenter-status.json`. This branch is informational and is never a release source. Failed or cancelled checks do not approve anything. The discovery job has no registry write permissions and cannot change the approved base.
 
+The upgrade is tested in two parts: the same Paywarr from the pinned Paymenter to the new one (`docker/upgrade-next.sh`), and the whole way
+from the published 2.28.0 with rollback (`docker/upgrade-test.sh`). Both on SQLite and MariaDB.
+
 ## Automated candidate PR
 
 After candidate gates pass and the exact tested develop revision is still current, a separate credentialed job can create one PR from `compat/paymenter-<version>-<source>` to develop. It changes only the Dockerfile pin and immutable evidence in `paymenter-candidate.json`; it does not execute the tested source, force-push, merge, or edit the stable approval list.
@@ -47,7 +50,7 @@ A successful checksum is not proof of database consistency. Test restore before 
 
 The develop image `ghcr.io/paywarr/paywarr:2.29.0-dev.f649a65dac92` used the pinned Paymenter v1.6.1 and was published and pulled back by [Dev image job 156733164320](https://github.com/paywarr/Paywarr/actions/runs/50785314740/job/156733164320), manifest `sha256:57fcae989d3fb961aa129d30f29b1cb2d1005a639b4fb4228b664b9070edae26`. The mutable `dev` alias resolved to that manifest at the time. The job reports smoke, upgrade, restart and restore checks; the complete run includes SQLite/MariaDB crypto and admission integration. The candidate upstream reference is recorded in [`paymenter-candidate.json`](../paymenter-candidate.json). This verifies that specific **Dev** checkpoint, not a later commit or the stable channel.
 
-`paymenter-compat.json` is the separate stable approval list, not the Dev evidence record. A version is added only with separate owner authorization and the exact stable candidate gates. The owner approved v1.6.1 for stable on 2026-12-22, on the candidate in `paymenter-candidate.json`. Keep main, stable and latest unchanged during develop verification. Remaining live crypto verification is tracked in #191 and #193.
+`paymenter-compat.json` is the separate stable approval list, not the Dev evidence record. A version is added only with separate owner authorization and the exact stable candidate gates. The owner approved v1.6.1 for stable on 2026-12-22, on the candidate in `paymenter-candidate.json`. v1.6.2 (29 December 2026, with a security fix) is pinned on develop and awaits that approval. Keep main, stable and latest unchanged during develop verification. Remaining live crypto verification is tracked in #191 and #193.
 
 ## Verification limits
 
