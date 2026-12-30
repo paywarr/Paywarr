@@ -59,7 +59,7 @@ class PaywarrCustomers extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Customers';
 
-    protected static ?string $title = 'Paywarr customers';
+    protected static ?string $title = 'Customers';
 
     protected static ?string $slug = 'paywarr-customers';
 
@@ -77,7 +77,7 @@ class PaywarrCustomers extends Page implements HasTable
     {
         $user = $this->customer ? User::find($this->customer) : null;
 
-        return $user ? (trim($user->first_name . ' ' . $user->last_name) ?: $user->email) : 'Paywarr customers';
+        return $user ? (trim($user->first_name . ' ' . $user->last_name) ?: $user->email) : 'Customers';
     }
 
     /** How many customers need a look: link used without a user, or left the Discord. */

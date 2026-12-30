@@ -86,6 +86,18 @@ trait FreeAccess
         return !$this->isTrial($settings) && !$this->isGift($settings) && !$this->isTopUp($settings);
     }
 
+    /** Whether anyone has a free subscription right now. Users without a subscription are only known to the media server. */
+    public function freeInUse(): bool
+    {
+        foreach (Service::where('status', 'active')->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))->with('product.settings')->lazy() as $service) {
+            if ($this->isFreeSubscription($service, ExtensionHelper::settingsToArray($service->product->settings ?? []))) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /** A free subscription: price 0 (not a trial, gift card or top-up), or a product with "Free access". */
     public function isFreeSubscription(Service $service, array $settings): bool
     {

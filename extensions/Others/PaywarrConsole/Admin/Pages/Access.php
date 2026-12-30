@@ -32,6 +32,18 @@ class Access extends Page
         return class_exists(Paywarr\PaywarrShopAccess::class) && Paywarr\PaywarrShopAccess::canAccess();
     }
 
+    /** Null when it cannot be read: shown as unknown, never as open or closed. */
+    private function known(callable $ask): ?bool
+    {
+        try {
+            return $ask();
+        } catch (Throwable $e) {
+            report($e);
+
+            return null;
+        }
+    }
+
     protected function getViewData(): array
     {
         try {
@@ -52,8 +64,8 @@ class Access extends Page
                     ['ri-file-user-line', __('By application'), __('People answer your questions and you decide.'), $mode === 'application' && $settings['open'], $store->pendingCount(), $url],
                     ['ri-mail-send-line', __('By invitation'), __('You send a code to an email address.'), $mode !== 'public', count($store->recent(limit: 100, state: 'invited')['items']), $url],
                     ['ri-vip-crown-line', __('By paying'), __('A product or a fee opens the door.'), AdmissionPayments::open() || OneTimeAccess::open(), $pools['premium']['reserved'] ?? 0, $url],
-                    ['ri-gift-line', __('For free'), __('People you let in without paying.'), true, null, $may(Paywarr\PaywarrFree::class)],
-                    ['ri-hourglass-line', __('Waiting list'), __('For when every place is taken.'), true, count(Core::waitlist()), $may(Paywarr\PaywarrWaitlist::class)],
+                    ['ri-gift-line', __('For free'), __('People you let in without paying.'), $this->known(fn () => (new Core([]))->freeInUse()), null, $may(Paywarr\PaywarrFree::class), [__('In use'), __('Not in use')]],
+                    ['ri-hourglass-line', __('Waiting list'), __('For when every place is taken.'), $this->known(fn () => Core::waitlistOpen()), count(Core::waitlist()), $may(Paywarr\PaywarrWaitlist::class)],
                 ]];
         } catch (Throwable $e) {
             report($e);
