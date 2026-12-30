@@ -91,7 +91,14 @@
 #paywarr-requests .pr-empty-action { margin-top: .8rem; }
 #paywarr-requests .pr-h { font-size: 1.3rem; letter-spacing: -.015em; }
 #paywarr-requests .pr-results { margin-top: 1rem; }
+#paywarr-requests .pr-results.pr-grid { grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr)); gap: 1.5rem 1.1rem; }
+#paywarr-requests .pr-results .pr-tile { display: flex; flex-direction: column; }
+#paywarr-requests .pr-results .pr-tile strong { display: block; line-height: 1.3; overflow-wrap: anywhere; }
+#paywarr-requests .pr-results .pr-tile .pr-button { display: block; width: 100%; min-height: 2.75rem; margin-top: .6rem; padding-inline: .5rem; font-size: .9rem; }
+/* Lines side by side where there is room for more than one. */
+#paywarr-requests .pr-columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr)); column-gap: 2.5rem; }
 @media (max-width: 540px) {
+    #paywarr-requests .pr-results.pr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem .8rem; }
     #paywarr-requests .pr-hero > div { min-width: 0; }
     #paywarr-requests .pr-hero .pr-quota { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
     #paywarr-requests .pr-results .pr-line { flex-wrap: wrap; }

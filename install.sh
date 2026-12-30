@@ -1,5 +1,5 @@
 #!/bin/bash
-# Installs Paywarr (the "Wizarr" server extension) into Paymenter.
+# Installs Paywarr (the Paywarr server extension) into Paymenter.
 #
 #   bash install.sh                      # Paymenter in /opt/paymenter
 #   bash install.sh /var/www/paymenter   # Paymenter somewhere else
@@ -15,7 +15,9 @@ PAYMENTER="${PAYMENTER%/}"
 SOURCE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SOURCE="$SOURCE_ROOT/extensions/Servers/Paywarr"
 EXTENSIONS="$PAYMENTER/extensions"
-TARGET="$EXTENSIONS/Servers/Wizarr"
+TARGET="$EXTENSIONS/Servers/Paywarr"
+LEGACY="$EXTENSIONS/Servers/Wizarr"
+LEGACY_DEFAULT="$PAYMENTER/extensions_default/Servers/Wizarr"
 
 if [ ! -f "$SOURCE/Paywarr.php" ]; then
   echo "Cannot find the extension at $SOURCE" >&2
@@ -29,11 +31,24 @@ if [ ! -d "$EXTENSIONS" ]; then
 fi
 
 # Paymenter only copies its built-in extensions into this folder while it is
-# EMPTY. Putting Wizarr there first would leave you without the Stripe gateway.
+# EMPTY. Putting Paywarr there first would leave you without the Stripe gateway.
 if [ ! -d "$EXTENSIONS/Gateways/Stripe" ]; then
   echo "Paymenter has not set up $EXTENSIONS yet (no Gateways/Stripe in it)." >&2
   echo "Start Paymenter once and wait for it to finish booting, then run this again." >&2
   exit 1
+fi
+
+# Legacy folders are not removed automatically: migration requires downtime,
+# a consistent backup and an explicit choice. Preserve them outside discovery.
+if [ -e "$LEGACY" ] || [ -e "$LEGACY_DEFAULT" ]; then
+  if [ "${PAYWARR_SERVER_IDENTITY_CUTOVER:-}" != 1 ]; then
+    echo "Legacy Paywarr detected. Stop web/queue/scheduler, back up database, key and files, then use PAYWARR_SERVER_IDENTITY_CUTOVER=1. See docs/server-identity-migration.md." >&2
+    exit 1
+  fi
+  if [ -e "$TARGET" ]; then
+    echo "Mixed runtime identity folders; restore or inspect the stopped installation before retrying." >&2
+    exit 1
+  fi
 fi
 
 # One install at a time (where flock exists).
@@ -46,6 +61,7 @@ fi
 # OWNER, with file FROM renamed to TO. The copy is made beside TARGET (hidden,
 # so Paymenter does not see it) and swapped in when it is complete: stopped
 # half-way, the old TARGET is still there, or put back.
+PACK_STAGE=""
 STAGED=""
 SWAPPED_OLD=""
 SWAPPED_TARGET=""
@@ -54,6 +70,7 @@ finish() {
     mv -T "$SWAPPED_OLD" "$SWAPPED_TARGET" && echo "Stopped: the previous $SWAPPED_TARGET is back." >&2
   fi
   [ -z "$STAGED" ] || rm -rf "$STAGED"
+  [ -z "$PACK_STAGE" ] || rm -rf "$PACK_STAGE"
 }
 trap finish EXIT
 trap 'exit 130' INT
@@ -80,32 +97,60 @@ place() {
   SWAPPED_OLD=""
 }
 
-# The whole folder: PHP classes, routes.php, resources/views and lang. Paywarr.php
-# becomes Wizarr.php: Paymenter's saved extension identifier for upgrades and Paywarr Stats.
-place "$SOURCE" "$TARGET" "$EXTENSIONS/Gateways/Stripe" Paywarr.php:Wizarr.php
+# Canonical runtime only. In a stopped legacy install, keep old source
+# outside Paymenter's discovery paths for restore; never delete existing data.
+place "$SOURCE" "$TARGET" "$EXTENSIONS/Gateways/Stripe"
+if [ -e "$LEGACY" ] || [ -e "$LEGACY_DEFAULT" ]; then
+  legacy_backup="$(mktemp -d "$PAYMENTER/.paywarr-identity-backup.XXXXXX")"
+  chmod 700 "$legacy_backup"
+  [ ! -e "$LEGACY" ] || mv -T "$LEGACY" "$legacy_backup/extension"
+  [ ! -e "$LEGACY_DEFAULT" ] || mv -T "$LEGACY_DEFAULT" "$legacy_backup/default"
+  echo "Old extension source preserved at $legacy_backup; keep the pre-cutover database/key backup too."
+fi
 echo "Installed to $TARGET."
 place "$SOURCE_ROOT/extensions/Gateways/PaywarrCrypto" "$EXTENSIONS/Gateways/PaywarrCrypto" "$EXTENSIONS/Gateways/Stripe"
 place "$SOURCE_ROOT/extensions/Gateways/PaywarrBTCPay" "$EXTENSIONS/Gateways/PaywarrBTCPay" "$EXTENSIONS/Gateways/Stripe"
 place "$SOURCE_ROOT/extensions/Gateways/PaywarrMoneroPay" "$EXTENSIONS/Gateways/PaywarrMoneroPay" "$EXTENSIONS/Gateways/Stripe"
-echo "Installed MoneroPay Stagenet gateway and retired reconciliation extensions (live crypto checkout disabled)."
+echo "Installed the MoneroPay and BTCPay gateways and the retired Bitcart records (crypto checkout is off until you set it up)."
 
-# Paywarr Stats and Paywarr Seasons (Admin → Extensions → Install Extension) and
+# Paywarr Stats, Paywarr Seasons and Theme Studio (Admin → Extensions → Install Extension) and
 # the Paywarr theme (Admin → Settings → Theme), where this Paymenter has the folders for them.
 if [ -d "$EXTENSIONS/Others" ]; then
   place "$SOURCE_ROOT/extensions/Others/PaywarrStats" "$EXTENSIONS/Others/PaywarrStats" "$EXTENSIONS/Gateways/Stripe"
   echo "Installed Paywarr Stats to $EXTENSIONS/Others/PaywarrStats."
   place "$SOURCE_ROOT/extensions/Others/PaywarrSeasons" "$EXTENSIONS/Others/PaywarrSeasons" "$EXTENSIONS/Gateways/Stripe"
   echo "Installed Paywarr Seasons to $EXTENSIONS/Others/PaywarrSeasons."
+  place "$SOURCE_ROOT/extensions/Others/PaywarrThemeStudio" "$EXTENSIONS/Others/PaywarrThemeStudio" "$EXTENSIONS/Gateways/Stripe"
+  echo "Installed Paywarr Theme Studio to $EXTENSIONS/Others/PaywarrThemeStudio."
+  if [ -d "$PAYMENTER/public" ]; then
+    place "$SOURCE_ROOT/public/paywarr-console" "$PAYMENTER/public/paywarr-console" "$PAYMENTER/public"
+    place "$SOURCE_ROOT/extensions/Others/PaywarrConsole" "$EXTENSIONS/Others/PaywarrConsole" "$EXTENSIONS/Gateways/Stripe"
+    echo "Installed Paywarr Console to $EXTENSIONS/Others/PaywarrConsole. It is off until you install it under Extensions."
+  fi
 fi
 if [ -d "$PAYMENTER/themes" ] && [ -d "$PAYMENTER/public" ]; then
   place "$SOURCE_ROOT/themes/paywarr" "$PAYMENTER/themes/paywarr" "$PAYMENTER/themes"
   place "$SOURCE_ROOT/public/paywarr" "$PAYMENTER/public/paywarr" "$PAYMENTER/themes"
   echo "Installed the Paywarr theme to $PAYMENTER/themes/paywarr."
+  PACK_STAGE="$(mktemp -d)"
+  sh "$SOURCE_ROOT/tools/build-theme-packs.sh" "$SOURCE_ROOT/theme-packs" "$SOURCE_ROOT/themes/paywarr" "$PACK_STAGE"
+  for pack in "$PACK_STAGE/themes/"*; do
+    name="$(basename "$pack")"
+    place "$PACK_STAGE/public/$name" "$PAYMENTER/public/$name" "$PAYMENTER/public"
+    place "$pack" "$PAYMENTER/themes/$name" "$PAYMENTER/themes"
+  done
+  # Designs Paywarr no longer has. A shop still on one gets Paywarr Default, with its settings (paywarr:theme-check, below).
+  for name in paywarr-bento paywarr-cinema paywarr-modern-commerce paywarr-premium-portal; do
+    rm -rf "$PAYMENTER/themes/$name" "$PAYMENTER/public/$name"
+  done
 fi
 # Paywarr Admin Theme: the admin's look and scripts, the dashboard and the list tabs.
 if [ -d "$PAYMENTER/public" ]; then
   place "$SOURCE_ROOT/public/paywarr-admin" "$PAYMENTER/public/paywarr-admin" "$PAYMENTER/public"
   sh "$SOURCE_ROOT/tools/paywarr-admin-theme.sh" "$PAYMENTER"
+fi
+if [ -f "$PAYMENTER/bootstrap/app.php" ]; then
+  sh "$SOURCE_ROOT/tools/paymenter-server-identity.sh" "$PAYMENTER"
 fi
 sh "$SOURCE_ROOT/tools/paymenter-server-label.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-dashboard-hook.sh" "$PAYMENTER"
@@ -115,6 +160,9 @@ sh "$SOURCE_ROOT/tools/paymenter-customer-theme.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-auth-security.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-open-plans.sh" "$PAYMENTER"
 sh "$SOURCE_ROOT/tools/paymenter-gateway-options.sh" "$PAYMENTER"
+if [ -f "$EXTENSIONS/Others/PaywarrConsole/Guided/Guided.php" ]; then
+  php "$SOURCE_ROOT/tools/paymenter-guided-gateway.php" "$PAYMENTER"
+fi
 if [ -d "$PAYMENTER/app/Admin/Resources" ]; then
   php "$SOURCE_ROOT/tools/paymenter-monero-form.php" "$PAYMENTER"
 fi
@@ -123,12 +171,15 @@ if [ -f "$PAYMENTER/artisan" ] && command -v php >/dev/null 2>&1; then
   # As the user that owns storage/ (usually www-data): run as root, artisan can
   # leave root-owned files behind that the web server then cannot write.
   OWNER="$(stat -c %U "$PAYMENTER/storage")"
-  RELOAD="cd '$PAYMENTER' && php artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force && php artisan optimize:clear >/dev/null && php artisan queue:restart >/dev/null"
+  CUTOVER=0
+  [ "${PAYWARR_SERVER_IDENTITY_CUTOVER:-}" != 1 ] || CUTOVER=1
+  RELOAD="export PAYWARR_SERVER_IDENTITY_CUTOVER=$CUTOVER; cd '$PAYMENTER' && php artisan migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force && php artisan migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force && php artisan migrate --path=extensions/Servers/Paywarr/migrations --force && php artisan optimize:clear >/dev/null && php artisan paywarr:theme-check && php artisan queue:restart >/dev/null"
   if { [ "$(id -un)" = "$OWNER" ] && bash -c "$RELOAD"; } || su -s /bin/bash "$OWNER" -c "$RELOAD"; then
     echo "Paymenter reloaded (caches cleared, queue workers restarted)."
   else
     echo "Could not reload Paymenter. Run:" >&2
-    echo "  su -s /bin/bash $OWNER -c \"cd $PAYMENTER && php artisan optimize:clear && php artisan queue:restart\"" >&2
+    echo "  Review the migration error and restore the consistent pre-cutover backup if needed." >&2
+    exit 1
   fi
 else
   echo

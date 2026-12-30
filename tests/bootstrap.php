@@ -14,16 +14,30 @@ require __DIR__ . '/../extensions/Servers/Paywarr/Security/Security.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Security/PageErrors.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Admin/PaywarrMenu.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/Admin/AdminTheme.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Admin/OptionVariables.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/MediaAccessClient.php';
 require __DIR__ . '/StubClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SiloClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/DiscordException.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/DiscordClient.php';
+foreach (['ShopAdmission', 'AdmissionWorkflow', 'AdmissionStore', 'StorefrontAccess', 'AdmissionRegistration', 'AdmissionGuard', 'PoolFull', 'AdmissionSeats', 'AdmissionPayments', 'PremiumAccess'] as $accessControl) {
+    require __DIR__ . '/../extensions/Servers/Paywarr/AccessControl/' . $accessControl . '.php';
+}
 require __DIR__ . '/../extensions/Servers/Paywarr/ShopGate.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/MaintenanceGate.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SeerrException.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SeerrClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/PlaySource.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/PlaySources.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Shared.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/Connections.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/MediaServers.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/ProductKinds.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/RequestSteps.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/MediaFlow.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/MediaTools.php';
+require __DIR__ . '/../extensions/Servers/Paywarr/DailyFigures.php';
+require __DIR__ . '/../extensions/Others/PaywarrConsole/Explain.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/TracearrClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/TautulliClient.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/ArrClient.php';
@@ -42,8 +56,8 @@ use App\Helpers\NotificationHelper;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 $STUB = 'http://127.0.0.1:' . ($argv[1] ?? '8766');
 
@@ -132,10 +146,10 @@ function test(string $name, callable $fn): void
 {
     global $results;
     stub('/_test/reset');
-    \Illuminate\Support\Facades\Cache::$store = [];
+    \Illuminate\Support\Facades\Cache::$store = \Illuminate\Support\Facades\Cache::$later = [];
     // Paywarr -> Settings: each test starts with the settings on its server.
-    \App\Models\Property::$rows = array_values(array_filter(\App\Models\Property::$rows, fn ($r) => ($r['key'] ?? '') !== 'settings'));
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::forgetGlobalSettings();
+    \App\Models\Property::$rows = array_values(array_filter(\App\Models\Property::$rows, fn ($r) => !in_array($r['key'] ?? '', ['settings', 'connections', 'connection-health', 'connection-about'], true)));
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::forgetGlobalSettings();
     NotificationHelper::$sent = [];
     NotificationHelper::$fail = false;
     \App\Models\Service::$all = [];
@@ -156,11 +170,11 @@ function test(string $name, callable $fn): void
 /* ---------- fixtures ---------- */
 
 /** The extension, with Discord's API pointed at the stub. */
-class TestWizarr extends Wizarr
+class TestWizarr extends Paywarr
 {
     public static array $additionalServers = [];
 
-    private ?\Paymenter\Extensions\Servers\Wizarr\StubClient $stub = null;
+    private ?\Paymenter\Extensions\Servers\Paywarr\StubClient $stub = null;
 
     public function backendKind(): string
     {
@@ -169,13 +183,13 @@ class TestWizarr extends Wizarr
         return $kind === 'unconfigured' ? 'wizarr' : $kind;
     }
 
-    protected function primaryClient(): \Paymenter\Extensions\Servers\Wizarr\MediaAccessClient
+    protected function primaryClient(): \Paymenter\Extensions\Servers\Paywarr\MediaAccessClient
     {
         if ($this->backendKind() !== 'wizarr') {
             return parent::primaryClient();
         }
 
-        return $this->stub ??= new \Paymenter\Extensions\Servers\Wizarr\StubClient(
+        return $this->stub ??= new \Paymenter\Extensions\Servers\Paywarr\StubClient(
             (string) $this->config('host'),
             (string) $this->config('api_key'),
         );
@@ -202,7 +216,7 @@ class TestWizarr extends Wizarr
     }
 }
 
-function ext(array $config = []): Wizarr
+function ext(array $config = []): Paywarr
 {
     global $STUB;
 
@@ -306,7 +320,7 @@ function grantProp($serviceOrProperties, string $name): ?string
 function legacySubscription(array $settings, string $username = 'mette', int $id = 1): Service
 {
     global $STUB;
-    $invitation = (new \Paymenter\Extensions\Servers\Wizarr\StubClient($STUB . '/', 'stub-key'))->createInvitation([
+    $invitation = (new \Paymenter\Extensions\Servers\Paywarr\StubClient($STUB . '/', 'stub-key'))->createInvitation([
         'server_ids' => array_map('intval', is_array($settings['server_ids']) ? $settings['server_ids'] : explode(',', $settings['server_ids'])),
         'duration' => 'unlimited',
         'unlimited' => false,

@@ -1,0 +1,18 @@
+/* What every prototype needs and none of them shows: reset, reading for screen readers, dragging. Looks live in each prototype's own file. */
+@font-face{font-family:"Red Hat Text";src:url(../fonts/red-hat-text.woff2) format("woff2");font-weight:300 700}
+@font-face{font-family:"Instrument Sans";src:url(../fonts/instrument-sans.woff2) format("woff2");font-weight:400 700;font-stretch:75% 100%}
+@font-face{font-family:"Hanken Grotesk";src:url(../fonts/hanken-grotesk.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:Geologica;src:url(../fonts/geo.woff2) format("woff2");font-weight:100 900}
+@font-face{font-family:"Mona Sans";src:url(../fonts/mona.woff2) format("woff2");font-weight:200 900;font-stretch:75% 125%}
+@font-face{font-family:"Schibsted Grotesk";src:url(../fonts/schibsted.woff2) format("woff2");font-weight:400 900}
+@font-face{font-family:Archivo;src:url(../fonts/archivo.woff2) format("woff2");font-weight:300 700;font-stretch:62% 125%}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden}[hidden]{display:none!important}
+button,input,select,textarea{font:inherit;color:inherit;letter-spacing:inherit}button{background:none;border:0;padding:0;text-align:inherit;cursor:pointer}button[aria-disabled=true]{cursor:not-allowed}
+h1,h2,h3,p,ul,ol,figure,dl,dd{margin:0;padding:0}ul,ol{list-style:none}svg{display:block;flex:none}output{font-variant-numeric:tabular-nums}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}x-thumb{display:block;overflow:hidden;pointer-events:none}.canvas{overflow:auto;position:relative}.canvas:focus{outline:none}
+#ghost,#drop{position:fixed;z-index:60;pointer-events:none}#ghost{top:0;left:0;display:flex;gap:8px;align-items:center}.dragging,.dragging *{cursor:grabbing!important;user-select:none}.grip{touch-action:none}
+.code{display:grid;grid-template-columns:auto 1fr;overflow:auto;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace}.ln{padding:10px 8px;text-align:end;user-select:none}.ln i{display:block;font-style:normal}.edit{position:relative;min-width:0}.edit pre,.edit textarea{margin:0;padding:10px;font:inherit;white-space:pre;tab-size:2;border:0;background:none;width:100%;min-height:100%}.edit textarea{position:absolute;inset:0;color:transparent;caret-color:var(--ink);resize:none;outline:0;overflow:hidden}.edit textarea::placeholder{color:var(--quiet)}.edit textarea::selection{background:color-mix(in srgb,var(--pick) 34%,transparent)}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:20px}.scale{height:56vh;overflow:auto}.scale x-page{zoom:.8}table{width:100%;border-collapse:collapse;text-align:start}th,td{text-align:start;padding:9px 8px}td label{margin-inline-end:14px}.hist{display:grid;grid-template-columns:minmax(210px,300px) minmax(0,1fr);gap:28px}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+@media(max-width:640px){.split,.hist{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*,::before,::after{transition-duration:.01ms!important;animation-duration:.01ms!important}}

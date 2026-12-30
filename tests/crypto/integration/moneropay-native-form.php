@@ -18,6 +18,7 @@ checkCrypto($liveGateway->name==='Monero native edited'&&$liveGateway->settings(
 checkCrypto($liveGateway->settings()->whereIn('key',['stage_password','stage_rpc_password','stage_url','live_url'])->count()===0,'native extension settings contain raw provider fields');
 $components=GatewayForm::components();
 checkCrypto(count($components)===3&&$components[0]->getName()==='settings.checkout_mode','native form does not render the checkout and network sections');
+checkCrypto(!$components[1]->isCollapsible()&&!$components[2]->isCollapsible(),'Monero network configuration must remain expanded');
 \Illuminate\Support\Facades\Auth::login($user);
 checkCrypto(ConfigStore::values('stagenet')['URL']==='https://native-stage.example','native settings not saved');
 checkCrypto(ConfigStore::values('stagenet')['PASSWORD']==='native-secret','native password not saved');

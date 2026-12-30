@@ -152,6 +152,40 @@ const check = (cond, what) => { console.log((cond ? '  ok    ' : '  FAIL  ') + w
     await page.close();
   }
 
+  // 4b. In a page it stands first in <main>, covers nothing, and there is one invitation: the dashboard's list gives
+  // way to it and comes back when it is closed; a page with the link in its own steps keeps those instead.
+  {
+    const link = 'https://invite.example.com/j/AB12CD';
+    const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await ctx.newPage();
+    let inside = '';
+    await page.route('**/paywarr/status', r => r.fulfill({ json: { state: 'ready', key: 'service-7', inviteUrl: link } }));
+    await page.route('**/dark-ready.html', async r => {
+      const response = await r.fetch();
+      await r.fulfill({ response, body: (await response.text()).replace(/<main>.*?<\/main>/s, `<main><div id="content" style="padding:0 60px"><h1>Page</h1>${inside}</div></main>`) });
+    });
+    inside = `<div data-pw-invites><a href="${link}">Create it</a></div>`;
+    for (const width of [1440, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(base + '/dark-ready.html');
+      await page.waitForTimeout(300);
+      const seen = await page.evaluate(() => { const el = document.querySelector('#wizarr-banner'), b = el.getBoundingClientRect(), h = document.querySelector('h1').getBoundingClientRect(); return { first: el.parentElement.tagName === 'MAIN' && !el.previousElementSibling, position: getComputedStyle(el).position, apart: b.bottom <= h.top, line: Math.abs(b.left - h.left) }; });
+      check(seen.first && seen.position === 'static' && seen.apart && seen.line <= 1, `first in the page, in line with it at ${width}px ${JSON.stringify(seen)}`);
+      check(!(await page.isVisible('[data-pw-invites]')), `the dashboard's list gives way at ${width}px`);
+    }
+    await page.click('#wizarr-banner [data-close]');
+    check(await page.isVisible('[data-pw-invites]') && !(await page.isVisible('#wizarr-banner')), 'closed, the list is back');
+    await page.evaluate(() => sessionStorage.clear());
+    inside = `<a href="${link}">Create your user</a>`;
+    await page.goto(base + '/dark-ready.html');
+    await page.waitForTimeout(300);
+    check(!(await page.isVisible('#wizarr-banner')), 'a page with its own button shows only that');
+    await page.evaluate(() => document.querySelector('#content a').remove());
+    await page.waitForTimeout(200);
+    check(await page.isVisible('#wizarr-banner'), 'and the notice when the button goes');
+    await ctx.close();
+  }
+
   // 5. Trial over: stays (the status check confirms it) and offers the shop.
   {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

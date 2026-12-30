@@ -1,29 +1,18 @@
 name: Dev and beta channel
-# Automatic dev after a develop push passes exact-commit Tests and Docker gates.
-# Explicit dev tags remain a fallback; beta requires an explicit matching tag.
+# A develop push runs the tests on the merged commit and publishes nothing.
+# Publishing takes an explicit dev-<SHA> or beta-v<version> tag on develop's tip,
+# which passes the same tests and every image gate first.
 # The legacy v* release is unaffected. No publishing from PRs or forks.
 on:
-  pull_request:
-    paths:
-      - '.github/workflows/channel-build.yml'
-      - 'tools/channel-tag.sh'
-      - 'tools/channel-trigger.sh'
-      - 'tests/channel-tag-test.sh'
-      - 'tests/dev-pipeline-test.sh'
-      - '.github/workflows/tests.yml'
-      - '.github/workflows/develop-candidate.yml'
-      - 'tools/paymenter-build-ref.sh'
-      - 'paymenter-compat.json'
-      - 'paymenter-candidate.json'
   push:
     branches: [develop]
     tags: ['dev-*', 'beta-v*']
 permissions:
   contents: read
 concurrency:
-  # A policy PR or pending beta must not displace a queued dev publisher.
-  group: channel-release-${{ github.event_name == 'pull_request' && github.ref || (startsWith(github.ref, 'refs/tags/beta-v') && 'beta' || 'dev') }}
-  cancel-in-progress: false
+  # Publishers wait for each other and are never cancelled; a newer merge replaces only the tests of an older one.
+  group: channel-${{ startsWith(github.ref, 'refs/tags/beta-v') && 'beta' || (startsWith(github.ref, 'refs/tags/') && 'dev' || 'develop-tests') }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 jobs:
   policy:
     runs-on: ubuntu-24.04
@@ -32,15 +21,13 @@ jobs:
       version: ${{ steps.tag.outputs.version }}
       image_tag: ${{ steps.tag.outputs.image_tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           persist-credentials: false
       - run: bash tests/channel-tag-test.sh
-      - run: bash tests/dev-pipeline-test.sh
-      - run: bash tests/paymenter-compatibility-policy-test.sh
       - name: Require authorized publication and exact current develop commit
-        if: github.event_name == 'push'
+        if: startsWith(github.ref, 'refs/tags/')
         id: tag
         run: |
           set -euo pipefail
@@ -54,11 +41,20 @@ jobs:
     if: github.event_name == 'push' && github.repository == 'paywarr/Paywarr'
     needs: policy
     uses: ./.github/workflows/tests.yml
+  # Built once, beside the tests; every gate and every design checks that image.
   image:
-    if: github.event_name == 'push' && github.repository == 'paywarr/Paywarr'
-    needs: [policy, tests]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && github.repository == 'paywarr/Paywarr'
+    needs: policy
+    uses: ./.github/workflows/image.yml
+    with:
+      version: ${{ needs.policy.outputs.version }}
+      channel: ${{ needs.policy.outputs.channel }}
+      cache: paywarr-channel
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && github.repository == 'paywarr/Paywarr'
+    needs: [policy, tests, image]
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 20
     permissions:
       contents: read
       packages: write
@@ -68,58 +64,24 @@ jobs:
       CHANNEL: ${{ needs.policy.outputs.channel }}
       IMAGE_TAG: ${{ needs.policy.outputs.image_tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          node-version: '22'
-      - name: Resolve approved base and daily security refresh
-        id: build-inputs
+          name: ${{ needs.image.outputs.artifact }}
+          path: ${{ runner.temp }}/image
+      - name: The image that passed every gate, and no other
+        env:
+          ID: ${{ needs.image.outputs.id }}
         run: |
           set -euo pipefail
-          paymenter="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
-          base="$(bash tools/paymenter-build-ref.sh "$paymenter" paymenter-compat.json paymenter-candidate.json "$CHANNEL")"
-          printf 'base=%s\nsecurity_refresh=%s\n' "$base" "$(date -u +%F)" >> "$GITHUB_OUTPUT"
-      - uses: docker/setup-buildx-action@v3
-      - name: Build exact candidate with reusable layer cache
-        uses: docker/build-push-action@v6
-        with:
-          context: .
-          file: docker/Dockerfile
-          platforms: linux/amd64
-          load: true
-          pull: true
-          push: false
-          tags: paywarr:channel-candidate
-          labels: org.opencontainers.image.revision=${{ github.sha }}
-          build-args: |
-            PAYWARR_VERSION=${{ env.VERSION }}
-            PAYMENTER_BASE=${{ steps.build-inputs.outputs.base }}
-            SECURITY_REFRESH=${{ steps.build-inputs.outputs.security_refresh }}
-          cache-from: type=gha,scope=paywarr-channel
-          cache-to: type=gha,scope=paywarr-channel,mode=max,ignore-error=true,timeout=2m
-      - name: Verify exact candidate before publication
-        run: |
-          set -euo pipefail
-          npm install --no-save --no-package-lock playwright@1.49.1
-          bash tools/ci-install-chromium.sh npx playwright
-          bash docker/smoke-test.sh paywarr:channel-candidate
-          bash docker/auth-test.sh paywarr:channel-candidate sqlite
-          bash docker/auth-test.sh paywarr:channel-candidate mariadb
-          source tools/ci-pull-image.sh
-          ci_pull_image ghcr.io/lolles1911/paywarr:v2.28.0
-          baseline="$(docker image inspect ghcr.io/lolles1911/paywarr:v2.28.0 --format '{{index .RepoDigests 0}}')"
-          test -n "$baseline"
-          bash docker/upgrade-test.sh "$baseline" paywarr:channel-candidate sqlite
-          bash docker/upgrade-test.sh "$baseline" paywarr:channel-candidate mariadb
-          ci_pull_image aquasec/trivy:0.58.1
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.58.1 image --scanners vuln --ignore-unfixed --severity CRITICAL --exit-code 1 paywarr:channel-candidate
-          test "$(docker image inspect paywarr:channel-candidate --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
-          test "$(docker image inspect paywarr:channel-candidate --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+          bash tools/image-load.sh "$RUNNER_TEMP/image/image.tar.zst" "$ID"
+          test "$(docker image inspect paywarr:candidate --format '{{index .Config.Labels "org.opencontainers.image.version"}}')" = "$VERSION"
+          test "$(docker image inspect paywarr:candidate --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
       - name: Registry login
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -131,26 +93,40 @@ jobs:
           [[ "$IMAGE_TAG" = "$VERSION" && "$IMAGE_TAG" != stable && "$IMAGE_TAG" != latest ]]
           # Do not publish a stale candidate after a newer merge during testing.
           tip="$(git ls-remote --exit-code origin refs/heads/develop | cut -f1)"
-          test "$tip" = "$GITHUB_SHA"
+          if [[ "$tip" != "$GITHUB_SHA" ]]; then
+            echo "Develop advanced to $tip; nothing published, the newer commit's run publishes." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           ref="$IMAGE:$IMAGE_TAG"
           # Never treat a generic network/auth failure as proof that a tag is absent.
-          if output="$(docker manifest inspect "$ref" 2>&1)"; then
-            echo "Version tag already exists; refusing to overwrite $ref." >&2
-            exit 1
-          elif ! grep -Eiq 'manifest unknown|name unknown|no such manifest' <<<"$output"; then
-            printf '%s\n' "$output" >&2
-            exit 1
-          fi
-          docker tag paywarr:channel-candidate "$ref"
-          pushlog="$(docker push "$ref")"
+          # GHCR sometimes answers "unknown blob" for a while: ask again until it says found or not found.
+          for i in 1 2 3 4 5 6; do
+            if output="$(docker manifest inspect "$ref" 2>&1)"; then
+              echo "Version tag already exists; refusing to overwrite $ref." >&2
+              exit 1
+            elif grep -Eiq 'manifest unknown|name unknown|no such manifest' <<<"$output"; then
+              break
+            elif [[ $i = 6 ]] || ! grep -Fiq 'unknown blob' <<<"$output"; then
+              printf '%s\n' "$output" >&2
+              exit 1
+            fi
+            sleep $((i * 10))
+          done
+          docker tag paywarr:candidate "$ref"
+          # GHCR can drop a layer mid-upload ("unknown blob"); pushing the same image again is harmless.
+          push() { local log; for i in 1 2 3; do log="$(docker push "$1" 2>&1)" && { printf '%s\n' "$log"; return 0; }; printf '%s\n' "$log" >&2; sleep $((i * 15)); done; return 1; }
+          pushlog="$(push "$ref")"
           printf '%s\n' "$pushlog"
           digest="$(sed -n 's/.*digest: \(sha256:[0-9a-f]\{64\}\).*/\1/p' <<<"$pushlog" | tail -1)"
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
           # Empty client configuration verifies the image is publicly pullable.
           anon="$(mktemp -d)"
           trap 'rm -rf "$anon"' EXIT
-          DOCKER_CONFIG="$anon" docker pull "$IMAGE@$digest"
-          local_id="$(docker image inspect paywarr:channel-candidate --format '{{.Id}}')"
+          # GHCR can answer "unknown blob"/"manifest unknown" for a few seconds right after a push.
+          # Still fails if the image never becomes pullable.
+          pull() { for i in 1 2 3 4 5 6; do DOCKER_CONFIG="$anon" docker pull "$1" && return 0; sleep $((i * 10)); done; return 1; }
+          pull "$IMAGE@$digest"
+          local_id="$(docker image inspect paywarr:candidate --format '{{.Id}}')"
           test "$(docker image inspect "$IMAGE@$digest" --format '{{.Id}}')" = "$local_id"
           # Recheck after pushing the immutable image and verifying anonymous pull.
           # Serialized channel publishers cannot move the alias back to an old head.
@@ -159,10 +135,10 @@ jobs:
             echo "Develop advanced; verified immutable image retained, alias unchanged." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          docker tag paywarr:channel-candidate "$IMAGE:$CHANNEL"
-          aliaslog="$(docker push "$IMAGE:$CHANNEL")"
+          docker tag paywarr:candidate "$IMAGE:$CHANNEL"
+          aliaslog="$(push "$IMAGE:$CHANNEL")"
           printf '%s\n' "$aliaslog"
           grep -Fq "digest: $digest" <<<"$aliaslog"
-          DOCKER_CONFIG="$anon" docker pull "$IMAGE:$CHANNEL"
+          pull "$IMAGE:$CHANNEL"
           test "$(docker image inspect "$IMAGE:$CHANNEL" --format '{{.Id}}')" = "$local_id"
           printf '%s\n' "Verified public AMD64 image: $IMAGE@$digest" "Channel: $CHANNEL" "Version: $VERSION" >> "$GITHUB_STEP_SUMMARY"

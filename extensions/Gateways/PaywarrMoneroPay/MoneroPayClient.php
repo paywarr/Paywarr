@@ -15,7 +15,7 @@ final class MoneroPayClient
     public function __construct(string $url, private readonly Closure $transport, public readonly string $network='stagenet')
     {
         if (!in_array($network,['stagenet','mainnet'],true)) { throw new RuntimeException('Invalid network'); }
-        $this->url=ConfigPolicy::endpoint($url,$network,ConfigPolicy::httpHosts());
+        $this->url=ConfigPolicy::endpoint($url,$network);
     }
 
     public static function configured(string $network='stagenet'): self
@@ -24,7 +24,7 @@ final class MoneroPayClient
         $url=$values['URL']; $user=$values['USER']; $password=$values['PASSWORD'];
         $other=ConfigStore::values($network==='mainnet'?'stagenet':'mainnet')['URL'];
         if ($url&&$other&&rtrim($url,'/')===rtrim($other,'/')) { throw new RuntimeException('Separate MoneroPay deployments required'); }
-        $base=ConfigPolicy::endpoint($url,$network,ConfigPolicy::httpHosts());
+        $base=ConfigPolicy::endpoint($url,$network);
         $localHttp=$network==='stagenet'&&str_starts_with($base,'http://');
         if ((!$localHttp&&(!$user||!$password))||(($user==='')!==($password===''))||str_contains($user,':')||
             preg_match('/[\x00-\x1f\x7f]/',$user.$password)) {

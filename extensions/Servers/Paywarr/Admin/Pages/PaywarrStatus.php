@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
@@ -13,7 +13,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
 
 /**
  * Paywarr → Connection status: every Wizarr and Silo behind your Paymenter
@@ -22,7 +22,7 @@ use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
  */
 class PaywarrStatus extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 

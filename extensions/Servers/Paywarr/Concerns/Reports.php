@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -25,21 +25,21 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** "Report a problem": a fault in a movie or show, as a support ticket. Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait Reports
@@ -54,7 +54,7 @@ trait Reports
         . '#paywarr-report .pr-steps{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.5rem;padding:0;list-style:none;font-size:.85rem}'
         . '#paywarr-report .pr-steps li{display:flex;gap:.45rem;align-items:center;padding:.35rem .8rem .35rem .4rem;border-radius:9999px;border:1px solid hsl(var(--color-neutral));opacity:.65}'
         . '#paywarr-report .pr-steps li b{display:inline-flex;width:1.4rem;height:1.4rem;border-radius:9999px;align-items:center;justify-content:center;background:hsl(var(--color-neutral));font-size:.75rem}'
-        . '#paywarr-report .pr-steps li.pr-on{opacity:1;border-color:hsl(var(--color-primary))}#paywarr-report .pr-steps li.pr-on b{background:hsl(var(--color-primary));color:hsl(var(--color-background))}'
+        . '#paywarr-report .pr-steps li.pr-on{opacity:1;border-color:hsl(var(--color-primary))}#paywarr-report .pr-steps li.pr-on b{background:hsl(var(--color-primary));color:hsl(var(--color-on-primary, var(--color-background)))}'
         . '#paywarr-report a.pr-tile{display:block;color:inherit;text-decoration:none}#paywarr-report a.pr-tile .pr-cover{transition:transform .15s,box-shadow .15s}'
         . '#paywarr-report a.pr-tile:hover .pr-cover,#paywarr-report a.pr-tile:focus-visible .pr-cover{transform:translateY(-3px);box-shadow:0 0 0 2px hsl(var(--color-primary)),0 10px 26px rgb(0 0 0 / .35)}'
         . '#paywarr-report a.pr-tile:hover .pr-title{color:hsl(var(--color-primary))}'
@@ -102,7 +102,7 @@ trait Reports
             ->with($withRequests ? ['product.server', 'product.settings', 'properties', 'configs.configOption', 'configs.configValue'] : ['product.server', 'properties'])->get();
         $sources = [];
         foreach ($services as $service) {
-            if (($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {
+            if (($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Paywarr') {
                 continue;
             }
             $ext = $this->forServiceServer($service);
@@ -286,7 +286,7 @@ trait Reports
             $chosen['poster'] = route('extensions.wizarr.report.poster', ['service' => $chosen['service']->id]) . '?item=' . rawurlencode($chosen['silo_item']);
         }
 
-        $content = view('wizarr::report', [
+        return CustomerPage::show('report', self::t('Report a problem'), [
             'css' => $this->requestsCss('#paywarr-report') . self::REPORT_CSS,
             'query' => $query,
             'results' => $chosen === null ? $this->reportSearch($sources, $query) : [],
@@ -294,10 +294,7 @@ trait Reports
             'chosen' => $chosen,
             'problems' => array_map(fn ($label) => self::t($label), self::REPORT_PROBLEMS),
             'error' => session('wizarr_report_error'),
-            't' => fn (string $text, array $replace = []) => self::t($text, $replace),
-        ])->render();
-
-        return view('layouts.app', ['slot' => new HtmlString($content), 'title' => self::t('Report a problem')]);
+        ], 'wizarr::report');
     }
 
     /** POST /paywarr/report: the ticket. */

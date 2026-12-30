@@ -1,0 +1,12 @@
+[
+{"name":"canvas-advanced-inspector","do":["set mode advanced","sel @1"]},
+{"name":"drag-a-widget-in","do":["panel widgets"],"drag":["[data-key='w-core.text']",3]},
+{"name":"menu-on-a-phone","do":["set device mobile","panel nav","nav sel m4"]},
+{"name":"css-with-refused-lines","do":["set mode advanced","cssToggle"],"js":"Studio.change('CSS',d=>{d.css.global='.card {\\n  padding: 30px;\\n  display: none;\\n}\\n@import \"https://x.example/a.css\";\\n.heading { letter-spacing: 1px }'})"},
+{"name":"themes","do":["open themes"]},
+{"name":"conflict","do":["other","token theme - radius 20","open conflict"]},
+{"name":"dark-editor-design-nova","do":["set theme dark","set mode advanced","parent nova","panel design"]},
+{"name":"history","do":["set theme dark","open history 2"]},
+{"name":"phone-editor","w":390,"h":844,"do":["sel @1"]},
+{"name":"phone-editor-settings","w":390,"h":844,"do":["sel @1","set showRight true"]}
+]

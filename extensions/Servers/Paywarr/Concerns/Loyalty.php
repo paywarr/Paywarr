@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -51,7 +52,7 @@ trait Loyalty
             return $this;
         }
         try {
-            foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                 $settings = self::serverSettings($server);
                 if (trim((string) ($settings[$key] ?? '')) !== '') {
                     return new static($settings);
@@ -131,7 +132,7 @@ trait Loyalty
     public function pausePage($service)
     {
         $service = Service::with(['product.settings', 'product.server', 'properties', 'user'])->find((int) $service);
-        if (!$service || (int) $service->user_id !== (int) Auth::id() || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+        if (!$service || (int) $service->user_id !== (int) Auth::id() || ($service->product?->server?->extension ?? null) !== 'Paywarr') {
             abort(404);
         }
         $ext = $this->forServiceServer($service);
@@ -152,7 +153,7 @@ trait Loyalty
             }
         }
 
-        return view('layouts.app', ['slot' => new HtmlString($ext->pageFrame(self::t('Pause your subscription'), $ext->pauseBody($service, time()), $notice, $error)), 'title' => self::t('Pause your subscription')]);
+        return CustomerPage::show('pause', self::t('Pause your subscription'), ['notice' => $notice, 'error' => $error, 'body' => $ext->pauseBody($service, time())], 'wizarr::customer.body');
     }
 
     private function pauseBody(Service $service, int $now): string
@@ -194,17 +195,6 @@ trait Loyalty
         }
     }
 
-    /** A page in the client area's look: a heading, a notice or error, and the body. */
-    public function pageFrame(string $title, string $body, string $notice = '', string $error = ''): string
-    {
-        $e = fn ($v) => e((string) $v);
-
-        return '<div class="container mt-14" style="max-width:40rem"><h1 style="font-size:1.8rem;font-weight:800;margin-bottom:.8rem">' . $e($title) . '</h1>'
-            . ($notice !== '' ? '<p style="padding:.8rem 1rem;border-radius:.7rem;background:rgba(34,197,94,.12);margin-bottom:1rem">' . $e($notice) . '</p>' : '')
-            . ($error !== '' ? '<p style="padding:.8rem 1rem;border-radius:.7rem;background:rgba(239,68,68,.12);margin-bottom:1rem">' . $e($error) . '</p>' : '')
-            . $body . '</div>';
-    }
-
     /* ---------------- come back ---------------- */
 
     /**
@@ -227,7 +217,7 @@ trait Loyalty
             return [];
         }
         $services ??= Service::whereIn('status', ['cancelled', 'active', 'suspended', 'pending'])
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['product.settings', 'product.server', 'user', 'cancellation'])->get();
         $byUser = [];
         foreach ($services as $service) {
@@ -402,7 +392,7 @@ trait Loyalty
         $rewarded = [];
         foreach ($invoice->items ?? [] as $item) {
             $service = ($item->reference_type ?? null) === Service::class ? Service::with(['user', 'properties', 'product.server', 'coupon'])->find($item->reference_id) : null;
-            if (!$service || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+            if (!$service || ($service->product?->server?->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             $referrer = $this->referrerOfCoupon((int) ($service->coupon_id ?? 0));
@@ -429,7 +419,7 @@ trait Loyalty
         $months = max(1, (int) ($this->config('referral_reward_months') ?: 1));
         $candidates = [];
         foreach (Service::where('user_id', $userId)->where('status', 'active')
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['product.settings', 'user'])->get() as $service) {
             $settings = ExtensionHelper::settingsToArray($service->product->settings);
             if ($service->expires_at && !$this->isTrial($settings) && !$this->isGift($settings) && !$this->isTopUp($settings)) {
@@ -464,7 +454,7 @@ trait Loyalty
         if (!$user || !$this->referralOn()) {
             return false;
         }
-        foreach (Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->with('product.settings')->get() as $service) {
+        foreach (Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->with('product.settings')->get() as $service) {
             $settings = ExtensionHelper::settingsToArray($service->product->settings);
             if (!$this->isTrial($settings) && !$this->isGift($settings) && !$this->isTopUp($settings)) {
                 return true;
@@ -512,7 +502,7 @@ trait Loyalty
             . '<label style="display:grid;gap:.3rem"><span style="font-weight:600">' . $e(self::t('Their name (optional)')) . '</span><input type="text" name="name" maxlength="80" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2"></label>'
             . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2" style="justify-self:start">' . $e(self::t('Send')) . '</button></form>';
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Invite a friend'), $body, $notice, $error)), 'title' => self::t('Invite a friend')]);
+        return CustomerPage::show('invite', self::t('Invite a friend'), ['notice' => $notice, 'error' => $error, 'body' => $body], 'wizarr::customer.body');
     }
 
     /** The link to share: the friend lands in the shop and the code is added in the cart. */
@@ -547,7 +537,7 @@ trait Loyalty
     /** The page of the product the customer has, when the friend's code is on it and it is in the shop. */
     private function referrerProductUrl(int $userId, array $products): ?string
     {
-        foreach (Service::where('user_id', $userId)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        foreach (Service::where('user_id', $userId)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with('product.category')->orderBy('id')->get() as $service) {
             $product = $service->product;
             if ($product && !$product->hidden && $product->category && (!$products || in_array((int) $product->id, $products, true))) {

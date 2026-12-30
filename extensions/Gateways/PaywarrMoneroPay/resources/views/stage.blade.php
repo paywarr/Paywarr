@@ -127,20 +127,36 @@
     <article class="pw-wallet__card">
     <h2>{{ __('Your test payments') }}</h2>
     <p class="pw-monero__hint">{{ __('Diagnostic requests only — not customer invoice payments.') }}</p>
+    <form method="get" action="{{ route('extensions.paywarr-moneropay.stage') }}" class="grid gap-3 md:grid-cols-2">
+        <label>{{ __('Status') }}
+            <select name="state" class="block w-full">
+                <option value="">{{ __('All statuses') }}</option>
+                @foreach($states as $state=>$label)
+                    <option value="{{ $state }}" @selected(($filters['state']??'')===$state)>{{ $label }}</option>
+                @endforeach
+            </select>
+        </label>
+        <label>{{ __('Exact order reference') }}
+            <input class="block w-full" name="reference" maxlength="45" value="{{ $filters['reference']??'' }}" autocomplete="off">
+        </label>
+        <button type="submit" class="pw-monero__button">{{ __('Filter payments') }}</button>
+        <a class="pw-monero__button" href="{{ route('extensions.paywarr-moneropay.stage') }}">{{ __('Clear filters') }}</a>
+    </form>
     <div class="pw-wallet__table-wrap" tabindex="0" role="region" aria-label="{{ __('Your test payments') }}">
         <table class="pw-wallet__table">
             <thead><tr>@foreach(['Order','XMR','Status','Created'] as $label)<th scope="col" class="p-3">{{ __($label) }}</th>@endforeach</tr></thead>
             <tbody>
-                @forelse($rows as $row)
+                @forelse($history as $row)
                     <tr class="border-t border-neutral">
-                        <td class="p-3"><a class="pw-diagnostics__order" href="{{ route('extensions.paywarr-moneropay.stage',['order'=>$row['order_id']]) }}">{{ $row['order_id'] }}</a></td>
-                        <td class="p-3">{{ \Paymenter\Extensions\Gateways\PaywarrMoneroPay\AtomicAmount::format((int)$row['atomic_amount']) }}</td>
-                        <td class="p-3">{{ $row['state'] }}</td><td class="p-3">{{ $row['created_at'] }}</td>
+                        <td class="p-3"><a class="pw-diagnostics__order" href="{{ route('extensions.paywarr-moneropay.stage',['order'=>$row->order_id,'page'=>$history->currentPage()]+$filters) }}">{{ $row->order_id }}</a></td>
+                        <td class="p-3">{{ \Paymenter\Extensions\Gateways\PaywarrMoneroPay\AtomicAmount::format((int)$row->atomic_amount) }}</td>
+                        <td class="p-3">{{ $states[$row->state]??__('Requires review') }}</td><td class="p-3">{{ $row->created_at }}</td>
                     </tr>
-                @empty <tr><td class="p-3" colspan="4">{{ __('No test payments yet.') }}</td></tr> @endforelse
+                @empty <tr><td class="p-3" colspan="4">{{ __('No test payments match these filters.') }}</td></tr> @endforelse
             </tbody>
         </table>
     </div>
+    {{ $history->links() }}
 </article>
 </section>
 <script src="{{ asset('paywarr/monero-stage.js') . '?v=0.6.4' }}" defer></script>

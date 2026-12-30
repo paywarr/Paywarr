@@ -2,6 +2,22 @@
 
 - Texts are English. New texts get no Danish line in `lang/da.json` (the
   owner chose to stop adding them); the Danish already there stays.
+  Exception: Paywarr Console is complete in Danish (`extensions/Others/PaywarrConsole/lang/da.json`); a test checks it.
+- Every admin page needs a place in the console (`extensions/Others/PaywarrConsole/Map.php`); a test checks it.
+  The console is optional and off until installed; the classic admin must keep working without it. See [its guide](docs/admin-console.md).
+- A connection to a service is a type in `Connections` (or its event), never a new settings page: read it with
+  `Connections::working()`, and expect several. What a product can be is in `ProductKinds`. A guided page extends Paymenter's
+  page and never saves on its own; a setting it does not show goes along as `Hidden`, or Paymenter empties it.
+- Customer pages, My stats, media operations and integrations follow [Next Experience](docs/next-experience.md) (approved 2026-12-25): a customer page is a
+  view any design can replace, a redesigned page needs an approved browser prototype first, a stage or figure no source reports is "unknown", never zero,
+  and plays per person are not stored.
+- Six customer designs are supported: Paywarr Default, Meridian, Nova, Ember, Jade and Crimson. Paywarr V2 is retired: shops move to
+  Paywarr Default (`Security/ThemeCheck.php`), and it stays as a way back without new work ([plan](docs/next-experience.md#the-new-default-and-the-retired-designs)). `themes/paywarr` is also what every design is built on, and stays.
+- Small screens: the console's shared rules (end of `public/paywarr-console/console.css`) cover every admin page. Do not add phone styles
+  to a page; put something fixed to the bottom at `bottom: var(--c-dock, 0px)`.
+- What a shop owner can change in a design is a field in `theme.php` or `themes/paywarr/data/look-fields.php`, with the
+  design's CSS selectors under `parts`; Theme Studio names no design, field or part. See [the contract](docs/theme-contract.md#what-the-shop-owner-can-change).
+- Names an option can control come from `OptionVariables` and its event, never typed into a form. See [Config Options](docs/config-options.md).
 - Admin pages show everything open: no `->collapsed()` or `->collapsible()`
   sections or lists (the owner doesn't want folded menus). A test checks it.
 
@@ -22,6 +38,8 @@ Maximize useful implementation progress while minimizing token consumption.
 - Reuse existing architecture, services, components and tests. Do not reinvent Paymenter or Paywarr functionality.
 - Batch related changes and fix root causes rather than symptoms.
 - Use targeted tests during development and run the full relevant test suite before completion.
+- Follow [CI/CD](docs/ci-cd.md). `CI gate` must be green on the exact PR revision before a merge; it picks fast, integration or full checks from the changed files. Group small related changes in one PR. Work in a **draft** PR (integration checks, no image) and mark it ready for review once, when the set is complete: that builds and checks the image. Add the label `full-ci` when a change is riskier than its files show, and `release-candidate` on the PR that completes a set. Never relax `tools/ci-classify.sh` to make a PR faster, and never weaken an exact-image publication gate. A new check of the image is a gate of its own in `tools/image-gates.sh`, never one more step in an existing one.
+- A merge publishes no image. Push a `dev-<SHA>` tag only when the owner asks for a Dev image or approves a consolidated candidate.
 - Make routine technical decisions independently; ask when decisions materially affect security, compatibility or functionality.
 - Avoid lengthy explanations, progress reports and repeated summaries.
 - Never sacrifice payment security, correctness or required verification to save tokens.
@@ -60,3 +78,16 @@ Work as one experienced engineer with multiple competencies: software architectu
 - Review your own diff for regressions, security, maintainability and scope before reporting completion.
 
 Select competencies by task: design (UX, web design, QA); payments (backend, security, database, QA); Docker (DevOps, security, QA); features (architecture, product, backend, QA); fixes (relevant engineer, QA); releases (DevOps, security, QA). Apply the token-efficient working mode throughout. Existing project-specific rules and approval gates take precedence.
+
+## BTCPay completion work
+
+Read `docs/platform-roadmap.md` (Bitcoin gateway) and `docs/btcpay-gateway.md` on develop before changing the gateway. PR #183 already implements automatic credit, signed webhooks, Lightning and the customer/staff pages. Reuse the existing gateway and native Paymenter lifecycle; do not recreate them. Refunds are a separate planned capability, disabled by default, with separate least-privilege permissions and provider-controlled payout. Never mark simulated provider results as real receipt evidence or enable mainnet before the documented gates. No hardcoded customer/admin strings, no changes to MoneroPay or Bitcart unless a proven shared-claim regression requires a scoped fix. Keep the private roadmap evidence current. Do not merge or publish without explicit owner approval.
+
+## Paywarr Studio V3
+
+Follow the shared [checkpoint procedure](AGENTS.md#studio-v3-checkpoints) on takeover, at every milestone and before expensive work. Read the [design handover](docs/studio-v3/HANDOVER.md) before prototyping. Keep prototypes separate from runtime views. Claude owns the production work since 2026-12-26 (merged with #294); all phases to S9 are built, S10 waits for real devices and the owner.
+
+- The server judges every whole document (`themes/paywarr/data/studio/`, below the editor so pages survive without it); the browser (`public/paywarr/studio/`, plain modules, no build step) asks the same questions only to explain. A new rule goes in both, with the reason in the same words.
+- What an extension adds comes through the event `paywarr.studio`, never as a name in the editor. Editor texts are English in the modules and translated through the words the page sends.
+- Tests: `tests/studio/` (`editor.mjs`, `browser.cjs [engine] [group]`, and the PHP files the overlay runs on both databases).
+- Studio's modules reach the browser through the route `paywarr.studio.script`, not as files: the image's nginx does not know `.mjs`.

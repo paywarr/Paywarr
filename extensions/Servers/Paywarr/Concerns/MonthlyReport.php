@@ -1,10 +1,11 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Throwable;
 
 /**
@@ -53,7 +54,7 @@ trait MonthlyReport
         $from = strtotime($month . '-01 00:00:00');
         $to = min($now, strtotime(date('Y-m-01', $from) . ' +1 month'));
         $in = fn (?int $at) => $at !== null && $at >= $from && $at < $to;
-        $services ??= Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+        $services ??= Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['product.settings', 'product.server', 'properties', 'user', 'cancellation'])->get();
 
         $subs = ['new' => 0, 'trials' => 0, 'converted' => 0, 'cancelled' => 0, 'paying' => 0, 'suspended' => 0, 'gifts' => 0];
@@ -141,11 +142,13 @@ trait MonthlyReport
         }
 
         // Watching, from Tracearr.
-        $watching = null;
+        $watching = $cut = null;
         $source = $plays === null ? $this->playSource() : null;
         if ($plays === null && $source !== null) {
             try {
-                $plays = array_values(array_filter($source->history($from, 20000), fn ($p) => (strtotime((string) ($p['started_at'] ?? '')) ?: 0) < $to));
+                $plays = $source->history($from, 20000);
+                $cut = PlaySources::reach($plays, 20000);
+                $plays = array_values(array_filter($plays, fn ($p) => (strtotime((string) ($p['started_at'] ?? '')) ?: 0) < $to));
                 $violations ??= array_values(array_filter($source->violations($from), fn ($v) => (strtotime((string) ($v['created_at'] ?? '')) ?: 0) < $to));
             } catch (Throwable $e) {
                 $plays = null;
@@ -153,6 +156,7 @@ trait MonthlyReport
         }
         if ($plays !== null) {
             $counted = array_values(array_filter($plays, fn ($p) => (int) ($p['duration_ms'] ?? 0) >= 120000 || !empty($p['watched'])));
+            $owners = $this->playOwners($services);
             $titles = [];
             foreach ($counted as $p) {
                 $title = (string) (($p['media_type'] ?? '') === 'episode' ? ($p['show_title'] ?? $p['media_title'] ?? '') : ($p['media_title'] ?? ''));
@@ -162,7 +166,9 @@ trait MonthlyReport
             $watching = [
                 'plays' => count($counted),
                 'hours' => (int) round(array_sum(array_map(fn ($p) => (int) ($p['duration_ms'] ?? 0), $counted)) / 3600000),
-                'viewers' => count(array_unique(array_map(fn ($p) => strtolower(($p['server_type'] ?? '') . '|' . ($p['user']['username'] ?? '')), $counted))),
+                // A customer once, on however many servers; anyone else by the name and the server.
+                'viewers' => count(array_unique(array_map(fn ($p) => self::playOwner($owners, $p) ?? strtolower(($p['server_type'] ?? '') . '|' . ($p['server_name'] ?? '') . '|' . ($p['user']['username'] ?? '')), $counted))),
+                'from' => $cut, // null: the whole month was read
                 'top' => array_slice($titles, 0, 5, true),
             ];
         }

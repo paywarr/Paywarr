@@ -1,13 +1,13 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -47,7 +47,7 @@ trait Satisfaction
         if (!$this->truthy($this->config('survey') ?? false)) {
             return $result;
         }
-        $services ??= Service::where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        $services ??= Service::where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with(['product.settings', 'product.server', 'user'])->get();
         $byUser = [];
         foreach ($services as $service) {
@@ -83,7 +83,7 @@ trait Satisfaction
         $askedWhy = self::storeGet('survey_why_asked', []);
         foreach ($cancellations as $cancellation) {
             $service = $cancellation->service;
-            if (!$service || !$service->user || ($service->product?->server?->extension ?? null) !== 'Wizarr' || isset($askedWhy[$cancellation->id])) {
+            if (!$service || !$service->user || ($service->product?->server?->extension ?? null) !== 'Paywarr' || isset($askedWhy[$cancellation->id])) {
                 continue;
             }
             try {
@@ -144,14 +144,7 @@ trait Satisfaction
             $thanks = self::t('Thank you! We read every answer.');
         }
         self::storePut('nps', array_slice($answers, -500, null, true));
-        $e = fn ($v) => e((string) $v);
-        $html = '<p style="margin-bottom:1rem">' . $e(self::t('Thank you, you gave us :score.', ['score' => $score])) . '</p>'
-            . ($thanks === '' ? '<form method="post" style="display:grid;gap:.8rem">' . csrf_field()
-                . '<label style="display:grid;gap:.3rem"><span style="font-weight:600">' . $e($score >= 9 ? self::t('What do you like most?') : self::t('What could we do better?')) . '</span>'
-                . '<textarea name="comment" rows="4" maxlength="1000" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2"></textarea></label>'
-                . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2" style="justify-self:start">' . $e(self::t('Send')) . '</button></form>' : '');
-
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('How are we doing?'), $html, $thanks)), 'title' => self::t('How are we doing?')]);
+        return CustomerPage::show('score', self::t('How are we doing?'), ['score' => $score, 'notice' => $thanks]);
     }
 
     /** GET /paywarr/why/{cancellation}/{reason} (signed). */
@@ -162,7 +155,7 @@ trait Satisfaction
         $answers[(int) $cancellation] = ['reason' => $reason, 'at' => time()];
         self::storePut('cancel_reasons', array_slice($answers, -500, null, true));
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Thank you'), '<p>' . e(self::t('Thank you for telling us. You are always welcome back.')) . '</p>')), 'title' => self::t('Thank you')]);
+        return CustomerPage::show('message', self::t('Thank you'), ['message' => self::t('Thank you for telling us. You are always welcome back.')]);
     }
 
     /** NPS over the answers given since $since: score (-100..100), promoters, passives, detractors, count. */

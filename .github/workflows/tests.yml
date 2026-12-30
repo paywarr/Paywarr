@@ -1,11 +1,15 @@
 name: Tests
 
+# Pull requests reach this through ci.yml, develop through channel-build.yml.
 on:
   push:
-    # Develop pushes invoke this suite once through channel-build.yml.
     branches: [main]
-  pull_request:
   workflow_call:
+    inputs:
+      scope:
+        description: "'fast' leaves out the jobs that need backend changes to fail; anything else runs all"
+        type: string
+        default: full
 
 permissions:
   contents: read
@@ -14,15 +18,32 @@ jobs:
   tests:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: shivammathur/setup-php@v2
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.3'
           coverage: none
 
-      - name: Scenarios (extension against the Wizarr, Discord and Seerr stub)
+      - name: Release documentation checks
+        run: |
+          bash tests/release-docs-test.sh
+          bash tools/release-docs.sh
+
+      - name: Scenarios (Paywarr extension against the media-provider, Discord and Seerr stub)
         run: bash tests/run.sh
+
+      - name: Service Engine operation policy
+        run: php tests/service-engine/run.php
+
+      - name: Access Control admission and invitation workflow
+        run: |
+          php tests/access-control/run.php
+          php tests/access-control/workflow.php
+          php tests/access-control/storage.php
+          php tests/access-control/backup.php
+          php tests/access-control/review.php
+          php tests/access-control/storefront.php
 
       - name: Paywarr Seasons (effects and the Christmas calendar)
         run: php tests/seasons/run.php
@@ -30,18 +51,27 @@ jobs:
       - name: Paywarr Stats (against the Tracearr, Tautulli and Silo stub)
         run: bash tests/stats/run.sh
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
+
+      - uses: ./.github/actions/chromium
+        with:
+          # Browser coverage for Studio shares this Playwright installation.
+          prefix: tests/banner
 
       - name: Browser test of the access box
         working-directory: tests/banner
         run: |
-          npm install --no-save --no-package-lock playwright@1.49.1
-          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
           bash run.sh
           node monero-checkout.test.cjs
+          node btcpay-checkout.test.cjs
           node monero-wallet.test.cjs
+          node dashboard-theme.test.cjs
+          node --test ../studio/editor.mjs
+          NODE_PATH="$PWD/node_modules" node ../studio/browser.cjs
+          node_modules/.bin/playwright install firefox
+          NODE_PATH="$PWD/node_modules" node ../studio/browser.cjs firefox
 
       - name: install.sh on a made-up Paymenter folder
         run: bash tests/install-test.sh
@@ -55,6 +85,9 @@ jobs:
       - name: Retired crypto gateway selector
         run: bash tests/gateway-selector-test.sh
 
+      - name: Guided gateway settings callback
+        run: bash tests/gateway-settings-hook-test.sh
+
       - name: CI image pull retry contract
         run: bash tests/ci-pull-test.sh
 
@@ -65,24 +98,58 @@ jobs:
           bash tests/public-stable-policy-test.sh
 
       - name: Single develop publication pipeline
-        run: bash tests/dev-pipeline-test.sh
+        run: |
+          bash tests/dev-pipeline-test.sh
+          bash tests/channel-tag-test.sh
+          bash tests/image-gates-test.sh
 
+      - name: Which checks a change needs, and the gate over them
+        run: bash tests/ci-strategy-test.sh
+
+      - name: Unraid templates
+        run: php tests/beta-template.php
+
+      - name: The copy of the database before an upgrade
+        run: php tests/copy-database.php
+
+      - name: Sandbox local accounting evidence validation
+        run: python3 tests/crypto/sandbox-evidence-test.py
+
+      - name: Lightning sandbox evidence verifier (synthetic captures)
+        run: python3 tests/crypto/lightning-evidence-test.py
+
+      - name: Native invoice payment feedback patch
+        run: bash tests/payment-feedback-patch.sh
       - name: Scripts parse
         run: |
           bash -n install.sh
+          bash -n tests/overlay/run.sh
+          sh -n tests/overlay/entrypoint.sh
+          bash -n docker/theme-suite.sh
           bash -n tools/backup-paymenter.sh
           php -l tools/discord-check.php
           php -l tools/seerr-check.php
           php -l tools/stats-check.php
+          php -l tools/server-identity-audit.php
+          php -l tools/server-identity-migrate.php
+          php -l tools/server-identity-rehearsal.php
+          php -l tools/server-identity-runtime-stage.php
+          php -l tools/server-identity-aliases.php
+          sh -n tools/paymenter-server-identity.sh
+          sh -n tests/identity-fixture-entrypoint.sh
+          bash -n docker/upgrade-test.sh
+          bash -n docker/upgrade-next.sh
           bash -n tests/stats/run.sh
           bash -n tests/stats/integration/run.sh
           for f in $(find tests/stats -name '*.php'); do php -l "$f"; done
           for f in $(find extensions/Others extensions/Gateways/PaywarrCrypto extensions/Gateways/PaywarrBTCPay extensions/Gateways/PaywarrMoneroPay themes/paywarr -name '*.php'); do php -l "$f"; done
+          node --check public/paywarr/btcpay-checkout.js
           node --check public/paywarr/monero-stage.js
           node --check public/paywarr/monero-wallet.js
           node --check tests/banner/monero-wallet.test.cjs
           node --check tests/banner/monero-checkout.test.cjs
           node --check extensions/Others/PaywarrSeasons/seasons.js
+          node --check docker/mobile-test.cjs
           node --check tests/seasons/integration/browser.cjs
           node --check tests/seasons/integration/events.cjs
           node --check tests/stats/integration/access.cjs
@@ -91,9 +158,10 @@ jobs:
   # Static analysis (PHPStan with Larastan), inside the Paymenter image the
   # Docker image is built on. New findings fail; old ones are in phpstan-baseline.neon.
   phpstan:
+    if: inputs.scope != 'fast'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: PHPStan
         run: |
@@ -108,23 +176,22 @@ jobs:
   # the same moment, a failure while opening, the discount on renewals, plans
   # per year, and the customer's and admin's pages in Chromium.
   seasons-integration:
+    if: inputs.scope != 'fast'
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
         db: [mariadb, sqlite]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
 
-      - name: Playwright and Chromium
-        working-directory: tests/seasons/integration
-        run: |
-          npm install --no-save --no-package-lock playwright@1.49.1
-          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" npx playwright
+      - uses: ./.github/actions/chromium
+        with:
+          prefix: tests/seasons/integration
 
       - name: Christmas calendar in Paymenter (${{ matrix.db }})
         env:
@@ -134,7 +201,7 @@ jobs:
 
       - name: Screenshots (${{ matrix.db }})
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: seasons-screenshots-${{ matrix.db }}
           path: ${{ runner.temp }}/shots
@@ -143,15 +210,15 @@ jobs:
   # Paywarr Stats in a real Paymenter (the public image with this checkout's
   # Paywarr Stats mounted): routes, signing in, and who may open what.
   stats-integration:
+    if: inputs.scope != 'fast'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Playwright
-        run: |
-          npm install --prefix "$RUNNER_TEMP/pw" --no-save --no-package-lock playwright@1.49.1
-          bash "$GITHUB_WORKSPACE/tools/ci-install-chromium.sh" "$RUNNER_TEMP/pw/node_modules/.bin/playwright"
+      - uses: ./.github/actions/chromium
+        with:
+          prefix: ${{ runner.temp }}/pw
 
       - name: Paywarr Stats in Paymenter
         env:
@@ -162,7 +229,36 @@ jobs:
         if: failure()
         run: tail -100 "$RUNNER_TEMP/paymenter.log" || true
 
+  admission-integration:
+    if: inputs.scope != 'fast'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        db: [sqlite, mariadb]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: ./.github/actions/chromium
+        if: matrix.db == 'sqlite'
+        with:
+          prefix: ${{ runner.temp }}/pw
+      - name: Admission, onboarding, purchase enforcement and shop portal
+        env:
+          DB: ${{ matrix.db }}
+          PORTAL_BROWSER: ${{ matrix.db == 'sqlite' && '1' || '0' }}
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          SHOTS: ${{ runner.temp }}/shop-access
+        run: bash tests/access-control/integration/run.sh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always() && matrix.db == 'sqlite'
+        with:
+          name: shop-access-preview
+          path: ${{ runner.temp }}/shop-access
+          if-no-files-found: ignore
+
   crypto-integration:
+    if: inputs.scope != 'fast'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
@@ -170,7 +266,7 @@ jobs:
       matrix:
         db: [sqlite, mariadb]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Native invoice checkout and reviewed credit
         env:
           DB: ${{ matrix.db }}

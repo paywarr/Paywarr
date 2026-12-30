@@ -19,9 +19,13 @@ been used yet, every page in the client area shows a small box at the bottom:
 - **User not created:** the link was used, but no user was made (e.g. a Plex
   share that failed): "Your user was not created" with a button to the
   subscription, where the customer gets a new link.
+- **User gone (Silo):** the link was used, and the account has since been
+  deleted in Silo: "Your user no longer exists", with the same button. Silo makes
+  the account and spends the link in one step, so there it is never "not created".
 - **User created:** the box disappears by itself.
 
-The customer can close it with ✕; it comes back if the message changes (e.g.
+On a phone the box is the first thing in the page; in a wider window it floats in the
+corner. The customer can close it with ✕; it comes back if the message changes (e.g.
 from "ready" to "expired").
 
 Pages don't get slower: the box is drawn from what is stored on the
@@ -38,7 +42,9 @@ link", see [Admin](admin.md#customers)), so one subscription never turns into tw
 
 ## Welcome mail
 
-Tick **Send Paywarr's welcome mail** on the server, and customers get Paywarr's
+In Eclipse, open **Communication → Email templates → Automatic mail → Welcome email settings**.
+In Classic, or for staff without access to Automatic mail, open **Paywarr settings → Shop → Welcome email**.
+Tick **Send Paywarr's welcome mail**, and customers get Paywarr's
 own welcome instead of a bare link: the button(s) to create their user, three
 steps to get going (create the user, where to watch, where Requests and "Report
 a problem" are), **where to watch** with the apps for their media server
@@ -47,9 +53,9 @@ a problem" are), **where to watch** with the apps for their media server
 later (a new link, a reset, a new media server) sends "Your new link" the same
 way.
 
-Paymenter still sends its own "Service activated" mail. Turn that template's
-mail off (Admin → Notification Templates → Service activated), or empty the
-products' Email template, so customers don't get two.
+Paymenter can also send its own **Service activated** email. Its delivery
+setting applies to every product. The product-level Email template controls
+the product details inserted into that email.
 
 ## Reminders
 
@@ -134,7 +140,7 @@ the link stops new claims. Existing subscriptions continue under their own terms
 ## Extra users
 
 A subscription can have extra users, e.g. for family. Make a configurable
-option with environment variable `extra_users` and values `0`, `1`, `2`, …
+option that controls **Extra users** (environment variable `extra_users`) with values `0`, `1`, `2`, …
 (with a price each, as with Requests), attach it to the product, and set
 **Extra users: at most** on the product. Each extra user gets their own
 invitation on every media server of the subscription ("Jellyfin · user 2"),
@@ -159,7 +165,11 @@ open to visitors who have the address) lists every media server,
 up or down, the notices, and those of the last 14 days. A media server that
 goes down (two checks in a row, every minute: Tracearr's servers, and every
 Silo) gets a notice by itself, posted in the announcements channel, and ended
-when it is back. Your own notices are made in admin (see Admin).
+when it is back. A server that Tracearr or Tautulli calls down is asked directly
+first, when Paywarr connects to it itself: if it answers, customers hear nothing
+and the shop's alerts say that the statistics program lost its connection. A
+server that is taken away there is gone from this page after ten minutes. Your
+own notices are made in admin (see Admin).
 
 Planned maintenance shows as a countdown in the bar from the first reminder,
 and under **Planned maintenance** on `/status`. Reminders come by the ways you

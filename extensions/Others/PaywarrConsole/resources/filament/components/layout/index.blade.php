@@ -1,0 +1,1 @@
+@include('paywarr-console::shell')

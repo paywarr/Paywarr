@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\Plan;
 use App\Models\Product;
@@ -18,7 +18,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -27,7 +27,7 @@ use Throwable;
  */
 class PaywarrPrices extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -51,14 +51,14 @@ class PaywarrPrices extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return 'New customers pay the new price at once. Customers on the plan get a mail ("Price change" under Mail) and pay the new price from the date, at least ' . Wizarr::PRICE_NOTICE_DAYS . ' days away: their invoices made from then on. Discounts they have still apply.';
+        return 'New customers pay the new price at once. Customers on the plan get a mail ("Price change" under Mail) and pay the new price from the date, at least ' . Paywarr::PRICE_NOTICE_DAYS . ' days away: their invoices made from then on. Discounts they have still apply.';
     }
 
     /** Plans of Paywarr products: [plan ID => "Product · 1 month"]. */
     private static function planOptions(): array
     {
         $options = [];
-        foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->with('plans')->orderBy('name')->get() as $product) {
+        foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with('plans')->orderBy('name')->get() as $product) {
             foreach ($product->plans as $plan) {
                 if ($plan->type === 'recurring') {
                     $options[(string) $plan->id] = $product->name . ' · ' . $plan->billing_period . ' ' . $plan->billing_unit . ($plan->billing_period > 1 ? 's' : '');
@@ -82,20 +82,20 @@ class PaywarrPrices extends Page implements HasTable
                             if (!$plan) {
                                 return null;
                             }
-                            $now = Wizarr::planPrice($plan, $currency);
+                            $now = Paywarr::planPrice($plan, $currency);
                             $on = Service::where('plan_id', $plan->id)->whereIn('status', ['active', 'suspended'])->count();
 
                             return 'Now ' . ($now === null ? 'no price in ' . $currency : number_format($now, 2) . ' ' . $currency) . ' · ' . $on . ' subscription(s) on it get the mail.';
                         }),
                     TextInput::make('price')->label('New price (' . $currency . ')')->numeric()->minValue(0)->required(),
                     DatePicker::make('date')->label('From (for current customers)')->required()->native(false)
-                        ->default(now()->addDays(Wizarr::PRICE_NOTICE_DAYS + 1)->toDateString())->minDate(now()->addDays(Wizarr::PRICE_NOTICE_DAYS)->toDateString()),
+                        ->default(now()->addDays(Paywarr::PRICE_NOTICE_DAYS + 1)->toDateString())->minDate(now()->addDays(Paywarr::PRICE_NOTICE_DAYS)->toDateString()),
                 ])
                 ->modalDescription('The plan\'s price changes now, and the mail goes now.')
                 ->modalSubmitActionLabel('Change the price and tell them')
                 ->action(function (array $data) use ($currency) {
                     try {
-                        $change = (new Wizarr([]))->planPriceChange(Plan::findOrFail((int) $data['plan']), $currency, (float) $data['price'], strtotime($data['date'] . ' 00:00:00'));
+                        $change = (new Paywarr([]))->planPriceChange(Plan::findOrFail((int) $data['plan']), $currency, (float) $data['price'], strtotime($data['date'] . ' 00:00:00'));
                         Notification::make()->title('Price changed')->body($change['told'] . ' customer(s) told. Their new price from ' . date('M j, Y', $change['date']) . '.')->success()->send();
                     } catch (Throwable $e) {
                         Notification::make()->title('Not changed')->body($e->getMessage())->danger()->send();
@@ -114,7 +114,7 @@ class PaywarrPrices extends Page implements HasTable
     {
         return $table
             ->records(function () {
-                $rows = Wizarr::priceChanges();
+                $rows = Paywarr::priceChanges();
                 uasort($rows, fn ($a, $b) => $b['created'] <=> $a['created']);
 
                 return $rows;
@@ -134,7 +134,7 @@ class PaywarrPrices extends Page implements HasTable
                     ->modalDescription('The plan goes back to the old price for new customers, and current customers keep theirs. They were told about the change already: send a message (Mail → Message customers) if needed.')
                     ->visible(fn (array $record) => self::canChange() && !$record['applied'] && !$record['cancelled'])
                     ->action(function (array $record) {
-                        Wizarr::cancelPriceChange($record['id']);
+                        Paywarr::cancelPriceChange($record['id']);
                         $this->resetTable();
                     }),
             ])

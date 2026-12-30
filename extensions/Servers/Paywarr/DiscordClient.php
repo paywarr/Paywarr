@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -81,6 +81,21 @@ class DiscordClient
         return array_map(fn ($r) => ['id' => $r['id'], 'name' => $r['name']], $out);
     }
 
+    /** The Discord servers the bot is in: ID => name. @return array<string, string> */
+    public function guilds(): array
+    {
+        return array_column($this->call('get', '/users/@me/guilds') ?? [], 'name', 'id');
+    }
+
+    /** The channels a message can go to: ID => "#name", in Discord's order. @return array<string, string> */
+    public function textChannels(string $guildId): array
+    {
+        $channels = array_filter($this->call('get', '/guilds/' . $this->id($guildId) . '/channels') ?? [], fn ($c) => in_array((int) ($c['type'] ?? -1), [0, 5], true));
+        usort($channels, fn ($a, $b) => ($a['position'] ?? 0) <=> ($b['position'] ?? 0));
+
+        return array_map(fn ($name) => '#' . $name, array_column($channels, 'name', 'id'));
+    }
+
     private function id(string $id): string
     {
         if (!ctype_digit($id)) {
@@ -127,7 +142,7 @@ class DiscordClient
             $request = Http::withHeaders([
                 'Authorization' => 'Bot ' . $this->botToken,
                 'Accept' => 'application/json',
-            ])->timeout($this->timeout);
+            ])->timeout($this->timeout)->withoutRedirecting();
             $url = rtrim($this->baseUrl, '/') . $path;
             $response = match ($method) {
                 'get' => $request->get($url),
@@ -136,7 +151,7 @@ class DiscordClient
                 'post' => $request->post($url, $body),
             };
         } catch (Throwable $e) {
-            throw new DiscordException('Could not reach Discord: ' . $e->getMessage());
+            throw new DiscordException('Could not reach Discord.');
         }
 
         $status = $response->status();
@@ -175,9 +190,9 @@ class DiscordClient
             $response = Http::withHeaders([
                 'Authorization' => 'Bot ' . $this->botToken,
                 'Accept' => 'application/json',
-            ])->timeout($this->timeout)->get(rtrim($this->baseUrl, '/') . '/users/@me');
+            ])->timeout($this->timeout)->withoutRedirecting()->get(rtrim($this->baseUrl, '/') . '/users/@me');
         } catch (Throwable $e) {
-            throw new DiscordException('Could not reach Discord: ' . $e->getMessage());
+            throw new DiscordException('Could not reach Discord.');
         }
 
         if ($response->status() === 401) {
@@ -206,9 +221,9 @@ class DiscordClient
             $response = Http::withHeaders([
                 'Authorization' => 'Bot ' . $this->botToken,
                 'Accept' => 'application/json',
-            ])->timeout($this->timeout)->get(rtrim($this->baseUrl, '/') . '/guilds/' . $guildId . '/members/' . $userId);
+            ])->timeout($this->timeout)->withoutRedirecting()->get(rtrim($this->baseUrl, '/') . '/guilds/' . $guildId . '/members/' . $userId);
         } catch (Throwable $e) {
-            throw new DiscordException('Could not reach Discord: ' . $e->getMessage());
+            throw new DiscordException('Could not reach Discord.');
         }
 
         $status = $response->status();

@@ -1,11 +1,13 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
+use App\Exceptions\DisplayException;
 use App\Models\Service;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionGuard;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -46,6 +48,10 @@ trait Yearly
     public function yearlyOffer(Service $service): ?array
     {
         try {
+            // A yearly plan is a new commitment: only for customers who may buy (Access Control).
+            if (AdmissionGuard::refusal($service->user_id, AdmissionGuard::CHANGE) !== null) {
+                return null;
+            }
             $plan = $service->plan;
             if ($service->status !== 'active' || !empty($service->subscription_id) || !$plan || $plan->type !== 'recurring') {
                 return null;
@@ -74,6 +80,7 @@ trait Yearly
     /** Switches to the yearly plan; the next (or the waiting) renewal invoice is for a year. */
     public function switchToYearly(Service $service, array $offer): void
     {
+        AdmissionGuard::check($service->user_id, AdmissionGuard::CHANGE);
         $this->setProperty($service, self::PROP_YEARLY_FROM, 'Monthly before "Save with yearly"', $service->plan_id . '|' . $service->price . '|' . time());
         $service->plan_id = $offer['plan']->id;
         $service->setRelation('plan', $offer['plan']);
@@ -145,7 +152,7 @@ trait Yearly
     public function yearlyChoices($user): array
     {
         $rows = [];
-        foreach (Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->with(['product', 'plan', 'properties'])->get() as $service) {
+        foreach (Service::where('user_id', $user->id)->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->with(['product', 'plan', 'properties'])->get() as $service) {
             $pending = $this->yearlyPending($service);
             $offer = $pending ? null : $this->yearlyOffer($service);
             if ($pending || $offer) {
@@ -169,39 +176,26 @@ trait Yearly
         if (request()->isMethod('post')) {
             $service = Service::where('user_id', $user->id)->find((int) request()->input('service'));
             if ($service && request()->input('do') === 'switch' && ($offer = $this->yearlyOffer($service))) {
-                $this->switchToYearly($service, $offer);
-                $notice = self::t('Done: from your next renewal you pay for a year at a time.');
+                try {
+                    $this->switchToYearly($service, $offer);
+                    $notice = self::t('Done: from your next renewal you pay for a year at a time.');
+                } catch (DisplayException $e) {
+                    $error = $e->getMessage();
+                }
             } elseif ($service && request()->input('do') === 'undo' && $this->keepMonthly($service)) {
                 $notice = self::t('You keep paying monthly.');
             } else {
                 $error = self::t('That didn\'t work. Please try again.');
             }
         }
-        $e = fn ($v) => e((string) $v);
-        $html = '';
+        $choices = [];
         foreach ($this->yearlyChoices($user) as $row) {
             $service = $row['service'];
-            $renews = $service->expires_at ? date(self::t('M j, Y'), strtotime((string) $service->expires_at)) : '';
-            $html .= '<div class="bg-background-secondary" style="border-radius:1rem;padding:1.2rem 1.4rem;margin-bottom:1rem"><div style="font-weight:800;font-size:1.2rem">' . $e($service->product->name ?? '') . '</div>';
-            if ($row['pending']) {
-                $html .= '<p style="margin:.4rem 0 .8rem">' . $e(self::t('Switches to yearly at your next renewal (:date): :price for a year.', ['date' => $renews, 'price' => $this->money((float) $service->price, $service)])) . '</p>'
-                    . '<form method="post">' . csrf_field() . '<input type="hidden" name="service" value="' . (int) $service->id . '"><input type="hidden" name="do" value="undo">'
-                    . '<button type="submit" class="border border-neutral rounded-lg px-4 py-2">' . $e(self::t('Keep paying monthly')) . '</button></form>';
-            } else {
-                $o = $row['offer'];
-                $html .= '<div style="font-size:1.6rem;font-weight:800;margin:.5rem 0 .1rem">' . $e(self::t('Save :percent%', ['percent' => $o['percent']])) . '</div>'
-                    . '<p style="opacity:.85;margin-bottom:.9rem">' . $e(self::t(':yearly for a year instead of :now (:price a period). You save :save.', [
-                        'yearly' => $this->money($o['yearly'], $service), 'now' => $this->money($o['now'], $service), 'price' => $this->money((float) $service->price, $service), 'save' => $this->money($o['save'], $service)])) . '</p>'
-                    . '<p style="opacity:.7;font-size:.9rem;margin-bottom:.9rem">' . $e(self::t('Nothing changes now: from your next renewal (:date) you pay for a year at a time. You can change your mind until that invoice is paid.', ['date' => $renews])) . '</p>'
-                    . '<form method="post">' . csrf_field() . '<input type="hidden" name="service" value="' . (int) $service->id . '"><input type="hidden" name="do" value="switch">'
-                    . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . $e(self::t('Switch to yearly')) . '</button></form>';
-            }
-            $html .= '</div>';
-        }
-        if ($html === '') {
-            $html = '<p style="opacity:.8">' . $e(self::t('You have no subscription that can switch to yearly right now.')) . '</p>';
+            $choices[] = ['service' => (int) $service->id, 'name' => $service->product->name ?? '', 'pending' => (bool) $row['pending'],
+                'renews' => $service->expires_at ? date(self::t('M j, Y'), strtotime((string) $service->expires_at)) : '', 'price' => $this->money((float) $service->price, $service)]
+                + ($row['pending'] ? [] : ['percent' => $row['offer']['percent']] + array_map(fn ($amount) => $this->money($amount, $service), array_intersect_key($row['offer'], ['yearly' => 1, 'now' => 1, 'save' => 1])));
         }
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Save with yearly'), $html, $notice, $error)), 'title' => self::t('Save with yearly')]);
+        return CustomerPage::show('yearly', self::t('Save with yearly'), ['choices' => $choices, 'notice' => $notice, 'error' => $error]);
     }
 }

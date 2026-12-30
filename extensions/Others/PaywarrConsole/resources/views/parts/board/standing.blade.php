@@ -1,0 +1,3 @@
+@php($all = max(1, array_sum($states))) @php($words = ['active' => [__('Active'), 'good'], 'pending' => [__('Pending'), 'warn'], 'suspended' => [__('Suspended'), 'bad'], 'cancelled' => [__('Cancelled'), 'calm']])
+<div class="c-panel"><h2>{{ __('Subscriptions by status') }}</h2><div class="c-split-bar" aria-hidden="true">@foreach ($states as $state => $count)@if ($count)<i data-tone="{{ $words[$state][1] ?? 'calm' }}" style="flex: {{ $count }}"></i>@endif @endforeach</div>
+    <ul class="c-legend">@foreach ($states as $state => $count)<li data-tone="{{ $words[$state][1] ?? 'calm' }}"><span>{{ $words[$state][0] ?? ucfirst($state) }}</span><b>{{ $count }}</b><small>{{ round($count / $all * 100) }}%</small></li>@endforeach</ul></div>

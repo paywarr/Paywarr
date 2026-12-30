@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\Product;
 use App\Models\Service;
@@ -15,8 +15,8 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → Capacity: seats per media server. With a maximum, a full server
@@ -24,7 +24,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrCapacity extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -53,14 +53,14 @@ class PaywarrCapacity extends Page implements HasTable
 
     private static function rows(): array
     {
-        return (new Wizarr([]))->capacityRows(PaywarrInventory::get(),
-            Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->with(['settings', 'server'])->get(),
-            Service::where('status', 'pending')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->get());
+        return (new Paywarr([]))->capacityRows(PaywarrInventory::get(),
+            Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with(['settings', 'server'])->get(),
+            Service::where('status', 'pending')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->get());
     }
 
     public function table(Table $table): Table
     {
-        $waiting = array_count_values(array_map(fn ($e) => $e['product'], Wizarr::waitlist()));
+        $waiting = array_count_values(array_map(fn ($e) => $e['product'], Paywarr::waitlist()));
 
         return $table
             ->records(fn () => self::rows())
@@ -83,8 +83,8 @@ class PaywarrCapacity extends Page implements HasTable
                     ->schema([TextInput::make('max')->label('Maximum users')->numeric()->minValue(0)->helperText('Empty: no maximum (the stock goes back to unlimited).')])
                     ->modalSubmitActionLabel('Save')
                     ->action(function (array $record, array $data) {
-                        Wizarr::setCapacity($record['key'], ($data['max'] ?? '') === '' || $data['max'] === null ? null : (int) $data['max']);
-                        $free = (new Wizarr([]))->runCapacity();
+                        Paywarr::setCapacity($record['key'], ($data['max'] ?? '') === '' || $data['max'] === null ? null : (int) $data['max']);
+                        $free = (new Paywarr([]))->runCapacity();
                         Notification::make()->title('Saved')->body($free ? 'Stock now: ' . implode(', ', array_map(fn ($id, $n) => (Product::find($id)?->name ?? '#' . $id) . ' ' . $n, array_keys($free), $free)) : null)->success()->send();
                         $this->resetTable();
                     }),

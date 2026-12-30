@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Models\Server;
 use Illuminate\Support\Facades\Cache;
@@ -67,8 +67,8 @@ trait Cleanup
             }
             Cache::put('paywarr:cleanup:ran', date('Y-m-d', $now), 2 * 86400);
             try {
-                $inventory = $this->adminInventory(Server::where('extension', 'Wizarr')->with('settings')->get(),
-                    \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::services());
+                $inventory = $this->adminInventory(Server::where('extension', 'Paywarr')->with('settings')->get(),
+                    \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::services());
             } catch (Throwable $e) {
                 Log::warning('Paywarr: clean-up skipped: ' . $e->getMessage());
 

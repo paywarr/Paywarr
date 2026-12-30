@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Security;
+namespace Paymenter\Extensions\Servers\Paywarr\Security;
 
 use App\Actions\Auth\Logout;
 use App\Http\Middleware\ResolveUserSession as PaymenterResolveUserSession;

@@ -5,6 +5,8 @@ namespace Paymenter\Extensions\Others\PaywarrStats\Concerns;
 use App\Models\Service;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Others\PaywarrStats\PeopleStats;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Throwable;
 
 /**
@@ -46,13 +48,16 @@ trait Wrapped
         }
         $summary = (function () use ($accounts, $year) {
             $plays = [];
+            $from = null; // the latest day a list that was cut reaches back to
             // Silo through Tracearr when it watches Silo (3.3+), else Silo itself.
             $viaTracearr = $this->tracearrHasSilo();
-            $silo = $viaTracearr ? [] : array_values(array_filter($accounts, fn ($account) => $account['type'] === 'silo'));
+            $silo = $viaTracearr ? [] : $this->siloAccounts($accounts);
             $others = $viaTracearr ? $accounts : array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
             if ($others && $this->watchConfigured()) {
                 foreach ($this->matchIdentities($others, $this->client()->users(), $this->tracearrServerNames(...)) as $id) {
-                    foreach ($this->normalizeTracearr($this->ownPlays($id, $this->client()->userHistory($id, 3000))) as $play) {
+                    $history = $this->client()->userHistory($id, 3000);
+                    $from = max($from, PlaySources::reach($history, 3000));
+                    foreach ($this->normalizeTracearr($this->ownPlays($id, $history)) as $play) {
                         $plays[] = $this->peopleTracearrPlay($play, []);
                     }
                 }
@@ -60,7 +65,9 @@ trait Wrapped
             if ($silo && $this->siloDirect()) {
                 foreach ($silo as $account) {
                     if (ctype_digit((string) $account['id'])) {
-                        foreach ($this->silo()->history((string) $account['id'], 2000) as $play) {
+                        $history = $this->silo()->history((string) $account['id'], 2000);
+                        $from = max($from, PlaySources::reach($history, 2000));
+                        foreach ($history as $play) {
                             if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
                                 continue;
                             }
@@ -70,7 +77,7 @@ trait Wrapped
                 }
             }
 
-            return $this->summarizeYear($plays, $year);
+            return $this->summarizeYear($plays, $year, $from);
         })();
         // An empty year is kept only 10 minutes, so the first plays show up soon.
         Cache::put($key, $summary, $summary['plays'] > 0 ? 6 * 3600 : 600);
@@ -83,7 +90,7 @@ trait Wrapped
      * top titles, top genre, busiest month, favourite weekday, longest streak
      * and the first play of the year. Plays as PeopleStats reads them.
      */
-    public function summarizeYear(array $plays, int $year): array
+    public function summarizeYear(array $plays, int $year, ?int $from = null): array
     {
         $plays = array_values(array_filter($plays, fn ($play) => (int) date('Y', $play['started']) === $year && ($play['ms'] >= 120000 || $play['watched'])));
         usort($plays, fn ($a, $b) => $a['started'] <=> $b['started']);
@@ -119,6 +126,8 @@ trait Wrapped
 
         return [
             'year' => $year,
+            // Only counted from this day on, when there were more plays than are read; null: the whole year.
+            'from' => self::cutYear($from, $year),
             'plays' => count($plays),
             'ms' => array_sum(array_column($plays, 'ms')),
             'movies' => count(array_filter($plays, fn ($play) => $play['type'] === 'movie')),
@@ -134,6 +143,11 @@ trait Wrapped
             'profile' => count($profiles) > 1 || (count($profiles) === 1 && array_key_first($profiles) !== '')
                 ? (string) array_search(max($profiles), $profiles, true) : null,
         ];
+    }
+
+    private static function cutYear(?int $from, int $year): ?int
+    {
+        return $from !== null && $from > strtotime($year . '-01-01 00:00:00') ? $from : null;
     }
 
     private function monthName(int $month): string
@@ -177,7 +191,7 @@ trait Wrapped
         if (($year['profile'] ?? null) !== null) {
             $facts[] = [self::t('Watched the most'), $year['profile'] !== '' ? $year['profile'] : self::t('Main profile')];
         }
-        $html = '<section id="wrapped" class="ps-card ps-wrapped" style="scroll-margin-top:5rem;"margin-bottom:1.25rem;background:linear-gradient(135deg,hsl(var(--color-primary)/.28),hsl(var(--color-primary)/.06));border-color:hsl(var(--color-primary)/.4)">'
+        $html = '<section id="wrapped" class="ps-card ps-wrapped" style="scroll-margin-top:5rem;margin-bottom:1.25rem;background:linear-gradient(135deg,hsl(var(--color-primary)/.28),hsl(var(--color-primary)/.06));border-color:hsl(var(--color-primary)/.4)">'
             . '<div class="ps-label">' . $e(self::t('Your :year', ['year' => $year['year']])) . '</div>'
             . '<div class="ps-big" style="margin:.2rem 0 .8rem">' . $e(self::t(':hours hours of watching', ['hours' => number_format($year['ms'] / 3600000, 0, '', self::t(','))])) . '</div>'
             . '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.8rem;margin-bottom:1rem">';
@@ -192,7 +206,9 @@ trait Wrapped
             }
             $html .= '</ol>';
         }
-        if ($year['first']) {
+        if (($year['from'] ?? null) !== null) {
+            $html .= '<p class="ps-muted ps-small" style="margin-top:.8rem">' . $e(self::t('Counted from :date: there are more plays than can be read at once.', ['date' => date(self::t('M j'), $year['from'])])) . '</p>';
+        } elseif ($year['first']) {
             $html .= '<p class="ps-muted ps-small" style="margin-top:.8rem">' . $e(self::t('It started on :date with :title.', ['date' => self::t(':month :day', ['month' => $this->monthName((int) date('n', $year['first']['at'])), 'day' => date('j', $year['first']['at'])]), 'title' => $year['first']['title']])) . '</p>';
         }
 
@@ -295,23 +311,21 @@ JS;
             return $result;
         }
         $year = (int) date('Y', $now);
-        $paywarr = 'Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr';
+        $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
         $services ??= Service::with(['properties', 'product.server', 'user'])->where('status', 'active')->get();
         $byUser = [];
         foreach ($services as $service) {
-            if (($service->product?->server?->extension ?? null) === 'Wizarr' && $service->user) {
+            if (($service->product?->server?->extension ?? null) === 'Paywarr' && $service->user) {
                 $byUser[$service->user_id ?? $service->user->id][] = $service;
             }
         }
         $notify ??= function ($service, string $title, string $text, array $button) use ($paywarr) {
-            if (!class_exists($paywarr) || !method_exists($paywarr, 'notifyCustomer')) {
+            if (!class_exists($paywarr)) {
                 return false;
             }
 
-            // Paywarr 1.35+: tagged, so the customer can unsubscribe from just these.
-            $kind = (new \ReflectionMethod($paywarr, 'notifyCustomer'))->getNumberOfParameters() >= 8 ? ['kind' => 'stats'] : [];
-
-            return (new $paywarr([]))->forService($service)->notifyCustomer($service, $title, $text, $button, ...$kind) !== [];
+            // Tagged, so the customer can unsubscribe from just these.
+            return (new $paywarr([]))->forService($service)->notifyCustomer($service, $title, $text, $button, kind: 'stats') !== [];
         };
         $everyone = [];
         foreach ($byUser as $userId => $list) {
@@ -320,7 +334,7 @@ JS;
                 continue;
             }
             try {
-                $summary = $this->yearFor($this->mediaAccounts(array_map(fn ($service) => $this->propertiesOf($service), $list)), $year);
+                $summary = $this->yearFor($this->accountsOf($list), $year);
             } catch (Throwable $e) {
                 Log::info('Paywarr Stats: the year of user ' . $userId . ' could not be read, will retry tomorrow: ' . $e->getMessage());
 
@@ -331,7 +345,8 @@ JS;
                 continue;
             }
             $top = $summary['top'][0]['title'] ?? '';
-            $text = self::t('You watched :hours hours across :plays plays this year, on :days different days.', ['hours' => number_format($summary['ms'] / 3600000, 0), 'plays' => $summary['plays'], 'days' => $summary['days']])
+            $text = ($summary['from'] !== null ? self::t('Counted from :date: there are more plays than can be read at once.', ['date' => date(self::t('M j'), $summary['from'])]) . "\n\n" : '')
+                . self::t('You watched :hours hours across :plays plays this year, on :days different days.', ['hours' => number_format($summary['ms'] / 3600000, 0), 'plays' => $summary['plays'], 'days' => $summary['days']])
                 . ($top !== '' ? "\n\n" . self::t('Your number one: :title.', ['title' => $top]) : '')
                 . "\n\n" . self::t('See your whole year in My stats.');
             if ($notify($list[0], self::t('Your :year in review', ['year' => $year]), $text, [self::t('See your year'), $this->statsUrl()])) {
@@ -339,7 +354,7 @@ JS;
             }
         }
         if (Cache::get('paywarr-stats:wrapped-posted') !== $year) {
-            $result['posted'] = $this->postServerYear($year, $announce);
+            $result['posted'] = $this->postServerYear($year, $announce, $services);
             if ($result['posted']) {
                 Cache::forever('paywarr-stats:wrapped-posted', $year);
             }
@@ -349,10 +364,10 @@ JS;
     }
 
     /** One post with the server's year: hours, plays, viewers, top movies and shows. No names of customers. */
-    public function serverYearText(array $plays, int $year): string
+    public function serverYearText(array $plays, int $year, ?int $from = null): string
     {
         $plays = array_values(array_filter($plays, fn ($play) => (int) date('Y', $play['started']) === $year && ($play['ms'] >= 120000 || $play['watched'])));
-        $viewers = count(array_unique(array_map(fn ($play) => strtolower($play['server_type'] . '|' . ($play['username'] ?? '')), $plays)));
+        $viewers = count(array_unique(array_map(PeopleStats::person(...), $plays)));
         $top = ['movie' => [], 'episode' => []];
         foreach ($plays as $play) {
             if (isset($top[$play['type']])) {
@@ -360,7 +375,8 @@ JS;
             }
         }
         $text = '**' . self::t('Our :year together', ['year' => $year]) . "**\n"
-            . self::t(':hours hours watched, :plays plays, :viewers viewers.', ['hours' => number_format(array_sum(array_column($plays, 'ms')) / 3600000, 0), 'plays' => count($plays), 'viewers' => $viewers]) . "\n";
+            . self::t(':hours hours watched, :plays plays, :viewers viewers.', ['hours' => number_format(array_sum(array_column($plays, 'ms')) / 3600000, 0), 'plays' => count($plays), 'viewers' => $viewers]) . "\n"
+            . (($from = self::cutYear($from, $year)) !== null ? self::t('Counted from :date: there are more plays than can be read at once.', ['date' => date(self::t('M j'), $from)]) . "\n" : '');
         foreach (['movie' => self::t('Most watched movies'), 'episode' => self::t('Most watched shows')] as $type => $heading) {
             arsort($top[$type]);
             if ($top[$type]) {
@@ -375,17 +391,22 @@ JS;
         return $text;
     }
 
-    private function postServerYear(int $year, ?callable $announce): bool
+    private function postServerYear(int $year, ?callable $announce, iterable $services): bool
     {
-        $paywarr = 'Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr';
+        $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
         $announce ??= function (string $text) use ($paywarr) {
             return class_exists($paywarr) && method_exists($paywarr, 'announce') && (new $paywarr([]))->announce($text);
         };
         try {
             $plays = [];
+            $from = null;
+            $owners = $this->accountOwners($services);
             if ($this->watchConfigured()) {
-                foreach ($this->normalizeTracearr($this->client()->history(strtotime($year . '-01-01 00:00:00'), 50000)) as $play) {
-                    $plays[] = $this->peopleTracearrPlay($play, []);
+                $history = $this->client()->history(strtotime($year . '-01-01 00:00:00'), 50000);
+                $from = PlaySources::reach($history, 50000);
+                $hints = $this->peopleHints($history);
+                foreach ($this->normalizeTracearr($history) as $play) {
+                    $plays[] = $this->peopleTracearrPlay($play, $owners, $hints);
                 }
             }
             if ($this->siloDirect()) {
@@ -393,11 +414,13 @@ JS;
                     if (($account['role'] ?? '') === 'admin') {
                         continue;
                     }
-                    foreach ($this->silo()->history((string) $account['id'], 2000) as $play) {
+                    $history = $this->silo()->history((string) $account['id'], 2000);
+                    $from = max($from, PlaySources::reach($history, 2000));
+                    foreach ($history as $play) {
                         if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
                             continue;
                         }
-                        $plays[] = $this->peopleSiloPlay($play, ['who' => null, 'server' => 'Silo']);
+                        $plays[] = $this->peopleSiloPlay($play, ['who' => $owners['silo|' . $account['id']]['who'] ?? null, 'server' => 'Silo']);
                     }
                 }
             }
@@ -410,6 +433,6 @@ JS;
             return false;
         }
 
-        return (bool) $announce($this->serverYearText($plays, $year));
+        return (bool) $announce($this->serverYearText($plays, $year, $from));
     }
 }

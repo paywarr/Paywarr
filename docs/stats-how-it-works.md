@@ -23,7 +23,7 @@ Where the numbers come from, and what to do when they don't show.
   customer.
 - **The media server's own user ID first.** Paywarr 2.24 and later keep each
   user's ID on the media server (Jellyfin's and Emby's user ID, the Plex
-  account, the Silo account). When Tracearr has the same ID for an account, that
+  account). When Tracearr has the same ID for an account, that
   account is the customer's, whatever its name or the server's name. Accounts
   without one (older subscriptions until Paywarr has filled them in, or an ID
   Tracearr writes another way) are matched by name as below.
@@ -31,13 +31,20 @@ Where the numbers come from, and what to do when they don't show.
   with someone else's into one identity, the customer's numbers come only from
   the plays of their own accounts there (the latest 1,000), and the page says so;
   the identity's totals and genres, which are both people's, are not used.
-- **The same username on two servers.** When Tracearr has the username on
-  more servers than the customer has, the server's name decides: Paywarr's
-  name for it must be the server's name in Tracearr. If it isn't, that account
-  is left out rather than guessed (the log says how many), and the customer
-  sees only the rest. Silo accounts are matched by Silo's account ID when
-  Tracearr has it. Subscriptions from before Paywarr recorded the server are
-  matched by the username, as long as it is on one server only.
+- **The same username on two servers.** Without such an ID, the username counts
+  only on the customer's own server: Paywarr's name for the server must be its
+  name in Tracearr. If it isn't, or Paywarr knows no name, that account is left
+  out rather than guessed (the log says how many), and the customer sees only
+  the rest. With Tautulli the username is enough: it watches one Plex server,
+  and Plex usernames are unique.
+- **Silo.** Every Silo numbers its accounts from 1, so an account ID counts only
+  together with its server. When the shop has several Silo servers and Paywarr
+  Stats asks one of them directly, only the customers of that one are shown it;
+  let Tracearr watch them all to show the others.
+- **Check my playback** requests live sessions on each check and sends
+  `Cache-Control: private, no-store`. Watch can reuse a 15-second native
+  Jellyfin session observation. A live session and a finished history row
+  come from different provider endpoints.
 - **Fast pages.** The numbers are kept for 10 minutes per customer, so page
   views don't load Tracearr or Silo. "Nothing watched yet" is kept for only a
   minute, so a new customer's first play shows up soon.
@@ -77,13 +84,19 @@ Where the numbers come from, and what to do when they don't show.
   line under the heading says which source and from when.
 - **See all** (`/stats/history`, linked from "Recently watched"): every play
   of the customer's own media server users, newest first, up to the latest
-  2,000 per user (the page says so when there are more). Search by title or
-  show, the last 7, 30 or 90 days or 12 months, one server, movies or
+  2,000 per user (the page says so when there are more, and **Read further back**
+  reads up to 10,000: once in five minutes, kept an hour). Search by title or
+  show, the last 7, 30 or 90 days or 12 months or dates of your own, one server, movies or
   episodes; 25 to a page. The plays are read once and kept 10 minutes (a
   minute when a source is down); searching and paging use those. A source
   that is down is named and the rest shown. Only the customer's own plays,
   the same way as on My stats (also from an identity Tracearr shares with
   someone else). Throttled to 60 a minute per customer.
+- **The period on My stats** (`/stats/period`) is worked out from the same
+  plays, so its sums are the sums of See all. The page shows first and asks for
+  it after, when the plays are not kept already. Days are the shop's time zone;
+  a play counts on the day and hour it started. Not kept anywhere else: Paywarr
+  has no watch history of its own.
 - **Check my playback** (`/stats/playback`, linked at the top of My stats):
   the customer starts something and presses **Check**. For each of their own
   streams playing right now: *Direct play* or *Direct stream* (full
@@ -140,15 +153,31 @@ Errors are in Paymenter's log:
 grep -h "Paywarr Stats" /opt/paymenter/storage/logs/laravel-$(date +%F).log | tail -5
 ```
 
+### Silo watch-summary reconciliation
+
+Native Silo's `watch-summary` counts all attempts finalized in its response
+window. Paywarr uses the returned `since` and `last_played_at` bounds to remove
+only history sessions with measured zero playback that expired at the end of
+the media. The attempt must have a session ID and an end timestamp inside the
+summary snapshot. Total measured time is unchanged. Up to 2,000 recent native
+attempts per account can be reconciled, with the original recent-history
+limit as a fallback if extended pagination fails. Older records with missing
+measurements are preserved. No history is deleted or rewritten.
+
+The upstream watch-summary query and playback-history API are checked at the
+[Silo contract revision](https://github.com/silo-server/silo-server/blob/117e792bf8784d50f7813f7403e4c92d9a92a422/internal/api/handlers/admin_watch_summary.go).
+Tracearr totals are provider aggregates and do not use this native correction.
+Tracearr history already checks matching native evidence where it is available.
+
 | Message | Fix |
 |---|---|
 | `Tracearr rejected the API key` | Make a new key in Tracearr (Settings → Data & API → API) and paste it again |
 | `Tautulli rejected the API key` / `Could not reach Tautulli` | Check Tautulli's URL and key in Paywarr settings → Connections (Tautulli → Settings → Web Interface → API) |
-| `Could not reach Tracearr at …` | Check the internal URL: IP and port, reachable from the Paymenter machine |
-| `Silo rejected the API key` / `Could not reach Silo at …` | The same for Silo: a key from Admin → API Keys, and Silo's own port (not 8096) |
+| `Could not reach Tracearr` | Check the internal URL: IP and port, reachable from the Paymenter machine |
+| `Silo rejected the API key` / `Could not reach Silo` | The same for Silo: a key from Admin → API Keys, and Silo's own port (not 8096) |
 | `Silo refused … (403)` | The key must belong to an admin account, with full access or `admin:monitor:read` |
 | No posters or genres for Silo customers | The key has only `admin:monitor:read`, or your admin account's main profile has a PIN; posters need full access and a profile without PIN |
 | "Nothing watched yet" for someone who has watched | Their username in Tracearr differs from the one Paywarr recorded, or the account is removed in Tracearr |
-| `media account(s) have the same name on more servers in Tracearr` in the log | Give the servers the same names in Tracearr as in Paywarr (the customer's subscription shows Paywarr's name under Media server) |
+| `media account(s) left out: Tracearr knows the name, but not on a server Paywarr put the customer on` in the log | Choose the server under *This server in Tracearr*, on the server in Paywarr under Connection. It is found by itself when both have the same name |
 
 [← Paywarr Stats](stats.md)

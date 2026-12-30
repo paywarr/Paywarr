@@ -76,7 +76,7 @@ class SeasonsVotes extends EventListPage
     {
         return [
             TextColumn::make('question')->label('Question')->wrap()
-                ->description(fn (array $record) => ($record['subscribers'] ?? true) ? 'Customers with a subscription' : 'Everyone with an account'),
+                ->description(fn (array $record) => ($record['subscribers'] ?? true) ? __('Customers with a subscription') : __('Everyone with an account')),
             TextColumn::make('options')->label('Votes so far')->state(function (array $record) {
                 $result = Events::tally((array) $record['options'], EventStore::counts((string) $record['id']));
 

@@ -1,0 +1,307 @@
+# Paywarr Console: the unified admin
+
+Status 2026-12-23: design and architecture approved by the owner; complete on
+`feature/unified-admin`, to be tested on the Dev image. It is in the image and
+`install.sh`, and does nothing until it is installed under **Extensions**.
+
+Paywarr Console is one administration for everything Paymenter and Paywarr do,
+arranged by what staff want to do. It is an optional module
+(`extensions/Others/PaywarrConsole`). Turn it off, or choose **Classic admin** in
+your menu, and the admin is exactly as before.
+
+## Turning it on and off
+
+- **New shop or update:** the files come with the image or `install.sh`. Nothing changes:
+  the module is off until someone installs it. An update never turns it on.
+- **On:** Extensions → Install Extension → **Paywarr Console** → **Install**, turn on **Enabled** and
+  save. The next page you open in the admin is the console. There is nothing to migrate.
+- **For yourself, back and forth:** your menu → **Classic admin**, and in the classic admin your
+  menu → **Paywarr Console**. You stay on the same page where both have it, and the choice is kept on your account.
+- **For everyone, classic first:** Extensions → Paywarr Console → *Staff start in* → The classic admin. It counts for
+  those who have not chosen themselves.
+- **Off:** disable or uninstall it under Extensions. The classic admin is back at once.
+  Dashboards and preferences stay with each account, for if you turn it on again.
+- **If the console itself does not open:** `/admin?shell=classic`.
+
+## Using it
+
+- **Today** is your dashboard. **Arrange** opens Dashboard Studio: add, move (drag or
+  buttons), widen and remove parts, name dashboards, copy, export and import them.
+  Parts are Paywarr's thirteen and any widget another module gives the admin. A
+  dashboard file only names parts; it holds no data, and what you may not see is left out.
+- **Creating and editing** works the same way for products, customers, subscriptions,
+  invoices, orders, coupons, categories, options, payment methods, servers, templates
+  and new tickets: steps when you create, the same sections when you edit. Add
+  `?plain` to an address for Paymenter's own page.
+- **Setting up the shop** starts in two places. The [Integration Center](#the-integration-center) has every service,
+  media server and payment method; [Catalog Studio](#catalog-studio) has what customers buy. What is missing on the way
+  (a category, a media server, an option) is added beside the page, and nothing you typed is lost.
+- **Simple and Advanced** on those pages: Simple asks for what every shop needs, Advanced shows the rest. A setting
+  that is already in use shows in both.
+- **Search** (Ctrl or Cmd + K) finds pages by many words, and customers and records.
+- **Your menu** has light or dark, density, light and motion or calm, an accent color and
+  English or Danish. The accent colors main buttons, icons, links and charts; text gets a
+  lighter or darker shade of it where it would not read well. They, your shortcuts and your dashboards are kept on your account.
+- **Extensions → Paywarr Console** sets the start for everyone: accent, density, first
+  dashboard, and whether staff start in the console.
+
+## The decision: one panel, a replaceable shell
+
+| | A. Restyle Filament | B. Separate frontend | C. Hybrid (chosen) |
+| --- | --- | --- | --- |
+| Creative freedom | Limited by Filament's layout | Full | Full for the shell and new pages; existing pages follow the design system |
+| Existing functions | All | Must be rebuilt | All, from the first day |
+| Permissions | Unchanged | A second enforcement layer | Unchanged |
+| Extensions | Work | Need a new contract each | Work, also unknown ones |
+| Paymenter upgrades | Overrides to check | API gaps to follow | One layout file and public classes to check |
+| Way back | Reinstall files | Two systems to run | A switch, per person or for the shop |
+
+What the code showed:
+
+- **B is not realistic now.** Paymenter's admin API covers 8 of its 27 resources and
+  none of Paywarr's pages. Settings of servers, gateways and products are built in
+  PHP while the page runs, from each extension. A separate frontend would rebuild
+  some 75 screens and their rules.
+- **A second Filament panel would break access control.** `BasePolicy` and
+  `User::canAccessPanel()` check for the panel `admin`, and so do event listeners in
+  bundled extensions. The console therefore stays inside that panel.
+- **A alone keeps the split.** The present look replaces or adds 14 PHP files inside Paymenter
+  and loads 1.6 MB, and the menu still follows the two code bases.
+
+C leaves the road to B open: sums, the queue and the integration list are separate
+read-only classes (`Figures`, `Queue`, `Directory`) that an API could serve later.
+
+How it works:
+
+| File | Does |
+| --- | --- |
+| `resources/filament/` | The page layout and heading, put before Filament's own only while the console is open |
+| `Map.php` | One place for every page, with the page's own access rule |
+| `Guide.php`, `Guided/` | The steps. Each class *is* Paymenter's page (`extends CreateProduct`): its fields, checks, permissions and saving. Fields are placed by name; a new one lands in the last step |
+| `Board.php`, `Figures.php`, `Queue.php`, `Directory.php` | Dashboards, sums, what waits, integrations. Read-only, from each resource's own query |
+| `Prefs.php` | One row per person in Paymenter's `properties`, checked when written and when read |
+| `Words.php`, `lang/da.json` | Languages |
+
+There are no migrations, and nothing of the shop is stored twice.
+
+## The look: Nocturne
+
+An instrument at night: one floating navigation, panels lit from above, copper for money
+received and iris for money on its way. It is related to the Eclipse customer theme by its
+light. Red Hat Display and Text. All of it is in `public/paywarr-console/console.css`, from
+tokens at the top; Filament's fields, tables, dialogs and greys use the same tokens, so
+existing pages and those of other modules belong. *Calm* takes away light, shadow and
+motion; people who ask their device for less motion get still pages in either.
+
+## On a phone and a tablet
+
+One set of rules at the end of `public/paywarr-console/console.css` ("Small screens") serves every page, also
+Paymenter's own and those of other extensions. A page needs none of its own.
+
+| | |
+| --- | --- |
+| The phone's edges | The page may reach them (`viewport-fit=cover`); `--c-safe-t`, `-r`, `-b` and `-l` keep what matters off the notch and the home bar. The header stays, and nothing shows under the status bar |
+| The bar at the bottom | Ends the page instead of floating over it, and goes away while someone types. Its height is `--c-dock`, 0 where there is none: something of your own at the bottom goes at `bottom: var(--c-dock)` |
+| Lists | A card for each record, up to 639 px (`Worded\Table::isStackedOnMobile()`). On a tablet a table scrolls and fades where it goes on |
+| Filters, columns, dialogs | Sheets from the bottom; a dialog's title and buttons stay in view |
+| Forms | What saves stays in reach. Fields are 16 px, or an iPhone zooms in, and buttons 44 px |
+| Small things | A link, switch or checkbox that is small to look at is still 44 px to hit |
+| Long texts | An explanation shows three lines and *Read more*. A chosen value too long for its field is written out under it |
+
+`tests/console/browser.cjs` opens every place at 390 and 320 px and measures this.
+
+## Where everything is
+
+Every place keeps its own access rule. A test fails when a Paywarr page has no
+place; pages from other extensions appear under Integrations by themselves.
+
+| Area | Places (existing page) |
+| --- | --- |
+| Dashboard | Today (new) |
+| Customers | Customers (new), Subscriptions (ServiceResource), Cancellations (ServiceCancellationResource), At risk (PaywarrAtRisk), Free access (PaywarrFree), Moved to paid (PaywarrPaid), Price changes (PaywarrPrices), All accounts (UserResource), Customer fields (CustomPropertyResource) |
+| Catalog | Catalog Studio (new), Products (ProductResource), Categories (CategoryResource), Options (ConfigOptionResource), Coupons (CouponResource), Discount codes (PaywarrCodes), Campaigns (PaywarrCampaigns), Referrals (PaywarrReferrals) |
+| Money | Overview (new), Invoices (InvoiceResource), Payments (InvoiceTransactionResource), Credit notes (AdjustmentNoteResource), Orders (OrderResource), Payment methods (GatewayResource), Currencies (CurrencyResource), Taxes (TaxRateResource) |
+| Access | Access methods (new), Applications and seats (PaywarrShopAccess), Invitations (PaywarrInvitations), Waiting list (PaywarrWaitlist), Account setup (PaywarrCustomers), Server users (PaywarrUsers), Streams and sharing (PaywarrSharing), Plex shares (PaywarrPlex) |
+| Communication | Write to customers (PaywarrMessages), Automatic mail (PaywarrMails), Sent (PaywarrMailSent), Recipients (PaywarrMailRecipients), What's new (PaywarrWhatsNew), Notification texts (NotificationTemplateResource), Mail design (PaywarrMailDesign) |
+| Experiences | Movie nights (PaywarrParties), Challenges (PaywarrChallenges), Seasons with effects, schedule and settings (SeasonsEffects), Event cards (SeasonsEventCards), Votes (SeasonsVotes), Christmas calendar (SeasonsCalendar), Christmas rewards (SeasonsRewards), Christmas winners (SeasonsWinners) |
+| Design | Theme Studio (ThemeStudio) |
+| Insights | Insights (PaywarrInsights), Monthly reports (PaywarrReports), Satisfaction (PaywarrSatisfaction), Most wanted (PaywarrWishes), Per customer (StatsCustomers), Per server (StatsServers), Rankings and trends (StatsTrends) |
+| Support | Tickets (TicketResource), Help page (PaywarrHelp), Status page (PaywarrNotices) |
+| Integrations | Integration Center (new), All servers (ServerResource), Libraries (PaywarrLibraries), Capacity (PaywarrCapacity), Server status (PaywarrStatus) |
+| System | Shop settings (new), Membership settings (PaywarrSettings), Team roles (RoleResource), API keys (ApiResource), Sign-in clients (OauthClientResource), Checks (PaywarrChecks), Media operations (PaywarrMediaOperations), Scheduled jobs (CronStats), Failed jobs (FailedJobResource), Audit log (AuditResource), Mail log (EmailLogResource), Error log (ErrorLogResource), HTTP log (HttpLogResource), Extension records (ExtensionResource), Paywarr updates (PaywarrUpdates), Platform updates (Updates), Backup (PaywarrBackup), About (new) |
+
+Pages without a menu item: the old dashboard (classic admin), Paymenter's Settings
+(the same form is under Shop settings), the marketplace (classic admin only) and the
+old Paywarr overview.
+Paymenter hides Taxes, Credit notes and debug logs until they are in use; so does
+the console.
+
+## The Integration Center
+
+It reads Paymenter's own records and Paywarr's settings; there is no new list to
+maintain. It is arranged by use: taking payments, delivering what people buy,
+connected services, and what is built in. Insights, Seasons and Theme Studio are
+built-in abilities with a switch, not plugins. An unknown extension that is already
+installed is listed under "Other extensions".
+
+**Add integration** opens a gallery of every type there is. Each one is then set up the same way: where it is and its
+key, a test, what the test found to choose from, what uses it, and a summary. A wrong key stops at the first step and says
+what is wrong; a tick lets you go on without a test, for a service that is down.
+
+**Several of the same.** Seerr, Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Tracearr, Tautulli and Uptime Kuma can each be connected more than once, such as a
+Sonarr for 1080p and one for 4K. Each connection has its own name, address, key, settings, test, health and switch, can
+be duplicated, and is deleted only after what uses it is named. One is the default; a media server or a product can use
+another. Discord, the Plex share audit, staff alerts and the uptime monitor are one per shop.
+
+**Media servers** are set up in one go: type, connection, libraries, accounts, limits, requests, products, summary. Only
+what the chosen type can do is shown, and libraries and groups come from the server. What is chosen there is what new
+products on it start with; each product keeps its own settings. *Update products* gives chosen products the server's
+settings, also for their current customers, and says so first. With the server down its page still opens and saves.
+
+**One place.** With the console on, these connections are not in Membership settings, which keeps the rules for the whole
+shop. The classic admin has no Integration Center, so there they stay in Membership settings → Connections.
+
+### How connections are kept
+
+`extensions/Servers/Paywarr/Connections.php`. There is no migration. The first connection of a type keeps the settings it
+always had (`sonarr_url`), so an existing shop changes nothing and an older Paywarr still reads it. More are numbered
+(`sonarr2_url`), as Seerr 2 and 3 always were. Names, extra connections and "turned off" are kept beside the settings, and
+keys are encrypted. A connection that is off is not among the settings Paywarr reads, so everything sees a service that
+is not set up. A saved key never goes to the browser: the field says that it is saved, and empty keeps it.
+It goes only to the address it was saved for: a new machine or port asks for the key again, for a test and for saving, also
+in the classic admin. For another extension's type that holds for a needed field whose name ends in `url`, `host` or `address`.
+
+**What a connection is and can** is kept beside it (`connection-about`): `Connections::about($id)` has a `uid`, the version
+and the abilities the last answered test saw. The number in `sonarr:2` is used again after a connection is deleted; the
+`uid` never is, so anything kept about a connection is kept by that. `Connections::can($id, 'history')` is true, false or
+null, and null means not known: show a part only on true, and say "cannot" only on false. A service that is down keeps
+what is known; a new machine or port forgets it. Shops from before get a `uid` at the hourly check. An older Paywarr does
+not read any of this.
+
+**Another extension** adds a type of its own; it gets the gallery, the steps, the test and several connections with no
+page of its own. It cannot replace Paywarr's:
+
+```php
+Event::listen('paywarr.connection-types', fn () => [
+    'printer' => [
+        'name' => 'Card printer', 'icon' => 'ri-printer-line', 'about' => 'Prints gift cards.',
+        'several' => true,                          // more than one makes sense
+        'needs' => ['printer_url', 'printer_key'],  // what must be filled in
+        'fields' => [                               // Paymenter's format for settings
+            ['name' => 'printer_url', 'label' => 'Address', 'type' => 'text'],
+            ['name' => 'printer_key', 'label' => 'Key', 'type' => 'password', 'encrypted' => true],
+        ],
+        // Says what it found, or throws what is wrong. "options" become lists to choose from.
+        // "version" and "can" are kept, and may be left out: name only abilities the test has seen (true) or was refused (false).
+        'test' => fn (array $values): array => ['text' => 'The printer answers.', 'version' => '2.1', 'can' => ['colour' => true]],
+    ],
+]);
+```
+
+The marketplace is not linked anywhere in the console. Its code, the extension loader
+and the installer are untouched, and the classic admin still has it.
+
+"Turned on" means exactly that. Only **Test** says whether a service answers.
+
+## Catalog Studio
+
+Categories, products and options on one page, with a picture of what customers see beside it.
+
+- **Order**: drag a category or product by its handle, also into another category, or use *Move up*, *Move down* and
+  *Move to…* in its menu (a keyboard and a screen reader need no dragging). The eye shows or hides a product.
+- **A product** is made in ten steps, and only the ones its type needs: basics, category and type, prices, servers and
+  integrations, terms, access and limits, options, appearance, availability, summary. The type (membership, extra
+  requests, gift card, free trial, free access, or something you deliver yourself) fills in what usually goes with it.
+- **An option** starts with what it controls, chosen from what the integrations really read ([list](config-options.md)).
+  *Add the usual choices* makes the choices, with a price to fill in for each period the products are sold in. A choice
+  without a price for a period is pointed out: customers would get it for nothing there.
+- **A set** is a name for options that go together. A product gets all of them at once.
+- **A draft** is kept on your own account, up to ten. Pictures and keys are not kept in it.
+
+Limits that are Paymenter's: customers see a category only when there is something to buy in it, so a category has no
+switch, no icon and no access rule of its own (who may buy is set on the product, or for the whole shop); and a
+category cannot be inside itself, which is refused.
+
+Code: `Admin/Pages/Catalog.php`, `Shelves.php` (order), `OptionSets.php`, `Drafts.php` and `Guided/ProductSteps.php`,
+`OptionSteps.php`, `CategorySteps.php`. Every guided page extends Paymenter's page and saves the way that does.
+`Servers/Paywarr/ProductKinds.php` and `MediaServers.php` know what a product and a server can do.
+
+## Paymenter's name and links
+
+Paymenter is MIT licensed. That asks for its copyright and licence text to stay with
+the software; it does not ask for a line, a logo or sponsor links in the interface.
+The console therefore leaves out "Powered by", Sponsor, Star and Documentation, and
+**System → About** shows the versions and the full notice. The files keep their
+notices, and the classic admin and the shop are unchanged. Paywarr must not suggest
+that Paymenter made or endorses the console.
+
+## Languages
+
+English and Danish; each person chooses in their own menu. The console's own words, and the
+labels, buttons, columns, help texts, choices, status words, empty states, notices and dialogs of
+Paymenter's and Paywarr's existing pages, all go through one list, `lang/da.json`. What Filament
+itself has in English only is filled in from the same list. The shop never loads it.
+
+A sentence with a number or a quoted name has one line with `#` for each, in the same order:
+`"Server # needs a connection"`. A test fails when a word of the console is missing in Danish, or
+when a line loses a placeholder.
+
+**Stays as written:** what people typed (product names, custom fields, mail texts, the Christmas
+calendar's greetings), names of services, API and log contents, and a few lines in Paymenter's own
+update page.
+
+## Checked
+
+On local copies with invented data, without Docker and without any live connection. Paymenter 1.5.9 was
+dropped on 2026-12-25, after these checks; CI opens the console in the pinned version only.
+
+| Check | Result |
+| --- | --- |
+| Paymenter 1.5.9 and 1.6.1, each on SQLite and MariaDB 11.4 | All places open, 40 interactions in each, no errors in the log |
+| Amounts | Open, monthly and received sums equal Paymenter's own models in all four, also in the large shop |
+| Permissions | Six accounts on every page and form, on 1.5.9/SQLite and 1.6.1/MariaDB: the console answers as the classic admin does. Switching and testing integrations is refused without permission |
+| Extensions | Five combinations on both versions, with Affiliates, Announcements, Discord notifications and an unknown module with its own page |
+| Upgrade | A 1.5.9 database with a personal dashboard, opened on 1.6.1: dashboard kept, sums right |
+| Way back | Module off, files removed while on, classic admin chosen: the classic admin works each time |
+| Large shop | 20,000 customers, 18,000 subscriptions, 100,000 invoices, see below |
+| Browsers | Chromium, Firefox 132 and WebKit 18.2 (Safari's engine): the 40 interactions, and every place at 1440, 768 and 375 without overflow |
+| Keyboard | In all three: skip link, every stop visible with a ring, menus and search open, close with Escape and give the focus back, a page change moves the focus to the new page |
+| Screen reader | The accessibility tree: one main heading and landmarks, names on every control, figures and charts as text. Not listened to with a real screen reader |
+| Accessibility | axe (WCAG 2.2 AA), light and dark, on the console's pages, forms and a sample of existing ones; widths 1440, 1100, 768 and 375 |
+| Static analysis | PHPStan level 5, no findings in the console |
+
+**Large shop**, time until the page is ready: Today 0.24–0.26 s, Customers 0.32–0.50 s, a
+customer 0.16–0.21 s, Money 0.23–0.34 s. The badge for
+*Streams and sharing*, read every five minutes, takes 0.02–0.19 s (it was 1.8–2.7 s) with the same
+result. Sums over the whole shop may be up to 30 seconds old.
+
+`tests/console/` repeats the core of this in CI on both versions and databases, and
+`tests/cases/admin-console.php` guards places, steps, dashboards and Danish. `tests/console/setup.cjs` sets a shop up
+from nothing: two Sonarrs, a media server, a product with what it lacks, an option, the order of the shop and a set.
+
+Phones, 2026-12-25: every place at 320, 375, 390, 430, 768 and 1440 px in Chromium without overflow, and
+the phone rules, Theme Studio, Seasons and the switch between the two admins also in WebKit. Every place opens in WebKit
+as a phone in under a second. Before, the product page, categories and Paywarr's settings froze there: something hidden in
+them was wider than the screen, and WebKit laid the page out again and again. `.c-main` clips its sides on small screens
+for that; keep it.
+
+Not checked: a real screen reader, Safari on a real Mac or iPhone, and real staff in a real shop.
+
+## Risks
+
+- Filament's layout, heading and class names can change. Every new Paymenter version needs
+  the console tests before it is approved; the classic admin is the fallback.
+- A guided page inherits Paymenter's page. Should a version not have it, that kind of record
+  is created and edited on Paymenter's own page again.
+- Expected renewals are an estimate: they leave out cancellations, not failed payments or
+  coupons that end.
+
+## Roadmap
+
+1. Done: look, preferences on the account, Dashboard Studio, creating and editing, Danish,
+   accessibility, large shops, packaging (switched off).
+2. A test shop on the Dev image.
+3. On by default for new shops. The classic look is retired only when the owner agrees.
+
+Going back is turning the module off. There is no data to convert; the preferences stay in
+`properties` under `paywarr-console` until the person is deleted.

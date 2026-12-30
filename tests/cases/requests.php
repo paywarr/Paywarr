@@ -11,8 +11,8 @@ use App\Helpers\NotificationHelper;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 
 /* ---------- Seerr add-on ---------- */
@@ -107,7 +107,7 @@ test('seerr: never creates access while suspended', function () {
 test('seerr: problems never break a payment hook and are logged with the fix', function () {
     $service = seerrCustomer(addOn: true);
     stub('/_test/set', ['seerr' => ['csrf' => true]]);
-    $service->product = (object) ['server' => (object) ['extension' => 'Wizarr'], 'settings' => settings()];
+    $service->product = (object) ['server' => (object) ['extension' => 'Paywarr'], 'settings' => settings()];
     $hooks = ext(seerrSettings());
     same(true, $hooks->upgradeServer($service, settings(), ExtensionHelperProps($service)), 'hook still succeeds');
     ok(str_contains(Log::$warnings[0] ?? '', 'CSRF'), 'tells you to turn CSRF off: ' . json_encode(Log::$warnings));
@@ -189,7 +189,7 @@ test('seerr packages: the client area shows the limit', function () {
     seerrSync($service, 'active');
     $labels = labels(ext(seerrSettings())->getActions($service, settings(), ExtensionHelperProps($service)));
     ok(in_array('text:Requests=Unlimited', $labels, true), json_encode($labels));
-    same('Anmodninger', inLocale('da', fn () => Wizarr::t('Requests')), 'in Danish too');
+    same('Anmodninger', inLocale('da', fn () => Paywarr::t('Requests')), 'in Danish too');
 });
 test('seerr packages: a suspended customer keeps the limit, and it is not sent again when they pay', function () {
     $service = seerrCustomer(addOn: true);
@@ -237,7 +237,7 @@ test('requests: checked on the order\'s invoice line and on an upgrade, never wh
     $service->configs = ['media_server' => 'emby', 'seerr' => 'yes'];
     global $STUB;
     $serverSettings = seerrSettings(['host' => $STUB . '/', 'api_key' => 'stub-key', 'public_url' => 'https://join.example.com/']);
-    $service->product = (object) ['server' => (object) ['extension' => 'Wizarr', 'settings' => $serverSettings], 'settings' => allServers()];
+    $service->product = (object) ['server' => (object) ['extension' => 'Paywarr', 'settings' => $serverSettings], 'settings' => allServers()];
     $item = (object) ['reference_type' => \App\Models\Service::class, 'reference' => $service];
     $refused = fn (callable $fn) => (function () use ($fn) {
         try {
@@ -338,6 +338,43 @@ test('more Seerr: Test Connection checks every Seerr, and half-filled ones', fun
 });
 
 /* ---------- Silo's own requests, sold with the "seerr" option ---------- */
+test('Silo throttling: retry short reads and guarded writes, never invitation creation or long waits', function () {
+    $client = new \Paymenter\Extensions\Servers\Paywarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
+    $caps = '/api/v2/admin/invitations/capabilities';
+    $throttle = fn ($method, $path, $after = 0) => stub('/_test/silo-rate-limit', [
+        'method' => $method, 'path' => $path, 'after' => $after,
+    ]);
+    $count = fn ($method, $path) => count(array_filter(siloState()['requests'], fn ($r) => $r['method'] === $method && $r['path'] === $path));
+
+    $before = $count('GET', $caps);
+    $throttle('GET', $caps);
+    same('available', $client->status()['state'], 'read resumes after provider Retry-After');
+    same($before + 2, $count('GET', $caps), 'one bounded retry');
+    $before = $count('GET', $caps);
+    $throttle('GET', $caps, 60);
+    $error = tryHook(fn () => $client->status());
+    ok($error instanceof \Paymenter\Extensions\Servers\Paywarr\WizarrException && $error->status === 429, 'long throttle deferred');
+    same($before + 1, $count('GET', $caps), 'no early retry');
+
+    $invite = '/api/v2/admin/invitations';
+    $before = $count('POST', $invite);
+    $throttle('POST', $invite);
+    $error = tryHook(fn () => $client->createInvitation([]));
+    ok($error instanceof \Paymenter\Extensions\Servers\Paywarr\WizarrException && $error->status === 429, 'non-idempotent invite not retried');
+    same($before + 1, $count('POST', $invite), 'exactly one invite request');
+
+    [$service, $account] = siloWithRequests('5');
+    $path = '/api/v2/admin/request-users/' . $account . '/limit';
+    $before = $count('PUT', $path);
+    $service->configs = [Paywarr::REQUESTS_OPTION => '20/30'];
+    $throttle('PUT', $path);
+    silo()->syncSeerr($service, siloSettings(), props($service), 'active');
+    same([true, 'custom', 20, 30], siloLimit($account), 'guarded quota update resumes after rejection');
+    same($before + 2, $count('PUT', $path), 'single guarded retry');
+    $writes = array_values(array_filter(siloState()['requests'], fn ($r) => $r['method'] === 'PUT' && $r['path'] === $path));
+    $last = array_slice($writes, -2);
+    ok($last[0]['if_match'] && $last[0]['if_match'] === $last[1]['if_match'], 'retry preserves exact guard');
+});
 test('Silo requests: a package sets Silo\'s own requests and limit on the account, and the client area says so', function () {
     [$service, $account] = siloWithRequests('10/30');
     same([true, 'custom', 10, 30], siloLimit($account), 'allowed, 10 per 30 days');
@@ -347,13 +384,42 @@ test('Silo requests: a package sets Silo\'s own requests and limit on the accoun
     ok($limitWrites && !array_filter($limitWrites, fn ($r) => !$r['if_match']), 'with Silo\'s edit guard');
     same([], array_filter(state()['requests'], fn ($r) => str_starts_with($r['path'], '/seerr')), 'no Seerr involved');
 });
+test('Silo requests: hourly reconciliation finds an accepted invitation without a customer page visit', function () {
+    global $STUB;
+    $service = service();
+    $service->configs = [Paywarr::REQUESTS_OPTION => '20/30'];
+    $service->product = (object) ['server' => (object) ['id' => 9, 'extension' => 'Paywarr', 'settings' => ['backend' => 'silo', 'host' => $STUB . '/silo', 'api_key' => 'sa_full']], 'settings' => siloSettings()];
+    $service->status = 'active';
+    $data = silo()->createServer($service, siloSettings(), props($service));
+    $account = siloAccept($data['invite_url']);
+    ext()->reconcileSeerr([$service]);
+    same([true, 'custom', 20, 30], siloLimit($account), 'quota applied without page visit');
+    $before = count(siloState()['requests']);
+    ext()->reconcileSeerr([$service]);
+    same($before, count(siloState()['requests']), 'unchanged account and quota do not repeat calls');
+});
+test('Silo requests: another paid seat receives its own quota after accepting later', function () {
+    $service = service();
+    $service->configs = [Paywarr::REQUESTS_OPTION => '20/30', Paywarr::EXTRA_USERS_OPTION => '1'];
+    $settings = siloSettings(['extra_users_max' => '2']);
+    $data = silo()->createServer($service, $settings, props($service));
+    same(2, count($data['invites']), 'two paid seats');
+    $first = siloAccept($data['invites'][0]['url'], 'first');
+    silo()->syncSeerr($service, $settings, props($service), 'active');
+    same([true, 'custom', 20, 30], siloLimit($first), 'first seat');
+    $second = siloAccept($data['invites'][1]['url'], 'second');
+    silo()->syncSeerr($service, $settings, props($service), 'active');
+    same([true, 'custom', 20, 30], siloLimit($second), 'later seat is not skipped by the quota cache');
+});
 test('Silo requests: unlimited, Yes (Silo\'s default) and none', function () {
-    [, $unlimited] = siloWithRequests('unlimited', 1);
-    [, $yes] = siloWithRequests('yes', 2);
+    [$unlimitedService, $unlimited] = siloWithRequests('unlimited', 1);
+    [$yesService, $yes] = siloWithRequests('yes', 2);
     [$none, $noneAccount] = siloWithRequests('', 3);
     same([true, 'unlimited', null, null], siloLimit($unlimited), 'unlimited');
     same([true, 'inherit', null, null], siloLimit($yes), 'Yes: Silo\'s own default limit');
     same([false, 'inherit', null, null], siloLimit($noneAccount), 'not bought: requests explicitly off, so a group default gives nothing for free');
+    ok(in_array('text:Requests=Unlimited', labels(silo()->getActions($unlimitedService, siloSettings(), props($unlimitedService))), true), 'unlimited label');
+    ok(in_array('text:Requests=Included, in Silo', labels(silo()->getActions($yesService, siloSettings(), props($yesService))), true), 'default label');
     ok(!in_array('Requests', array_column(silo()->getActions($none, siloSettings(), props($none)), 'label'), true), 'no Requests line without the add-on');
 });
 test('requests: the option is called "requests" now; "seerr" from before still works, and "requests" wins', function () {
@@ -372,7 +438,7 @@ test('Silo requests: off while suspended, back with the package when paid', func
 });
 test('Silo requests: a new package changes the limit; the same one costs no call', function () {
     [$service, $account] = siloWithRequests('5');
-    $service->configs = [Wizarr::REQUESTS_OPTION => '20/30'];
+    $service->configs = [Paywarr::REQUESTS_OPTION => '20/30'];
     silo()->syncSeerr($service, siloSettings(), props($service), 'active');
     same([true, 'custom', 20, 30], siloLimit($account), 'upgraded');
     $before = count(siloState()['requests']);
@@ -388,7 +454,7 @@ test('Silo requests: the dashboard shortcut follows an upgrade and downgrade imm
     try {
         same([], $extension->renderRequestsShortcut(), 'no shortcut before buying Requests');
 
-        $service->configs = [Wizarr::REQUESTS_OPTION => '20/30'];
+        $service->configs = [Paywarr::REQUESTS_OPTION => '20/30'];
         $extension->upgradeServer($service, siloSettings(), props($service));
         same([true, 'custom', 20, 30], siloLimit($account), 'upgrade applied in Silo');
         $shortcut = (string) ($extension->renderRequestsShortcut()['view'] ?? '');
@@ -405,7 +471,7 @@ test('Silo requests: the dashboard shortcut follows an upgrade and downgrade imm
     }
 });
 test('Silo requests: always fit a Silo product, even with Seerr fields filled in on the Silo server', function () {
-    silo(['seerr_url' => 'http://seerr.example.com', 'seerr_api_key' => 'k'])->checkSeerrServer(siloSettings(), [Wizarr::SEERR_OPTION => '10/30'], ['jellyfin']);
+    silo(['seerr_url' => 'http://seerr.example.com', 'seerr_api_key' => 'k'])->checkSeerrServer(siloSettings(), [Paywarr::SEERR_OPTION => '10/30'], ['jellyfin']);
     ok(true, 'not refused');
 });
 test('hourly: a Silo trial ends through Silo, also when the first server is Wizarr', function () {
@@ -427,7 +493,7 @@ test('hourly: each subscription is handled with its own server\'s settings, not 
     $service->unsetRelation('properties');
     $service->loadedProperties = null;
     $service->status = 'active';
-    ext()->reconcileSeerr([$service]); // the hourly run's instance has the first server's settings: Wizarr
+    ext()->reconcileSeerr([$service]); // the hourly run's instance has the first server's settings: Paywarr
     same(true, siloAccount($account)['requests_allowed'], 'Silo\'s requests set, through the Silo server\'s settings');
     same([], array_values(array_filter(state()['requests'], fn ($r) => str_starts_with($r['path'], '/api/users'))), 'Wizarr was not asked about a Silo customer');
 });
@@ -494,7 +560,7 @@ test('reports: refused for a title that isn\'t in the customer\'s libraries, an 
     tellsCustomer(fn () => ext()->reportTicket($sources, ['pick' => '1:silo:movie:heat-1995', 'problem' => 'other', 'description' => str_repeat('x', 2001)]), '2000', 'too long');
 });
 test('reports: Silo posters come through Paymenter, with the key only for Silo\'s own address', function () {
-    $client = new \Paymenter\Extensions\Servers\Wizarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\SiloClient($GLOBALS['STUB'] . '/silo', 'sa_full');
     same('image/jpeg', $client->poster('movie:heat-1995')['type'] ?? null, 'a poster');
     same(null, $client->poster('episode:missing'), 'none for an unknown item');
     same(null, $client->poster('../../x'), 'nothing for a strange ID');
@@ -543,12 +609,12 @@ test('Direct Requests: active subscribers spend one credit per missing episode a
     $sub = service();
     $sub->product = (object) [
         'name' => 'Jellyfin Plus',
-        'server' => (object) ['id' => 1, 'extension' => 'Wizarr', 'settings' => $config],
+        'server' => (object) ['id' => 1, 'extension' => 'Paywarr', 'settings' => $config],
         'settings' => settings(['direct_arr_requests' => true]),
     ];
     Service::$all = [$sub];
     $sub->configs = ['requests' => '2/7'];
-    $call = fn (string $name, ...$arguments) => (new ReflectionMethod(Wizarr::class, $name))->invoke($ext, ...$arguments);
+    $call = fn (string $name, ...$arguments) => (new ReflectionMethod(Paywarr::class, $name))->invoke($ext, ...$arguments);
     $sources = $call('directRequestSources', $sub->user);
     same([$sub->id], array_keys($sources), 'direct-only subscription appears');
     $sub->expires_at = date(DATE_ATOM, time() - 1);
@@ -569,7 +635,14 @@ test('Direct Requests: active subscribers spend one credit per missing episode a
     $rows = fn () => $call('directRecords', props($sub), $sub->user_id);
     $credits = fn ($type) => $call('directCredits', $rows(), $plan, $type, time());
     same('A Series', $call('directArr', 'episode')['client']->series('Series')[0]['title'], 'Sonarr searches its configured series');
-    same('The Matrix', $call('directArr', 'movie')['client']->movies('matrix')[0]['title'], 'Radarr searches its movie catalog');
+    $found = $call('directArr', 'movie')['client']->movies('matrix')[0];
+    same('The Matrix', $found['title'], 'Radarr searches its movie catalog');
+    $poster = [\Paymenter\Extensions\Servers\Paywarr\ArrClient::class, 'poster'];
+    same('https://image.tmdb.org/t/p/w342/matrix.jpg', $poster($found), 'its poster, in the size of a card');
+    foreach (['http://image.tmdb.org/a.jpg', 'https://image.tmdb.org.example.com/a.jpg', 'https://192.168.1.2/a.jpg', 'https://image.tmdb.org/a.jpg?x="'] as $url) {
+        same(null, $poster(['images' => [['coverType' => 'poster', 'remoteUrl' => $url]]]), 'no picture from another address');
+    }
+    same(null, $poster(['title' => 'Without a picture']), 'a title without pictures');
     tellsCustomer(fn () => $submit('episode', 3, 15), 'already been imported', 'imported episode is free');
     tellsCustomer(fn () => $submit('episode', 1, 99), 'no longer available', 'posted series must match the episode');
     $submit('episode', 1, 15);
@@ -609,7 +682,7 @@ test('Direct Requests: active subscribers spend one credit per missing episode a
 test('Direct Requests: an interrupted Sonarr command retries the same reservation', function () use ($STUB) {
     $ext = ext(['backend' => 'own', 'media_type' => 'jellyfin', 'sonarr_url' => $STUB . '/sonarr', 'sonarr_api_key' => 'arr-key']);
     $sub = service();
-    $call = fn (string $name, ...$arguments) => (new ReflectionMethod(Wizarr::class, $name))->invoke($ext, ...$arguments);
+    $call = fn (string $name, ...$arguments) => (new ReflectionMethod(Paywarr::class, $name))->invoke($ext, ...$arguments);
     $plan = ['limit' => 2, 'days' => 7];
     $arr = $call('directArr', 'episode');
     stub('/_test/arr', ['fail_command' => true]);
@@ -717,7 +790,7 @@ test('top bar: "Open Silo" once the customer has a user, not before; Danish too'
     global $STUB;
     $pending = service(30);
     $pending->status = 'active';
-    $pending->product = (object) ['server' => (object) ['id' => 9, 'extension' => 'Wizarr', 'settings' => ['backend' => 'silo', 'host' => $STUB . '/silo', 'public_url' => 'https://watch.example.com', 'api_key' => 'sa_full']], 'settings' => siloSettings()];
+    $pending->product = (object) ['server' => (object) ['id' => 9, 'extension' => 'Paywarr', 'settings' => ['backend' => 'silo', 'host' => $STUB . '/silo', 'public_url' => 'https://watch.example.com', 'api_key' => 'sa_full']], 'settings' => siloSettings()];
     silo()->createServer($pending, siloSettings(), props($pending));
     same(null, ext()->navWatchLink((object) ['id' => 1], [$pending]), 'invitation not used yet: no link (not "Create your user")');
 

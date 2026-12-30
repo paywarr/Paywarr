@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -62,11 +62,11 @@ trait MoveToPaid
         return [(int) $plan['id'], (float) $prices[$code], $code];
     }
 
-    /** Products a free user can be moved to: Wizarr products with a paid recurring plan (not trials, gift cards, top-ups or free access). */
+    /** Products a free user can be moved to: Paywarr products with a paid recurring plan (not trials, gift cards, top-ups or free access). */
     public function paidProducts(): array
     {
         $options = [];
-        foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->with(['settings', 'plans.prices'])->get() as $product) {
+        foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with(['settings', 'plans.prices'])->get() as $product) {
             $settings = ExtensionHelper::settingsToArray($product->settings);
             if ($this->isTrial($settings) || $this->isGift($settings) || $this->isTopUp($settings) || $this->truthy($settings['free_access'] ?? false)) {
                 continue;
@@ -172,7 +172,7 @@ trait MoveToPaid
                 'currency_code' => $currency, 'status' => 'active', 'expires_at' => $due]);
             $service = $service->fresh(['product.settings', 'product.server', 'properties', 'user', 'plan']);
             try {
-                $this->forServiceServer($service)->adminLinkUser($service, (int) $row['user']['id'], \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::services());
+                $this->forServiceServer($service)->adminLinkUser($service, (int) $row['user']['id'], \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::services());
                 $settings = ExtensionHelper::settingsToArray($service->product->settings);
                 if (count($this->forServiceServer($service)->chosenServerIds($settings, ExtensionHelper::getServiceProperties($service))) > 1) {
                     $this->forServiceServer($service)->upgradeServer($service, $settings, ExtensionHelper::getServiceProperties($service)); // invitations for the other servers
@@ -251,8 +251,8 @@ trait MoveToPaid
         }
         if ($rows === null) {
             try {
-                $services = \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::services();
-                $rows = $this->freeMembers($this->adminInventory(\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get(), $services), []);
+                $services = \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::services();
+                $rows = $this->freeMembers($this->adminInventory(\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get(), $services), []);
             } catch (Throwable $e) {
                 Log::warning('Paywarr: offers to pay not checked: ' . $e->getMessage());
 

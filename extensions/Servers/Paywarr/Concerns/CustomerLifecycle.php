@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -25,21 +25,20 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** A customer deleted in Paymenter, and refunds. Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait CustomerLifecycle
@@ -61,7 +60,7 @@ trait CustomerLifecycle
         $failed = [];
 
         foreach ($user->services()->with(['product.server'])->get() as $service) {
-            if ($service->product?->server?->extension !== 'Wizarr') {
+            if ($service->product?->server?->extension !== 'Paywarr') {
                 continue;
             }
             try {
@@ -106,6 +105,20 @@ trait CustomerLifecycle
         }
 
         return false;
+    }
+
+    /**
+     * The admin page of a deleted user stays alive until the Users list has
+     * loaded. What it still asks for (its lazy Properties list) is a 404, which
+     * Filament shows as "Error while loading page" next to "Deleted". From here
+     * on that page keeps quiet about 404s; the next page sets its own messages.
+     */
+    private static function afterUserDeleted(): void
+    {
+        $page = class_exists(\Livewire\Livewire::class) ? \Livewire\Livewire::current() : null;
+        if ($page instanceof \App\Admin\Resources\UserResource\Pages\EditUser) {
+            $page->js('if (window.filamentErrorNotifications) window.filamentErrorNotifications[404] = { isHidden: true }');
+        }
     }
 
     /* ------------------------------------------------------------------
@@ -159,7 +172,7 @@ trait CustomerLifecycle
     private function refundApplies(Service $service, $invoice): bool
     {
         $server = $service->product?->server;
-        if ($server?->extension !== 'Wizarr' || $service->status !== Service::STATUS_ACTIVE
+        if ($server?->extension !== 'Paywarr' || $service->status !== Service::STATUS_ACTIVE
             || !$service->user_id || (int) $service->user_id !== (int) $invoice->user_id
             || (self::serverSettings($server)['refund_action'] ?? 'suspend') === 'nothing') {
             return false;

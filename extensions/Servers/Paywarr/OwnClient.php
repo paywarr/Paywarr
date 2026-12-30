@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
@@ -79,6 +79,106 @@ class OwnClient implements MediaAccessClient
     public function servers(): array
     {
         return [['id' => self::SERVER_ID, 'name' => $this->label(), 'server_type' => $this->type, 'verified' => true, 'external_url' => $this->publicUrl]];
+    }
+
+    /** A title's wide picture, made no wider than asked for; null when it has none. @return array{body: string, type: string}|null */
+    public function backdrop(string $id, int $width): ?array
+    {
+        try {
+            return self::picture($this->send('GET', '/Items/' . rawurlencode($id) . '/Images/Backdrop?maxWidth=' . $width . '&quality=82'));
+        } catch (WizarrException) {
+            return null;
+        }
+    }
+
+    /** A title's poster; null when there is none. */
+    public function cover(string $id): ?array
+    {
+        try {
+            return self::picture($this->send('GET', '/Items/' . rawurlencode($id) . '/Images/Primary?maxWidth=600&quality=85'));
+        } catch (WizarrException) {
+            return null;
+        }
+    }
+
+    /**
+     * What one user has started ("resume") and the next episode of the series they follow ("next"), as Jellyfin itself
+     * keeps them. Both only hold what that user may see. Read from the source of Jellyfin 10.9 to 12.4; an older one
+     * answers 404 and gives nothing. Not asked of Emby: its answers have not been seen by us.
+     */
+    public function watching(int $user, int $limit = 20): array
+    {
+        if ($this->type !== 'jellyfin') {
+            return ['resume' => [], 'next' => [], 'unread' => false];
+        }
+        $id = rawurlencode($this->remoteId('users', $user));
+        $rows = fn (string $path) => array_values(array_filter((array) ($this->json('GET', $path)['Items'] ?? []), fn ($item) => is_array($item) && preg_match('/^[A-Za-z0-9-]{1,64}$/', (string) ($item['Id'] ?? '')) === 1));
+
+        $result = ['resume' => [], 'next' => [], 'unread' => false];
+        foreach ([
+            'resume' => "/UserItems/Resume?userId=$id&limit=$limit&includeItemTypes=Movie,Episode&enableTotalRecordCount=false",
+            'next' => "/Shows/NextUp?userId=$id&limit=$limit&enableResumable=false&enableTotalRecordCount=false",
+        ] as $kind => $path) {
+            try {
+                $result[$kind] = $rows($path);
+            } catch (WizarrException $error) {
+                $result['unread'] = $result['unread'] || !$error->isNotFound();
+            }
+        }
+
+        return $result;
+    }
+
+    /** The native user's current media sessions, without any control IDs. */
+    public function playing(int $user): array
+    {
+        if (!in_array($this->type, ['jellyfin', 'emby'], true)) {
+            return [];
+        }
+        $id = strtolower($this->remoteId('users', $user));
+        $rows = [];
+        $path = $this->type === 'jellyfin' ? '/Sessions?activeWithinSeconds=180' : '/Sessions';
+        foreach ($this->json('GET', $path) as $session) {
+            if (!is_array($session) || strtolower((string) ($session['UserId'] ?? '')) !== $id || !is_array($session['NowPlayingItem'] ?? null)) {
+                continue;
+            }
+
+            $item = $session['NowPlayingItem'];
+            $state = is_array($session['PlayState'] ?? null) ? $session['PlayState'] : [];
+            $transcode = is_array($session['TranscodingInfo'] ?? null) ? $session['TranscodingInfo'] : [];
+            $method = (string) ($state['PlayMethod'] ?? '');
+            $rows[] = [
+                'server_type' => $this->type,
+                'video_decision' => match ($method) {
+                    'DirectPlay' => 'directplay',
+                    'DirectStream' => 'copy',
+                    'Transcode' => 'transcode',
+                    default => null,
+                },
+                'bitrate' => is_numeric($transcode['Bitrate'] ?? null) ? (int) round($transcode['Bitrate'] / 1000) : null,
+                'resolution' => !empty($transcode['Height']) ? (int) $transcode['Height'] . 'p' : '',
+                'username' => (string) ($session['UserName'] ?? ''),
+                'media_title' => (string) ($item['Name'] ?? ''),
+                'show_title' => (string) ($item['SeriesName'] ?? ''),
+                'season_number' => $item['ParentIndexNumber'] ?? null,
+                'episode_number' => $item['IndexNumber'] ?? null,
+                'duration_ms' => intdiv((int) ($item['RunTimeTicks'] ?? 0), 10000),
+                'progress_ms' => isset($state['PositionTicks']) ? intdiv((int) $state['PositionTicks'], 10000) : null,
+                'device' => (string) ($session['DeviceName'] ?? ''),
+                'player' => (string) ($session['Client'] ?? ''),
+                'state' => !empty($state['IsPaused']) ? 'paused' : 'playing',
+            ];
+        }
+
+        return $rows;
+    }
+
+    /** An answer as a picture; null when it is something else, or a drawing that could carry a script. */
+    public static function picture($response): ?array
+    {
+        $type = strtolower(trim(explode(';', (string) $response->header('Content-Type'))[0]));
+
+        return $response->status() === 200 && str_starts_with($type, 'image/') && $type !== 'image/svg+xml' && $response->body() !== '' ? ['body' => $response->body(), 'type' => $type] : null;
     }
 
     /** The native library IDs used by the media server and Tracearr. */
@@ -178,12 +278,15 @@ class OwnClient implements MediaAccessClient
             $code = strtolower(bin2hex(random_bytes(8)));
             $expires = $days > 0 ? time() + $days * 86400 : null;
             $state['invitations'][$id] = ['code' => $code, 'libraries' => $libraries, 'expires' => $expires, 'created' => time(), 'used_by' => null] + $metadata;
-            // Used and expired invitations are kept a month, then forgotten.
-            $state['invitations'] = array_filter($state['invitations'], function (array $i): bool {
+            // Keep the link between a Plex share and its invitation for recovery.
+            $state['invitations'] = array_filter($state['invitations'], function (array $i, int $id) use ($state): bool {
+                if (isset($state['plex_access'][$id])) {
+                    return true;
+                }
                 $over = !empty($i['used_by']) ? (int) ($i['used_at'] ?? 0) : (!empty($i['expires']) ? (int) $i['expires'] : PHP_INT_MAX);
 
                 return $over > time() - 30 * 86400;
-            });
+            }, ARRAY_FILTER_USE_BOTH);
 
             return [$state, ['id' => $id, 'code' => $code, 'url' => $this->joinUrl($code), 'expires' => $expires ? gmdate('Y-m-d\TH:i:s\Z', $expires) : null, 'status' => 'pending']];
         });
@@ -424,7 +527,7 @@ class OwnClient implements MediaAccessClient
 
     protected function state(): array
     {
-        $state = Wizarr::storeGet($this->storeKey(), []);
+        $state = Paywarr::storeGet($this->storeKey(), []);
 
         return is_array($state) ? $state : [];
     }
@@ -434,7 +537,7 @@ class OwnClient implements MediaAccessClient
     {
         $run = function () use ($change) {
             [$state, $result] = $change($this->state());
-            Wizarr::storePut($this->storeKey(), $state);
+            Paywarr::storePut($this->storeKey(), $state);
 
             return $result;
         };
@@ -460,6 +563,14 @@ class OwnClient implements MediaAccessClient
         $state[$kind][$id] = $remote;
 
         return $id;
+    }
+
+    /** The native ID already assigned to this local account. This never calls the server. */
+    public function rememberedUserId(int $id): ?string
+    {
+        $remote = $this->state()['users'][$id] ?? null;
+
+        return is_string($remote) && preg_match('/^[A-Za-z0-9-]{1,64}$/', $remote) === 1 ? $remote : null;
     }
 
     private function remoteId(string $kind, int $id): string

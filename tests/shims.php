@@ -144,10 +144,32 @@ namespace App\Models {
         /** @var array<int, User> what User::find() finds */
         public static array $all = [];
 
+        public static function whereIn(string $column, array $ids): object
+        {
+            $found = array_intersect_key(self::$all, array_flip($ids));
+
+            return new class($found) {
+                public function __construct(private array $found) {}
+
+                public function get(): static { return $this; }
+
+                public function keyBy(string $key): array { return $this->found; }
+            };
+        }
+
         public static function find($id): ?User
         {
             return self::$all[(int) $id] ?? null;
         }
+
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            self::$creating[] = $listener;
+        }
+
+        public static function created(callable $listener): void {}
 
         /** @var callable[] User::deleting() listeners, as Eloquent keeps them */
         public static array $deleting = [];
@@ -156,6 +178,8 @@ namespace App\Models {
         {
             self::$deleting[] = $callback;
         }
+
+        public static function deleted($callback): void {}
 
         public ?int $role_id = null;
 
@@ -223,6 +247,11 @@ namespace App\Models {
             return $this;
         }
 
+        public function orderBy($column, $direction = 'asc'): static
+        {
+            return $this;
+        }
+
         public function find($id): ?Service
         {
             foreach (Service::$all as $service) {
@@ -232,6 +261,11 @@ namespace App\Models {
             }
 
             return null;
+        }
+
+        public function whereIn($column, array $values): static
+        {
+            return $this;
         }
 
         /** Relation filters are not modelled: callers check the rows again. */
@@ -255,8 +289,74 @@ namespace App\Models {
         }
     }
 
+    class Category
+    {
+        /** Global scopes (AccessControl\AdmissionGuard's shop listing). */
+        public static array $scopes = [];
+
+        public static function addGlobalScope(string $name, callable $scope): void
+        {
+            static::$scopes[$name] = $scope;
+        }
+    }
+
+    class Order
+    {
+        /** Model "creating" listeners (AccessControl\AdmissionGuard). */
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+    }
+
+    /** Premium Access binds its place to the checkout's invoice line (AccessControl\PremiumAccess). */
+    class InvoiceItem
+    {
+        public static function created(callable $listener): void {}
+    }
+
+    /** Paid shop access refuses account credit on its invoices (AccessControl\AdmissionPayments). */
+    class InvoiceTransaction
+    {
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+
+        public static function saved(callable $listener): void {}
+        public static function saving(callable $listener): void {}
+    }
+
+    class ServiceUpgrade
+    {
+        public static array $creating = [];
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+    }
+
     class Service
     {
+        public const STATUS_PENDING = 'pending';
+        public const STATUS_CANCELLED = 'cancelled';
+        public static array $creating = [];
+
+        /** Premium Access lifecycle listeners (AccessControl\PremiumAccess); not exercised by the scenarios. */
+        public static function created(callable $listener): void {}
+        public static function updated(callable $listener): void {}
+        public static function deleted(callable $listener): void {}
+
+        public static function creating(callable $listener): void
+        {
+            static::$creating[] = $listener;
+        }
+
         public static function where($column, $operator, $value = null): ServiceQuery
         {
             return (new ServiceQuery)->where(...func_get_args());
@@ -389,7 +489,7 @@ namespace App\Models {
                 public function get(): array
                 {
                     return $this->paywarrOnly
-                        ? array_values(array_filter(Service::$all, fn ($service) => $service->product?->server?->extension === 'Wizarr'))
+                        ? array_values(array_filter(Service::$all, fn ($service) => $service->product?->server?->extension === 'Paywarr'))
                         : Service::$all;
                 }
             };
@@ -445,9 +545,53 @@ namespace App\Helpers {
     }
 }
 
+namespace Illuminate\Contracts\Debug {
+    interface ShouldntReport {}
+}
+
 namespace Illuminate\Support\Facades {
     class DB
     {
+        /** Paywarr's own property reads (Access Control's mode): no row, so Public. */
+        public static function table(string $table): object
+        {
+            return new class($table) {
+                public function __construct(private string $table) {}
+                public function where(...$args): static { return $this; }
+                public function whereIn(...$args): static { return $this; }
+                public function whereNull(...$args): static { return $this; }
+                public function whereNotNull(...$args): static { return $this; }
+                public function orWhere(...$args): static { return $this; }
+                public function orderBy(...$args): static { return $this; }
+                public function lockForUpdate(): static { return $this; }
+                public function first($columns = []): mixed { return null; }
+                public function value($column): mixed { return null; }
+                public function exists(): bool { return false; }
+                public function count(): int { return 0; }
+                public function pluck(...$args): array { return []; }
+                public function insert(array $values): bool { return true; }
+                public function insertGetId(array $values): int { return 1; }
+                public function update(array $values): int { return 1; }
+                // Seat pools (issue #151) exist and are unlimited: capacity never refuses in unit tests.
+                public function get($columns = []): array
+                {
+                    return $this->table === 'paywarr_admission_pools'
+                        ? [(object) ['pool' => 'ordinary', 'capacity' => null, 'validity_days' => null, 'version' => 0],
+                            (object) ['pool' => 'premium', 'capacity' => null, 'validity_days' => null, 'version' => 0]]
+                        : [];
+                }
+            };
+        }
+
+        public static function connection(?string $name = null): object
+        {
+            return new class {
+                public function table(string $table): object { return DB::table($table); }
+                public function transaction(callable $callback, int $attempts = 1): mixed { return DB::transaction($callback); }
+                public function raw(string $value): string { return $value; }
+            };
+        }
+
         public static function transaction(callable $callback): mixed
         {
             $snapshot = \App\Models\Property::$rows;
@@ -515,6 +659,11 @@ namespace Illuminate\Support\Facades {
             return true;
         }
 
+        public static function add($key, $value, $ttl = null): bool
+        {
+            return !self::has($key) && self::put($key, $value, $ttl);
+        }
+
         public static function forever($key, $value): bool
         {
             self::$store[$key] = $value;
@@ -552,6 +701,28 @@ namespace Illuminate\Support\Facades {
         public static function remember($key, $ttl, \Closure $callback)
         {
             return self::$store[$key] ??= $callback();
+        }
+
+        /** What runs after the page: call them to send it. */
+        public static array $later = [];
+
+        public static function flexible($key, array $ttl, \Closure $callback)
+        {
+            $at = 'illuminate:cache:flexible:created:' . $key;
+            $ask = function () use ($key, $at, $callback) {
+                $value = $callback();
+                self::$store[$at] = time();
+
+                return self::$store[$key] = $value;
+            };
+            if (!isset(self::$store[$key], self::$store[$at]) || self::$store[$at] <= time() - $ttl[1]) {
+                return $ask();
+            }
+            if (self::$store[$at] <= time() - $ttl[0]) {
+                self::$later[$key] = $ask;
+            }
+
+            return self::$store[$key];
         }
     }
 
@@ -700,7 +871,7 @@ namespace Illuminate\Support\Facades {
 
 
 /*
- * Framework pieces used by Wizarr::boot(). Method names and behaviour copied
+ * Framework pieces used by Paywarr::boot(). Method names and behaviour copied
  * from Laravel 13.40 (the version Paymenter v1.5.9 locks), so calling a
  * method that does not exist there fails here too.
  */
@@ -768,7 +939,7 @@ namespace Illuminate\Console\Scheduling {
 }
 
 namespace Illuminate\Foundation {
-    /** Only the Container methods Wizarr::boot() is allowed to rely on. */
+    /** Only the Container methods Paywarr::boot() is allowed to rely on. */
     class FakeApplication
     {
         public static ?FakeApplication $instance = null;
@@ -887,6 +1058,11 @@ namespace Illuminate\Support\Facades {
         {
             self::$listeners[] = [$events, $listener];
         }
+
+        public static function dispatch($event, $payload = []): array
+        {
+            return array_map(fn ($l) => $l[1](...$payload), array_values(array_filter(self::$listeners, fn ($l) => $l[0] === $event)));
+        }
     }
 
     class View
@@ -897,6 +1073,8 @@ namespace Illuminate\Support\Facades {
         {
             self::$namespaces[$namespace] = $hints;
         }
+
+        public static function composer($views, $callback): void {}
     }
 
     /** Router + RouteRegistrar, as far as routes.php uses them. */
@@ -1030,6 +1208,14 @@ namespace Illuminate\Support\Facades {
 }
 
 namespace {
+    if (!function_exists('__')) {
+        /** English: the sentence itself, with its values filled in. */
+        function __(string $key, array $replace = []): string
+        {
+            return strtr($key, array_combine(array_map(fn ($name) => ":$name", array_keys($replace)), array_values($replace)));
+        }
+    }
+
     class_alias(\Illuminate\Support\Facades\Response::class, \Illuminate\Http\Client\Response::class);
     if (!function_exists('e')) {
         /** Laravel's e(): escapes for HTML. */
@@ -1048,12 +1234,10 @@ namespace {
 
     if (!function_exists('response')) {
         /** Laravel's response($body, $status): what a test reads back. */
-        function response($content = '', $status = 200)
+        function response($content = '', $status = 200, array $headers = [])
         {
-            return new class((string) $content, (int) $status) {
-                public array $headers = [];
-
-                public function __construct(public string $content, public int $status) {}
+            return new class((string) $content, (int) $status, $headers) {
+                public function __construct(public string $content, public int $status, public array $headers) {}
 
                 public function header(string $name, string $value): static
                 {
@@ -1095,6 +1279,30 @@ namespace Illuminate\Routing {
 
 
 namespace App\Models {
+    /** Paymenter's server connections: this shop has saved none. */
+    class Server
+    {
+        public static function with(...$a): static
+        {
+            return new static();
+        }
+
+        public function find($id): ?static
+        {
+            return null;
+        }
+
+        public static function where(...$a): static
+        {
+            return new static();
+        }
+
+        public function __call(string $method, array $a): mixed
+        {
+            return $method === 'get' ? [] : $this;
+        }
+    }
+
     if (!class_exists(Notification::class)) {
         /** Paymenter's in-app notification (the bell): what was made. */
         class Notification

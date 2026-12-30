@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Pages\Page;
@@ -12,7 +12,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → Most wanted: requested titles not on the server yet, by how many
@@ -20,7 +20,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrWishes extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -50,7 +50,7 @@ class PaywarrWishes extends Page implements HasTable
     public function table(Table $table): Table
     {
         return $table
-            ->records(fn () => array_map(fn ($w) => $w + ['votes' => count($w['voters']), 'last' => max($w['voters'] ?: [$w['at']])], Wizarr::mostWanted(500)))
+            ->records(fn () => array_map(fn ($w) => $w + ['votes' => count($w['voters']), 'last' => max($w['voters'] ?: [$w['at']])], Paywarr::mostWanted(500)))
             ->paginated([25, 50, 100])
             ->columns([
                 ImageColumn::make('poster')->label('')->height(60)->extraImgAttributes(['referrerpolicy' => 'no-referrer']),
@@ -66,7 +66,7 @@ class PaywarrWishes extends Page implements HasTable
                     ->modalDescription('Takes it off the list (it is on the server now, or won\'t be).')
                     ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.services.update'))
                     ->action(function (array $record) {
-                        Wizarr::wishesAvailable([Wizarr::wishKey($record['type'], (int) $record['tmdb'])]);
+                        Paywarr::wishesAvailable([Paywarr::wishKey($record['type'], (int) $record['tmdb'])]);
                         $this->resetTable();
                     }),
             ])

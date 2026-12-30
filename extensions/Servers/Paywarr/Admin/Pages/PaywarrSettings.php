@@ -1,9 +1,10 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Classes\FilamentInput;
 use Filament\Actions\Action;
+use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedSchema;
@@ -14,13 +15,15 @@ use Filament\Schemas\Components\Text;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /** Shop-wide settings. Media connections are managed under Servers. */
 class PaywarrSettings extends Page
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     protected static string|\BackedEnum|null $navigationIcon = 'ri-settings-3-line';
 
@@ -32,6 +35,8 @@ class PaywarrSettings extends Page
 
     /** @var array<string, mixed> */
     public array $data = [];
+
+    public const WELCOME_FIELDS = ['welcome_mail', 'welcome_text'];
 
     private const ICONS = ['Shop' => 'ri-store-2-line', 'Reminders' => 'ri-alarm-line', 'Loyalty' => 'ri-heart-line', 'Discord' => 'ri-discord-line',
         'Connections' => 'ri-plug-line', 'Alerts and clean-up' => 'ri-notification-3-line'];
@@ -45,6 +50,12 @@ class PaywarrSettings extends Page
         'Alerts and clean-up' => 'Set up service alerts and decide when Paywarr may disable or delete unassigned accounts.',
     ];
 
+    /** The same tabs without their connections. */
+    private const RULES_HELP = [
+        'Discord' => 'Choose what being in your Discord server decides.',
+        'Alerts and clean-up' => 'Decide when Paywarr may disable or delete unassigned accounts.',
+    ];
+
     private const INTEGRATIONS = [
         'sonarr_' => ['Sonarr', 'TV episode requests and the Coming soon calendar'],
         'radarr_' => ['Radarr', 'Movie requests and the Coming soon calendar'],
@@ -54,15 +65,19 @@ class PaywarrSettings extends Page
         'play_' => ['Watch data', 'Choose Tracearr or Tautulli for plays, streams, devices and posters'],
         'tracearr_' => ['Tracearr', 'Playback statistics, stream limits and sharing rules (Plex, Jellyfin, Emby, Silo)'],
         'tautulli_' => ['Tautulli', 'Playback statistics and stream limits for Plex, instead of Tracearr'],
+        'lidarr_' => ['Lidarr', 'Music downloads and storage under Media operations'],
+        'prowlarr_' => ['Prowlarr', 'Which indexers work, under Media operations'],
+        'bazarr_' => ['Bazarr', 'Missing subtitles and their providers, under Media operations'],
+        'uptimekuma_' => ['Uptime Kuma', 'Which of your monitors are down, under Media operations'],
         'plex_' => ['Plex share audit', 'Review shared access to a Plex server'],
     ];
 
-    private const GROUPS = [
+    protected const GROUPS = [
         'Shop' => [
             'Storefront' => ['showcase', 'coming_soon', 'app_icon'],
             'Requests and support' => ['requests_page_for', 'more_requests_url', 'request_refund_days', 'report_department'],
             'Subscriptions and refunds' => ['refund_action', 'streams_over_limit'],
-            'Welcome email' => ['welcome_mail', 'welcome_text'],
+            'Welcome email' => self::WELCOME_FIELDS,
         ],
         'Reminders' => [
             'Invitations and renewals' => ['remind_link', 'remind_trial', 'remind_renewal'],
@@ -92,10 +107,10 @@ class PaywarrSettings extends Page
     }
 
     /** The fields in Paymenter's format, by name. */
-    private static function fields(): array
+    protected static function fields(): array
     {
         $byName = [];
-        foreach ((new Wizarr([]))->allConfigFields() as $field) {
+        foreach ((new Paywarr([]))->allConfigFields() as $field) {
             $byName[$field['name']] = $field;
         }
 
@@ -104,14 +119,14 @@ class PaywarrSettings extends Page
 
     public function mount(): void
     {
-        Wizarr::migrateSettings();
-        $values = Wizarr::globalSettings() ?? [];
+        Paywarr::migrateSettings();
+        $values = Paywarr::storedSettings() ?? [];
         $fill = [];
         foreach (self::fields() as $name => $field) {
-            if (!in_array($name, Wizarr::globalKeys(), true)) {
+            if (!in_array($name, Paywarr::globalKeys(), true)) {
                 continue;
             }
-            if (in_array($name, Wizarr::secretKeys(), true)) {
+            if (in_array($name, Paywarr::secretKeys(), true)) {
                 $fill[$name] = null; // never sent to the browser; empty keeps the stored one
 
                 continue;
@@ -130,7 +145,7 @@ class PaywarrSettings extends Page
 
     public function getSubheading(): ?string
     {
-        return 'Settings for the whole shop. Set each media server’s address and credentials under Servers.';
+        return self::center() === null ? 'Settings for the whole shop. Set each media server’s address and credentials under Servers.' : __('Rules for the whole shop.');
     }
 
     public function content(Schema $schema): Schema
@@ -142,22 +157,49 @@ class PaywarrSettings extends Page
     {
         $fields = self::fields();
         $tabs = [];
-        foreach (Wizarr::SETTING_TABS as $label => $names) {
-            $components = [Text::make(self::TAB_HELP[$label])->color('gray')->columnSpanFull()];
+        $center = self::center();
+        // Paywarr Console has one page for every connection: the same settings are not also here then.
+        $moved = $center === null ? [] : array_merge(Paywarr::SETTING_TABS['Connections'], ...array_column(Connections::types(), 'keys'));
+        if (self::welcomeIsInMail()) {
+            $moved = [...$moved, ...self::WELCOME_FIELDS];
+        }
+        foreach (Paywarr::SETTING_TABS as $label => $names) {
+            if (($names = array_diff($names, $moved)) === []) {
+                continue;
+            }
+            $components = [Text::make(($center === null ? null : self::RULES_HELP[$label] ?? null) ?? self::TAB_HELP[$label])->color('gray')->columnSpanFull()];
             array_push($components, ...($label === 'Connections'
                 ? $this->connectionSections($fields, $names)
                 : $this->settingsSections($fields, $names, self::GROUPS[$label] ?? [])));
             $tabs[] = Tab::make($label)->icon(self::ICONS[$label] ?? null)->schema($components);
         }
 
-        return $schema->statePath('data')->components([Tabs::make('settings')->tabs($tabs)->persistTabInQueryString()]);
+        return $schema->statePath('data')->components([
+            ...($center === null ? [] : [Text::make(new HtmlString(e(__('Sonarr, Radarr, Seerr, Discord, statistics and alerts are connected in one place.')) . ' <a class="fi-link" href="' . e($center) . '">' . e(__('Open the Integration Center')) . '</a>'))]),
+            Tabs::make('settings')->tabs($tabs)->persistTabInQueryString(),
+        ]);
     }
 
-    private function settingsSections(array $fields, array $names, array $groups): array
+    private static function welcomeIsInMail(): bool
+    {
+        return app()->bound('paywarr.console') && app('paywarr.console')() && PaywarrMails::canAccess();
+    }
+
+    /** Where connections are set up instead of here; null in the classic admin. */
+    private static function center(): ?string
+    {
+        $page = 'Paymenter\\Extensions\\Others\\PaywarrConsole\\Admin\\Pages\\Integrations';
+
+        return app()->bound('paywarr.console') && app('paywarr.console')() && class_exists($page) && $page::canAccess() ? $page::getUrl() : null;
+    }
+
+    protected function settingsSections(array $fields, array $names, array $groups): array
     {
         $sections = [];
         foreach ($groups as $title => $group) {
-            $group = array_intersect($names, $group);
+            if (($group = array_intersect($names, $group)) === []) {
+                continue;
+            }
             $sections[] = Section::make($title)
                 ->compact()
                 ->columns(['md' => 2])
@@ -173,7 +215,7 @@ class PaywarrSettings extends Page
     {
         $sections = [];
         $connectionFields = array_intersect_key($fields, array_flip($names));
-        $secrets = Wizarr::secretKeys();
+        $secrets = Paywarr::secretKeys();
         foreach (self::INTEGRATIONS as $prefix => [$title, $help]) {
             $integration = array_values(array_filter($names, fn ($name) => str_starts_with($name, $prefix)));
             foreach (array_intersect($integration, $secrets) as $name) {
@@ -181,7 +223,7 @@ class PaywarrSettings extends Page
                 $connectionFields[$name]['description'] = trim(($field['description'] ?? '') . ' Leave blank to keep a saved credential.');
             }
             $description = function () use ($help, $integration, $prefix): string {
-                $values = Wizarr::globalSettings() ?? [];
+                $values = Paywarr::storedSettings() ?? [];
                 $saved = array_filter($integration, fn ($name) => trim((string) ($values[$name] ?? '')) !== '');
                 $status = match (true) {
                     $saved === [] => 'Not set up',
@@ -211,7 +253,8 @@ class PaywarrSettings extends Page
         foreach ($names as $name) {
             if (isset($fields[$name])) {
                 try {
-                    $inputs[] = FilamentInput::convert($fields[$name]);
+                    $input = FilamentInput::convert($fields[$name]);
+                    $inputs[] = $input instanceof TextInput && in_array($name, Paywarr::secretKeys(), true) ? $this->secret($input, $name) : $input;
                 } catch (Throwable $e) {
                     report($e);
                 }
@@ -221,14 +264,42 @@ class PaywarrSettings extends Page
         return $inputs;
     }
 
+    /** A saved secret is never sent to the browser. The field says that there is one, and it can be removed. */
+    private function secret(TextInput $input, string $name): TextInput
+    {
+        $saved = fn (): bool => trim((string) (Paywarr::storedSettings()[$name] ?? '')) !== '';
+        $placeholder = $input->getPlaceholder();
+        $address = preg_replace('/_(api_key|token)$/', '_url', $name);
+
+        return $input
+            ->autocomplete('new-password') // Browsers put the staff member's own password here otherwise.
+            ->placeholder(fn () => $saved() ? 'Saved. Leave empty to keep it.' : $placeholder)
+            // A saved key goes only to the address it was saved for (Connections::filled).
+            ->required(fn () => $saved() && Connections::elsewhere(Paywarr::storedSettings()[$address] ?? null, $this->data[$address] ?? null))
+            ->validationMessages(['required' => Connections::NEW_ADDRESS])
+            ->hintAction(Action::make('forget_' . $name)->label('Remove saved value')->icon('ri-delete-bin-line')->color('danger')
+                ->visible($saved)
+                ->requiresConfirmation()
+                ->modalDescription('What uses it stops working until a new value is saved.')
+                ->action(function () use ($name) {
+                    Paywarr::forgetGlobalSetting($name);
+                    $this->data[$name] = null;
+                    Cache::forget('wizarr:coming-on');
+                    Notification::make()->title('Removed')->success()->send();
+                }));
+    }
+
     protected function getHeaderActions(): array
     {
         return [
             Action::make('save')->label('Save')->icon('ri-save-line')->action(function () {
                 $state = $this->form->getState();
-                // Secrets are not in the form: an empty one keeps what is stored (Wizarr::updateGlobalSettings).
-                Wizarr::updateGlobalSettings(array_intersect_key($state, array_flip(Wizarr::globalKeys())));
-                foreach (Wizarr::secretKeys() as $secret) {
+                if (self::welcomeIsInMail()) {
+                    $state = array_diff_key($state, array_flip(self::WELCOME_FIELDS));
+                }
+                // Secrets are not in the form: an empty one keeps what is stored (Paywarr::updateGlobalSettings).
+                Paywarr::updateGlobalSettings(array_intersect_key($state, array_flip(Paywarr::globalKeys())));
+                foreach (Paywarr::secretKeys() as $secret) {
                     $this->data[$secret] = null;
                 }
                 Cache::forget('wizarr:coming-on');

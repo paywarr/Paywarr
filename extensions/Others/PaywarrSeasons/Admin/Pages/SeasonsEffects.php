@@ -2,43 +2,71 @@
 
 namespace Paymenter\Extensions\Others\PaywarrSeasons\Admin\Pages;
 
+use App\Admin\Resources\ExtensionResource;
 use App\Models\Extension;
+use DateTimeImmutable;
 use Filament\Actions\Action;
-use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
-use Filament\Schemas\Components\Html;
-use Filament\Schemas\Components\Section;
+use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\ToggleButtons;
+use Filament\Notifications\Notification;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
-use Illuminate\Support\HtmlString;
+use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Url;
 use Paymenter\Extensions\Others\PaywarrSeasons\Admin\EventListPage;
+use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\Events;
+use Paymenter\Extensions\Others\PaywarrSeasons\EventStore;
 use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
 
 /**
- * Paywarr: Mail and offers → Effects: an effect planned for a period (confetti
- * on the front page for the shop's birthday), after which the usual one comes
- * back by itself; and "Preview" of the effect on a date, at a phone's or a
- * computer's width, with an amount.
+ * Seasons: the one place for the effects. Overview (what shows now and why, what comes, the way to the calendar, cards
+ * and votes), Effects (automatic, one effect or off), Schedule (planned effects and the year) and Settings, with the
+ * shop's own front page as a live preview beside them. The settings are the extension's own, where they always were.
  */
 class SeasonsEffects extends EventListPage
 {
-    protected static string|\BackedEnum|null $navigationIcon = 'ri-sparkling-line';
+    protected static string|\BackedEnum|null $navigationIcon = 'ri-snowy-line';
 
     protected static string|\UnitEnum|null $navigationGroup = 'Paywarr: Mail and offers';
 
-    protected static ?int $navigationSort = 1292;
+    protected static ?int $navigationSort = 1289;
 
-    protected static ?string $navigationLabel = 'Effects';
+    protected static ?string $navigationLabel = 'Seasons';
 
-    protected static ?string $title = 'Effects';
+    protected static ?string $title = 'Seasons';
 
     protected static ?string $slug = 'paywarr-seasons-effects';
 
-    public const WIDTHS = ['390' => 'Phone (390 px)', '820' => 'Tablet (820 px)', '1280' => 'Computer (1280 px)'];
+    protected string $view = 'paywarr-seasons::area';
 
-    /** What "Preview" shows: date, effect ('' = that date's), amount ('' = the setting's), width; null: nothing. */
-    public ?array $preview = null;
+    public const TABS = ['overview' => ['Overview', 'ri-dashboard-line'], 'effects' => ['Effects', 'ri-sparkling-line'], 'schedule' => ['Schedule', 'ri-calendar-2-line'], 'settings' => ['Settings', 'ri-equalizer-line']];
+
+    /** effect => [what visitors see most of, when "Automatic" shows it]. */
+    public const LOOKS = [
+        'newyear' => ['🎆', 'December 31 and January 1'], 'winter' => ['❄️', 'January and February'], 'valentine' => ['💖', 'February 7 to 14'],
+        'easter' => ['🐣', 'Palm Sunday to Easter Monday'], 'spring' => ['🌸', 'March to May'], 'summer' => ['🦋', 'June to August'],
+        'autumn' => ['🍂', 'September to November'], 'halloween' => ['🎃', 'October 24 to 31'], 'christmas' => ['🎄', 'December 1 to 30'],
+    ];
+
+    #[Url(except: 'overview')]
+    public string $tab = 'overview';
+
+    /** The settings as they are being changed, and as they are saved. */
+    public array $data = [];
+
+    #[Locked]
+    public array $saved = [];
+
+    public function mount(): void
+    {
+        $this->tab = array_key_exists($this->tab, self::TABS) ? $this->tab : 'overview';
+        $this->data = $this->saved = $this->seasons()->settings();
+    }
 
     protected static function kind(): string
     {
@@ -52,7 +80,50 @@ class SeasonsEffects extends EventListPage
 
     public function getSubheading(): ?string
     {
-        return 'An effect planned for a period comes before the usual one (Extensions → Paywarr Seasons → Effect), also when that is Off, and can show on other pages. When it ends, the usual effect is back by itself. When periods overlap, the one that started last shows. Visitors can still turn effects off, and those who ask their device for less motion never see them.';
+        return __('Effects in the shop through the year, the Christmas calendar, event cards and votes.');
+    }
+
+    private static function record(): Extension
+    {
+        return Extension::where('extension', 'PaywarrSeasons')->firstOrFail();
+    }
+
+    private function seasons(): PaywarrSeasons
+    {
+        return new PaywarrSeasons(self::record()->settings->pluck('value', 'key')->all());
+    }
+
+    /** The settings belong to the extension, so they need the right to change extensions, as on its own page. */
+    public function maySet(): bool
+    {
+        return ExtensionResource::canEdit(self::record());
+    }
+
+    public function form(Schema $schema): Schema
+    {
+        return $schema->statePath('data')->disabled(fn () => !$this->maySet())->components([
+            ToggleButtons::make('amount')->label('Intensity')->options(PaywarrSeasons::AMOUNTS)->grouped()->required()
+                ->helperText('How many flakes, leaves or hearts. Fewer on a phone.'),
+            Radio::make('pages')->label('Pages')->options(array_diff_key(Events::PAGES, ['setting' => 1]))->required()
+                ->descriptions(['no_billing' => 'Not in the cart, at checkout, on invoices, credit, payment methods and upgrades.'])
+                ->helperText('A planned effect can have pages of its own.'),
+            Toggle::make('pile')->label('Let it settle at the bottom')
+                ->helperText('Snow builds a drift, and leaves, petals, eggs, pumpkins and confetti stay where they land.'),
+            Toggle::make('sweeper')->label('A waffle sweeps it up')
+                ->helperText('When enough has settled, a little waffle walks by with a broom, dressed for the season.'),
+            Toggle::make('visitor_toggle')->label('Let visitors turn it off')
+                ->helperText('A small round button at the bottom; each browser remembers it. People who ask their device for less motion never see effects.'),
+        ]);
+    }
+
+    public function store(): void
+    {
+        abort_unless($this->maySet(), 403);
+        $effect = (string) ($this->data['effect'] ?? '');
+        abort_unless(in_array($effect, ['auto', 'off'], true) || array_key_exists($effect, PaywarrSeasons::EFFECTS), 422);
+        PaywarrSeasons::save(self::record(), ['effect' => $effect] + array_intersect_key($this->form->getState(), PaywarrSeasons::SETTINGS));
+        $this->data = $this->saved = $this->seasons()->settings();
+        Notification::make()->title(__('Saved'))->body(__('Customers see it the next time they open a page.'))->success()->send();
     }
 
     protected function blank(): array
@@ -71,59 +142,89 @@ class SeasonsEffects extends EventListPage
 
     protected function columns(): array
     {
+        $shown = Events::effect(EventStore::all('effect'), time());
+
         return [
-            TextColumn::make('name')->label('Name')->state(fn (array $record) => ($record['name'] ?? '') ?: '—'),
-            TextColumn::make('effect')->label('Effect')->formatStateUsing(fn ($state) => PaywarrSeasons::EFFECTS[$state] ?? $state),
-            TextColumn::make('pages')->label('Pages')->formatStateUsing(fn ($state) => Events::PAGES[$state] ?? Events::PAGES['setting'])->default('setting'),
+            TextColumn::make('name')->label('Name')->state(fn (array $record) => ($record['name'] ?? '') ?: '—')->wrap()
+                ->description(fn (array $record) => $record['state'] !== 'running' ? null : ($record['id'] === ($shown['id'] ?? null) ? __('Shows now')
+                    : __('Waits: ":name" started later', ['name' => ($shown['name'] ?? '') ?: self::name((string) ($shown['effect'] ?? ''))]))),
+            TextColumn::make('effect')->label('Effect')->formatStateUsing(fn ($state) => self::name((string) $state)),
+            TextColumn::make('pages')->label('Pages')->formatStateUsing(fn ($state) => __(Events::PAGES[$state] ?? Events::PAGES['setting']))->default('setting')->wrap(),
         ];
     }
 
+    /** The page shows it in the tab Schedule: the form opens there, whatever asked for it. */
     protected function getHeaderActions(): array
     {
+        return [];
+    }
+
+    /** "Winter: snow" => "Winter"; '' => "No effect". */
+    public static function name(string $effect): string
+    {
+        return $effect === '' ? __('No effect') : trim((string) strtok(__(PaywarrSeasons::EFFECTS[$effect] ?? $effect), ':'));
+    }
+
+    /** "Winter: snow" => "Snow". */
+    public static function falls(string $effect): string
+    {
+        return Str::ucfirst(trim((string) (explode(':', __(PaywarrSeasons::EFFECTS[$effect]), 2)[1] ?? '')));
+    }
+
+    /** Why a day has its effect. */
+    private function why(array $day): string
+    {
+        return $day['planned'] !== null ? __('Planned: :name', ['name' => ($day['planned']['name'] ?? '') ?: self::name($day['effect'])]) : match ($this->saved['effect']) {
+            'auto' => __('Automatic, by date'), 'off' => __('Effects are off'), default => __('Chosen for the whole year'),
+        };
+    }
+
+    private function date(string|int $time, string $format): string
+    {
+        $date = is_int($time) ? (new DateTimeImmutable('@' . $time))->setTimezone(PaywarrSeasons::zone()) : new DateTimeImmutable($time, PaywarrSeasons::zone());
+
+        return \Illuminate\Support\Carbon::instance($date)->locale(app()->getLocale())->isoFormat($format);
+    }
+
+    protected function getViewData(): array
+    {
+        $seasons = $this->seasons();
+        $now = new DateTimeImmutable('now', PaywarrSeasons::zone());
+        $plan = EventStore::all('effect');
+        $planned = Events::effect($plan, $now->getTimestamp());
+        $usual = $seasons->settingEffect($now);
+        $months = [];
+        foreach ($seasons->days($now->modify('first day of this month')->setTime(0, 0), 366) as $date => $day) {
+            $months[substr($date, 0, 7)][$date] = $day + ['why' => $this->why($day)];
+        }
+
         return [
-            ...parent::getHeaderActions(),
-            Action::make('preview')->label('Preview')->icon('ri-eye-line')->color('gray')
-                ->fillForm(fn () => $this->preview ?? ['date' => Events::local(time(), 'Y-m-d'), 'effect' => 'date', 'amount' => 'setting', 'width' => '390'])
-                ->schema([
-                    DatePicker::make('date')->label('Date')->required()->helperText('The effect that date has: a planned one, else the settings.'),
-                    Select::make('effect')->label('Effect')->options(['date' => 'The one that date has'] + PaywarrSeasons::EFFECTS)->selectablePlaceholder(false),
-                    Select::make('amount')->label('Amount')->options(['setting' => 'As in the settings', 'calm' => 'Calm', 'normal' => 'Normal', 'lots' => 'Lots'])->selectablePlaceholder(false),
-                    Select::make('width')->label('Width')->options(self::WIDTHS)->required(),
-                ])
-                ->modalSubmitActionLabel('Show')
-                ->action(function (array $data) {
-                    $this->preview = [
-                        'date' => substr((string) $data['date'], 0, 10),
-                        'effect' => array_key_exists((string) ($data['effect'] ?? ''), PaywarrSeasons::EFFECTS) ? (string) $data['effect'] : 'date',
-                        'amount' => in_array($data['amount'] ?? '', ['calm', 'normal', 'lots'], true) ? (string) $data['amount'] : 'setting',
-                        'width' => array_key_exists((string) $data['width'], self::WIDTHS) ? (string) $data['width'] : '390',
-                    ];
-                }),
-            Action::make('hide')->label('Hide preview')->icon('ri-close-line')->color('gray')->link()
-                ->visible(fn () => $this->preview !== null)
-                ->action(fn () => $this->preview = null),
+            'now' => ['effect' => $planned !== null ? (string) $planned['effect'] : $usual, 'planned' => $planned, 'usual' => $usual, 'auto' => $seasons->effectFor($now),
+                'until' => $planned !== null ? $this->date((int) $planned['ends'], 'LLL') : null, 'date' => $now->format('Y-m-d')],
+            'next' => collect($plan)->filter(fn ($item) => Events::state($item, $now->getTimestamp()) === 'planned')->sortBy('starts')->first(),
+            'coming' => array_map(fn ($day) => $day + ['why' => $this->why($day), 'day' => $this->date($day['date'], 'LL')], $seasons->coming($now)),
+            // The last month is cut off where the year ends.
+            'months' => array_slice($months, 0, 12, true),
+            'more' => $this->more($now->getTimestamp()),
+            'day' => fn (string|int $time, string $format) => $this->date($time, $format),
+            'module' => ExtensionResource::getUrl('edit', ['record' => self::record()]),
         ];
     }
 
-    protected function above(): array
+    /** The rest of Seasons, with how it stands. @return list<array{0: string, 1: string, 2: string, 3: string}> icon, name, state, address */
+    private function more(int $now): array
     {
-        return [
-            Section::make(fn () => 'Preview')
-                ->visible(fn () => $this->preview !== null)
-                ->schema([Html::make(fn () => new HtmlString($this->previewHtml()))]),
-        ];
-    }
+        $list = function (string $kind) use ($now) {
+            $counts = Events::scheduleCounts(EventStore::all($kind), $now);
 
-    private function previewHtml(): string
-    {
-        $p = (array) $this->preview;
-        $extension = Extension::where('extension', 'PaywarrSeasons')->first();
-        $src = route('paywarr-seasons.preview', array_filter(['date' => $p['date'] ?? '', 'effect' => $p['effect'] ?? '', 'amount' => $p['amount'] ?? ''], fn ($v) => !in_array($v, ['', 'date', 'setting'], true)));
-        $width = (int) ($p['width'] ?? 390);
-        $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
+            return $counts['running'] || $counts['planned'] ? __(':running running, :planned planned', $counts) : __('Nothing planned');
+        };
 
-        return ($extension && !$extension->enabled ? '<p style="margin-bottom:.6rem">Paywarr Seasons is turned off in Extensions, so customers see nothing now.</p>' : '')
-            . '<p style="margin-bottom:.6rem;opacity:.8">' . $e(self::WIDTHS[(string) $width] ?? $width . ' px') . '. Shown here even when your device asks for less motion or you turned effects off; customers with those choices never see it.</p>'
-            . '<div style="overflow-x:auto"><iframe title="Effect preview" src="' . $e($src) . '" style="width:' . $width . 'px;max-width:none;height:560px;border:1px solid rgba(127,127,127,.35);border-radius:14px;background:#12101c" loading="lazy"></iframe></div>';
+        return array_values(array_filter([
+            ['ri-gift-line', __('Christmas calendar'), ChristmasCalendar::enabled() ? __('On: a door a day from December 1') : __('Off'), SeasonsCalendar::class],
+            ['ri-gift-2-line', __('Christmas rewards'), __(':count active', ['count' => count(array_filter(ChristmasCalendar::rewards(), fn ($reward) => $reward['active']))]), SeasonsRewards::class],
+            ['ri-megaphone-line', __('Event cards'), $list('card'), SeasonsEventCards::class],
+            ['ri-bar-chart-horizontal-line', __('Votes'), $list('vote'), SeasonsVotes::class],
+        ], fn ($one) => $one[3]::canAccess()));
     }
 }

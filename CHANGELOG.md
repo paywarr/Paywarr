@@ -2,9 +2,77 @@
 
 Paywarr continues its existing version series. Earlier releases remain available on GitHub and in [the historical changelog](docs/legacy-changelog.md). The one-off 1.0.0 release remains available as a historical version; 2.29.0 follows 2.28.0 and supersedes it and 1.0.0.
 
-## Unreleased
+## 2.30.0
 
-No changes beyond 2.29.1 are recorded here yet.
+New designs, a new administration, a visual design editor and much more for shops with media servers. The admin stays as it is until you
+choose the new one. A shop on the Paywarr Theme gets a new design, and a shop on MariaDB has one thing to do first ([below](#before-you-update)).
+
+### Before you update
+
+- **Back up the database, the key (`/app/var`) and the uploads.** The image goes from Paymenter 1.5.9 to 1.6.2 and the database gets new tables. Going back to 2.29.1 needs that backup.
+- **With the built-in database (SQLite)** the image also copies the database by itself before the upgrade, to `database-before-upgrade.sqlite` in `/app/var`. It needs as much free room as the database takes. If the copy fails, the container stops, changes nothing and says why in its log. Delete the file when you no longer need it. It holds your customers' data and does not replace a backup of the whole folder.
+- **With MariaDB the shop does not start before you confirm the backup,** when a media server was added in 2.29.1 or earlier. Stop the container, take the backup, and add the variable `PAYWARR_SERVER_IDENTITY_CUTOVER` with the value `1` (in Unraid: Edit → Add another Path, Port, Variable). Then update and start. Without it the container stops and changes nothing. Remove the variable when the shop runs. The same goes for an installation without Docker, whatever its database ([why](docs/server-identity-migration.md)).
+- **A shop on the Paywarr Theme** (now called Paywarr V2) opens in the new Paywarr Default, with its own texts, logo, pictures, layout and accent. Other colors do not come along. The old design can be chosen again under Settings → Theme ([how](docs/theme.md)). Shops on another design are not touched.
+- **A connection that answers with a redirect** (usually from http to https) stops working: enter the final address. This also goes for the alert webhook and the heartbeat URL.
+- **Monero is turned on in the admin only.** The variables `PAYWARR_MONEROPAY_LIVE_ENABLED`, `PAYWARR_MONEROPAY_SANDBOX_ENABLED`, `PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS` and `PAYWARR_MONEROPAY_STAGE_PUBLIC_DAEMONS` are no longer read. Remove them after the first start on 2.30.0, not before: a gateway they held back is set to Off, and one that was in use stays on. Its test mode is now offered to staff only.
+- **If Tracearr calls a media server something else than Paywarr does,** choose it on the server under *This server in Tracearr*. Until then what customers watched is left empty; the health check says which server it is ([why](docs/media-experience.md#whose-data-it-is)).
+
+### New
+
+- **Six designs:** Paywarr Default (light and dark), Meridian, Nova, Ember, Jade and Crimson. Each draws the front page, Home, subscriptions, billing, checkout and crypto payments in its own way, for any kind of subscription. They share one menu: Home, Watch, My stats, Subscriptions, Billing, Support and Shop. Movement can be full, calm or off, and follows the visitor's device ([designs](docs/theme.md)).
+- **Theme Studio** (install it under Extensions): change colors, texts, pictures and the order of the sections by clicking on the page. Drafts, undo, the last 20 versions, and export and import ([how](docs/theme-studio.md)).
+- **Storyline, in Theme Studio:** build pages from parts and choose which customers see each of them: guests, new, active, with several subscriptions, unpaid or expired. A menu for each kind of screen, copies of a design, and limited CSS. Membership, cart, payment and sign-in cannot be removed ([how](docs/theme-studio.md#storyline)).
+- **Paywarr Console** (install it under Extensions): one administration for the whole shop, with a dashboard you arrange yourself, one page for each customer, guided forms, search with Ctrl + K, light and dark, on phones too, in English or Danish. The classic admin is one click away ([how](docs/admin-console.md)).
+- **Integration Center and Catalog Studio,** in the console: set up every service in the same steps, with a test. Connect several Seerr, Sonarr, Radarr, Tracearr and Tautulli. Products, categories and options are on one page.
+- **Watch,** a page for customers: their servers, what they have started, the next episodes, requests step by step, what is new and what is coming.
+- **My stats** for a period of the customer's choice, beside the one before it, with the plays behind every number ([how](docs/stats.md)).
+- **Media operations:** every request from asked for to ready, and what needs a person. Also follows Lidarr, Prowlarr, Bazarr and Uptime Kuma ([how](docs/media-operations.md)).
+- **Insights:** income, subscriptions and use, day by day, who stayed and left, and what is expected. One total is kept for each day, without names or titles ([how](docs/insights.md)).
+- **Bitcoin through your own BTCPay Server** (off by default), with optional Lightning. Payments are recorded from BTCPay's signed message and a check of the invoice. It replaces the retired BTCPay gateway, whose records are kept. Try it on a test network first ([how](docs/btcpay-gateway.md)).
+- **Shop access** (the shop stays public until you change it): let people in by application or by invitation only, or sell access as a one-time fee, with a product, or both ([how](docs/access-control.md)).
+- **Seasons** is one page, with a live preview and the coming year. The Christmas calendar has a page of its own ([how](docs/seasons.md)).
+
+### Better
+
+- **A Plex invitation that is not accepted yet** can be changed, sent again or cancelled by the customer, on the subscription ([how](docs/media-servers.md)).
+- **What plays now** is read from Jellyfin or Emby directly when Tracearr or Tautulli does not show it.
+- The Christmas calendar can save every discount a customer wins and use them one invoice at a time. Until you turn that on, only the biggest is kept, as before ([how](docs/christmas-calendar.md)).
+- *Included* on a product, and what a new subscription gets, follow the product's servers as they are now. What a customer already bought is kept.
+- The checkout always says what is paid later, and a page with several subscriptions shows what differs between them.
+- Before a customer writes a ticket, the page says what is known to be wrong on their servers. A number in the menu counts new answers.
+- Pages no longer wait for Tracearr, Tautulli, Sonarr or Radarr when there is an earlier answer to show. The admin's menu opens faster in shops with many subscriptions.
+- Config Options lists the names Paywarr reads and checks the values ([how](docs/config-options.md)).
+- A saved key can be removed again. Address fields only accept an http or https address.
+- The admin warns when the shop's address is not the one the page was opened on, and `APP_URL` may be written as `HTTPS://…` or end with a slash.
+- Easier to read, use with the keyboard and hear in a screen reader, in every design.
+
+### Security and privacy
+
+- **Livewire 4.4.14** closes a critical hole that could let someone run code on the server through pages with page numbers ([GHSA-cj62-77f8-5j8p](https://github.com/livewire/livewire/security/advisories/GHSA-cj62-77f8-5j8p)). An image with an older Livewire cannot be built any more.
+- **What a customer watched** is now matched by user name **and** server everywhere. Before, two customers with the same name on two servers could be shown each other's titles or devices, or have their streams counted together.
+- A poster on a customer's page is only given to the customer it was shown to.
+- No connection to a service follows a redirect to another address, and errors no longer show the address. A saved key is only sent to the address it was saved for.
+- Paymenter 1.6.2, with its own security fix. Its safer texts in confirmation dialogs are in Paywarr's designs too.
+- Tautulli's key is sent in a header instead of the address, from Tautulli 2.18.0.
+
+### Fixed
+
+- Shops on SQLite: checkout, queue and scheduler no longer fail with "database is locked" when they write at the same moment ([how](docs/sqlite.md)).
+- Free access, At risk, challenges and reminders no longer take "can't tell" for "watched nothing". Nobody is warned, removed or mailed because a service did not answer.
+- A media server is no longer called down when only Tautulli or Tracearr lost its connection.
+- Silo: what plays now shows on Watch and Home without Tracearr, and what a customer started shows again with a Silo from 19 November 2026 or newer, which renamed what it reports. When Silo does not answer, the page says so.
+- My stats finds the customer's plays when it has its own key for the same Tracearr, and matches by account and server.
+- Silo: a deleted account is said to be deleted, and an account made administrator cannot get a second one.
+- Customer pages no longer freeze now and then when going to the next page, and nothing lies over the page on a phone.
+- Paymenter's *Verify Email* link works behind an https reverse proxy without Trusted Proxies.
+- Monthly recurring is worked out the same way everywhere. A weekly or daily price differs by about 1 percent from before in Paywarr Stats.
+
+### Known limits
+
+- The new customer pages, Media operations and Insights are tested against simulated services, not against every version of the real ones.
+- At most 20,000 plays are read at a time. Where that cuts a number, the page says from which day it counts.
+- Crypto is off by default. Real Lightning payments and Monero with real money are not approved for use; test networks only.
+- The image is for AMD64. Docker images: `ghcr.io/paywarr/paywarr:2.30.0`, `:stable` and `:latest`.
 
 ## 2.29.1
 

@@ -1,9 +1,9 @@
 <?php
 
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 test('hourly direct reconciliation resumes from the first skipped reservation', function () {
-    $method = new ReflectionMethod(Wizarr::class, 'pendingDirect');
+    $method = new ReflectionMethod(Paywarr::class, 'pendingDirect');
     $records = [
         'new' => ['state' => 'queued'],
         'done' => ['state' => 'imported'],

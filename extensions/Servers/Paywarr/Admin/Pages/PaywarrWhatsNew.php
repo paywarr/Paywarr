@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
@@ -15,7 +15,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → What's new: news for customers (a new app guide, a new server, a
@@ -24,7 +24,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrWhatsNew extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -58,7 +58,7 @@ class PaywarrWhatsNew extends Page implements HasTable
             Textarea::make('text')->label('Text (optional)')->rows(5)->maxLength(2000)->helperText('Plain text. An empty line starts a new paragraph.'),
             TextInput::make('link')->label('Link (optional)')->maxLength(500)->placeholder('/paywarr/help or https://…')
                 ->rule(fn () => function (string $attribute, $value, \Closure $fail) {
-                    if (trim((string) $value) !== '' && Wizarr::newsLink((string) $value) === '') {
+                    if (trim((string) $value) !== '' && Paywarr::newsLink((string) $value) === '') {
                         $fail('Use https://… or a path starting with /.');
                     }
                 }),
@@ -70,7 +70,7 @@ class PaywarrWhatsNew extends Page implements HasTable
     private function save(array $data, ?string $id): void
     {
         abort_unless(self::canEdit(), 403);
-        $item = Wizarr::saveNews($data, $id);
+        $item = Paywarr::saveNews($data, $id);
         Notification::make()->title($item['published'] > time() ? 'Saved: customers see it from ' . date('M j, H:i', $item['published']) : 'Saved: customers see it now')->success()->send();
         $this->resetTable();
     }
@@ -96,7 +96,7 @@ class PaywarrWhatsNew extends Page implements HasTable
         return $table
             ->records(function () {
                 $rows = [];
-                foreach (Wizarr::whatsNew() as $item) {
+                foreach (Paywarr::whatsNew() as $item) {
                     $rows[(string) $item['id']] = $item;
                 }
 
@@ -121,7 +121,7 @@ class PaywarrWhatsNew extends Page implements HasTable
                     ->visible(fn () => self::canEdit())
                     ->action(function (array $record) {
                         abort_unless(self::canEdit(), 403);
-                        Wizarr::deleteNews((string) $record['id']);
+                        Paywarr::deleteNews((string) $record['id']);
                         Notification::make()->title('Deleted')->success()->send();
                         $this->resetTable();
                     }),

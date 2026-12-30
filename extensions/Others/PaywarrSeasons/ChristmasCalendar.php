@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -60,6 +60,9 @@ class ChristmasCalendar
 
     private static bool $registered = false;
 
+    /** The card stood at the top of the dashboard, so it is not shown again below. */
+    private static bool $onTop = false;
+
     /** From PaywarrSeasons::boot(): the page, the menu item, the card and the discount. */
     public static function register(PaywarrSeasons $extension): void
     {
@@ -80,9 +83,15 @@ class ChristmasCalendar
             'route' => 'seasons.calendar',
             'icon' => 'ri-gift',
             'priority' => 25,
-            'condition' => Auth::check() && self::showFor(Auth::user()),
+            'condition' => ($ready = self::ready()) !== null,
+            // Paywarr's designs draw this number at the link.
+            'count' => (int) $ready,
+            'count_says' => PaywarrSeasons::t(':n door(s) ready to open.', ['n' => (int) $ready]),
         ]);
-        Event::listen('pages.dashboard', fn () => self::card());
+        // Doors to open: at the top of the customer's own page and of the front page. Else, and in other themes, where cards usually are.
+        Event::listen('pages.dashboard.top', fn () => self::ready() ? self::card(true) : []);
+        Event::listen('pages.home.top', fn () => self::ready() ? self::card() : []);
+        Event::listen('pages.dashboard', fn () => self::$onTop ? [] : self::card());
 
         // The next invoice of a customer with a discount from a door is cheaper, once. Never stops the invoice.
         Event::listen(InvoiceItemCreating::class, function (InvoiceItemCreating $event) {
@@ -97,7 +106,7 @@ class ChristmasCalendar
     public static function enabled(): bool
     {
         return self::$extension !== null && filter_var(self::$extension->config('calendar') ?? false, FILTER_VALIDATE_BOOLEAN)
-            && class_exists(Wizarr::class);
+            && class_exists(Paywarr::class);
     }
 
     public static function now(): DateTimeImmutable
@@ -165,7 +174,7 @@ class ChristmasCalendar
         self::storePut(self::PLAN_KEY . '-' . $to, $from === null ? Calendar::plan(null) : self::plan($from));
     }
 
-    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[], catch_up: bool, eve_rare: bool} */
+    /** @return array{trial: bool, free: bool, everyone: bool, products: int[], off: string[], catch_up: bool, eve_rare: bool, discount_queue: bool, discount_valid_days: int, pool: array} */
     public static function rules(): array
     {
         return Calendar::rules(self::storeGet(self::RULES_KEY));
@@ -471,38 +480,41 @@ class ChristmasCalendar
      */
     public static function pendingDiscount(User $user, ?int $now = null, bool $lock = false): ?array
     {
-        $decoded = self::storedDiscount($user, $lock);
-        if ($decoded === null || isset($decoded['used_at']) || (int) ($decoded['until'] ?? 0) <= ($now ?? time()) || (int) ($decoded['percent'] ?? 0) < 1) {
-            return null;
-        }
+        $rewards = self::storedRewards($user, $lock);
+        $next = RewardWallet::next($rewards, $now ?? time());
 
-        return ['percent' => (int) $decoded['percent'], 'until' => (int) $decoded['until']];
+        return $next === null ? null : array_intersect_key($rewards[$next], ['percent' => true, 'until' => true]);
     }
 
-    /**
-     * The customer's last discount from a door as stored, with its state:
-     * waiting, used (on which invoice) or expired. Null: none.
-     *
-     * @return array{percent: int, until: int, state: string, used_at?: int, invoice_id?: int}|null
-     */
+    /** The next reward, or the latest award when none is waiting. */
     public static function discountStatus(User $user, ?int $now = null): ?array
     {
-        $stored = self::storedDiscount($user);
-        if ($stored === null) {
-            return null;
-        }
-        $state = isset($stored['used_at']) ? 'used' : ((int) ($stored['until'] ?? 0) <= ($now ?? time()) ? 'expired' : 'waiting');
+        $now ??= time();
+        $rewards = self::rewardHistory($user, $now);
+        $next = RewardWallet::next($rewards, $now);
 
-        return ['percent' => (int) ($stored['percent'] ?? 0), 'until' => (int) ($stored['until'] ?? 0), 'state' => $state]
-            + array_map('intval', array_intersect_key($stored, ['used_at' => 1, 'invoice_id' => 1]));
+        return $next === null ? ($rewards === [] ? null : $rewards[array_key_last($rewards)]) : $rewards[$next];
     }
 
-    private static function storedDiscount(User $user, bool $lock = false): ?array
+    public static function rewardHistory(User $user, ?int $now = null): array
+    {
+        $now ??= time();
+
+        return array_map(fn (array $reward) => ['state' => RewardWallet::state($reward, $now)] + $reward, self::storedRewards($user));
+    }
+
+    private static function storedRewards(User $user, bool $lock = false): array
     {
         $query = $user->properties()->where('key', self::DISCOUNT_KEY);
         $decoded = json_decode((string) ($lock ? $query->lockForUpdate() : $query)->value('value'), true);
 
-        return is_array($decoded) ? $decoded : null;
+        return RewardWallet::read(is_array($decoded) ? $decoded : null);
+    }
+
+    private static function storeRewards(User $user, array $rewards): void
+    {
+        $user->properties()->updateOrCreate(['key' => self::DISCOUNT_KEY], ['name' => 'Christmas calendar discount',
+            'value' => json_encode(['rewards' => $rewards], JSON_THROW_ON_ERROR)]);
     }
 
     private static function storeGet(string $key): ?array
@@ -539,12 +551,12 @@ class ChristmasCalendar
     /** Use the same eligibility snapshot for the door and any request gift. */
     private static function eligibleServices(User $user, array $rules, bool $lock = false): array
     {
-        if (!class_exists(Wizarr::class)) {
+        if (!class_exists(Paywarr::class)) {
             return [];
         }
-        $wizarr = new Wizarr([]);
+        $wizarr = new Paywarr([]);
         $services = Service::where('user_id', $user->id)->where('status', 'active')->where('expires_at', '>', now())
-            ->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->withCount(['invoices as paid_invoices' => fn ($q) => $q->where('status', 'paid')])
             ->with(['product.settings', 'product.server'])->orderBy('expires_at')->orderBy('id');
         if ($lock) {
@@ -651,7 +663,7 @@ class ChristmasCalendar
             }
             $door = Calendar::withPool(self::plan($year)[$day], $rules['pool']);
             $gift = Calendar::pick($door, $rules['off'], $service !== null, fn (int $min, int $max) => random_int($min, $max), $day === 24 && $rules['eve_rare']);
-            $got = self::give($user, $service, $gift, $now->getTimestamp(), $eligible);
+            $got = self::give($user, $service, $gift, $now->getTimestamp(), $eligible, $rules);
             if ($gift['type'] === 'note' && $door['type'] !== 'note') {
                 // Not the door's gift: say why, so its text promises nothing.
                 $got['text'] = in_array($door['type'], $rules['off'], true) || $door['type'] === 'surprise'
@@ -677,7 +689,7 @@ class ChristmasCalendar
      *
      * @return array{text: string, code?: string, service_id?: int}
      */
-    private static function give(User $user, ?Service $service, array $gift, int $now, array $eligible): array
+    private static function give(User $user, ?Service $service, array $gift, int $now, array $eligible, array $rules): array
     {
         $amount = (int) $gift['amount'];
         if ($service === null && in_array($gift['type'], Calendar::NEEDS_SUBSCRIPTION, true)) {
@@ -686,7 +698,7 @@ class ChristmasCalendar
         $date = fn (int $time) => date(PaywarrSeasons::t('M j, Y'), $time);
         switch ($gift['type']) {
             case 'requests':
-                $wizarr = new Wizarr([]);
+                $wizarr = new Paywarr([]);
                 if (method_exists($wizarr, 'giftExtraRequests') && ($target = $wizarr->giftExtraRequests($user->id, $amount, Calendar::REQUEST_DAYS, $eligible, $now)) !== null) {
                     return ['service_id' => (int) $target->id, 'text' => PaywarrSeasons::t(':n free requests, to use within :days days.', ['n' => $amount, 'days' => Calendar::REQUEST_DAYS])];
                 }
@@ -701,8 +713,17 @@ class ChristmasCalendar
             case 'discount':
                 // Until the next renewal has been invoiced, and at least VALID_DAYS (without a subscription: the first order).
                 $until = max($now + Calendar::VALID_DAYS * 86400, $service ? (int) strtotime((string) $service->expires_at) + 7 * 86400 : 0);
-                $kept = Calendar::betterDiscount(self::pendingDiscount($user, $now), $amount, $until, $now);
-                $user->properties()->updateOrCreate(['key' => self::DISCOUNT_KEY], ['name' => 'Christmas calendar discount', 'value' => json_encode($kept)]);
+                $queue = $rules['discount_queue'];
+                if ($queue && $rules['discount_valid_days'] > 0) {
+                    $until = $now + $rules['discount_valid_days'] * 86400;
+                }
+                $rewards = RewardWallet::award(self::storedRewards($user, true), $amount, $until, $now, $queue);
+                self::storeRewards($user, $rewards);
+                if ($queue) {
+                    return ['text' => PaywarrSeasons::t(':percent% was saved for an upcoming invoice. No code needed.', ['percent' => $amount])];
+                }
+                $legacy = array_filter($rewards, fn (array $reward) => empty($reward['queued']));
+                $kept = $legacy[RewardWallet::next($legacy, $now)];
 
                 return ['text' => $kept['percent'] === $amount
                     ? PaywarrSeasons::t('No code needed: :percent% is taken off your next invoice by itself.', ['percent' => $amount])
@@ -722,7 +743,7 @@ class ChristmasCalendar
 
     private static function giveDays(Service $service, int $days): Service
     {
-        (new Wizarr([]))->forService($service)->adminGiveDays($service, $days, false);
+        (new Paywarr([]))->forService($service)->adminGiveDays($service, $days, false);
 
         return $service->fresh() ?? $service;
     }
@@ -741,10 +762,10 @@ class ChristmasCalendar
         $coupon = Coupon::create(['type' => 'percentage', 'applies_to' => 'price', 'code' => $code, 'value' => $percent,
             'recurring' => 1, 'max_uses' => 1, 'max_uses_per_user' => 1,
             'starts_at' => date('Y-m-d H:i:s'), 'expires_at' => date('Y-m-d H:i:s', $until)]);
-        $wizarr = new Wizarr([]);
+        $wizarr = new Paywarr([]);
         $products = method_exists($wizarr, 'giftableProductIds') && is_callable([$wizarr, 'giftableProductIds'])
             ? $wizarr->giftableProductIds()
-            : Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->pluck('id')->all();
+            : Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->pluck('id')->all();
         if ($products) {
             $coupon->products()->sync($products);
         }
@@ -769,7 +790,7 @@ class ChristmasCalendar
         $day = fn ($date) => $date ? date('Y-m-d', strtotime((string) $date)) : '';
         if (!Calendar::discountLine([
             'in_transaction' => $item->getConnection()->transactionLevel() > 0,
-            'paywarr' => ($service->product?->server?->extension ?? null) === 'Wizarr',
+            'paywarr' => ($service->product?->server?->extension ?? null) === 'Paywarr',
             'price' => (float) $item->price,
             'invoice_status' => (string) $invoice->status,
             'same_user' => (int) $invoice->user_id === (int) $user->id,
@@ -780,12 +801,15 @@ class ChristmasCalendar
             return;
         }
         $user->newQuery()->whereKey($user->getKey())->lockForUpdate()->first();
-        $discount = self::pendingDiscount($user, $now, true);
-        if ($discount === null) {
+        $now ??= time();
+        $rewards = self::storedRewards($user, true);
+        $index = RewardWallet::forInvoice($rewards, (int) $invoice->id, $now);
+        if ($index === null) {
             return;
         }
-        $user->properties()->updateOrCreate(['key' => self::DISCOUNT_KEY], ['name' => 'Christmas calendar discount',
-            'value' => json_encode($discount + ['used_at' => $now ?? time(), 'invoice_id' => (int) $invoice->id])]);
+        $discount = $rewards[$index];
+        $rewards[$index] = $discount + ['used_at' => $now, 'invoice_id' => (int) $invoice->id];
+        self::storeRewards($user, $rewards);
         $item->price = Calendar::discounted((float) $item->price, $discount['percent']);
         $item->description = trim((string) $item->description) . ' (' . PaywarrSeasons::t('Christmas calendar') . ': -' . $discount['percent'] . '%)';
         $item->getConnection()->afterCommit(fn () => Log::info('Paywarr Seasons: Christmas calendar discount of ' . $discount['percent'] . '% on invoice ' . $invoice->id . ' (service ' . $service->id . ').'));
@@ -793,7 +817,7 @@ class ChristmasCalendar
 
     /* ---------------- pages ---------------- */
 
-    private const RARITY_COLOURS = ['common' => '#9ca3af', 'uncommon' => '#22c55e', 'rare' => '#3b82f6', 'epic' => '#a855f7', 'legendary' => '#facc15'];
+    private const RARITY_COLOURS = ['common' => '#9ca3af', 'uncommon' => '#22c55e', 'rare' => '#60a5fa', 'epic' => '#c084fc', 'legendary' => '#facc15'];
 
     /** GET /christmas-calendar */
     public static function page()
@@ -811,11 +835,8 @@ class ChristmasCalendar
         $imageUrl = fn (string $path) => Storage::disk('public')->url($path);
         $plan = self::plan((int) $now->format('Y'));
         $e = fn ($v) => e((string) $v);
-        $discount = self::pendingDiscount($user);
         $side = self::countdown($now)
-            . ($discount ? '<div class="xc-card xc-wait"><div class="xc-label">' . $e(PaywarrSeasons::t('Waiting for you')) . '</div><strong>'
-                . $e(PaywarrSeasons::t(':percent% off your next invoice is waiting for you (until :date).', ['percent' => $discount['percent'], 'date' => date(PaywarrSeasons::t('M j, Y'), $discount['until'])])) . '</strong><p>'
-                . $e(PaywarrSeasons::t('No code needed: it is taken off by itself when your next invoice is made, and you see it on the invoice.')) . '</p></div>' : '')
+            . self::rewardCard($user)
             . self::winnings($opened, $imageUrl)
             . self::oddsBox(Calendar::odds($plan, $rules), $rules, in_array($plan[24]['type'] ?? '', ['surprise', 'random'], true) ? Calendar::odds([24 => $plan[24]], $rules) : null);
         $html = '<div class="container xc xc-festive">' . self::styles() . self::festiveStyles() . self::festiveScene()
@@ -831,6 +852,41 @@ class ChristmasCalendar
         $title = PaywarrSeasons::t('Christmas calendar');
 
         return view('layouts.app', ['slot' => new HtmlString($html), 'title' => $title]);
+    }
+
+    private static function rewardCard(User $user): string
+    {
+        $now = time();
+        $rewards = self::rewardHistory($user, $now);
+        if ($rewards === []) {
+            return '';
+        }
+
+        $e = fn (string $text) => e($text);
+        $date = fn (int $until) => date(PaywarrSeasons::t('M j, Y'), $until);
+        $next = RewardWallet::next($rewards, $now);
+        $html = '<div class="xc-card xc-wait"><div class="xc-label">'
+            . $e($next === null ? PaywarrSeasons::t('Invoice rewards') : PaywarrSeasons::t('Waiting for you')) . '</div>';
+        if ($next !== null) {
+            $reward = $rewards[$next];
+            $html .= '<strong>' . $e(PaywarrSeasons::t(':percent% off your next invoice is waiting for you (until :date).', ['percent' => $reward['percent'], 'date' => $date($reward['until'])]))
+                . '</strong><p>' . $e(PaywarrSeasons::t('No code needed: it is taken off by itself when your next invoice is made, and you see it on the invoice.')) . '</p>';
+        }
+
+        $items = '';
+        foreach (array_reverse($rewards, true) as $index => $reward) {
+            if ($index === $next) {
+                continue;
+            }
+            $label = match ($reward['state']) {
+                'used' => ':percent% applied to invoice #:invoice',
+                'expired' => ':percent% expired on :date',
+                default => ':percent% available until :date',
+            };
+            $items .= '<li>' . $e(PaywarrSeasons::t($label, ['percent' => $reward['percent'], 'date' => $date($reward['until']), 'invoice' => $reward['invoice_id'] ?? ''])) . '</li>';
+        }
+
+        return $html . ($items === '' ? '' : '<ul>' . $items . '</ul>') . '</div>';
     }
 
     /** Celebrate the persisted result, never a client-side prediction of a reward. */
@@ -1323,28 +1379,44 @@ HTML;
 HTML;
     }
 
-    /** The card on the dashboard (hook "pages.dashboard"), in December for subscribers. */
-    private static function card(): array
+    /** How many doors the visitor can open now; null when the calendar is not for them. Read once per request. */
+    private static function ready(): ?int
     {
-        try {
-            $user = Auth::user();
-            if (!self::showFor($user)) {
-                return [];
+        $key = 'paywarr.seasons.ready';
+        if (!request()->attributes->has($key)) {
+            $ready = null;
+            try {
+                if (self::showFor($user = Auth::user())) {
+                    $now = self::now();
+                    $opened = self::opened($user, (int) $now->format('Y'));
+                    $catchUp = self::rules()['catch_up'];
+                    $ready = count(array_filter(range(1, 24), fn ($day) => !isset($opened[$day]) && Calendar::canOpen($day, $now, $catchUp)));
+                }
+            } catch (Throwable $e) {
+                // The calendar never stops a page.
             }
-            $now = self::now();
-            $opened = self::opened($user, (int) $now->format('Y'));
-            $catchUp = self::rules()['catch_up'];
-            $ready = count(array_filter(range(1, 24), fn ($day) => !isset($opened[$day]) && Calendar::canOpen($day, $now, $catchUp)));
-        } catch (Throwable $e) {
+            request()->attributes->set($key, $ready);
+        }
+
+        return request()->attributes->get($key);
+    }
+
+    /** The card on the dashboard and the front page, in December for those who may open doors. */
+    private static function card(bool $top = false): array
+    {
+        $ready = self::ready();
+        if ($ready === null) {
             return [];
         }
+        self::$onTop = self::$onTop || $top;
         $e = fn ($v) => e((string) $v);
         $text = $ready > 0
             ? PaywarrSeasons::t(':n door(s) ready to open.', ['n' => $ready])
             : PaywarrSeasons::t('All doors so far are open. See you tomorrow!');
 
-        return ['view' => new HtmlString('<a href="' . $e(route('seasons.calendar')) . '" class="bg-background-secondary border border-neutral" style="display:flex;gap:1rem;align-items:center;border-radius:1rem;padding:1rem 1.3rem;margin-top:1.5rem">'
-            . '<span style="font-size:2rem">🎄</span><span><span style="display:block;font-weight:700;font-size:1.1rem">' . $e(PaywarrSeasons::t('Christmas calendar')) . '</span>'
-            . '<span style="opacity:.8">' . $e($text) . '</span></span></a>')];
+        return ['view' => new HtmlString('<a href="' . $e(route('seasons.calendar')) . '" data-seasons-calendar class="bg-background-secondary border ' . ($ready > 0 ? 'border-primary' : 'border-neutral') . '" style="display:flex;flex-wrap:wrap;gap:1rem;align-items:center;border-radius:var(--wh-radius,1rem);padding:1rem 1.3rem;margin:1.5rem 0">'
+            . '<span style="font-size:2rem" aria-hidden="true">🎄</span><span style="flex:1 1 12rem"><span style="display:block;font-weight:700;font-size:1.1rem">' . $e(PaywarrSeasons::t('Christmas calendar')) . '</span>'
+            . '<span style="opacity:.8">' . $e($text) . '</span></span>'
+            . ($ready > 0 ? '<span class="button-primary bg-primary text-white" style="padding:.55rem 1rem;border-radius:.7rem;font-weight:600">' . $e(PaywarrSeasons::t('Open')) . '</span>' : '') . '</a>')];
     }
 }

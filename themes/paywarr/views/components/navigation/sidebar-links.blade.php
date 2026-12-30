@@ -1,27 +1,6 @@
-@php
-    // On a phone the top bar's links are listed above the dashboard's; a link
-    // that is in both (Requests, My stats, Report a problem) is shown once.
-    $topLinks = \App\Classes\Navigation::getLinks();
-    $topUrls = collect($topLinks)->pluck('url')->filter()->map(fn ($url) => rtrim($url, '/'))->all();
-    $dashboardLinks = collect(\App\Classes\Navigation::getDashboardLinks())->filter(fn ($nav) => $nav['condition'] ?? true);
-    $staffLinks = $dashboardLinks->filter(fn ($nav) => ($nav['paywarr_section'] ?? '') === 'admin');
-    $memberLinks = $dashboardLinks->reject(fn ($nav) => ($nav['paywarr_section'] ?? '') === 'admin');
-    $accountUrl = rtrim(route('account'), '/');
-    $ticketUrl = rtrim(route('tickets'), '/');
-    $accountItems = $memberLinks->filter(fn ($nav) => collect($nav['children'] ?? [])->contains(fn ($child) => rtrim($child['url'] ?? '', '/') === $accountUrl));
-    $supportItems = $memberLinks->filter(fn ($nav) => rtrim($nav['url'] ?? '', '/') === $ticketUrl || ($nav['route'] ?? '') === 'extensions.wizarr.report');
-    $mainItems = $memberLinks->reject(fn ($nav) => $accountItems->containsStrict($nav) || $supportItems->containsStrict($nav));
-    $staffPanel = auth()->check() && auth()->user()->role_id !== null;
-    $danish = app()->getLocale() === 'da';
-    $sections = [
-        ['name' => $danish ? 'Medlemscenter' : 'Member center', 'links' => $mainItems],
-        ['name' => $danish ? 'Support' : 'Support', 'links' => $supportItems],
-        ['name' => $danish ? 'Konto' : 'Account', 'links' => $accountItems],
-        ['name' => $danish ? 'Administration' : 'Administration', 'links' => $staffLinks, 'staffPanel' => $staffPanel],
-    ];
-@endphp
+@php(extract((require base_path('themes/paywarr/data/navigation.php'))()))
 <div class="lg:px-4 lg:py-6 flex flex-col gap-2">
-    <div class="flex flex-col gap-2 md:hidden">
+    <div class="hub-menu-links flex flex-col gap-2 md:hidden">
         @foreach ($topLinks as $nav)
         @if (!empty($nav['children']))
         <div x-data="{ activeAccordion: {{ $nav['active'] ? 'true' : 'false' }} }"
@@ -74,15 +53,8 @@
 
     <div class="flex flex-col gap-2">
         @foreach ($sections as $section)
-        @if($section['links']->isNotEmpty() || ($section['staffPanel'] ?? false))
+        @if(in_array($section['key'], ['main', 'support'], true) && $section['links']->isNotEmpty())
         <div class="hub-nav-label">{{ $section['name'] }}</div>
-        @if($section['staffPanel'] ?? false)
-            <div class="flex items-center rounded-lg hover:bg-primary/5">
-                <x-navigation.link :href="route('filament.admin.pages.dashboard')" :spa="false" class="w-full">
-                    <x-ri-settings-3-line class="size-5 fill-base/50" /> {{ __('navigation.admin') }}
-                </x-navigation.link>
-            </div>
-        @endif
         @foreach ($section['links'] as $nav)
         @if (!empty($nav['children']))
         <div x-data="{ activeAccordion: {{ $nav['active'] ? 'true' : 'false' }} }"
@@ -118,7 +90,7 @@
             </div>
         </div>
         @else
-        <div class="{{ in_array(rtrim($nav['url'] ?? '', '/'), $topUrls, true) ? 'hidden md:flex' : 'flex' }} items-center rounded-lg {{ $nav['active'] ? 'hub-side-active bg-primary/5' : 'hover:bg-primary/5' }}">
+        <div class="{{ in_array(rtrim($nav['url'] ?? '', '/'), $topUrls, true) ? 'hub-menu-twin hidden md:flex' : 'flex' }} items-center rounded-lg {{ $nav['active'] ? 'hub-side-active bg-primary/5' : 'hover:bg-primary/5' }}">
             <x-navigation.link :href="$nav['url']"
                 :spa="$nav['spa'] ?? true"
                 class="w-full">
@@ -127,6 +99,7 @@
                         class="size-5 {{ $nav['active'] ? 'text-primary' : 'fill-base/50' }}" />
                 @endisset
                 {{ $nav['name'] }}
+                <x-navigation.count :link="$nav" />
             </x-navigation.link>
         </div>
         @endif

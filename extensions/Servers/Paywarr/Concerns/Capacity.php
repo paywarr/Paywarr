@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Product;
@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
 use Throwable;
 
 /**
@@ -136,8 +136,8 @@ trait Capacity
                 return [];
             }
             try {
-                $rows = $this->capacityRows(\Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::get(), self::wizarrProducts(),
-                    Service::where('status', 'pending')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->get(), null, $now);
+                $rows = $this->capacityRows(\Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::get(), self::wizarrProducts(),
+                    Service::where('status', 'pending')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->get(), null, $now);
             } catch (Throwable $e) {
                 Log::info('Paywarr: capacity not checked: ' . $e->getMessage());
 
@@ -169,7 +169,7 @@ trait Capacity
 
     private static function wizarrProducts(): iterable
     {
-        return Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->with(['settings', 'server'])->get();
+        return Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with(['settings', 'server'])->get();
     }
 
     /* ---------------------------------------------------------- waiting list */

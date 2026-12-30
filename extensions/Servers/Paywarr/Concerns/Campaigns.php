@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -146,7 +146,7 @@ trait Campaigns
     public function campaignProducts(): array
     {
         $options = [];
-        foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Wizarr'))->with('settings')->get() as $product) {
+        foreach (Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with('settings')->get() as $product) {
             $settings = ExtensionHelper::settingsToArray($product->settings);
             if (!$this->isGift($settings) && !$this->isTopUp($settings)) {
                 $options[$product->id] = (string) $product->name;
@@ -196,7 +196,7 @@ trait Campaigns
         if (!$campaign || empty($campaign['existing']) || ($item->reference_type ?? null) !== Service::class || !($service = $item->reference)) {
             return;
         }
-        if (($service->product?->server?->extension ?? null) !== 'Wizarr' || $service->coupon_id || (float) $item->price <= 0
+        if (($service->product?->server?->extension ?? null) !== 'Paywarr' || $service->coupon_id || (float) $item->price <= 0
             || ($campaign['products'] && !in_array((int) $service->product_id, $campaign['products'], true))
             || isset($campaign['renewals'][$service->id]) || !in_array($service->status, ['active', 'suspended'], true)
             || !$service->invoices()->where('status', 'paid')->exists()) {

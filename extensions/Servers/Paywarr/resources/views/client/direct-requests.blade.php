@@ -1,5 +1,5 @@
 @php
-    $t = \Paymenter\Extensions\Servers\Wizarr\Wizarr::t(...);
+    $t = \Paymenter\Extensions\Servers\Paywarr\Paywarr::t(...);
     $direct = fn (array $params = []) => route('extensions.wizarr.requests.direct', $params + ['service' => $serviceId, 'type' => $type]);
     $label = fn ($type) => $type === 'movie' ? $t('Movies') : $t('TV episodes');
 @endphp
@@ -61,7 +61,7 @@
                     </a>
                 @endforeach
             </nav>
-            <ul class="pr-card pr-list">
+            <ul class="pr-card pr-list pr-columns">
                 @forelse($history['items'] as $record)
                     <li class="pr-line">
                         <div class="pr-grow">
@@ -106,15 +106,20 @@
             <p class="pr-muted">{{ $series ? $t('No missing episodes found.') : $t('No results found.') }}</p>
         @endif
         @if($results)
-            <ul class="pr-card pr-list pr-results">
+            <ul class="pr-results {{ $series ? 'pr-card pr-list pr-columns' : 'pr-grid' }}">
                 @foreach($results as $item)
                     @php
                         $id = (int) ($type === 'movie' ? ($item['tmdbId'] ?? 0) : ($item['id'] ?? 0));
+                        $badge = $type === 'episode' && !$series ? null : (!empty($item['hasFile']) ? $t('Imported') : (isset($pending[$series . ':' . $id]) ? $t('In My requests') : null));
                     @endphp
                     @continue($id <= 0)
-                    <li class="pr-line">
+                    <li class="{{ $series ? 'pr-line' : 'pr-tile' }}">
+                        @if(!$series)
+                            <span class="pr-cover"><span class="pr-letter" aria-hidden="true">{{ mb_strtoupper(mb_substr($item['title'], 0, 1)) }}</span>@if($poster = \Paymenter\Extensions\Servers\Paywarr\ArrClient::poster($item))<img src="{{ $poster }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">@endif
+                                @if($badge)<span class="pr-badge">{{ $badge }}</span>@endif</span>
+                        @endif
                         <div class="pr-grow">
-                            <strong>{{ $item['title'] }}</strong>
+                            <strong id="pr-t{{ $id }}">{{ $item['title'] }}</strong>
                             <div class="pr-muted pr-small">
                                 @if($series)
                                     {{ $t('Season :season · Episode :episode', ['season' => $item['seasonNumber'], 'episode' => $item['episodeNumber']]) }}
@@ -124,11 +129,9 @@
                             </div>
                         </div>
                         @if($type === 'episode' && !$series)
-                            <a class="pr-button" href="{{ $direct(['series' => $id, 'q' => $query]) }}">{{ $t('Choose episodes') }}</a>
-                        @elseif(!empty($item['hasFile']))
-                            <span class="pr-badge">{{ $t('Imported') }}</span>
-                        @elseif(isset($pending[$series . ':' . $id]))
-                            <span class="pr-badge">{{ $t('In My requests') }}</span>
+                            <a class="pr-button" aria-describedby="pr-t{{ $id }}" href="{{ $direct(['series' => $id, 'q' => $query]) }}">{{ $t('Choose episodes') }}</a>
+                        @elseif($badge)
+                            @if($series)<span class="pr-badge">{{ $badge }}</span>@endif
                         @elseif($quota !== 0)
                             <form method="post" action="{{ route('extensions.wizarr.requests.direct.submit') }}">
                                 @csrf
@@ -139,7 +142,7 @@
                                     <input type="hidden" name="series" value="{{ $series }}">
                                 @endif
                                 <input type="hidden" name="q" value="{{ $query }}">
-                                <button class="pr-button">{{ $t('Request · 1 credit') }}</button>
+                                <button class="pr-button" aria-describedby="pr-t{{ $id }}">{{ $t('Request · 1 credit') }}</button>
                             </form>
                         @endif
                     </li>

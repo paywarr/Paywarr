@@ -11,18 +11,18 @@ use App\Helpers\NotificationHelper;
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 
 /* ---------- boot: what Paymenter registers on every request ---------- */
 test('a shared invitation can be used until its expiry or claim limit', function () {
     $invite = ['expires' => 100, 'limit' => 2, 'used' => 1, 'revoked' => false];
-    same('active', Wizarr::publicInviteState($invite, 99), 'one use remains');
-    same('expired', Wizarr::publicInviteState($invite, 100), 'expiry is inclusive');
-    same('full', Wizarr::publicInviteState(array_replace($invite, ['used' => 2]), 99), 'usage limit is reached');
-    same('revoked', Wizarr::publicInviteState(array_replace($invite, ['revoked' => true]), 100), 'revocation takes effect');
-    same('active', Wizarr::publicInviteState(array_replace($invite, ['limit' => null, 'used' => 10001]), 99), 'unlimited links remain usable');
+    same('active', Paywarr::publicInviteState($invite, 99), 'one use remains');
+    same('expired', Paywarr::publicInviteState($invite, 100), 'expiry is inclusive');
+    same('full', Paywarr::publicInviteState(array_replace($invite, ['used' => 2]), 99), 'usage limit is reached');
+    same('revoked', Paywarr::publicInviteState(array_replace($invite, ['revoked' => true]), 100), 'revocation takes effect');
+    same('active', Paywarr::publicInviteState(array_replace($invite, ['limit' => null, 'used' => 10001]), 99), 'unlimited links remain usable');
 });
 test('boot registers the Discord pages, the checkout guard and the hourly retry', function () {
     $app = freshBoot(scheduleAlreadyResolved: false);
@@ -32,9 +32,17 @@ test('boot registers the Discord pages, the checkout guard and the hourly retry'
     $canonical = array_values(array_filter($registered, fn ($route) => !str_starts_with($route->name, 'legacy.')));
     $routes = array_map(fn ($r) => $r->method . ' ' . $r->uri . ' ' . $r->name, $canonical);
     $expected = [
+        'GET shop-access extensions.wizarr.shop-access',
+        'GET shop-access/buy extensions.wizarr.shop-access.buy',
+        'POST shop-access/buy extensions.wizarr.shop-access.buy.start',
+        'POST shop-access/buy/one-time extensions.wizarr.shop-access.buy.once',
+        'POST shop-access/buy/register extensions.wizarr.shop-access.buy.register',
+        'POST shop-access/register extensions.wizarr.shop-access.register',
+        'POST shop-access/redeem extensions.wizarr.shop-access.redeem',
         'GET paywarr/invitations/{code} extensions.wizarr.public-invite',
         'POST paywarr/invitations/{code} extensions.wizarr.public-invite.submit',
         'GET paywarr/dashboard/more extensions.wizarr.dashboard.more',
+        'GET paywarr/watch extensions.wizarr.watch', 'GET paywarr/watch/more extensions.wizarr.watch.more',
         'GET paywarr/discord extensions.wizarr.discord',
         'GET paywarr/discord/connect extensions.wizarr.discord.connect',
         'POST paywarr/discord/disconnect extensions.wizarr.discord.disconnect',
@@ -104,10 +112,10 @@ test('customer menu: the Watch dropdown disables SPA navigation for external med
     $user = service()->user;
     $cache = \Illuminate\Support\Facades\Cache::class;
     $cache::put('wizarr:has-subscription:' . $user->id, true);
-    $cache::put('wizarr:nav-watch:' . $user->id, [
+    $cache::put('wizarr:nav-watch:' . $user->id, ['en' => [
         ['label' => 'Open Silo', 'url' => 'https://silo.example.com'],
         ['label' => 'Open Plex', 'url' => 'https://app.plex.tv'],
-    ]);
+    ]]);
 
     \Illuminate\Support\Facades\Auth::$user = $user;
     try {
@@ -146,21 +154,26 @@ test('the scheduled task runs the retry', function () {
     same('suspend', $other->propertyArray()['wizarr_pending'], 'other extension untouched');
     Service::$all = [];
 });
-test('boot: the shop gate is only switched on when asked for', function () {
+test('boot: the shop gate is always on the web group; the Discord part only when asked for', function () {
+    $gate = \Paymenter\Extensions\Servers\Paywarr\ShopGate::class;
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext(discordSettings())->boot();
-    same([], $app->make('router')->middlewareGroups, 'off by default');
-    ok(!$app->bound('wizarr.shopLocked'), 'no theme flag');
+    same(['web' => [$gate]], $app->make('router')->middlewareGroups, 'the gate is there for the private storefront (Public changes nothing)');
+    ok(!$gate::$discord, 'Discord membership is off by default');
+    ok($app->bound('wizarr.shopLocked'), 'theme can ask whether the shop is locked');
+    ok(\App\Models\User::$creating !== [], 'registration is checked at user creation');
+    ok(\App\Models\Order::$creating !== [] && \App\Models\Service::$creating !== [] && \App\Models\ServiceUpgrade::$creating !== [], 'purchases are checked in their transaction');
+    ok(isset(\App\Models\Category::$scopes['paywarr-admission']), 'the shop listing is filtered for customers who may not buy');
 
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext(discordSettings(['discord_gate_shop' => '1']))->boot();
-    same(['web' => [\Paymenter\Extensions\Servers\Wizarr\ShopGate::class]], $app->make('router')->middlewareGroups, 'gate on the web group');
-    ok($app->bound('wizarr.shopLocked'), 'theme can ask whether the shop is locked');
-    same(['category.show', 'products.show', 'products.checkout', 'cart'], \Paymenter\Extensions\Servers\Wizarr\ShopGate::GATED_ROUTES, 'only the shop pages');
+    same(['web' => [$gate]], $app->make('router')->middlewareGroups, 'still one gate');
+    ok($gate::$discord, 'Discord membership on when asked for');
+    same(['category.show', 'products.show', 'products.checkout', 'cart'], $gate::GATED_ROUTES, 'Discord: only the shop pages');
 
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext(['discord_gate_shop' => '1'])->boot();
-    same([], $app->make('router')->middlewareGroups, 'never without working Discord settings');
+    ok(!$gate::$discord, 'never Discord without working Discord settings');
 });
 test('without Discord settings there is no Discord menu item', function () {
     freshBoot(scheduleAlreadyResolved: false);
@@ -387,7 +400,7 @@ test('admin: give trial days, extend, end now and reopen, restart; only on a tri
 test('admin: a forgiven trial no longer counts at checkout', function () {
     $user = new User('mette@example.com');
     $old = new Service(1, $user);
-    $old->product = (object) ['server_id' => 10, 'server' => (object) ['id' => 10, 'extension' => 'Wizarr'], 'settings' => trialSettings()];
+    $old->product = (object) ['server_id' => 10, 'server' => (object) ['id' => 10, 'extension' => 'Paywarr'], 'settings' => trialSettings()];
     $new = new Service(2, $user);
     $new->product = $old->product;
     same(['trial'], ext()->trialHistory($new, [$old]), 'had a trial');
@@ -406,6 +419,21 @@ test('admin: the summary shows users, trial and Discord from what is stored, wit
     same(['movie.fan', '4242', null, false], [$summary['discord'], $summary['discord_id'], $summary['trial'], $summary['new_link']], 'Discord; not a trial');
     same([], state()['requests'], 'no calls to Wizarr');
 });
+test('admin inventory keeps the last measured server status after the fresh cache expires', function () {
+    require_once __DIR__ . '/../../extensions/Servers/Paywarr/Admin/PaywarrInventory.php';
+    $inventory = \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::class;
+    $cache = \Illuminate\Support\Facades\Cache::class;
+    $last = [['paymenter' => [9 => 'Jellyfin'], 'ok' => true, 'checked_at' => time() - 150]];
+    try {
+        $cache::put('paywarr:admin:inventory:last', $last, 3600);
+        same($last, $inventory::cached(), 'read the last observation without another provider request');
+        $inventory::forget();
+        same(null, $inventory::cached(), 'changing a connection invalidates its remembered evidence');
+    } finally {
+        $inventory::forget();
+    }
+});
+
 test('admin: the inventory shows each Wizarr with its servers, libraries, users and invitations, and who owns them', function () {
     $service = adminCustomer();                     // mette, with a user
     $waiting = wizarrService(2);                    // customer2, an unused invitation
@@ -529,9 +557,9 @@ test('admin: a password link for Jellyfin users, never for Plex; the log keeps w
     ext()->getActions($plex, $plex->product->settings, $plex->propertyArray());
     tellsCustomer(fn () => ext()->adminPasswordReset($plex, false), 'Plex', 'Plex has no password here');
 
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::logAdmin($service->user, 1, 'Paused until Dec 1', 'admin@example.com');
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::logAdmin($service->user, 1, 'Password link: Jellyfin https://join.example.com/reset/SECRET', 'admin@example.com');
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::logAdmin($service->user, 1, 'Resumed', 'admin@example.com');
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::logAdmin($service->user, 1, 'Paused until Dec 1', 'admin@example.com');
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::logAdmin($service->user, 1, 'Password link: Jellyfin https://join.example.com/reset/SECRET', 'admin@example.com');
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::logAdmin($service->user, 1, 'Resumed', 'admin@example.com');
     $log = json_decode($service->user->properties()->where('key', 'paywarr_log')->value('value'), true);
     same(['Resumed', 'Password link: Jellyfin [link]', 'Paused until Dec 1'], array_column($log, 'what'), 'newest first, links left out');
 });
@@ -591,7 +619,7 @@ test('messages: to everyone active, a status, or one customer; by mail and the b
     $result = ext()->broadcast('all', 'Black Friday', "Half price this weekend.\n\nOnly until Monday.", ['See subscriptions', 'https://pay.example.com'], ['mail'], 'admin@example.com', $all);
     same([1, 1, 0], [$result['recipients'], $result['mail'], $result['discord']], 'one mail');
     ok(str_contains(mailsTo('customer90@example.com')[0]['html'] ?? '', 'Only until Monday.'), 'the message in the mail');
-    same('Black Friday', \Paymenter\Extensions\Servers\Wizarr\Wizarr::storeGet('broadcasts')[0]['subject'] ?? null, 'logged');
+    same('Black Friday', \Paymenter\Extensions\Servers\Paywarr\Paywarr::storeGet('broadcasts')[0]['subject'] ?? null, 'logged');
     \App\Models\Property::$rows = [];
 });
 test('status: a media server down twice in a row gets a notice by itself, ended when it is back; your own notices too', function () {
@@ -600,16 +628,16 @@ test('status: a media server down twice in a row gets a notice by itself, ended 
     $down = [['server_name' => 'Home Jellyfin', 'server_type' => 'jellyfin', 'status' => 'down', 'historical' => false]];
     $up = [['server_name' => 'Home Jellyfin', 'server_type' => 'jellyfin', 'status' => 'up', 'historical' => false]];
     ext()->monitorStatus($now, $down, []);
-    same([], \Paymenter\Extensions\Servers\Wizarr\Wizarr::activeNotices($now), 'once down: could be a blip');
+    same([], \Paymenter\Extensions\Servers\Paywarr\Paywarr::activeNotices($now), 'once down: could be a blip');
     $state = ext()->monitorStatus($now + 60, $down, [7 => ['Silo', true]]);
-    $active = \Paymenter\Extensions\Servers\Wizarr\Wizarr::activeNotices($now + 60);
+    $active = \Paymenter\Extensions\Servers\Paywarr\Paywarr::activeNotices($now + 60);
     same(['Home Jellyfin is down', 'outage', ['jellyfin']], [$active[0]['title'] ?? null, $active[0]['kind'] ?? null, $active[0]['types'] ?? null], 'twice: a notice for Jellyfin users');
     same([false, true], [$state['tracearr:Home Jellyfin']['up'], $state['silo:7']['up']], 'the state per server');
     ext()->monitorStatus($now + 120, $up, []);
-    same([], \Paymenter\Extensions\Servers\Wizarr\Wizarr::activeNotices($now + 121), 'back up: ended');
+    same([], \Paymenter\Extensions\Servers\Paywarr\Paywarr::activeNotices($now + 121), 'back up: ended');
     $notice = ext()->addNotice('Maintenance Sunday', 'From 2 to 4 at night.', 'maintenance', [], $now + 3600, $now + 7200);
-    same([], array_column(\Paymenter\Extensions\Servers\Wizarr\Wizarr::activeNotices($now), 'title'), 'planned: not yet');
-    same(['Maintenance Sunday'], array_column(\Paymenter\Extensions\Servers\Wizarr\Wizarr::activeNotices($now + 4000), 'title'), 'while it lasts');
+    same([], array_column(\Paymenter\Extensions\Servers\Paywarr\Paywarr::activeNotices($now), 'title'), 'planned: not yet');
+    same(['Maintenance Sunday'], array_column(\Paymenter\Extensions\Servers\Paywarr\Paywarr::activeNotices($now + 4000), 'title'), 'while it lasts');
     $viewer = new \App\Models\User('viewer@example.com');
     \Illuminate\Support\Facades\Auth::$user = $viewer;
     \Illuminate\Support\Facades\Cache::$store = [];
@@ -622,13 +650,13 @@ test('status: a media server down twice in a row gets a notice by itself, ended 
     ok(isset($bar['view']) && str_contains((string) $bar['view'], 'Something for everyone'), 'the footer hook wants ["view" => …], as Paymenter merges it');
     \Illuminate\Support\Facades\Auth::$user = null;
     ext()->endNotice($notice['id'], $now + 4100);
-    same(['Something for everyone'], array_column(\Paymenter\Extensions\Servers\Wizarr\Wizarr::activeNotices($now + 4200), 'title'), 'the maintenance ended early');
+    same(['Something for everyone'], array_column(\Paymenter\Extensions\Servers\Paywarr\Paywarr::activeNotices($now + 4200), 'title'), 'the maintenance ended early');
     \App\Models\Property::$rows = [];
 });
 test('maintenance: reminders before it starts, once each, skipped when the notice came later; a countdown in the bar', function () {
     \App\Models\Property::$rows = [];
     \Illuminate\Support\Facades\Cache::$store = [];
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $now = strtotime('2026-12-06 01:00');
     $a = wizarrService(95); $a->user->id = $a->user_id = 95;
     Service::$all = [$a];
@@ -671,7 +699,7 @@ test('maintenance: reminders before it starts, once each, skipped when the notic
 test('maintenance: a fixed time makes its notice a week ahead, once; a deleted one is skipped', function () {
     \App\Models\Property::$rows = [];
     \Illuminate\Support\Facades\Cache::$store = [];
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     try { $W::saveMaintenanceSchedules([['title' => 'X', 'time' => '25:00']]); ok(false, 'bad time'); } catch (\InvalidArgumentException $e) { ok(true, 'the time is HH:MM'); }
     $saved = $W::saveMaintenanceSchedules([['id' => 'forged', 'title' => ' Weekly ', 'text' => 'Updates.', 'weekday' => 7, 'time' => '03:00', 'minutes' => 120,
         'servers' => ['4'], 'remind' => [24, 1], 'via' => ['channel'], 'mode' => true]]);
@@ -696,17 +724,17 @@ test('maintenance: a fixed time makes its notice a week ahead, once; a deleted o
 test('maintenance mode: customers get "We are back at", admins, sign-in, /status and payments do not', function () {
     \App\Models\Property::$rows = [];
     \Illuminate\Support\Facades\Cache::$store = [];
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $now = time();
     same([], $W::maintenanceModes(), 'nothing planned');
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext()->boot();
-    same([], $app->make('router')->middlewareGroups, 'the gate is not there while nothing is planned');
+    same(['web' => [\Paymenter\Extensions\Servers\Paywarr\ShopGate::class]], $app->make('router')->middlewareGroups, 'the gate is not there while nothing is planned');
 
     $notice = ext()->addNotice('Moving the server', "New disks.\n<b>Sorry</b>", 'maintenance', [], $now + 600, $now + 3 * 3600, mode: true);
     $app = freshBoot(scheduleAlreadyResolved: false);
     ext()->boot();
-    same(['web' => [\Paymenter\Extensions\Servers\Wizarr\MaintenanceGate::class]], $app->make('router')->middlewareGroups, 'planned: the gate is on the web group');
+    same(['web' => [\Paymenter\Extensions\Servers\Paywarr\MaintenanceGate::class, \Paymenter\Extensions\Servers\Paywarr\ShopGate::class]], $app->make('router')->middlewareGroups, 'planned: the gate is on the web group');
     $customer = new \App\Models\User('customer@example.com');
     same(null, $W::maintenanceBlocks($customer, 'dashboard', 'dashboard', '', $now), 'not started yet: open');
 
@@ -740,10 +768,39 @@ test('maintenance mode: customers get "We are back at", admins, sign-in, /status
     \App\Models\Property::$rows = [];
     \Illuminate\Support\Facades\Cache::$store = [];
 });
+test('status: a server that answers Paywarr is not called down, and a notice does not outlive its server', function () {
+    \App\Models\Property::$rows = [];
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
+    $now = time();
+    $plex = fn (string $status) => [['server_name' => 'Home Plex', 'server_type' => 'plex', 'status' => $status, 'historical' => false]];
+    $yes = fn (string $type, string $name) => [$type, $name] === ['plex', 'Home Plex'];
+    $no = fn () => false;
+    foreach ([0, 60, 120] as $after) {
+        $state = ext()->monitorStatus($now + $after, $plex('down'), [], $yes);
+    }
+    same([true, true], [$state['tracearr:Home Plex']['up'], $state['tracearr:Home Plex']['doubted']], 'it answers: up, and the admin is told of the doubt');
+    same([], $W::activeNotices($now + 120), 'and customers hear nothing');
+
+    ext()->monitorStatus($now + 180, $plex('down'), [], $no);
+    ext()->monitorStatus($now + 240, $plex('down'), [], $no);
+    same(['Home Plex is down'], array_column($W::activeNotices($now + 240), 'title'), 'it answers nobody: down');
+    ext()->monitorStatus($now + 2000, $plex('unknown'), [], $no);
+    same(1, count($W::activeNotices($now + 2000)), 'the play source does not know: the notice stays');
+    ext()->monitorStatus($now + 2060, $plex('unknown'), [], $yes);
+    same([], $W::activeNotices($now + 2061), 'but it answers Paywarr: over');
+
+    ext()->monitorStatus($now + 3000, $plex('down'), [], $no);
+    ext()->monitorStatus($now + 3060, $plex('down'), [], $no);
+    ext()->monitorStatus($now + 3120, [], [], $no);
+    same(1, count($W::activeNotices($now + 3121)), 'missing once: could be a blip');
+    $state = ext()->monitorStatus($now + 3700, [], [], $no);
+    same([[], []], [$state, $W::activeNotices($now + 3701)], 'taken away: no server, no notice');
+    \App\Models\Property::$rows = [];
+});
 test('maintenance: a server down during it gives no outage notice or post; still down after, it does', function () {
     \App\Models\Property::$rows = [];
     \Illuminate\Support\Facades\Cache::$store = [];
-    $W = \Paymenter\Extensions\Servers\Wizarr\Wizarr::class;
+    $W = \Paymenter\Extensions\Servers\Paywarr\Paywarr::class;
     $now = time();
     $down = [['server_name' => 'Jelly', 'server_type' => 'jellyfin', 'status' => 'down', 'historical' => false]];
     $up = [['server_name' => 'Jelly', 'server_type' => 'jellyfin', 'status' => 'up', 'historical' => false]];
@@ -818,7 +875,7 @@ test('clean-up: users without a subscription switched off, later deleted; kept o
     ]];
     $did = [];
     $act = function ($b, $action, $id) use (&$did) { $did[] = $action . ' ' . $id; };
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::setCleanupKeep('wizarr|x|3', true);
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::setCleanupKeep('wizarr|x|3', true);
     $on = ['cleanup_disable_days' => '14', 'cleanup_delete_days' => '30'];
     ext($on)->runCleanup([$backend], $now, $act);
     same(['invitation 9'], $did, 'day one: deletes the old unassigned invitation and keeps the one with an ownership conflict');
@@ -826,23 +883,23 @@ test('clean-up: users without a subscription switched off, later deleted; kept o
     same(['invitation 9', 'disable 1', 'invitation 9'], $did, 'after 14 days: switched off; the friend is kept');
     ext($on)->runCleanup([$backend], $now + 46 * 86400, $act);
     same('delete 1', $did[3] ?? null, '30 days later: deleted');
-    ok(str_starts_with(\Paymenter\Extensions\Servers\Wizarr\Wizarr::cleanupLog()[0]['what'] ?? '', 'Removed expired invitation') || str_starts_with(\Paymenter\Extensions\Servers\Wizarr\Wizarr::cleanupLog()[1]['what'] ?? '', 'Deleted leftover'), 'logged');
+    ok(str_starts_with(\Paymenter\Extensions\Servers\Paywarr\Paywarr::cleanupLog()[0]['what'] ?? '', 'Removed expired invitation') || str_starts_with(\Paymenter\Extensions\Servers\Paywarr\Paywarr::cleanupLog()[1]['what'] ?? '', 'Deleted leftover'), 'logged');
     same([], ext()->runCleanup([$backend], $now + 100 * 86400, fn () => throw new RuntimeException('off')), 'off without the setting');
     \App\Models\Property::$rows = [];
 });
 test('extra users: an invitation each on every server; fewer bought, the extra user is removed; each with the stream limit', function () {
     $service = chosen('');
-    $service->configs = [Wizarr::EXTRA_USERS_OPTION => '2'];
+    $service->configs = [Paywarr::EXTRA_USERS_OPTION => '2'];
     $product = settings(['server_ids' => ['1'], 'extra_users_max' => '3', 'max_streams' => '1']);
     $data = ext()->createServer($service, $product, props($service));
     same(['Jellyfin', 'Jellyfin · user 2', 'Jellyfin · user 3'], array_column($data['invites'], 'label'), 'three invitations, labelled');
     same(3, count(state()['invitations']), 'made in Wizarr');
     same(['1', '1.2', '1.3'], ext()->grantKeys($service->propertyArray()), 'grants per user');
-    $service->configs = [Wizarr::EXTRA_USERS_OPTION => '1'];
+    $service->configs = [Paywarr::EXTRA_USERS_OPTION => '1'];
     ext()->upgradeServer($service, $product, props($service));
     same(['1', '1.2'], ext()->grantKeys($service->propertyArray()), 'one fewer: the third removed');
     same(2, count(state()['invitations']), 'its invitation withdrawn');
-    $service->configs = [Wizarr::EXTRA_USERS_OPTION => '9'];
+    $service->configs = [Paywarr::EXTRA_USERS_OPTION => '9'];
     same(3, ext()->extraUsers($product, props($service)), 'never more than the product allows');
     same(0, ext()->extraUsers(settings(), props($service)), 'none without "extra_users_max"');
 });
@@ -874,31 +931,27 @@ test('admin pages: a page with a form shows it, and a searchable select without 
         }
     }
 });
-test('Docker: the Paymenter pin is either the legacy version or a recorded immutable candidate', function () {
+test('Docker: the Paymenter pin is a recorded immutable candidate', function () {
     $compat = json_decode((string) file_get_contents(dirname(__DIR__) . '/../paymenter-compat.json'), true);
     ok(is_array($compat) && is_array($compat['tested'] ?? null) && is_array($compat['broken'] ?? null), 'paymenter-compat.json reads');
     ok(preg_match('/^ARG PAYMENTER_VERSION=v(\d+\.\d+\.\d+)$/m', (string) file_get_contents(dirname(__DIR__) . '/../docker/Dockerfile'), $m) === 1, 'the Dockerfile names its Paymenter');
     ok(!in_array($m[1], $compat['broken'], true), 'Paymenter pin is not blocked');
-    if ($m[1] !== '1.5.9') {
-        $candidate = json_decode((string) file_get_contents(dirname(__DIR__) . '/../paymenter-candidate.json'), true);
-        same('v' . $m[1], $candidate['version'] ?? null, 'candidate version matches pin');
-        ok(preg_match('/^sha256:[0-9a-f]{64}$/D', (string) ($candidate['digest'] ?? '')) === 1, 'candidate upstream digest');
-        ok(preg_match('/^[0-9a-f]{40}$/D', (string) ($candidate['revision'] ?? '')) === 1, 'candidate source revision');
-        ok(preg_match('/^\d+$/D', (string) ($candidate['run_id'] ?? '')) === 1, 'candidate run ID');
-    } else {
-        ok(in_array($m[1], $compat['tested'], true), 'grandfathered Paymenter pin');
-    }
+    $candidate = json_decode((string) file_get_contents(dirname(__DIR__) . '/../paymenter-candidate.json'), true);
+    same('v' . $m[1], $candidate['version'] ?? null, 'candidate version matches pin');
+    ok(preg_match('/^sha256:[0-9a-f]{64}$/D', (string) ($candidate['digest'] ?? '')) === 1, 'candidate upstream digest');
+    ok(preg_match('/^[0-9a-f]{40}$/D', (string) ($candidate['revision'] ?? '')) === 1, 'candidate source revision');
+    ok(preg_match('/^\d+$/D', (string) ($candidate['run_id'] ?? '')) === 1, 'candidate run ID');
     ok(!str_contains((string) file_get_contents(dirname(__DIR__) . '/../docker/entrypoint.sh'), 'DB_PASSWORD='), 'the database password is never written to a file');
 });
 test('settings page: secrets are never filled into the form', function () {
     $code = file_get_contents(dirname(__DIR__) . '/../extensions/Servers/Paywarr/Admin/Pages/PaywarrSettings.php');
-    ok(str_contains($code, 'Wizarr::secretKeys(), true)') && str_contains($code, '$fill[$name] = null;'), 'secrets left empty');
-    ok(in_array('plex_token', \Paymenter\Extensions\Servers\Wizarr\Wizarr::secretKeys(), true), 'the Plex token is a secret');
+    ok(str_contains($code, 'Paywarr::secretKeys(), true)') && str_contains($code, '$fill[$name] = null;'), 'secrets left empty');
+    ok(in_array('plex_token', \Paymenter\Extensions\Servers\Paywarr\Paywarr::secretKeys(), true), 'the Plex token is a secret');
 });
 
 /* ---------- pages answering 500 (2.13.0) ---------- */
 test('page errors: the kind of error is kept, never a secret', function () {
-    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    $pe = \Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::class;
     same('InvalidArgumentException: View [home] not found. (View: /app/themes/default/views/x.blade.php)',
         $pe::describe(new InvalidArgumentException("View [home] not found.\n (View: /app/themes/default/views/x.blade.php)")), 'the message, on one line');
     $d = $pe::describe(new RuntimeException('GET https://user:hunter2@api.example.com/x?api_key=s3cret&a=1 failed; token=abc123 password: "p w" Bearer eyJhbGci'));
@@ -911,7 +964,7 @@ test('page errors: the kind of error is kept, never a secret', function () {
 });
 test('page errors: a 500 is remembered by its route pattern; other answers are not', function () {
     \Illuminate\Support\Facades\Cache::$store = [];
-    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    $pe = \Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::class;
     $route = new class { public function uri() { return 'reset-password/{token}'; } };
     $request = new class($route) {
         public function __construct(private $route) {}
@@ -937,7 +990,7 @@ test('page errors: a 500 is remembered by its route pattern; other answers are n
 });
 test('page errors: one alert at 5 in 10 minutes, quiet meanwhile, "normal again" after 30 quiet minutes', function () {
     \Illuminate\Support\Facades\Cache::$store = [];
-    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    $pe = \Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::class;
     $w = ext(['alert_webhook' => WEBHOOK]);
     $t = time();
     $sent = [];
@@ -959,7 +1012,7 @@ test('page errors: one alert at 5 in 10 minutes, quiet meanwhile, "normal again"
 });
 test('page errors: without a webhook nothing is sent, and Checks lists them', function () {
     \Illuminate\Support\Facades\Cache::$store = [];
-    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    $pe = \Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::class;
     for ($i = 0; $i < 5; $i++) {
         $pe::record('GET', '/', 'InvalidArgumentException: View [home] not found.');
     }
@@ -1007,7 +1060,7 @@ test('alerts: failed delivery is retried and recovery is not forgotten before de
 
 test('page errors: failed notification and recovery are retried', function () {
     \Illuminate\Support\Facades\Cache::$store = [];
-    $pe = \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class;
+    $pe = \Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::class;
     $w = ext(['alert_webhook' => WEBHOOK]);
     $t = time();
     $sent = [];

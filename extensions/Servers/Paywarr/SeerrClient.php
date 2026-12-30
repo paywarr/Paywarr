@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -319,19 +319,123 @@ class SeerrClient
                 'poster' => isset($title['posterPath']) ? self::poster($title['posterPath']) : null,
                 'date' => (string) ($request['createdAt'] ?? ''),
                 'seasons' => array_values(array_map(fn ($s) => (int) $s['seasonNumber'], $request['seasons'] ?? [])),
-                'status' => match (true) {
-                    (int) ($request['status'] ?? 0) === 3 => 'declined',
-                    (int) ($request['status'] ?? 0) === 4 => 'failed',
-                    $media === 5 => 'available',
-                    $media === 4 => 'partial',
-                    (int) ($request['status'] ?? 0) === 1 => 'pending',
-                    $media === 3 => 'processing',
-                    default => 'approved',
-                },
+                'status' => self::statusOf((int) ($request['status'] ?? 0), $media),
+                'downloads' => self::downloadsOf($request),
             ];
         }
 
         return $mine;
+    }
+
+    /** Seerr's request status and the status of its title (constants/media.ts) as one word. */
+    private static function statusOf(int $request, int $media): string
+    {
+        return match (true) {
+            $request === 3 => 'declined',
+            $request === 4 => 'failed',
+            $media === 5 => 'available',
+            $media === 4 => 'partial',
+            $request === 1 => 'pending',
+            $media === 3 => 'processing',
+            default => 'approved',
+        };
+    }
+
+    /** When every title since $since was asked for, for Insights' daily totals. All of them, or an error: never a part. @return list<int> */
+    public function askedSince(int $since): array
+    {
+        $times = [];
+        for ($skip = 0; $skip < 5000; $skip += 100) {
+            $answer = $this->call('get', '/request?' . http_build_query(['take' => 100, 'skip' => $skip, 'filter' => 'all', 'sort' => 'added'])) ?? [];
+            if (!is_array($answer['results'] ?? null)) {
+                throw new SeerrException('Seerr returned an incomplete list of requests.');
+            }
+            foreach ($answer['results'] as $request) {
+                $at = strtotime((string) ($request['createdAt'] ?? ''));
+                if ($at === false) {
+                    throw new SeerrException('Seerr returned a request without a date.');
+                }
+                if ($at < $since) {
+                    return $times;
+                }
+                $times[(int) ($request['id'] ?? 0)] = $at;
+            }
+            if (count($answer['results']) < 100) {
+                return $times;
+            }
+        }
+        throw new SeerrException('Seerr has more requests than can be counted.');
+    }
+
+    /**
+     * Everyone's requests, for staff: all that are not ready or that failed, and the newest of the rest. "total" and
+     * "read" say when a list is longer than what is read.
+     *
+     * @return array{rows: array<int, array>, total: int, read: int}
+     */
+    public function everyonesRequests(int $take = 100, int $recent = 30): array
+    {
+        $rows = [];
+        $total = $read = 0;
+        foreach (['unavailable' => $take, 'failed' => $take, 'all' => $recent] as $filter => $count) {
+            $answer = $this->call('get', '/request?' . http_build_query(['take' => $count, 'skip' => 0, 'filter' => $filter, 'sort' => 'added'])) ?? [];
+            if (!is_array($answer['results'] ?? null)) {
+                throw new SeerrException('Seerr returned an incomplete list of requests.');
+            }
+            if ($filter !== 'all') {
+                $read += count($answer['results']);
+                $total += max(count($answer['results']), (int) ($answer['pageInfo']['results'] ?? 0));
+            }
+            foreach ($answer['results'] as $request) {
+                $media = is_array($request['media'] ?? null) ? $request['media'] : [];
+                $type = (string) ($media['mediaType'] ?? $request['type'] ?? '');
+                $id = (int) ($request['id'] ?? 0);
+                if ($id < 1 || (int) ($media['tmdbId'] ?? 0) < 1 || !in_array($type, ['movie', 'tv'], true)) {
+                    continue;
+                }
+                $large = !empty($request['is4k']);
+                $owner = $request['requestedBy'] ?? null;
+                $state = (int) ($media[$large ? 'status4k' : 'status'] ?? 1);
+                $rows[$id] = [
+                    'id' => $id, 'type' => $type, 'tmdb' => (int) $media['tmdbId'], 'tvdb' => (int) ($media['tvdbId'] ?? 0), 'is4k' => $large,
+                    'asked' => strtotime((string) ($request['createdAt'] ?? '')) ?: null,
+                    'user' => (int) (is_array($owner) ? ($owner['id'] ?? 0) : $owner),
+                    'user_name' => is_array($owner) ? (string) ($owner['displayName'] ?? $owner['username'] ?? '') : '',
+                    'seasons' => array_values(array_map(fn ($s) => (int) ($s['seasonNumber'] ?? 0), (array) ($request['seasons'] ?? []))),
+                    // 7: it was there and has been deleted since. Customers' pages do not tell the two apart.
+                    'status' => $state === 7 ? 'removed' : self::statusOf((int) ($request['status'] ?? 0), $state),
+                    'downloads' => self::downloadsOf($request),
+                ];
+            }
+        }
+
+        return ['rows' => array_values($rows), 'total' => $total, 'read' => $read];
+    }
+
+    /** Approves or declines a request that waits, or sends one that failed again. Reads it first: another person may have been faster. */
+    public function decide(int $id, string $decision): bool
+    {
+        $needs = ['approve' => 1, 'decline' => 1, 'retry' => 4][$decision] ?? throw new SeerrException('Unknown decision.');
+        $request = $this->call('get', '/request/' . $id, notFound: true);
+        if ((int) ($request['status'] ?? 0) !== $needs) {
+            return false;
+        }
+        $this->call('post', '/request/' . $id . '/' . $decision);
+
+        return true;
+    }
+
+    /** What Seerr last saw in Sonarr's or Radarr's queue for this request (its own seasons only); null when it says nothing. */
+    private static function downloadsOf(array $request): ?array
+    {
+        $rows = $request['media'][!empty($request['is4k']) ? 'downloadStatus4k' : 'downloadStatus'] ?? null;
+        if (!is_array($rows)) {
+            return null;
+        }
+        $seasons = array_map(fn ($s) => (int) ($s['seasonNumber'] ?? -1), (array) ($request['seasons'] ?? []));
+        $rows = array_filter($rows, fn ($row) => is_array($row) && ($seasons === [] || !isset($row['episode']['seasonNumber']) || in_array((int) $row['episode']['seasonNumber'], $seasons, true)));
+
+        return array_values(array_map(fn ($row) => ['status' => (string) ($row['status'] ?? ''), 'size' => $row['size'] ?? 0, 'left' => $row['sizeLeft'] ?? 0], $rows));
     }
 
     /**
@@ -451,7 +555,7 @@ class SeerrClient
                 'delete' => $request->delete($url),
             };
         } catch (Throwable $e) {
-            throw new SeerrException('Could not reach Seerr at ' . $url . ': ' . $e->getMessage());
+            throw new SeerrException('Could not reach Seerr (' . strtoupper($method) . ' ' . $path . '). Check the Seerr URL.');
         }
 
         $status = $response->status();

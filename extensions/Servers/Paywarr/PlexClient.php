@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Illuminate\Http\Client\Pool;
 use Illuminate\Http\Client\Response;
@@ -40,6 +40,17 @@ class PlexClient
         ], fn ($v) => $v !== null && $v !== '');
     }
 
+    /** A title's wide picture, resized by Plex; null when it has none. @return array{body: string, type: string}|null */
+    public function backdrop(string $id, int $width): ?array
+    {
+        try {
+            return OwnClient::picture(self::request('GET', rtrim($this->url, '/') . '/photo/:/transcode', ['Accept' => 'image/*'] + self::headers($this->clientId, $this->token),
+                ['query' => ['url' => '/library/metadata/' . $id . '/art', 'width' => $width, 'height' => intdiv($width * 9, 16), 'minSize' => 1, 'upscale' => 0]], 'the Plex server', $this->timeout));
+        } catch (RuntimeException) {
+            return null;
+        }
+    }
+
     /** The server: name, version and machine ID; and the owner's plex.tv name. */
     public function test(): array
     {
@@ -67,7 +78,13 @@ class PlexClient
     public function shares(string $machine): array
     {
         $rows = [];
-        foreach ($this->json($this->clients . '/api/v2/shared_servers/owned/accepted', 'plex.tv') as $share) {
+        $response = self::request('GET', $this->clients . '/api/v2/shared_servers/owned/accepted', self::headers($this->clientId, $this->token), [], 'plex.tv', $this->timeout);
+        self::checkResponse($response, 'plex.tv');
+        $shares = $response->json();
+        if (!is_array($shares) || !array_is_list($shares)) {
+            throw new WizarrException('Plex did not return the list of accepted shares.');
+        }
+        foreach ($shares as $share) {
             if (!is_array($share) || ($share['machineIdentifier'] ?? null) !== $machine || !isset($share['id'])) {
                 continue;
             }

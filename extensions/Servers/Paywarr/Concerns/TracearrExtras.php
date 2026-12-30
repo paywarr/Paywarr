@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Product;
@@ -119,7 +119,7 @@ trait TracearrExtras
     private function catalogTargets(Product $product, array $properties = []): array
     {
         $server = $product->server;
-        if ($server?->extension !== 'Wizarr') {
+        if ($server?->extension !== 'Paywarr') {
             return [];
         }
         $ext = new static(self::serverSettings($server));
@@ -156,8 +156,12 @@ trait TracearrExtras
         return ['type' => $type, 'name' => $name, 'connection' => $this->connectionIdentity(), 'libraries' => $libraries];
     }
 
-    /** Active Tracearr servers only. Select exactly one match, and count each library once. */
-    public static function catalogLibraries(array $libraries, array $servers, array $targets): array
+    /**
+     * Active Tracearr servers only. Select exactly one match, and count each library once.
+     * $links: connection => Tracearr's ID (playServers()), before any name.
+     * $alone: the types the shop has one server of; only such a server may have another name in Tracearr.
+     */
+    public static function catalogLibraries(array $libraries, array $servers, array $targets, array $alone = [], array $links = []): array
     {
         $byType = [];
         foreach ($servers as $server) {
@@ -174,8 +178,8 @@ trait TracearrExtras
         foreach ($targets as $target) {
             $candidates = $byType[$target['type']] ?? [];
             $name = trim($target['name']);
-            $matching = $name === '' ? [] : array_filter($candidates, fn ($candidate) => strcasecmp($candidate, $name) === 0);
-            if ($matching === [] && count($candidates) === 1 && count($connections[$target['type']]) === 1) {
+            $matching = isset($links[$target['connection']]) ? array_intersect_key($candidates, [$links[$target['connection']] => 1]) : ($name === '' ? [] : array_filter($candidates, fn ($candidate) => strcasecmp($candidate, $name) === 0));
+            if ($matching === [] && !isset($links[$target['connection']]) && count($candidates) === 1 && count($connections[$target['type']]) === 1 && in_array($target['type'], $alone, true)) {
                 $matching = $candidates;
             }
             if (count($matching) !== 1) {
@@ -200,9 +204,11 @@ trait TracearrExtras
         if ($targets === [] || !($libraries = $this->trLibraries())) {
             return [];
         }
-        $servers = Cache::remember('paywarr:catalog-tracearr-servers', 300, fn () => $this->playSource()?->servers() ?? []);
+        $servers = $this->playSourceServers() ?? [];
 
-        return self::catalogLibraries($libraries, $servers, $targets);
+        $alone = array_keys(array_count_values(array_column($this->shopServers(), 'type')), 1, true);
+
+        return self::catalogLibraries($libraries, $servers, $targets, $alone, array_map(fn ($link) => $link['id'], $this->playServers()));
     }
 
     /* -------------------------------------------------------- new devices */
@@ -224,8 +230,7 @@ trait TracearrExtras
         $new = [];
         usort($plays, fn ($a, $b) => strcmp((string) ($a['started_at'] ?? ''), (string) ($b['started_at'] ?? '')));
         foreach ($plays as $play) {
-            $account = strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? $play['username'] ?? ''));
-            $userId = $accountOwners[$account] ?? null;
+            $userId = self::playOwner($accountOwners, $play);
             $key = self::deviceKey($play);
             if ($userId === null || $key === '||') {
                 continue;
@@ -251,13 +256,8 @@ trait TracearrExtras
         if ($source === null || self::mailIsOff('new_device')) {
             return [];
         }
-        $owners = [];
-        foreach (Service::whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
-            ->with(['product.server', 'properties'])->get() as $service) {
-            foreach ($this->streamAccounts(\App\Helpers\ExtensionHelper::getServiceProperties($service)) as $account) {
-                $owners[$account] = (int) $service->user_id;
-            }
-        }
+        $owners = $this->playOwners(Service::whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
+            ->with(['product.server', 'properties'])->get());
         $first = !self::storeGet('devices_learned');
         try {
             $plays = $source->history($first ? $now - 90 * 86400 : $now - 2 * 3600, $first ? 20000 : 2000);
@@ -265,7 +265,7 @@ trait TracearrExtras
             return [];
         }
         $known = [];
-        foreach (array_unique(array_values($owners)) as $userId) {
+        foreach (array_unique(array_merge(...array_map(fn ($owner) => array_values((array) $owner), array_values($owners)))) as $userId) {
             $user = User::find($userId);
             $known[$userId] = $user ? (json_decode((string) ($this->propertyValue($user, self::PROP_KNOWN_DEVICES) ?? '[]'), true) ?: []) : [];
         }
@@ -282,7 +282,7 @@ trait TracearrExtras
                 continue;
             }
             $play = end($new[$userId]);
-            $service = Service::where('user_id', $userId)->whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->first();
+            $service = Service::where('user_id', $userId)->whereIn('status', ['active', 'suspended'])->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->first();
             if (!$service) {
                 continue;
             }

@@ -2,6 +2,8 @@
 
 namespace Paymenter\Extensions\Others\PaywarrStats;
 
+use Paymenter\Extensions\Servers\Paywarr\DailyFigures;
+
 /**
  * The business side of the administrators' overview, from Paymenter's own
  * subscriptions and invoices: subscriptions per server, trials, monthly
@@ -152,17 +154,6 @@ class BusinessOverview
     /** A price per billing period as a price per month; 0 for free and one-time plans. */
     public function monthly(float $price, string $type, int $period, string $unit): float
     {
-        if ($type !== 'recurring' || $price <= 0) {
-            return 0.0;
-        }
-        $months = max(1, $period) * match ($unit) {
-            'hour' => 1 / 720,
-            'day' => 1 / 30,
-            'week' => 7 / 30,
-            'year' => 12,
-            default => 1,
-        };
-
-        return $price / $months;
+        return $type !== 'recurring' || $price <= 0 ? 0.0 : DailyFigures::perMonth($price, $unit, $period);
     }
 }

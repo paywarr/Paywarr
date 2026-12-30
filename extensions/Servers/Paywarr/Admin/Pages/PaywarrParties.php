@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\User;
 use Filament\Actions\Action;
@@ -18,7 +18,7 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -27,7 +27,7 @@ use Throwable;
  */
 class PaywarrParties extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -59,13 +59,13 @@ class PaywarrParties extends Page implements HasTable
                     DateTimePicker::make('at')->label('Starts')->seconds(false)->required()->after('now'),
                     Textarea::make('text')->label('A few words')->rows(2),
                     TextInput::make('link')->label('Link to the title (optional)')->url()->placeholder('E.g. the movie on your Jellyfin'),
-                    Select::make('products')->label('For')->multiple()->placeholder('Every customer')->options(fn () => (new Wizarr([]))->campaignProducts()),
+                    Select::make('products')->label('For')->multiple()->placeholder('Every customer')->options(fn () => (new Paywarr([]))->campaignProducts()),
                     Toggle::make('announce')->label('Invite now (mail, Discord, announcements channel with a thread)'),
                 ])
                 ->modalSubmitActionLabel('Plan')
                 ->action(function (array $data) {
                     try {
-                        $party = (new Wizarr([]))->createWatchParty(['at' => strtotime((string) $data['at'])] + $data);
+                        $party = (new Paywarr([]))->createWatchParty(['at' => strtotime((string) $data['at'])] + $data);
                         Notification::make()->title('Planned')->body($party['invited'] ? $party['invited'] . ' invited' . ($party['thread'] !== '' ? ', thread made on Discord' : '') : null)->success()->send();
                     } catch (Throwable $e) {
                         report($e);
@@ -86,7 +86,7 @@ class PaywarrParties extends Page implements HasTable
         return $table
             ->records(function () {
                 $rows = [];
-                $parties = Wizarr::watchParties();
+                $parties = Paywarr::watchParties();
                 uasort($parties, fn ($a, $b) => $b['at'] <=> $a['at']);
                 foreach ($parties as $party) {
                     $rows['p' . $party['id']] = $party + ['count' => count($party['going'])];
@@ -109,7 +109,7 @@ class PaywarrParties extends Page implements HasTable
                     ->modalDescription('Removes it from the page. Those invited are not told; write in the Discord thread if it is cancelled.')
                     ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.services.update'))
                     ->action(function (array $record) {
-                        (new Wizarr([]))->deleteWatchParty($record['id']);
+                        (new Paywarr([]))->deleteWatchParty($record['id']);
                         $this->resetTable();
                     }),
             ])

@@ -1,15 +1,15 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\HtmlString;
-use Paymenter\Extensions\Servers\Wizarr\OwnClient;
-use Paymenter\Extensions\Servers\Wizarr\PlexAccessClient;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
+use Paymenter\Extensions\Servers\Paywarr\OwnClient;
+use Paymenter\Extensions\Servers\Paywarr\PlexAccessClient;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 use Throwable;
 
 /**
@@ -31,7 +31,7 @@ trait Join
         if (preg_match('/^[a-f0-9]{16}$/', $code) !== 1) {
             return null;
         }
-        $services ??= Service::where('user_id', $userId)->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))
+        $services ??= Service::where('user_id', $userId)->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))
             ->with(['product.server', 'product.settings', 'properties', 'user'])->get();
         foreach ($services as $service) {
             if ((int) $service->user_id !== $userId || !in_array($service->status, ['active', 'pending'], true)) {
@@ -46,6 +46,13 @@ trait Join
                         $ext->assertGrantConnection($view);
                         $client = $ext->client();
                         $opened = $client instanceof OwnClient ? $client->opened($code) : null;
+                        if ($opened === null && $client instanceof PlexAccessClient && $service->status === 'active'
+                            && hash_equals((string) ($view[self::PROP_INVITE_CODE] ?? ''), $code)
+                            && ($access = $client->customerInvitation($code)) !== null) {
+                            $ext->assertPlexReplacementInvitation($service, $code);
+
+                            return ['kind' => 'plex-invitation', 'id' => $access['id']];
+                        }
                         if ($opened === null) {
                             return null;
                         }
@@ -151,6 +158,7 @@ trait Join
             foreach ($client->users() as $user) {
                 if ($user['id'] === $userId) {
                     $ext->rememberUsers($service, [$ext->userRow($user)]);
+                    $ext->invalidateAccessLinks($service);
                     self::logAdmin($service->user, (int) $service->id, 'Made their user "' . $username . '" in the client area', 'customer');
 
                     return;
@@ -171,7 +179,8 @@ trait Join
         $target = $this->joinTarget((int) Auth::id(), $code, trackOpened: true);
         if ($target === null) {
             $title = self::t('This link does not open here');
-            $body = '<p>' . e(self::t('The link is used, expired, or for another account. Sign in with the mail address the link was sent to.')) . '</p>';
+            $body = '<p>' . e(self::t('The link is used, expired, or for another account. Sign in with the mail address the link was sent to.')) . '</p>'
+                . '<p><a class="font-semibold" href="' . e(route('dashboard')) . '">' . e(self::t('Back to dashboard')) . '</a></p>';
 
             return $this->joinResponse($title, $body, '', 404);
         }
@@ -182,12 +191,18 @@ trait Join
         $connection = $ext->withGrant($target['grant'], fn () => $ext->grantConnection());
         $client = $connection->primaryClient();
         $plex = $client instanceof PlexAccessClient;
+        if ($plex && $target['kind'] === 'plex-invitation') {
+            return $this->plexInvitationPage($target, $client);
+        }
         $type = OwnClient::TYPES[$connection->config('media_type') ?: 'jellyfin'];
         $error = '';
         $done = null;
         if (request()->isMethod('post')) {
             try {
                 $done = $this->joinSubmit($target, (string) request()->input('username'), (string) request()->input('password'), (string) request()->input('password_confirmation'));
+                if ($plex && !isset($target['pass']) && $target['service']->status === 'active') {
+                    return redirect()->route('extensions.wizarr.account', $code)->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
+                }
             } catch (WizarrException $ex) {
                 $error = $ex->status === 422 || $ex->status === 409 ? $ex->getMessage() : self::t('We couldn\'t reach the media server right now. Please try again shortly.');
             } catch (Throwable $ex) {
@@ -239,23 +254,73 @@ trait Join
         return $this->joinResponse($title, $body, $error);
     }
 
+    private function plexInvitationPage(array $target, PlexAccessClient $client)
+    {
+        $service = $target['service'];
+        $ext = $target['ext'];
+        $code = $target['code'];
+        $error = '';
+        if (request()->isMethod('post')) {
+            try {
+                $current = Service::find($service->id);
+                abort_unless($current && $current->status === 'active' && (int) $current->user_id === (int) Auth::id(), 403);
+                $data = request()->validate(['action' => 'required|in:cancel,edit,resend', 'revision' => 'required|integer|min:0', 'email' => 'nullable|string|max:190']);
+                $ext->withGrant($target['grant'], function () use ($ext, $current, $client, $target, $code, $data) {
+                    $properties = ExtensionHelper::getServiceProperties($current);
+                    $ext->assertGrantConnection($properties);
+                    $ext->assertPlexReplacementInvitation($current, $code);
+                    abort_unless(hash_equals((string) ($ext->grantView($properties)[self::PROP_INVITE_CODE] ?? ''), $code), 403);
+                    $result = $client->changeCustomerInvitation($target['id'], $code, (int) $data['revision'], $data['action'], $data['email'] ?? '');
+                    $access = $result['access'];
+                    $ext->rememberUserIds($current, []);
+                    $ext->rememberUsers($current, $access['share'] === null ? [] : [['id' => $target['id'], 'username' => $access['email'], 'type' => 'plex']]);
+                    $ext->invalidateAccessLinks($current);
+                    if ($result['error'] !== null) {
+                        throw $result['error'];
+                    }
+                });
+
+                return redirect()->route('extensions.wizarr.account', $code)->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
+            } catch (WizarrException $e) {
+                $error = in_array($e->status, [409, 422], true) ? self::t($e->getMessage()) : self::t('Plex could not update the invitation. Please try again shortly.');
+            } catch (\RuntimeException $e) {
+                if ($e instanceof \Symfony\Component\HttpKernel\Exception\HttpException) {
+                    throw $e;
+                }
+                $error = self::t('Plex could not update the invitation. Please try again shortly.');
+            }
+        }
+        $access = $client->customerInvitation($code);
+        try {
+            $status = $access === null ? 'unavailable' : $client->customerInvitationStatus($access);
+        } catch (Throwable) {
+            $status = 'unavailable';
+        }
+        $message = match ($status) {
+            'accepted' => self::t('The Plex account has accepted the invitation.'),
+            'cancelled' => self::t('The previous invitation was withdrawn. You can send another invitation for this subscription.'),
+            'pending' => self::t('An invitation was sent to :email. Sign in to Plex with that address to accept it.', ['email' => $access['email']]),
+            default => self::t('Plex could not confirm the invitation status. Please try again shortly.'),
+        };
+        $body = '<p class="mb-4">' . e($message) . '</p>';
+        if (in_array($status, ['pending', 'cancelled'], true)) {
+            $body .= '<form method="post" class="grid gap-3">' . csrf_field()
+                . '<input type="hidden" name="revision" value="' . (int) ($access['revision'] ?? 0) . '">'
+                . '<label class="grid gap-1">' . e(self::t('Plex account email'))
+                . '<input type="email" name="email" maxlength="190" autocomplete="email" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2" value="' . e($access['email']) . '"></label>'
+                . '<button name="action" value="edit" class="font-semibold">' . e(self::t('Edit email and send invitation')) . '</button>'
+                . '<button name="action" value="resend" formnovalidate>' . e(self::t('Resend invitation')) . '</button>'
+                . ($status === 'pending' ? '<button name="action" value="cancel" formnovalidate>' . e(self::t('Cancel invitation')) . '</button>' : '') . '</form>';
+        }
+        $body .= '<p class="mt-4"><a class="font-semibold" href="' . e(route('services.show', ['service' => $service->id])) . '">' . e(self::t('Back to your subscription')) . '</a></p>';
+
+        return $this->joinResponse(self::t('Plex invitation'), $body, $error);
+    }
+
     private function joinResponse(string $title, string $body, string $error, int $status = 200)
     {
         $identity = '<p class="pw-identity">' . e(self::t('Signed in as')) . ' <strong>' . e(Auth::user()->email) . '</strong></p>';
-        $content = $this->pageFrame($title, $identity . $body, '', $error);
-        $style = <<<'HTML'
-            <style>
-            .pw-join .container{max-width:34rem!important;padding:clamp(1rem,4vw,2rem);border-radius:1.4rem;border:1px solid hsl(var(--color-primary)/.3);background:linear-gradient(155deg,hsl(var(--color-primary)/.14),transparent 16rem);overflow-wrap:anywhere}
-            .pw-join .pw-identity{display:grid;gap:.2rem;padding:.8rem 0;margin-bottom:1rem;border-bottom:1px solid hsl(var(--color-neutral))}
-            .pw-join :is(input,button){min-height:44px;width:100%;min-width:0;font-size:1rem}
-            .pw-join label{min-width:0}
-            .pw-join :focus-visible{outline:2px solid currentColor;outline-offset:3px}
-            </style>
-            HTML;
 
-        return response()->view('layouts.app', [
-            'slot' => new HtmlString($style . '<div class="pw-join">' . $content . '</div>'),
-            'title' => $title,
-        ], $status)->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
+        return response(CustomerPage::show('join', $title, ['body' => $identity . $body, 'error' => $error]), $status)->header('Referrer-Policy', 'no-referrer')->header('Cache-Control', 'private, no-store');
     }
 }

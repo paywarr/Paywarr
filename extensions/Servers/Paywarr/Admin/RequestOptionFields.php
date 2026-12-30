@@ -1,13 +1,13 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin;
 
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 final class RequestOptionFields
 {
@@ -20,7 +20,7 @@ final class RequestOptionFields
                 if (blank($get('name'))) {
                     $set('name', 'Request packages');
                 }
-                $set('env_variable', Wizarr::REQUESTS_OPTION);
+                $set('env_variable', Paywarr::REQUESTS_OPTION);
                 $set('type', 'select');
                 $set('upgradable', true);
             });
@@ -35,7 +35,7 @@ final class RequestOptionFields
 
     public static function isRequests(?string $value): bool
     {
-        return in_array(strtolower(trim((string) $value)), [Wizarr::REQUESTS_OPTION, Wizarr::SEERR_OPTION], true);
+        return in_array(strtolower(trim((string) $value)), [Paywarr::REQUESTS_OPTION, Paywarr::SEERR_OPTION], true);
     }
 
     public static function quota(): Action
@@ -83,7 +83,7 @@ final class RequestOptionFields
 
     private static function quotaForm(?string $value): array
     {
-        $plan = Wizarr::requestPackagePlan($value);
+        $plan = Paywarr::requestPackagePlan($value);
         if ($plan === null) {
             $mode = blank($value) ? 'quota' : 'none';
         } else {

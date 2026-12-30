@@ -22,14 +22,28 @@ def fresh() -> dict:
     }
 
 
-def handle(state: dict, kind: str, method: str, path: str, body: dict, headers) -> tuple[int, object]:
+def handle(state: dict, kind: str, method: str, path: str, body: dict, headers, query: dict) -> tuple[int, object]:
     st = state[kind]
     state["requests"].append({"method": method, "path": kind + ":" + path, "body": body})
     if headers.get("X-Emby-Token") != KEY:
         return 401, {"error": "Unauthorized"}
     find = lambda uid: next((u for u in st["users"] if u["Id"] == uid), None)
     parts = path.strip("/").split("/")
+    # ItemsController.GetResumeItems and TvShowsController.GetNextUp in Jellyfin 10.9 to 12.4: one named user, 404 for an unknown one.
+    if method == "GET" and kind == "jellyfin" and path in ("/UserItems/Resume", "/Shows/NextUp"):
+        if find(query.get("userId")) is None:
+            return 404, {"title": "User not found"}
+        items = st.get("resume" if path.endswith("Resume") else "next", {}).get(query["userId"], [])
+        if isinstance(items, int):
+            return items, {"title": "Watch list unavailable"}
+        return 200, {"Items": items, "TotalRecordCount": 0, "StartIndex": 0}
+    if method == "GET" and path == "/Sessions":
+        if st.get("sessions_status", 200) != 200:
+            return st["sessions_status"], {"title": "Session information unavailable"}
+        return 200, st.get("sessions", [])
     if method == "GET" and path == "/System/Info":
+        if st.get("system_status", 200) != 200:
+            return st["system_status"], {"title": "System information unavailable"}
         return 200, {"Id": "srv-" + kind, "ServerName": kind.title() + " at home", "Version": "10.10.3"}
     if method == "GET" and path == "/Library/MediaFolders":
         return 200, {"Items": [dict(f) if kind == "emby" else {k: v for k, v in f.items() if k != "Guid"} for f in st["folders"]]}

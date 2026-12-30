@@ -30,13 +30,10 @@ cat > "$WORK/check.php" <<'PHP'
 <?php
 require $argv[1];
 $field=gatewayField(array_map(fn($name)=>['name'=>$name],['Stripe','Paypal','PaywarrCrypto','PaywarrBTCPay','PaywarrMoneroPay','Custom']));
-$expected=['Stripe'=>'Stripe','Paypal'=>'Paypal','PaywarrMoneroPay'=>'PaywarrMoneroPay','Custom'=>'Custom'];
+$expected=['Stripe'=>'Stripe','Paypal'=>'Paypal','PaywarrBTCPay'=>'PaywarrBTCPay','PaywarrMoneroPay'=>'PaywarrMoneroPay','Custom'=>'Custom'];
 if ($field->getOptions()!==$expected) throw new RuntimeException('Creation selector offers retired gateways or removed a supported gateway');
-foreach (['PaywarrCrypto','PaywarrBTCPay'] as $name) {
-    $options=$field->getOptions(new Gateway($name));
-    if (($options[$name]??null)!==$name || array_key_exists($name==='PaywarrCrypto'?'PaywarrBTCPay':'PaywarrCrypto',$options)) {
-        throw new RuntimeException('Existing retired record cannot be edited safely');
-    }
+if (($field->getOptions(new Gateway('PaywarrCrypto'))['PaywarrCrypto']??null)!=='PaywarrCrypto') {
+    throw new RuntimeException('Existing retired record cannot be edited safely');
 }
 if ($field->getOptions(new Gateway('Stripe'))!==$expected) throw new RuntimeException('Ordinary edits expose retired gateways');
 echo "Gateway selector policy passed\n";
@@ -45,5 +42,10 @@ sh "$ROOT/tools/paymenter-gateway-options.sh" "$WORK"
 php -l "$RESOURCE"
 php "$WORK/check.php" "$RESOURCE"
 cp "$RESOURCE" "$WORK/first.php"
+sh "$ROOT/tools/paymenter-gateway-options.sh" "$WORK"
+cmp "$RESOURCE" "$WORK/first.php"
+# An installation patched by an earlier Paywarr, which hid BTCPay as well, is brought up to date.
+sed -i "s/\$name === 'PaywarrCrypto'/in_array(\$name, ['PaywarrCrypto', 'PaywarrBTCPay'], true)/" "$RESOURCE"
+! cmp -s "$RESOURCE" "$WORK/first.php"
 sh "$ROOT/tools/paymenter-gateway-options.sh" "$WORK"
 cmp "$RESOURCE" "$WORK/first.php"

@@ -6,7 +6,7 @@ Theme](../docs/theme.md)**. The web
 server, the queue and the scheduler all run inside it, and the database is
 built in (SQLite) unless you give it your MariaDB.
 
-The official stable image is `ghcr.io/paywarr/paywarr:stable` (also `:latest`). Version 2.29.1 is a security update of 2.29.0; its immutable tag is available after successful publication. The old `ghcr.io/lolles1911/paywarr:latest` is retained for recovery; see [registry migration](../docs/public-version-reset.md).
+The official stable image is `ghcr.io/paywarr/paywarr:stable` (also `:latest`). Every version also has a tag of its own that never changes, such as `2.30.0`. The old `ghcr.io/lolles1911/paywarr:latest` is retained for recovery; see [registry migration](../docs/public-version-reset.md).
 
 ## Unraid
 
@@ -136,12 +136,13 @@ across container updates. Keep the same name in Paymenter's theme setting.
 ## Development and beta channels
 
 The official development image is `ghcr.io/paywarr/paywarr:dev` (AMD64).
-A push or merge to `develop` automatically runs the exact-commit test suite,
-Docker smoke/auth checks, SQLite and MariaDB upgrade/rollback, and the critical
-vulnerability gate before publishing an immutable version and verifying an
-anonymous pull. Only the current develop tip may promote the dev alias; a stale
-build must not update it. An explicit matching `dev-<12-character SHA>` tag is
-still available as a manual fallback; immutable versions are never overwritten.
+It is published on request: a `dev-<12-character SHA>` tag on the tip of `develop`
+runs the exact-commit test suite, Docker smoke/auth checks, SQLite and MariaDB
+upgrade/rollback, and the critical vulnerability gate before publishing an
+immutable version and verifying an anonymous pull. A merge to `develop` runs the
+tests only. Only the current develop tip may promote the dev alias; a stale build
+must not update it, and immutable versions are never overwritten. See
+[CI/CD](../docs/ci-cd.md#images-are-built-on-request).
 
 The beta channel still requires an explicitly approved matching `beta-vX.Y.Z-beta.N` tag. Stable uses an explicit matching `vX.Y.Z` tag on main and the new registry. The legacy registry is retained for migration and rollback and is not written by the new stable publisher. Use separate appdata and databases for test channels. No automatic
 beta/stable promotion occurs after a develop merge. The separate Develop candidate

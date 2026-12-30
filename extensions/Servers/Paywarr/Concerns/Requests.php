@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -30,16 +30,18 @@ use Illuminate\Support\Str;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\RequestSteps;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** The Requests tab and extra requests (top-ups). Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait Requests
@@ -105,6 +107,12 @@ trait Requests
      */
     public function navWatchLinks($user, ?iterable $services = null): array
     {
+        return array_map(fn ($link) => ['label' => $link['label'], 'url' => $link['url']], $this->watchLinksOf($user, $services));
+    }
+
+    /** The same links, with the subscriptions each one is of ("services"). */
+    private function watchLinksOf($user, ?iterable $services = null): array
+    {
         if (!$user) {
             return [];
         }
@@ -112,7 +120,7 @@ trait Requests
             $services ??= Service::where('user_id', $user->id)->where('status', 'active')->with(['product.server', 'properties'])->orderBy('id')->get();
             $links = [];
             foreach ($services as $service) {
-                if (($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {
+                if (($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Paywarr') {
                     continue;
                 }
                 try {
@@ -121,17 +129,18 @@ trait Requests
                 } catch (Throwable $e) {
                     continue;
                 }
-                // The "Open ..." buttons; not "Create your user" or Seerr's "Request movies and shows".
-                $open = strtok(self::t('Open the media library'), ' ');
                 foreach ($actions as $action) {
                     $label = (string) ($action['label'] ?? '');
-                    if (($action['type'] ?? '') === 'button' && !empty($action['url']) && str_starts_with($label, $open . ' ')) {
+                    if (($action['paywarr_access'] ?? '') === 'open' && !empty($action['url'])) {
                         if ($label === self::t('Open the media library')) {
                             $label = ($name = $this->mediaServerName($service)) !== '' ? self::t('Open :server', ['server' => $name]) : self::t('Watch');
                         }
                         $url = (string) $action['url'];
-                        if (!in_array($url, array_column($links, 'url'), true) && !in_array($label, array_column($links, 'label'), true)) {
-                            $links[] = ['label' => $label, 'url' => $url];
+                        $same = array_keys(array_filter($links, fn ($l) => $l['url'] === $url || $l['label'] === $label))[0] ?? null;
+                        if ($same === null) {
+                            $links[] = ['label' => $label, 'url' => $url, 'services' => [(int) $service->id]];
+                        } elseif ($links[$same]['url'] === $url) {
+                            $links[$same]['services'][] = (int) $service->id;
                         }
                     }
                 }
@@ -144,10 +153,11 @@ trait Requests
         }
         // A customer whose user isn't created yet gets the link within a minute of creating it.
         $key = 'wizarr:nav-watch:' . $user->id;
-        $links = Cache::get($key);
-        if (!is_array($links) || isset($links['url'])) { // isset: one link, as kept before 1.29.1
+        $locale = app()->getLocale(); // The labels are in the language of the page that asked.
+        $links = Cache::get($key)[$locale] ?? null;
+        if (!is_array($links)) {
             $links = $find();
-            Cache::put($key, $links, $links ? 600 : 60);
+            Cache::put($key, [$locale => $links], $links ? 600 : 60);
         }
 
         return $links;
@@ -181,7 +191,7 @@ trait Requests
      * user isn't made yet, each once, for the top bar. Kept a minute, so it
      * turns into "Open" soon after.
      *
-     * @return array<int, array{label: string, url: string, product?: string}>
+     * @return array<int, array{label: string, url: string, product?: string, services?: int[]}>
      */
     public function navInviteLinks($user): array
     {
@@ -189,11 +199,13 @@ trait Requests
             return [];
         }
 
-        return Cache::remember('wizarr:nav-invite:' . $user->id, 60, function () use ($user) {
+        $key = 'wizarr:nav-invite:' . $user->id;
+        $locale = app()->getLocale();
+        $links = Cache::get($key)[$locale] ?? null;
+        if (!is_array($links)) {
             $links = [];
-            $create = self::t('Create your user');
             foreach (Service::where('user_id', $user->id)->where('status', 'active')->with(['product.server', 'product.settings', 'properties'])->orderBy('id')->get() as $service) {
-                if ($service->product?->server?->extension !== 'Wizarr') {
+                if ($service->product?->server?->extension !== 'Paywarr') {
                     continue;
                 }
                 try {
@@ -203,14 +215,16 @@ trait Requests
                 }
                 foreach ($actions as $action) {
                     $label = (string) ($action['label'] ?? '');
-                    if (($action['type'] ?? '') === 'button' && !empty($action['url']) && str_starts_with($label, $create) && !in_array($action['url'], array_column($links, 'url'), true)) {
-                        $links[] = ['label' => $label, 'url' => (string) $action['url'], 'product' => (string) ($service->product->name ?? '')];
+                    if (($action['paywarr_access'] ?? '') === 'invite' && !empty($action['url']) && !in_array($action['url'], array_column($links, 'url'), true)) {
+                        $links[] = ['label' => $label, 'url' => (string) $action['url'], 'product' => (string) ($service->product->name ?? ''), 'services' => [(int) $service->id]];
                     }
                 }
             }
 
-            return $links;
-        });
+            Cache::put($key, [$locale => $links], 60);
+        }
+
+        return $links;
     }
 
     public function requestsSources($user, ?iterable $services = null): array
@@ -462,7 +476,7 @@ trait Requests
         $data['notice'] = session('wizarr_requests_notice');
         $data['error'] = session('wizarr_requests_error');
 
-        return view('layouts.app', ['slot' => new HtmlString($this->requestsHtml($data, route('extensions.wizarr.requests'), csrf_token())), 'title' => self::t('Requests')]);
+        return CustomerPage::show('requests', self::t('Requests'), ['body' => $this->requestsHtml($data, route('extensions.wizarr.requests'), csrf_token())] + $data, 'wizarr::customer.plain');
     }
 
     /** POST /paywarr/requests */
@@ -576,7 +590,7 @@ trait Requests
         $combined = $data['kind'] === 'combined';
         $history = $this->requestHistory($data['mine'] ?? [], $data['history_filter'] ?? null);
         $cover = $data['results'][array_key_first($data['results'])]['poster'] ?? $data['rows'][0]['items'][0]['poster'] ?? null;
-        $html = '<div id="paywarr-requests" class="container mt-14"><style>' . $this->requestsCss() . $this->requestWorkspaceCss() . '</style>'
+        $html = '<div id="paywarr-requests" class="container mt-14"><style>' . $this->requestsCss() . $this->requestWorkspaceCss() . RequestSteps::CSS . '</style>'
             . '<script>' . file_get_contents(__DIR__ . '/../resources/views/client/submit.js') . '</script>'
             . '<header class="pr-head pr-hero">'
             . ($cover ? '<img class="pr-hero-art" alt="" referrerpolicy="no-referrer" src="' . $e($cover) . '">' : '')
@@ -669,7 +683,8 @@ trait Requests
                     $html .= '<div class="pr-line"><span class="pr-thumb"><span class="pr-letter">' . $e(mb_strtoupper(mb_substr($request['title'] ?: '?', 0, 1))) . '</span>'
                         . ($request['poster'] ? '<img loading="lazy" alt="" referrerpolicy="no-referrer" src="' . $e($request['poster']) . '" onerror="this.remove()">' : '') . '</span>'
                         . '<div class="pr-grow"><div class="pr-title">' . $e($request['title']) . ($request['year'] ? ' <span class="pr-muted">(' . $e($request['year']) . ')</span>' : '') . '</div>'
-                        . '<div class="pr-muted pr-tiny">' . $e(implode(' · ', array_filter([$request['library_label'] ?? null, $what, $when, $refund]))) . '</div></div>' . $badge($request['status']) . '</div>';
+                        . '<div class="pr-muted pr-tiny">' . $e(implode(' · ', array_filter([$request['library_label'] ?? null, $what, $when, $refund]))) . '</div>'
+                        . (in_array($request['status'], ['available', 'declined', 'cancelled'], true) ? '' : RequestSteps::html(RequestSteps::of($request))) . '</div>' . $badge($request['status']) . '</div>';
                 }
                 $html .= '</div>';
             }
@@ -873,12 +888,12 @@ trait Requests
             . "$c .pr-pill{padding:.35rem .8rem;border-radius:9999px;border:1px solid hsl(var(--color-neutral));font-size:.85rem}"
             . "$c .pr-card{background:hsl(var(--color-background-secondary));border:1px solid hsl(var(--color-neutral));border-radius:1rem;padding:1.1rem 1.3rem}"
             . "$c .pr-tabs{display:flex;gap:.5rem;flex-wrap:wrap;margin-bottom:1rem}$c .pr-tabs a{padding:.4rem .9rem;border-radius:9999px;border:1px solid hsl(var(--color-neutral));font-size:.9rem}"
-            . "$c .pr-tabs a.pr-active{background:hsl(var(--color-primary));border-color:hsl(var(--color-primary));color:hsl(var(--color-background))}"
+            . "$c .pr-tabs a.pr-active{background:hsl(var(--color-primary));border-color:hsl(var(--color-primary));color:hsl(var(--color-on-primary, var(--color-background)))}"
             . "$c .pr-views{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1.25rem;border-bottom:1px solid hsl(var(--color-neutral))}$c .pr-views a{padding:.65rem .9rem;border-bottom:2px solid transparent;font-weight:600}$c .pr-views a[aria-current=page]{border-color:hsl(var(--color-primary));color:hsl(var(--color-primary))}"
             . "$c .pr-search-clear{margin:-.6rem 0 .45rem;font-size:.85rem}$c .pr-search-clear a{display:inline-flex;min-height:2.75rem;align-items:center;text-decoration:underline}"
             . "$c .pr-flash{border-radius:.75rem;padding:.75rem 1rem;margin:0 0 1rem;border:1px solid}$c .pr-ok{border-color:hsl(142 60% 45%)}$c .pr-error{border-color:hsl(0 70% 55%)}"
             . "$c .pr-search{display:flex;gap:.6rem;margin:0 0 .5rem}$c .pr-search input{flex:1;min-width:0;padding:.7rem 1rem;border-radius:.75rem;border:1px solid hsl(var(--color-neutral));background:hsl(var(--color-background-secondary));color:inherit}"
-            . "$c .pr-search button,$c .pr-button{display:inline-block;padding:.65rem 1.1rem;border-radius:.75rem;border:0;background:hsl(var(--color-primary));color:hsl(var(--color-background));font-weight:700;cursor:pointer;text-align:center}"
+            . "$c .pr-search button,$c .pr-button{display:inline-block;padding:.65rem 1.1rem;border-radius:.75rem;border:0;background:hsl(var(--color-primary));color:hsl(var(--color-on-primary, var(--color-background)));font-weight:700;cursor:pointer;text-align:center}"
             . "$c .pr-small-button{width:100%;margin-top:.45rem;padding:.45rem .6rem;font-size:.85rem}"
             . "$c .pr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:1.1rem}"
             . "$c .pr-grid.pr-account-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));margin:1rem 0}$c .pr-row.pr-destination{flex-wrap:wrap;gap:.5rem;margin-top:.55rem}"
@@ -954,7 +969,7 @@ trait Requests
         foreach ($services as $service) {
             if ($userId < 1 || (int) $service->user_id !== $userId
                 || ($service->expires_at !== null && strtotime((string) $service->expires_at) <= $now)
-                || (int) $service->id === $exceptId || ($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Wizarr') {
+                || (int) $service->id === $exceptId || ($service->status ?? '') !== 'active' || $service->product?->server?->extension !== 'Paywarr') {
                 continue;
             }
             $ext = $this->forServiceServer($service);

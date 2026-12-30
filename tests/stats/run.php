@@ -5,11 +5,15 @@
  */
 
 require __DIR__ . '/shims.php';
-require __DIR__ . '/../../extensions/Others/PaywarrStats/TracearrException.php';
-require __DIR__ . '/../../extensions/Others/PaywarrStats/PlaySource.php';
-require __DIR__ . '/../../extensions/Others/PaywarrStats/TracearrClient.php';
-require __DIR__ . '/../../extensions/Others/PaywarrStats/TautulliClient.php';
-require __DIR__ . '/../../extensions/Others/PaywarrStats/SiloClient.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/WizarrException.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/MediaAccessClient.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/OwnClient.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/PlaySource.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/TracearrClient.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/TautulliClient.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/PlaySources.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/DailyFigures.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/SiloClient.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/AdminOverview.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/BusinessOverview.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PeopleStats.php';
@@ -21,11 +25,13 @@ require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/Wrapped.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/AccountCheck.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/History.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/Playback.php';
+require __DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/Period.php';
+require __DIR__ . '/../../extensions/Others/PaywarrStats/MyStats.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PaywarrStats.php';
 
 use Paymenter\Extensions\Others\PaywarrStats\PaywarrStats;
-use Paymenter\Extensions\Others\PaywarrStats\TracearrClient;
-use Paymenter\Extensions\Others\PaywarrStats\TracearrException;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 $STUB = 'http://127.0.0.1:' . ($argv[1] ?? '8767');
 
@@ -175,8 +181,11 @@ test('stats: the customer\'s media users are read from Paywarr, old and new styl
 
 test('stats: only identities with the customer\'s own accounts are matched', function () {
     $identities = [identity('a', [['jellyfin', 'Mette']]), identity('b', [['emby', 'mette']]), identity('c', [['jellyfin', 'ole']]), identity('d', [['jellyfin', 'mette2']]), identity('e', [['plex', 'gone']], ['gone'])];
-    same(['a'], stats()->matchIdentities([['type' => 'jellyfin', 'username' => 'mette']], $identities), 'same type and username, any case');
-    same(['c'], stats()->matchIdentities([['type' => '', 'username' => 'ole']], $identities), 'no type recorded: a name on one server only still matches');
+    $names = fn () => ['srv-jellyfin' => 'Jelly A', 'srv-emby' => 'Emby'];
+    same(['a'], stats()->matchIdentities([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'jelly a']], $identities, $names), 'same type, username and server, any case');
+    same(['c'], stats()->matchIdentities([['type' => '', 'username' => 'ole', 'server' => 'Jelly A']], $identities, $names), 'no type recorded: the name and the server');
+    same([], stats()->matchIdentities([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jelly B']], $identities, $names), 'the only mette Tracearr knows is on another server than the customer: someone else');
+    same([], stats()->matchIdentities([['type' => 'jellyfin', 'username' => 'mette']], $identities, $names), 'no server recorded: the name alone is no proof');
     $stats = stats();
     same([], $stats->matchIdentities([['type' => '', 'username' => 'mette']], $identities), 'no type recorded and the name on two servers: left out, not guessed');
     same(1, $stats->ambiguousAccounts, 'counted as unclear');
@@ -211,7 +220,13 @@ test('silo: the account is matched by Silo\'s own ID when Tracearr has it', func
     $silo = fn (string $id, string $server, string $external) => ['id' => $id, 'username' => 'anna', 'accounts' => [
         ['server_id' => $server, 'server_type' => 'silo', 'server_user_id' => $id, 'external_user_id' => $external, 'username' => 'anna', 'removed_at' => null]]];
     $identities = [$silo('s-7', 'silo-1', '7'), $silo('s-9', 'silo-2', '9')];
-    same(['s-9'], stats()->matchIdentities([['type' => 'silo', 'username' => 'anna', 'id' => '9', 'server' => '']], $identities), 'the ID decides, not the name');
+    $names = fn () => ['silo-1' => 'North', 'silo-2' => 'South'];
+    $mine = fn (string $id, string $server) => stats()->matchIdentities([['type' => 'silo', 'username' => 'anna', 'id' => $id, 'server' => $server]], $identities, $names);
+    same(['s-9'], $mine('9', 'South'), 'the ID on its own server');
+    same([], $mine('9', 'North'), 'every Silo numbers its accounts from 1: the same ID on another server is someone else');
+    same([], $mine('9', ''), 'no server known: no one');
+    same([], stats()->matchIdentities([['type' => 'silo', 'username' => 'anna', 'id' => '7', 'server' => 'South'], ['type' => 'silo', 'username' => 'anna', 'id' => '9', 'server' => 'North']],
+        [$silo('x', 'silo-1', '7')], $names), 'two accounts never lend each other their server');
 });
 
 test('admin data: two customers called anna on two Jellyfin servers each get their own plays', function () {
@@ -277,7 +292,7 @@ test('admin data: the media server\'s own ID ties a play to its customer before 
 
 test('stats: numbers from all the customer\'s identities, and never anyone else\'s', function () {
     tracearrWithCustomers();
-    $stats = stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette'], ['type' => 'emby', 'username' => 'mette']]);
+    $stats = stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin'], ['type' => 'emby', 'username' => 'mette', 'server' => 'Emby']]);
     same('ok', $stats['state'], 'found');
     same(['plays' => 3, 'watch_time_ms' => 4 * 3600000], $stats['windows']['last_7'], 'last 7 days summed');
     same(['Comedy' => 35, 'Drama' => 20], $stats['genres'], 'genres summed, most first');
@@ -294,7 +309,7 @@ test('stats: numbers from all the customer\'s identities, and never anyone else\
 test('stats: no media user yet, or nothing in Tracearr yet', function () {
     tracearrWithCustomers();
     same(['state' => 'no_access'], stats()->statsFor([]), 'no user');
-    same(['state' => 'no_data'], stats()->statsFor([['type' => 'jellyfin', 'username' => 'newbie']]), 'not in Tracearr');
+    same(['state' => 'no_data'], stats()->statsFor([['type' => 'jellyfin', 'username' => 'newbie', 'server' => 'Jellyfin']]), 'not in Tracearr');
 });
 
 test('stats: Tracearr\'s users are read page by page', function () {
@@ -303,21 +318,21 @@ test('stats: Tracearr\'s users are read page by page', function () {
         $many[] = identity("u$i", [['jellyfin', "user$i"]]);
     }
     stub('/_test/set', ['identities' => $many]);
-    same(['u229'], stats()->matchIdentities([['type' => 'jellyfin', 'username' => 'user229']], (new TracearrClient($GLOBALS['STUB'], 'trr_pub_test'))->users()), 'found on the third page');
+    same(['u229'], stats()->matchIdentities([['type' => 'jellyfin', 'username' => 'user229', 'server' => 'Jellyfin']], (new TracearrClient($GLOBALS['STUB'], 'trr_pub_test'))->users(), fn () => ['srv-jellyfin' => 'Jellyfin']), 'found on the third page');
 });
 
 test('stats: a wrong key or Tracearr down is reported plainly', function () {
     try {
-        stats(['tracearr_api_key' => 'trr_pub_wrong'])->statsFor([['type' => 'jellyfin', 'username' => 'mette']]);
+        stats(['tracearr_api_key' => 'trr_pub_wrong'])->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin']]);
         $message = null;
-    } catch (TracearrException $e) {
+    } catch (WizarrException $e) {
         $message = $e->getMessage();
     }
     ok(str_contains((string) $message, 'rejected the API key'), 'wrong key: ' . $message);
     try {
-        stats(['tracearr_url' => 'http://127.0.0.1:1'])->statsFor([['type' => 'jellyfin', 'username' => 'mette']]);
+        stats(['tracearr_url' => 'http://127.0.0.1:1'])->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin']]);
         $message = null;
-    } catch (TracearrException $e) {
+    } catch (WizarrException $e) {
         $message = $e->getMessage();
     }
     ok(str_contains((string) $message, 'Could not reach Tracearr'), 'down: ' . $message);
@@ -325,13 +340,13 @@ test('stats: a wrong key or Tracearr down is reported plainly', function () {
 
 test('stats: the page shows the numbers, escapes what it prints, and speaks Danish', function () {
     tracearrWithCustomers();
-    $html = stats()->pageHtml(stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette'], ['type' => 'emby', 'username' => 'mette']]));
-    foreach (['My stats', 'Last 7 days', '4 h 0 min', '3 plays', '54 h 0 min', 'That is 2.3 days of watching', '2 movies', '7 episodes', 'Comedy', 'The Show', 'S01E02 · Pilot', 'A Film (2024)', 'Nov 12, 2026', 'width:55%', '7 of 19 episodes', 'When you watch'] as $needle) {
+    $html = stats()->pageHtml(stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin'], ['type' => 'emby', 'username' => 'mette', 'server' => 'Emby']]));
+    foreach (['My stats', 'Last 7 days', '4 h 0 min', '3 plays', '54 h 0 min', 'That is 2.3 days of watching', '2 movies', '7 episodes', 'Comedy', 'The Show', 'S01E02 · Pilot', 'A Film (2024)', 'Nov 12, 2026', 'width:55%', '7 of 19 episodes'] as $needle) {
         ok(str_contains($html, $needle), "shows \"$needle\"");
     }
     same('Min statistik', inLocale('da', fn () => PaywarrStats::t('My stats')), 'Danish');
     ok(str_contains(inLocale('da', fn () => stats()->pageHtml(['state' => 'no_data'])), 'Intet set endnu'), 'Danish message');
-    ok(str_contains(inLocale('da', fn () => stats()->pageHtml(stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette']]))), 'Det er 2,1 døgn'), 'Danish decimal comma');
+    ok(str_contains(inLocale('da', fn () => stats()->pageHtml(stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin']]))), 'Det er 2,1 døgn'), 'Danish decimal comma');
     $evil = stats()->pageHtml(['state' => 'ok', 'windows' => windows(0, 0, 0, 0, 0, 0), 'genres' => ['<b>x</b>' => 1], 'movies_watched' => 0, 'episodes_watched' => 0,
         'shows' => [['title' => '<i>show</i>', 'plays' => 1, 'watched' => 1, 'episodes' => null, 'last' => '', 'poster' => 0]],
         'recent' => [['title' => '<script>', 'show' => '', 'season' => null, 'episode' => null, 'year' => null, 'type' => 'movie', 'server' => '', 'started_at' => '', 'percent' => null, 'watched_ms' => 0, 'device' => '<u>tv</u>', 'transcode' => null, 'poster' => 0]],
@@ -342,7 +357,7 @@ test('stats: the page shows the numbers, escapes what it prints, and speaks Dani
 
 test('stats: posters come through Paymenter, only from Tracearr\'s image proxy and only the customer\'s own', function () {
     tracearrWithCustomers();
-    $stats = stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette'], ['type' => 'emby', 'username' => 'mette']]);
+    $stats = stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin'], ['type' => 'emby', 'username' => 'mette', 'server' => 'Emby']]);
     same(['/api/v1/images/proxy?server=s1&url=%2FItems%2Fshow%2FImages%2FPrimary&width=300&height=450&fallback=poster'], $stats['posters'], 'only proxy paths are kept, each once');
     same([[0, 1], 1], [array_column($stats['recent'], 'poster'), $stats['shows'][0]['poster']], 'plays and shows point at it by number');
 
@@ -398,7 +413,7 @@ test('stats: "Recently watched" shows each show or movie once, at its latest pla
         $episode('show a', 1, '2026-11-11T20:00:00Z'),
         ['media_title' => 'Film', 'year' => 1990, 'media_type' => 'movie', 'started_at' => '2026-11-10T20:00:00Z'],
     ]]]);
-    $recent = stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette']])['recent'];
+    $recent = stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin']])['recent'];
     same([['Episode 3', 'Show A'], ['Film', ''], ['Film', '']], array_map(fn ($p) => [$p['title'], $p['show']], $recent), 'latest episode per show; a remake is another movie');
 });
 
@@ -419,14 +434,72 @@ test('stats: when and where the customer watches, and streaks', function () {
     same([3, 3], [$insights['current_streak'], $insights['longest_streak']], 'three days in a row up to today');
     same(30, count($insights['activity']), '30 calendar dates, including days without a play');
     same([1800000, 0, 3600000], array_map(fn ($date) => $insights['activity'][$date], ['2026-11-12', '2026-11-11', '2026-11-14']), 'daily watch time is summed');
-    $snapshot = ['state' => 'ok', 'windows' => windows(0, 0, 0, 0, 0, 0), 'genres' => [], 'movies_watched' => 0,
-        'episodes_watched' => 0, 'shows' => [], 'recent' => [], 'insights' => $insights];
-    ok(str_contains(stats()->pageHtml($snapshot), '--ps-days:7'), 'shows seven dates by default');
-    $month = stats()->pageHtml($snapshot, activityDays: 30);
-    ok(str_contains($month, '--ps-days:30') && str_contains($month, 'View by date'), '30-day chart with a readable date table');
-    same(30, substr_count($month, 'name="ps-time"'), "each date selectable");
     same(0, stats()->insights([$play('2026-11-10 20:00:00', 5)], strtotime('2026-11-14 12:00:00'))['current_streak'], 'nothing since: no current streak');
     same(1, stats()->insights([$play('2026-11-13 20:00:00', 5)], strtotime('2026-11-14 12:00:00'))['current_streak'], 'yesterday still counts before today\'s first play');
+});
+
+/* ---------- My stats: a period ---------- */
+
+/** A play $back days before 2026-12-05, at $hour. */
+function played(int $back, array $more = [], int $hour = 20): array
+{
+    return $more + ['title' => 'Pilot', 'show' => 'Glass Harbor', 'season' => 1, 'episode' => $back, 'year' => null, 'type' => 'episode', 'server' => 'North', 'device' => 'TV',
+        'at' => strtotime("2026-12-05 $hour:00 -$back days"), 'percent' => 100, 'ms' => 1800000, 'key' => 'show|1', 'transcode' => null, 'genres' => null];
+}
+
+function period(array $plays, array $query = [], array $more = []): array
+{
+    return \Paymenter\Extensions\Others\PaywarrStats\MyStats::of($more + ['plays' => $plays, 'missing' => [], 'since' => null], $query, strtotime('2026-12-05 22:00'));
+}
+
+test('my stats: a period and the one before it, in whole days, and every point adds up to the total', function () {
+    $mine = period(array_map(played(...), range(0, 13)), ['days' => '7']);
+    same([7, 7, 12600000, 7], [$mine['days'], $mine['total']['plays'], $mine['total']['ms'], $mine['total']['days']], 'today and six days back');
+    same([7, 12600000], [$mine['before']['plays'], $mine['before']['ms']], 'the seven before');
+    same([7, 1, '2026-11-29', '2026-12-05'], [count($mine['chart']['points']), $mine['chart']['each'], date('Y-m-d', $mine['chart']['points'][0]['from']), date('Y-m-d', $mine['chart']['points'][6]['from'])], 'oldest first');
+    foreach (\Paymenter\Extensions\Others\PaywarrStats\MyStats::PERIODS as $days) {
+        $mine = period(array_map(played(...), range(0, 799)), ['days' => (string) $days]);
+        same([$mine['total']['ms'], $mine['before']['ms']], [array_sum(array_column($mine['chart']['points'], 'ms')), array_sum(array_column($mine['chart']['points'], 'before'))], "$days days: the chart is the total");
+        same($days, $mine['total']['plays'], "$days days: one play a day");
+    }
+    same(30, period([played(0)], ['days' => '5000'])['days'], 'a period not offered: 30 days');
+    same(30, period([played(0)], ['days' => ['7']])['days'], 'nor a list');
+});
+
+test('my stats: what was not read is open, never zero, and is not compared', function () {
+    $since = strtotime('2026-11-25 20:00');
+    $mine = period(array_map(played(...), range(0, 10)), ['days' => '30'], ['since' => $since]);
+    same([false, null], [$mine['whole'], $mine['before']], 'reaches back ten days only');
+    same([null, 0], [$mine['chart']['points'][0]['ms'], period([played(0)], ['days' => '30'])['chart']['points'][0]['ms']], 'not known, and known as nothing');
+    same([true, null], [($week = period(array_map(played(...), range(0, 10)), ['days' => '7'], ['since' => $since]))['whole'], $week['before']], 'the week is whole, the one before is not');
+    same(null, period([played(0), played(8)], ['days' => '7'], ['missing' => ['Silo']])['before'], 'a source is down: no comparison');
+    $year = $mine['year'];
+    same([371, null, null], [count($year), $year[0]['ms'], end($year)['ms']], '53 weeks; before what was read, and to come');
+    same(1800000, array_column(array_map(fn ($day) => ['date' => date('Y-m-d', $day['at']), 'ms' => $day['ms']], $year), 'ms', 'date')['2026-12-05'], 'today');
+});
+
+test('my stats: the parts a shop owner can choose are the parts that are drawn', function () {
+    $fields = require __DIR__ . '/../../themes/paywarr/data/media-fields.php';
+    $field = array_values(array_filter($fields, fn ($field) => $field['name'] === 'stats_parts'))[0];
+    same(PaywarrStats::PERIOD_PARTS, array_keys($field['options']), 'the same, in the same order');
+    $view = file_get_contents(__DIR__ . '/../../extensions/Others/PaywarrStats/resources/views/period.blade.php');
+    foreach (PaywarrStats::PERIOD_PARTS as $part) {
+        ok(str_contains($view, "'$part'"), "$part is drawn");
+    }
+});
+
+test('my stats: titles, genres, devices, picture and hours are of the period and the server chosen', function () {
+    $film = ['title' => 'Arrival Point', 'show' => '', 'season' => null, 'episode' => null, 'year' => 2024, 'type' => 'movie', 'key' => 'movie|9', 'ms' => 7200000, 'server' => 'South', 'device' => 'Phone', 'transcode' => true, 'genres' => ['Drama', 'Mystery']];
+    $mine = period([played(0), played(0, ['title' => 'Again']), played(1), played(2, $film), played(3, ['transcode' => false] + $film), played(90, $film)], ['days' => '30']);
+    same([1, 'Arrival Point', 2, 14400000], [$mine['movies']['total'], $mine['movies']['top'][0]['title'], $mine['movies']['top'][0]['plays'], $mine['movies']['top'][0]['ms']], 'a movie once');
+    same([1, 'Glass Harbor', 3, 2], [$mine['series']['total'], $mine['series']['top'][0]['title'], $mine['series']['top'][0]['plays'], $mine['series']['top'][0]['episodes']], 'the same episode twice is one episode');
+    same([['Drama', 2], ['Mystery', 2]], array_map(fn ($one) => [$one['name'], $one['plays']], $mine['genres']), 'genres of the plays that have them');
+    same(['Phone', 'TV'], array_column($mine['devices'], 'name'), 'most time first');
+    same(['direct' => 1, 'converted' => 1, 'unknown' => 3], $mine['quality'], 'not known is not "as it is"');
+    same([1800000 * 2, 0], [$mine['hours'][5][20], $mine['hours'][5][19]], 'Saturday at 20');
+    $north = period([played(0), played(2, $film)], ['server' => 'North']);
+    same([['North', 'South'], 'North', 0, null, null], [$north['servers'], $north['server'], $north['movies']['total'], $north['genres'], $north['quality']], 'one server: only its plays; not told is null');
+    same('', period([played(0)], ['server' => 'Someone else\'s'])['server'], 'a server that is not theirs is not a choice');
 });
 
 /* ---------- Silo: numbers from Silo itself ---------- */
@@ -444,7 +517,7 @@ function siloPlay(string $user, string $item, string $title, string $endedAt, ar
     return $extra + [
         'session_id' => 's-' . $item . $endedAt, 'user_id' => $user, 'username' => 'u' . $user, 'profile_id' => 'p', 'profile_name' => 'P',
         'media_item_id' => $item, 'media_file_id' => '1', 'media_title' => $title, 'media_type' => 'movie', 'play_method' => 'direct_play',
-        'started_at' => date('Y-m-d\TH:i:s.000\Z', strtotime($endedAt) - 3600), 'ended_at' => $endedAt, 'watched_seconds' => 3000, 'duration_seconds' => 6000.0,
+        'started_at' => date('Y-m-d\TH:i:s.000\Z', strtotime($endedAt) - 3600), 'ended_at' => $endedAt, 'end_position_seconds' => 3000, 'duration_seconds' => 6000.0,
         'completed' => false, 'played_seconds' => 2400.0, 'series_title' => '', 'season_number' => null, 'episode_number' => null, 'measured' => true,
         'start_position_seconds' => 0, 'paused_seconds' => 0, 'measured_since' => null, 'measured_until' => null, 'client_ip' => null, 'device_id' => 'd',
         'device_platform' => 'tvOS', 'client_name' => 'Silo for Apple TV', 'client_version' => '1', 'video_decision' => 'direct', 'audio_decision' => 'direct',
@@ -534,7 +607,7 @@ test('silo: a key with only admin:monitor:read still gives the numbers, without 
 test('silo: a customer on Silo and Jellyfin gets both added up', function () {
     tracearrWithCustomers();
     siloWithCustomers();
-    $stats = siloStats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'id' => '1'], ['type' => 'silo', 'username' => 'mette', 'id' => '7']]);
+    $stats = siloStats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'id' => '1', 'server' => 'Jellyfin'], ['type' => 'silo', 'username' => 'mette', 'id' => '7']]);
     same(['plays' => 5, 'watch_time_ms' => 3 * 3600000 + 7200000], $stats['windows']['last_7'], 'Tracearr + Silo');
     same('all', $stats['all_time'], 'Tracearr has all time');
     ok(in_array('Pilot', array_column($stats['recent'], 'title'), true) && in_array('Arrival Point', array_column($stats['recent'], 'title'), true), 'plays from both');
@@ -543,10 +616,10 @@ test('silo: a customer on Silo and Jellyfin gets both added up', function () {
 test('outage: a source that is down shows its last numbers and says from when, the others as they are', function () {
     tracearrWithCustomers();
     siloWithCustomers();
-    $accounts = [['type' => 'jellyfin', 'username' => 'mette', 'id' => '1'], ['type' => 'silo', 'username' => 'mette', 'id' => '7']];
+    $accounts = [['type' => 'jellyfin', 'username' => 'mette', 'id' => '1', 'server' => 'Jellyfin'], ['type' => 'silo', 'username' => 'mette', 'id' => '7']];
     $before = siloStats()->statsFor($accounts);
     same([], $before['missing'], 'both answered: nothing missing');
-    $kept = array_values(array_filter(\Illuminate\Support\Facades\Cache::$ttl, fn ($ttl, $key) => str_starts_with($key, 'paywarr-stats:last:'), ARRAY_FILTER_USE_BOTH));
+    $kept = array_values(array_filter(\Illuminate\Support\Facades\Cache::$ttl, fn ($ttl, $key) => str_starts_with($key, 'paywarr-stats:last2:'), ARRAY_FILTER_USE_BOTH));
     same([30 * 86400, 30 * 86400], $kept, 'each source\'s answer kept 30 days');
 
     $moved = siloStats(['tracearr_url' => 'http://127.0.0.1:1'])->statsFor($accounts);
@@ -580,7 +653,7 @@ test('outage: a source that is down shows its last numbers and says from when, t
     try {
         siloStats(['tracearr_url' => 'http://127.0.0.1:1'])->statsFor([$accounts[0]]);
         $message = null;
-    } catch (TracearrException $e) {
+    } catch (WizarrException $e) {
         $message = $e->getMessage();
     }
     ok(str_contains((string) $message, 'Could not reach Tracearr'), 'nothing to show: ' . $message);
@@ -588,14 +661,14 @@ test('outage: a source that is down shows its last numbers and says from when, t
 
 test('outage: numbers with a source missing are kept 1 minute, so the page recovers soon', function () {
     tracearrWithCustomers();
-    $subscription = fn (int $user, array $properties) => (object) ['user_id' => $user, 'status' => 'active', 'product' => (object) ['server' => (object) ['extension' => 'Wizarr']], 'properties' => new \App\Models\PropertyList($properties)];
-    \App\Models\Service::$rows = [$subscription(1, ['wizarr_users:1' => '1:mette:jellyfin'])];
+    $subscription = fn (int $user, array $properties) => (object) ['user_id' => $user, 'status' => 'active', 'product' => (object) ['server' => (object) ['extension' => 'Paywarr']], 'properties' => new \App\Models\PropertyList($properties)];
+    \App\Models\Service::$rows = [$subscription(1, ['wizarr_users:1' => '1:mette:jellyfin', 'wizarr_server:1' => 'Jellyfin'])];
     $forUser = fn (PaywarrStats $stats) => (new ReflectionMethod(PaywarrStats::class, 'statsForUser'))->invoke($stats, (object) ['id' => 1]);
     $forUser(stats());
-    \Illuminate\Support\Facades\Cache::forget('paywarr-stats:v4:1');
+    \Illuminate\Support\Facades\Cache::forget('paywarr-stats:v5:1');
     stub('/_test/set', ['key' => 'temporarily-offline']);
     $down = $forUser(stats());
-    same(['ok', ['Tracearr'], 60], [$down['state'], array_column($down['missing'], 'source'), \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:v4:1']], 'kept 1 minute');
+    same(['ok', ['Tracearr'], 60], [$down['state'], array_column($down['missing'], 'source'), \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:v5:1']], 'kept 1 minute');
 });
 
 /** The account check as lines "<state> <text>", per step title. */
@@ -613,22 +686,23 @@ test('account check: settings, the noted users, Tracearr and the page, and it as
     global $STUB;
     tracearrWithCustomers();
     $subscription = fn (int $user, string $status, array $properties) => (object) ['id' => 40 + $user, 'user_id' => $user, 'status' => $status,
-        'product' => (object) ['name' => 'Gold', 'server' => (object) ['extension' => 'Wizarr', 'name' => 'Home', 'settings' => []]], 'properties' => new \App\Models\PropertyList($properties)];
+        'product' => (object) ['name' => 'Gold', 'server' => (object) ['extension' => 'Paywarr', 'name' => 'Home', 'settings' => []]], 'properties' => new \App\Models\PropertyList($properties)];
     \App\Models\Service::$rows = [
         $subscription(1, 'active', ['wizarr_users:1' => '1:mette:jellyfin', 'wizarr_server:1' => 'Jellyfin']),
         $subscription(1, 'cancelled', []),
         $subscription(2, 'active', []),
         $subscription(3, 'active', ['wizarr_users:1' => '9:nobody:jellyfin']),
     ];
-    \Illuminate\Support\Facades\Cache::put('paywarr-stats:v4:1', ['state' => 'old'], 600);
+    \Illuminate\Support\Facades\Cache::put('paywarr-stats:v5:1', ['state' => 'old'], 600);
     $lines = checkLines(stats(), 1);
-    same(['Settings', 'Subscriptions', 'Media servers', 'My stats'], array_keys($lines), 'four steps');
+    same(['Settings', 'Subscriptions', 'Media servers', 'My stats', 'Playback history'], array_keys($lines), 'includes the completed-playback sample');
     same('ok Tracearr: set up (' . parse_url($STUB, PHP_URL_HOST) . ':' . parse_url($STUB, PHP_URL_PORT) . ')', $lines['Settings'][0], 'where it points: the host, not the whole address');
     same(['ok Subscription #41 "Gold" (active, server "Home", Wizarr): mette (jellyfin)', 'info Subscription #41 "Gold" (cancelled, server "Home", Wizarr): no media server user noted yet'],
         $lines['Subscriptions'], 'the users Paywarr noted; a cancelled one only noted');
     same(['ok Tracearr: found (1 user)'], $lines['Media servers'], 'found in Tracearr');
     ok(str_starts_with($lines['My stats'][0], 'ok My stats: 40 plays'), 'the page, read afresh: ' . $lines['My stats'][0]);
-    same(null, \Illuminate\Support\Facades\Cache::get('paywarr-stats:v4:1'), 'the kept numbers are forgotten');
+    same(null, \Illuminate\Support\Facades\Cache::get('paywarr-stats:v5:1'), 'the kept numbers are forgotten');
+    same('ok Recent finished plays: 1 eligible plays in the recent sample', $lines['Playback history'][0], 'mapped Tracearr identity can read its finished history');
 
     $none = checkLines(stats(), 2);
     same(['Settings', 'Subscriptions'], array_keys($none), 'no users noted: it stops there');
@@ -638,6 +712,7 @@ test('account check: settings, the noted users, Tracearr and the page, and it as
     $missing = checkLines(stats(), 3);
     same(['fail Tracearr: none of these users found. Is the username the same there, and is the server added?'], $missing['Media servers'], 'not in Tracearr');
     same('info My stats: nothing watched yet', $missing['My stats'][0], 'so nothing to show yet');
+    same('info Recent finished plays: no eligible plays in the recent sample', $missing['Playback history'][0], 'an empty sample is separate from connectivity failure');
 });
 
 test('account check: Silo asked directly; a source that is down is a problem, and no API key is ever in a line', function () {
@@ -645,8 +720,8 @@ test('account check: Silo asked directly; a source that is down is a problem, an
     tracearrWithCustomers();
     siloWithCustomers();
     $subscription = fn (int $user, array $properties) => (object) ['id' => 50 + $user, 'user_id' => $user, 'status' => 'suspended',
-        'product' => (object) ['name' => 'Silo plan', 'server' => (object) ['extension' => 'Wizarr', 'name' => 'Silo', 'settings' => ['backend' => 'silo']]], 'properties' => new \App\Models\PropertyList($properties)];
-    \App\Models\Service::$rows = [$subscription(1, ['wizarr_users:2' => '7:anna:silo', 'wizarr_users:1' => '1:mette:jellyfin'])];
+        'product' => (object) ['name' => 'Silo plan', 'server' => (object) ['extension' => 'Paywarr', 'name' => 'Silo', 'settings' => ['backend' => 'silo']]], 'properties' => new \App\Models\PropertyList($properties)];
+    \App\Models\Service::$rows = [$subscription(1, ['wizarr_users:2' => '7:anna:silo', 'wizarr_users:1' => '1:mette:jellyfin', 'wizarr_server:1' => 'Jellyfin'])];
     $lines = checkLines(siloStats(), 1);
     same('ok Subscription #51 "Silo plan" (suspended, server "Silo", Silo): anna (silo), mette (jellyfin)', $lines['Subscriptions'][0], 'a suspended subscription counts');
     same(['ok Silo user "anna", last 365 days in Silo: 40 finished plays, 100 h 0 min', 'ok Tracearr: found (1 user)'], $lines['Media servers'], 'Silo\'s own numbers, and Tracearr');
@@ -656,17 +731,17 @@ test('account check: Silo asked directly; a source that is down is a problem, an
     $down = checkLines(stats(['tracearr_url' => 'http://127.0.0.1:1/' . $key, 'tracearr_api_key' => $key, 'silo_url' => $STUB . '/silo', 'silo_api_key' => 'sa_full']), 1);
     $all = implode("\n", array_merge(...array_values($down)));
     ok(!str_contains($all, $key) && !str_contains($all, 'sa_full'), 'no key in any line: ' . $all);
-    ok((bool) preg_grep('/^fail Tracearr: Could not reach Tracearr at http:\/\/127\.0\.0\.1:1\/\*\*\*/', $down['Media servers']), 'Tracearr unreachable is a problem: ' . json_encode($down['Media servers']));
+    ok((bool) preg_grep('/^fail Tracearr: Could not reach Tracearr \(\/api\/v2\/public\/users\)/', $down['Media servers']), 'Tracearr unreachable is a problem: ' . json_encode($down['Media servers']));
     ok(str_starts_with($down['My stats'][0], 'fail My stats: ') && str_contains($down['My stats'][0], 'Tracearr could not be reached'), 'the page without Tracearr: ' . $down['My stats'][0]);
 });
 
 test('history: every play of the customer\'s own accounts, newest first; never someone else\'s', function () {
     tracearrWithCustomers();
     siloWithCustomers();
-    $accounts = [['type' => 'jellyfin', 'username' => 'mette', 'id' => '1'], ['type' => 'emby', 'username' => 'mette', 'id' => '2'], ['type' => 'silo', 'username' => 'anna', 'id' => '7']];
+    $accounts = [['type' => 'jellyfin', 'username' => 'mette', 'id' => '1', 'server' => 'Jellyfin'], ['type' => 'emby', 'username' => 'mette', 'id' => '2', 'server' => 'Emby'], ['type' => 'silo', 'username' => 'anna', 'id' => '7']];
     $history = siloStats()->historyFor($accounts);
     same(['Episode 3', 'A Film', 'Arrival Point', 'Episode 2', 'Pilot', 'Episode 1', 'Half Film'], array_column($history['plays'], 'title'), 'Tracearr and Silo together, newest first');
-    ok(str_contains(siloStats()->pageHtml(siloStats()->statsFor($accounts), '/stats/poster/', '', null, 7, '/stats'), 'href="/stats/history"'), 'My stats links to it ("See all")');
+    ok(str_contains(siloStats()->pageHtml(siloStats()->statsFor($accounts), '/stats/poster/', '', null, '', '/stats'), 'href="/stats/history"'), 'My stats links to it ("See all")');
     same([[], false], [$history['missing'], $history['cut']], 'all read');
     $all = json_encode($history['plays']);
     ok(!str_contains($all, 'Ole') && !str_contains($all, 'Secret of 8'), 'nobody else\'s plays');
@@ -681,7 +756,7 @@ test('history: every play of the customer\'s own accounts, newest first; never s
     try {
         stats(['tracearr_url' => 'http://127.0.0.1:1'])->historyFor([$accounts[0]]);
         $message = null;
-    } catch (TracearrException $e) {
+    } catch (WizarrException $e) {
         $message = $e->getMessage();
     }
     ok(str_contains((string) $message, 'Could not reach Tracearr'), 'nothing read: the error, ' . $message);
@@ -708,7 +783,11 @@ test('history: search, period, server, movies or episodes and pages; anything no
     same(8, $view(['period' => '7'])['total'], 'last 7 days (today and 7 back)');
     same(20, $view(['server' => 'Silo'])['total'], 'one server');
     same([1, 60], [$view(['kind' => 'movie'])['total'], $view(['kind' => 'episode'])['total']], 'movies or episodes');
-    same(['q' => '', 'period' => 'all', 'server' => '', 'kind' => ''], $view(['period' => '5', 'server' => 'Plex', 'kind' => 'music', 'q' => ['a']])['filters'], 'values not offered are ignored');
+    same(['q' => '', 'period' => 'all', 'server' => '', 'kind' => '', 'from' => '', 'to' => '', 'device' => '', 'picture' => ''], $view(['period' => '5', 'server' => 'Plex', 'kind' => 'music', 'q' => ['a']])['filters'], 'values not offered are ignored');
+    same(3, $view(['from' => '2026-12-01', 'to' => '2026-12-03', 'period' => '7'])['total'], 'days of its own, both included, before a period');
+    same([61, 61], [$view(['from' => '2026-02-31'])['total'], $view(['to' => "2026-12-01' or 1"])['total']], 'not a day: not given');
+    same([60, 61], [$view(['device' => 'TV'])['total'], $view(['device' => 'Watch'])['total']], 'one device');
+    same(0, $view(['picture' => 'converted'])['total'], 'not known is not converted');
     same(100, mb_strlen($view(['q' => str_repeat('x', 500)])['filters']['q']), 'search cut at 100 characters');
 
     $html = stats()->historyHtml($history, $view(['kind' => 'movie']), '/stats');
@@ -767,7 +846,7 @@ test('titles: My stats groups shows by Tracearr\'s IDs: one show under two names
             ]],
         ],
     ]);
-    $stats = stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette'], ['type' => 'emby', 'username' => 'mette']]);
+    $stats = stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin'], ['type' => 'emby', 'username' => 'mette', 'server' => 'Emby']]);
     $shows = array_column($stats['shows'], null, 'title');
     same(['Andor', 'The Office (2001)', 'The Office (2005)'], array_values(array_intersect(['Andor', 'Star Wars: Andor', 'The Office (2001)', 'The Office (2005)', 'The Office'], array_keys($shows))), 'Andor once, the two Offices with their years');
     same([2, 2, 24], [$shows['Andor']['plays'], $shows['Andor']['watched'], $shows['Andor']['episodes']], 'Andor: both servers\' plays, the furthest progress');
@@ -803,7 +882,7 @@ test('silo: Silo down or a wrong key is reported plainly', function () {
         try {
             siloStats($config)->statsFor([['type' => 'silo', 'username' => 'mette', 'id' => '7']]);
             $message = null;
-        } catch (TracearrException $e) {
+        } catch (WizarrException $e) {
             $message = $e->getMessage();
         }
         ok(str_contains((string) $message, ['Could not reach Silo', 'Silo rejected the API key'][$i]), 'message: ' . $message);
@@ -819,14 +898,14 @@ test('silo: the page says "last 12 months" for Silo, in Danish too', function ()
 
 test('stats: real numbers are kept 10 minutes, "nothing yet" only 1, so a first play shows up soon', function () {
     tracearrWithCustomers();
-    $subscription = fn (int $user, array $properties) => (object) ['user_id' => $user, 'status' => 'active', 'product' => (object) ['server' => (object) ['extension' => 'Wizarr']], 'properties' => new \App\Models\PropertyList($properties)];
+    $subscription = fn (int $user, array $properties) => (object) ['user_id' => $user, 'status' => 'active', 'product' => (object) ['server' => (object) ['extension' => 'Paywarr']], 'properties' => new \App\Models\PropertyList($properties)];
     \App\Models\Service::$rows = [
-        $subscription(1, ['wizarr_users:1' => '1:mette:jellyfin']),
+        $subscription(1, ['wizarr_users:1' => '1:mette:jellyfin', 'wizarr_server:1' => 'Jellyfin']),
         $subscription(2, ['wizarr_users:1' => '5:newbie:jellyfin']),
     ];
     $forUser = fn (int $id) => (new ReflectionMethod(PaywarrStats::class, 'statsForUser'))->invoke(stats(), (object) ['id' => $id]);
-    same(['ok', 600], [$forUser(1)['state'], \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:v4:1']], 'numbers: 10 minutes');
-    same(['no_data', 60], [$forUser(2)['state'], \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:v4:2']], 'nothing yet: 1 minute');
+    same(['ok', 600], [$forUser(1)['state'], \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:v5:1']], 'numbers: 10 minutes');
+    same(['no_data', 60], [$forUser(2)['state'], \Illuminate\Support\Facades\Cache::$ttl['paywarr-stats:v5:2']], 'nothing yet: 1 minute');
     stub('/_test/clear-requests');
     $forUser(1);
     same([], state()['requests'], 'a kept answer asks Tracearr nothing');
@@ -839,7 +918,7 @@ test('stats: real numbers are kept 10 minutes, "nothing yet" only 1, so a first 
 
 test('stats: genres without plays are left out', function () {
     stub('/_test/set', ['identities' => [identity('u1', [['jellyfin', 'mette']])], 'stats' => ['u1' => ['windows' => windows(1, 1, 1, 1, 1, 1), 'top_genres' => [['genre' => 'Horror', 'plays' => 1], ['genre' => 'Action', 'plays' => 0]]]]]);
-    same(['Horror' => 1], stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'id' => '1']])['genres'], 'only genres watched');
+    same(['Horror' => 1], stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'id' => '1', 'server' => 'Jellyfin']])['genres'], 'only genres watched');
 });
 
 test('stats: a first, short play reads well: "under 1 min", no "0 min a day", the last thing watched up top', function () {
@@ -850,8 +929,8 @@ test('stats: a first, short play reads well: "under 1 min", no "0 min a day", th
     ok(str_contains($html, '>Under 1 min<') && !str_contains($html, '>0 min<'), 'under 1 min');
     ok(!str_contains($html, 'a day'), 'no daily average of nothing');
     ok(str_contains($html, 'Last watched') && str_contains($html, 'class="ps-hero-bg"'), 'the last thing watched, poster behind');
-    ok(str_contains($html, 'When you watch'), 'a short play still counts in the patterns');
-    ok(str_contains($html, 'based on your latest play, '), 'one play, not "1 plays"');
+    same(40000, max(period([played(0, ['ms' => 40000])])['hours'][5]), 'a short play still counts in the patterns');
+    ok(str_contains($html, '>1 play<') && !str_contains($html, '1 plays'), 'one play, not "1 plays"');
 });
 
 /* ---------- the administrators' overview ---------- */
@@ -898,7 +977,7 @@ function overviewFixture(): void
     $subscription = fn (string $first, string $email, string $product, string $status, array $properties) => (object) [
         'user_id' => $email, 'status' => $status, 'expires_at' => '2026-12-01 00:00:00',
         'user' => (object) ['first_name' => $first, 'last_name' => 'Test', 'email' => $email],
-        'product' => (object) ['name' => $product, 'server' => (object) ['extension' => 'Wizarr']],
+        'product' => (object) ['name' => $product, 'server' => (object) ['extension' => 'Paywarr']],
         'properties' => new \App\Models\PropertyList($properties),
     ];
     \App\Models\Service::$rows = [
@@ -915,8 +994,8 @@ function overviewFixture(): void
     stub('/_test/set', [
         'silo' => [
             'sessions' => [
-                ['session_id' => 's1', 'user_id' => '7', 'username' => 'mette', 'content_id' => 'ep-3', 'media_title' => 'Episode 3', 'media_type' => 'episode', 'series_name' => 'Glass Harbor', 'season_number' => 1, 'episode_number' => 3,
-                    'episode_name' => 'Undertow', 'position_seconds' => 600, 'file_duration' => 2400, 'is_paused' => false, 'video_decision' => 'direct', 'client_label' => 'Living room TV'],
+                ['session_id' => 's1', 'user_id' => '7', 'username' => 'mette', 'media_item_id' => 'ep-3', 'media_title' => 'Undertow', 'media_type' => 'episode', 'series_title' => 'Glass Harbor', 'season_number' => 1, 'episode_number' => 3,
+                    'position_seconds' => 600, 'file_duration' => 2400, 'is_paused' => false, 'video_decision' => 'direct', 'client_label' => 'Living room TV'],
                 ['session_id' => 's2', 'user_id' => '9', 'username' => 'stranger', 'content_id' => 'mov-1', 'media_title' => 'Arrival Point', 'media_type' => 'movie', 'position_seconds' => 60, 'file_duration' => 6000,
                     'is_paused' => true, 'video_decision' => 'transcode', 'client_name' => 'Silo Web'],
             ],
@@ -977,12 +1056,14 @@ test('Silo live: mapped native server and another Tracearr server with the same 
     }
     $servers = state()['servers'];
     $streams = [];
+    $accounts = [];
     foreach (['North', 'South'] as $name) {
         $row = ['server_type' => 'silo', 'server_name' => $name, 'server_id' => strtolower($name)];
         $servers[] = $row + ['status' => 'up'];
         $streams[] = $row + ['username' => 'mette', 'media_title' => "Tracearr $name"];
+        $accounts[] = $row + ['server_user_id' => 'mette-' . strtolower($name), 'external_user_id' => '7', 'username' => 'mette'];
     }
-    stub('/_test/set', ['servers' => $servers, 'streams' => $streams]);
+    stub('/_test/set', ['servers' => $servers, 'streams' => $streams, 'identities' => [['id' => 'mette', 'accounts' => $accounts]]]);
     $ext = overviewStats(['silo_live_server' => 'North']);
     $mine = fn ($name) => array_column($ext->playbackFor([['type' => 'silo', 'username' => 'mette', 'id' => '7', 'server' => $name]])['streams'], 'title');
     same(['Tracearr South'], $mine('South'), 'never match native by ID across servers');
@@ -1128,6 +1209,59 @@ test('playback check: only the customer\'s own streams, never a namesake on anot
     same('no_access', $ext->playbackFor([])['state'], 'no user yet');
 });
 
+
+test('Tracearr public v2: live labels resolve to the exact server account and history uses the account ID', function () {
+    global $STUB;
+    $north = 'e9e073b0-7ba1-4f07-9908-7824ec36fd09';
+    $south = '3dad6a54-6291-45f6-b623-92dde7681fab';
+    $external = 'f7936c05-c91c-4603-8db6-c5134cad6b14';
+    $northUser = '3a6eaa7a-fb9f-45d7-8fd5-a33a101a23f8';
+    $account = fn ($server, $id, $remote, $username) => [
+        'server_id' => $server, 'server_type' => 'jellyfin', 'server_user_id' => $id,
+        'external_user_id' => $remote, 'username' => $username, 'removed_at' => null,
+    ];
+    $mine = $account($north, $northUser, $external, 'renamed-jellyfin-user');
+    $foreign = $account($south, 'aac4124a-d4d6-46ce-86db-559b6f5972dc', $external, 'same-id-elsewhere');
+    $play = fn ($server, $title) => ['server_id' => $server, 'server_type' => 'jellyfin',
+        'server_name' => 'Duplicated label', 'username' => 'Living room', 'media_title' => $title,
+        'video_decision' => 'directplay', 'bitrate' => 6500, 'resolution' => '1080p', 'progress_ms' => 160000];
+    $grant = ['type' => 'jellyfin', 'username' => 'old-jellyfin-user', 'remote' => str_replace('-', '', $external),
+        'server' => 'Previous label', 'tracearr_server_id' => $north];
+    $identities = [
+        ['id' => 'north-account', 'identity_name' => 'Living room', 'accounts' => [$mine]],
+        ['id' => 'south-account', 'identity_name' => 'Living room', 'accounts' => [$foreign]],
+    ];
+    try {
+        stub('/_test/set', ['streams' => [$play($north, 'My movie'), $play($south, 'Other movie')], 'identities' => $identities,
+            'all_history' => [$play($north, 'My history') + ['started_at' => gmdate('c'), 'user' => ['server_user_id' => $northUser, 'username' => 'Living room']]]]);
+        $ext = stats();
+        $check = $ext->playbackFor([$grant]);
+        same(['My movie'], array_column($check['streams'], 'title'), 'server and media ID win over both old names');
+        same(['direct', 6500, '1080p'], array_map(fn ($field) => $check['streams'][0][$field], ['playback', 'bitrate_kbps', 'resolution']), 'Tracearr quality is retained');
+        ok(!isset($check['streams'][0]['external_user_id']), 'the media ID stays out of the customer response');
+        same(['north-account'], $ext->matchIdentities([$grant], $identities), 'history and statistics use the same explicit server ID');
+        $source = new TracearrClient($STUB, 'trr_pub_test');
+        $history = $source->customerHistory(0, 10);
+        same([$external], array_column($history, 'external_user_id'), 'historical rows join the directory by per-server ID');
+        stub('/_test/set', ['streams' => [$play($north, 'New live title')]]);
+        same(['New live title'], array_column($ext->playbackFor([$grant])['streams'], 'title'), 'repeated checks fetch current Tracearr rows');
+
+        $identities[1]['accounts'][] = $account($north, 'd4e5e0c1-5b63-4102-ba60-6880c377d1c4', 'different-user', 'Living room');
+        stub('/_test/set', ['identities' => $identities]);
+        $check = $ext->playbackFor([['username' => 'Living room'] + $grant]);
+        same(['unmapped', []], [$check['state'], $check['streams']], 'a display-label collision is not a match');
+        stub('/_test/set', ['streams' => [], 'directory_status' => 403]);
+        same([], $source->customerStreams(), 'no live rows does not require the directory on customer requests');
+        try {
+            $source->customerStreams(checkDirectory: true);
+            ok(false, 'the integration check must also try the directory when the server is idle');
+        } catch (WizarrException $e) {
+            same(403, $e->status, 'the integration check can report denied directory access');
+        }
+    } finally {
+        stub('/_test/reset');
+    }
+});
 
 test('playback check: unidentified stream server or type does not prove account ownership', function () {
     $accounts = [['type' => 'jellyfin', 'username' => 'anna', 'id' => '7', 'server' => 'Home Jellyfin']];
@@ -1335,7 +1469,7 @@ test('overview: repeated hourly buckets count once, separate hours and sessions 
     }
     $silo['history'] = ['7' => [...$plays, $plays[0]]];
     stub('/_test/set', ['silo' => $silo]);
-    $client = new \Paymenter\Extensions\Others\PaywarrStats\SiloClient($STUB . '/silo', 'sa_full');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\SiloClient($STUB . '/silo', 'sa_full');
     same(76, count($client->history('7')), 'same title and timestamp with distinct session IDs');
     $overview = overviewStats()->overview();
     same(76, array_column($overview['servers'], 'plays', 'name')['Silo'], '75 plus one, no repeated bucket');
@@ -1372,16 +1506,17 @@ test('stats: boot adds "My stats" for subscribers and "Stats overview" for staff
 
     $routes = \Illuminate\Support\Facades\Route::$routes;
     same([
-        'GET stats extensions.paywarr-stats', 'GET stats/history extensions.paywarr-stats.history', 'GET stats/playback extensions.paywarr-stats.playback',
+        'GET stats extensions.paywarr-stats', 'GET stats/history extensions.paywarr-stats.history', 'GET stats/period extensions.paywarr-stats.period', 'GET stats/playback extensions.paywarr-stats.playback',
         'GET stats/poster/{number} extensions.paywarr-stats.poster',
         'GET stats/admin extensions.paywarr-stats.admin', 'GET stats/admin/poster/{number} extensions.paywarr-stats.admin.poster',
     ], array_map(fn ($r) => $r->method . ' ' . $r->uri . ' ' . $r->name, $routes), 'routes');
     same(['web', 'auth'], $routes[0]->middleware, 'logged-in customers only');
     // Each limit with its own key: Laravel otherwise counts every limited page of a customer together (also Paywarr's).
     same(['web', 'auth', 'throttle:60,1,paywarr-stats-history'], $routes[1]->middleware, 'the history: logged in, throttled');
-    same(['web', 'auth', 'throttle:20,1,paywarr-stats-playback'], $routes[2]->middleware, 'the playback check: logged in, throttled (read fresh)');
-    same([['web', 'auth', 'throttle:120,1,paywarr-stats-poster'], ['number' => '[0-9]+']], [$routes[3]->middleware, $routes[3]->wheres], 'posters: logged in, throttled, by number only');
-    same([['web', 'auth'], ['web', 'auth', 'throttle:240,1,paywarr-stats-admin-poster'], ['number' => '[0-9]+']], [$routes[4]->middleware, $routes[5]->middleware, $routes[5]->wheres], 'the overview: logged in; staff checked in the page');
+    same(['web', 'auth', 'throttle:60,1,paywarr-stats-period'], $routes[2]->middleware, 'a period: logged in, throttled');
+    same(['web', 'auth', 'throttle:20,1,paywarr-stats-playback'], $routes[3]->middleware, 'the playback check: logged in, throttled (read fresh)');
+    same([['web', 'auth', 'throttle:120,1,paywarr-stats-poster'], ['number' => '[0-9]+']], [$routes[4]->middleware, $routes[4]->wheres], 'posters: logged in, throttled, by number only');
+    same([['web', 'auth'], ['web', 'auth', 'throttle:240,1,paywarr-stats-admin-poster'], ['number' => '[0-9]+']], [$routes[5]->middleware, $routes[6]->middleware, $routes[6]->wheres], 'the overview: logged in; staff checked in the page');
 });
 
 // New texts may stay English (CLAUDE.md: the owner stopped adding Danish); a Danish line must still be in use.
@@ -1389,6 +1524,9 @@ test('stats: every Danish translation is still in use', function () {
     $code = file_get_contents(__DIR__ . '/../../extensions/Others/PaywarrStats/PaywarrStats.php');
     foreach (glob(__DIR__ . '/../../extensions/Others/PaywarrStats/Concerns/*.php') as $file) {
         $code .= file_get_contents($file);
+    }
+    foreach (glob(__DIR__ . '/../../extensions/Others/PaywarrStats/resources/views/*.php') as $file) {
+        $code .= str_replace('$t(', 'self::t(', file_get_contents($file));
     }
     preg_match_all('/self::t\(\s*\'((?:[^\'\\\\]|\\\\.)*)\'/', $code, $m);
     $used = array_unique(array_map(fn ($t) => strtr($t, ['\\\\' => '\\', "\\'" => "'"]), $m[1]));
@@ -1434,7 +1572,7 @@ test('business: monthly revenue per currency and product, from the billing perio
     $b = business([sub(['price' => 600, 'unit' => 'year', 'product' => 'Yearly']), sub(['price' => 99, 'quantity' => 2, 'product' => 'Family']), sub(['price' => 10, 'unit' => 'week', 'product' => 'Weekly']),
         sub(['price' => 300, 'period' => 3, 'product' => 'Quarter']), sub(['price' => 0, 'plan_type' => 'free', 'product' => 'Free']), sub(['price' => 500, 'plan_type' => 'one-time', 'product' => 'Once']),
         sub(['price' => 20, 'currency' => 'EUR', 'product' => 'Euro']), sub(['price' => 999, 'status' => 'suspended', 'product' => 'Suspended']), sub(['price' => 50, 'trial' => true, 'product' => 'Trial'])]);
-    same(['DKK' => 50 + 198 + 100 + round(10 * 30 / 7, 6), 'EUR' => 20.0], array_map(fn ($v) => round($v, 6), $b['revenue']), 'yearly / 12, x2 quantity, quarterly / 3, weekly x 30/7; free, one-time, suspended and trials left out');
+    same(['DKK' => 50 + 198 + 100 + round(10 * 365 / 84, 6), 'EUR' => 20.0], array_map(fn ($v) => round($v, 6), $b['revenue']), 'yearly / 12, x2 quantity, quarterly / 3, weekly x 365/84; free, one-time, suspended and trials left out');
     same(['Family', 'Quarter', 'Yearly', 'Weekly', 'Euro'], array_column($b['products'], 'product'), 'products by revenue');
 });
 
@@ -1463,11 +1601,16 @@ test('business: paying customers who watch nothing, Discord and requests', funct
     same(null, business([sub()])['requests'], 'unknown without Paywarr 1.23');
 });
 
+test('business: a price per month is the same everywhere', function () {
+    $monthly = fn (string $unit, int $period = 1) => round((new \Paymenter\Extensions\Others\PaywarrStats\BusinessOverview)->monthly(10, 'recurring', $period, $unit), 2);
+    same([10.0, 5.0, 0.83, round(10 * 365 / 84, 2), round(10 * 365 / 12, 2)], [$monthly('month'), $monthly('month', 2), $monthly('year'), $monthly('week'), $monthly('day')], 'a year is 12 months, a week 84/365 of one');
+});
+
 test('business: trial days given in admin count as a trial', function () {
     $stats = overviewStats();
     $service = (object) ['id' => 9, 'status' => 'active', 'price' => 0, 'quantity' => 1, 'currency_code' => 'DKK', 'created_at' => null, 'updated_at' => null, 'expires_at' => null,
         'user' => (object) ['first_name' => 'Fie', 'last_name' => '', 'email' => 'fie@example.com', 'properties' => []],
-        'product' => (object) ['name' => 'Jellyfin Plus', 'settings' => [], 'server' => (object) ['extension' => 'Wizarr', 'name' => 'Jellyfin']],
+        'product' => (object) ['name' => 'Jellyfin Plus', 'settings' => [], 'server' => (object) ['extension' => 'Paywarr', 'name' => 'Jellyfin']],
         'properties' => new \App\Models\PropertyList(['trial_days_given' => '7'])];
     same([true], array_column($stats->businessRows([$service]), 'trial'), 'a trial');
 });
@@ -1480,13 +1623,13 @@ test('business: the page shows it, in Danish too, and rows are read from Payment
     same(3, $overview['business']['paying'], 'three paying customers');
     $overview['business'] = business([sub(['expires_at' => time() + 86400]), sub(['email' => 'ole@example.com', 'name' => 'Ole', 'discord_left' => time()])], [], [], []);
     $html = $stats->adminHtml($overview);
-    foreach (['Monthly revenue', '100.00 DKK', 'Subscriptions per server', 'Media servers', 'History only', 'Renewing soon', 'Revenue per product', 'Not watching', 'Left the Discord', 'Requests used', 'By Ole Test', 'ps-legend'] as $needle) {
+    foreach (['Monthly recurring, media', '100.00 DKK', 'Subscriptions per server', 'Media servers', 'History only', 'Renewing soon', 'Revenue per product', 'Not watching', 'Left the Discord', 'Requests used', 'By Ole Test', 'ps-legend'] as $needle) {
         ok(str_contains($html, $needle), "shows \"$needle\"");
     }
     $da = inLocale('da', fn () => $stats->adminHtml($overview));
     ok(str_contains($da, 'Månedlig indtægt') && str_contains($da, '100,00 DKK'), 'Danish, with a decimal comma');
     $overview['business'] = null;
-    ok(!str_contains($stats->adminHtml($overview), 'Monthly revenue'), 'without it, the rest still shows');
+    ok(!str_contains($stats->adminHtml($overview), 'Monthly recurring, media'), 'without it, the rest still shows');
 });
 
 test('remind inactive: paying customers who watched nothing for N days, once a month; new ones, trials and unknowns left alone', function () {
@@ -1504,7 +1647,7 @@ test('remind inactive: paying customers who watched nothing for N days, once a m
                 public function updateOrCreate($match, $values) { $this->user->props[$match['key']] = $values['value']; $this->user->properties = $this->user->props; }
                 public function pluck($v, $k) { return $this->user->props; }
             }; }
-        }, 'product' => (object) ['name' => 'Jellyfin Plus', 'settings' => $settings, 'server' => (object) ['extension' => 'Wizarr']], 'properties' => new \App\Models\PropertyList($props)];
+        }, 'product' => (object) ['name' => 'Jellyfin Plus', 'settings' => $settings, 'server' => (object) ['extension' => 'Paywarr']], 'properties' => new \App\Models\PropertyList($props)];
     };
     $ole = $make(1, 'ole@example.com', ['wizarr_users:1' => '3:ole:jellyfin']);            // watched in the fixture's history
     $nobody = $make(2, 'nobody@example.com', ['wizarr_users:1' => '8:nobody:jellyfin']);    // nothing
@@ -1518,6 +1661,38 @@ test('remind inactive: paying customers who watched nothing for N days, once a m
     ok(str_contains($sent[0][2], '14 days'), 'how long');
     same([], $stats->remindInactive([$nobody], $now + 86400, $notify), 'not again within a month');
     same([], overviewStats()->remindInactive([$nobody], $now, $notify), 'off without the setting');
+
+    // What nobody can tell is not "watched nothing": the mail goes out by itself.
+    $elsewhere = $make(6, 'west@example.com', ['wizarr_users:1' => '11:west:jellyfin', 'wizarr_server:1' => 'West']);
+    $emby = $make(7, 'emby@example.com', ['wizarr_users:1' => '12:e:emby']);
+    stub('/_test/set', ['servers' => array_values(array_filter(state()['servers'], fn ($row) => $row['server_type'] !== 'emby'))]);
+    same([], $stats->remindInactive([$elsewhere, $emby], $now, $notify), 'a server Tracearr does not watch: no mail');
+    $namesake = $make(8, 'namesake@example.com', ['wizarr_users:1' => '13:ole:jellyfin', 'wizarr_server:1' => 'Second Jellyfin']);
+    stub('/_test/set', ['servers' => [...state()['servers'], ['server_id' => 'second', 'server_name' => 'Second Jellyfin', 'server_type' => 'jellyfin', 'status' => 'up']]]);
+    same([8], $stats->remindInactive([$namesake], $now, $notify), 'another Ole on another server watching does not count for this one');
+    $late = $make(9, 'late@example.com', ['wizarr_users:1' => '14:late:jellyfin']);
+    $reads = (new ReflectionClassConstant($stats, 'INACTIVE_MAX_PLAYS'))->getValue();
+    $busy = new class($reads) extends \Paymenter\Extensions\Servers\Paywarr\TracearrClient {
+        public function __construct(private int $reads) {}
+        public function servers(): array { return [['server_id' => 'j', 'server_name' => 'Jellyfin', 'server_type' => 'jellyfin']]; }
+        public function history(int $since, int $max = 3000): array { return array_fill(0, min($max, $this->reads), ['server_type' => 'jellyfin', 'server_name' => 'Jellyfin', 'user' => ['username' => 'x'], 'started_at' => date('c')]); }
+    };
+    (new ReflectionProperty($stats, 'client'))->setValue($stats, $busy);
+    same([], $stats->remindInactive([$late], $now, $notify), 'more plays than could be read: nobody is told they watched nothing');
+});
+
+test('overview: two customers with one name on two servers are two people', function () {
+    overviewFixture();
+    foreach ([1 => 'North', 3 => 'South'] as $i => $server) {
+        \App\Models\Service::$rows[$i]->properties = new \App\Models\PropertyList(['wizarr_users:1' => '3:anna:jellyfin', 'wizarr_server:1' => $server]);
+    }
+    $row = fn (string $server) => ['server_type' => 'jellyfin', 'server_name' => $server, 'server_id' => strtolower($server), 'username' => 'Anna', 'media_title' => "On $server", 'duration_ms' => 3600000];
+    stub('/_test/set', ['servers' => [...state()['servers'], ...array_map(fn ($name) => ['server_id' => strtolower($name), 'server_name' => $name, 'server_type' => 'jellyfin', 'status' => 'up'], ['North', 'South', 'West'])],
+        'streams' => array_map($row, ['North', 'South', 'West'])]);
+    $live = array_column(overviewStats()->overview()['streams'], null, 'title');
+    same(['Ole Test', 'Two Test', 'Anna'], array_map(fn ($server) => $live["On $server"]['customer']['name'], ['North', 'South', 'West']), 'each by the server; on a third it is nobody Paywarr knows');
+    ok($live['On West']['customer']['unknown'] ?? false, 'and shown as such');
+    same(['Jellyfin Plus'], $live['On North']['customer']['products'], 'and never with the other\'s products');
 });
 
 /* ---------- admin pages: per customer, per server, trends ---------- */
@@ -1538,6 +1713,32 @@ function aCustomer(int $id, string $name, array $extra = []): array
         'products' => ['Jellyfin Plus'], 'status' => 'active', 'trial' => false, 'servers' => ['Jellyfin'], 'paid_total' => 30.0, 'paid_count' => 3,
         'unpaid' => 0, 'unpaid_total' => 0.0, 'currency' => 'USD', 'requests' => null, 'tickets' => 0, 'open_tickets' => 0, 'invoices' => [], 'ticket_list' => []];
 }
+
+test('viewers: one name, or one ID, on two servers is two people; a customer is one everywhere', function () {
+    $stats = overviewStats();
+    $play = fn (string $server, string $name, string $id) => ['server_type' => 'jellyfin', 'server_id' => $server, 'server_name' => $server, 'user' => ['username' => $name, 'server_user_id' => $id],
+        'media_type' => 'movie', 'media_title' => 'Arrival', 'started_at' => date('c', time() - 86400), 'duration_ms' => 3600000, 'watched' => true];
+    $viewers = function (array $plays) use ($stats) {
+        $plays = array_map(fn ($p) => $stats->peopleTracearrPlay($p, []), $plays);
+        $people = new \Paymenter\Extensions\Others\PaywarrStats\PeopleStats($plays, [], time());
+        preg_match('/(\d+) viewers/', $text = $stats->serverYearText($plays, (int) date('Y', time() - 86400)), $year);
+
+        return [(int) ($year[1] ?? -1), array_sum(array_column($people->servers(), 'viewers')), $text];
+    };
+    same([2, 2], array_slice($viewers([$play('North', 'anna', ''), $play('South', 'anna', '')]), 0, 2), 'one name on two servers');
+    same([2, 2], array_slice($viewers([$play('North', 'anna', '7'), $play('South', 'bo', '7')]), 0, 2), 'one ID on two servers');
+    same([1, 1], array_slice($viewers([$play('North', 'anna', '7'), $play('North', 'anna.new', '7')]), 0, 2), 'a new name on one server is the same person');
+    same(1, count(array_unique(array_map(\Paymenter\Extensions\Others\PaywarrStats\PeopleStats::person(...), [aPlay(4, 'North', 'A', 60, 1), aPlay(4, 'South', 'A', 60, 1)]))), 'a customer linked on both');
+});
+
+test('year in review: a list that was cut says from when it counts', function () {
+    $from = strtotime('2026-06-05 12:00');
+    $year = stats()->summarizeYear([aPlay(1, 'Jellyfin', 'Arrival', 120, 0, ['started' => strtotime('2026-07-01 20:00')])], 2026, $from);
+    $html = stats()->wrappedHtml($year);
+    ok(str_contains($html, 'Counted from Jun 5') && !str_contains($html, 'It started on'), 'the customer\'s year');
+    ok(str_contains(stats()->serverYearText([aPlay(1, 'Jellyfin', 'Arrival', 120, 0, ['started' => strtotime('2026-07-01 20:00')])], 2026, $from), 'Counted from Jun 5'), 'the server\'s year');
+    same(null, stats()->summarizeYear([], 2026, strtotime('2025-03-01'))['from'], 'cut before the year began: the whole year');
+});
 
 test('customers: plays, watch time and the trend against the 30 days before; short plays don\'t count', function () {
     $people = new \Paymenter\Extensions\Others\PaywarrStats\PeopleStats([
@@ -1715,14 +1916,14 @@ test('overview: more plays in 30 days than it reads is said', function () {
 test('admin directory: bound repeated Tracearr and Silo cursors', function () {
     global $STUB;
     stub('/_test/set', ['repeat_cursor' => true, 'silo' => ['repeat_cursor' => true]]);
-    $silo = new \Paymenter\Extensions\Others\PaywarrStats\SiloClient($STUB . '/silo', 'sa_full');
+    $silo = new \Paymenter\Extensions\Servers\Paywarr\SiloClient($STUB . '/silo', 'sa_full');
     $trace = new TracearrClient($STUB, 'trr_pub_test');
     foreach ([fn () => $silo->accounts(), fn () => $trace->users()] as $load) {
         stub('/_test/clear-requests');
         try {
             $load();
             throw new RuntimeException('missed cursor cycle');
-        } catch (TracearrException $e) {
+        } catch (WizarrException $e) {
             same(2, count(state()['requests']), 'stop on the first repeated cursor');
         }
     }
@@ -1788,7 +1989,7 @@ test('year in review: shown December and January, the year\'s numbers, top title
     ok(str_contains($none, 'id="wrapped"') && str_contains($none, 'appears here once you have watched'), 'nothing watched yet: a line where the button lands');
     ok(str_contains($html, 'id="wrapped"'), 'the button lands on the section');
     tracearrWithCustomers();
-    $page = stats()->pageHtml(stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette']]), '/stats/poster/', '', $year);
+    $page = stats()->pageHtml(stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin']]), '/stats/poster/', '', $year);
     ok(strpos($page, 'id="wrapped"') !== false && strpos($page, 'id="wrapped"') < strpos($page, 'Recently watched'), 'Wrapped first on My stats');
     ok(!str_contains(stats()->pageHtml(['state' => 'no_data'], '/stats/poster/', '', stats()->summarizeYear([], 2026)), 'id="wrapped"'), 'no stats and no year: only the message');
     ok(str_contains($html, 'data-format="story"') && str_contains($html, 'data-format="square"') && str_contains($html, 'id="ps-wrapped-data"'), 'save as a story or a square image');
@@ -1857,10 +2058,10 @@ test('Silo: Paywarr\'s Silo server is used when Paywarr Stats has no address and
 /** Paywarr's shop-wide settings, as Paywarr 2.19 keeps them (a stand-in for its Wizarr class). */
 function paywarrSettings(?array $settings): void
 {
-    if (!class_exists('Paymenter\Extensions\Servers\Wizarr\Wizarr')) {
-        eval('namespace Paymenter\Extensions\Servers\Wizarr; class Wizarr { public static ?array $settings = null; public static function globalSettings(): ?array { return self::$settings; } }');
+    if (!class_exists('Paymenter\Extensions\Servers\Paywarr\Paywarr')) {
+        eval('namespace Paymenter\Extensions\Servers\Paywarr; class Paywarr { public static ?array $settings = null; public static function globalSettings(): ?array { return self::$settings; } }');
     }
-    \Paymenter\Extensions\Servers\Wizarr\Wizarr::$settings = $settings;
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::$settings = $settings;
     (new ReflectionProperty(PaywarrStats::class, 'paywarrTracearr'))->setValue(null, null);
 }
 
@@ -1896,7 +2097,7 @@ test('Tautulli: used when Paywarr\'s "Watch data from" says Tautulli and Paywarr
     same(1, $mine['movies_watched'], 'movies watched');
     same(['Pilot', 'The Show', 1, 1, 'Living Room'], [$mine['recent'][0]['title'], $mine['recent'][0]['show'], $mine['recent'][0]['season'], $mine['recent'][0]['episode'], $mine['recent'][0]['device']], 'the latest play');
     same(['state' => 'no_data'], $stats->statsFor([['type' => 'plex', 'username' => 'gone']]), 'a removed user: nothing');
-    $plays = (new \Paymenter\Extensions\Others\PaywarrStats\TautulliClient($STUB . '/tautulli', 'tau_test'))->history($now - 86400);
+    $plays = (new \Paymenter\Extensions\Servers\Paywarr\TautulliClient($STUB . '/tautulli', 'tau_test'))->history($now - 86400);
     same([3, 'Home Plex', 'tautulli:43', 'tautulli:100'], [count($plays), $plays[0]['server_name'], $plays[0]['poster_url'], $plays[1]['poster_url']], 'everyone\'s plays of the day, newest first, with the server and posters (an episode: its show)');
 
     $own = new PaywarrStats(['tracearr_url' => $STUB, 'tracearr_api_key' => 'trr_pub_test']);
@@ -1923,10 +2124,11 @@ test('patterns and streaks: the page says which days they are from; with Tautull
     same([12, 1, gmdate('Y-m-d', $now - 364 * 86400)], [$i['longest_streak'], $i['current_streak'], $i['streak_from']], 'streaks: a year of daily totals');
     $html = (new PaywarrStats([]))->pageHtml($mine);
     $range = date('M j', $now - 20 * 86400) . ' – ' . date('M j, Y', $now - 600);
-    ok(str_contains($html, 'Patterns are based on your latest 2 plays, ' . $range . '.'), 'the footer: ' . $range);
+    ok(!str_contains($html, 'Patterns are based on'), 'no profiles: nothing left that counts the latest plays only');
+    $two = (new PaywarrStats([]))->pageHtml(['insights' => ['profiles' => ['' => 1, 'Kids' => 1]] + $i] + $mine);
+    ok(str_contains($two, 'Patterns are based on your latest 2 plays, ' . $range . '.'), 'who watches, and the days it is from: ' . $range);
     ok(str_contains($html, 'Streaks count the days you watched since ' . date('M j, Y', $now - 364 * 86400) . '.'), 'and the streaks\' start');
     ok(str_contains($html, 'Longest streak: 12 days'), 'the 12 days in the hero');
-    ok(substr_count($html, $range) === 2, 'the range also under "When you watch"');
 
     // An older Tautulli without daily totals: the streaks from the latest plays, said so.
     stub('/_test/tautulli', ['users' => [['user_id' => 7, 'username' => 'mette', 'is_active' => 1]], 'history' => [$play(600, 'New'), $play(20 * 86400, 'Older')], 'old_history' => $old, 'plays_by_date' => false]);
@@ -1941,12 +2143,33 @@ test('patterns and streaks: the page says which days they are from; with Tautull
     ], strtotime('2026-01-03 12:00:00'));
     same(['2025-12-30', '2026-01-02', '2025-12-30'], [$insights['from'], $insights['to'], $insights['streak_from']], 'from the plays');
     ok(str_contains(stats()->pageHtml(['state' => 'ok', 'windows' => windows(0, 0, 0, 0, 0, 0), 'genres' => [], 'movies_watched' => 0, 'episodes_watched' => 0,
-        'shows' => [], 'recent' => [], 'posters' => [], 'insights' => $insights]), 'Dec 30, 2025 – Jan 2, 2026'), 'both years named');
+        'shows' => [], 'recent' => [], 'posters' => [], 'insights' => ['profiles' => ['Kids' => 1]] + $insights]), 'Dec 30, 2025 – Jan 2, 2026'), 'both years named');
+});
+
+test('history: "Read further back" reads the rest once, and says when that is not all either', function () {
+    global $STUB;
+    $now = time();
+    $plays = array_map(fn ($n) => ['user_id' => 7, 'user' => 'mette', 'started' => $now - $n * 3600, 'date' => $now - $n * 3600, 'media_type' => 'movie', 'title' => "Film $n", 'rating_key' => $n, 'play_duration' => 1800, 'percent_complete' => 100], range(1, 2100));
+    stub('/_test/tautulli', ['users' => [['user_id' => 7, 'username' => 'mette', 'is_active' => 1]], 'history' => $plays]);
+    paywarrSettings(['play_source' => 'tautulli', 'tautulli_url' => $STUB . '/tautulli', 'tautulli_api_key' => 'tau_test']);
+    \App\Models\Service::$rows = [(object) ['user_id' => 1, 'status' => 'active', 'product' => (object) ['server' => (object) ['extension' => 'Paywarr']], 'properties' => new \App\Models\PropertyList(['wizarr_users:1' => '1:mette:plex'])]];
+    \Illuminate\Support\Facades\Cache::$store = [];
+    $read = fn (bool $all = false) => (new ReflectionMethod(PaywarrStats::class, 'historyForUser'))->invoke(new PaywarrStats([]), (object) ['id' => 1], $all);
+    $page = fn (array $history) => (new PaywarrStats([]))->historyHtml($history, (new PaywarrStats([]))->historyView($history, []), '/stats');
+    $first = $read();
+    same([2000, true, $now - 2000 * 3600], [count($first['plays']), $first['cut'], $first['since']], 'the latest 2,000, whole from the oldest of them');
+    ok(str_contains($page($first), 'href="/stats/history?all=1"') && \Paymenter\Extensions\Others\PaywarrStats\MyStats::of($first, [], $now)['further'], 'more can be asked for');
+    $all = $read(true);
+    same([2100, false, null], [count($all['plays']), $all['cut'], $all['since']], 'all of them');
+    same(2100, count($read()['plays']), 'kept for the pages after it');
+    ok(!str_contains($page($all), 'all=1') && str_contains($page(['cut' => true, 'max' => 10000, 'since' => $now] + $all), 'latest 10,000 plays'), 'nothing more to ask for');
+    \App\Models\Service::$rows = [];
+    paywarrSettings(null);
 });
 
 test('Tautulli: posters only by a title ID, and the key never in an error', function () {
     global $STUB;
-    $client = new \Paymenter\Extensions\Others\PaywarrStats\TautulliClient($STUB . '/tautulli', 'tau_test');
+    $client = new \Paymenter\Extensions\Servers\Paywarr\TautulliClient($STUB . '/tautulli', 'tau_test');
     same('image/png', $client->poster('tautulli:42')['type'] ?? null, 'a poster');
     foreach (['tautulli:7', 'tautulli:0', 'tautulli:4/2', '/api/v1/images/proxy?url=x'] as $bad) {
         same(null, $client->poster($bad), 'nothing for ' . $bad);
@@ -1955,9 +2178,9 @@ test('Tautulli: posters only by a title ID, and the key never in an error', func
     $errors = [];
     foreach ([[$STUB . '/tautulli', 'wrong-secret-key'], ['http://127.0.0.1:1', 'tau_test']] as [$url, $key]) {
         try {
-            (new \Paymenter\Extensions\Others\PaywarrStats\TautulliClient($url, $key, 2))->users();
+            (new \Paymenter\Extensions\Servers\Paywarr\TautulliClient($url, $key, 2))->users();
             $errors[] = '';
-        } catch (TracearrException $e) {
+        } catch (WizarrException $e) {
             $errors[] = $e->getMessage();
         }
     }
@@ -1978,6 +2201,11 @@ test('Paywarr dashboard: the last 30 days as a card, Wrapped in season, nothing 
     $short = $stats->dashboardCardHtml(['state' => 'ok', 'windows' => ['last_30' => ['plays' => 1, 'watch_time_ms' => 25 * 60000]]], '/stats', false);
     ok(str_contains($short, '>25<') && str_contains($short, '>minutes<') && !str_contains($short, '>hours<'), 'under an hour: minutes, not 0 hours');
     same('', $stats->dashboardCardHtml(['state' => 'no_access'], '/stats', true), 'no access: no card');
+});
+test('media experience: a customer without a subscription, and a visitor, get no numbers', function () {
+    same(null, (new PaywarrStats(['tracearr_url' => 'x']))->mediaStats(null), 'a visitor');
+    $code = (string) file_get_contents(__DIR__ . '/../../extensions/Others/PaywarrStats/PaywarrStats.php');
+    ok(preg_match('/function mediaStats\(\$user\): \?array\s*\{\s*if \(!\$user \|\| !\$this->hasSubscription\(\$user\)\)/', $code) === 1, 'the subscription is checked before anything is read');
 });
 test('admin: nothing is folded away; sections are always open', function () {
     $folded = [];
@@ -2085,6 +2313,31 @@ test('overview: measured zero-second expired Silo sessions at EOF are not plays 
     same(200000, $title['watch_ms'], 'verified zero-play wall time excluded, unmatched and genuine records retained');
 });
 
+test('native Silo totals exclude verified expired attempts across history pages without losing real plays', function () {
+    $end = strtotime('2026-12-27T18:00:00Z');
+    $history = [];
+    for ($i = 0; $i < 320; $i++) {
+        $history[] = siloPlay('7', $i < 208 ? 'film-one' : 'film-two', 'Sample film', gmdate('c', $end - $i * 3), [
+            'session_id' => 'expired-' . $i, 'completed' => true, 'played_seconds' => 0, 'start_position_seconds' => 6000, 'end_reason' => 'expired',
+        ]);
+    }
+    for ($i = 0; $i < 4; $i++) {
+        $history[] = siloPlay('7', 'real-' . $i, 'Genuine play ' . $i, gmdate('c', $end - 1000 - $i), ['played_seconds' => 75]);
+    }
+    $summary = ['plays' => 324, 'watched_seconds' => 300, 'since' => '2026-12-21T02:11:00.500Z', 'last_played_at' => gmdate('c', $end)];
+    stub('/_test/set', ['silo' => ['summary' => ['7' => array_fill_keys([7, 30, 365], $summary)], 'history' => ['7' => $history]]]);
+    $stats = siloStats()->statsFor([['type' => 'silo', 'username' => 'mette', 'id' => '7']]);
+    same(['plays' => 4, 'watch_time_ms' => 300000], $stats['windows']['all_time'], 'measured time and genuine short plays remain');
+    same(4, count($stats['recent']), 'only genuine plays remain in the recent list');
+    $count = \Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::nativeSiloPlayCount(...);
+    same(323, $count($summary, [$history[0], $history[0]]), 'the same session only offsets the total once');
+    same(324, $count($summary, [
+        ['ended_at' => '2026-12-21T02:11:00.499Z'] + $history[0],
+        ['ended_at' => '2026-12-27T18:00:00.001Z'] + $history[1],
+        ['session_id' => ''] + $history[2],
+    ]), 'rows outside the exact summary snapshot and unidentifiable records stay out of reconciliation');
+});
+
 test('native Silo EOF expiration needs positive measured zero-play evidence', function () {
     $base = ['measured' => true, 'played_seconds' => 0, 'end_reason' => 'expired',
         'completed' => true, 'start_position_seconds' => 6507, 'duration_seconds' => 6507];
@@ -2097,6 +2350,22 @@ test('native Silo EOF expiration needs positive measured zero-play evidence', fu
     ] as $change) {
         ok(!$invalid($change + $base), 'preserve uncertain or genuine play: ' . json_encode($change));
     }
+});
+
+test('a Tautulli per Plex server: read as one, and a person is asked for where they are', function () use ($STUB) {
+    $now = time();
+    stub('/_test/tautulli', ['users' => [['user_id' => 7, 'username' => 'mette', 'is_active' => 1]], 'history' => [
+        ['date' => $now - 600, 'started' => $now - 600, 'stopped' => $now - 60, 'play_duration' => 540, 'user_id' => 7, 'user' => 'mette', 'friendly_name' => 'mette', 'media_type' => 'movie', 'title' => 'New', 'full_title' => 'New', 'rating_key' => 43, 'percent_complete' => 90, 'watched_status' => 1],
+    ]]);
+    $one = fn () => new \Paymenter\Extensions\Servers\Paywarr\TautulliClient($STUB . '/tautulli', 'tau_test');
+    $both = new \Paymenter\Extensions\Servers\Paywarr\PlaySources([1 => $one(), 3 => $one()]);
+    $id = (string) $one()->users()[0]['id'];
+    same([$id, "3~$id"], array_map(fn ($u) => (string) $u['id'], $both->users()), 'the same person on two servers is two accounts');
+    same(2, count($both->history($now - 86400)), 'plays of both');
+    same(count($one()->userHistory($id)), count($both->userHistory("3~$id")), 'asked of the one that knows them');
+    same($one()->userStats($id), $both->userStats("3~$id"), 'and so are the totals');
+    same('image/png', $both->poster('3~tautulli:42')['type'] ?? null, 'a poster comes from its own');
+    ok(PaywarrStats::isPosterPath('3~tautulli:42') && !PaywarrStats::isPosterPath('3~silo:1'), 'only posters are served');
 });
 
 /* ---------- summary ---------- */

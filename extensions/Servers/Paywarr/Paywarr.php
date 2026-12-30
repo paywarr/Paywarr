@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -60,11 +60,11 @@ use Throwable;
 #[ExtensionMeta(
     name: 'Paywarr',
     description: 'Manages invitations and subscription access for Plex, Jellyfin, Emby and Silo.',
-    version: '2.29.1',
+    version: '2.30.0',
     author: 'Paywarr',
     url: 'https://github.com/paywarr/Paywarr',
 )]
-class Wizarr extends Server
+class Paywarr extends Server
 {
     use Concerns\ClientArea;
     use Concerns\AdditionalServers;
@@ -74,6 +74,8 @@ class Wizarr extends Server
     use Concerns\Requests;
     use Concerns\DirectRequests;
     use Concerns\ArrOperations;
+    use Concerns\Insights;
+    use Concerns\MediaPipeline;
     use Concerns\RequestRefunds;
     use Concerns\Reports;
     use Concerns\Health;
@@ -105,6 +107,7 @@ class Wizarr extends Server
     use Concerns\FriendPass;
     use Concerns\Hub;
     use Concerns\Dashboard;
+    use Concerns\MediaExperience;
     use Concerns\Storefront;
     use Concerns\Posters;
     use Concerns\MailList;
@@ -145,7 +148,7 @@ class Wizarr extends Server
     /** How long after activation the banner says "being prepared" before giving up. */
     private const PREPARING_FOR_SECONDS = 900;
 
-    private const PROP_USERS = 'wizarr_users';
+    public const PROP_USERS = 'wizarr_users';
 
     /** Media servers where Wizarr can actually change a password. */
     private const RESETTABLE_SERVERS = ['jellyfin', 'emby', 'silo'];
@@ -172,13 +175,13 @@ class Wizarr extends Server
     private const TRIAL_OVER_BANNER_SECONDS = 14 * 86400;
 
     /** On the service: the Seerr account this extension imported for it. */
-    private const PROP_SEERR_USER = 'seerr_user_id';
+    public const PROP_SEERR_USER = 'seerr_user_id';
 
     /** On the service, while suspended: the Seerr permissions to give back. */
     private const PROP_SEERR_SAVED_PERMISSIONS = 'seerr_saved_permissions';
 
     /** Which Seerr ("1", "2" or "3") the customer's account is on; missing means the first. */
-    private const PROP_SEERR_INSTANCE = 'seerr_instance';
+    public const PROP_SEERR_INSTANCE = 'seerr_instance';
 
     /** The request limit last set in Seerr ("5/7", "0/" = no limit, "default"), so it is only sent when it changes. */
     private const PROP_SEERR_QUOTA = 'seerr_quota';
@@ -311,6 +314,7 @@ class Wizarr extends Server
             default => ['http://192.168.1.10:8096', 'https://media.example.com', 'Choose the connection type for credential instructions.', 'Address Paymenter uses to reach the server.'],
         };
         $fields = [];
+        $servers = $connection === '' ? [] : $this->playServerOptions($connection);
         foreach ($this->allConfigFields() as $field) {
             $name = $field['name'];
             if (!in_array($name, self::CONNECTION_KEYS, true)) {
@@ -319,12 +323,17 @@ class Wizarr extends Server
             if ($name === 'requests_seerr_instance' && !isset(OwnClient::TYPES[$connection])) {
                 continue;
             }
+            // Nothing to choose from: without Tracearr, or when it does not answer. What was chosen stays.
+            if ($name === 'play_server' && $servers === []) {
+                continue;
+            }
             $fields[] = match ($name) {
                 'connection_type' => array_replace($field, ['default' => $connection]),
                 'host' => array_replace($field, ['placeholder' => $example, 'description' => $addressHelp],
-                    $connection === 'plex' ? ['action' => \Paymenter\Extensions\Servers\Wizarr\Admin\ConnectPlexServer::class] : []),
+                    $connection === 'plex' ? ['action' => \Paymenter\Extensions\Servers\Paywarr\Admin\ConnectPlexServer::class] : []),
                 'public_url' => array_replace($field, ['placeholder' => $access]),
                 'api_key' => array_replace($field, ['label' => $connection === 'plex' ? 'Plex token' : 'API key', 'description' => $credential]),
+                'play_server' => array_replace($field, ['options' => $servers]),
                 default => $field,
             };
         }
@@ -361,6 +370,7 @@ class Wizarr extends Server
                 'name' => 'public_url',
                 'label' => 'Customer URL',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => true,
                 'placeholder' => 'https://media.example.com',
                 'description' => 'Where customers open the media server.',
@@ -377,8 +387,16 @@ class Wizarr extends Server
                 'label' => 'Seerr for requests',
                 'type' => 'select',
                 'required' => false,
-                'options' => array_map(fn ($n) => ['value' => $n, 'label' => 'Seerr ' . $n], ['1', '2', '3']),
+                'options' => self::connectionOptions('seerr'),
                 'description' => 'Select the Seerr connected to this media server to enable requests when it is an additional server on a product.',
+            ],
+            [
+                'name' => 'play_server',
+                'label' => 'This server in Tracearr',
+                'type' => 'select',
+                'required' => false,
+                'options' => [],
+                'description' => 'Empty: found by its name once and then remembered, so either name can change. Choose it when the names differ. Customers see what they watched only on a server that is certain.',
             ],
             [
                 'name' => 'refund_action',
@@ -414,6 +432,7 @@ class Wizarr extends Server
                 'name' => 'more_requests_url',
                 'label' => 'Requests: link to buy more',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'https://shop.example.com/products/extras/extra-requests',
                 'description' => 'Optional. The page of your extra requests product (see "Extra requests" in the README). Shown on the Requests tab as "Buy more requests".',
@@ -437,6 +456,7 @@ class Wizarr extends Server
                 'name' => 'heartbeat_url',
                 'label' => 'Alerts: heartbeat URL',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'https://status.example.com/api/push/abc123',
                 'description' => 'Optional. Opened after every hourly run, e.g. an Uptime Kuma push monitor. It warns you when the hourly run stops (scheduler or server down).',
@@ -447,6 +467,7 @@ class Wizarr extends Server
                 'name' => 'seerr_url',
                 'label' => 'Seerr URL (internal)',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:5055',
                 'description' => 'The Seerr address Paymenter connects to. Use this for included requests and paid request add-ons.',
@@ -455,6 +476,7 @@ class Wizarr extends Server
                 'name' => 'seerr_public_url',
                 'label' => 'Seerr URL (public)',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'https://requests.example.com',
                 'description' => 'Shown as a button to customers who have the add-on.',
@@ -481,6 +503,7 @@ class Wizarr extends Server
                 'name' => 'discord_invite_url',
                 'label' => 'Discord invite link',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'https://discord.gg/...',
                 'description' => 'Shown to customers who are not members yet.',
@@ -509,7 +532,7 @@ class Wizarr extends Server
                 'name' => 'welcome_mail',
                 'label' => 'Send Paywarr\'s welcome mail',
                 'type' => 'checkbox',
-                'description' => 'A welcome mail with the link, three steps to get going, where to watch (the apps for Jellyfin, Emby or Plex) and your Discord, also as "Your new link" when an invitation is made again. Paymenter still sends its own "Service activated" mail: turn that template\'s mail off, or empty the products\' Email template, so customers don\'t get two.',
+                'description' => 'A welcome mail with the link, three steps to get going, where to watch (the apps for Jellyfin, Emby or Plex) and your Discord, also as "Your new link" when an invitation is made again. Paymenter can also send its own "Service activated" email. That template controls delivery for all products.',
             ],
             [
                 'name' => 'welcome_text',
@@ -640,6 +663,7 @@ class Wizarr extends Server
                 'name' => 'tracearr_url',
                 'label' => 'Tracearr URL (internal)',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'http://tracearr:3000',
                 'description' => 'Optional. For "Max streams at once" on products, account sharing on the customer card, and "New on the server". Paywarr Stats uses it too, when it has none of its own.',
@@ -656,6 +680,7 @@ class Wizarr extends Server
                 'name' => 'tautulli_url',
                 'label' => 'Tautulli URL (internal)',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'http://tautulli:8181',
                 'description' => 'Optional, for Plex without Tracearr. Choose Tautulli under "Watch data" to use it. Paywarr Stats uses it too, when it has none of its own.',
@@ -683,6 +708,7 @@ class Wizarr extends Server
                 'name' => 'plex_url',
                 'label' => 'Plex audit URL',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:32400',
                 'description' => 'Optional connection for the Plex share audit. Set up subscription access under Servers.',
@@ -759,6 +785,7 @@ class Wizarr extends Server
                 'name' => 'sonarr_url',
                 'label' => 'Sonarr URL (internal)',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'http://sonarr:8989',
                 'description' => 'Address Paywarr uses to reach Sonarr.',
@@ -775,6 +802,7 @@ class Wizarr extends Server
                 'name' => 'radarr_url',
                 'label' => 'Radarr URL (internal)',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'http://radarr:7878',
                 'description' => 'Address Paywarr uses to reach Radarr.',
@@ -800,6 +828,74 @@ class Wizarr extends Server
                 'type' => 'number',
                 'validation' => 'nullable|integer|min:1',
                 'description' => 'In Radarr, open Settings → Profiles and edit the profile. Use the number at the end of its URL.',
+            ],
+            [
+                'name' => 'lidarr_url',
+                'label' => 'Lidarr URL (internal)',
+                'type' => 'text',
+                'validation' => 'nullable|url:http,https',
+                'required' => false,
+                'placeholder' => 'http://lidarr:8686',
+                'description' => 'Address Paywarr uses to reach Lidarr.',
+            ],
+            [
+                'name' => 'lidarr_api_key',
+                'label' => 'Lidarr API key',
+                'type' => 'password',
+                'required' => false,
+                'encrypted' => true,
+                'description' => 'Find it in Lidarr under Settings → General.',
+            ],
+            [
+                'name' => 'prowlarr_url',
+                'label' => 'Prowlarr URL (internal)',
+                'type' => 'text',
+                'validation' => 'nullable|url:http,https',
+                'required' => false,
+                'placeholder' => 'http://prowlarr:9696',
+                'description' => 'Address Paywarr uses to reach Prowlarr.',
+            ],
+            [
+                'name' => 'prowlarr_api_key',
+                'label' => 'Prowlarr API key',
+                'type' => 'password',
+                'required' => false,
+                'encrypted' => true,
+                'description' => 'Find it in Prowlarr under Settings → General.',
+            ],
+            [
+                'name' => 'bazarr_url',
+                'label' => 'Bazarr URL (internal)',
+                'type' => 'text',
+                'validation' => 'nullable|url:http,https',
+                'required' => false,
+                'placeholder' => 'http://bazarr:6767',
+                'description' => 'Address Paywarr uses to reach Bazarr.',
+            ],
+            [
+                'name' => 'bazarr_api_key',
+                'label' => 'Bazarr API key',
+                'type' => 'password',
+                'required' => false,
+                'encrypted' => true,
+                'description' => 'Find it in Bazarr under Settings → General.',
+            ],
+            [
+                'name' => 'uptimekuma_url',
+                'label' => 'Uptime Kuma URL (internal)',
+                'type' => 'text',
+                'validation' => 'nullable|url:http,https',
+                'required' => false,
+                'placeholder' => 'http://uptime-kuma:3001',
+                'description' => 'Address Paywarr uses to reach Uptime Kuma.',
+            ],
+            [
+                'name' => 'uptimekuma_api_key',
+                'label' => 'Uptime Kuma API key',
+                'type' => 'password',
+                'required' => false,
+                'encrypted' => true,
+                'description' => 'Make one in Uptime Kuma under Settings → API Keys. Newer versions also have to turn on the Prometheus API in their settings.',
             ],
             [
                 'name' => 'app_icon',
@@ -874,6 +970,31 @@ class Wizarr extends Server
         ];
     }
 
+    /** Which Sonarr and Radarr a product's direct requests go to, once there is a choice (one for 1080p, one for 4K). */
+    private function requestDestinationFields(array $values): array
+    {
+        $fields = [];
+        foreach (['radarr' => 'Films go to', 'sonarr' => 'Episodes go to'] as $type => $label) {
+            $options = self::connectionOptions($type);
+            if (count($options) > 1 || trim((string) ($values['requests_' . $type] ?? '')) !== '') {
+                $fields[] = ['name' => 'requests_' . $type, 'label' => $label, 'type' => 'select', 'required' => false, 'options' => $options,
+                    'description' => 'For direct requests. Empty: the default connection.'];
+            }
+        }
+
+        return $fields;
+    }
+
+    /** The connections of a type to choose from, by the names staff gave them. */
+    private static function connectionOptions(string $type): array
+    {
+        $names = array_column(Connections::all($type), 'name', 'n');
+        $numbers = $type === 'seerr' ? Connections::numbers($type) : array_keys($names);
+        sort($numbers);
+
+        return array_map(fn (int $n) => ['value' => (string) $n, 'label' => $names[$n] ?? ucfirst($type) . ' ' . $n], $numbers);
+    }
+
     /** Optional Seerr 2 and 3, each connected to another media server. */
     private function extraSeerrFields(): array
     {
@@ -886,6 +1007,19 @@ class Wizarr extends Server
         }
 
         return $fields;
+    }
+
+    /** Asks only the media server. @return array{0: list<int>, 1: array<string, string>} the media servers behind it, and its libraries */
+    public function mediaServer(): array
+    {
+        $client = $this->client();
+        $client->status();
+        $servers = array_filter($client->servers(), fn ($server) => !empty($server['verified']));
+        if ($servers === []) {
+            throw new WizarrException('The connection answered but did not report a verified media server. Check the server address and credentials.');
+        }
+
+        return [array_values(array_map(fn ($server) => (int) $server['id'], $servers)), array_column($client->libraries(), 'name', 'id')];
     }
 
     public function testConfig(): bool|string
@@ -902,7 +1036,7 @@ class Wizarr extends Server
                 return 'The connection answered but did not report a verified media server. Check the server address and credentials.';
             }
 
-            foreach (['1', '2', '3'] as $n) {
+            foreach (array_map('strval', Connections::numbers('seerr')) as $n) {
                 $name = $n === '1' ? 'Seerr' : 'Seerr ' . $n;
                 if (!in_array($n, $this->seerrInstances(), true)) {
                     if (trim((string) $this->config($this->seerrPrefix($n) . 'url')) !== '' || trim((string) $this->config($this->seerrPrefix($n) . 'api_key')) !== '') {
@@ -928,8 +1062,8 @@ class Wizarr extends Server
                 }
             } elseif ($filled = $this->filledDiscordSettings()) {
                 // Often a browser's password filling put something in a Discord field.
-                return 'The server answered, but some Discord fields are filled in and others not (filled: ' . implode(', ', $filled) . '). '
-                    . 'Without Discord, empty those fields (the browser may have filled them in); with Discord, fill in all four.';
+                return __('The server answered, but some Discord fields are filled in and others not (filled: :fields). Without Discord, empty those fields in the Discord settings (the browser may have filled them in); with Discord, fill in all four.',
+                    ['fields' => implode(', ', array_map(fn ($label) => __($label), $filled))]);
             }
 
             return true;
@@ -1000,6 +1134,31 @@ class Wizarr extends Server
             ? ['type' => 'select', 'multiple' => true, 'database_type' => 'array', 'options' => $libraries]
             : ['type' => 'text', 'placeholder' => '2,3'];
 
+        $groupFields = [];
+        $client = $this->isSilo() ? $this->client() : null;
+        if ($client instanceof SiloClient) {
+            $saved = trim((string) ($values['silo_access_group_id'] ?? ''));
+            $options = [];
+            $hint = null;
+            try {
+                $options = $client->accessGroups();
+            } catch (Throwable $e) {
+                $hint = 'Silo access groups could not be read. Check the connection and API permissions.';
+            }
+            if ($saved !== '' && !in_array($saved, array_column($options, 'value'), true)) {
+                $options[] = ['value' => $saved, 'label' => 'Previously selected group (' . $saved . ')'];
+                $hint ??= 'The saved group is no longer listed. Choose an available group before inviting new users.';
+            }
+            $groupFields[] = [
+                'name' => 'silo_access_group_id',
+                'label' => 'Silo access group',
+                'type' => 'select',
+                'required' => false,
+                'options' => $options,
+                'description' => 'Group for new invitations to the main Silo server. Leave empty to use its default group.',
+            ] + ($hint !== null ? ['hint' => $hint] : []);
+        }
+
         return [
             [
                 'name' => 'server_ids',
@@ -1007,6 +1166,7 @@ class Wizarr extends Server
                 'required' => true,
                 'description' => 'The server that provides the main connection.',
             ] + $serverField,
+            ...$groupFields,
             [
                 'name' => 'library_ids',
                 'label' => 'Libraries',
@@ -1033,6 +1193,7 @@ class Wizarr extends Server
                 'name' => 'login_url',
                 'label' => 'Where customers watch',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'https://jellyfin.example.com',
                 'description' => 'Optional fallback for the customer’s Open button. Each connection can provide its own customer URL in Servers.',
@@ -1060,7 +1221,7 @@ class Wizarr extends Server
                 'type' => 'number',
                 'required' => false,
                 'validation' => 'nullable|integer|min:1|max:20',
-                'description' => 'Optional. More at the same time on one subscription are stopped or warned about (the server\'s "Too many streams at once"). Needs Tracearr or Tautulli (Settings -> Connections). Empty: no limit.',
+                'description' => 'Optional. Silo enforces the limit per account in stop mode without monitoring. Shared limits across accounts and warning mode require Tracearr or Tautulli (Settings -> Connections). Empty: no product limit; existing Silo policy is retained.',
             ],
             [
                 'name' => 'free_access',
@@ -1094,8 +1255,9 @@ class Wizarr extends Server
                 'name' => 'direct_arr_requests',
                 'label' => 'Direct Requests with Sonarr/Radarr',
                 'type' => 'checkbox',
-                'description' => 'Use the shared Sonarr/Radarr connections in Paywarr Settings for this product. Grants access through Requests included or a paid request package. One credit per movie or missing episode.',
+                'description' => 'Use Sonarr and Radarr directly for this product. Grants access through Requests included or a paid request package. One credit per movie or missing episode.',
             ],
+            ...$this->requestDestinationFields((array) $values),
             [
                 'name' => 'seerr_included',
                 'label' => 'Requests included',
@@ -1126,6 +1288,9 @@ class Wizarr extends Server
         Security\Security::register();
         require __DIR__ . '/routes.php';
         View::addNamespace('wizarr', __DIR__ . '/resources/views');
+        if (class_exists(\Livewire\Livewire::class)) {
+            \Livewire\Livewire::component('paywarr-shop-application', AccessControl\ShopApplication::class);
+        }
         // Once: the shop-wide settings from the server(s) to Paywarr → Settings.
         self::migrateSettings();
 
@@ -1194,6 +1359,7 @@ class Wizarr extends Server
         Event::listen('footer', fn () => $this->renderStatusBar());
         // "Send me news and offers by mail" on sign-up and Account (MailList).
         self::ensureMailListField();
+        Event::listen('footer', fn () => AccessControl\ShopPortal::verificationFooter());
         Event::listen('footer', fn () => $this->renderCheckoutOptIn());
         Event::listen('footer', fn () => $this->renderMailListAsk());
         // A friend's link: the note, and the code put in the cart (Loyalty).
@@ -1216,6 +1382,7 @@ class Wizarr extends Server
         // Deleting a customer in Paymenter removes their services in the
         // database only, without any hook. Remove their access first.
         User::deleting(fn (User $user) => $this->beforeUserDeleted($user));
+        User::deleted(fn () => self::afterUserDeleted());
 
         // Maintenance mode (Maintenance): only while a notice with it is planned or on.
         try {
@@ -1227,15 +1394,28 @@ class Wizarr extends Server
             // No database yet (installing): nothing is planned.
         }
 
-        if ($this->discordConfigured() && $this->truthy($this->config('discord_gate_shop'))) {
-            ShopGate::$extension = $this;
-            app('router')->pushMiddlewareToGroup('web', ShopGate::class);
-            // Lets a theme hide the product list on the front page (see "For theme authors" in the README).
-            app()->bind('wizarr.shopLocked', fn () => $this->shopAccessForCurrentUser() !== 'allow');
-        }
+        // The shop's pages: the private storefront (Access Control; Public changes nothing) and, when on, Discord membership.
+        ShopGate::$extension = $this;
+        ShopGate::$discord = $this->discordConfigured() && $this->truthy($this->config('discord_gate_shop'));
+        app('router')->pushMiddlewareToGroup('web', ShopGate::class);
+        // Lets a theme hide the product list on the front page (see "For theme authors" in the README).
+        app()->bind('wizarr.shopLocked', fn () => ShopGate::locked());
+        app()->bind('wizarr.guestLocked', fn () => ShopGate::guestLocked());
+        // And every purchase again inside its transaction, whatever the page or theme.
+        AccessControl\AdmissionGuard::register();
+        AccessControl\AdmissionPayments::register();
 
         // The theme's front page: what each subscription includes (see Storefront).
-        app()->bind('wizarr.storefront', fn () => $this->storefront());
+        app()->bind('wizarr.storefront', fn () => once(fn () => $this->storefront()));
+        // A few posters for a design's decoration, under the same setting as the showcase.
+        app()->bind('wizarr.showcase', fn () => $this->showcaseImages(8));
+        // Everything of the signed-in customer's media servers, for a design that draws it (docs/media-experience.md).
+        app()->bind('wizarr.media', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->mediaExperience(\Illuminate\Support\Facades\Auth::user()) : []);
+        // Shown before a ticket is written: what is known to be wrong for this customer, and the quicker ways to an answer.
+        app()->bind('paywarr.support', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->supportFirst(\Illuminate\Support\Facades\Auth::user()) : []);
+        // The number at Tickets in the menu, and the ticket page that takes it away again.
+        app()->bind('paywarr.replies', fn () => \Illuminate\Support\Facades\Auth::check() ? TicketReplies::unread(\Illuminate\Support\Facades\Auth::user()) : 0);
+        View::composer('tickets.show', fn ($view) => TicketReplies::open($view->getData()['ticket']));
         app()->bind('wizarr.watchLinks', fn () => \Illuminate\Support\Facades\Auth::check() ? $this->navWatchLinks(\Illuminate\Support\Facades\Auth::user()) : []);
 
         // The dashboard shortcuts are separate from the site links, which the mobile drawer also shows.
@@ -1259,23 +1439,23 @@ class Wizarr extends Server
                 return [];
             }
             $items = [];
-            // Where to watch, with a dot for how the servers are doing; or, before the user exists, "Create your user".
+            // Put server and setup shortcuts in Watch. The status signal belongs under Support.
             $nb = fn (string $text) => str_replace(' ', "\u{00A0}", $text); // one line each in the top bar
             $links = $this->navWatchLinks($user);
             if ($links) {
-                $dot = $this->navStatusDot($user);
-                $watchItems = array_map(fn ($watch) => ['name' => $nb($dot . ' ' . $watch['label']), 'url' => $watch['url'], 'spa' => false], $links);
+                $watchItems = array_map(fn ($watch) => ['name' => $watch['label'], 'url' => $watch['url'], 'spa' => false], $links);
                 $items[] = (count($watchItems) === 1 ? $watchItems[0] : ['name' => self::t('Watch'), 'children' => $watchItems])
-                    + ['spa' => false, 'icon' => 'ri-play-circle', 'priority' => 5];
+                    + ['spa' => false, 'icon' => 'ri-play-circle', 'priority' => 5, 'paywarr_place' => 'watch'];
             } elseif ($invites = $this->navInviteLinks($user)) {
                 // One item; with several waiting users a menu, one per subscription or server.
                 $items[] = count($invites) === 1
-                    ? ['name' => $nb('✨ ' . self::t('Create your user')), 'url' => $invites[0]['url'], 'spa' => false, 'icon' => 'ri-user-add', 'priority' => 5]
-                    : ['name' => $nb('✨ ' . self::t('Create your user')), 'spa' => false, 'icon' => 'ri-user-add', 'priority' => 5,
+                    ? ['name' => $invites[0]['label'], 'url' => $invites[0]['url'], 'spa' => false, 'icon' => 'ri-user-add', 'priority' => 5, 'paywarr_place' => 'watch']
+                    : ['name' => self::t('Set up access'), 'spa' => false, 'icon' => 'ri-user-add', 'priority' => 5, 'paywarr_place' => 'watch',
                         'children' => array_map(fn ($l) => ['name' => $l['label'] !== self::t('Create your user') ? trim(str_replace(trim(self::t('Create your user on :server', ['server' => ''])), '', $l['label'])) : (($l['product'] ?? '') ?: $l['label']), 'url' => $l['url'], 'spa' => false], $invites)];
             }
             // "My <site>": the page, and what's on now.
             $children = [['name' => self::t('Dashboard'), 'url' => $this->hubUrl(), 'spa' => false],
+                ['name' => self::t('Watch'), 'url' => $this->routeOr('extensions.wizarr.watch', '/paywarr/watch'), 'spa' => false],
                 ['name' => self::t('My devices'), 'url' => $this->routeOr('extensions.wizarr.devices', '/paywarr/devices'), 'spa' => false]];
             if (Cache::remember('wizarr:yearly:' . $user->id, 600, fn () => $this->yearlyChoices($user) !== [])) {
                 $children[] = ['name' => self::t('Save with yearly'), 'url' => $this->routeOr('extensions.wizarr.yearly', '/paywarr/yearly'), 'spa' => false];
@@ -1299,8 +1479,14 @@ class Wizarr extends Server
                 $children[] = ['name' => self::t('Report a problem'), 'url' => route('extensions.wizarr.report'), 'spa' => false];
             }
             $unseen = $this->unseenNewsFor($user);
-            $children[] = ['name' => $unseen > 0 ? self::t('What\'s new (:count)', ['count' => $unseen]) : self::t('What\'s new'), 'url' => $this->whatsNewUrl(), 'spa' => false];
-            $children[] = ['name' => self::t('Service status'), 'url' => $this->statusPageUrl(), 'spa' => false];
+            $children[] = ['name' => self::t('What\'s new'), 'url' => $this->whatsNewUrl(), 'spa' => false, 'count' => $unseen,
+                'count_says' => self::t(':count unread updates', ['count' => $unseen])];
+            $status = match ($this->navStatusDot($user)) {
+                '🔴' => ['kind' => 'outage', 'label' => self::t('Server outage')],
+                '🟠' => ['kind' => 'maintenance', 'label' => self::t('Server maintenance')],
+                default => null,
+            };
+            $children[] = ['name' => self::t('Service status'), 'url' => $this->statusPageUrl(), 'spa' => false, 'status' => $status];
             $items[] = ['name' => $nb(self::t('My :name', ['name' => $this->siteName()])), 'url' => $this->hubUrl(), 'children' => $children, 'spa' => false, 'icon' => 'ri-apps-2', 'priority' => 8];
             if ($this->requestKinds($user) !== []) {
                 $items[] = ['name' => self::t('Requests'), 'url' => route('extensions.wizarr.requests'), 'icon' => 'ri-movie-2', 'priority' => 10];
@@ -1358,6 +1544,9 @@ class Wizarr extends Server
                 $this->processTrials();
                 $this->recordMissingUserIdsQuietly();
                 $this->sampleArrOperations();
+                Connections::checkAll();
+                $this->renewShared();
+                $this->collectDaily();
                 $this->reportHealth($retry);
             })
                 ->hourly()
@@ -1370,8 +1559,17 @@ class Wizarr extends Server
                 $this->maintenanceTick();
                 $this->monitorStatus();
                 $this->remindWatchParties();
+                $this->sampleScreens();
                 if ((int) date('i') % 5 === 0) {
                     $this->runCapacity();
+                }
+                if ((int) date('i') % 5 === 2 && \Illuminate\Support\Facades\Schema::hasTable('paywarr_admission_seats')) {
+                    // Shop admission seats: lapsed holds and grants, late or refunded payments (also on every payment event).
+                    try {
+                        (new AccessControl\AdmissionPayments)->reconcile();
+                    } catch (\Throwable $e) {
+                        report($e);
+                    }
                 }
             })
                 ->everyMinute()
@@ -1436,7 +1634,7 @@ class Wizarr extends Server
 
         // One invitation per chosen server. Run twice (a retried job), it hands
         // back what exists instead of minting a second seat for one payment.
-        $invitations = $this->syncGrants($service, $settings, $properties);
+        $invitations = $this->syncGrants($service, $this->keepGrantedAdditionalServers($settings, $properties), $properties);
         $this->syncRolesQuietly($service, active: true);
         // Usually nothing yet: Seerr follows once the customer has created their user.
         $this->syncSeerrQuietly($service, 'active');
@@ -1593,7 +1791,7 @@ class Wizarr extends Server
         // A server whose unused link was withdrawn at suspension (or that never
         // got one) gets a new invitation now.
         $after = ExtensionHelper::getServiceProperties($service);
-        foreach ($this->syncGrants($service, $settings, $after) as $grant => $invitation) {
+        foreach ($this->syncGrants($service, $this->keepGrantedAdditionalServers($settings, $properties), $after) as $grant => $invitation) {
             if (!in_array((string) $grant, $before, true) && ($invitation['code'] ?? '') !== '' && empty($invitation['has_user'])) {
                 $this->notifyNewInvitation($service, $this->mailDataFor([$grant => $invitation], $settings));
             }
@@ -1890,6 +2088,11 @@ class Wizarr extends Server
 
         // Silo's own requests, with the package bought.
         $silo = (string) ($properties[self::PROP_SILO_REQUESTS] ?? '');
+        // The synchronization key can include account identities; the final segment is the quota.
+        // Legacy services still have a plain quota (e.g. 10/30, default or off).
+        if (($separator = strrpos($silo, ':')) !== false) {
+            $silo = substr($silo, $separator + 1);
+        }
         if ($silo !== '' && $silo !== 'off') {
             [$limit, $days] = array_pad(explode('/', $silo, 2), 2, '');
             $actions[] = ['type' => 'text', 'label' => self::t('Requests'), 'text' => match (true) {
@@ -1940,7 +2143,7 @@ class Wizarr extends Server
             $label = self::t('Get Plex access');
         }
 
-        return ['type' => 'button', 'label' => $label, 'url' => $url, 'target' => '_blank'];
+        return ['type' => 'button', 'label' => $label, 'url' => $url, 'target' => '_blank', 'paywarr_access' => 'invite'];
     }
 
     /* ------------------------------------------------------------------

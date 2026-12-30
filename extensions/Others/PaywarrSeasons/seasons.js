@@ -835,9 +835,24 @@
         button.setAttribute('aria-label', button.title);
     }
 
+    // On a phone or tablet the button stands in the page's footer: over the page it would lie on text and navigation.
+    const small = matchMedia('(max-width: 1023px)');
+    const place = () => {
+        if (!button) return;
+        const footer = small.matches && [...document.querySelectorAll('footer')].pop();
+        const host = footer || document.body;
+        if (button.parentNode !== host) host.appendChild(button);
+        button.style.position = footer ? 'static' : 'fixed';
+        button.style.zIndex = footer ? 'auto' : '31'; // In the footer it goes under a menu at the bottom of the screen.
+        button.style.margin = footer ? '0 max(0px, calc((100% - 100vw + 32px) / 2)) 8px' : '';
+    };
+    small.addEventListener?.('change', () => button?.isConnected && place());
+
     S.ensure = () => {
-        if (!document.querySelector('[data-paywarr-seasons]')) {
-            // This page has no effect (another page, or turned off): nothing runs.
+        // Keep the fixed canvas and toggle clear of Premium Access, even on Livewire navigation.
+        if (!document.querySelector('[data-paywarr-seasons]') || document.querySelector('[data-shop-buy], .pw-native-progress')
+            || (document.documentElement.hasAttribute('data-pw-still') && !S.cfg.preview)) {
+            // This page has no effect (another page, or turned off, or the visitor stopped the design's movement): nothing runs.
             stop();
             canvas?.remove();
             button?.remove();
@@ -856,19 +871,20 @@
             button = document.createElement('button');
             button.type = 'button';
             button.className = 'paywarr-seasons-toggle';
-            button.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:31;width:40px;height:40px;border-radius:9999px;border:1px solid rgba(255,255,255,.18);background:rgba(15,12,30,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.3)';
+            button.style.cssText = 'position:fixed;left:16px;bottom:16px;z-index:31;width:44px;height:44px;flex:none;border-radius:9999px;border:1px solid rgba(255,255,255,.18);background:rgba(15,12,30,.6);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:20px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,.3)';
             button.addEventListener('click', () => {
                 const off = !isOff();
                 setOff(off);
                 off ? stop() : start();
                 paintButton();
             });
-            document.body.appendChild(button);
         }
+        place();
         paintButton();
-        // A new page can bring another effect (the admin changed it, or the date did).
-        if (raf && S.effect !== S.cfg.effect) reset();
-        S.effect = S.cfg.effect;
+        // A new page can bring another effect (the admin changed it, or the date did), and the admin's preview changes as it is set.
+        const look = JSON.stringify(S.cfg);
+        if (raf && S.look !== look) reset();
+        S.look = look;
         start();
     };
 
@@ -886,5 +902,6 @@
         }
     });
     document.addEventListener('livewire:navigated', () => S.ensure());
+    window.addEventListener('paywarr:still', () => S.ensure());
     S.ensure();
 })();

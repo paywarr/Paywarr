@@ -11,6 +11,12 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\PlaySource;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 use Throwable;
 
 /**
@@ -33,7 +39,11 @@ class PaywarrStats extends Extension
     use Concerns\Wrapped;
     use Concerns\AccountCheck;
     use Concerns\History;
+    use Concerns\Period;
     use Concerns\Playback;
+
+    /** The automatic reminder reads at most this many plays; with more it stays quiet. */
+    private const INACTIVE_MAX_PLAYS = 50000;
 
     /** Numbers are kept this long per customer, so page views do not hit Tracearr. */
     private const CACHE_SECONDS = 600;
@@ -61,6 +71,7 @@ class PaywarrStats extends Extension
                 'name' => 'tracearr_url',
                 'label' => 'Tracearr URL (internal)',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:3000',
                 'description' => 'For Plex, Jellyfin and Emby. How Paymenter reaches Tracearr. Never shown to customers. Leave both Tracearr fields empty to use Paywarr\'s (Tracearr, or Tautulli when Paywarr -> Settings -> Connections -> Watch data says so), or if you only use Silo.',
@@ -77,6 +88,7 @@ class PaywarrStats extends Extension
                 'name' => 'silo_url',
                 'label' => 'Silo URL (internal)',
                 'type' => 'text',
+                'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:8090',
                 'description' => 'For customers on Silo (a Silo server in Paywarr). Silo records plays itself, so no Tracearr is needed for them. Leave both Tracearr fields empty to use Paywarr\'s Silo server, or without Silo.',
@@ -158,19 +170,26 @@ class PaywarrStats extends Extension
             return self::$paywarrTracearr;
         }
         try {
-            // Paywarr 1.37+: Tracearr is under Paywarr -> Settings.
-            $paywarr = 'Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr';
-            if (class_exists($paywarr) && method_exists($paywarr, 'globalSettings') && ($global = $paywarr::globalSettings()) !== null) {
+            // Tracearr (or Tautulli) is under Paywarr -> Settings.
+            $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
+            if (class_exists($paywarr) && ($global = $paywarr::globalSettings()) !== null) {
                 $found = trim((string) ($global['tracearr_url'] ?? '')) !== '' && trim((string) ($global['tracearr_api_key'] ?? '')) !== ''
                     ? ['tracearr_url' => (string) $global['tracearr_url'], 'tracearr_api_key' => (string) $global['tracearr_api_key']] : [];
-                // Paywarr 2.19+: "Watch data from" Tautulli (Plex only).
+                // "Watch data from" Tautulli (Plex only).
                 if (($global['play_source'] ?? '') === 'tautulli') {
                     $found = ['play_source' => 'tautulli', 'tautulli_url' => (string) ($global['tautulli_url'] ?? ''), 'tautulli_api_key' => (string) ($global['tautulli_api_key'] ?? '')];
+                }
+                // More than one connection of that kind, or only a later one that is on.
+                $sources = method_exists($paywarr, 'playSettings') ? (new $paywarr($global))->playSettings() : [];
+                if ($sources !== []) {
+                    $kind = $found['play_source'] ?? 'tracearr';
+                    [$found["{$kind}_url"], $found["{$kind}_api_key"]] = reset($sources);
+                    $found += count($sources) > 1 ? ['sources' => $sources] : [];
                 }
 
                 return self::$paywarrTracearr = $found;
             }
-            foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                 $settings = \App\Helpers\ExtensionHelper::settingsToArray($server->settings);
                 if (trim((string) ($settings['tracearr_url'] ?? '')) !== '' && trim((string) ($settings['tracearr_api_key'] ?? '')) !== '') {
                     return self::$paywarrTracearr = ['tracearr_url' => (string) $settings['tracearr_url'], 'tracearr_api_key' => (string) $settings['tracearr_api_key']];
@@ -193,7 +212,7 @@ class PaywarrStats extends Extension
         }
         $servers = [];
         try {
-            foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->orderBy('id')->get() as $server) {
+            foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->orderBy('id')->get() as $server) {
                 $servers[] = \App\Helpers\ExtensionHelper::settingsToArray($server->settings);
             }
         } catch (Throwable $e) {
@@ -255,6 +274,8 @@ class PaywarrStats extends Extension
         Event::listen('permissions', fn () => [self::PERMISSION => 'View viewing data (Paywarr Stats)']);
         // A card on Paywarr's dashboard: the customer's month in numbers (Wrapped in December and January).
         Event::listen('paywarr.dashboard.cards', fn () => $this->dashboardCard());
+        // The same as data, for a design that draws it (docs/media-experience.md).
+        Event::listen('paywarr.media.stats', fn ($user) => $this->mediaStats($user));
         Event::listen('navigation.dashboard', fn () => [
             'name' => self::t('Stats overview'),
             'route' => 'extensions.paywarr-stats.admin',
@@ -279,6 +300,24 @@ class PaywarrStats extends Extension
 
         return ($html = $this->dashboardCardHtml($stats, route('extensions.paywarr-stats'), self::wrappedYear() !== null && !in_array((string) ($this->config('wrapped') ?? '1'), ['0', 'off', 'false'], true))) !== ''
             ? ['view' => new HtmlString($html)] : [];
+    }
+
+    /** The customer's month: windows, days (date => ms), streak, devices, shows and latest plays with "src", the page's address. Null without plays. */
+    public function mediaStats($user): ?array
+    {
+        if (!$user || !$this->hasSubscription($user)) {
+            return null;
+        }
+        $stats = $this->statsForUser($user);
+        if (($stats['state'] ?? '') !== 'ok') {
+            return null;
+        }
+        $url = route('extensions.paywarr-stats');
+        $pictured = fn (array $rows) => array_map(fn ($row) => array_diff_key($row, ['poster' => 1]) + ['src' => $row['poster'] ? $this->posterSrc($url . '/poster/', $stats, $row['poster']) : null], $rows);
+
+        return ['url' => $url, 'windows' => $stats['windows'], 'movies' => $stats['movies_watched'], 'episodes' => $stats['episodes_watched'], 'genres' => $stats['genres'],
+            'days' => $stats['insights']['activity'], 'weekdays' => $stats['insights']['weekdays'], 'streak' => $stats['insights']['current_streak'], 'devices' => $stats['insights']['devices'],
+            'shows' => $pictured($stats['shows']), 'recent' => $pictured($stats['recent']), 'missing' => array_column($stats['missing'], 'source')];
     }
 
     public function dashboardCardHtml(array $stats, string $url, bool $wrapped): string
@@ -335,10 +374,8 @@ class PaywarrStats extends Extension
             $overview = null;
         }
 
-        return view('layouts.app', [
-            'slot' => new HtmlString($this->adminHtml($overview, rtrim(route('extensions.paywarr-stats.admin'), '/') . '/poster/', (int) Auth::id())),
-            'title' => self::t('Stats overview'),
-        ]);
+        return $this->customerPage('stats-overview', self::t('Stats overview'),
+            $this->adminHtml($overview, rtrim(route('extensions.paywarr-stats.admin'), '/') . '/poster/', (int) Auth::id()), ['overview' => $overview]);
     }
 
     /** GET /stats/admin/poster/{number} */
@@ -416,7 +453,7 @@ class PaywarrStats extends Extension
         $rows = [];
         foreach ($services as $service) {
             $product = $service->product ?? null;
-            if (($product?->server?->extension ?? null) !== 'Wizarr') {
+            if (($product?->server?->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             $settings = $this->settingsArray($product->settings ?? []);
@@ -453,7 +490,7 @@ class PaywarrStats extends Extension
         return $rows;
     }
 
-    /** Unpaid invoices: status, total, currency, due_at. */
+    /** Unpaid invoices: status, total (what is left to pay, as the console's Outstanding), currency, due_at. */
     private function invoiceRows(): array
     {
         if (!class_exists(\App\Models\Invoice::class)) {
@@ -461,7 +498,7 @@ class PaywarrStats extends Extension
         }
         $rows = [];
         foreach (\App\Models\Invoice::with(['items', 'adjustmentNotes'])->where('status', 'pending')->get() as $invoice) {
-            $rows[] = ['status' => 'pending', 'total' => (float) $invoice->total, 'currency' => (string) ($invoice->currency_code ?? ''),
+            $rows[] = ['status' => 'pending', 'total' => (float) $invoice->remaining, 'currency' => (string) ($invoice->currency_code ?? ''),
                 'due_at' => $invoice->due_at ? strtotime((string) $invoice->due_at) : null];
         }
 
@@ -474,14 +511,14 @@ class PaywarrStats extends Extension
      */
     private function requestRows(iterable $services): ?array
     {
-        $paywarr = 'Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr';
+        $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
         if (!class_exists($paywarr) || !method_exists($paywarr, 'requestQuotaOf')) {
             return null;
         }
         $wizarr = new $paywarr([]);
         $byUser = [];
         foreach ($services as $service) {
-            if (($service->status ?? '') === 'active' && ($service->product?->server?->extension ?? null) === 'Wizarr' && $service->user) {
+            if (($service->status ?? '') === 'active' && ($service->product?->server?->extension ?? null) === 'Paywarr' && $service->user) {
                 $byUser[$service->user_id ?? $service->user->id][] = $service;
             }
         }
@@ -540,14 +577,32 @@ class PaywarrStats extends Extension
 
     /**
      * Every media server user Paywarr noted, with the customer and subscription
-     * behind it: "silo|<account ID>", "<type>|<lower-case username>".
+     * behind it: "silo|<account ID>", "<type>|<server>|<lower-case username>"
+     * and "<type>|<lower-case username>" when that says whose it is. 'on': the
+     * names of the server.
      */
     public function customerIndex(): array
     {
         $index = [];
+        $claims = [];
+        // The same user on two subscriptions of one customer: both products, the better status. Another customer's: the active one.
+        $put = function (string $key, array $customer, string $who) use (&$index, &$claims): void {
+            $old = $index[$key] ?? null;
+            if ($old !== null && $claims[$key] === $who) {
+                $customer['products'] = array_values(array_unique([...$old['products'], ...$customer['products']]));
+                $customer['paid_until'] = max($old['paid_until'], $customer['paid_until']);
+                $customer['status'] = in_array('active', [$old['status'], $customer['status']], true) ? 'active' : $customer['status'];
+                $customer['on'] = array_values(array_unique([...$old['on'], ...$customer['on']]));
+            } elseif ($old !== null && ($old['status'] === 'active' || $customer['status'] !== 'active')) {
+                return;
+            }
+            $index[$key] = $customer;
+            $claims[$key] = $who;
+        };
+        $names = []; // "type|username" => customers and servers that have it
         $services = Service::with(['properties', 'product.server', 'user'])->whereIn('status', ['active', 'suspended'])->get();
         foreach ($services as $service) {
-            if ($service->product?->server?->extension !== 'Wizarr') {
+            if ($service->product?->server?->extension !== 'Paywarr') {
                 continue;
             }
             $user = $service->user;
@@ -558,27 +613,31 @@ class PaywarrStats extends Extension
                 'status' => (string) $service->status,
                 'paid_until' => $service->expires_at ? date('Y-m-d', strtotime((string) $service->expires_at)) : null,
             ];
-            foreach ($this->mediaAccounts([$service->properties->pluck('value', 'key')->all()]) as $account) {
-                $key = $account['type'] === 'silo' ? 'silo|' . $account['id'] : $account['type'] . '|' . strtolower($account['username']);
-                if (isset($index[$key])) {
-                    // Two subscriptions on one user: both products, the better status.
-                    $index[$key]['products'] = array_values(array_unique([...$index[$key]['products'], ...$customer['products']]));
-                    $index[$key]['status'] = in_array('active', [$index[$key]['status'], $customer['status']], true) ? 'active' : $customer['status'];
-                    $index[$key]['paid_until'] = max($index[$key]['paid_until'], $customer['paid_until']);
-                } else {
-                    $index[$key] = $customer;
+            $who = (string) ($service->user_id ?? $user->id ?? $customer['email']);
+            foreach ($this->accountsOf([$service]) as $account) {
+                $on = PlaybackCheck::servers($account);
+                $mine = $customer + ['on' => $on];
+                $name = $account['type'] . '|' . strtolower($account['username']);
+                foreach ($on as $server) {
+                    $put($account['type'] . '|' . $server . '|' . strtolower($account['username']), $mine, $who);
+                }
+                foreach (array_unique($account['type'] === 'silo' ? ['silo|' . $account['id'], $name] : [$name]) as $key) {
+                    $put($key, $mine, $who);
+                    $names[$key]['who'][$who] = true;
+                    $names[$key]['on'][implode('|', $on)] = true;
                 }
                 // Tracearr (3.3+) names Silo users by username, Silo itself by ID: both find them.
-                if ($account['type'] === 'silo') {
-                    $index['silo|' . strtolower($account['username'])] = $index[$key];
-                    if ($account['server'] !== '') {
-                        foreach (['id' => $account['id'], 'name' => strtolower($account['username'])] as $kind => $value) {
-                            if ($value !== '') {
-                                $index[PlaybackCheck::siloKey($account['server'], $kind, $value)] = $customer;
-                            }
-                        }
+                foreach ($account['type'] === 'silo' && $account['server'] !== '' ? ['id' => $account['id'], 'name' => strtolower($account['username'])] : [] as $kind => $value) {
+                    if ($value !== '') {
+                        $put(PlaybackCheck::siloKey($account['server'], $kind, $value), $mine, $who);
                     }
                 }
+            }
+        }
+        // One name on two servers, for two customers: only the server tells whose it is.
+        foreach ($names as $key => $claim) {
+            if (count($claim['who']) > 1 && count($claim['on']) > 1) {
+                unset($index[$key]);
             }
         }
 
@@ -602,33 +661,37 @@ class PaywarrStats extends Extension
         }
         $now ??= time();
         $since = $now - $days * 86400;
-        $paywarr = 'Paymenter\\Extensions\\Servers\\Wizarr\\Wizarr';
+        $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
         $notify ??= function (Service $service, string $title, string $text, array $button) use ($paywarr, $days) {
-            if (!class_exists($paywarr) || !method_exists($paywarr, 'notifyCustomer')) {
+            if (!class_exists($paywarr)) {
                 return false;
             }
-            // Paywarr 1.36+: its "Watched nothing for a while" mail, with new titles (editable under Mail).
-            if (method_exists($paywarr, 'remindInactiveMail')) {
-                return (new $paywarr([]))->forService($service)->remindInactiveMail($service, $days) !== [];
-            }
 
-            // Paywarr 1.35+: tagged, so the customer can unsubscribe from just these.
-            $kind = (new \ReflectionMethod($paywarr, 'notifyCustomer'))->getNumberOfParameters() >= 8 ? ['kind' => 'reminders'] : [];
-
-            return (new $paywarr([]))->forService($service)->notifyCustomer($service, $title, $text, $button, ...$kind) !== [];
+            // Paywarr's "Watched nothing for a while" mail (editable under Mail).
+            return (new $paywarr([]))->forService($service)->remindInactiveMail($service, $days) !== [];
         };
         $services ??= Service::with(['properties', 'product.server', 'product.settings', 'user.properties'])->whereIn('status', ['active'])->get();
 
-        // Who watched since then: Tracearr by name, Silo per account.
+        // Who watched since then: Tracearr by name and server, Silo per account.
         $watched = null;
+        $watches = [];
         if ($this->watchConfigured()) {
             try {
                 $watched = [];
-                foreach ($this->client()->history($since) as $play) {
-                    $watched[strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? ''))] = true;
+                foreach ($this->client()->servers() as $server) {
+                    if (empty($server['historical'])) {
+                        $watches[strtolower((string) ($server['server_type'] ?? ''))][strtolower(trim((string) ($server['server_name'] ?? '')))] = true;
+                    }
+                }
+                $plays = $this->client()->history($since, self::INACTIVE_MAX_PLAYS);
+                if ((PlaySources::reach($plays, self::INACTIVE_MAX_PLAYS) ?? 0) > $since) {
+                    throw new \RuntimeException('more than ' . number_format(self::INACTIVE_MAX_PLAYS) . ' plays in ' . $days . ' days, so it is not known who watched nothing');
+                }
+                foreach ($plays as $play) {
+                    $watched[strtolower((string) ($play['server_type'] ?? '')) . '|' . strtolower((string) ($play['user']['username'] ?? ''))][strtolower(trim((string) ($play['server_name'] ?? '')))] = true;
                 }
             } catch (Throwable $e) {
-                Log::warning('Paywarr Stats: no inactivity reminders today, Tracearr did not answer: ' . $e->getMessage());
+                Log::warning('Paywarr Stats: no inactivity reminders today, ' . $this->watchName() . ': ' . $e->getMessage());
 
                 return [];
             }
@@ -636,7 +699,7 @@ class PaywarrStats extends Extension
 
         $reminded = [];
         foreach ($services as $service) {
-            if (($service->status ?? '') !== 'active' || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+            if (($service->status ?? '') !== 'active' || ($service->product?->server?->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             $settings = $this->settingsArray($service->product->settings ?? []);
@@ -648,7 +711,7 @@ class PaywarrStats extends Extension
             if ($created !== null && $created > $since) {
                 continue; // too new to have missed anything
             }
-            $accounts = $this->mediaAccounts([$props]);
+            $accounts = $this->accountsOf([$service]);
             if (!$accounts) {
                 continue; // no user yet: Paywarr's own reminder covers that
             }
@@ -670,7 +733,12 @@ class PaywarrStats extends Extension
                 } elseif ($watched === null) {
                     $unknown = true;
                 } else {
-                    $active = $active || isset($watched[$account['type'] . '|' . strtolower($account['username'])]);
+                    $on = $watches[$account['type']] ?? [];
+                    $names = array_flip(PlaybackCheck::servers($account));
+                    $plays = $watched[$account['type'] . '|' . strtolower($account['username'])] ?? [];
+                    // A play whose server, or an account whose server, is not known counts by the name: better no mail than a wrong one.
+                    $active = $active || isset($plays['']) || ($plays && !array_intersect_key($names, $on)) || array_intersect_key($plays, $names);
+                    $unknown = $unknown || !$on || ($names && !array_intersect_key($names, $on));
                 }
             }
             $user = $service->user;
@@ -714,19 +782,27 @@ class PaywarrStats extends Extension
         $year = null;
         if (($wrappedYear = self::wrappedYear()) !== null && !in_array((string) ($this->config('wrapped') ?? '1'), ['0', 'off', 'false'], true)) {
             try {
-                $year = $this->yearFor($this->mediaAccounts(array_map(fn ($service) => $this->propertiesOf($service), $this->servicesOf($user))), $wrappedYear);
+                $year = $this->yearFor($this->accountsOf($this->servicesOf($user)), $wrappedYear);
             } catch (Throwable $e) {
                 Log::info('Paywarr Stats: the year of user ' . $user->id . ' could not be read: ' . $e->getMessage());
             }
         }
 
         $base = rtrim(route('extensions.paywarr-stats'), '/');
-        $days = request()->query('days') === '30' ? 30 : 7;
+        $query = request()->query();
+        $period = $stats !== null && ($stats['state'] ?? '') === 'ok' ? $this->periodFor($user, $query) : '';
 
-        return view('layouts.app', [
-            'slot' => new HtmlString($this->pageHtml($stats, $base . '/poster/', (string) ($user->first_name ?? ''), $year, $days, $base)),
-            'title' => self::t('My stats'),
-        ]);
+        return $this->customerPage('stats', self::t('My stats'), $this->pageHtml($stats, $base . '/poster/', (string) ($user->first_name ?? ''), $year, $period, $base),
+            ['stats' => $stats, 'year' => $year, 'period' => new HtmlString($period), 'days' => ($query['days'] ?? null) === '30' ? 30 : 7, 'base' => $base]);
+    }
+
+    /** One of these pages in the shop's layout. A design may draw it itself, as views/customer/<page>.blade.php, with the same data (docs/theme-contract.md). */
+    private function customerPage(string $page, string $title, string $body, array $data)
+    {
+        $html = view()->exists('customer.' . $page)
+            ? view('customer.' . $page, $data + ['title' => $title, 'body' => $body, 't' => fn (string $text, array $replace = []) => self::t($text, $replace)])->render() : $body;
+
+        return view('layouts.app', ['slot' => new HtmlString($html), 'title' => $title]);
     }
 
     /** GET /stats/poster/{number}: a poster of the customer's own "Recently watched". */
@@ -776,7 +852,11 @@ class PaywarrStats extends Extension
             return null;
         }
 
-        return str_starts_with($path, 'silo:') ? $this->silo()->poster(substr($path, 5)) : $this->client()->poster($path);
+        try {
+            return str_starts_with($path, 'silo:') ? $this->silo()->poster(substr($path, 5)) : $this->client()->poster($path);
+        } catch (Throwable) {
+            return null; // Silo's key may not open the catalog
+        }
     }
 
     /** A poster's fingerprint, for its address: says which title, tells nothing about where it lives. */
@@ -810,7 +890,7 @@ class PaywarrStats extends Extension
     {
         $list = [];
         foreach (Service::where('user_id', $user->id)->whereIn('status', ['active', 'suspended'])->with(['properties', 'product.server'])->get() as $service) {
-            if ($service->product?->server?->extension === 'Wizarr') {
+            if ($service->product?->server?->extension === 'Paywarr') {
                 $list[] = $service;
             }
         }
@@ -821,7 +901,7 @@ class PaywarrStats extends Extension
     /** Re-read local grants before serving any personal cache, including posters. */
     private function currentMediaAccounts($user): array
     {
-        return $this->mediaAccounts(array_map(fn ($service) => $this->propertiesOf($service), $this->servicesOf($user)));
+        return $this->accountsOf($this->servicesOf($user));
     }
 
     /** Partition even last-known data when an endpoint or credential changes. */
@@ -833,7 +913,7 @@ class PaywarrStats extends Extension
         return hash('sha256', serialize([
             $accounts, $watch, $provider['tautulli_url'] ?? null, $provider['tautulli_api_key'] ?? null,
             $this->config('tracearr_url'), $this->config('tracearr_api_key'),
-            $this->config('silo_url'), $this->config('silo_api_key'), $this->config('silo_live_server'),
+            $this->config('silo_url'), $this->config('silo_api_key'), $this->config('silo_live_server'), ...array_filter([self::paywarrTracearr()['sources'] ?? null]),
         ]));
     }
 
@@ -841,7 +921,7 @@ class PaywarrStats extends Extension
     {
         $accounts = $this->currentMediaAccounts($user);
         $scope = $this->viewingScope($accounts);
-        $key = 'paywarr-stats:v4:' . $user->id;
+        $key = 'paywarr-stats:v5:' . $user->id;
         $cached = Cache::get($key);
         if (is_array($cached) && ($cached['scope'] ?? null) === $scope) {
             return $cached['data'];
@@ -851,6 +931,52 @@ class PaywarrStats extends Extension
         Cache::put($key, ['scope' => $scope, 'data' => $stats], ($stats['state'] ?? '') === 'ok' && empty($stats['missing']) ? self::CACHE_SECONDS : self::EMPTY_CACHE_SECONDS);
 
         return $stats;
+    }
+
+    /** mediaAccounts() of a customer's subscriptions, each with 'names': what Paywarr knows its media server as. */
+    private function accountsOf(array $services): array
+    {
+        $paywarr = self::paywarr('serverNames');
+        $source = $this->watchKind() === 'tracearr' ? $this->client() : null;
+
+        return $this->mediaAccounts(array_map(function ($service) use ($paywarr, $source) {
+            $properties = $this->propertiesOf($service);
+            foreach ($paywarr ? array_keys($properties) : [] as $key) {
+                if ($key === 'wizarr_users' || str_starts_with((string) $key, 'wizarr_users:')) {
+                    $suffix = substr((string) $key, strlen('wizarr_users'));
+                    if ($source !== null && method_exists($paywarr, 'statsNativeUserIds')) {
+                        $properties['wizarr_user_ids' . $suffix] = $paywarr->statsNativeUserIds($service, $suffix, $properties);
+                    }
+                    $properties['wizarr_server_names' . $suffix] = $paywarr->serverNames($service, $suffix, $properties);
+                    if (($source instanceof TracearrClient || $source instanceof PlaySources) && method_exists($paywarr, 'tracearrServerId')) {
+                        $properties['tracearr_server_id' . $suffix] = $paywarr->tracearrServerId($service, $suffix, $properties, $source);
+                    }
+                }
+            }
+
+            return $properties;
+        }, $services));
+    }
+
+    /** The Silo accounts that are on the Silo asked here. Every Silo numbers its accounts from 1, so on another it is someone else's. */
+    private function siloAccounts(array $accounts): array
+    {
+        $silo = array_values(array_filter($accounts, fn ($account) => $account['type'] === 'silo'));
+        $names = $silo ? self::paywarr('siloNames')?->siloNames((string) $this->config('silo_url')) : null;
+        if ($names === null) {
+            return $silo;
+        }
+        $names[] = strtolower(trim((string) $this->config('silo_live_server')));
+
+        return array_values(array_filter($silo, fn ($account) => array_intersect(PlaybackCheck::servers($account), $names)));
+    }
+
+    /** Paywarr itself, when it is new enough to have this method. */
+    private static function paywarr(string $method): ?object
+    {
+        $class = '\\Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
+
+        return class_exists($class) && method_exists($class, $method) ? new $class([]) : null;
     }
 
     /**
@@ -872,7 +998,7 @@ class PaywarrStats extends Extension
                 // The media server's name Paywarr recorded for this subscription ("wizarr_server:<server>"),
                 // and (Paywarr 2.24+) the server's own ID of each user ("wizarr_user_ids:<server>": "localId:id,...").
                 $suffix = substr((string) $key, strlen('wizarr_users'));
-                $server = trim((string) ($properties['wizarr_server' . $suffix] ?? ''));
+                $server = trim((string) ($properties['wizarr_server' . $suffix] ?? '')) ?: ($properties['wizarr_server_names' . $suffix][0] ?? '');
                 $remotes = [];
                 foreach (array_filter(explode(',', (string) ($properties['wizarr_user_ids' . $suffix] ?? ''))) as $pair) {
                     [$local, $remote] = array_pad(explode(':', $pair, 2), 2, '');
@@ -883,10 +1009,12 @@ class PaywarrStats extends Extension
                     $username = rawurldecode($username);
                     $type = strtolower(rawurldecode($type));
                     if ($username !== '') {
-                        // The ID is Paywarr's own for the user (Silo: Silo's account ID); Tracearr matches by name and server.
-                        $same = $type . '|' . strtolower($server) . '|' . strtolower($username);
+                        $linked = (string) ($properties['tracearr_server_id' . $suffix] ?? '');
+                        $same = $type . '|' . ($linked ?: strtolower($server)) . '|' . strtolower($username);
                         $accounts[$same] = ['type' => $type, 'username' => $username, 'id' => $id, 'server' => $server,
-                            'remote' => ($remotes[$id] ?? '') !== '' ? $remotes[$id] : ($accounts[$same]['remote'] ?? '')];
+                            'remote' => ($remotes[$id] ?? '') !== '' ? $remotes[$id] : ($accounts[$same]['remote'] ?? '')]
+                            + ($linked !== '' ? ['tracearr_server_id' => $linked] : [])
+                            + (isset($properties['wizarr_server_names' . $suffix]) ? ['names' => $properties['wizarr_server_names' . $suffix]] : []);
                     }
                 }
             }
@@ -909,13 +1037,12 @@ class PaywarrStats extends Extension
 
     /**
      * The Tracearr identities behind these accounts. The media server's own
-     * user ID first (Paywarr 2.24 keeps it; Silo's is its account ID): it
-     * matches Tracearr's external_user_id whatever the names. Else the same
-     * server type and username (any type for records without one), accounts
-     * not removed; when Tracearr has that name on more servers than the
-     * customer has accounts with it, only the servers Paywarr named count,
-     * and if that doesn't settle it the account is left out rather than
-     * showing someone else's plays.
+     * user ID first (Paywarr 2.24 keeps it): it matches Tracearr's
+     * external_user_id whatever the names (Silo's account ID only together
+     * with the server's name). Else the same
+     * server type and username (any type for records without one) on a server
+     * Paywarr named, accounts not removed. Whatever that doesn't settle is
+     * left out rather than showing someone else's plays.
      *
      * @param  ?callable(): array<string, string>  $serverNames  Tracearr server_id => name, asked only when needed
      * @return string[]
@@ -924,11 +1051,14 @@ class PaywarrStats extends Extension
     {
         $groups = [];
         foreach ($accounts as $mine) {
-            $key = $mine['type'] . '|' . strtolower($mine['username']);
-            $groups[$key] ??= ['type' => $mine['type'], 'username' => $mine['username'], 'mine' => [], 'servers' => [], 'remotes' => [], 'found' => []];
+            // Silo: each account by itself, as its ID counts on its own server only.
+            $linked = (string) ($mine['tracearr_server_id'] ?? '');
+            $key = $mine['type'] . '|' . strtolower($mine['username']) . '|' . $linked
+                . ($mine['type'] === 'silo' ? '|' . ($mine['id'] ?? '') . '|' . ($mine['server'] ?? '') : '');
+            $groups[$key] ??= ['type' => $mine['type'], 'username' => $mine['username'], 'mine' => [], 'servers' => [], 'remotes' => [], 'found' => [], 'linked' => $linked];
             $groups[$key]['mine'][strtolower($mine['server'] ?? '') . '#' . ($mine['id'] ?? '')] = true;
-            if (($mine['server'] ?? '') !== '') {
-                $groups[$key]['servers'][strtolower($mine['server'])] = true;
+            foreach (PlaybackCheck::servers($mine) as $server) {
+                $groups[$key]['servers'][$server] = true;
             }
             $remote = self::sameId((string) ($mine['remote'] ?? '') !== '' ? (string) $mine['remote'] : ($mine['type'] === 'silo' ? (string) ($mine['id'] ?? '') : ''));
             if ($remote !== '') {
@@ -943,9 +1073,18 @@ class PaywarrStats extends Extension
                 }
                 $active[(string) $identity['id']][(string) ($account['server_user_id'] ?? '')] = true;
                 foreach ($groups as $key => $group) {
+                    if ($group['linked'] !== '' && $group['linked'] !== (string) ($account['server_id'] ?? '')) {
+                        continue;
+                    }
                     $sameType = $group['type'] === '' || $group['type'] === strtolower((string) ($account['server_type'] ?? ''));
                     $external = self::sameId((string) ($account['external_user_id'] ?? ''));
                     $sameId = $external !== '' && isset($group['remotes'][$external]);
+                    if ($group['linked'] !== '' && $external !== '' && $group['remotes'] && !$sameId) {
+                        continue;
+                    }
+                    if ($group['type'] === 'silo' && !$sameId && ctype_digit($external)) {
+                        continue; // another Silo account's ID, whatever its name
+                    }
                     if ($sameType && ($sameId || strcasecmp((string) ($account['username'] ?? ''), $group['username']) === 0)) {
                         $groups[$key]['found'][] = ['identity' => (string) $identity['id'], 'server' => (string) ($account['server_id'] ?? ''),
                             'external' => $external, 'account' => (string) ($account['server_user_id'] ?? ''),
@@ -962,12 +1101,18 @@ class PaywarrStats extends Extension
             $found = $group['found'];
             // Every account has its own ID, and Tracearr knows it: that is all. Else
             // (older records, an ID Tracearr writes otherwise) the names, as before.
+            // A Silo's IDs are no proof alone: every Silo numbers its accounts from 1.
             $exact = array_values(array_filter($found, fn ($f) => isset($group['remotes'][$f['external']])));
-            if ($exact && ($group['type'] === 'silo' || count($group['remotes']) >= count($group['mine']))) {
+            if ($group['type'] === 'silo') {
+                $found = $exact ?: $found;
+            }
+            if ($exact && $group['type'] !== 'silo' && count($group['remotes']) >= count($group['mine'])) {
                 $found = $exact;
             } else {
-                $found = array_values(array_filter($found, fn ($f) => $f['name']));
-                if (count(array_unique(array_column($found, 'server'))) > count($group['mine'])) {
+                $found = array_values(array_filter($found, fn ($f) => $f['name'] || ($group['type'] === 'silo' && isset($group['remotes'][$f['external']]))));
+                // The name alone is no proof: it may be someone else's on another server. Only
+                // Tautulli's is: one Plex server, and Plex user names are unique.
+                if ($group['linked'] === '' && array_filter($found, fn ($f) => !str_ends_with($f['server'], TautulliClient::SERVER_ID))) {
                     try {
                         $names ??= $serverNames !== null ? $serverNames() : [];
                     } catch (Throwable $e) {
@@ -982,12 +1127,17 @@ class PaywarrStats extends Extension
                     $found = $named;
                 }
             }
+            if ($group['linked'] !== '' && count(array_unique(array_column($found, 'account'))) > 1) {
+                $this->ambiguousAccounts++;
+
+                continue;
+            }
             foreach ($found as $f) {
                 $mineIn[$f['identity']][$f['account']] = true;
             }
         }
         if ($this->ambiguousAccounts > 0) {
-            Log::info('Paywarr Stats: ' . $this->ambiguousAccounts . ' media account(s) have the same name on more servers in Tracearr than the customer has; left out. Name the servers in Tracearr as in Paywarr to match them.');
+            Log::info('Paywarr Stats: ' . $this->ambiguousAccounts . ' media account(s) left out: Tracearr knows the name, but not on a server Paywarr put the customer on. Name the servers in Tracearr as in Paywarr to match them.');
         }
         $this->sharedIdentities = [];
         foreach ($mineIn as $identity => $own) {
@@ -1027,14 +1177,14 @@ class PaywarrStats extends Extension
         }
         // Silo accounts are asked of Silo itself, unless Tracearr (3.3+) watches Silo; the rest of Tracearr.
         $viaTracearr = $this->tracearrHasSilo();
-        $silo = $viaTracearr ? [] : array_values(array_filter($accounts, fn ($account) => $account['type'] === 'silo'));
+        $silo = $viaTracearr ? [] : $this->siloAccounts($accounts);
         $others = $viaTracearr ? $accounts : array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
         // Each source on its own: one that is down shows its last answer (or nothing), the others as they are.
         $parts = [];
         $missing = [];
         $failure = null;
         $read = function (string $source, callable $fetch) use (&$parts, &$missing, &$failure, $accounts): void {
-            $key = 'paywarr-stats:last:' . strtolower($source) . ':' . $this->viewingScope($accounts);
+            $key = 'paywarr-stats:last2:' . strtolower($source) . ':' . $this->viewingScope($accounts);
             try {
                 $part = $fetch();
             } catch (Throwable $e) {
@@ -1328,33 +1478,43 @@ class PaywarrStats extends Extension
 
     /**
      * One customer's numbers from Silo, for their Silo accounts. Totals come
-     * from Silo's watch summary (at most a year back); everything else from
-     * the latest 200 plays, with titles, genres and series sizes from Silo's
+     * from Silo's watch summary, less verified zero-play expirations in
+     * recent native history. Titles, genres and series sizes come from Silo's
      * catalog where the key may read it.
      */
     private function siloPart(array $accountIds): array
     {
         $part = ['windows' => [], 'genres' => [], 'plays' => [], 'shows' => [], 'movies' => 0, 'year_only' => true];
         $raw = [];
-        foreach (['last_7' => 7, 'last_30' => 30, 'all_time' => 365] as $key => $days) {
+        $windows = ['last_7' => 7, 'last_30' => 30, 'all_time' => 365];
+        foreach ($windows as $key => $days) {
             $part['windows'][$key] = ['plays' => 0, 'watch_time_ms' => 0];
-            foreach ($accountIds as $id) {
-                $summary = $this->silo()->watchSummary($id, $days);
-                $part['windows'][$key]['plays'] += (int) ($summary['plays'] ?? 0);
-                $part['windows'][$key]['watch_time_ms'] += (int) round(1000 * (float) ($summary['watched_seconds'] ?? 0));
-            }
         }
         foreach ($accountIds as $id) {
-            array_push($raw, ...$this->silo()->history($id));
+            $summaries = array_map(fn (int $days) => $this->silo()->watchSummary($id, $days), $windows);
+            $year = $summaries['all_time'];
+            $limit = isset($year['since'], $year['last_played_at'])
+                ? min(self::HISTORY_MAX_PLAYS, max(200, (int) ($year['plays'] ?? 0))) : 200;
+            try {
+                $history = $this->silo()->history($id, $limit);
+            } catch (WizarrException $e) {
+                if ($limit === 200) {
+                    throw $e;
+                }
+                $history = $this->silo()->history($id);
+            }
+            foreach ($summaries as $key => $summary) {
+                $part['windows'][$key]['plays'] += PlaybackSessions::nativeSiloPlayCount($summary, $history);
+                $part['windows'][$key]['watch_time_ms'] += (int) round(1000 * (float) ($summary['watched_seconds'] ?? 0));
+            }
+            $plays = array_values(array_filter($history, fn (array $row) => !PlaybackSessions::expiredWithoutPlayback($row)));
+            array_push($raw, ...array_slice($plays, 0, 200));
         }
         usort($raw, fn ($a, $b) => strcmp((string) ($b['started_at'] ?? ''), (string) ($a['started_at'] ?? '')));
 
         $movies = [];   // content ID => plays
         $series = [];   // lower-case title => details
         foreach ($raw as $play) {
-            if (PlaybackSessions::expiredWithoutPlayback($play)) {
-                continue;
-            }
             $part['plays'][] = $this->siloPlay($play);
             $item = (string) ($play['media_item_id'] ?? '');
             $title = (string) ($play['series_title'] ?? '');
@@ -1421,7 +1581,7 @@ class PaywarrStats extends Extension
             'type' => (string) ($play['media_type'] ?? ''),
             'server' => 'Silo',
             'started_at' => (string) ($play['started_at'] ?? ''),
-            'percent' => !empty($play['completed']) ? 100 : ($duration > 0 ? (int) round(100 * min(1, (float) ($play['watched_seconds'] ?? 0) / $duration)) : null),
+            'percent' => !empty($play['completed']) ? 100 : ($duration > 0 ? (int) round(100 * min(1, (float) ($play['end_position_seconds'] ?? 0) / $duration)) : null),
             'watched_ms' => (int) round(1000 * $seconds),
             'device' => trim((string) ($play['client_name'] ?? '')) ?: trim((string) ($play['device_platform'] ?? '')),
             'transcode' => isset($play['video_decision']) ? $play['video_decision'] === 'transcode' : null,
@@ -1558,7 +1718,7 @@ class PaywarrStats extends Extension
 
     /** The page body. Styled with the theme's colour variables, so it fits any theme, light or dark. */
     public function pageHtml(?array $stats, string $posterBase = '/stats/poster/', string $name = '', ?array $year = null,
-        int $activityDays = 7, string $pageUrl = '/stats'): string
+        string $period = '', string $pageUrl = '/stats'): string
     {
         $e = fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
         $html = '<div id="paywarr-stats" class="container mt-14 ps-personal"><style>' . $this->css()
@@ -1603,7 +1763,10 @@ class PaywarrStats extends Extension
             $stats['episodes_watched'] === 1 ? self::t('1 episode') : self::t(':count episodes', ['count' => $stats['episodes_watched']]),
         ];
         if ($insights['longest_streak'] > 1) {
-            $chips[] = self::t('Longest streak: :count days', ['count' => $insights['longest_streak']]);
+            // The all-time heading above does not hold for it when older plays were not read.
+            $chips[] = $all['plays'] > $insights['sample'] && $insights['streak_from'] !== null
+                ? self::t('Longest streak since :date: :count days', ['count' => $insights['longest_streak'], 'date' => date(self::t('M j, Y'), strtotime($insights['streak_from']))])
+                : self::t('Longest streak: :count days', ['count' => $insights['longest_streak']]);
         }
         $last = $stats['recent'][0] ?? null;
         $html .= '<section class="ps-hero">'
@@ -1627,13 +1790,11 @@ class PaywarrStats extends Extension
         }
         $html .= '</section>';
 
-        if (!empty($insights['activity'])) {
-            $html .= $this->activityHtml($insights['activity'], $activityDays, $pageUrl, $e);
-        }
+        $html .= $period;
 
-        // Periods
+        // The last days in short, when the period's part does not have them.
         $html .= '<div class="ps-periods">';
-        foreach (['last_7' => [self::t('Last 7 days'), 7], 'last_30' => [self::t('Last 30 days'), 30]] as $key => [$label, $daysInPeriod]) {
+        foreach ($period !== '' ? [] : ['last_7' => [self::t('Last 7 days'), 7], 'last_30' => [self::t('Last 30 days'), 30]] as $key => [$label, $daysInPeriod]) {
             $window = $stats['windows'][$key];
             $html .= '<div class="ps-card"><div class="ps-label">' . $e($label) . '</div>'
                 . '<div class="ps-value">' . $e($this->duration($window['watch_time_ms'])) . '</div>'
@@ -1666,44 +1827,15 @@ class PaywarrStats extends Extension
             $html .= '</div>';
         }
 
-        // When you watch, genres, devices
+        // Genres of all time, and who watches. When, where and in what picture: the period's part.
         $html .= '<div class="ps-grid">';
-        if (array_sum($insights['weekdays']) > 0) {
-            $max = max($insights['weekdays']);
-            $names = [1 => self::t('Monday'), 2 => self::t('Tuesday'), 3 => self::t('Wednesday'), 4 => self::t('Thursday'), 5 => self::t('Friday'), 6 => self::t('Saturday'), 7 => self::t('Sunday')];
-            $html .= '<section class="ps-card"><h2>' . $this->icon('when-you-watch') . $e(self::t('When you watch')) . '</h2>'
-                . (!empty($insights['from']) ? '<p class="ps-muted ps-tiny">' . $e($this->rangeText($insights['from'], $insights['to'])) . '</p>' : '')
-                . '<div class="ps-week">';
-            foreach ($insights['weekdays'] as $day => $minutes) {
-                $html .= '<div class="ps-col" title="' . $e($this->duration($minutes * 60000)) . '"><span class="ps-colbar"><span style="height:' . max(3, (int) round(100 * $minutes / $max)) . '%"></span></span><span class="ps-tiny">' . $e(mb_substr($names[$day], 0, 3)) . '</span></div>';
-            }
-            $html .= '</div>';
-            $parts = ['morning' => self::t('Morning'), 'afternoon' => self::t('Afternoon'), 'evening' => self::t('Evening'), 'night' => self::t('Night')];
-            $total = max(1, array_sum($insights['dayparts']));
-            foreach ($parts as $key => $label) {
-                $html .= '<div class="ps-line"><span>' . $e($label) . '</span>' . $bar($insights['dayparts'][$key] / $total) . '<span class="ps-tiny">' . round(100 * $insights['dayparts'][$key] / $total) . '%</span></div>';
-            }
-            $html .= '<div class="ps-pair"><div><div class="ps-label">' . $e(self::t('Favourite day')) . '</div><div class="ps-title">' . $e($names[array_search($max, $insights['weekdays'], true)]) . '</div></div>'
-                . '<div><div class="ps-label">' . $e(self::t('Favourite time')) . '</div><div class="ps-title">' . $e($parts[array_search(max($insights['dayparts']), $insights['dayparts'], true)]) . '</div></div></div>';
-            $html .= '</section>';
-        }
-        if ($stats['genres'] || $insights['devices'] || !empty($insights['profiles'])) {
+        if ($stats['genres'] || !empty($insights['profiles'])) {
             $html .= '<section class="ps-card">';
             if ($stats['genres']) {
                 $top = max($stats['genres']);
                 $html .= '<h2>' . $this->icon('favourite-genres') . $e(self::t('Favourite genres')) . '</h2>';
                 foreach ($stats['genres'] as $genre => $count) {
                     $html .= '<div class="ps-line"><span>' . $e($genre) . '</span>' . $bar($count / max(1, $top)) . '<span class="ps-tiny">' . $e($count) . '</span></div>';
-                }
-            }
-            if ($insights['devices']) {
-                $html .= '<h2>' . $this->icon('where-you-watch') . $e(self::t('Where you watch')) . '</h2>';
-                $sum = array_sum($insights['devices']);
-                foreach ($insights['devices'] as $device => $count) {
-                    $html .= '<div class="ps-line"><span>' . $e($device) . '</span>' . $bar($count / max(1, $sum)) . '<span class="ps-tiny">' . round(100 * $count / max(1, $sum)) . '%</span></div>';
-                }
-                if ($insights['direct_share'] !== null) {
-                    $html .= '<p class="ps-muted ps-small">' . $e(self::t(':percent% played directly, without converting', ['percent' => $insights['direct_share']])) . '</p>';
                 }
             }
             if (!empty($insights['profiles'])) {
@@ -1732,17 +1864,17 @@ class PaywarrStats extends Extension
             $html .= '</div>';
         }
 
-        if ($insights['sample'] > 0) {
-            $foot = $insights['sample'] === 1 ? self::t('Patterns are based on your latest play.') : self::t('Patterns are based on your latest :count plays.', ['count' => $insights['sample']]);
-            if (!empty($insights['from'])) {
-                $foot = $insights['sample'] === 1
-                    ? self::t('Patterns are based on your latest play, :range.', ['range' => $this->rangeText($insights['from'], $insights['to'])])
-                    : self::t('Patterns are based on your latest :count plays, :range.', ['count' => $insights['sample'], 'range' => $this->rangeText($insights['from'], $insights['to'])]);
-            }
-            if (!empty($insights['streak_from']) && ($insights['longest_streak'] > 1 || $insights['current_streak'] > 0)) {
-                $foot .= ' ' . self::t('Streaks count the days you watched since :date.', ['date' => date(self::t('M j, Y'), (int) strtotime($insights['streak_from']))]);
-            }
-            $html .= '<p class="ps-muted ps-tiny ps-foot">' . $e($foot) . '</p>';
+        $foot = [];
+        if ($insights['sample'] > 0 && !empty($insights['profiles'])) {
+            $foot[] = $insights['sample'] === 1
+                ? self::t('Patterns are based on your latest play, :range.', ['range' => $this->rangeText($insights['from'], $insights['to'])])
+                : self::t('Patterns are based on your latest :count plays, :range.', ['count' => $insights['sample'], 'range' => $this->rangeText($insights['from'], $insights['to'])]);
+        }
+        if (!empty($insights['streak_from']) && ($insights['longest_streak'] > 1 || $insights['current_streak'] > 0)) {
+            $foot[] = self::t('Streaks count the days you watched since :date.', ['date' => date(self::t('M j, Y'), (int) strtotime($insights['streak_from']))]);
+        }
+        if ($foot) {
+            $html .= '<p class="ps-muted ps-tiny ps-foot">' . $e(implode(' ', $foot)) . '</p>';
         }
 
         return $html . '</div>';
@@ -1759,45 +1891,6 @@ class PaywarrStats extends Extension
 
         return (substr($from, 0, 4) === substr($to, 0, 4) ? date(self::t('M j'), (int) strtotime($from)) : date($format, (int) strtotime($from)))
             . ' – ' . date($format, (int) strtotime($to));
-    }
-
-    /** Daily activity uses the same timestamp and history coverage as the viewing patterns. */
-    private function activityHtml(array $daily, int $days, string $url, callable $e): string
-    {
-        $days = $days === 30 ? 30 : 7;
-        $daily = array_slice($daily, -$days, preserve_keys: true);
-        $max = max(1, max($daily));
-        $html = '<section class="ps-card ps-activity" id="watching-activity"><header class="ps-activity-head"><div>'
-            . '<h2>' . $this->icon('when-you-watch') . $e(self::t('Viewing activity')) . '</h2>'
-            . '<p class="ps-muted ps-small">' . $e(self::t('Daily watch time from your recent playback history.')) . '</p></div>'
-            . '<nav class="ps-switch" aria-label="' . $e(self::t('Activity period')) . '">';
-        foreach ([7 => self::t('Last 7 days'), 30 => self::t('Last 30 days')] as $option => $label) {
-            $html .= '<a' . ($option === $days ? ' aria-current="true"' : '') . ' href="'
-                . $e($url . '?days=' . $option . '#watching-activity') . '">' . $e($label) . '</a>';
-        }
-        $html .= '</nav></header>';
-        if ($max === 1 && array_sum($daily) === 0) {
-            return $html . '<p class="ps-note ps-muted">' . $e(self::t('No recorded watch time in this period.')) . '</p></section>';
-        }
-        $html .= '<div class="ps-activity-chart ps-picker" style="--ps-days:' . count($daily) . '" role="radiogroup" aria-label="' . $e(self::t('Viewing activity')) . '">';
-        $table = '';
-        foreach ($daily as $date => $milliseconds) {
-            $dateLabel = date(self::t('M j, Y'), strtotime($date));
-            $timeLabel = $this->duration($milliseconds);
-            $height = $milliseconds > 0 ? max(2, (int) round(100 * $milliseconds / $max)) : 0;
-            $tip = $e($dateLabel . ' · ' . $timeLabel);
-            $html .= '<label class="ps-activity-day" title="' . $tip . '"><input type="radio" name="ps-time" aria-label="' . $tip . '"'
-                . ($date === array_key_last($daily) ? ' checked' : '') . '><span style="height:' . $height . '%"></span></label>'
-                . '<span class="ps-day-detail ps-small">' . $tip . '</span>';
-            $table .= '<tr><th scope="row">' . $e($dateLabel) . '</th><td>' . $e($timeLabel) . '</td></tr>';
-        }
-        $dateStyle = self::t('M j');
-        $html .= '</div><div class="ps-activity-axis ps-muted ps-small"><span>' . $e(date($dateStyle, strtotime(array_key_first($daily))))
-            . '</span><span>' . $e(date($dateStyle, strtotime(array_key_last($daily)))) . '</span></div>';
-
-        return $html . '<details class="ps-activity-details"><summary>' . $e(self::t('View by date')) . '</summary>'
-            . '<table><thead><tr><th scope="col">' . $e(self::t('Date')) . '</th><th scope="col">' . $e(self::t('Watch time'))
-            . '</th></tr></thead><tbody>' . $table . '</tbody></table></details></section>';
     }
 
     private function streamDiagnostics(array $stream, callable $escape): string
@@ -1906,7 +1999,7 @@ class PaywarrStats extends Extension
             $unpaid = $business['unpaid'];
             $trials = $business['trials'];
             $html .= $cardsRow([
-                'revenue' => [self::t('Monthly revenue'), $revenue, self::t('Active paid subscriptions, per month')],
+                'revenue' => [self::t('Monthly recurring, media'), $revenue, self::t('Media subscriptions, without trials; a yearly price as a twelfth')],
                 'paying' => [self::t('Paying customers'), (string) $business['paying'], ($business['growth']['new'] === 1 ? self::t('1 new subscription in 30 days') : self::t(':count new subscriptions in 30 days', ['count' => $business['growth']['new']]))],
                 'trials' => [self::t('Trials running'), (string) $trials['running'], $trials['rate'] === null ? self::t('No trial has ended yet') : self::t(':rate% became paying (:converted of :total)', ['rate' => $trials['rate'], 'converted' => $trials['converted'], 'total' => $trials['converted'] + $trials['ended']])],
                 'invoices' => [self::t('Unpaid invoices'), (string) $unpaid['count'], $unpaid['count'] === 0 ? self::t('All paid') : implode(' + ', array_map(fn ($amount, $currency) => $this->money($amount, $currency), $unpaid['amounts'], array_keys($unpaid['amounts']))) . ($unpaid['overdue'] ? ' · ' . self::t(':count overdue', ['count' => $unpaid['overdue']]) : '')],
@@ -2141,7 +2234,7 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-day-details{margin-top:1rem;border-top:1px solid hsl(var(--color-neutral));padding-top:.75rem}#paywarr-stats .ps-day-details summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:600}'
             . '#paywarr-stats .ps-day-details table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.8rem}#paywarr-stats .ps-day-details :is(th,td){text-align:left;padding:.55rem .3rem;overflow-wrap:anywhere;border-bottom:1px solid hsl(var(--color-neutral))}#paywarr-stats .ps-day-details th:first-child{width:33%}#paywarr-stats .ps-day-details :is(th,td):nth-child(2){width:18%;text-align:right}'
             . '#paywarr-stats .ps-axis{display:flex;justify-content:space-between;margin-top:.5rem}'
-            . '#paywarr-stats .ps-rank{position:absolute;top:.4rem;left:.4rem;min-width:1.6rem;height:1.6rem;padding:0 .35rem;display:flex;align-items:center;justify-content:center;border-radius:9999px;font-weight:800;font-size:.8rem;background:hsl(var(--color-primary));color:hsl(var(--color-background))}'
+            . '#paywarr-stats .ps-rank{position:absolute;top:.4rem;left:.4rem;min-width:1.6rem;height:1.6rem;padding:0 .35rem;display:flex;align-items:center;justify-content:center;border-radius:9999px;font-weight:800;font-size:.8rem;background:hsl(var(--color-primary));color:hsl(var(--color-on-primary, var(--color-background)))}'
             . '#paywarr-stats .ps-table{padding:.4rem 1.3rem}'
             . '#paywarr-stats .ps-row{display:flex;gap:1rem;align-items:center;padding:.8rem 0;border-bottom:1px solid hsl(var(--color-neutral))}'
             . '#paywarr-stats .ps-row:last-child{border-bottom:0}'
@@ -2262,9 +2355,12 @@ class PaywarrStats extends Extension
     /** Tracearr, or Paywarr's Tautulli when Paywarr's "Watch data from" says Tautulli (and Stats has no Tracearr of its own). */
     private function client(): PlaySource
     {
-        if ($this->watchKind() === 'tautulli') {
-            $paywarr = self::paywarrTracearr();
-
+        $paywarr = self::paywarrTracearr();
+        $tautulli = $this->watchKind() === 'tautulli';
+        if (isset($paywarr['sources']) && ($tautulli || trim((string) $this->localSetting('tracearr_url')) === '')) {
+            return $this->client ??= new PlaySources(array_map(fn (array $one) => $tautulli ? new TautulliClient(...$one) : new TracearrClient(...$one), $paywarr['sources']));
+        }
+        if ($tautulli) {
             return $this->client ??= new TautulliClient((string) $paywarr['tautulli_url'], (string) $paywarr['tautulli_api_key']);
         }
 
@@ -2298,12 +2394,12 @@ class PaywarrStats extends Extension
     /** A poster path Tracearr or Tautulli gave. */
     public static function isPosterPath(string $path): bool
     {
-        return TracearrClient::isPosterPath($path) || TautulliClient::isPosterPath($path);
+        return PlaySources::isPosterPath($path);
     }
 
     private function silo(): SiloClient
     {
-        return $this->silo ??= new SiloClient((string) $this->config('silo_url'), (string) $this->config('silo_api_key'));
+        return $this->silo ??= new SiloClient((string) $this->config('silo_url'), (string) $this->config('silo_api_key'), timeout: 10, attempts: 1);
     }
 
     /** Whether the address and key of 'tracearr' or 'silo' are filled in. */

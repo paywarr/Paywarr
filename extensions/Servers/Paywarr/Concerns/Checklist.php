@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -27,7 +27,7 @@ trait Checklist
             return null;
         }
         $services = [];
-        foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->with(['product.server', 'product.settings', 'properties'])->get() as $service) {
+        foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->with(['product.server', 'product.settings', 'properties'])->get() as $service) {
             $settings = ExtensionHelper::settingsToArray($service->product->settings ?? []);
             if (in_array($service->status, ['active', 'suspended'], true) && !$this->isGift($settings) && !$this->isTopUp($settings)) {
                 $services[] = $service;
@@ -41,7 +41,6 @@ trait Checklist
             return null;
         }
         $hasUser = false;
-        $accounts = [];
         foreach ($services as $service) {
             $properties = ExtensionHelper::getServiceProperties($service);
             foreach ($properties as $key => $value) {
@@ -49,9 +48,8 @@ trait Checklist
                     $hasUser = true;
                 }
             }
-            $accounts = array_merge($accounts, $this->streamAccounts($properties));
         }
-        $watched = $hasUser && Cache::remember('paywarr:checklist:watched:' . $user->id, 900, fn () => $this->hasWatched($user, $accounts, $services));
+        $watched = $hasUser && Cache::remember('paywarr:checklist:watched:' . $user->id, 900, fn () => $this->hasWatched($services));
         $steps = [
             'user' => [self::t('Create your user'), $hasUser, $this->routeOr('services', '/services')],
             'watch' => [self::t('Watch something'), $watched, $this->navWatchLink($user)['url'] ?? $this->routeOr('services', '/services')],
@@ -72,13 +70,14 @@ trait Checklist
     }
 
     /** Whether any of the accounts played something (Tracearr, or Silo's own history). */
-    private function hasWatched($user, array $accounts, array $services): bool
+    private function hasWatched(iterable $services): bool
     {
         try {
             $source = $this->playSource();
-            if ($source !== null && $accounts) {
-                foreach ($source->history(time() - 31 * 86400, 2000) as $play) {
-                    if (in_array(strtolower(($play['server_type'] ?? '') . '|' . ($play['user']['username'] ?? '')), $accounts, true)) {
+            $accounts = $source !== null ? $this->deviceAccounts($services) : [];
+            if ($accounts) {
+                foreach ($this->recentPlays() as $play) {
+                    if (self::ownsDeviceRow($accounts, $play, (string) ($play['user']['username'] ?? ''))) {
                         return true;
                     }
                 }
@@ -120,11 +119,11 @@ trait Checklist
         foreach ($steps as [$label, $ok, $url]) {
             $rows .= '<a href="' . $e($url) . '" style="display:flex;gap:.7rem;align-items:center;padding:.55rem 0;border-top:1px solid hsl(var(--color-neutral)/.5);' . ($ok ? 'opacity:.6;text-decoration:line-through' : '') . '">'
                 . '<span style="width:1.4rem;height:1.4rem;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:.8rem;'
-                . ($ok ? 'background:hsl(var(--color-primary));color:#fff">✓' : 'border:2px solid hsl(var(--color-neutral))">') . '</span><span>' . $e($label) . '</span></a>';
+                . ($ok ? 'background:hsl(var(--color-primary));color:hsl(var(--color-on-primary,0 0% 100%))">✓' : 'border:2px solid hsl(var(--color-neutral))">') . '</span><span>' . $e($label) . '</span></a>';
         }
         $close = $this->routeOr('extensions.wizarr.checklist.close', '/paywarr/checklist/close');
 
-        return ['view' => new HtmlString('<div class="bg-background-secondary border border-neutral" style="border-radius:1rem;padding:1.1rem 1.3rem;margin-top:1.5rem">'
+        return ['view' => new HtmlString('<div class="bg-background-secondary border border-neutral" style="border-radius:var(--wh-radius,1rem);padding:1.1rem 1.3rem;margin-top:1.5rem">'
             . '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.4rem"><div><div style="font-weight:700;font-size:1.1rem">' . $e(self::t('Getting started')) . '</div>'
             . '<div style="opacity:.7;font-size:.9rem">' . $e(self::t(':done of :all done', ['done' => $done, 'all' => count($steps)])) . '</div></div>'
             . '<form method="post" action="' . $e($close) . '">' . csrf_field() . '<button type="submit" style="opacity:.6;font-size:.85rem">' . $e(self::t('Hide')) . '</button></form></div>'

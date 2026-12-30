@@ -1,12 +1,13 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\OwnClient;
-use Paymenter\Extensions\Servers\Wizarr\PlexServerCredential;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
+use Paymenter\Extensions\Servers\Paywarr\OwnClient;
+use Paymenter\Extensions\Servers\Paywarr\PlexServerCredential;
 use Throwable;
 
 /**
@@ -19,7 +20,7 @@ use Throwable;
 trait Settings
 {
     /** What stays on the Wizarr server in Paymenter. */
-    public const CONNECTION_KEYS = ['connection_type', 'backend', 'media_type', 'host', 'public_url', 'api_key', 'requests_seerr_instance'];
+    public const CONNECTION_KEYS = ['connection_type', 'backend', 'media_type', 'host', 'public_url', 'api_key', 'requests_seerr_instance', 'play_server'];
 
     /** The tabs of Paywarr → Settings and their settings, in order. */
     public const SETTING_TABS = [
@@ -29,11 +30,14 @@ trait Settings
             'anniversary_months', 'anniversary_reward', 'anniversary_amount', 'friend_pass'],
         'Discord' => ['discord_invite_url', 'discord_guild_id', 'discord_client_id', 'discord_client_secret', 'discord_bot_token', 'discord_public_key', 'announce_channel_id',
             'discord_gate_shop', 'discord_suspend_leavers', 'discord_grace_hours'],
-        'Connections' => ['seerr_url', 'seerr_public_url', 'seerr_api_key', 'seerr2_url', 'seerr2_public_url', 'seerr2_api_key', 'seerr3_url', 'seerr3_public_url', 'seerr3_api_key', 'play_source', 'tracearr_url', 'tracearr_api_key', 'tautulli_url', 'tautulli_api_key', 'plex_url', 'plex_token', 'sonarr_url', 'sonarr_api_key', 'radarr_url', 'radarr_api_key', 'radarr_request_root', 'radarr_request_profile'],
+        'Connections' => ['seerr_url', 'seerr_public_url', 'seerr_api_key', 'seerr2_url', 'seerr2_public_url', 'seerr2_api_key', 'seerr3_url', 'seerr3_public_url', 'seerr3_api_key', 'play_source', 'tracearr_url', 'tracearr_api_key', 'tautulli_url', 'tautulli_api_key', 'plex_url', 'plex_token', 'sonarr_url', 'sonarr_api_key', 'radarr_url', 'radarr_api_key', 'radarr_request_root', 'radarr_request_profile',
+            'lidarr_url', 'lidarr_api_key', 'prowlarr_url', 'prowlarr_api_key', 'bazarr_url', 'bazarr_api_key', 'uptimekuma_url', 'uptimekuma_api_key'],
         'Alerts and clean-up' => ['alert_webhook', 'heartbeat_url', 'cleanup_disable_days', 'cleanup_delete_days'],
     ];
 
     private static ?array $settingsMemo = null;
+
+    private static ?array $settingsStored = null;
 
     private static int $settingsMemoAt = 0;
 
@@ -46,20 +50,42 @@ trait Settings
         self::$settingsMemoAt = time();
         $stored = self::storeGet('settings');
         if (!is_array($stored)) {
+            self::$settingsStored = null;
+
             return self::$settingsMemo = null;
         }
         $values = [];
         foreach ($stored as $key => $value) {
             $values[$key] = is_string($value) && str_starts_with($value, 'enc:') ? self::decryptSetting(substr($value, 4)) : $value;
         }
+        self::$settingsStored = $values;
 
-        return self::$settingsMemo = $values;
+        return self::$settingsMemo = Connections::overlay($values);
+    }
+
+    /** What is saved, also for a connection that is turned off: for changing settings, never for using them. */
+    public static function storedSettings(): ?array
+    {
+        self::globalSettings();
+
+        return self::$settingsStored;
     }
 
     public static function forgetGlobalSettings(): void
     {
         self::$settingsMemo = null;
+        self::$settingsStored = null;
         self::$settingsMemoAt = 0;
+        Connections::forget();
+    }
+
+    /** After a connection changed: what was read from it is asked for again. */
+    public static function forgetConnectionCaches(): void
+    {
+        foreach (['wizarr:coming-on', 'paywarr:catalog-tracearr-servers'] as $key) {
+            Cache::forget($key);
+        }
+        \Paymenter\Extensions\Servers\Paywarr\Shared::forget();
     }
 
     /** The settings kept encrypted: keys, secrets, tokens, the alert webhook. */
@@ -87,14 +113,22 @@ trait Settings
             }
             $stored[$key] = in_array($key, $secret, true) && $value !== '' ? 'enc:' . self::encryptSetting($value) : $value;
         }
+        $before = (array) self::storeGet('settings', []);
         self::storePut('settings', $stored);
         self::forgetGlobalSettings();
+        // Another service, or another address of it: what the old one answered is not shown any more.
+        foreach (array_keys($before + $stored) as $key) {
+            if (($key === 'play_source' || str_ends_with($key, '_url')) && ($before[$key] ?? '') !== ($stored[$key] ?? '')) {
+                self::forgetConnectionCaches();
+                break;
+            }
+        }
     }
 
     /** Changes some shop-wide settings and keeps the rest; an empty secret keeps the stored one. */
     public static function updateGlobalSettings(array $changes): void
     {
-        $current = self::globalSettings() ?? [];
+        $current = self::storedSettings() ?? [];
         foreach ($changes as $key => $value) {
             if (in_array($key, self::secretKeys(), true) && ($value === null || $value === '')) {
                 unset($changes[$key]);
@@ -103,7 +137,13 @@ trait Settings
         self::saveGlobalSettings(array_merge($current, $changes), self::secretKeys());
     }
 
-    private static function encryptSetting(string $value): string
+    /** Empties one shop-wide setting. The only way to remove a saved secret: saving an empty one keeps it. */
+    public static function forgetGlobalSetting(string $key): void
+    {
+        self::saveGlobalSettings(array_diff_key(self::storedSettings() ?? [], [$key => true]), self::secretKeys());
+    }
+
+    public static function encryptSetting(string $value): string
     {
         try {
             return \Illuminate\Support\Facades\Crypt::encryptString($value);
@@ -112,7 +152,7 @@ trait Settings
         }
     }
 
-    private static function decryptSetting(string $value): string
+    public static function decryptSetting(string $value): string
     {
         if (str_starts_with($value, 'plain:')) {
             return substr($value, 6);
@@ -142,7 +182,7 @@ trait Settings
                 return $key === 'backend' && $connection === 'silo' ? 'silo' : null;
             }
         }
-        if (!in_array($key, self::CONNECTION_KEYS, true) && in_array($key, self::globalKeys(), true) && ($global = self::globalSettings()) !== null) {
+        if (!in_array($key, self::CONNECTION_KEYS, true) && ($global = self::globalSettings()) !== null && (isset($global[$key]) || in_array($key, self::globalKeys(), true))) {
             return $global[$key] ?? null;
         }
 
@@ -181,7 +221,7 @@ trait Settings
 
                 return null;
             }
-            $servers ??= \App\Models\Server::where('extension', 'Wizarr')->with('settings')->get();
+            $servers ??= \App\Models\Server::where('extension', 'Paywarr')->with('settings')->get();
             if (count(is_array($servers) ? $servers : iterator_to_array($servers)) === 0) {
                 return null; // no server yet: nothing to move
             }

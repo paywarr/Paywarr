@@ -15,7 +15,7 @@ trait InPaywarrMenu
 {
     private static function paywarrMenu(): string
     {
-        return 'Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\PaywarrMenu';
+        return 'Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\PaywarrMenu';
     }
 
     public static function getNavigationGroup(): string|\UnitEnum|null

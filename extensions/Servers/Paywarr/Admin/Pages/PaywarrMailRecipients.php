@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\User;
 use Filament\Actions\Action;
@@ -18,7 +18,7 @@ use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → Mail → Recipients: who is on the mail list, who unsubscribed from
@@ -26,7 +26,7 @@ use Paymenter\Extensions\Servers\Wizarr\Wizarr;
  */
 class PaywarrMailRecipients extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -54,8 +54,8 @@ class PaywarrMailRecipients extends Page implements HasTable
     public static function choices(User $user): array
     {
         $value = fn (string $key) => $user->properties->firstWhere('key', $key)?->value;
-        $list = in_array(strtolower(trim((string) $value(Wizarr::PROP_MAIL_LIST))), self::TRUE, true);
-        $off = Wizarr::mailOff($user, $value);
+        $list = in_array(strtolower(trim((string) $value(Paywarr::PROP_MAIL_LIST))), self::TRUE, true);
+        $off = Paywarr::mailOff($user, $value);
 
         return ['news' => $list, 'events' => $list && !in_array('events', $off, true), 'reminders' => !in_array('reminders', $off, true), 'stats' => !in_array('stats', $off, true),
             'shows' => !in_array('shows', $off, true)];
@@ -63,16 +63,16 @@ class PaywarrMailRecipients extends Page implements HasTable
 
     public function content(Schema $schema): Schema
     {
-        $onList = \App\Models\Property::where('model_type', User::class)->where('key', Wizarr::PROP_MAIL_LIST)->whereIn('value', self::TRUE)->count();
+        $onList = \App\Models\Property::where('model_type', User::class)->where('key', Paywarr::PROP_MAIL_LIST)->whereIn('value', self::TRUE)->count();
         $off = array_fill_keys(['events', 'reminders', 'stats', 'shows'], 0);
-        foreach (\App\Models\Property::where('model_type', User::class)->where('key', Wizarr::PROP_MAIL_OFF)->pluck('value') as $value) {
+        foreach (\App\Models\Property::where('model_type', User::class)->where('key', Paywarr::PROP_MAIL_OFF)->pluck('value') as $value) {
             foreach (array_filter(explode(',', (string) $value)) as $kind) {
                 if (isset($off[$kind])) {
                     $off[$kind]++;
                 }
             }
         }
-        $unsubs = Wizarr::mailCountsSince('mail_unsubs', 30);
+        $unsubs = Paywarr::mailCountsSince('mail_unsubs', 30);
 
         return $schema->components([
             Section::make()->columns(['default' => 2, 'lg' => 6])->schema([
@@ -110,7 +110,7 @@ class PaywarrMailRecipients extends Page implements HasTable
             ->filters([
                 SelectFilter::make('list')->label('Mail list')->options(['on' => 'On the list', 'off' => 'Not on the list'])
                     ->query(function ($query, array $data) {
-                        $on = fn ($q) => $q->where('key', Wizarr::PROP_MAIL_LIST)->whereIn('value', self::TRUE);
+                        $on = fn ($q) => $q->where('key', Paywarr::PROP_MAIL_LIST)->whereIn('value', self::TRUE);
 
                         return match ($data['value'] ?? null) {
                             'on' => $query->whereHas('properties', $on),
@@ -120,7 +120,7 @@ class PaywarrMailRecipients extends Page implements HasTable
                     }),
                 SelectFilter::make('off')->label('Unsubscribed from')->options(['events' => 'Movie nights and challenges', 'reminders' => 'Reminders', 'stats' => 'Stats and surveys', 'shows' => 'News from their shows'])
                     ->query(fn ($query, array $data) => ($data['value'] ?? null)
-                        ? $query->whereHas('properties', fn ($q) => $q->where('key', Wizarr::PROP_MAIL_OFF)->where('value', 'like', '%' . $data['value'] . '%'))
+                        ? $query->whereHas('properties', fn ($q) => $q->where('key', Paywarr::PROP_MAIL_OFF)->where('value', 'like', '%' . $data['value'] . '%'))
                         : $query),
             ])
             ->recordActions([
@@ -135,9 +135,9 @@ class PaywarrMailRecipients extends Page implements HasTable
                         $kinds = (array) ($data['kinds'] ?? []);
                         // News first: switching events on puts them (back) on the list.
                         foreach (['news', 'events', 'reminders', 'stats', 'shows'] as $kind) {
-                            Wizarr::setMailKind($record, $kind, in_array($kind, $kinds, true));
+                            Paywarr::setMailKind($record, $kind, in_array($kind, $kinds, true));
                         }
-                        Wizarr::logAdmin($record, null, 'Mail choices changed: ' . (implode(', ', $kinds) ?: 'none'), (string) (Auth::user()?->email ?? 'admin'));
+                        Paywarr::logAdmin($record, null, 'Mail choices changed: ' . (implode(', ', $kinds) ?: 'none'), (string) (Auth::user()?->email ?? 'admin'));
                         Notification::make()->title('Saved')->success()->send();
                     }),
             ])

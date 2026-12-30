@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -12,7 +12,22 @@ class ArrClient
         private readonly string $baseUrl,
         private readonly string $apiKey,
         private readonly int $timeout = 15,
+        private readonly string $version = 'v3', // Lidarr and Prowlarr have v1.
     ) {}
+
+    /** appName ("Sonarr") and version. */
+    public function status(): array
+    {
+        return $this->call('get', 'system/status');
+    }
+
+    /** Where Radarr or Sonarr keeps its titles: path => path. @return array<string, string> */
+    public function rootFolders(): array
+    {
+        $paths = array_values(array_filter(array_column($this->call('get', 'rootfolder'), 'path'), 'is_string'));
+
+        return array_combine($paths, $paths);
+    }
 
     /** GET /api/v3/calendar between two times; Sonarr with the series. */
     public function calendar(int $from, int $to): array
@@ -22,12 +37,71 @@ class ArrClient
 
     public function queue(): array
     {
-        $response = $this->call('get', 'queue', ['page' => 1, 'pageSize' => 100]);
+        return $this->records('queue', 'queue', 500);
+    }
+
+    /** What was found, added or failed, newest first. */
+    public function history(): array
+    {
+        return $this->records('history', 'history', 250, ['sortKey' => 'date', 'sortDirection' => 'descending']);
+    }
+
+    /** One page of a list, with only the IDs of the title each row is about. */
+    private function records(string $path, string $what, int $size, array $query = []): array
+    {
+        $about = ['includeMovie' => 'true', 'includeSeries' => 'true', 'includeEpisode' => 'true'];
+        $response = $this->call('get', $path, ['page' => 1, 'pageSize' => $size] + $query + $about);
         if (!is_array($response['records'] ?? null)) {
-            throw new RuntimeException('Arr returned an invalid download queue.');
+            throw new RuntimeException("Arr returned an invalid download $what.");
+        }
+        $keep = array_flip(['id', 'title', 'tmdbId', 'tvdbId', 'seasonNumber', 'episodeNumber']);
+        $records = array_map(function ($row) use ($keep) {
+            foreach (is_array($row) ? ['movie', 'series', 'episode'] : [] as $part) {
+                if (is_array($row[$part] ?? null)) {
+                    $row[$part] = array_intersect_key($row[$part], $keep);
+                }
+            }
+
+            return $row;
+        }, $response['records']);
+
+        return ['records' => $records, 'total' => (int) ($response['totalRecords'] ?? count($records))];
+    }
+
+    /** The film or series as this server has it, by its public ID; null when it is not there. */
+    public function known(string $type, int $id): ?array
+    {
+        $movie = $type === 'movie';
+        $key = $movie ? 'tmdbId' : 'tvdbId';
+        foreach ($this->call('get', $movie ? 'movie' : 'series', [$key => $id]) as $item) {
+            if (is_array($item) && (int) ($item[$key] ?? 0) === $id && (int) ($item['id'] ?? 0) > 0) {
+                $seasons = [];
+                foreach ($movie ? [] : (array) ($item['seasons'] ?? []) as $season) {
+                    $seasons[(int) ($season['seasonNumber'] ?? 0)] = [
+                        'monitored' => (bool) ($season['monitored'] ?? false),
+                        'files' => (int) ($season['statistics']['episodeFileCount'] ?? 0), 'aired' => (int) ($season['statistics']['episodeCount'] ?? 0),
+                    ];
+                }
+
+                return ['id' => (int) $item['id'], 'title' => (string) ($item['title'] ?? ''), 'slug' => (string) ($item['titleSlug'] ?? ''), 'monitored' => (bool) ($item['monitored'] ?? false),
+                    'file' => $movie ? (bool) ($item['hasFile'] ?? false) : null, 'released' => $movie && is_bool($item['isAvailable'] ?? null) ? $item['isAvailable'] : null, 'seasons' => $seasons];
+            }
         }
 
-        return ['records' => $response['records'], 'total' => (int) ($response['totalRecords'] ?? count($response['records']))];
+        return null;
+    }
+
+    /** Looks for a title again: the film, the seasons asked for, or the whole series. */
+    public function searchAgain(string $type, int $id, array $seasons = []): void
+    {
+        $commands = match (true) {
+            $type === 'movie' => [['name' => 'MoviesSearch', 'movieIds' => [$id]]],
+            $seasons === [] => [['name' => 'SeriesSearch', 'seriesId' => $id]],
+            default => array_map(fn ($season) => ['name' => 'SeasonSearch', 'seriesId' => $id, 'seasonNumber' => $season], $seasons),
+        };
+        foreach ($commands as $command) {
+            $this->call('post', 'command', $command);
+        }
     }
 
     public function diskSpace(): array
@@ -42,9 +116,15 @@ class ArrClient
 
     public function configuration(string $type): array
     {
-        $items = $this->call('get', self::configurationPath($type));
+        return $this->list(self::configurationPath($type));
+    }
+
+    /** Everything at a path that answers with a list, such as Prowlarr's indexers and health. */
+    public function list(string $path): array
+    {
+        $items = $this->call('get', $path);
         if (!array_is_list($items)) {
-            throw new RuntimeException('Arr returned an invalid configuration list.');
+            throw new RuntimeException('Arr returned an invalid list.');
         }
 
         return $items;
@@ -122,6 +202,19 @@ class ArrClient
         ]);
     }
 
+    /** The poster of a title as Radarr or Sonarr names it, in the size of a card; only from the two sites they use. */
+    public static function poster(array $title): ?string
+    {
+        foreach ((array) ($title['images'] ?? []) as $image) {
+            $url = is_array($image) && ($image['coverType'] ?? '') === 'poster' ? (string) ($image['remoteUrl'] ?? '') : '';
+            if (preg_match('~^https://(?:image\.tmdb\.org|artworks\.thetvdb\.com)/[A-Za-z0-9/._-]+$~D', $url)) {
+                return str_replace('image.tmdb.org/t/p/original/', 'image.tmdb.org/t/p/w342/', $url);
+            }
+        }
+
+        return null;
+    }
+
     public function series(string $term): array
     {
         return array_values(array_filter($this->call('get', 'series'),
@@ -161,7 +254,7 @@ class ArrClient
 
     private function call(string $method, string $path, array $data = [], bool $missingAllowed = false): array
     {
-        $url = rtrim($this->baseUrl, '/') . '/api/v3/' . $path;
+        $url = rtrim($this->baseUrl, '/') . '/api/' . $this->version . '/' . $path;
         try {
             $response = Http::withHeaders(['X-Api-Key' => $this->apiKey, 'Accept' => 'application/json'])->timeout($this->timeout)->withoutRedirecting()
                 ->{$method}($url, $data);
@@ -172,7 +265,7 @@ class ArrClient
             return [];
         }
         if (!$response->successful()) {
-            throw new RuntimeException('Arr ' . $method . ' ' . $path . ' answered ' . $response->status() . '.');
+            throw new RuntimeException('Arr ' . $method . ' ' . $path . ' answered ' . $response->status() . '.', $response->status());
         }
 
         $result = $response->json();

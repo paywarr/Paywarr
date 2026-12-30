@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 use Throwable;
 
 /**
@@ -23,6 +25,8 @@ trait Status
 {
     /** Checks in a row before a server counts as down. */
     private const DOWN_AFTER = 2;
+
+    private const GONE_AFTER_SECONDS = 600;
 
     /** All notices, newest first: id, title, text, kind (outage, maintenance, info), servers (Paymenter server IDs, [] = all), types (media server types), starts, ends, auto, key. */
     public static function notices(): array
@@ -112,24 +116,37 @@ trait Status
      * Every minute: Tracearr's media servers and every Silo. A server down
      * twice in a row gets a notice (and a post); up again, the notice ends
      * (and a post). Returns the servers' state: key => name, type, up, since.
+     * What the play source calls down but answers Paywarr itself, is up: then
+     * it is the play source that lost its connection. $answers: [type, name] => bool, ownAnswers().
      */
-    public function monitorStatus(?int $now = null, ?array $tracearrServers = null, ?array $siloUp = null): array
+    public function monitorStatus(?int $now = null, ?array $tracearrServers = null, ?array $siloUp = null, ?callable $answers = null): array
     {
         $now ??= time();
         $state = self::storeGet('status_servers', []);
         $seen = [];
+        $answers ??= $this->ownAnswers(...);
+        $silent = false;
         if ($tracearrServers === null && ($source = $this->playSource()) !== null) {
             try {
                 $tracearrServers = $source->servers();
             } catch (Throwable $e) {
-                $tracearrServers = null; // Tracearr itself is away: nothing to say about the servers
+                $silent = true; // Tracearr itself is away: nothing to say about the servers
             }
         }
         foreach ($tracearrServers ?? [] as $server) {
-            if (!empty($server['historical']) || ($server['status'] ?? '') === 'unknown') {
+            if (!empty($server['historical'])) {
                 continue;
             }
-            $seen['tracearr:' . $server['server_name']] = ['name' => (string) $server['server_name'], 'type' => strtolower((string) ($server['server_type'] ?? '')), 'up' => ($server['status'] ?? '') !== 'down', 'servers' => [],
+            $key = 'tracearr:' . $server['server_name'];
+            $status = $server['status'] ?? '';
+            $type = strtolower((string) ($server['server_type'] ?? ''));
+            $doubted = ($status === 'down' || ($status === 'unknown' && empty($state[$key]['up'] ?? true))) && $answers($type, (string) $server['server_name']);
+            if ($status === 'unknown' && !$doubted) {
+                $silent = true;
+
+                continue;
+            }
+            $seen[$key] = ['name' => (string) $server['server_name'], 'type' => $type, 'up' => $status !== 'down' || $doubted, 'servers' => [], 'doubted' => $doubted,
                 'reason' => mb_substr(trim((string) ($server['reason'] ?? '')), 0, 200)];
         }
         $tracearrSilo = array_filter($tracearrServers ?? [], fn ($s) => strtolower((string) ($s['server_type'] ?? '')) === 'silo');
@@ -139,7 +156,7 @@ trait Status
         if ($siloUp === null) {
             $siloUp = [];
             try {
-                foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+                foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                     $ext = new static(self::serverSettings($server));
                     if ($ext->isSilo()) {
                         try {
@@ -195,13 +212,100 @@ trait Status
                 Log::info('Paywarr: ' . $server['name'] . ' is back up.');
             }
         }
+        // Taken away in the play source, or the play source itself: nobody will say that it is back.
+        foreach ($state as $key => $server) {
+            if (isset($seen[$key]) || ($silent && str_starts_with($key, 'tracearr:')) || $now - ($server['checked'] ?? 0) < self::GONE_AFTER_SECONDS) {
+                continue;
+            }
+            unset($state[$key]);
+            foreach ($notices as &$notice) {
+                if (!empty($notice['auto']) && ($notice['key'] ?? '') === $key && empty($notice['ends'])) {
+                    $notice['ends'] = $now;
+                    $changed = true;
+                }
+            }
+            unset($notice);
+        }
         self::storePut('status_servers', $state);
         $this->recordUptime($seen, $now);
+        $this->monitorNativeJellyfin($now);
         if ($changed) {
             self::saveNotices($notices);
         }
 
         return $state;
+    }
+
+    /** Connection health for Watch cards. A rejected credential is not an outage alert. */
+    private function monitorNativeJellyfin(int $now): void
+    {
+        $previous = self::storeGet('status_native_jellyfin', []);
+        $checked = [];
+        try {
+            $servers = $this->additionalServerRecords();
+        } catch (Throwable) {
+            return;
+        }
+        foreach ($servers as $server) {
+            $connection = new static(self::serverSettings($server));
+            if (!$connection->isOwn() || ($connection->config('media_type') ?: 'jellyfin') !== 'jellyfin') {
+                continue;
+            }
+
+            $key = $connection->nativeJellyfinStatusKey((int) $server->id);
+            $last = $previous[$key] ?? [];
+            if (($last['checked'] ?? 0) <= $now - self::GONE_AFTER_SECONDS) {
+                $last = [];
+            }
+            $up = null;
+            $failures = 0;
+            try {
+                $client = $connection->ownClient();
+                if ($client !== null) {
+                    $client->status();
+                    $up = true;
+                }
+            } catch (Throwable $e) {
+                if (!$e instanceof WizarrException || !in_array($e->status, [401, 403, 404], true)) {
+                    $failures = ($last['failures'] ?? 0) + 1;
+                    $up = $failures >= self::DOWN_AFTER ? false : ($last['up'] ?? null);
+                }
+            }
+            $checked[$key] = [
+                'up' => $up,
+                'since' => $up === null ? null : ($up === ($last['up'] ?? null) ? $last['since'] : $now),
+                'checked' => $now,
+                'failures' => $failures,
+            ];
+        }
+        if ($checked !== $previous) {
+            self::storePut('status_native_jellyfin', $checked);
+        }
+    }
+
+    private function nativeJellyfinStatusKey(int $server): string
+    {
+        return $server . ':' . hash('sha256', $this->connectionIdentity());
+    }
+
+    /** Whether a media server Paywarr itself connects to calls itself this, and answers now. */
+    private function ownAnswers(string $type, string $name): bool
+    {
+        foreach ($this->shopServers() as $server) {
+            if ($server['type'] !== $type) {
+                continue;
+            }
+            try {
+                $answer = $this->instanceForServer($server['record'])->ownClient()?->status();
+                if ($answer !== null && strcasecmp(trim((string) $answer['name']), trim($name)) === 0) {
+                    return true;
+                }
+            } catch (Throwable) {
+                // It does not answer Paywarr either.
+            }
+        }
+
+        return false;
     }
 
     /** Counts each check per server per day (90 days kept): [checks, down]. */
@@ -269,6 +373,28 @@ trait Status
         return array_values(array_filter($active, fn ($n) => self::concerns($n, $servers, $types)));
     }
 
+    /** @return array{}|array{known: list<array{title: string, text: string}>, ways: list<array{name: string, url: string}>} */
+    public function supportFirst($user): array
+    {
+        try {
+            $known = $this->noticesFor($user);
+            $report = Cache::remember('wizarr:can-report:' . $user->id, 300, fn () => $this->reportSources($user) !== []);
+        } catch (Throwable $e) {
+            report($e);
+
+            return []; // not known is not "no faults"
+        }
+
+        return [
+            'known' => array_map(fn (array $n): array => ['title' => (string) $n['title'], 'text' => mb_substr((string) $n['text'], 0, 240)], array_slice($known, 0, 3)),
+            'ways' => array_filter([
+                ['name' => self::t('Service status'), 'url' => $this->statusPageUrl()],
+                ['name' => self::t('Help'), 'url' => $this->routeOr('extensions.wizarr.help', '/paywarr/help')],
+                $report ? ['name' => self::t('Report a problem'), 'url' => route('extensions.wizarr.report')] : null,
+            ]),
+        ];
+    }
+
     private static function concerns(array $notice, array $servers, array $types): bool
     {
         return (!$notice['servers'] && !$notice['types']) || array_intersect($notice['servers'], $servers) || array_intersect($notice['types'], $types);
@@ -299,7 +425,7 @@ trait Status
     {
         $servers = [];
         $types = [];
-        foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr'))->with(['product.server', 'properties'])->get() as $service) {
+        foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->with(['product.server', 'properties'])->get() as $service) {
             if (!in_array($service->status, ['active', 'suspended'], true)) {
                 continue;
             }
@@ -374,54 +500,21 @@ trait Status
     /** GET /status: every media server, up or down, and the notices; for everyone. */
     public function statusPage()
     {
-        $e = fn ($v) => e((string) $v);
-        $state = self::storeGet('status_servers', []);
-        $active = self::activeNotices();
-        $html = '';
-        foreach ($active as $n) {
-            $html .= '<div style="padding:1rem 1.2rem;border-radius:.9rem;margin-bottom:.8rem;background:' . ($n['kind'] === 'outage' ? 'rgba(239,68,68,.14)' : 'rgba(245,158,11,.14)') . '">'
-                . '<div style="font-weight:700">' . $e($n['title']) . '</div><div style="opacity:.85;white-space:pre-line">' . $e($n['text']) . '</div>'
-                . '<div style="opacity:.6;font-size:.85rem;margin-top:.3rem">' . $e(self::t('Since :date', ['date' => date(self::t('M j, H:i'), $n['starts'])])) . ($n['ends'] ? ' · ' . $e(self::t('until :date', ['date' => date(self::t('M j, H:i'), $n['ends'])])) : '') . '</div></div>';
-        }
-        if (!$active) {
-            $html .= '<p style="padding:1rem 1.2rem;border-radius:.9rem;background:rgba(34,197,94,.12);margin-bottom:.8rem">' . $e(self::t('Everything is running.')) . '</p>';
-        }
         $now = time();
         $planned = array_filter(self::notices(), fn ($n) => $n['kind'] === 'maintenance' && $n['starts'] > $now && $n['starts'] <= $now + 14 * 86400);
         usort($planned, fn ($a, $b) => $a['starts'] <=> $b['starts']);
-        if ($planned) {
-            $html .= '<h2 style="font-size:1.1rem;font-weight:700;margin:1.4rem 0 .6rem">' . $e(self::t('Planned maintenance')) . '</h2>';
-            foreach ($planned as $n) {
-                $html .= '<div style="padding:.8rem 1.2rem;border-radius:.9rem;margin-bottom:.6rem;background:rgba(245,158,11,.10)">'
-                    . '<div style="display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap"><span style="font-weight:700">' . $e($n['title']) . '</span>'
-                    . '<span data-paywarr-in="' . ($n['starts'] - $now) . '" style="opacity:.8">' . $e(self::timeUntil($n['starts'] - $now)) . '</span></div>'
-                    . '<div style="opacity:.7;font-size:.9rem">' . $e(self::maintenanceWhen($n)) . (!empty($n['mode']) ? ' · ' . $e(self::t('the client area and the shop are closed')) : '') . '</div>'
-                    . ($n['text'] !== '' ? '<div style="opacity:.85;white-space:pre-line;margin-top:.3rem">' . $e($n['text']) . '</div>' : '') . '</div>';
-            }
-            $html .= self::countdownScript();
-        }
-        if ($state) {
-            $uptime = self::uptime(30);
-            $html .= '<div style="display:grid;gap:.5rem;margin:1.2rem 0">';
-            foreach ($state as $key => $server) {
-                $u = $uptime[$key] ?? null;
-                $html .= '<div style="padding:.7rem 1rem;border-radius:.7rem" class="bg-background-secondary"><div style="display:flex;justify-content:space-between;gap:1rem">'
-                    . '<span>' . $e($server['name']) . '</span><span><span style="opacity:.7;font-size:.9rem;margin-right:.8rem">' . ($u && $u['percent'] !== null ? $e(self::t(':percent% up, 30 days', ['percent' => $u['percent']])) : '') . '</span>'
-                    . '<span style="font-weight:600;color:' . ($server['up'] ? '#22c55e' : '#ef4444') . '">' . $e($server['up'] ? self::t('Running') : self::t('Down')) . '</span></span></div>'
-                    . ($u ? self::uptimeBars($u['days']) : '') . '</div>';
-            }
-            $html .= '</div>';
-        }
-        $past = array_filter(self::notices(), fn ($n) => !empty($n['ends']) && $n['ends'] <= time() && $n['ends'] > time() - 14 * 86400);
-        if ($past) {
-            $html .= '<h2 style="font-size:1.1rem;font-weight:700;margin:1.4rem 0 .6rem">' . $e(self::t('The last 14 days')) . '</h2>';
-            foreach ($past as $n) {
-                $html .= '<div style="padding:.5rem 0;border-top:1px solid rgba(127,127,127,.2)"><span style="font-weight:600">' . $e($n['title']) . '</span> <span style="opacity:.6;font-size:.9rem">· '
-                    . $e(date(self::t('M j, H:i'), $n['starts']) . ' – ' . date(self::t('M j, H:i'), $n['ends'])) . '</span></div>';
-            }
+        $uptime = self::uptime(30);
+        $servers = [];
+        foreach (self::storeGet('status_servers', []) as $key => $server) {
+            $servers[] = ['name' => $server['name'], 'up' => (bool) $server['up'], 'percent' => $uptime[$key]['percent'] ?? null, 'days' => $uptime[$key]['days'] ?? null];
         }
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Service status'), $html)), 'title' => self::t('Service status')]);
+        return CustomerPage::show('status', self::t('Service status'), [
+            'active' => self::activeNotices(),
+            'planned' => array_map(fn ($n) => ['in' => $n['starts'] - $now, 'when' => self::maintenanceWhen($n)] + $n, $planned),
+            'servers' => $servers,
+            'past' => array_filter(self::notices(), fn ($n) => !empty($n['ends']) && $n['ends'] <= $now && $n['ends'] > $now - 14 * 86400),
+        ]);
     }
 
     private function statusPageUrl(): string

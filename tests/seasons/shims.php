@@ -37,6 +37,17 @@ namespace Illuminate\Support\Facades {
 namespace {
     $GLOBALS['locale'] = 'en';
 
+    function request()
+    {
+        return new class
+        {
+            public function query($key)
+            {
+                return null;
+            }
+        };
+    }
+
     function app()
     {
         return new class {

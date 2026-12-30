@@ -74,7 +74,7 @@ class CalendarReport
     }
 
     /** The customer's gifts as HTML (everything escaped). */
-    public static function gifts(object $user, int $year, array $opened, ?array $discount): string
+    public static function gifts(object $user, int $year, array $opened, ?array $discount, array $rewards = []): string
     {
         $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
         $when = fn (int $t) => (new DateTimeImmutable('@' . $t))->setTimezone(PaywarrSeasons::zone())->format('M j, Y H:i');
@@ -104,6 +104,18 @@ class CalendarReport
             'expired' => $e($discount['percent'] . '% expired unused on ' . $when($discount['until'])),
             default => 'none',
         } . '.</p>';
+
+        if (count($rewards) > 1) {
+            $html .= '<p><strong>Invoice reward history</strong></p><ul>';
+            foreach (array_reverse($rewards) as $reward) {
+                $html .= '<li>' . $e($reward['percent'] . '% · ' . match ($reward['state']) {
+                    'used' => 'applied on ' . $when($reward['used_at']),
+                    'expired' => 'expired on ' . $when($reward['until']),
+                    default => 'available until ' . $when($reward['until']),
+                }) . (isset($reward['invoice_id']) ? ' · ' . $link('filament.admin.resources.invoices.edit', (int) $reward['invoice_id'], '#' . $reward['invoice_id']) : '') . '</li>';
+            }
+            $html .= '</ul>';
+        }
 
         return $html . '<p style="margin-top:.8rem;opacity:.8">Where it is kept: the doors on the customer (property <code>' . $e(ChristmasCalendar::OPENED_KEY . $year) . '</code>), '
             . 'the discount on the customer (property <code>' . $e(ChristmasCalendar::DISCOUNT_KEY) . '</code>; once used, with its invoice). '

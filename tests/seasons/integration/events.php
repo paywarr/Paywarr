@@ -39,7 +39,7 @@ switch (getenv('IT_STEP')) {
         echo json_encode($counts), "\n";
         break;
     case 'news':
-        $item = \Paymenter\Extensions\Servers\Wizarr\Wizarr::saveNews(['title' => 'New guide <for Apple TV>', 'text' => 'How to watch on Apple TV.', 'link' => '/paywarr/help', 'published' => $now]);
+        $item = \Paymenter\Extensions\Servers\Paywarr\Paywarr::saveNews(['title' => 'New guide <for Apple TV>', 'text' => 'How to watch on Apple TV.', 'link' => '/paywarr/help', 'published' => $now]);
         echo $item['id'], "\n";
         break;
 }

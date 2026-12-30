@@ -19,8 +19,8 @@ if awk '
         print "            /* Paywarr dashboard setup */"
         print "            ->renderHook("
         print "                \\Filament\\View\\PanelsRenderHook::PAGE_HEADER_WIDGETS_BEFORE,"
-        print "                fn () => class_exists(\\Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\DashboardSetup::class)"
-        print "                    ? \\Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\DashboardSetup::render() : \047\047,"
+        print "                fn () => class_exists(\\Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\DashboardSetup::class)"
+        print "                    ? \\Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\DashboardSetup::render() : \047\047,"
         print "                scopes: \\App\\Admin\\Pages\\Dashboard::class,"
         print "            )"
         changed++

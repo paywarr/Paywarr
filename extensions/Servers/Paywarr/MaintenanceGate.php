@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Closure;
 use Illuminate\Http\Request;
@@ -9,15 +9,15 @@ use Throwable;
 /**
  * Maintenance mode: while a maintenance notice with it is on, customers get
  * the "We are back at …" page. Admins, signing in, /status, the admin panel
- * and the payment providers' webhooks are left alone (Wizarr::maintenanceBlocks).
+ * and the payment providers' webhooks are left alone (Paywarr::maintenanceBlocks).
  *
- * Added to the "web" middleware group by Wizarr::boot() while a notice with
+ * Added to the "web" middleware group by Paywarr::boot() while a notice with
  * maintenance mode is planned or on.
  */
 class MaintenanceGate
 {
-    /** The booted extension. Set by Wizarr::boot(). */
-    public static ?Wizarr $extension = null;
+    /** The booted extension. Set by Paywarr::boot(). */
+    public static ?Paywarr $extension = null;
 
     public function handle(Request $request, Closure $next)
     {
@@ -26,7 +26,7 @@ class MaintenanceGate
         }
         try {
             $route = $request->route();
-            $notice = Wizarr::maintenanceBlocks($request->user(), is_object($route) ? $route->getName() : null, $request->path(),
+            $notice = Paywarr::maintenanceBlocks($request->user(), is_object($route) ? $route->getName() : null, $request->path(),
                 $request->isMethod('post') ? (string) $request->getContent() : '');
         } catch (Throwable $e) {
             report($e);

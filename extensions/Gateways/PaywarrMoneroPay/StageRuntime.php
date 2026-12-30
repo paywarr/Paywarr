@@ -69,6 +69,15 @@ final class StageRuntime
             ->get()->map(static fn($r)=>(array)$r)->all();
     }
 
+    /** Filtered, actor-scoped history without wallet addresses or provider metadata. */
+    public static function historyPage(int $actor,array $filters,int $page=1): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    {
+        $query=DB::table(self::TABLE)->where('actor_id',$actor)->orderByDesc('id');
+        if (!empty($filters['state'])) { $query->where('state',$filters['state']); }
+        if (!empty($filters['reference'])) { $query->where('order_id',$filters['reference']); }
+        return $query->paginate(50,['id','order_id','atomic_amount','state','created_at'],'page',$page);
+    }
+
     public static function refresh(int $actor,string $order,MoneroPayClient $client,?WalletRpc $wallet=null): array
     {
         $row=self::find($actor,$order)??throw new RuntimeException('Unknown test attempt');

@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -32,17 +32,17 @@ use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
-use Paymenter\Extensions\Servers\Wizarr\OwnClient;
-use Paymenter\Extensions\Servers\Wizarr\PlexAccessClient;
-use Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\OwnClient;
+use Paymenter\Extensions\Servers\Paywarr\PlexAccessClient;
+use Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** What the Paywarr pages in admin do. Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait Admin
@@ -464,7 +464,7 @@ trait Admin
                 } elseif ($recorded) {
                     // Known, but Wizarr no longer has that user (with that id and name): kept, and said so.
                     $missing[] = implode(', ', array_column($recorded, 'username')) . ' on ' . $server;
-                } elseif (($invitation['status'] ?? '') === 'used') {
+                } elseif (($invitation['status'] ?? '') === 'used' && !$this->isUntouchedAccount($invitation)) {
                     $spent[] = $server;
                     $this->markLinkFailed($service, $properties);
                 }
@@ -727,7 +727,7 @@ trait Admin
         $users = [];
         $invitations = [];
         foreach ($services as $service) {
-            if (($service->product?->server?->extension ?? null) !== 'Wizarr') {
+            if (($service->product?->server?->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             $ext = $this->forServiceServer($service);
@@ -897,16 +897,20 @@ trait Admin
     public function dashboardNotice(): HtmlString|string
     {
         try {
-            $problems = \Paymenter\Extensions\Servers\Wizarr\Admin\Pages\PaywarrCustomers::problemCount();
-            $down = \Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory::downCount();
+            $problems = \Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrCustomers::problemCount();
+            $down = \Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory::downCount();
             $queue = self::queueStuckSince();
         } catch (Throwable $e) {
             return '';
         }
-        if ($problems === 0 && $down === 0 && $queue === null) {
+        $address = self::addressMismatch((string) config('app.url'), request()->getHost());
+        if ($problems === 0 && $down === 0 && $queue === null && $address === null) {
             return '';
         }
         $parts = [];
+        if ($address !== null) {
+            $parts[] = '<a href="' . e(url('admin/settings')) . '" style="font-weight:600;text-decoration:underline">' . e($address) . '</a>';
+        }
         if ($queue !== null) {
             $parts[] = '<a href="' . e(url('admin/paywarr-checks')) . '" style="font-weight:600;text-decoration:underline">Paymenter\'s queue stands still since ' . e(date('M j, H:i', $queue)) . '</a>';
         }
@@ -919,6 +923,22 @@ trait Admin
 
         return new HtmlString('<div style="margin-bottom:1rem;padding:.75rem 1rem;border-radius:.75rem;border:1px solid rgb(245 158 11 / .5);background:rgb(245 158 11 / .1);font-size:.875rem">'
             . '<strong>Paywarr:</strong> ' . implode(' · ', $parts) . ' · <a href="' . e(url('admin/paywarr-checks')) . '" style="text-decoration:underline">Checks</a></div>');
+    }
+
+    /**
+     * Why the shop's address (Settings → App URL) looks wrong for the host this page was opened on, else null.
+     * Only the host is compared: behind a proxy the scheme seen here can be http while customers use https.
+     */
+    public static function addressMismatch(string $appUrl, string $host): ?string
+    {
+        $configured = strtolower((string) parse_url($appUrl, PHP_URL_HOST));
+        $host = strtolower($host);
+        if ($configured === $host || $host === '' || in_array($host, ['localhost', '127.0.0.1', '::1'], true)) {
+            return null;
+        }
+
+        return 'The shop\'s address is ' . ($appUrl === '' ? 'empty' : $appUrl) . ', but this page was opened on ' . $host
+            . '. Styles, links and emails use that address; set App URL in Settings';
     }
 
     /** Remembers that the link was used without a user, for the admin page's "Problems" filter. */
@@ -1161,9 +1181,18 @@ trait Admin
             $rows[] = compact('level', 'what', 'detail', 'where');
         };
         try {
-            $missingTheme = class_exists(\Paymenter\Extensions\Servers\Wizarr\Security\ThemeCheck::class) ? \Paymenter\Extensions\Servers\Wizarr\Security\ThemeCheck::missing() : null;
+            $missingTheme = class_exists(\Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::class) ? \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::missing() : null;
         } catch (\Throwable $e) {
             $missingTheme = null;
+        }
+        try {
+            $moved = class_exists(\Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::class) ? \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::moved() : null;
+        } catch (\Throwable $e) {
+            $moved = null;
+        }
+        if ($moved !== null && $moved['at'] > time() - 30 * 86400) {
+            $add('warning', 'The shop has a new design: Paywarr Default',
+                'It replaces ' . \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::RETIRED_DESIGNS[$moved['from']][0] . ', which is retired. Texts, logo, pictures, layout and accent came along; other colors did not. Look the shop over. ' . (\Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::installed($moved['from']) ? 'The old design can still be chosen under Settings → Theme until it is removed. ' : 'The old design is no longer part of Paywarr. ') . 'This note goes away 30 days after the change.', 'page:settings');
         }
         if ($missingTheme !== null) {
             $add('error', 'The theme "' . $missingTheme . '" is not installed',
@@ -1171,17 +1200,17 @@ trait Admin
         }
 
         // Pages that answered 500 (Security\PageErrors).
-        $pageErrors = class_exists(\Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::class) ? \Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::recent(86400) : [];
+        $pageErrors = class_exists(\Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::class) ? \Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::recent(86400) : [];
         if ($pageErrors) {
             $last = end($pageErrors);
-            $add(count(\Paymenter\Extensions\Servers\Wizarr\Security\PageErrors::recent(3600)) >= 5 ? 'error' : 'warning',
+            $add(count(\Paymenter\Extensions\Servers\Paywarr\Security\PageErrors::recent(3600)) >= 5 ? 'error' : 'warning',
                 count($pageErrors) . ' page(s) answered an error (500) in the last 24 hours',
                 'The last at ' . date('M j, H:i', (int) $last['at']) . ': ' . $last['method'] . ' ' . $last['path'] . ' (' . $last['error'] . '). The full error is in Paymenter\'s log (storage/logs).');
         }
 
         // Accounts sharing an email address apart from case (sign-ins with them are refused).
         try {
-            foreach (\Paymenter\Extensions\Servers\Wizarr\Security\Emails::conflicts() as $address => $accounts) {
+            foreach (\Paymenter\Extensions\Servers\Paywarr\Security\Emails::conflicts() as $address => $accounts) {
                 $add('error', 'Several accounts share the email address ' . $address,
                     'Accounts ' . implode(', ', array_map(fn ($r) => '#' . $r['id'] . ' (' . $r['email'] . ')', $accounts)) . '. A sign-in with another case than the stored one is refused, so nobody lands in the wrong account. Give one of them another address under Users; nothing is merged or deleted by itself.', 'page:users');
             }

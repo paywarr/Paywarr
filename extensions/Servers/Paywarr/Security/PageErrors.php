@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Security;
+namespace Paymenter\Extensions\Servers\Paywarr\Security;
 
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Foundation\Http\Events\RequestHandled;
@@ -11,7 +11,7 @@ use Throwable;
 /**
  * Remembers the pages that answered 500 in the last day (method, route, the
  * kind of error), so Paywarr can warn on Discord and under Paywarr → Checks
- * when the shop is failing (Wizarr::reportPageErrors()). Before 2.13.0 a shop
+ * when the shop is failing (Paywarr::reportPageErrors()). Before 2.13.0 a shop
  * that answered 500 everywhere was only noticed when someone looked.
  *
  * Nothing secret is kept: the route's pattern instead of the address

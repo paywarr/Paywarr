@@ -19,4 +19,5 @@ for path in /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/
     saved+=("$path")
   fi
 done
-"$@" install --with-deps chromium
+# PAYWARR_WEBKIT=1: also WebKit, for docker/mobile-test.cjs.
+"$@" install --with-deps chromium ${PAYWARR_WEBKIT:+webkit}

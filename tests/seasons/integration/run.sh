@@ -42,9 +42,6 @@ trap cleanup EXIT
 fail() { echo "FAIL: $*" >&2; exit 1; }
 pass() { echo "  ok    $*"; }
 
-# Paywarr as the image has it: the server extension under Wizarr, its main file as Wizarr.php.
-cp -r "$ROOT/extensions/Servers/Paywarr" "$WORK/Wizarr"
-mv "$WORK/Wizarr/Paywarr.php" "$WORK/Wizarr/Wizarr.php"
 chmod -R a+rX "$WORK" "$HERE"
 
 docker network create "$NAME" >/dev/null
@@ -60,9 +57,9 @@ if [ "$DB" = mariadb ]; then
   done
   db=(-e DB_HOST="$NAME-db" -e DB_DATABASE=paymenter -e DB_USERNAME=paymenter -e DB_PASSWORD=paymenter-pass-it)
 fi
-docker run -d --name "$NAME" --network "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Calendar test' "${db[@]}" \
-  -v "$ROOT/extensions/Others/PaywarrSeasons:/app/extensions/Others/PaywarrSeasons:ro" -v "$ROOT/themes/paywarr:/app/themes/paywarr:ro" \
-  -v "$WORK/Wizarr:/app/extensions/Servers/Wizarr:ro" -v "$HERE:/it:ro" "$IMAGE" >/dev/null
+docker run -d --entrypoint /bin/ash -e PAYWARR_IDENTITY_FIXTURE=1 -v "$ROOT:/pw-source:ro" --name "$NAME" --network "$NAME" -p "127.0.0.1:$PORT:80" -e APP_URL="$BASE" -e SITE_NAME='Calendar test' "${db[@]}" \
+  -v "$ROOT/themes/paywarr:/app/themes/paywarr:ro" -v "$ROOT/public/paywarr:/app/public/paywarr:ro" \
+  -v "$HERE:/it:ro" "$IMAGE" /pw-source/tests/identity-fixture-entrypoint.sh >/dev/null
 for _ in $(seq 1 90); do
   docker exec "$NAME" paywarr-healthcheck >/dev/null 2>&1 && break
   sleep 2
@@ -191,6 +188,9 @@ now="$(state)"
 jq -e '.pending_lines[0].text | contains("Christmas calendar: -15%")' <<<"$now" >/dev/null || fail "the line should say why it is cheaper: $now"
 [ "$(jq -r '.discount.state' <<<"$now")" = used ] && [ "$(jq -r '.discount.invoice_id' <<<"$now")" = "$(jq -r '.pending_lines[0].invoice' <<<"$now")" ] || fail "the discount should be used on that invoice: $now"
 pass "Paymenter's daily run: the renewal is 15% cheaper, the discount used on it"
+wallet="$(it wallet.php IT_SERVICE="$(jq -r '.services[0]' <<<"$ids")")"
+[ "$wallet" = '[75,[20,25],[75,100,80],[20],[20],[]]' ] || fail "invoice reward wallet: $wallet"
+pass "reward wallet: highest first, one per invoice, smaller reward retained on cancellation, rollback restores the queue"
 
 echo "Plans per year"
 failed="$(it plan.php)"
@@ -241,6 +241,7 @@ store_at="$(grep -bo 'id="subscriptions"' <<<"$home" | sed -n '1s/:.*//p')"
 [ -n "$card_at" ] && [ -n "$store_at" ] && [ "$card_at" -lt "$store_at" ] && [ "$(grep -o 'pws-event-shop' <<<"$home" | wc -l)" = 1 ] \
   || fail "Paywarr's theme: one event card, above the subscriptions ($card_at, $store_at)"
 pass "Paywarr's theme: the event card once, right under the top of the front page"
+BASE="$BASE" THEMED=1 node "$HERE/browser.cjs" || fail "the calendar in Paywarr's theme (above)"
 
 if docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "\.ERROR\|discount not given" | grep -v "api.paymenter.org\|cURL error\|Could not resolve" | sed -n '1,5p' | grep .; then
   fail "errors in Paymenter's log (above)"

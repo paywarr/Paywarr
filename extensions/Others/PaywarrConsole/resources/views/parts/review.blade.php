@@ -1,0 +1,1 @@
+<dl class="c-review">@foreach ($review() as [$what, $answer, $look])<div @if ($look) data-tone="bad" @endif><dt>{{ $what }}</dt><dd>{{ $answer }}@if ($look) <small>{{ __('needed') }}</small>@endif</dd></div>@endforeach</dl>

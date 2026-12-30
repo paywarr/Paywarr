@@ -54,9 +54,10 @@ $mainWallet=new WalletRpc('mainnet',$mainPrimary,static function($method,$params
     return ['height'=>$mainHeight,'target_height'=>$mainHeight,'nettype'=>'mainnet','synchronized'=>true,
         'offline'=>false,'status'=>'OK','untrusted'=>false];
 },str_repeat('f',64));
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
-rejectsCrypto(fn()=>LiveRuntime::begin((int)$liveInvoice->id,(int)$user->id,$mainClient,$mainWallet),'live deployment gate ignored');
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=1');
+$liveMode=static fn(string $v)=>$liveGateway->settings()->where('key','checkout_mode')->update(['value'=>$v]);
+$liveMode('disabled');
+rejectsCrypto(fn()=>LiveRuntime::begin((int)$liveInvoice->id,(int)$user->id,$mainClient,$mainWallet),'disabled checkout started');
+$liveMode('verified_auto');
 putenv('PAYWARR_MONEROPAY_RATE_DEMO_KEY=fixture-key');
 Cache::forget('paywarr:moneropay:market-rates:v1');
 Http::fake(['https://api.coingecko.com/api/v3/simple/price*'=>static fn()=>Http::response([
@@ -77,10 +78,10 @@ LiveRuntime::refresh((int)$liveInvoice->id,$mainClient,$mainWallet);
 checkCrypto($liveInvoice->fresh()->status==='pending'&&$liveInvoice->transactions()->count()===0&&
     LiveRuntime::find((int)$liveInvoice->id)['state']==='wallet_pending','provider-only or wrong wallet evidence credited');
 $walletAmount=$mainAmount;
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
+$liveMode('disabled');
 rejectsCrypto(fn()=>LiveRuntime::refresh((int)$liveInvoice->id,$mainClient,$mainWallet),'live kill switch ignored');
 checkCrypto($liveInvoice->fresh()->status==='pending','disabled live credited');
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=1');
+$liveMode('verified_auto');
 LiveRuntime::refresh((int)$liveInvoice->id,$mainClient,$mainWallet);
 checkCrypto($liveInvoice->fresh()->status==='paid'&&$liveInvoice->transactions()->count()===1&&
     LiveRuntime::find((int)$liveInvoice->id)['state']==='credited','native XMR credit failed');
@@ -97,6 +98,30 @@ foreach ($legacyReport as $report) {
     checkCrypto($report['invoice_transactions']>0&&$report['invoice_transactions']===DB::table('invoice_transactions')->whereIn('gateway_id',$ids)->count(),'retirement audit missed native invoice transactions');
 }
 checkCrypto($legacyBefore===DB::table('paywarr_crypto_attempts')->count()+DB::table('paywarr_btcpay_attempts')->count(),'retirement audit mutated history');
-putenv('PAYWARR_MONEROPAY_LIVE_ENABLED=0');
+$walletPages=new \Paymenter\Extensions\Gateways\PaywarrMoneroPay\WalletPages();
+rejectsCrypto(fn()=>$walletPages->history('mainnet',[]),'customer could read Monero admin history');
+Auth::login($nativeAdmin);
+$history=$walletPages->history('mainnet',['reference'=>(string)$liveInvoice->id,'state'=>'credited']);
+checkCrypto($history->perPage()===50&&$history->total()===1&&(int)$history->items()[0]->invoice_id===(int)$liveInvoice->id,'Monero invoice history search failed');
+checkCrypto($walletPages->history('stagenet',['reference'=>$liveOrder])->total()===0,'Monero history leaked across networks');
+checkCrypto($walletPages->history('mainnet',['reference'=>$liveOrder,'state'=>'pending'])->total()===0,'Monero history ignored state filter');
+checkCrypto(!isset($history->items()[0]->endpoint)&&!isset($history->items()[0]->wallet_identity),'Monero history exposed connection details');
+$links=\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([$liveInvoice->id]);
+checkCrypto(isset($links[$liveInvoice->id]),'native invoice link unavailable to staff');
+$nativeInvoiceResource=\App\Admin\Resources\InvoiceResource::class;
+$nativeInvoicePage=isset($nativeInvoiceResource::getPages()['view'])?'view':'edit';
+checkCrypto($links[$liveInvoice->id]===$nativeInvoiceResource::getUrl($nativeInvoicePage,['record'=>$liveInvoice],panel:'admin'),'wrong native invoice route for this Paymenter version');
+checkCrypto(\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([0])===[],'missing invoice got an admin link');
+$reviewRole=\App\Models\Role::create(['name'=>'Crypto history without invoice view','permissions'=>['admin.invoices.viewAny','admin.invoice_transactions.viewAny','admin.gateways.update']]);
+$reviewStaff=\App\Models\User::create(['first_name'=>'Review','last_name'=>'Staff','email'=>'monero-review-staff@example.com','password'=>bcrypt('fixture-password'),'role_id'=>$reviewRole->id]);
+Auth::login($reviewStaff);
+checkCrypto($walletPages->history('mainnet',['reference'=>$liveOrder])->total()===1,'review staff cannot read permitted history');
+checkCrypto(\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([$liveInvoice->id])===[],'review staff without view permission got an admin link');
+$reviewRole->update(['permissions'=>['admin.invoices.viewAny','admin.invoices.view','admin.invoice_transactions.viewAny','admin.gateways.update']]);
+Auth::login($reviewStaff->fresh());
+$readOnlyLinks=\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([$liveInvoice->id]);
+checkCrypto(isset($readOnlyLinks[$liveInvoice->id])===($nativeInvoicePage==='view'),'read-only staff link did not respect native page availability');
+Auth::login($user);
+checkCrypto(\Paymenter\Extensions\Gateways\PaywarrCrypto\CryptoPages::invoiceLinks([$liveInvoice->id])===[],'customer got native admin invoice link');
 putenv('PAYWARR_MONEROPAY_RATE_DEMO_KEY');
 echo "MONEROPAY-NATIVE-CREDIT-INTEGRATION-OK\n";

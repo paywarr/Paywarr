@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -25,21 +25,21 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** Seerr as a paid add-on: accounts, permissions, request packages. Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait Seerr
@@ -158,8 +158,8 @@ trait Seerr
     {
         if ($this->usesDirectRequests($settings)) {
             return [
-                'Radarr' => $this->directArr('movie') ? 'Direct · Movies' : 'Set the URL, API key, root folder and quality profile in Paywarr Settings.',
-                'Sonarr' => $this->directArr('episode') ? 'Direct · Missing episodes from existing series' : 'Set the URL and API key in Paywarr Settings.',
+                'Radarr' => $this->directArr('movie', $settings) ? 'Direct · Movies' : 'Set the URL, API key, root folder and quality profile in Paywarr Settings.',
+                'Sonarr' => $this->directArr('episode', $settings) ? 'Direct · Missing episodes from existing series' : 'Set the URL and API key in Paywarr Settings.',
             ];
         }
         $rows = [];
@@ -217,7 +217,7 @@ trait Seerr
     private function requestTopUpScope(array $settings): ?string
     {
         if ($this->usesDirectRequests($settings)) {
-            return $this->directArr('movie') || $this->directArr('episode') ? '' : null;
+            return $this->directArr('movie', $settings) || $this->directArr('episode', $settings) ? '' : null;
         }
         if (in_array('primary', $this->requestServerSelection($settings), true) && ($this->isSilo() || $this->seerrConfigured())) {
             return '';
@@ -277,6 +277,9 @@ trait Seerr
 
     public function syncSeerr(Service $service, array $productSettings, array $properties, string $state): void
     {
+        if ($state === 'active') {
+            $this->syncSiloStreamLimits($service, $productSettings, $properties);
+        }
         if ($this->usesDirectRequests($productSettings)) {
             $disabledState = $state === 'ended' ? 'ended' : 'suspended';
             try {
@@ -598,10 +601,10 @@ trait Seerr
         return null;
     }
 
-    /** The configured Seerr instances: "1" (the first fields), "2", "3". */
+    /** The Seerrs that work, by number, the default first: "1" (the first fields), "2", … */
     private function seerrInstances(): array
     {
-        return array_values(array_filter(['1', '2', '3'], fn ($n) => trim((string) $this->config($this->seerrPrefix($n) . 'url')) !== ''
+        return array_values(array_filter(array_map('strval', Connections::numbers('seerr')), fn ($n) => trim((string) $this->config($this->seerrPrefix($n) . 'url')) !== ''
             && trim((string) $this->config($this->seerrPrefix($n) . 'api_key')) !== ''));
     }
 
@@ -642,7 +645,7 @@ trait Seerr
     public function reconcileSeerr(?iterable $services = null): void
     {
         $services ??= Service::whereIn('status', ['active', 'suspended', 'cancelled'])
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['product.server.settings', 'product.settings', 'properties', 'configs.configOption', 'configs.configValue'])
             ->lazyById(100);
         foreach ($services as $service) {
@@ -709,28 +712,63 @@ trait Seerr
 
             return;
         }
-        $users = array_values(array_filter($usersFor ? $usersFor(false) : $this->allUsers($properties, resolve: false, primaryOnly: true), fn ($user) => $user['type'] === 'silo'));
-        if (!$users) {
-            $users = array_values(array_filter($usersFor ? $usersFor(true) : $this->allUsers($properties, primaryOnly: true), fn ($user) => $user['type'] === 'silo'));
+        $users = $usersFor ? $usersFor(false) : $this->siloPrimaryRequestUsers($service, $properties);
+        if (!$users && $usersFor) {
+            $users = $usersFor(true);
         }
+        $users = array_values(array_filter($users, fn ($user) => $user['type'] === 'silo'));
         if (!$users) {
             return; // no account yet
         }
         $plan = $state === 'active' ? $this->withExtraRequests($this->seerrPlan($productSettings, $properties), $properties) : null;
         $key = $plan === null ? 'off' : $this->quotaKey($plan);
-        if ($scope !== '') {
-            $key = implode(',', array_column($users, 'id')) . ':' . $key;
-        }
+        // Include each account, including on the primary server: another
+        // paid seat may claim its invitation after the first was synchronized.
+        $identities = array_map(fn ($user) => $user['id'] . ':' . rawurlencode($user['username']), $users);
+        sort($identities);
+        $key = implode(',', $identities) . ':' . $key;
         if ((string) ($properties[self::PROP_SILO_REQUESTS] ?? '') === $key) {
             return;
         }
+        $client = $this->client();
+        if (!$client instanceof SiloClient) {
+            return;
+        }
         foreach ($users as $user) {
-            $this->client()->setRequestsAllowed($user['id'], $plan !== null);
+            $client->setRequestsAllowed($user['id'], $plan !== null, $user['username']);
             if ($plan !== null) {
-                $this->client()->setRequestLimit($user['id'], $plan['limit'], $plan['days']);
+                $client->setRequestLimit($user['id'], $plan['limit'], $plan['days'], $user['username']);
             }
         }
         $this->setRequestAccountProperty($service, $scope, self::PROP_SILO_REQUESTS, 'Silo requests', $key);
+    }
+
+    /** Resolve each unclaimed primary seat independently, even when another is already recorded. */
+    private function siloPrimaryRequestUsers(Service $service, array $properties): array
+    {
+        $users = [];
+        foreach ($this->grantKeys($properties) as $grant) {
+            if ($this->isAdditionalGrant($grant)) {
+                continue;
+            }
+            $rows = $this->withGrant($grant, function () use ($service, $properties) {
+                $view = $this->grantView($properties);
+                $this->assertGrantConnection($view);
+                $recorded = $this->parseUsers((string) ($view[self::PROP_USERS] ?? ''));
+                if ($recorded) {
+                    return $recorded;
+                }
+                $found = $this->resolveUsers($view, $this->findInvitation($view));
+                if ($found) {
+                    $this->rememberUsers($service, $found);
+                }
+
+                return $found;
+            });
+            $users = array_merge($users, $rows);
+        }
+
+        return $users;
     }
 
     private static bool $seerrGuardListener = false;
@@ -746,7 +784,7 @@ trait Seerr
     public function checkSeerrServer(array $productSettings, array $properties, string|array|null $seerrTypes = null): void
     {
         if ($this->usesDirectRequests($productSettings)) {
-            if ($this->directRequestPlan($productSettings, $properties) !== null && !$this->directArr('movie') && !$this->directArr('episode')) {
+            if ($this->directRequestPlan($productSettings, $properties) !== null && !$this->directArr('movie', $productSettings) && !$this->directArr('episode', $productSettings)) {
                 throw new DisplayException(self::t('Requests are being set up. Please contact the shop before ordering this package.'));
             }
 
@@ -785,7 +823,7 @@ trait Seerr
             return;
         }
         $server = $service->product?->server;
-        if ($server?->extension !== 'Wizarr') {
+        if ($server?->extension !== 'Paywarr') {
             return;
         }
         $extension = new static(self::serverSettings($server));
@@ -810,7 +848,7 @@ trait Seerr
         $invoiceAttached = $upgrade->status === 'pending' && $upgrade->wasChanged('invoice_id');
         $freeCompleted = $upgrade->status === 'completed' && $upgrade->wasChanged('status') && empty($upgrade->invoice_id);
         $server = $upgrade->product?->server;
-        if ((!$invoiceAttached && !$freeCompleted) || $server?->extension !== 'Wizarr') {
+        if ((!$invoiceAttached && !$freeCompleted) || $server?->extension !== 'Paywarr') {
             return;
         }
 

@@ -1,0 +1,4 @@
+@php use Paymenter\Extensions\Others\PaywarrConsole\Figures; @endphp
+@php($most = max(1, ...array_values(array_map(fn ($b) => $b['sums'][Figures::currency()] ?? 0, $outstanding['buckets']))))
+<div class="c-panel c-owed"><h2>{{ __('Unpaid by age') }} <strong>{{ implode(' + ', Figures::lines($outstanding['total'])) }}</strong></h2>
+    <div>@foreach ($outstanding['buckets'] as $name => $entry)<a href="{{ \Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Money::getUrl(['due' => $name]) }}" wire:navigate style="--h: {{ round(($entry['sums'][Figures::currency()] ?? 0) / $most, 3) }}; --late: {{ $loop->index }}"><i></i><span>{{ __($name) }}</span><b>{{ implode(' + ', Figures::lines($entry['sums'])) }}</b><small>{{ trans_choice('{0} none|{1} one invoice|[2,*] :count invoices', $entry['count']) }}</small></a>@endforeach</div></div>

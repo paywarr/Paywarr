@@ -22,8 +22,8 @@ if awk '
     }
     pending && /^[[:space:]]*return \$settings;[[:space:]]*$/ {
         print "                                            /* Paywarr product form */"
-        print "                                            if (($serverRecord->extension ?? null) === \047Wizarr\047 && class_exists(\\Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\ProductServerFields::class)) {"
-        print "                                                return \\Paymenter\\Extensions\\Servers\\Wizarr\\Admin\\ProductServerFields::layout($serverRecord, $settings, (array) $get(\047settings\047));"
+        print "                                            if (($serverRecord->extension ?? null) === \047Paywarr\047 && class_exists(\\Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\ProductServerFields::class)) {"
+        print "                                                return \\Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\ProductServerFields::layout($serverRecord, $settings, (array) $get(\047settings\047));"
         print "                                            }"
         pending = 0
     }

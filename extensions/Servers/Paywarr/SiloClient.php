@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr;
+namespace Paymenter\Extensions\Servers\Paywarr;
 
 use Illuminate\Support\Facades\Http;
 use Throwable;
@@ -26,8 +26,6 @@ class SiloClient implements MediaAccessClient
     /** The one "server" Silo is, in Wizarr's terms. */
     public const SERVER_ID = 1;
 
-    private const ATTEMPTS = 3;
-
     /** Largest page Silo hands out for invitations and accounts. */
     private const PAGE = 200;
 
@@ -38,6 +36,7 @@ class SiloClient implements MediaAccessClient
         private readonly string $name = 'Silo',
         private readonly int $timeout = 20,
         private readonly int $retryDelayMs = 750,
+        private readonly int $attempts = 3,
     ) {}
 
     /** A call that needs the key and admin rights, so a wrong key shows up here. */
@@ -69,6 +68,22 @@ class SiloClient implements MediaAccessClient
         ], $this->request('get', '/api/v2/libraries')['items'] ?? []);
     }
 
+    /** @return array<int, array{value: string, label: string}> */
+    public function accessGroups(): array
+    {
+        $items = $this->pages('/api/v2/admin/access-groups');
+
+        $groups = [];
+        foreach ($items as $item) {
+            if (!is_array($item) || !is_string($item['id'] ?? null) || trim($item['id']) === '' || !is_string($item['name'] ?? null)) {
+                throw new WizarrException('Invalid Silo access group.');
+            }
+            $groups[] = ['value' => $item['id'], 'label' => $item['name']];
+        }
+
+        return $groups;
+    }
+
     /**
      * Pending, used and expired invitations, as Wizarr lists them. A revoked
      * one is left out: for Paywarr it no longer exists. Silo never lists the
@@ -94,7 +109,7 @@ class SiloClient implements MediaAccessClient
                 'id' => (int) $invitation['id'],
                 'code' => self::code($invitation),
                 'status' => $status,
-                // Read by Wizarr::resolveUsers() like Wizarr's own "<User 12>".
+                // Read by Paywarr::resolveUsers() like Wizarr's own "<User 12>".
                 'used_by' => $status === 'used' && ctype_digit($accepted) ? '<User ' . $accepted . '>' : null,
                 'server_names' => [$this->name],
                 'expires' => $invitation['expires_at'] ?? null,
@@ -206,23 +221,23 @@ class SiloClient implements MediaAccessClient
     }
 
     /** Silo's own requests on or off for this account (an account override). */
-    public function setRequestsAllowed(int $id, bool $allowed): void
+    public function setRequestsAllowed(int $id, bool $allowed, ?string $username = null): void
     {
-        $this->guarded('put', $id, ['requests_allowed' => $allowed]);
+        $this->guardedPath('put', '/api/v2/admin/users/' . $id, ['requests_allowed' => $allowed], $id, $username);
     }
 
     /**
      * The account's request limit: null for Silo's default (its group's),
      * 0 for no limit, otherwise $limit requests every $days days.
      */
-    public function setRequestLimit(int $id, ?int $limit, ?int $days): void
+    public function setRequestLimit(int $id, ?int $limit, ?int $days, ?string $username = null): void
     {
         $body = match (true) {
             $limit === null => ['limit_mode' => 'inherit', 'max_requests' => null, 'window_days' => null, 'approval_mode' => 'inherit'],
             $limit === 0 => ['limit_mode' => 'unlimited', 'max_requests' => null, 'window_days' => null, 'approval_mode' => 'inherit'],
             default => ['limit_mode' => 'custom', 'max_requests' => $limit, 'window_days' => max(1, (int) ($days ?: 7)), 'approval_mode' => 'inherit'],
         };
-        $this->guardedPath('put', '/api/v2/admin/request-users/' . $id . '/limit', $body, $id);
+        $this->guardedPath('put', '/api/v2/admin/request-users/' . $id . '/limit', $body, $id, $username);
     }
 
     /**
@@ -295,9 +310,11 @@ class SiloClient implements MediaAccessClient
             $own = true;
         } elseif (!preg_match('~^https?://~i', $url)) {
             return null;
+        } else {
+            $own = str_starts_with($url, rtrim($this->baseUrl, '/') . '/');
         }
         try {
-            $response = Http::withHeaders(['Accept' => 'image/*'] + ($own ? ['Authorization' => 'Bearer ' . $this->apiKey] : []))->timeout($this->timeout)->get($url);
+            $response = Http::withHeaders(['Accept' => 'image/*'] + ($own ? ['Authorization' => 'Bearer ' . $this->apiKey] : []))->timeout($this->timeout)->withoutRedirecting()->get($url);
         } catch (Throwable $e) {
             return null;
         }
@@ -313,11 +330,157 @@ class SiloClient implements MediaAccessClient
         $rows = [];
         foreach ($this->request('get', '/api/v2/admin/playback-history?' . http_build_query(['user_id' => (string) $id, 'limit' => max(1, min(200, $limit))]))['items'] ?? [] as $play) {
             if ((string) ($play['user_id'] ?? '') === (string) $id) {
-                $rows[] = $play;
+                $rows[] = self::play($play);
             }
         }
 
         return $rows;
+    }
+
+    /* ------------------------------------------------------------------
+     | Watching, for Paywarr Stats (admin:monitor:read)
+     * ----------------------------------------------------------------- */
+
+    /** Items asked for in this request, by content ID (null: unavailable). */
+    private array $items = [];
+
+    /** Plays and seconds watched over the last $days days (1 to 365). */
+    public function watchSummary(string $accountId, int $days): array
+    {
+        return $this->request('get', '/api/v2/admin/users/' . rawurlencode($accountId) . '/watch-summary?' . http_build_query(['days' => max(1, min(365, $days))]));
+    }
+
+    /**
+     * The account's latest plays, newest first, up to $max, in pages of up to
+     * 200; with $since, no further pages once one reaches back before it.
+     */
+    public function history(string $accountId, int $max = 200, ?int $since = null): array
+    {
+        if ($max <= 0) {
+            return [];
+        }
+        $plays = [];
+        $sessions = [];
+        $pages = [];
+        $cursor = null;
+        do {
+            $page = $this->request('get', '/api/v2/admin/playback-history?' . http_build_query(array_filter([
+                'user_id' => $accountId,
+                'limit' => min(200, $max - count($plays)),
+                'cursor' => $cursor,
+            ])));
+            if (!is_array($page['items'] ?? null) || (!empty($page['page']['has_more']) && !isset($page['page']['next_cursor']))) {
+                throw new WizarrException('Invalid Silo history page.');
+            }
+            foreach ($page['items'] as $play) {
+                // Only this account's plays, whatever the filter did.
+                if ((string) ($play['user_id'] ?? '') === $accountId) {
+                    $id = $play['session_id'] ?? null;
+                    if (is_string($id) && $id !== '') {
+                        if (isset($sessions[$id])) {
+                            continue;
+                        }
+                        $sessions[$id] = true;
+                    }
+                    $plays[] = self::play($play);
+                    if (count($plays) >= $max) {
+                        return $plays;
+                    }
+                }
+            }
+            $cursor = !empty($page['page']['has_more']) ? ($page['page']['next_cursor'] ?? null) : null;
+            if ($cursor !== null) {
+                if (!is_string($cursor) || $cursor === '' || isset($pages[$cursor]) || count($pages) >= ceil($max / 200) + 10) {
+                    throw new WizarrException('Could not complete Silo history pagination.');
+                }
+                $pages[$cursor] = true;
+            }
+            $last = end($page['items']) ?: [];
+            if ($since !== null && ($ts = strtotime((string) ($last['started_at'] ?? ''))) !== false && $ts < $since) {
+                break;
+            }
+        } while ($cursor !== null && count($plays) < $max);
+
+        return $plays;
+    }
+
+    /** Silo called where a play ended "watched_seconds" until 19 November 2026; here it always has the new name. */
+    private static function play(array $row): array
+    {
+        return $row + ['end_position_seconds' => $row['watched_seconds'] ?? null];
+    }
+
+    /** The same day a session got the names the history has: before, "content_id", "series_name" and "episode_name". */
+    private static function session(array $row): array
+    {
+        if (($row['episode_name'] ?? '') !== '') {
+            $row['media_title'] = $row['episode_name'];
+        }
+
+        return $row + ['media_item_id' => $row['content_id'] ?? null, 'series_title' => $row['series_name'] ?? null];
+    }
+
+    /** Every account as Silo has it: id, username, role, enabled. */
+    public function accounts(): array
+    {
+        return $this->pages('/api/v2/admin/users');
+    }
+
+    /** Every playback going on right now, all accounts (admin:monitor:read). */
+    public function sessions(): array
+    {
+        $sessions = [];
+        $seen = [];
+        $query = ['limit' => 200];
+        do {
+            $page = $this->request('get', '/api/v2/admin/sessions?' . http_build_query($query));
+            if (!is_array($page['items'] ?? null) || !array_is_list($page['items'])
+                || (array_key_exists('page', $page) && !is_bool($page['page']['has_more'] ?? null))) {
+                throw new WizarrException('Invalid Silo session page.');
+            }
+            foreach ($page['items'] as $session) {
+                $id = $session['session_id'] ?? null;
+                if (!is_string($id) || $id === '') {
+                    throw new WizarrException('Missing Silo session ID.');
+                }
+                $sessions[$id] ??= self::session($session);
+            }
+            if (empty($page['page']['has_more'])) {
+                return array_values($sessions);
+            }
+            $cursor = $page['page']['next_cursor'] ?? null;
+            if (!is_string($cursor) || $cursor === '' || isset($seen[$cursor]) || count($seen) >= 49) {
+                throw new WizarrException('Could not complete Silo session pagination.');
+            }
+            $seen[$cursor] = true;
+            $query['cursor'] = $cursor;
+        } while (true);
+    }
+
+    /** The most played titles and the most active profiles over the last $days days (1 to 30). */
+    public function topActivity(int $days, int $limit = 25): array
+    {
+        return $this->request('get', '/api/v2/admin/stats/top-activity?' . http_build_query(['days' => max(1, min(30, $days)), 'limit' => max(1, min(25, $limit))]));
+    }
+
+    /** Plays started per hour over the last $hours hours (up to 744), as buckets of hour and counts. */
+    public function playsPerHour(int $hours): array
+    {
+        return $this->request('get', '/api/v2/admin/stats/playback-activity?' . http_build_query(['hours' => max(1, min(744, $hours))]))['buckets'] ?? [];
+    }
+
+    /** A catalog item, asked for once; null when it cannot be read: a key without catalog access, a PIN-locked owner profile, or an item that is gone. */
+    public function item(string $contentId): ?array
+    {
+        if (!array_key_exists($contentId, $this->items)) {
+            try {
+                $this->items[$contentId] = $this->catalogItem($contentId);
+            } catch (WizarrException) {
+                $this->items[$contentId] = null;
+            }
+        }
+
+        return $this->items[$contentId];
     }
 
     /* ------------------------------------------------------------------
@@ -482,21 +645,59 @@ class SiloClient implements MediaAccessClient
      * $path's resource, changed under Silo's edit guard. With $account, the
      * account is read first and an administrator refused.
      */
-    private function guardedPath(string $method, string $path, array $body, ?int $account = null): void
+    private function guardedPath(string $method, string $path, array $body, ?int $account = null, ?string $username = null): void
     {
         for ($attempt = 1; ; $attempt++) {
             if ($account !== null && $path !== '/api/v2/admin/users/' . $account) {
                 [$owner] = $this->requestWithEtag('/api/v2/admin/users/' . $account);
+                if ($username !== null && ($owner['username'] ?? null) !== $username) {
+                    throw new WizarrException('The Silo account identity changed. Review the subscription before updating its requests.');
+                }
                 if (self::isAdmin($owner)) {
                     throw new WizarrException('Paywarr does not change Silo administrators (account ' . $account . ').', 403);
                 }
             }
             [$current, $etag] = $this->requestWithEtag($path);
+            if ($path === '/api/v2/admin/users/' . $account && $username !== null && ($current['username'] ?? null) !== $username) {
+                throw new WizarrException('The Silo account identity changed. Review the subscription before updating its requests.');
+            }
             if ($path === '/api/v2/admin/users/' . $account && self::isAdmin($current)) {
                 throw new WizarrException('Paywarr does not change Silo administrators (account ' . $account . ').', 403);
             }
             try {
                 $this->request($method, $path, $body, retry: false, headers: ['If-Match' => $etag]);
+
+                return;
+            } catch (WizarrException $e) {
+                if ($e->status !== 412 || $attempt >= 2) {
+                    throw $e;
+                }
+            }
+        }
+    }
+
+    /**
+     * Read the native nullable override and perform a guarded edit. The planner
+     * persists the original value before writing; an empty array means no edit.
+     * @param callable(?int): array<string, ?int> $plan
+     */
+    public function updateMaxStreams(int $id, string $username, callable $plan): void
+    {
+        $path = '/api/v2/admin/users/' . $id;
+        for ($attempt = 1; ; $attempt++) {
+            [$account, $etag] = $this->requestWithEtag($path);
+            if (self::isAdmin($account) || ($account['username'] ?? null) !== $username) {
+                throw new WizarrException('Cannot change stream limits on a different Silo account or administrator.');
+            }
+            if (!array_key_exists('max_streams', $account) || ($account['max_streams'] !== null && !is_int($account['max_streams']))) {
+                throw new WizarrException('This Silo account editor does not expose a supported max_streams override.');
+            }
+            $body = $plan($account['max_streams']);
+            if ($body === []) {
+                return;
+            }
+            try {
+                $this->request('put', $path, $body, retry: false, headers: ['If-Match' => $etag]);
 
                 return;
             } catch (WizarrException $e) {
@@ -558,9 +759,13 @@ class SiloClient implements MediaAccessClient
     private function request(string $method, string $path, array $data = [], bool $retry = true, array $headers = [], ?callable $onResponse = null): array
     {
         $url = rtrim($this->baseUrl, '/') . $path;
-        $attempts = $retry ? self::ATTEMPTS : 1;
+        // Silo's rate-limit middleware rejects before the handler and supplies
+        // Retry-After in seconds. Only reads and an explicitly guarded PUT may
+        // honor a short throttle; never replay an invitation or another action.
+        $rateRetry = ($method === 'get' && $retry)
+            || ($method === 'put' && !empty($headers['If-Match']) && $headers['If-Match'] !== '*');
+        $attempts = $retry || $rateRetry ? $this->attempts : 1;
         $response = null;
-        $lastError = null;
 
         for ($attempt = 1; $attempt <= $attempts; $attempt++) {
             try {
@@ -568,7 +773,7 @@ class SiloClient implements MediaAccessClient
                 $pending = Http::withHeaders($headers + [
                     'Authorization' => 'Bearer ' . $this->apiKey,
                     'Accept' => 'application/json',
-                ])->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withOptions(['allow_redirects' => false]);
+                ])->timeout($this->timeout)->connectTimeout(min(5, $this->timeout))->withoutRedirecting();
 
                 $response = match ($method) {
                     'get' => $pending->get($url),
@@ -578,13 +783,20 @@ class SiloClient implements MediaAccessClient
                     'post-empty' => $pending->send('POST', $url),
                     'put' => $pending->put($url, $data),
                 };
-                $lastError = null;
             } catch (Throwable $e) {
-                $response = null;
-                $lastError = $e->getMessage();
+                $response = null; // the library's message has the address
             }
 
-            if ($response !== null && $response->status() < 500) {
+            if ($response !== null && $response->status() === 429) {
+                $after = trim((string) $response->header('Retry-After'));
+                // Do not guess, wait indefinitely, or retry before the provider's window.
+                if (!$rateRetry || $attempt >= $attempts || !ctype_digit($after) || (int) $after > 5) {
+                    break;
+                }
+                sleep(max(1, (int) $after));
+                continue;
+            }
+            if (!$retry || ($response !== null && $response->status() < 500)) {
                 break;
             }
             if ($attempt < $attempts) {
@@ -593,7 +805,7 @@ class SiloClient implements MediaAccessClient
         }
 
         if ($response === null) {
-            throw new WizarrException('Could not reach Silo at ' . $url . ': ' . $lastError);
+            throw new WizarrException('Could not reach Silo (' . strtoupper($method) . ' ' . $path . '). Check the Silo URL.');
         }
 
         $status = $response->status();

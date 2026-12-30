@@ -1,11 +1,11 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Pages\Page;
 use Filament\Schemas\Components\Html;
 use Filament\Schemas\Schema;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrMenu;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrMenu;
 
 /**
  * The Paywarr groups as links. They are on the admin dashboard now; this

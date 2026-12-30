@@ -1,6 +1,8 @@
 # MoneroPay-only crypto transition
 
-Decision: MoneroPay is the sole target cryptocurrency gateway for Paywarr. XMR only; no new Bitcart, BTCPay, BTC, LTC or stablecoin integrations. This decision does not change non-crypto payment gateways.
+> Owner decision 2026-12-19: [BTCPay Server](btcpay-gateway.md) is a supported gateway again, for Bitcoin, beside MoneroPay. It replaces what this document says about BTCPay. Bitcart stays retired, and nothing changes for MoneroPay.
+
+Earlier decision: MoneroPay is the sole target cryptocurrency gateway for Paywarr. XMR only; no new Bitcart, BTCPay, BTC, LTC or stablecoin integrations. This decision does not change non-crypto payment gateways.
 
 ## Phase 1 — retirement
 
@@ -25,7 +27,7 @@ Run MoneroPay against a dedicated Stagenet wallet and daemon, with a separate da
 
 In Admin → Extensions → Gateways, create or edit PaywarrMoneroPay. Keep Live checkout disabled and enter the API and independent wallet/daemon endpoints directly in the Stagenet section of the gateway form. Create the gateway first, then use Save & test connection in that section for provider health, wallet identity and synchronized height. Mainnet has its own collapsed section. The old configuration URL redirects to the native gateway form. Existing saved values are carried forward without exposing passwords. Passwords and the optional market key are stored in an encrypted payload using APP_KEY and never returned to the browser. Existing environment variables are fallback values; keep APP_KEY and database backups together.
 
-For an isolated Docker Stagenet network only, an explicit deployment allowlist such as PAYWARR_MONEROPAY_STAGE_HTTP_HOSTS=moneropay-stagenet permits http://moneropay-stagenet:5000. No API credentials are required for an allowlisted HTTP endpoint if the service has no authentication; never expose this network publicly. Restrict wallet/daemon RPC methods on the server. Mainnet always requires authenticated HTTPS.
+For an isolated Docker Stagenet network only, a container may be reached by its name over HTTP, e.g. http://moneropay-stagenet:5000. No API credentials are required for it if the service has no authentication; never expose this network publicly. Restrict wallet/daemon RPC methods on the server. Mainnet always requires authenticated HTTPS.
 
 Alternatively configure the Paywarr deployment (for example via Unraid container environment variables):
 
@@ -51,7 +53,7 @@ Keep the endpoint, wallet and database backed up. A failed or ambiguous creation
 
 ## Phase 5 — independent RPC and experimental native invoice credit
 
-The code now has separate mainnet and Stagenet clients and tables. Mainnet is disabled by default; both the deployment switch and the native gateway setting must explicitly opt in. **Do not enable mainnet until the real Stagenet and security acceptance gates pass.**
+The code now has separate mainnet and Stagenet clients and tables. Mainnet is disabled by default; it is chosen as the checkout mode on the gateway. **Do not enable mainnet until the real Stagenet and security acceptance gates pass.**
 
 For each network configure the appropriate prefix, PAYWARR_MONEROPAY_STAGE_ or PAYWARR_MONEROPAY_LIVE_, with:
 

@@ -22,6 +22,7 @@ customer (redeem a link) and break things on purpose.
 
 from __future__ import annotations
 
+import base64
 import json
 import secrets
 import sys
@@ -212,7 +213,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/tautulli/api/v2":
             query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
-            status, payload, extra = stub_tautulli.handle(STATE, query)
+            status, payload, extra = stub_tautulli.handle(STATE, query, self.headers.get("X-Api-Key"))
             return self.send_raw(status, payload, extra)
 
         plex = self.handle_plex(method, path, body)
@@ -224,7 +225,8 @@ class Handler(BaseHTTPRequestHandler):
 
         for kind in ("jellyfin", "emby"):
             if path.startswith(f"/{kind}/"):
-                status, payload = stub_jellyfin.handle(STATE, kind, method, path[len(kind) + 1:], body, self.headers)
+                query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
+                status, payload = stub_jellyfin.handle(STATE, kind, method, path[len(kind) + 1:], body, self.headers, query)
                 return self.send_raw(status, payload, {})
 
         if path.startswith("/silo/"):
@@ -232,10 +234,27 @@ class Handler(BaseHTTPRequestHandler):
             status, payload, extra = stub_silo.handle(STATE, method, path[len("/silo"):], query, body, self.headers)
             return self.send_raw(status, payload, extra)
 
-        for provider in ("sonarr", "radarr"):
+        # "sonarr4k" and "radarr4k" are second ones, with titles of their own.
+        for provider in ("sonarr", "radarr", "sonarr4k", "radarr4k"):
             if path.startswith(f"/{provider}/api/v3/"):
                 query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
                 return self.handle_arr(provider, method, path.split("/api/v3/")[1], query, body)
+
+        # Lidarr and Prowlarr have v1; Bazarr and Uptime Kuma answers as in their own source.
+        for provider in ("lidarr", "prowlarr"):
+            if path.startswith(f"/{provider}/api/v1/"):
+                query = {k: v[0] for k, v in parse_qs(self.path.partition("?")[2]).items()}
+                return self.handle_arr(provider, method, path.split("/api/v1/")[1], query, body)
+        if path.startswith("/bazarr/api/") or path == "/uptimekuma/metrics":
+            STATE["requests"].append({"method": method, "path": path})
+            kuma = path == "/uptimekuma/metrics"
+            wanted = "Basic " + base64.b64encode(b":arr-key").decode()
+            if (self.headers.get("Authorization") != wanted) if kuma else (self.headers.get("X-API-KEY") != "arr-key"):
+                return self.send_json(401, {})
+            answer = STATE["arr"].get("tools", {}).get("uptimekuma" if kuma else path[len("/bazarr/api/"):])
+            if answer is None:
+                return self.send_json(404, {})
+            return self.send_raw(200, answer.encode(), {"Content-Type": "text/plain"}) if kuma else self.send_json(200, answer)
 
         for name in ("seerr2", "seerr3", "seerr"):
             if path.startswith(f"/{name}/api/v1/"):
@@ -414,8 +433,15 @@ class Handler(BaseHTTPRequestHandler):
         if method == "GET" and len(parts) == 2 and parts[0] == "request" and parts[1].isdigit():
             if st.get("request_detail_down"):
                 return self.send_json(503, {"message": "Request details unavailable."})
-            request = next((r for r in st["requests"] if r["id"] == int(parts[1])), None)
+            request = next((r for r in st["requests"] + st.get("history_response", {}).get("results", []) if r["id"] == int(parts[1])), None)
             return self.send_json(200, request) if request else self.send_json(404, {})
+        if method == "POST" and len(parts) == 3 and parts[0] == "request" and parts[2] in ("approve", "decline", "retry"):
+            rows = st["requests"] + st.get("history_response", {}).get("results", [])
+            request = next((r for r in rows if r["id"] == int(parts[1])), None)
+            if not request:
+                return self.send_json(404, {})
+            request["status"] = {"approve": 2, "decline": 3, "retry": 2}[parts[2]]
+            return self.send_json(200, request)
         if method == "POST" and path == "/request":
             u = find(acting)
             if acting == 1 or not u or not (u["permissions"] & 32):
@@ -704,11 +730,25 @@ class Handler(BaseHTTPRequestHandler):
         if arr["unavailable"]:
             return self.send_json(503, {})
 
+        if method == "GET" and path == "system/status":
+            return self.send_json(200, {"appName": provider.replace("4k", "").capitalize(), "version": "5.1.2"})
+        if method == "GET" and path == "rootfolder":
+            return self.send_json(200, [{"id": 1, "path": "/movies4k" if provider.endswith("4k") else "/movies"}])
+        if method == "GET" and path == "calendar":
+            return self.send_json(200, arr.get("calendar", {}).get(provider, []))
         if method == "GET" and path == "queue":
             records = arr.get("queue", {}).get(provider, [])
             return self.send_json(200, {"records": records, "totalRecords": len(records)})
+        if method == "GET" and path == "history":
+            records = arr.get("history", {}).get(provider, [])
+            return self.send_json(200, {"records": records, "totalRecords": len(records)})
+        if method == "GET" and path in ("movie", "series") and provider in arr.get("titles", {}):
+            wanted = query.get("tmdbId") or query.get("tvdbId")
+            return self.send_json(200, [t for t in arr["titles"][provider] if wanted in (None, str(t.get("tmdbId")), str(t.get("tvdbId")))])
         if method == "GET" and path == "diskspace":
             return self.send_json(200, arr.get("disks", {}).get(provider, []))
+        if method == "GET" and path in arr.get("lists", {}).get(provider, {}):
+            return self.send_json(200, arr["lists"][provider][path])
         resource, _, record_id = path.partition("/")
         if resource in ("qualityprofile", "customformat"):
             records = arr.get("configuration", {}).get(provider, {}).get(resource, {})
@@ -723,17 +763,17 @@ class Handler(BaseHTTPRequestHandler):
             if arr["fail_command"]:
                 return self.send_json(503, {})
             return self.send_json(201, {"id": 101})
-        if provider == "radarr":
+        if provider.startswith("radarr"):
             if method == "GET" and path == "movie":
                 movie = arr["movies"].get(query.get("tmdbId"))
                 return self.send_json(200, [movie] if movie else [])
             if method == "GET" and path == "movie/lookup":
-                return self.send_json(200, [{"title": "The Matrix", "tmdbId": 603}] if query.get("term") in ("matrix", "tmdb:603") else [])
+                return self.send_json(200, [{"title": "The Matrix", "tmdbId": 603, "images": [{"coverType": "poster", "remoteUrl": "https://image.tmdb.org/t/p/original/matrix.jpg"}]}] if query.get("term") in ("matrix", "tmdb:603") else [])
             if method == "POST" and path == "movie":
                 movie = body | {"id": 51, "title": "The Matrix", "hasFile": False}
                 arr["movies"][str(body["tmdbId"])] = movie
                 return self.send_json(201, movie)
-        if provider == "sonarr":
+        if provider.startswith("sonarr"):
             series = {"id": 15, "title": "A Series", "monitored": True}
             if method == "GET" and path == "series":
                 return self.send_json(200, [series])
@@ -767,7 +807,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(200, {"ok": True})
 
         if path == "/_test/arr":
-            for flag in ("unavailable", "fail_command", "queue", "disks", "configuration"):
+            for flag in ("unavailable", "fail_command", "queue", "disks", "configuration", "calendar", "history", "titles", "tools", "lists"):
                 if flag in body:
                     STATE["arr"][flag] = body[flag]
             if "import" in body:
@@ -800,7 +840,7 @@ class Handler(BaseHTTPRequestHandler):
                 STATE["discord"].update(body["discord"])
             if "plex" in body:
                 STATE["plex"].update(body["plex"])
-            for name in ("seerr", "seerr2", "seerr3", "silo"):
+            for name in ("seerr", "seerr2", "seerr3", "silo", "jellyfin", "emby"):
                 if name in body:
                     STATE[name].update(body[name])
             return self.send_json(200, {"ok": True})
@@ -884,4 +924,4 @@ class Handler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8766
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+    ThreadingHTTPServer((sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1", port), Handler).serve_forever()

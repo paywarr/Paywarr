@@ -44,7 +44,7 @@ final class ConfigStore
             $effective=array_replace(self::values($network),$values);
             foreach (['URL','WALLET_RPC_URL','DAEMON_RPC_URL'] as $key) {
                 if ($effective[$key]!=='') {
-                    $key==='DAEMON_RPC_URL'?ConfigPolicy::daemonEndpoint($effective[$key],$network):ConfigPolicy::endpoint($effective[$key],$network,ConfigPolicy::httpHosts());
+                    $key==='DAEMON_RPC_URL'?ConfigPolicy::daemonEndpoint($effective[$key],$network):ConfigPolicy::endpoint($effective[$key],$network);
                 }
             }
             if ($effective['WALLET_PRIMARY']!==''&&!preg_match('/\A'.($network==='stagenet'?'5':'4').'[1-9A-HJ-NP-Za-km-z]{94}\z/',$effective['WALLET_PRIMARY'])) {

@@ -14,8 +14,8 @@ use App\Helpers\ExtensionHelper;
 use App\Models\Product;
 use App\Models\Server;
 use App\Models\User;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 $root = rtrim($argv[1] ?? '/opt/paymenter', '/');
 $email = $argv[2] ?? null;
@@ -41,7 +41,7 @@ $step = function (string $label, callable $fn) {
     }
 };
 
-$server = Server::where('extension', 'Wizarr')->first();
+$server = Server::where('extension', 'Paywarr')->first();
 if (!$server) {
     fwrite(STDERR, "No Wizarr server in Paymenter (Admin -> Servers).\n");
     exit(1);
@@ -71,7 +71,7 @@ $roles = $step('roles the bot can see (highest first)', function () use ($discor
 
 echo PHP_EOL . '4. Products with a Discord role' . PHP_EOL;
 foreach (Product::with(['settings', 'server'])->get() as $product) {
-    if ($product->server?->extension !== 'Wizarr') {
+    if ($product->server?->extension !== 'Paywarr') {
         continue;
     }
     $role = (string) (ExtensionHelper::settingsToArray($product->settings)['discord_role_id'] ?? '');
@@ -96,7 +96,7 @@ if ($email) {
 
         echo PHP_EOL . '6. Role update for this customer' . PHP_EOL;
         $step('give/take roles', function () use ($settings, $user) {
-            (new Wizarr($settings))->syncRolesForUser($user);
+            (new Paywarr($settings))->syncRolesForUser($user);
 
             return 'ran - problems are in the log, see below';
         });

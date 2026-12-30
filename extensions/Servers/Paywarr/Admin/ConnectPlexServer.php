@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin;
 
 use App\Admin\Resources\ServerResource;
 use App\Admin\Resources\ServerResource\Pages\CreateServer;
@@ -9,6 +9,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Actions;
+use Filament\Schemas\Components\Html;
 use Filament\Schemas\Components\Text;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Components\Utilities\Set;
@@ -16,10 +17,11 @@ use Filament\Schemas\Components\Wizard\Step;
 use Filament\Schemas\Schema;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Support\Facades\Crypt;
-use Paymenter\Extensions\Servers\Wizarr\PlexClient;
-use Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan;
-use Paymenter\Extensions\Servers\Wizarr\PlexServerCredential;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Illuminate\Support\Js;
+use Paymenter\Extensions\Servers\Paywarr\PlexClient;
+use Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan;
+use Paymenter\Extensions\Servers\Paywarr\PlexServerCredential;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 final class ConnectPlexServer extends Action
@@ -44,7 +46,7 @@ final class ConnectPlexServer extends Action
                 abort_unless($context !== null, 403);
                 session()->forget(self::SESSION);
                 try {
-                    $pin = PlexClient::startPin(Wizarr::plexClientId());
+                    $pin = PlexClient::startPin(Paywarr::plexClientId());
                     session()->put(self::SESSION, ['pin' => $pin, 'at' => time(), 'context' => $context]);
                 } catch (Throwable) {
                     Notification::make()->title('Could not start Plex sign-in')->body('Try again or enter your Plex address and token manually.')->danger()->send();
@@ -60,6 +62,7 @@ final class ConnectPlexServer extends Action
                         Action::make('openPlex')->label('Open Plex sign-in')
                             ->url(fn () => session(self::SESSION . '.pin.url'), shouldOpenInNewTab: true),
                     ]),
+                    Html::make(fn () => $this->approvalWatcher()),
                 ])->afterValidation(fn () => $this->discoverServers()),
                 Step::make('Choose server')->schema([
                     Select::make('server')->label('Plex connection')->required()
@@ -71,16 +74,48 @@ final class ConnectPlexServer extends Action
             ->action(fn (array $data, Set $set, Get $get) => $this->applyConnection((string) ($data['server'] ?? ''), $set, $get));
     }
 
+    /**
+     * Asks plex.tv every few seconds, from the browser, whether the sign-in was approved, and then moves on by itself.
+     * The browser only learns that it was; the next step reads the token on the server, as the Next button does.
+     */
+    private function approvalWatcher(): string
+    {
+        $pin = session(self::SESSION . '.pin');
+        if (!is_array($pin) || !ctype_digit((string) ($pin['id'] ?? ''))) {
+            return '';
+        }
+        $url = Js::from('https://plex.tv/api/v2/pins/' . $pin['id'] . '?code=' . rawurlencode((string) $pin['code']));
+        $client = Js::from(Paywarr::plexClientId());
+
+        return <<<HTML
+            <p class="text-sm text-gray-500 dark:text-gray-400" role="status" x-data="{
+                done: false,
+                async check() {
+                    if (this.done || document.hidden) return;
+                    try {
+                        const r = await fetch({$url}, { headers: { Accept: 'application/json', 'X-Plex-Client-Identifier': {$client} } });
+                        if (!r.ok || !(await r.json()).authToken) return;
+                    } catch (e) { return; }
+                    this.done = true;
+                    const wizard = this.\$el.closest('.fi-sc-wizard');
+                    if (wizard) Alpine.\$data(wizard).requestNextStep();
+                },
+                init() { this.timer = setInterval(() => this.check(), 3000); this.end = setTimeout(() => clearInterval(this.timer), 15 * 60 * 1000); },
+                destroy() { clearInterval(this.timer); clearTimeout(this.end); },
+            }"><span x-show="!done">Waiting for Plex to approve the sign-in. This moves on by itself.</span><span x-show="done" x-cloak>Signed in. Looking for your servers…</span></p>
+            HTML;
+    }
+
     private function discoverServers(): void
     {
         $flow = $this->flow();
         try {
             $token = isset($flow['token'])
                 ? Crypt::decryptString($flow['token'])
-                : PlexClient::pinToken(Wizarr::plexClientId(), $flow['pin']['id'], $flow['pin']['code']);
+                : PlexClient::pinToken(Paywarr::plexClientId(), $flow['pin']['id'], $flow['pin']['code']);
             $servers = [];
             if ($token !== null) {
-                foreach (PlexClient::serversOf(Wizarr::plexClientId(), $token) as $server) {
+                foreach (PlexClient::serversOf(Paywarr::plexClientId(), $token) as $server) {
                     if ($server['ok']) {
                         $address = $server['uri'];
                         $servers[$address] = $server['name'] . ' · ' . ($server['local'] ? 'Local' : 'Remote') . ' · ' . $address
@@ -111,7 +146,7 @@ final class ConnectPlexServer extends Action
         }
         try {
             $token = Crypt::decryptString($flow['token']);
-            $client = new PlexClient($address, $token, Wizarr::plexClientId());
+            $client = new PlexClient($address, $token, Paywarr::plexClientId());
             $info = $client->test();
             $libraries = $client->shareLibraries($info['machine']);
             if ($libraries === []) {
@@ -121,7 +156,7 @@ final class ConnectPlexServer extends Action
             $review = $this->replacementSummary($info['machine'], $libraries);
             $page = $this->getLivewire();
             if ($page instanceof EditServer) {
-                $old = Wizarr::serverSettings($page->getRecord());
+                $old = Paywarr::serverSettings($page->getRecord());
                 PlexReplacementPlan::stage((int) $page->getRecord()->getKey(), (string) ($old['host'] ?? ''), $address, $info['machine'], $libraries);
             }
         } catch (Throwable) {
@@ -143,7 +178,7 @@ final class ConnectPlexServer extends Action
         if (!$page instanceof EditServer) {
             return count($libraries) . ' libraries verified.';
         }
-        $old = Wizarr::serverSettings($page->getRecord());
+        $old = Paywarr::serverSettings($page->getRecord());
         $snapshot = PlexReplacementPlan::snapshot((string) ($old['host'] ?? ''));
         if (($snapshot['machine'] ?? null) === $machine) {
             return 'Same Plex machine; review the connection before saving.';

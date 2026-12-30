@@ -50,10 +50,25 @@ chmod 700 /app/var
 [ -L /app/public/storage ] || { rm -rf /app/public/storage; ln -s /app/storage/app/public /app/public/storage; }
 
 run() { su-exec nginx:nginx php artisan "$@"; }
+identity="$(run tinker --execute='echo \Illuminate\Support\Facades\Schema::hasTable("extensions") && \Illuminate\Support\Facades\DB::table("extensions")->where("type", "server")->whereRaw("LOWER(extension) = ?", ["wizarr"])->exists() ? "legacy" : "ready";' | tail -n1)"
+case "$identity" in
+  ready) ;;
+  legacy)
+    # Nothing else runs yet, so the built-in database can be copied here; a MariaDB is the owner's to back up.
+    if [ "$DB_CONNECTION" = sqlite ]; then
+      su-exec nginx:nginx php /usr/local/share/paywarr/copy-database.php "$DB_DATABASE" || { echo "Paywarr: the upgrade was not started and nothing was changed. Make room or check the folder at /app/var, then start again." >&2; exit 1; }
+      export PAYWARR_SERVER_IDENTITY_CUTOVER=1
+    elif [ "${PAYWARR_SERVER_IDENTITY_CUTOVER:-}" != 1 ]; then
+      echo "Paywarr: stop all writers, verify a pre-cutover backup, and explicitly set PAYWARR_SERVER_IDENTITY_CUTOVER=1 before upgrading legacy server records." >&2
+      exit 1
+    fi ;;
+  *) echo "Paywarr: server identity preflight failed; refusing startup." >&2; exit 1 ;;
+esac
 run migrate --seed --force
 run migrate --path=extensions/Gateways/PaywarrCrypto/migrations --force
 run migrate --path=extensions/Gateways/PaywarrBTCPay/migrations --force
 run migrate --path=extensions/Gateways/PaywarrMoneroPay/migrations --force
+run migrate --path=extensions/Servers/Paywarr/migrations --force
 run optimize:clear >/dev/null
 # Email addresses: trimmed and in lower case; accounts that share one apart from case are only reported.
 run paywarr:emails --fix || echo "Paywarr: the email address check did not run." >&2
@@ -61,6 +76,17 @@ run paywarr:emails --fix || echo "Paywarr: the email address check did not run."
 run paywarr:theme-check || echo "Paywarr: the theme check did not run." >&2
 # APP_URL: Paymenter's name and address (as "php artisan app:init" would), while
 # Paymenter still has its own default address (http://localhost) or none.
+if [ -n "$APP_URL" ]; then
+  # Paymenter only takes a lower-case "http": "HTTPS://shop" would leave http://localhost and a blank page.
+  given="$APP_URL"
+  scheme="$(printf '%s' "${APP_URL%%://*}" | tr '[:upper:]' '[:lower:]')"
+  APP_URL="${scheme}://${APP_URL#*://}"
+  APP_URL="${APP_URL%/}"
+  case "$APP_URL" in
+    http://*|https://*) ;;
+    *) echo "Paywarr: APP_URL must start with https:// (it is \"$given\"); the address was not set." >&2; APP_URL="" ;;
+  esac
+fi
 if [ -n "$APP_URL" ]; then
   current="$(run tinker --execute='echo \App\Models\Setting::where("key","app_url")->value("value") ?? "";' 2>/dev/null | tail -n1)"
   if [ -z "$current" ] || [ "$current" = "http://localhost" ]; then

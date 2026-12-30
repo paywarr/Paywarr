@@ -1,5 +1,8 @@
 # Admin: the Paywarr pages
 
+This is the classic admin. With the optional [Paywarr Console](admin-console.md) the
+same pages are arranged by what you want to do.
+
 Paymenter's admin gets four Paywarr groups in the sidebar. Pages that belong
 together share one item there and show each other as **tabs at the top**, so
 the sidebar has 11 Paywarr items:
@@ -8,6 +11,7 @@ the sidebar has 11 Paywarr items:
 |---|---|---|
 | **Paywarr: Customers** | Customers | Customers, At risk, Free access, Moved to paid, Price changes |
 | | Access | Invitations, Media server users, Streams and sharing, Waiting list |
+| **Paywarr: Insights** | Insights | [Insights](insights.md), Monthly reports |
 | **Paywarr: Viewing** | Viewing | Viewing per customer, Viewing per server, Rankings and trends (with [Paywarr Stats](stats.md); the **Stats overview** button is at the top of them) |
 | **Paywarr: Mail and offers** | Mail | Automatic mails, Recipients, Message customers, Sent, Design, Help page |
 | | Offers | Campaigns, Discount codes, Invite a friend |
@@ -15,7 +19,7 @@ the sidebar has 11 Paywarr items:
 | **Paywarr: Setup and status** | Servers, Products | Paymenter's own, as before |
 | | Setup | Paywarr settings, Libraries per product, Checks, Plex share audit, Most wanted |
 | | Status | Connection status, Status page, Capacity, Media operations |
-| | Maintenance | Paywarr updates, Backup, Monthly reports |
+| | Maintenance | Paywarr updates, Backup |
 
 A number on a tab (customers to look at, servers down, updates) is added up on
 its sidebar item. Tabs you may not open, or with nothing to show (Plex share
@@ -144,11 +148,11 @@ doesn't go unnoticed for days. `systemctl restart paymenter` starts it again;
 
 ## Media operations
 
-Open **Paywarr → Media operations** (Setup and status) to review Sonarr and Radarr
+Open **Paywarr → Media operations** (Setup and status) to review Sonarr, Radarr and Lidarr
 queue warnings, blocked imports, stalled downloads and disk space. Paywarr
 checks queue progress hourly and flags downloads with no measured progress
-across two hours of checks. The page uses the connections in
-**Paywarr → Settings → Connections**. Access requires **View Servers**.
+across two hours of checks. Prowlarr, Bazarr and Uptime Kuma add their own problems ([all of it](media-operations.md)). The page uses the connections in
+**Paywarr → Settings → Connections** (Integration Center in Paywarr Console). Access requires **View Servers**.
 
 Paywarr saves a successful disk measurement once a day. It estimates days
 until full when recent measurements show a net drop in free space
@@ -166,7 +170,7 @@ The optional audit compares Plex shares with Paywarr subscriptions. Open
 **Plex share audit** (at `/admin/paywarr-plex` before it appears in the menu),
 use **Sign in with Plex**, then choose a reachable server under **Find Plex**.
 For manual setup, enter **Plex audit URL** and **Plex audit token** in
-**Paywarr → Settings → Connections**. The audit page can test its connection
+**Paywarr → Settings → Connections** (Integration Center in Paywarr Console). The audit page can test its connection
 and change the saved server.
 
 | Shown | Means |
@@ -275,6 +279,10 @@ cancelled. Watching anything in between resets it. New users are left alone
 for **(days)**. With the rules off, the page only shows who would be warned and
 removed. Checked daily.
 
+**Can't tell**: Tracearr or Tautulli is missing or did not answer, or does not
+watch this user's server. Such a user is left alone until it can be told, and
+a warning they already had is kept.
+
 **Exempt** a user (family, your own) and they are never warned or removed; it
 is the same list as **Keep** for the clean-up. **Give free access** gives an
 existing customer a free subscription from here, with the invitation by mail.
@@ -347,6 +355,9 @@ at once; news with a later time within 5 minutes of it.
   month), credit (Paymenter uses it on the next invoice) and/or a Discord role.
   Counted hourly from Tracearr and Silo; a play counts after 2 minutes, a movie
   or episode once. At the end the prizes are given and the result posted.
+  With more plays than can be read at once (20,000) it says from which day it
+  counts, nobody's progress goes down, and the prizes wait for you: **Give the
+  prizes**.
 - **Friend pass**: tick **Friend pass** under Paywarr → Settings. Paying customers
   then have **Friend pass** in their menu: a free week for a friend, once a
   month, and once per friend. After the week the friend's user is deleted
@@ -409,7 +420,9 @@ top-ups) who haven't watched for at least 7/14/30/60 days, from Tracearr's last
 reminder** mails "Watched nothing for a while" with a few new titles. The
 automatic reminder is Paywarr Stats' "Remind customers who watched nothing";
 with Paywarr Stats 1.11.5 or newer it sends that same mail. Silo users count
-when Tracearr watches your Silo (Tracearr 3.3 or newer).
+when Tracearr watches your Silo (Tracearr 3.3 or newer). A customer whose server
+is not watched, or everyone while Tracearr or Tautulli does not answer, is not
+listed: nobody can tell. The page says how many.
 
 ## Discount codes
 
@@ -428,6 +441,9 @@ sends "Extra days"), **Send a message** (once per customer), and **Change media
 server**.
 
 ## Mail
+
+In Eclipse, **Communication → Email templates** gives access to Paywarr's
+automatic mail, Paymenter's notification templates and mail design together.
 
 - **Automatic mails:** every mail Paywarr sends by itself (welcome,
   reminders, movie nights, anniversaries, the survey and more), with when it

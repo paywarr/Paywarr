@@ -30,7 +30,7 @@ printf '{"tested":["1.5.9"],"broken":[]}\n' > "$tmp/compat.json"
 digest="sha256:$(printf 'a%.0s' {1..64})"
 jq -n --arg d "$digest" '{version:"v1.6.1",digest:$d,revision:"0123456789012345678901234567890123456789",run_id:"123"}' > "$tmp/candidate.json"
 build=tools/paymenter-build-ref.sh
-[[ "$(bash "$build" v1.5.9 "$tmp/compat.json" "$tmp/missing.json" dev)" == 'ghcr.io/paymenter/paymenter:v1.5.9' ]] || fail 'legacy pin'
+if bash "$build" v1.5.9 "$tmp/compat.json" "$tmp/missing.json" dev; then fail 'a version without evidence'; fi
 [[ "$(bash "$build" v1.6.1 "$tmp/compat.json" "$tmp/candidate.json" dev)" == "ghcr.io/paymenter/paymenter:v1.6.1@$digest" ]] || fail 'immutable candidate'
 if bash "$build" v1.6.1 "$tmp/compat.json" "$tmp/candidate.json" stable; then fail 'candidate promoted to stable'; fi
 jq '.tested += ["1.6.1"]' "$tmp/compat.json" > "$tmp/approved.json"

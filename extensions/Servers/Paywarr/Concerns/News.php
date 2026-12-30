@@ -1,13 +1,13 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Models\Service;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -121,7 +121,7 @@ trait News
     /** Mails active customers; returns how many. */
     private function mailNews(array $lists, ?iterable $recipients = null): int
     {
-        $recipients ??= User::whereHas('services', fn ($query) => $query->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Wizarr')))
+        $recipients ??= User::whereHas('services', fn ($query) => $query->where('status', 'active')->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr')))
             ->whereDoesntHave('properties', fn ($query) => $query->where('key', self::PROP_NEWS_OFF))->get();
         $recipients = array_filter(is_array($recipients) ? $recipients : iterator_to_array($recipients), fn ($user) => $this->onMailList($user));
         $title = self::mailSubject('news', self::t('New on the server this week'));
@@ -151,6 +151,6 @@ trait News
         }
         $user->properties()->updateOrCreate(['key' => self::PROP_MAIL_LIST], ['name' => self::t('Send me news and offers by mail'), 'value' => '0']);
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Done'), '<p>' . e(self::t('You are off the mail list: no more news and offers by mail. Mails about your subscription still come. You can join again under Account.')) . '</p>')), 'title' => self::t('Done')]);
+        return CustomerPage::show('message', self::t('Done'), ['message' => self::t('You are off the mail list: no more news and offers by mail. Mails about your subscription still come. You can join again under Account.')]);
     }
 }

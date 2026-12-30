@@ -1,0 +1,1 @@
+<div class="c-page c-customer"><header>@include('paywarr-console::parts.head', ['full' => true])</header><div class="c-customer-body">@include('paywarr-console::parts.person', ['full' => true])</div></div>

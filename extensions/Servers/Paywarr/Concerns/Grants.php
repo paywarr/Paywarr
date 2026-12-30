@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
@@ -25,21 +25,20 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
-use Illuminate\Support\HtmlString;
 use Illuminate\Support\Str;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
-use Paymenter\Extensions\Servers\Wizarr\DiscordClient;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
-use Paymenter\Extensions\Servers\Wizarr\SeerrException;
-use Paymenter\Extensions\Servers\Wizarr\ShopGate;
-use Paymenter\Extensions\Servers\Wizarr\SiloClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
-use Paymenter\Extensions\Servers\Wizarr\WizarrException;
+use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrException;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Paymenter\Extensions\Servers\Paywarr\WizarrException;
 
 /** Grants, invitations, and finding the users behind them. Part of Wizarr (Paywarr); uses its constants and helpers. */
 trait Grants
@@ -269,11 +268,14 @@ trait Grants
      */
     private function watchUrl(array $settings, array $properties = [], ?Service $service = null): string
     {
-        if ($this->isAdditionalGrant($this->grant)) {
+        if ($this->isOwn() || $this->isSilo()) {
             try {
                 $this->assertGrantConnection($properties);
+                $connection = $this->grantConnection();
+                $configured = $this->httpWatchAddress((string) $connection->config('public_url'));
+                $fallback = $this->isAdditionalGrant($this->grant) ? '' : $this->httpWatchAddress((string) ($settings['login_url'] ?? ''));
 
-                return $this->webAddress((string) $this->grantConnection()->config('public_url'));
+                return $configured ?: ($fallback ?: ($connection->isOwn() && $connection->config('media_type') === 'plex' ? 'https://app.plex.tv/' : ''));
             } catch (WizarrException) {
                 return '';
             }
@@ -298,6 +300,15 @@ trait Grants
         }
 
         return count($this->idList($settings['server_ids'] ?? null)) <= 1 ? $productUrl : '';
+    }
+
+    private function httpWatchAddress(string $address): string
+    {
+        $url = $this->webAddress($address);
+        $parsed = parse_url($url);
+
+        return is_array($parsed) && in_array(strtolower($parsed['scheme'] ?? ''), ['http', 'https'], true)
+            && !empty($parsed['host']) && !isset($parsed['user']) && !preg_match('/[\s\\\\]/', $url) ? $url : '';
     }
 
     /**
@@ -529,12 +540,12 @@ trait Grants
         $plexConnection = $this->grantConnection();
         if ($plexServerId > 0 && $plexConnection->config('media_type') === 'plex') {
             $plexClient = $plexConnection->primaryClient();
-            if ($plexClient instanceof \Paymenter\Extensions\Servers\Wizarr\PlexAccessClient) {
+            if ($plexClient instanceof \Paymenter\Extensions\Servers\Paywarr\PlexAccessClient) {
                 $host = (string) $plexConnection->config('host');
-                $before = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::snapshot($host);
+                $before = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::snapshot($host);
                 $machine = (string) $plexClient->status()['machine'];
                 $inventory = $plexClient->libraries();
-                \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::observe($plexServerId, $host, $machine, $inventory, $before);
+                \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::observe($plexServerId, $host, $machine, $inventory, $before);
             }
         }
 
@@ -559,14 +570,14 @@ trait Grants
         }
         // A Plex replacement can reuse section IDs for unrelated libraries.
         // Do not issue access on a staged replacement using unreviewed settings.
-        if ($plexConnection->config('media_type') === 'plex' && ($staged = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::staged($plexServerId))) {
+        if ($plexConnection->config('media_type') === 'plex' && ($staged = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::staged($plexServerId))) {
             $plan = $plexConnection->adminPlexReplacement($plexServerId);
             if (!$plan && ($staged['host'] ?? null) === strtolower(rtrim(trim((string) $plexConnection->config('host')), '/'))) {
                 throw new WizarrException('The verified replacement changed. Review the Plex connection before inviting.');
             }
             if ($plan) {
                 $productLibraries = $additional ? $libraryIds : self::idList($settings['library_ids'] ?? null);
-                if (!\Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::approvedProduct((int) $service->product->id, $plan, $productLibraries, $additional ? $plexServerId : 0)) {
+                if (!\Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::approvedProduct((int) $service->product->id, $plan, $productLibraries, $additional ? $plexServerId : 0)) {
                     throw new WizarrException('Review the product library settings for the replacement Plex server before inviting.');
                 }
                 $review = json_decode((string) (ExtensionHelper::getServiceProperties($service)['paywarr_plex_replacement_review'] ?? ''), true);
@@ -581,7 +592,16 @@ trait Grants
             $payload['library_ids'] = $libraryIds;
         }
 
-        $invitation = $this->client()->createInvitation($payload);
+        $client = $this->client();
+        // Access group IDs belong to one Silo installation. Never copy a main
+        // server's group to an additional server.
+        if (!$additional && $client instanceof SiloClient && ($group = trim((string) ($settings['silo_access_group_id'] ?? ''))) !== '') {
+            if (!in_array($group, array_column($client->accessGroups(), 'value'), true)) {
+                throw new WizarrException('The selected Silo access group is no longer available. Update the product before inviting.');
+            }
+            $payload['access_group_id'] = $group;
+        }
+        $invitation = $client->createInvitation($payload);
         $invitation['url'] = $this->absoluteUrl($invitation['url'] ?? null, (string) $invitation['code']);
         $this->setProperty($service, self::PROP_LINK_FAILED, '', null);
 
@@ -611,12 +631,12 @@ trait Grants
             return;
         }
         $id = $this->isAdditionalGrant($this->grant) ? (int) $this->grant - self::ADDITIONAL_SERVER_OFFSET : (int) ($service->product->server_id ?? 0);
-        $plan = \Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan::staged($id);
+        $plan = \Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan::staged($id);
         if (($plan['host'] ?? null) !== strtolower(rtrim(trim((string) $connection->config('host')), '/'))) {
             return;
         }
         $client = $connection->primaryClient();
-        if (!$client instanceof \Paymenter\Extensions\Servers\Wizarr\PlexAccessClient || $client->status()['machine'] !== $plan['machine'] || $client->invitationMachine($code) !== $plan['machine']) {
+        if (!$client instanceof \Paymenter\Extensions\Servers\Paywarr\PlexAccessClient || $client->status()['machine'] !== $plan['machine'] || $client->invitationMachine($code) !== $plan['machine']) {
             throw new WizarrException('This Plex invitation needs recovery for the replacement server.', 409);
         }
     }
@@ -705,7 +725,8 @@ trait Grants
             return [];
         }
 
-        $all = $this->client()->users();
+        $client = $this->client();
+        $all = $client->users();
         $found = $this->invitationUsers($invitation ?? [], $all);
 
         // Recorded users are only trusted when id AND username still match;
@@ -718,7 +739,7 @@ trait Grants
                     $matched = true;
                 }
             }
-            if ($matched) {
+            if ($matched || $client instanceof \Paymenter\Extensions\Servers\Paywarr\PlexAccessClient) {
                 continue;
             }
             // Wizarr re-imported its users (new ids): the same name on the same
@@ -864,7 +885,7 @@ trait Grants
     public function recordMissingUserIds(?iterable $services = null, int $limit = 25): int
     {
         $services ??= Service::whereIn('status', ['active', 'suspended'])
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->whereHas('properties', fn ($p) => $p->where('key', 'like', 'wizarr_users%')->where('value', '!=', ''))
             ->get();
         $done = 0;

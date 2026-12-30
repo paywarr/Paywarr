@@ -2,6 +2,9 @@
 
 namespace Paymenter\Extensions\Others\PaywarrStats;
 
+use Paymenter\Extensions\Servers\Paywarr\PlaySource;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+
 /**
  * Conservative recovery of fragmented Silo playback chains from Tracearr.
  * Only join consecutive, non-overlapping rows with evidence that the same
@@ -68,6 +71,44 @@ final class PlaybackSessions
             && is_numeric($row['start_position_seconds'] ?? null)
             && (float) $row['duration_seconds'] > 0
             && (float) $row['start_position_seconds'] >= (float) $row['duration_seconds'];
+    }
+
+    /** Silo's native summary counts every attempt that ended within its own window. */
+    public static function nativeSiloPlayCount(array $summary, array $rows): int
+    {
+        $count = (int) ($summary['plays'] ?? 0);
+        $since = self::siloInstant($summary['since'] ?? null);
+        $last = self::siloInstant($summary['last_played_at'] ?? null);
+        if ($count <= 0 || $since === null || $last === null || $last < $since) {
+            return $count;
+        }
+
+        $excluded = [];
+        foreach ($rows as $row) {
+            if (!self::expiredWithoutPlayback($row) || ($row['session_id'] ?? '') === '') {
+                continue;
+            }
+
+            $end = self::siloInstant($row['ended_at'] ?? null);
+            if ($end !== null && $end >= $since && $end <= $last) {
+                $excluded[(string) $row['session_id']] = true;
+            }
+        }
+
+        // If the two snapshots disagree, retain the provider's count.
+        return count($excluded) <= $count ? $count - count($excluded) : $count;
+    }
+
+    private static function siloInstant(mixed $value): ?\DateTimeImmutable
+    {
+        if (!is_string($value) || !preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/D', $value)) {
+            return null;
+        }
+        try {
+            return new \DateTimeImmutable($value);
+        } catch (\Exception) {
+            return null;
+        }
     }
 
     /** Do not infer zero actual playback from a Tracearr wall-time value. */

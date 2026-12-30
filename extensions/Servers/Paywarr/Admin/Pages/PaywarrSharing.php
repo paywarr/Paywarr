@@ -1,8 +1,9 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Helpers\ExtensionHelper;
+use App\Models\Property;
 use App\Models\Service;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
@@ -14,7 +15,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -25,7 +27,7 @@ use Throwable;
  */
 class PaywarrSharing extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -61,6 +63,13 @@ class PaywarrSharing extends Page implements HasTable
     public static function getNavigationBadgeTooltip(): ?string
     {
         return 'In the last 7 days';
+    }
+
+    public function getSubheading(): ?string
+    {
+        self::rows();
+
+        return Cache::get('paywarr:admin:sharing:unread') ? 'Tracearr or Tautulli can\'t be read right now, so rule breaks are missing here. Stream limits are complete.' : null;
     }
 
     public function content(Schema $schema): Schema
@@ -100,12 +109,16 @@ class PaywarrSharing extends Page implements HasTable
     public static function rows(): array
     {
         return Cache::remember('paywarr:admin:sharing', 300, function () {
-            $services = Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
-                ->with(['product.server', 'product.settings', 'properties', 'user'])->get();
+            $ours = fn () => Service::whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
+                ->with(['product.server', 'product.settings', 'properties', 'user', 'configs.configOption', 'configs.configValue'])->orderBy('id');
+            // Only subscriptions that can give a row are read; the menu's badge asks for this in shops of any size.
+            $noting = fn (callable $key) => $ours()->where(fn ($query) => $query
+                ->whereIn('id', Property::where('model_type', (new Service)->getMorphClass())->where($key('key'))->select('model_id'))
+                ->orWhereHas('configs.configOption', $key('env_variable')));
             $rows = [];
             $name = fn ($service) => $service ? (trim(($service->user->first_name ?? '') . ' ' . ($service->user->last_name ?? '')) ?: (string) ($service->user->email ?? '?')) : '';
-            foreach ($services as $service) {
-                foreach (json_decode((string) (ExtensionHelper::getServiceProperties($service)[Wizarr::PROP_STREAMS_OVER] ?? '[]'), true) ?: [] as $i => $event) {
+            foreach ($noting(fn ($column) => fn ($query) => $query->where($column, Paywarr::PROP_STREAMS_OVER))->get() as $service) {
+                foreach (json_decode((string) (ExtensionHelper::getServiceProperties($service)[Paywarr::PROP_STREAMS_OVER] ?? '[]'), true) ?: [] as $i => $event) {
                     if ((int) $event['at'] > time() - 30 * 86400) {
                         $rows['l' . $service->id . '-' . $i] = ['at' => (int) $event['at'], 'kind' => 'limit', 'user' => $service->user_id, 'customer' => $name($service),
                             'product' => (string) ($service->product->name ?? '') . ' #' . $service->id,
@@ -114,9 +127,17 @@ class PaywarrSharing extends Page implements HasTable
                     }
                 }
             }
-            $first = $services->first();
-            $wizarr = $first ? (new Wizarr([]))->forService($first) : new Wizarr([]);
-            foreach ($wizarr->sharingRows($services) as $i => $row) {
+            $first = $ours()->first();
+            $wizarr = $first ? (new Paywarr([]))->forService($first) : new Paywarr([]);
+            $breaks = [];
+            try {
+                $breaks = $wizarr->sharingRows($noting(fn ($column) => fn ($query) => $query->where($column, Paywarr::PROP_USERS)->orWhere($column, 'like', Paywarr::PROP_USERS . ':%'))->lazy());
+                Cache::forget('paywarr:admin:sharing:unread');
+            } catch (Throwable $e) {
+                Log::info('Paywarr: rule breaks could not be read: ' . $e->getMessage());
+                Cache::put('paywarr:admin:sharing:unread', true, 360);
+            }
+            foreach ($breaks as $i => $row) {
                 $service = $row['service'];
                 $rows['r' . $i] = ['at' => (int) $row['at'], 'kind' => 'rule', 'user' => $service?->user_id, 'customer' => $service ? $name($service) : $row['username'] . ' (no subscription)',
                     'product' => $service ? (string) ($service->product->name ?? '') . ' #' . $service->id : '',

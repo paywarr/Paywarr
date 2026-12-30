@@ -1,11 +1,11 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\DiscordException;
+use Paymenter\Extensions\Servers\Paywarr\DiscordException;
 use Throwable;
 
 /**
@@ -180,7 +180,7 @@ trait Notifications
             return $colour;
         }
         try {
-            foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                 $colour = trim((string) (ExtensionHelper::settingsToArray($server->settings)['mail_colour'] ?? ''));
                 if (preg_match('/^#[0-9a-fA-F]{6}$/', $colour)) {
                     return $colour;

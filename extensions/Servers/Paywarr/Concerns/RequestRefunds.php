@@ -1,10 +1,10 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
-use Paymenter\Extensions\Servers\Wizarr\SeerrClient;
+use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
 
 trait RequestRefunds
 {

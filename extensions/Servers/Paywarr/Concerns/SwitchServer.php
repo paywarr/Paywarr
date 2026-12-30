@@ -1,13 +1,13 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\HtmlString;
+use Paymenter\Extensions\Servers\Paywarr\CustomerPage;
 use Throwable;
 
 /**
@@ -213,7 +213,7 @@ trait SwitchServer
     public function switchPage($service)
     {
         $service = Service::with(['product.settings', 'product.server', 'properties', 'user', 'plan'])->find((int) $service);
-        if (!$service || (int) $service->user_id !== (int) Auth::id() || ($service->product?->server?->extension ?? null) !== 'Wizarr') {
+        if (!$service || (int) $service->user_id !== (int) Auth::id() || ($service->product?->server?->extension ?? null) !== 'Paywarr') {
             abort(404);
         }
         $ext = $this->forServiceServer($service);
@@ -250,7 +250,7 @@ trait SwitchServer
             }
         }
 
-        return view('layouts.app', ['slot' => new HtmlString($this->pageFrame(self::t('Change media server'), $html, $notice, $error)), 'title' => self::t('Change media server')]);
+        return CustomerPage::show('switch-server', self::t('Change media server'), ['notice' => $notice, 'error' => $error, 'body' => $html], 'wizarr::customer.body');
     }
 
     private function switchPageUrl(Service $service): string

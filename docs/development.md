@@ -77,7 +77,9 @@ Static analysis (PHPStan with Larastan, `phpstan.neon`) runs inside the
 Paymenter image, so Paymenter's classes are known:
 
 ```bash
-docker run --rm -v "$PWD:/src" --entrypoint sh ghcr.io/paymenter/paymenter:v1.5.9 /src/tools/phpstan.sh
+v="$(sed -n 's/^ARG PAYMENTER_VERSION=//p' docker/Dockerfile)"
+base="$(bash tools/paymenter-build-ref.sh "$v" paymenter-compat.json paymenter-candidate.json dev)"
+docker run --rm -v "$PWD:/src:ro" --entrypoint sh "$base" /src/tools/phpstan.sh
 ```
 
 Findings from before it was added are in `phpstan-baseline.neon`; a new one
@@ -157,11 +159,12 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `extensions/Servers/Paywarr/Security/` | Sign-in and session fixes for Paymenter (2.11.1): safer `ResolveUserSession`, `Logout` and `ImpersonateMiddleware`, one account per email address, `php artisan paywarr:emails`; see [Sign-in and session security](sign-in-security.md) |
 | `tools/paymenter-auth-security.sh` | Adds the fixes' service provider to Paymenter's `bootstrap/providers.php` (Docker image and `install.sh`) |
 | `docker/auth-test.sh`, `docker/auth-test.cjs` | Sign-in and session tests against an image, on SQLite or MariaDB |
-| `extensions/Servers/Paywarr/SiloClient.php` | The calls to Silo |
+| `extensions/Servers/Paywarr/SiloClient.php` | The calls to Silo, for Paywarr Stats too |
 | `extensions/Servers/Paywarr/SeerrClient.php` | The calls to Seerr (import, permissions, deletion) |
-| `extensions/Servers/Paywarr/PlaySource.php` | What Paywarr asks of the watch data (Tracearr or Tautulli), in Tracearr's field names |
-| `extensions/Servers/Paywarr/TracearrClient.php` | The calls to Tracearr (streams, stopping one, rule breaks, recently added) |
-| `extensions/Servers/Paywarr/TautulliClient.php` | The same from Tautulli (Plex), translated to Tracearr's fields; `tests/stub_tautulli.py` stands in for it |
+| `extensions/Servers/Paywarr/PlaySource.php` | What Paywarr and Paywarr Stats ask of the watch data (Tracearr or Tautulli), in Tracearr's field names |
+| `extensions/Servers/Paywarr/Shared.php` | Answers all customers share: the last good one at once, renewed after the page |
+| `extensions/Servers/Paywarr/TracearrClient.php` | The calls to Tracearr, for Paywarr Stats too (streams, stopping one, rule breaks, recently added, people and their plays) |
+| `extensions/Servers/Paywarr/TautulliClient.php` | The same from Tautulli (Plex), translated to Tracearr's fields; `tests/stub_tautulli.py` and `tests/stats/stub_tautulli.py` stand in for it |
 | `extensions/Servers/Paywarr/SeerrException.php` | Error type |
 | `extensions/Servers/Paywarr/Admin/Pages/` | The Paywarr pages in Paymenter's admin |
 | `extensions/Servers/Paywarr/Admin/PaywarrInventory.php` | Media server data for the admin pages, cached for a minute |
@@ -173,10 +176,6 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `extensions/Servers/Paywarr/resources/views/report.blade.php` | The customer's "Report a problem" page |
 | `extensions/Servers/Paywarr/lang/da.json` | Danish translation of everything customers see |
 | `extensions/Others/PaywarrStats/PaywarrStats.php` | The extension: settings, menu item, page, posters |
-| `extensions/Others/PaywarrStats/PlaySource.php` | What Paywarr Stats asks of the watch data, in Tracearr's field names |
-| `extensions/Others/PaywarrStats/TracearrClient.php` | The calls to Tracearr |
-| `extensions/Others/PaywarrStats/TautulliClient.php` | The same from Tautulli (Plex, Paywarr's choice); `tests/stats/stub_tautulli.py` stands in for it |
-| `extensions/Others/PaywarrStats/SiloClient.php` | The calls to Silo |
 | `extensions/Others/PaywarrStats/AdminOverview.php` | The staff overview: gathers Silo and Tracearr, linked to customers |
 | `extensions/Others/PaywarrStats/BusinessOverview.php` | The staff overview's business part, from Paymenter's subscriptions and invoices |
 | `extensions/Others/PaywarrStats/TitleKey.php` | Which show or movie a play is: by ID, else name and year |
@@ -193,6 +192,8 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `extensions/Others/PaywarrStats/lang/da.json` | Danish |
 | `tools/stats-check.php` | Paywarr Stats' account check on the server's command line |
 | `extensions/Others/PaywarrSeasons/` | Paywarr Seasons: settings and footer hook (`PaywarrSeasons.php`), the effects (`seasons.js`), the Christmas calendar's rules (`Calendar.php`), its pages and gifts (`ChristmasCalendar.php`) and admin page (`Admin/Pages/`) |
+| `extensions/Others/PaywarrConsole/`, `public/paywarr-console/` | Paywarr Console, the unified admin; see [its guide](admin-console.md) |
+| `extensions/Others/PaywarrThemeStudio/` | Theme Studio: the designs' fields, draft and publishing (`Designs.php`) and the admin page (`Admin/Pages/`); see [Theme Studio](theme-studio.md) |
 | `themes/paywarr/`, `public/paywarr/` | Paywarr Theme (`css/app.css`, and `css/v2.css` for the V2 pages) and its prebuilt files; see [Paywarr Theme](theme.md) |
 | `public/paywarr-admin/`, `admin-theme/`, `tools/paywarr-admin-theme.sh` | Paywarr Admin Theme: its files and vendored libraries, the Paymenter files it replaces (with the v1.5.9 checksums they must match), and the script that installs them; see [Paywarr Admin Theme](theme.md#paywarr-admin-theme) |
 | `extensions/Servers/Paywarr/Admin/AdminTheme.php` | The admin theme's tags in the admin's `<head>`, versioned by content |
@@ -202,7 +203,7 @@ check, follow [Try it](setup.md) on a test Paymenter and media server.
 | `tests/seasons/` | Paywarr Seasons' tests, with their own stand-ins |
 | `tests/stats/` | Paywarr Stats' tests: the Tracearr, Tautulli and Silo stubs, stand-ins, scenarios, and the test in a real Paymenter (`integration/`) |
 | `tests/` | The test media server (`stub_server.py`, with Jellyfin and Silo), stand-ins and the cases per topic |
-| `.github/workflows/` | Tests on every push, releases from tags, the image (`docker.yml`) and the weekly Paymenter check |
+| `.github/workflows/` | `ci.yml` picks the checks of a pull request ([how](ci-cd.md)), releases from tags, the image (`docker.yml`) and the daily Paymenter check |
 | `assets/` | Logo, banner and the picture GitHub shows when the project is shared |
 
 [← Paywarr](../README.md)

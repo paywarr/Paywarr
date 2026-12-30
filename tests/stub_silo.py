@@ -30,7 +30,7 @@ SCOPED_KEY = "sa_users_only"  # admin:users only
 PUBLIC = "https://silo.example.com"
 
 INVITATION_FIELDS = {"delivery", "email", "role", "access_group_id", "library_ids", "create_profile", "show_tour", "note"}
-ACCOUNT_FIELDS = {"username", "email", "enabled", "password", "role", "library_ids", "requests_allowed"}
+ACCOUNT_FIELDS = {"username", "email", "enabled", "password", "role", "library_ids", "requests_allowed", "max_streams"}
 LIMIT_FIELDS = {"limit_mode", "max_requests", "window_days", "approval_mode"}
 
 
@@ -41,6 +41,7 @@ def now() -> str:
 def fresh() -> dict:
     return {
         "libraries": [{"id": "1", "name": "Movies", "type": "movies"}, {"id": "2", "name": "Shows", "type": "series"}],
+        "access_groups": [{"id": "1", "name": "Default"}, {"id": "7", "name": "Premium"}],
         "invitations": [],
         "accounts": [{"id": "1", "username": "owner", "email": "owner@example.com", "role": "admin", "enabled": True, "password_login": True, "rev": 1, "is_owner": True}],
         "reset_links": [],
@@ -55,6 +56,8 @@ def fresh() -> dict:
         ],
         "media_requests": [],
         "sessions": {},
+        "watching": [],
+        "plays": [],
         "catalog": [
             {"content_id": "movie:heat-1995", "type": "movie", "title": "Heat", "year": 1995, "poster_url": "/img/heat.jpg"},
             {"content_id": "series:heat-house", "type": "series", "title": "Heat House", "year": 2024, "series_poster_url": "/img/heat-house.jpg"},
@@ -83,7 +86,7 @@ def public_account(acc: dict) -> dict:
     return {"id": acc["id"], "username": acc["username"], "email": acc["email"], "role": acc["role"], "permissions": [],
             "enabled": acc["enabled"], "library_ids": acc.get("library_ids"), "password_login": acc["password_login"],
             "password_change_required": False, "is_owner": acc.get("is_owner", False), "break_glass": False,
-            "access_group_id": None, "requests_allowed": acc.get("requests_allowed"),
+            "access_group_id": acc.get("access_group_id"), "requests_allowed": acc.get("requests_allowed"), "max_streams": acc.get("max_streams"),
             "created_at": "2026-11-01T00:00:00.000Z", "updated_at": now(), "last_active_at": None}
 
 
@@ -122,6 +125,11 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
     if state.get("fail_next", 0) > 0:
         state["fail_next"] -= 1
         return (*problem(503, "unavailable"), {})
+
+    throttle = silo.get("rate_limit_next")
+    if throttle and throttle["method"] == method and throttle["path"] == path and throttle["times"] > 0:
+        throttle["times"] -= 1
+        return (*problem(429, "rate_limited"), {"Retry-After": throttle["after"]})
 
     parts = path.strip("/").split("/")  # api v2 ...
 
@@ -181,11 +189,20 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
         item = next((i for i in silo["catalog"] if i["content_id"] == unquote(parts[4])), None)
         return (200, {"genres": [], **item}, {}) if item else (*problem(404, "not_found"), {})
 
+    if method == "GET" and path in ("/api/v2/admin/sessions", "/api/v2/admin/playback-history"):
+        rows = silo["watching" if path.endswith("sessions") else "plays"]
+        if rows is None:
+            return (*problem(503, "unavailable"), {})
+        return 200, page([r for r in rows if query.get("user_id") in (None, r["user_id"])], query), {}
+
     if method == "GET" and path == "/api/v2/admin/invitations/capabilities":
         return 200, {"revision": "1", "state": "available", "default_profile": True, "profileless": True, "email_delivery": False}, {}
 
     if method == "GET" and path == "/api/v2/libraries":
         return 200, {"items": silo["libraries"]}, {}
+
+    if method == "GET" and path == "/api/v2/admin/access-groups":
+        return 200, page(silo["access_groups"], {**query, "limit": 1}), {}
 
     if method == "GET" and path == "/api/v2/admin/invitations":
         rows = [public_invitation(i) for i in sorted(silo["invitations"], key=lambda i: int(i["id"]), reverse=True)]
@@ -205,7 +222,11 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
             known = {lib["id"] for lib in silo["libraries"]}
             if not all(isinstance(x, str) and x in known for x in libraries):
                 return (*problem(422, "validation_failed", "body.library_ids"), {})
+        group = body.get("access_group_id")
+        if group is not None and group not in {g["id"] for g in silo["access_groups"]}:
+            return (*problem(422, "validation_failed", "body.access_group_id"), {})
         inv = {
+            "access_group_id": group,
             "id": str(silo["next_invitation"]), "email": "", "delivery": "link", "role": body.get("role", "user"),
             "library_ids": libraries, "create_profile": body.get("create_profile", True), "show_tour": body.get("show_tour", True),
             "note": body.get("note", ""), "invited_by": "1", "invited_by_name": "owner", "status": "pending",
@@ -290,8 +311,13 @@ def handle(state: dict, method: str, path: str, query: dict, body, headers) -> t
             if method == "DELETE":
                 silo["accounts"].remove(acc)
                 return 204, None, {}
-            if not isinstance(body, dict) or set(body) - ACCOUNT_FIELDS or any(v is None for k, v in body.items() if k != "library_ids"):
+            if not isinstance(body, dict) or set(body) - ACCOUNT_FIELDS or any(v is None for k, v in body.items() if k not in ("library_ids", "max_streams")):
                 return (*problem(422, "validation_failed"), {})
+            if "max_streams" in body:
+                value = body["max_streams"]
+                if value is not None and (type(value) is not int or value < 0):
+                    return (*problem(422, "validation_failed", "body.max_streams"), {})
+                acc["max_streams"] = value
             if "enabled" in body:
                 acc["enabled"] = bool(body["enabled"])
             if "requests_allowed" in body:
@@ -356,7 +382,7 @@ def handle_test(state: dict, path: str, body: dict) -> object:
         if any(a["username"].lower() == body["username"].lower() or a["email"].lower() == email.lower() for a in silo["accounts"]):
             return {"error": "conflict: username or email taken"}  # 409 in Silo; the link stays usable
         acc = {"id": str(silo["next_account"]), "username": body["username"], "email": email,
-               "role": inv["role"], "enabled": True, "password_login": True, "rev": 1, "library_ids": inv["library_ids"]}
+               "role": inv["role"], "enabled": True, "password_login": True, "rev": 1, "library_ids": inv["library_ids"], "access_group_id": inv["access_group_id"]}
         silo["next_account"] += 1
         silo["accounts"].append(acc)
         inv.update(status="accepted", accepted_user_id=acc["id"], accepted_at=now(), email=acc["email"])
@@ -366,8 +392,24 @@ def handle_test(state: dict, path: str, body: dict) -> object:
             if inv["id"] == str(body["id"]):
                 inv["status"] = "expired"
         return {"ok": True}
+    if path == "/_test/silo-delete-account":  # ON DELETE SET NULL: the invitation stays accepted, by nobody
+        silo["accounts"] = [a for a in silo["accounts"] if a["id"] != str(body["id"])]
+        for inv in silo["invitations"]:
+            if inv.get("accepted_user_id") == str(body["id"]):
+                inv["accepted_user_id"] = None
+        return {"ok": True}
+    if path == "/_test/silo-promote":
+        next(a for a in silo["accounts"] if a["id"] == str(body["id"]))["role"] = "admin"
+        return {"ok": True}
+    if path == "/_test/silo-rate-limit":
+        silo["rate_limit_next"] = {"method": body["method"], "path": body["path"],
+                                   "times": int(body.get("times", 1)), "after": str(body.get("after", 0))}
+        return {"ok": True}
     if path == "/_test/silo-stale":  # the next N account reads are outdated by the time Paywarr writes
         silo["stale_next"] = int(body.get("times", 1))
+        return {"ok": True}
+    if path == "/_test/silo-watch":  # what plays now ("watching") and what has ended ("plays"); null: Silo does not answer
+        silo.update({k: body[k] for k in ("watching", "plays") if k in body})
         return {"ok": True}
     if path == "/_test/silo-set-limit":  # an administrator changes requests by hand
         for acc in silo["accounts"]:

@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -69,7 +69,7 @@ trait Commands
         $work = function () use ($ext, $interaction, $token, $appId) {
             $text = $ext->answerCommand((string) ($interaction['data']['name'] ?? ''), (string) ($interaction['member']['user']['id'] ?? $interaction['user']['id'] ?? ''), (string) ($interaction['locale'] ?? 'en'));
             try {
-                Http::timeout(10)->patch('https://discord.com/api/v10/webhooks/' . rawurlencode($appId) . '/' . rawurlencode($token) . '/messages/@original', ['content' => mb_substr($text, 0, 1900)]);
+                Http::timeout(10)->withoutRedirecting()->patch('https://discord.com/api/v10/webhooks/' . rawurlencode($appId) . '/' . rawurlencode($token) . '/messages/@original', ['content' => mb_substr($text, 0, 1900)]);
             } catch (Throwable $e) {
                 Log::info('Paywarr: Discord command answer not delivered: ' . $e->getMessage());
             }
@@ -84,7 +84,7 @@ trait Commands
     {
         $candidates = [$this];
         try {
-            foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                 $candidates[] = new static(self::serverSettings($server));
             }
         } catch (Throwable $e) {
@@ -113,7 +113,7 @@ trait Commands
                 return self::t('I don\'t know you yet. Connect Discord under your account first: :url', ['url' => $this->accountDiscordUrl()]);
             }
             $services = [];
-            foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            foreach (Service::where('user_id', $user->id)->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
                 ->with(['product.settings', 'product.server', 'properties', 'user'])->get() as $service) {
                 $settings = ExtensionHelper::settingsToArray($service->product->settings);
                 if (in_array($service->status, ['active', 'suspended', 'pending'], true) && !$this->isGift($settings) && !$this->isTopUp($settings)) {
@@ -275,7 +275,7 @@ trait Commands
         if ($allServers) {
             $done = false;
             try {
-                foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+                foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                     $done = (new static(self::serverSettings($server)))->registerDiscordCommandsIfNeeded(false) || $done;
                 }
             } catch (Throwable $e) {
@@ -294,7 +294,7 @@ trait Commands
             return false;
         }
         try {
-            $response = Http::withHeaders(['Authorization' => 'Bot ' . $this->config('discord_bot_token')])->timeout(10)
+            $response = Http::withHeaders(['Authorization' => 'Bot ' . $this->config('discord_bot_token')])->timeout(10)->withoutRedirecting()
                 ->put('https://discord.com/api/v10/applications/' . rawurlencode($app) . '/guilds/' . rawurlencode($guild) . '/commands', self::commandDefinitions());
             if ($response->status() < 200 || $response->status() >= 300) {
                 Log::warning('Paywarr: Discord commands not registered (' . $response->status() . '): ' . mb_substr((string) $response->body(), 0, 300));

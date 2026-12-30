@@ -29,7 +29,7 @@ import stub_tautulli
 
 def fresh_state() -> dict:
     return {"key": "trr_pub_test", "identities": [], "stats": {}, "history": {}, "watched": {}, "requests": [],
-            "streams": [], "top_media": {"movie": [], "show": []}, "activity": [], "media_history": {}, "servers": [], "all_history": [],
+            "streams": [], "top_media": {"movie": [], "show": []}, "activity": [], "media_history": {}, "servers": [{"server_id": "srv-jellyfin", "server_name": "Jellyfin", "server_type": "jellyfin"}, {"server_id": "srv-emby", "server_name": "Emby", "server_type": "emby"}], "all_history": [],
             "silo": {"summary": {}, "history": {}, "items": {}, "ignore_user_filter": False,
                      "profiles": [{"id": "p-owner", "is_primary": True, "has_pin": False}, {"id": "p-kid", "is_primary": False, "has_pin": False}]}}
 
@@ -84,7 +84,7 @@ class Handler(BaseHTTPRequestHandler):
             STATE.setdefault("tautulli", stub_tautulli.fresh()).update(body)
             return self.send_json(200, STATE["tautulli"])
         if path == "/tautulli/api/v2":
-            status, payload, extra = stub_tautulli.handle(STATE, query)
+            status, payload, extra = stub_tautulli.handle(STATE, query, self.headers.get("X-Api-Key"))
             if isinstance(payload, bytes):
                 return self.send_raw(status, extra.get("Content-Type", "application/octet-stream"), payload)
             return self.send_json(status, payload)
@@ -136,6 +136,8 @@ class Handler(BaseHTTPRequestHandler):
         if STATE.get("history_down") and path == "/history":
             return self.send_json(503, {"message": "offline"})
         if method == "GET" and path == "/users":
+            if STATE.get("directory_status"):
+                return self.send_json(STATE["directory_status"], {"message": "Directory unavailable"})
             if STATE.get("repeat_cursor"):
                 return self.send_json(200, {"data": [], "meta": {"nextCursor": "0"}})
             start = int(query.get("cursor", "0") or 0)

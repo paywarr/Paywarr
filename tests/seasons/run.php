@@ -9,9 +9,11 @@ require __DIR__ . '/../../extensions/Others/PaywarrSeasons/PaywarrSeasons.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Calendar.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/ChristmasCalendar.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Rewards.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/RewardWallet.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/CalendarReport.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/Events.php';
 require __DIR__ . '/../../extensions/Others/PaywarrSeasons/EventStore.php';
+require __DIR__ . '/../../extensions/Others/PaywarrSeasons/EventHooks.php';
 
 use Paymenter\Extensions\Others\PaywarrSeasons\Calendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\CalendarReport;
@@ -19,6 +21,7 @@ use Paymenter\Extensions\Others\PaywarrSeasons\ChristmasCalendar;
 use Paymenter\Extensions\Others\PaywarrSeasons\Events;
 use Paymenter\Extensions\Others\PaywarrSeasons\PaywarrSeasons;
 use Paymenter\Extensions\Others\PaywarrSeasons\Rewards;
+use Paymenter\Extensions\Others\PaywarrSeasons\RewardWallet;
 
 $results = ['pass' => 0, 'fail' => []];
 
@@ -135,6 +138,23 @@ same(['percent' => 25, 'until' => $now + 5], Calendar::betterDiscount(['percent'
 same(['percent' => 10, 'until' => $now + 5], Calendar::betterDiscount(['percent' => 50, 'until' => $now - 1], 10, $now + 5, $now), 'an expired one is replaced');
 same([90.0, 0.0, 6.69, 99.99], [Calendar::discounted(100, 10), Calendar::discounted(10, 100), Calendar::discounted(9.99, 33), Calendar::discounted(99.99, 0)], 'a discounted price, in cents');
 
+$wallet = RewardWallet::read(['percent' => 25, 'until' => 100]);
+same($wallet, RewardWallet::award($wallet, 20, 200, 1, false), 'upgraded calendar keeps the legacy strategy until queueing is enabled');
+$wallet = RewardWallet::award($wallet, 20, 200, 1, true);
+$wallet = RewardWallet::award($wallet, 25, 50, 1, true);
+$wallet = RewardWallet::award($wallet, 80, 5, 1, true);
+$first = RewardWallet::forInvoice($wallet, 10, 5);
+same(2, $first, 'expired rewards are skipped and the earliest expiry wins a tie');
+$wallet[$first] += ['used_at' => 5, 'invoice_id' => 10];
+same(null, RewardWallet::forInvoice($wallet, 10, 5), 'another item on the same invoice cannot use a second reward');
+$second = RewardWallet::forInvoice($wallet, 11, 6);
+same(0, $second, 'next invoice receives the remaining largest discount');
+$wallet[$second] += ['used_at' => 6, 'invoice_id' => 11];
+same(1, RewardWallet::forInvoice($wallet, 12, 7), 'the smaller saved discount is still available');
+same('used', RewardWallet::state($wallet[$first], 100), 'applied rewards remain in history after expiry');
+$wallet = RewardWallet::award($wallet, 30, 200, 8, false);
+same([20, 30], [$wallet[1]['percent'], $wallet[4]['percent']], 'switching back to legacy preserves already banked wins');
+
 // Which invoice lines take a door's discount.
 $line = ['in_transaction' => true, 'paywarr' => true, 'price' => 50.0, 'invoice_status' => 'pending', 'same_user' => true,
     'service_status' => 'active', 'due' => '2027-01-05', 'expires' => '2027-01-05'];
@@ -195,7 +215,7 @@ $rules = Calendar::rules(null);
 same(Calendar::DEFAULT_RULES, $rules, 'by default: paying customers, every product, every gift');
 same([true, false, false, false], [Calendar::allows($rules, 'paid', 3), Calendar::allows($rules, 'trial', 3), Calendar::allows($rules, 'free', 3), Calendar::allows($rules, 'gift', 3)], 'by default only paid subscriptions');
 $rules = Calendar::rules(['trial' => '1', 'free' => true, 'products' => ['4', 0, 'x', 4], 'off' => ['discount', 'note', 'surprise', 'bogus']]);
-same(['trial' => true, 'free' => true, 'everyone' => false, 'products' => [4], 'off' => ['discount'], 'catch_up' => true, 'eve_rare' => false, 'pool' => Calendar::DEFAULT_POOL], $rules, 'the rules are cleaned');
+same(['trial' => true, 'free' => true, 'everyone' => false, 'products' => [4], 'off' => ['discount'], 'catch_up' => true, 'eve_rare' => false, 'discount_queue' => false, 'discount_valid_days' => 0, 'pool' => Calendar::DEFAULT_POOL], $rules, 'the rules are cleaned');
 same([false, true], [Calendar::rules(['catch_up' => false])['catch_up'], Calendar::rules(['eve_rare' => '1'])['eve_rare']], 'missed doors and door 24 can be set');
 same([true, true, true, true, false], [Calendar::allows($rules, 'paid', 4), Calendar::allows($rules, 'trial', 4), Calendar::allows($rules, 'free', 4), Calendar::allows($rules, 'gift', 4), Calendar::allows($rules, 'paid', 5)], 'trials, free access and the chosen products');
 
@@ -384,8 +404,15 @@ ok(str_contains($closed, '4 vote(s)') && str_contains($closed, 'width:75%') && s
 $cfg = json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons()->html('winter', ['amount' => 'calm', 'preview' => true, 'toggle' => false])), true);
 same(['calm', true, false], [$cfg['amount'], $cfg['preview'], $cfg['toggle']], 'the preview: its own amount, shown even for less motion, no button');
 ok(!array_key_exists('preview', json_decode(preg_replace('#^.*?window\.PaywarrSeasons = (\{.*?\});</script>.*$#s', '$1', seasons()->html('winter')), true)), 'customers never get the preview flag');
-same(['effect' => '', 'why' => '2026-12-24: no effect'], seasons(['effect' => 'off'])->effectOnDate('2026-12-24'), 'the preview\'s date: off');
-same('christmas', seasons()->effectOnDate('2026-12-24')['effect'], 'the preview\'s date: automatic');
+// The year on the page Seasons, and what comes next.
+$noon = new DateTimeImmutable('2026-12-24 12:00', PaywarrSeasons::zone());
+same(['2026-12-24' => ['effect' => '', 'planned' => null]], seasons(['effect' => 'off'])->days($noon, 1), 'a day while effects are off');
+$year = seasons()->days(new DateTimeImmutable('2027-01-01', PaywarrSeasons::zone()), 365);
+same(['newyear', 'winter', 'valentine', 'easter', 'halloween', 'newyear'], array_map(fn ($day) => $year[$day]['effect'], ['2027-01-01', '2027-01-02', '2027-02-14', '2027-03-28', '2027-10-24', '2027-12-31']), 'a year of automatic effects');
+same([['2026-12-31', 'newyear'], ['2027-01-02', 'winter'], ['2027-02-07', 'valentine']], array_map(fn ($day) => [$day['date'], $day['effect']], seasons()->coming($noon, 3)), 'what comes next');
+same([], seasons(['effect' => 'autumn'])->coming($noon), 'one effect all year: nothing changes');
+same(['effect' => 'auto', 'amount' => 'normal', 'pages' => 'all', 'pile' => true, 'sweeper' => true, 'visitor_toggle' => true], seasons()->settings(), 'never saved: the defaults');
+same(['off', 'lots', 'home', false, true, false], array_values(seasons(['effect' => 'off', 'amount' => 'lots', 'pages' => 'home', 'pile' => '0', 'sweeper' => '1', 'visitor_toggle' => ''])->settings()), 'what was saved before is read as it was');
 $js = (string) file_get_contents(__DIR__ . '/../../extensions/Others/PaywarrSeasons/seasons.js');
 ok(str_contains($js, '(!S.cfg.preview && (reduce.matches || isOff()))'), 'the script honours less motion and the visitor\'s choice, except in the admin\'s preview');
 

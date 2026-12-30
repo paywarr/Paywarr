@@ -1,14 +1,17 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Concerns;
+namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
 use App\Helpers\ExtensionHelper;
 use App\Models\Service;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Paymenter\Extensions\Servers\Wizarr\PlaySource;
-use Paymenter\Extensions\Servers\Wizarr\TautulliClient;
-use Paymenter\Extensions\Servers\Wizarr\TracearrClient;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
+use Paymenter\Extensions\Servers\Paywarr\PlaySource;
+use Paymenter\Extensions\Servers\Paywarr\PlaySources;
+use Paymenter\Extensions\Servers\Paywarr\SiloClient;
+use Paymenter\Extensions\Servers\Paywarr\TautulliClient;
+use Paymenter\Extensions\Servers\Paywarr\TracearrClient;
 use Throwable;
 
 /**
@@ -30,6 +33,96 @@ trait Streams
 
     private ?PlaySource $playClient = null;
 
+    private const SILO_NATIVE_STREAM_LIMIT = 'paywarr_silo_stream_limit:';
+
+    /**
+     * Native Silo per-account concurrency, independent of monitoring. Only
+     * enforce a positive product limit in stop mode. Aggregate shared limits
+     * still need the existing monitor, and warn mode never blocks playback.
+     */
+    private function syncSiloStreamLimits(Service $service, array $settings, array $properties): void
+    {
+        $max = (int) ($settings['max_streams'] ?? 0);
+        $desired = $max > 0 && $max <= 20 && ($this->config('streams_over_limit') ?: 'stop') === 'stop' ? $max : null;
+        if ($desired === null && !array_filter(array_keys($properties), fn ($key) => str_starts_with((string) $key, self::SILO_NATIVE_STREAM_LIMIT))) {
+            return;
+        }
+        foreach ($this->grantKeys($properties) as $grant) {
+            try {
+                $this->withGrant($grant, function () use ($service, $properties, $grant, $desired) {
+                    if (!$this->grantConnection()->isSilo()) {
+                        return;
+                    }
+                    $view = $this->grantView($properties);
+                    $this->assertGrantConnection($view);
+                    $client = $this->client();
+                    if (!$client instanceof SiloClient) {
+                        return;
+                    }
+                    $users = $this->parseUsers((string) ($view[self::PROP_USERS] ?? ''));
+                    if (!$users && $desired !== null) {
+                        $users = $this->resolveUsers($view, $this->findInvitation($view));
+                        if ($users) {
+                            $this->rememberUsers($service, $users);
+                        }
+                    }
+                    foreach ($users as $user) {
+                        $key = self::SILO_NATIVE_STREAM_LIMIT . ($grant === '' ? 'legacy' : $grant) . ':' . $user['id'];
+                        $record = json_decode((string) ($properties[$key] ?? ''), true);
+                        if (!is_array($record) || ($record['username'] ?? null) !== $user['username'] || !array_key_exists('original', $record)) {
+                            $record = null;
+                        }
+                        if ($desired === null && $record === null) {
+                            continue;
+                        }
+                        // A completed, unchanged policy needs no provider traffic.
+                        if ($record !== null && ($record['complete'] ?? false) && $desired !== null && ($record['target'] ?? null) === $desired) {
+                            continue;
+                        }
+                        $finished = false;
+                        $client->updateMaxStreams($user['id'], $user['username'], function (?int $current) use ($service, $key, $user, $desired, &$record, &$finished): array {
+                            $finished = false;
+                            if ($record !== null && $current !== ($record['expected'] ?? null) && $current !== ($record['target'] ?? null)) {
+                                // Someone changed this override outside Paywarr. Do not overwrite or clear it.
+                                Log::warning('Paywarr: Silo stream limit changed externally for service ' . $service->id . '. Review the account.');
+
+                                return [];
+                            }
+                            if ($record === null && $desired === $current) {
+                                return []; // do not take ownership of an existing administrator-set value
+                            }
+                            $original = $record === null ? $current : $record['original'];
+                            $target = $desired ?? $original;
+                            if ($desired === null && $current === $original) {
+                                $this->setProperty($service, $key, '', null);
+                                $record = null;
+
+                                return [];
+                            }
+                            // Record before the network write, including both possible states if the response is lost.
+                            $record = ['username' => $user['username'], 'original' => $original, 'expected' => $current, 'target' => $target, 'complete' => false];
+                            $this->setProperty($service, $key, 'Silo native stream limit', json_encode($record));
+                            $finished = true;
+
+                            return $current === $target ? [] : ['max_streams' => $target];
+                        });
+                        if ($finished && $record !== null) {
+                            if ($desired === null) {
+                                $this->setProperty($service, $key, '', null);
+                            } else {
+                                $record['expected'] = $record['target'];
+                                $record['complete'] = true;
+                                $this->setProperty($service, $key, 'Silo native stream limit', json_encode($record));
+                            }
+                        }
+                    }
+                });
+            } catch (Throwable $e) {
+                Log::warning('Paywarr: Silo stream limit for service ' . $service->id . ' could not be synchronized, will retry: ' . $e->getMessage());
+            }
+        }
+    }
+
     /** Which tool tells Paywarr what is watched: "tracearr" (the default) or "tautulli" (Plex only). */
     public function playSourceKind(): string
     {
@@ -39,18 +132,30 @@ trait Streams
     /** Whether the chosen tool has its URL and key. */
     public function playSourceConfigured(): bool
     {
-        $kind = $this->playSourceKind();
-
-        return trim((string) ($this->config($kind . '_url') ?? '')) !== '' && trim((string) ($this->config($kind . '_api_key') ?? '')) !== '';
+        return $this->playSettings() !== [];
     }
 
     public function playClient(): PlaySource
     {
-        $kind = $this->playSourceKind();
-        $url = (string) $this->config($kind . '_url');
-        $key = (string) $this->config($kind . '_api_key');
+        $sources = array_map(fn (array $s) => $this->playSourceKind() === 'tautulli' ? new TautulliClient(...$s) : new TracearrClient(...$s), $this->playSettings());
 
-        return $this->playClient ??= $kind === 'tautulli' ? new TautulliClient($url, $key) : new TracearrClient($url, $key);
+        return $this->playClient ??= count($sources) > 1 ? new PlaySources($sources) : reset($sources);
+    }
+
+    /** Address and key of every connection of the chosen kind that has both, by number. @return array<int, array{0: string, 1: string}> */
+    public function playSettings(): array
+    {
+        $kind = $this->playSourceKind();
+        $found = [];
+        foreach (Connections::numbers($kind) as $n) {
+            $url = trim((string) $this->config(Connections::key($kind, $n, $kind . '_url')));
+            $key = trim((string) $this->config(Connections::key($kind, $n, $kind . '_api_key')));
+            if ($url !== '' && $key !== '') {
+                $found[$n] = [$url, $key];
+            }
+        }
+
+        return $found;
     }
 
     /** Tracearr or Tautulli (as chosen), here or on the first Wizarr server that has it; null when none has. */
@@ -60,7 +165,7 @@ trait Streams
             return $this->playClient();
         }
         try {
-            foreach (\App\Models\Server::where('extension', 'Wizarr')->with('settings')->get() as $server) {
+            foreach (\App\Models\Server::where('extension', 'Paywarr')->with('settings')->get() as $server) {
                 $ext = new static(self::serverSettings($server));
                 if ($ext->playSourceConfigured()) {
                     return $ext->playClient();
@@ -133,7 +238,7 @@ trait Streams
             return [];
         }
         $services ??= Service::where('status', 'active')
-            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Wizarr'))
+            ->whereHas('product.server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->whereHas('product.settings', fn ($query) => $query->where('key', 'max_streams')->where('value', '!=', ''))
             ->with(['product.settings', 'product.server', 'properties', 'user'])->get();
         $limited = [];
@@ -142,10 +247,11 @@ trait Streams
             $max = (int) ($settings['max_streams'] ?? 0);
             if ($max > 0) {
                 $accounts = $this->streamAccounts(ExtensionHelper::getServiceProperties($service));
+                $on = $this->deviceAccounts([$service]);
                 // Extra users each have the limit, unless they share it.
                 $share = count($accounts) < 2 || $this->truthy($settings['extra_users_share_streams'] ?? false);
                 foreach ($accounts as $account) {
-                    $limited[$account] = [$service, $max, $share ? (string) $service->id : $service->id . '|' . $account];
+                    $limited[$account][] = [$service, $max, $share ? (string) $service->id : $service->id . '|' . $account, $on[$account] ?? []];
                 }
             }
         }
@@ -159,11 +265,27 @@ trait Streams
 
             return [];
         }
+        $known = [];
+        try {
+            foreach ($source->servers() as $server) {
+                $known += array_flip(self::rowMarks($server));
+            }
+        } catch (Throwable $e) {
+            // The streams' own servers then, below.
+        }
+        foreach ($streams as $stream) {
+            $known += array_flip(self::rowMarks($stream));
+        }
         $byService = [];
         foreach ($streams as $stream) {
             $account = strtolower((string) ($stream['server_type'] ?? '')) . '|' . strtolower((string) ($stream['username'] ?? ''));
-            if (isset($limited[$account])) {
-                [$service, $max, $group] = $limited[$account];
+            $server = array_flip(self::rowMarks($stream));
+            foreach ($limited[$account] ?? [] as [$service, $max, $group, $on]) {
+                // Someone else's when it plays on another server than theirs. A server the play source
+                // Paywarr has no link to can't be told apart: the name counts, or no limit would hold.
+                if (is_array($on) && $server && !array_intersect_key($on, $server) && array_intersect_key($on, $known)) {
+                    continue;
+                }
                 $byService[$group] ??= ['service' => $service, 'max' => $max, 'streams' => []];
                 $byService[$group]['streams'][] = $stream;
             }
@@ -222,7 +344,7 @@ trait Streams
     /**
      * Tracearr's rule breaks of the last $days days, each with the
      * subscription whose user it was (or null): rule, severity, at, username,
-     * server, service. Kept 5 minutes.
+     * server, service. Kept 5 minutes. Throws when they can't be read: that is not "none".
      */
     public function sharingRows(iterable $services, int $days = 30, ?PlaySource $source = null): array
     {
@@ -230,26 +352,25 @@ trait Streams
         if ($source === null) {
             return [];
         }
-        $violations = Cache::remember('paywarr:tracearr:violations:' . $days, 300, function () use ($days, $source) {
-            try {
-                return $source->violations(time() - $days * 86400);
-            } catch (Throwable $e) {
-                Log::info('Paywarr: Tracearr\'s violations could not be read: ' . $e->getMessage());
-
-                return [];
-            }
-        });
+        $violations = Cache::remember('paywarr:tracearr:violations:' . $days, 300, fn () => $source->violations(time() - $days * 86400));
+        if ($violations === []) {
+            return [];
+        }
         $owners = [];
         foreach ($services as $service) {
-            foreach ($this->streamAccounts(ExtensionHelper::getServiceProperties($service)) as $account) {
-                if (!isset($owners[$account]) || $service->status === 'active') {
-                    $owners[$account] = $service;
+            // As playOwners(), but the subscription; an active one before an old one.
+            foreach ($this->deviceAccounts([$service]) as $account => $servers) {
+                foreach ($servers === true ? [''] : array_keys($servers) as $server) {
+                    if (!isset($owners[$account][$server]) || $service->status === 'active') {
+                        $owners[$account][$server] = $service;
+                    }
                 }
             }
         }
         $rows = [];
         foreach ($violations as $violation) {
-            $account = strtolower((string) ($violation['server']['type'] ?? '')) . '|' . strtolower((string) ($violation['user']['username'] ?? ''));
+            $on = $owners[strtolower((string) ($violation['server']['type'] ?? '')) . '|' . strtolower((string) ($violation['user']['username'] ?? ''))] ?? [];
+            $marks = self::rowMarks(['server_id' => $violation['server']['id'] ?? '', 'server_name' => $violation['server']['name'] ?? '']);
             $rows[] = [
                 'id' => (string) ($violation['id'] ?? ''),
                 'rule' => (string) ($violation['rule']['name'] ?? 'Rule'),
@@ -257,7 +378,7 @@ trait Streams
                 'at' => strtotime((string) ($violation['created_at'] ?? '')) ?: null,
                 'username' => (string) ($violation['user']['username'] ?? ''),
                 'server' => (string) ($violation['server']['name'] ?? ''),
-                'service' => $owners[$account] ?? null,
+                'service' => array_values(array_intersect_key($on, array_flip($marks)))[0] ?? $on[''] ?? null,
             ];
         }
 

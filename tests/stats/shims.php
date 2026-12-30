@@ -62,7 +62,7 @@ namespace App\Models {
 
         public function whereHas($relation, $callback): static
         {
-            $this->filters[] = fn ($row) => $row->product?->server?->extension === 'Wizarr';
+            $this->filters[] = fn ($row) => $row->product?->server?->extension === 'Paywarr';
 
             return $this;
         }
@@ -147,6 +147,13 @@ namespace {
     /** view(): the name and data, as a page would get them. */
     function view($name = null, array $data = [])
     {
+        if ($name === null) {
+            return new class
+            {
+                public function exists(string $view): bool { return false; }
+            };
+        }
+
         return ['view' => $name] + $data;
     }
 
@@ -213,6 +220,11 @@ namespace Illuminate\Support\Facades {
             self::$ttl[$key] ??= $ttl;
 
             return self::$store[$key] ??= $callback();
+        }
+
+        public static function add($key, $value, $ttl = null): bool
+        {
+            return isset(self::$store[$key]) ? false : (bool) self::$store[$key] = $value;
         }
 
         public static function get($key, $default = null)

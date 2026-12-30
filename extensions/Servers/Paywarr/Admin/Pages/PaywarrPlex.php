@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use Filament\Actions\Action;
 use Filament\Forms\Components\Select;
@@ -20,9 +20,9 @@ use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Js;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
-use Paymenter\Extensions\Servers\Wizarr\PlexClient;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\PlexClient;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 use Throwable;
 
 /**
@@ -31,7 +31,7 @@ use Throwable;
  */
 class PaywarrPlex extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -54,14 +54,14 @@ class PaywarrPlex extends Page implements HasTable
 
     public static function shouldRegisterNavigation(): bool
     {
-        $ext = new Wizarr([]);
+        $ext = new Paywarr([]);
 
         return filled($ext->config('plex_url')) || filled($ext->config('plex_token'));
     }
 
-    private function ext(): Wizarr
+    private function ext(): Paywarr
     {
-        return new Wizarr([]);
+        return new Paywarr([]);
     }
 
     public function content(Schema $schema): Schema
@@ -185,7 +185,7 @@ class PaywarrPlex extends Page implements HasTable
                 ->extraAttributes(['x-on:click' => "window.paywarrPlex = window.open('about:blank', 'paywarr-plex', 'width=600,height=720')"])
                 ->action(function () {
                     try {
-                        $pin = PlexClient::startPin(Wizarr::plexClientId(), back: static::getUrl());
+                        $pin = PlexClient::startPin(Paywarr::plexClientId(), back: static::getUrl());
                     } catch (Throwable $e) {
                         $this->js('window.paywarrPlex && window.paywarrPlex.close()');
                         Notification::make()->title('plex.tv could not be reached')->body($e->getMessage())->danger()->send();
@@ -245,7 +245,7 @@ class PaywarrPlex extends Page implements HasTable
     {
         $token = (string) $this->ext()->config('plex_token');
         try {
-            $found = Cache::remember('paywarr:plex:servers:' . hash('sha256', $token), 30, fn () => PlexClient::serversOf(Wizarr::plexClientId(), $token));
+            $found = Cache::remember('paywarr:plex:servers:' . hash('sha256', $token), 30, fn () => PlexClient::serversOf(Paywarr::plexClientId(), $token));
             $reachable = array_column(array_filter($found, fn ($s) => $s['ok']), 'uri');
             $help = $found === [] ? 'Plex did not list a direct connection for a server owned by this account.'
                 : ($reachable ? 'Choose an address Paymenter can reach.' : 'Paymenter could not reach these addresses. Check the network or use Address and token.');
@@ -272,7 +272,7 @@ class PaywarrPlex extends Page implements HasTable
 
             return;
         }
-        Wizarr::updateGlobalSettings(['plex_url' => $uri, 'plex_token' => $token]);
+        Paywarr::updateGlobalSettings(['plex_url' => $uri, 'plex_token' => $token]);
         Cache::put('paywarr:plex:info', $info, 86400);
         Cache::forget(self::SYNC_CACHE);
         session()->forget('paywarr.plex.found');
@@ -295,7 +295,7 @@ class PaywarrPlex extends Page implements HasTable
             return;
         }
         try {
-            $token = PlexClient::pinToken(Wizarr::plexClientId(), (string) $pin['id'], (string) $pin['code']);
+            $token = PlexClient::pinToken(Paywarr::plexClientId(), (string) $pin['id'], (string) $pin['code']);
         } catch (Throwable $e) {
             if ($asked) {
                 Notification::make()->title('plex.tv could not be asked')->body($e->getMessage())->warning()->send();
@@ -311,7 +311,7 @@ class PaywarrPlex extends Page implements HasTable
             return;
         }
         session()->forget('paywarr.plex.pin');
-        Wizarr::updateGlobalSettings(['plex_token' => $token]);
+        Paywarr::updateGlobalSettings(['plex_token' => $token]);
         Cache::forget(self::SYNC_CACHE);
         // Here in the Plex window (plex.tv sent it back): show it in the page that opened it, and close.
         $this->js('window.paywarrPlex && window.paywarrPlex.close(); if (window.opener && !window.opener.closed && window.opener.location.host === location.host) { window.opener.location.reload(); window.close(); }');

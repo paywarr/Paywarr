@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin\Pages;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\Product;
 use App\Models\Server;
@@ -16,16 +16,17 @@ use Filament\Tables\Concerns\InteractsWithTable;
 use Filament\Tables\Contracts\HasTable;
 use Filament\Tables\Table;
 use Illuminate\Support\Facades\Auth;
-use Paymenter\Extensions\Servers\Wizarr\Admin\PaywarrInventory;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\ActionCenter\RetryObservation;
+use Paymenter\Extensions\Servers\Paywarr\Admin\PaywarrInventory;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /**
  * Paywarr → Checks: what might be wrong in the setup, worst first, each with
- * where to fix it (Wizarr::adminHealth()).
+ * where to fix it (Paywarr::adminHealth()).
  */
 class PaywarrChecks extends Page implements HasTable
 {
-    use \Paymenter\Extensions\Servers\Wizarr\Admin\InPaywarrMenu;
+    use \Paymenter\Extensions\Servers\Paywarr\Admin\InPaywarrMenu;
 
     use InteractsWithTable;
 
@@ -45,16 +46,21 @@ class PaywarrChecks extends Page implements HasTable
     public function content(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Subscription retry monitor')->schema([
+            Section::make('Action Center — subscription retries')->schema([
                 Text::make(function (): string {
-                    $summary = Wizarr::retryPendingSummary();
-                    if ($summary === null) {
-                        return 'No completed retry run recorded yet. Current status is unknown.';
+                    $summary = RetryObservation::summarize(Paywarr::retryPendingSummary(), time());
+                    $message = match ($summary['state']) {
+                        'attention' => 'Failed access operations require attention.',
+                        'stale' => 'Last observation is stale; current status is unknown.',
+                        'observed_clear' => 'No failures recorded in the last completed run.',
+                        default => __('No valid completed retry observation. Current status is unknown.'),
+                    };
+                    if ($summary['finished_at'] === null) {
+                        return $message;
                     }
-                    $age = max(0, time() - (int) $summary['finished_at']);
-                    return 'Last completed: ' . date('Y-m-d H:i:s', (int) $summary['finished_at'])
-                        . ' · Retried: ' . (int) $summary['retried'] . ' · Failed: ' . (int) $summary['failed']
-                        . ($age > 7200 ? ' · Last observation is stale' : '')
+
+                    return $message . ' · Last completed: ' . date('Y-m-d H:i:s', $summary['finished_at'])
+                        . ' · Retried: ' . $summary['retried'] . ' · Failed: ' . $summary['failed']
                         . '. Only suspension and termination retries are covered.';
                 }),
             ]),
@@ -106,15 +112,16 @@ class PaywarrChecks extends Page implements HasTable
     /** The checks, keyed for the table. */
     public static function rows(): array
     {
-        $rows = (new Wizarr([]))->adminHealth(
-            PaywarrInventory::get(),
-            Server::where('extension', 'Wizarr')->with('settings')->get(),
-            Product::whereHas('server', fn ($query) => $query->where('extension', 'Wizarr'))->with(['settings', 'configOptions.children'])->get(),
-            PaywarrInventory::services(),
-        );
+        $servers = Server::where('extension', 'Paywarr')->with('settings')->get();
+        $products = Product::whereHas('server', fn ($query) => $query->where('extension', 'Paywarr'))->with(['settings', 'configOptions.children'])->get();
+        $rows = (new Paywarr([]))->adminHealth(PaywarrInventory::get(), $servers, $products, PaywarrInventory::services());
+        // Nothing to check is not "all set": the dashboard asks for a product too.
+        if ($servers->isNotEmpty() && $products->isEmpty()) {
+            $rows[] = ['level' => 'warning', 'what' => 'No product yet', 'detail' => 'Customers can buy nothing until a product uses a Paywarr server.', 'where' => 'new-product'];
+        }
         $keyed = [];
         foreach ($rows as $i => $row) {
-            $keyed['check-' . $i] = $row;
+            $keyed['check-' . $i] = ['what' => __($row['what']), 'detail' => __($row['detail'])] + $row;
         }
 
         return $keyed;
@@ -129,6 +136,7 @@ class PaywarrChecks extends Page implements HasTable
             'product' => route('filament.admin.resources.products.edit', ['record' => $id]),
             'option' => route('filament.admin.resources.config-options.edit', ['record' => $id]),
             'page' => url('admin/' . $id),
+            'new-product' => route('filament.admin.resources.products.create'),
             default => null,
         };
     }

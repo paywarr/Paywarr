@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Servers\Wizarr\Admin;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin;
 
 use App\Exceptions\DisplayException;
 use App\Helpers\ExtensionHelper;
@@ -8,8 +8,8 @@ use App\Models\Product;
 use App\Models\Server;
 use App\Models\Service;
 use Illuminate\Support\Facades\DB;
-use Paymenter\Extensions\Servers\Wizarr\PlexReplacementPlan;
-use Paymenter\Extensions\Servers\Wizarr\Wizarr;
+use Paymenter\Extensions\Servers\Paywarr\PlexReplacementPlan;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /** One logical server, one confirmed migration. No remote revocations. */
 final class PlexMigration
@@ -17,9 +17,9 @@ final class PlexMigration
     public static function options(): array
     {
         $out = [];
-        foreach (Server::query()->where('extension', 'Wizarr')->with('settings')->get() as $server) {
+        foreach (Server::query()->where('extension', 'Paywarr')->with('settings')->get() as $server) {
             $plan = PlexReplacementPlan::staged((int) $server->id);
-            $config = Wizarr::serverSettings($server);
+            $config = Paywarr::serverSettings($server);
             if (($config['connection_type'] ?? $config['media_type'] ?? '') === 'plex'
                 && ($plan['host'] ?? null) === strtolower(rtrim(trim((string) ($config['host'] ?? '')), '/'))
                 && !empty($plan['id'])) {
@@ -35,8 +35,8 @@ final class PlexMigration
     {
         $prepared = self::options();
         $out = [];
-        foreach (Server::query()->where('extension', 'Wizarr')->with('settings')->get() as $server) {
-            $config = Wizarr::serverSettings($server);
+        foreach (Server::query()->where('extension', 'Paywarr')->with('settings')->get() as $server) {
+            $config = Paywarr::serverSettings($server);
             if (($config['connection_type'] ?? $config['media_type'] ?? '') !== 'plex') {
                 continue;
             }
@@ -56,7 +56,7 @@ final class PlexMigration
             throw new DisplayException('Choose an unprepared saved Plex connection.');
         }
         $server = Server::query()->with('settings')->findOrFail($serverId);
-        (new Wizarr(Wizarr::serverSettings($server)))->adminPreparePlexReplacement($serverId, $oldHost);
+        (new Paywarr(Paywarr::serverSettings($server)))->adminPreparePlexReplacement($serverId, $oldHost);
     }
 
     private static function ids(mixed $raw): array
@@ -93,7 +93,7 @@ final class PlexMigration
             throw new DisplayException('The replacement changed. Reopen this action.');
         }
         $rows = [];
-        $products = Product::query()->whereHas('server', fn ($query) => $query->where('extension', 'Wizarr'))
+        $products = Product::query()->whereHas('server', fn ($query) => $query->where('extension', 'Paywarr'))
             ->with(['settings'])->orderBy('id')->limit(501)->get();
         if ($products->count() > 500) {
             throw new DisplayException('Too many products for an interactive migration; use individual review.');
@@ -139,7 +139,7 @@ final class PlexMigration
     private static function livePlan(int $serverId, array $expected): array
     {
         $server = Server::query()->with('settings')->findOrFail($serverId);
-        $plan = (new Wizarr(Wizarr::serverSettings($server)))->adminPlexReplacement($serverId);
+        $plan = (new Paywarr(Paywarr::serverSettings($server)))->adminPlexReplacement($serverId);
         if (!$plan || ($plan['id'] ?? null) !== $expected['id']
             || self::inventory($plan['new']) !== self::inventory($expected['new'])) {
             throw new DisplayException('Plex identity or libraries changed. Review the replacement again before migrating.');
@@ -165,7 +165,7 @@ final class PlexMigration
             try {
                 $approved = DB::transaction(function () use ($row, $scope, $productId, $serverId, $plan, $products) {
                     $product = Product::query()->with(['server', 'settings'])->lockForUpdate()->findOrFail($productId);
-                    if ($product->server?->extension !== 'Wizarr') {
+                    if ($product->server?->extension !== 'Paywarr') {
                         return false;
                     }
                     $settings = ExtensionHelper::settingsToArray($product->settings);
@@ -221,7 +221,7 @@ final class PlexMigration
                     $locked = Service::query()->with(['product.server.settings', 'product.settings', 'properties', 'user'])
                         ->lockForUpdate()->findOrFail($service->id);
                     self::livePlan($serverId, $plan);
-                    $ext = (new Wizarr([]))->forService($locked);
+                    $ext = (new Paywarr([]))->forService($locked);
                     $scopes = $ready[(int) $locked->product->id] ?? [];
                     $messages = [];
                     if (isset($scopes[0]) && (int) $locked->product->server_id === $serverId) {
@@ -239,7 +239,7 @@ final class PlexMigration
                     return $messages;
                 });
                 if ($messages) {
-                    Wizarr::logAdmin($service->user, $service->id, 'Plex replacement: ' . implode(' ', $messages), $actor);
+                    Paywarr::logAdmin($service->user, $service->id, 'Plex replacement: ' . implode(' ', $messages), $actor);
                     $result['customers']++;
                 }
             } catch (DisplayException | \InvalidArgumentException $e) {

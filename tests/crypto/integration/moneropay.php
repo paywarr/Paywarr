@@ -98,5 +98,37 @@ checkCrypto($fiatRow['fiat_currency']==='DKK'&&$fiatRow['fiat_price']==='100.00'
 foreach ($before as $table=>$snapshot) {
     checkCrypto(DB::table($table)->orderBy($table==='paywarr_crypto_credit_claims'?'reference':'id')->get()->toJson()===$snapshot,'Fiat Stagenet changed '.$table);
 }
+// More than one history page, with a different actor's matching state.
+$historyTable=DB::table('paywarr_monero_stage_attempts');
+$extra=[];
+for ($i=0;$i<52;$i++) {
+    $extra[]=['actor_id'=>$user->id,'order_id'=>'pw-xmr-stage-'.bin2hex(random_bytes(16)),
+        'endpoint'=>'https://stage.example','atomic_amount'=>1000000000,'state'=>'review',
+        'expires_at'=>now(),'created_at'=>now(),'updated_at'=>now()];
+}
+$foreign=['actor_id'=>$other->id,'order_id'=>'pw-xmr-stage-'.bin2hex(random_bytes(16))]+$extra[0];
+$historyTable->insert([...$extra,$foreign]);
+$firstPage=StageRuntime::historyPage((int)$user->id,['state'=>'review']);
+$secondPage=StageRuntime::historyPage((int)$user->id,['state'=>'review'],2);
+checkCrypto($firstPage->total()===53&&count($firstPage->items())===50&&count($secondPage->items())===3,
+    'filtered diagnostic history failed to paginate');
+checkCrypto($secondPage->items()[2]->order_id===$order,'old diagnostic attempt is not reachable');
+checkCrypto(!property_exists($firstPage->items()[0],'endpoint')&&!property_exists($firstPage->items()[0],'address'),
+    'diagnostic history exposes wallet metadata');
+checkCrypto(StageRuntime::historyPage((int)$user->id,['reference'=>$order])->total()===1,
+    'exact diagnostic order search failed');
+checkCrypto(StageRuntime::historyPage((int)$user->id,['reference'=>$foreign['order_id']])->total()===0,
+    'another actor diagnostic reference leaked');
+checkCrypto(StageRuntime::historyPage((int)$other->id,['state'=>'review'])->total()===1,
+    'diagnostic history not actor scoped');
+$historyHtml=view('paywarr-moneropay::stage',[
+    'history'=>$firstPage->appends(['state'=>'review']),'filters'=>['state'=>'review'],
+    'states'=>StagePages::historyStates(),'selected'=>null,'configured'=>false,'paymentAvailable'=>false,
+    'qr'=>null,'ratesConfigured'=>false,'errors'=>new \Illuminate\Support\ViewErrorBag,
+])->render();
+checkCrypto(str_contains($historyHtml,'name="reference"')&&str_contains($historyHtml,'name="state"')
+    &&str_contains($historyHtml,'state=review')&&!str_contains($historyHtml,$foreign['order_id']),
+    'diagnostic filter UI or paginated links missing, or foreign reference exposed');
+$historyTable->whereIn('order_id',array_column([...$extra,$foreign],'order_id'))->delete();
 putenv('PAYWARR_MONEROPAY_RATE_DEMO_KEY');
 echo "MONEROPAY-STAGENET-INTEGRATION-OK\n";

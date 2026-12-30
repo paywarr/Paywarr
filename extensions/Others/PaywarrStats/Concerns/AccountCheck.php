@@ -60,7 +60,7 @@ trait AccountCheck
         $lists = [];
         foreach (Service::where('user_id', $user->id)->with(['properties', 'product.server'])->get() as $service) {
             $server = $service->product?->server ?? null;
-            if (($server->extension ?? null) !== 'Wizarr') {
+            if (($server->extension ?? null) !== 'Paywarr') {
                 continue;
             }
             $properties = $this->propertiesOf($service);
@@ -79,14 +79,14 @@ trait AccountCheck
                 $users ? implode(', ', $users) : 'no media server user noted yet'
                     . ($counts ? '. Paywarr notes it once the invitation is used; the customer opening the subscription in the client area also does.' : '')));
             if ($counts) {
-                $lists[] = $properties;
+                $lists[] = $service;
             }
         }
         if ($lists === []) {
             $add('fail', 'No active or suspended Paywarr subscription, so My stats has nothing to show.');
         }
         $close('Subscriptions');
-        $accounts = $this->mediaAccounts($lists);
+        $accounts = $this->accountsOf($lists);
         if ($accounts === []) {
             return $steps;
         }
@@ -99,6 +99,11 @@ trait AccountCheck
             if ($account['type'] === 'silo' && !$viaTracearr) {
                 if (!$this->configured('silo')) {
                     $add('fail', $name . ': fill in Silo\'s address and key above');
+
+                    continue;
+                }
+                if ($this->siloAccounts([$account]) === []) {
+                    $add('fail', $name . ': on another Silo than the one asked here. Let Tracearr watch both');
 
                     continue;
                 }
@@ -123,11 +128,12 @@ trait AccountCheck
             $try($this->watchName(), function () use ($watched) {
                 $ids = $this->matchIdentities($watched, $this->client()->users(), $this->tracearrServerNames(...));
                 if ($ids === []) {
-                    return ['fail', 'none of these users found. Is the username the same there, and is the server added?'];
+                    return ['fail', $this->ambiguousAccounts > 0 ? 'the name is there, but not on a server Paywarr put the customer on. Name the servers in ' . $this->watchName() . ' as in Paywarr.'
+                        : 'none of these users found. Is the username the same there, and is the server added?'];
                 }
                 $notes = [];
                 if ($this->ambiguousAccounts > 0) {
-                    $notes[] = $this->ambiguousAccounts . ' left out: the name is on more servers than the customer has accounts. Name the servers in ' . $this->watchName() . ' as in Paywarr.';
+                    $notes[] = $this->ambiguousAccounts . ' left out: the name is there, but not on a server Paywarr put the customer on. Name the servers in ' . $this->watchName() . ' as in Paywarr.';
                 }
                 if ($this->sharedIdentities !== []) {
                     $notes[] = 'linked there with someone else\'s account; only the customer\'s own accounts are counted.';
@@ -139,7 +145,7 @@ trait AccountCheck
         $close('Media servers');
 
         // 4. The page, read afresh.
-        Cache::forget('paywarr-stats:v4:' . $user->id);
+        Cache::forget('paywarr-stats:v5:' . $user->id);
         $try('My stats', function () use ($accounts) {
             $page = $this->statsFor($accounts);
             $missing = array_column($page['missing'] ?? [], 'source');
@@ -151,8 +157,24 @@ trait AccountCheck
 
             return [$missing ? 'fail' : ($page['state'] === 'ok' ? 'ok' : 'info'), $text . ($missing ? '; ' . implode(' and ', $missing) . ' could not be reached' : '')];
         });
-        $add('info', 'The customer\'s kept numbers were forgotten: their next visit to My stats asks afresh.');
         $close('My stats');
+
+        // Sample the same completed rows as See all without enumerating the full
+        // history. A matching directory account can still have no visible history.
+        Cache::forget($this->historyKey($user, $accounts));
+        $try('Recent finished plays', function () use ($accounts) {
+            $history = $this->historyFor($accounts, 20);
+            $count = count($history['plays']);
+            $missing = $history['missing'];
+            $text = $count === 0 ? 'no eligible plays in the recent sample' : $count . ' eligible plays in the recent sample';
+            if ($missing) {
+                return ['fail', $text . '; ' . implode(' and ', $missing) . ' could not be reached'];
+            }
+
+            return [$count === 0 ? 'info' : 'ok', $text];
+        });
+        $add('info', "My stats and See all will read again on the customer's next visit.");
+        $close('Playback history');
 
         return $steps;
     }
