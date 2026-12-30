@@ -119,3 +119,13 @@ test('the shared stylesheets in public/ are built from the ones here', function 
         ok(is_file($root . 'public/paywarr/' . $entry['file']), $entry['file'] . ' is there');
     }
 });
+test('a component is never written right after a Blade word: visitors would read its name in the menu', function () {
+    $root = dirname(__DIR__, 2) . '/';
+    foreach (['themes', 'theme-packs', 'extensions'] as $folder) {
+        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root . $folder, FilesystemIterator::SKIP_DOTS)) as $file) {
+            if (str_ends_with((string) $file, '.blade.php')) {
+                ok(!preg_match('/@\w+<livewire:/', (string) file_get_contents((string) $file)), (string) $file);
+            }
+        }
+    }
+});
