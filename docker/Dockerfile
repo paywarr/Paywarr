@@ -36,7 +36,7 @@ LABEL org.opencontainers.image.title="Paywarr" \
       org.opencontainers.image.version="${PAYWARR_VERSION}"
 
 COPY --chown=nginx:nginx extensions/Servers/Paywarr /app/extensions/Servers/Paywarr
-COPY tools/server-identity-aliases.php tools/server-identity-migrate.php tools/paymenter-server-identity.sh tools/paymenter-server-label.sh tools/paymenter-dashboard-hook.sh tools/paymenter-product-form.sh tools/paymenter-config-options.sh tools/paymenter-customer-theme.sh tools/paymenter-auth-security.sh tools/paymenter-open-plans.sh tools/paymenter-gateway-options.sh tools/paymenter-monero-form.php /tmp/
+COPY tools/server-identity-aliases.php tools/server-identity-migrate.php tools/paymenter-server-identity.sh tools/paymenter-server-label.sh tools/paymenter-dashboard-hook.sh tools/paymenter-product-form.sh tools/paymenter-config-options.sh tools/paymenter-customer-theme.sh tools/paymenter-auth-security.sh tools/paymenter-open-plans.sh tools/paymenter-gateway-options.sh tools/paymenter-guided-gateway.php tools/paymenter-monero-form.php /tmp/
 RUN sh /tmp/paymenter-server-identity.sh /app \
  && sh /tmp/paymenter-server-label.sh /app \
  && sh /tmp/paymenter-dashboard-hook.sh /app \
@@ -46,8 +46,9 @@ RUN sh /tmp/paymenter-server-identity.sh /app \
  && sh /tmp/paymenter-auth-security.sh /app \
  && sh /tmp/paymenter-open-plans.sh /app \
  && sh /tmp/paymenter-gateway-options.sh /app \
+ && php /tmp/paymenter-guided-gateway.php /app \
  && php /tmp/paymenter-monero-form.php /app \
- && rm /tmp/server-identity-aliases.php /tmp/server-identity-migrate.php /tmp/paymenter-server-identity.sh /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh /tmp/paymenter-gateway-options.sh /tmp/paymenter-monero-form.php
+ && rm /tmp/server-identity-aliases.php /tmp/server-identity-migrate.php /tmp/paymenter-server-identity.sh /tmp/paymenter-server-label.sh /tmp/paymenter-dashboard-hook.sh /tmp/paymenter-product-form.sh /tmp/paymenter-config-options.sh /tmp/paymenter-customer-theme.sh /tmp/paymenter-auth-security.sh /tmp/paymenter-open-plans.sh /tmp/paymenter-gateway-options.sh /tmp/paymenter-guided-gateway.php /tmp/paymenter-monero-form.php
 # Paywarr Stats, Paywarr Seasons, Theme Studio, Paywarr Console (install them under Extensions) and the Paywarr theme (choose it under Settings → Theme).
 COPY --chown=nginx:nginx extensions/Others/PaywarrStats /app/extensions/Others/PaywarrStats
 COPY --chown=nginx:nginx extensions/Others/PaywarrSeasons /app/extensions/Others/PaywarrSeasons
