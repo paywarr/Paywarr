@@ -4,7 +4,16 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
-No changes beyond 2.29.0 are recorded here yet.
+No changes beyond 2.29.1 are recorded here yet.
+
+## 2.29.1
+
+A security update. Update as soon as you can, above all if the shop can be reached from the internet.
+
+- **Livewire 4.4.14** closes a critical hole that could let someone run code on the server through pages with page numbers ([GHSA-cj62-77f8-5j8p](https://github.com/livewire/livewire/security/advisories/GHSA-cj62-77f8-5j8p)). 2.29.0 has Livewire 4.3.5 and is affected.
+- **Without Docker** this update does not change Livewire: Paymenter's own packages do. Run `composer update livewire/livewire --with-all-dependencies --no-dev` in Paymenter's folder, and check that `composer show livewire/livewire` says 4.4.14 or newer.
+- Nothing else in Paywarr changes. Paymenter stays at 1.5.9, and there are no new settings and no database changes.
+- Docker images: `ghcr.io/paywarr/paywarr:2.29.1`, `:stable` and `:latest` (AMD64). Back up the database, the key and the uploads first, as before every update.
 
 ## 2.29.0
 

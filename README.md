@@ -28,13 +28,13 @@ subscription ends.
 
 ## Release channels
 
-Paywarr continues the existing version series with **2.29.0** following 2.28.0. The previously published 1.0.0 and older releases remain available for history and recovery. See [release history and registry migration](docs/public-version-reset.md).
+Paywarr continues the existing version series with **2.29.1** following 2.29.0. The previously published 1.0.0 and older releases remain available for history and recovery. See [release history and registry migration](docs/public-version-reset.md).
 
 
 | Channel | Docker image | Status |
 |---|---|---|
 | Legacy stable | `ghcr.io/lolles1911/paywarr:latest` | Previous internal release; kept for migration and recovery |
-| Public Stable | `ghcr.io/paywarr/paywarr:latest` (also `:stable`) | Current official stable channel; 2.29.0 after successful release publication |
+| Public Stable | `ghcr.io/paywarr/paywarr:latest` (also `:stable`) | Current official stable channel; 2.29.1 after successful release publication |
 | Dev | `ghcr.io/paywarr/paywarr:dev` | AMD64, development/testing only; automatically built after green CI; versioned dev builds |
 | Beta | `ghcr.io/paywarr/paywarr:beta` | Optional future prereleases |
 
