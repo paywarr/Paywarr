@@ -93,9 +93,8 @@ Do not require single jobs: a job that is rightly skipped counts as passed.
   ([channels](development-channels.md)).
 
 Fast and integration CI open pages in a published image with the checkout's files
-over it (`tests/overlay/run.sh`). That image is `:dev`. After a new Paymenter version is
-pinned, publish a Dev image; until then these jobs stop with that message instead of testing
-the wrong version.
+over it (`tests/overlay/run.sh`). That image is `:dev`. When the checkout pins another
+Paymenter than `:dev` has, they build an image of their own, which takes longer until a Dev image is published.
 The design jobs also open each changed design in WebKit at 320, 375, 390 and 430 px
 (`docker/mobile-test.cjs`). That is Safari's engine, not an iPhone: its toolbars and safe area
 are checked by hand.

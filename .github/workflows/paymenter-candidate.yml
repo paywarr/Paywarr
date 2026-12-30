@@ -173,8 +173,15 @@ jobs:
               --build-arg "PAYMENTER_VERSION=$PINNED" --build-arg "PAYMENTER_BASE=$ref" .
           fi
           ci_pull_image mariadb:11.4
-          bash docker/upgrade-test.sh paywarr:compat-baseline paywarr:check sqlite
-          bash docker/upgrade-test.sh paywarr:compat-baseline paywarr:check mariadb
+          for db in sqlite mariadb; do
+            if [[ "$build" = true ]]; then
+              # A built baseline has this Paywarr already: only Paymenter changes. The whole upgrade starts from a published release.
+              bash docker/upgrade-next.sh paywarr:compat-baseline paywarr:check "$db"
+              bash tools/image-gate.sh paywarr:check upgrade "$db"
+            else
+              bash docker/upgrade-test.sh paywarr:compat-baseline paywarr:check "$db"
+            fi
+          done
 
       - name: Critical vulnerability gate
         if: steps.which.outputs.skip == 'false' && steps.which.outputs.version != steps.which.outputs.baseline

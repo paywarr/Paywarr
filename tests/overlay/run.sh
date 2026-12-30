@@ -30,7 +30,12 @@ trap cleanup EXIT
 source "$ROOT/tools/ci-pull-image.sh"
 ci_pull_image "$IMAGE"
 versions="$(docker run --rm --entrypoint cat "$IMAGE" /app/paywarr-versions.txt)"
-grep -Fxq "paymenter=$PAYMENTER" <<<"$versions" || { echo "$IMAGE does not contain Paymenter $PAYMENTER. Add the label full-ci to test in a built image, or publish a Dev image first." >&2; exit 1; }
+if ! grep -Fxq "paymenter=$PAYMENTER" <<<"$versions"; then
+  # This checkout changes the Paymenter version, so no published image has it yet: build one.
+  IMAGE=paywarr:overlay
+  (cd "$ROOT" && docker buildx build --builder default --load --platform linux/amd64 --file docker/Dockerfile --tag "$IMAGE" --build-arg "PAYMENTER_VERSION=$PAYMENTER" \
+    --build-arg "PAYMENTER_BASE=$(bash tools/paymenter-build-ref.sh "$PAYMENTER" paymenter-compat.json paymenter-candidate.json dev)" .)
+fi
 docker network create "$NAME" >/dev/null
 db=()
 case "${DB:-sqlite}" in
@@ -45,6 +50,7 @@ case "${DB:-sqlite}" in
 esac
 docker run -d --name "$NAME" --network "$NAME" "${db[@]}" -p "127.0.0.1:$PORT:80" -v "$ROOT:/pw-source:ro" --entrypoint /bin/ash -e PAYWARR_OVERLAY=1 \
   -e APP_URL="http://127.0.0.1:$PORT" -e SITE_NAME=Smoke -e PAYWARR_MONEROPAY_LIVE_ENABLED=0 -e PAYWARR_MONEROPAY_SANDBOX_ENABLED=1 \
+  -e PAYWARR_BTCPAY_LIVE_ENABLED=0 -e PAYWARR_BTCPAY_SANDBOX_ENABLED=1 \
   "$IMAGE" /pw-source/tests/overlay/entrypoint.sh >/dev/null
 code=000
 for _ in $(seq 1 90); do

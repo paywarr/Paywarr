@@ -138,6 +138,7 @@ jobs:
           sh -n tools/paymenter-server-identity.sh
           sh -n tests/identity-fixture-entrypoint.sh
           bash -n docker/upgrade-test.sh
+          bash -n docker/upgrade-next.sh
           bash -n tests/stats/run.sh
           bash -n tests/stats/integration/run.sh
           for f in $(find tests/stats -name '*.php'); do php -l "$f"; done
