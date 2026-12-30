@@ -15,7 +15,7 @@ use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Start;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Walkthrough;
 use Paymenter\Extensions\Others\PaywarrConsole\FirstStart;
 use Paymenter\Extensions\Others\PaywarrConsole\Guided\CreateServer;
-use Paymenter\Extensions\Others\PaywarrConsole\MailServer;
+use Paymenter\Extensions\Servers\Paywarr\Admin\MailServer;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 ini_set('memory_limit', '512M');

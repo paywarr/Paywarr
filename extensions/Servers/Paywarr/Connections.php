@@ -115,7 +115,24 @@ final class Connections
                     return ['text' => 'Plex answers: :server.', 'with' => ['server' => (string) $info['name']]];
                 }],
             'alerts' => ['name' => 'Staff alerts', 'icon' => 'ri-alarm-warning-line', 'group' => 'community', 'several' => false, 'about' => 'Tells you in a Discord channel when something needs you.',
-                'keys' => ['alert_webhook'], 'needs' => ['alert_webhook'], 'test' => null],
+                'keys' => ['alert_webhook'], 'needs' => ['alert_webhook'],
+                // Discord tells about a webhook without anything being posted. Another service can only be tried with a real message.
+                'test' => function (array $v): array {
+                    if (!preg_match('~^https://(?:[a-z]+\.)?discord(?:app)?\.com/api/(?:v\d+/)?webhooks/\d+/[\w-]+/?$~i', $v['alert_webhook'])) {
+                        return ['unsure' => true, 'text' => 'There is nothing to test here. It is used the next time something happens.'];
+                    }
+                    try {
+                        $status = \Illuminate\Support\Facades\Http::timeout(10)->withoutRedirecting()->get($v['alert_webhook'])->status();
+                    } catch (\Illuminate\Http\Client\ConnectionException) {
+                        throw new \RuntimeException('Discord cannot be reached from the shop.');
+                    }
+
+                    return match (true) {
+                        $status === 200 => ['text' => 'Discord knows the webhook.'],
+                        in_array($status, [401, 403, 404], true) => throw new \RuntimeException('Discord does not know this webhook any more. Make a new one in the channel.'),
+                        default => ['unsure' => true, 'text' => 'Discord did not say whether the webhook works.'],
+                    };
+                }],
             'heartbeat' => ['name' => 'Uptime monitor', 'icon' => 'ri-pulse-line', 'group' => 'watching', 'several' => false, 'about' => 'Opens an address after every hourly run, so a monitor sees when the shop stops working.',
                 'keys' => ['heartbeat_url'], 'needs' => ['heartbeat_url'], 'test' => null],
         ];
@@ -532,7 +549,7 @@ final class Connections
 
     public static function remember(string $id, array $answer): void
     {
-        Paywarr::storePut(self::HEALTH, [$id => ['ok' => $answer['ok'], 'unsure' => !empty($answer['unsure']), 'text' => $answer['text'], 'with' => $answer['with'], 'playback' => $answer['playback'] ?? null, 'at' => time()]] + Paywarr::storeGet(self::HEALTH, []));
+        Paywarr::storePut(self::HEALTH, [$id => ['ok' => $answer['ok'], 'unsure' => !empty($answer['unsure']), 'text' => $answer['text'], 'with' => $answer['with'], 'playback' => $answer['playback'] ?? null, 'look' => !empty($answer['look']), 'of' => $answer['of'] ?? null, 'at' => time()]] + Paywarr::storeGet(self::HEALTH, []));
         Admin\Standing::forget();
         // No answer says nothing about what it can: the last that is known stays.
         if ($answer['ok'] && isset(self::types()[strtok($id, ':')])) {

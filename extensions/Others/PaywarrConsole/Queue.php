@@ -25,8 +25,38 @@ final class Queue
     /** source => [how soon, what it is about] */
     private const PLACES = [1 => ['now', 'system'], 3 => ['now', 'customers'], 4 => ['today', 'media'], 5 => ['today', 'customers'], 6 => ['today', 'money'], 7 => ['later', 'customers'], 9 => ['later', 'money']];
 
-    /** @return list<array{tone: string, icon: string, title: string, text: string, url: string, action: string, when: string, kind: string, n: int}> */
+    /** What waits now: what this person put off is not in it, for them alone. */
     public static function items(): array
+    {
+        return array_values(array_filter(self::all(), fn (array $item) => $item['until'] === null));
+    }
+
+    /** Puts one thing off until tomorrow morning, for this person. It comes back sooner when it changes. */
+    public static function putOff(string $key): bool
+    {
+        if (!in_array($key, array_filter(array_column(self::all(), 'key')), true)) {
+            return false;
+        }
+        Prefs::put('later', [$key => now()->addDay()->setTime(6, 0)->getTimestamp()] + Prefs::get('later'));
+        request()->attributes->remove('paywarr.console.queue');
+
+        return true;
+    }
+
+    public static function takeBack(string $key): void
+    {
+        Prefs::put('later', array_diff_key(Prefs::get('later'), [$key => 0]));
+        request()->attributes->remove('paywarr.console.queue');
+    }
+
+    /** What it is, not when it was written: a new error, another amount or one more person is something else. */
+    private static function key(array $item): string
+    {
+        return md5(implode('|', [$item['order'], $item['url'], $item['title'], $item['tone'], $item['n'], in_array($item['order'], [1, 8], true) ? preg_replace('/\d+/', '#', $item['text']) : '']));
+    }
+
+    /** @return list<array{tone: string, icon: string, title: string, text: string, url: string, action: string, when: string, kind: string, n: int, key: ?string, until: ?int}> */
+    public static function all(): array
     {
         $kept = request()->attributes;
         if ($kept->has('paywarr.console.queue')) {
@@ -72,6 +102,12 @@ final class Queue
         if ($unread) {
             $items[] = ['order' => 0, 'tone' => 'warn', 'when' => 'now', 'kind' => 'system', 'n' => 1, 'icon' => 'ri-error-warning-line', 'title' => __('Some of this could not be read'), 'text' => __('More may be waiting than you see here. The details are in the error log.'), 'url' => Admin\Pages\Waiting::getUrl(), 'action' => __('Try again')];
         }
+        $later = Prefs::get('later');
+        $items = array_map(function (array $item) use ($later) {
+            $key = $item['order'] === 0 ? null : self::key($item); // That something is unread cannot be put off.
+
+            return $item + ['key' => $key, 'until' => $key !== null && ($later[$key] ?? 0) > time() ? $later[$key] : null];
+        }, $items);
         usort($items, fn ($a, $b) => $a['order'] <=> $b['order']);
         $kept->set('paywarr.console.queue', $items);
 

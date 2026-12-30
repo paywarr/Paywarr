@@ -13,7 +13,7 @@ use Filament\Support\Exceptions\Halt;
 use Illuminate\Contracts\Support\Htmlable;
 use Livewire\Attributes\Locked;
 use Paymenter\Extensions\Others\PaywarrConsole\Drafts;
-use Paymenter\Extensions\Others\PaywarrConsole\MailServer;
+use Paymenter\Extensions\Servers\Paywarr\Admin\MailServer;
 use Paymenter\Extensions\Others\PaywarrConsole\Steps;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrSettings;
 use Paymenter\Extensions\Servers\Paywarr\Connections;

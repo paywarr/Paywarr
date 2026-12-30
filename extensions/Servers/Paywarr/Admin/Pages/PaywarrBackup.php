@@ -54,6 +54,7 @@ class PaywarrBackup extends Page
         return [
             Action::make('download')->label('Download a backup')->icon('ri-download-2-line')
                 ->action(function () {
+                    Paywarr::storePut('backup-made', ['at' => time()]);
                     $json = json_encode(Paywarr::backupData(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
                     return response()->streamDownload(fn () => print ($json), 'paywarr-backup-' . date('Y-m-d') . '.json', ['Content-Type' => 'application/json']);

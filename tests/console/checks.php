@@ -1,0 +1,198 @@
+<?php
+
+// The checks of stage 6: each provider's key right, wrong, missing, for tests and unreachable; that nothing but reading is asked of them;
+// what "Ready to sell" makes of it; and putting something off for one person.
+use App\Models\Gateway;
+use App\Models\Setting;
+use App\Models\User;
+use App\Providers\SettingsProvider;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Mail;
+use Paymenter\Extensions\Others\PaywarrConsole\Prefs;
+use Paymenter\Extensions\Others\PaywarrConsole\Queue;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Probes;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Standing;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+
+$check = function (bool $right, string $what): void {
+    if (!$right) {
+        throw new RuntimeException($what);
+    }
+};
+$fresh = function (): void {
+    SettingsProvider::flushCache();
+    SettingsProvider::getSettings();
+    Standing::forget();
+    foreach (['paywarr.console.queue', 'paywarr.console.prefs'] as $kept) {
+        request()->attributes->remove($kept);
+    }
+};
+$row = function (string $id) use ($fresh): ?array {
+    $fresh();
+
+    return Standing::find($id);
+};
+Mail::fake();
+$asked = [];
+$say = 200;
+Http::swap(new Illuminate\Http\Client\Factory);
+Http::fake(function (Request $request) use (&$asked, &$say) {
+    $asked[] = $request->method() . ' ' . strtok($request->url(), '?');
+
+    return $say === 0 ? throw new ConnectionException('down') : Http::response(['error' => 'secret-key is wrong'], $say);
+});
+$owner = User::whereRelation('role', 'permissions', 'like', '%"*"%')->firstOrFail();
+Auth::login($owner);
+DB::beginTransaction();
+try {
+    Paywarr::storePut('connection-health', []);
+    Gateway::query()->get()->each->update(['enabled' => false]);
+    $gateway = function (string $extension, array $settings): Gateway {
+        $gateway = Gateway::forceCreate(['name' => $extension, 'extension' => $extension, 'type' => 'gateway', 'enabled' => true]);
+        foreach ($settings as $key => $value) {
+            $gateway->settings()->create(['key' => $key, 'value' => $value]);
+        }
+
+        return $gateway->load('settings');
+    };
+    $step = function (string $name) use ($fresh): ?array {
+        $fresh();
+
+        return array_column(Standing::ready(), null, 'name')[$name] ?? null;
+    };
+    $check($step('Customers can pay')['state'] === 'look', 'no payment method');
+
+    foreach ([['Stripe', ['stripe_secret_key' => 'rk_live_x', 'stripe_publishable_key' => 'pk_live_x'], ['stripe_secret_key' => 'rk_test_x', 'stripe_publishable_key' => 'pk_test_x']],
+        ['PayPal', ['client_id' => 'a', 'client_secret' => 'b'], ['client_id' => 'a', 'client_secret' => 'b', 'test_mode' => '1']], ['Mollie', ['api_key' => 'live_x'], ['api_key' => 'test_x']]] as [$name, $live, $trial]) {
+        $one = $gateway($name, $live);
+        $id = "gateway:$one->id";
+        $check($row($id)['state'] === 'unknown', "$name before it is asked");
+        foreach ([200 => 'good', 401 => 'error', 403 => 'unknown', 500 => 'unknown', 0 => 'error'] as $say => $is) {
+            Probes::gateway($one);
+            $found = $row($id);
+            $check($found['state'] === $is && !str_contains($found['says'], 'secret-key'), "$name answers $say: " . json_encode($found));
+        }
+        $say = 200;
+        Probes::gateway($one);
+        $check($step('Customers can pay')['state'] === 'good', "$name takes payment");
+        // The answer was about other settings.
+        $one->settings()->first()->update(['value' => 'changed']);
+        $check($row($id)['state'] === 'unknown', "$name after its settings changed");
+        $one->update(['enabled' => false]);
+        $test = $gateway($name, $trial);
+        Probes::gateway($test);
+        $check($row("gateway:$test->id")['state'] === 'look' && $step('Customers can pay')['state'] === 'look', "$name with a key for tests");
+        $test->update(['enabled' => false]);
+        $empty = $gateway($name, []);
+        $before = count($asked);
+        Probes::gateway($empty);
+        $check($row("gateway:$empty->id")['state'] === 'error' && count($asked) === $before, "$name without a key asks nobody");
+        $empty->update(['enabled' => false]);
+    }
+    $mixed = $gateway('Stripe', ['stripe_secret_key' => 'sk_live_x', 'stripe_publishable_key' => 'pk_test_x']);
+    $check(Probes::gateway($mixed)['ok'] === false, 'keys that do not belong together');
+    $check(array_diff($asked, ['GET https://api.stripe.com/v1/payment_intents', 'GET https://api.mollie.com/v2/methods', 'POST https://api-m.paypal.com/v1/oauth2/token', 'POST https://api-m.sandbox.paypal.com/v1/oauth2/token']) === [], 'something else was asked: ' . implode(', ', array_unique($asked)));
+
+    // A method Paywarr does not know is not asked by the hour.
+    $asked = [];
+    $other = $gateway('PayPal_IPN', []);
+    $mixed->update(['enabled' => false]);
+    Setting::updateOrCreate(['key' => 'mail_disable', 'settingable_type' => null], ['value' => true, 'type' => 'boolean']);
+    $fresh();
+    Probes::run();
+    $check($asked === [] && $row("gateway:$other->id")['state'] === 'unknown' && $step('Customers can pay')['state'] === 'unknown', 'a method that cannot be tested is unknown, and not ready');
+
+    // The staff webhook: asked about, never posted to.
+    $hook = 'https://discord.com/api/webhooks/1/abc';
+    foreach ([200 => [true, false], 404 => [false, false], 500 => [true, true]] as $say => [$ok, $unsure]) {
+        $answer = Connections::test('alerts', ['alert_webhook' => $hook]);
+        $check([$answer['ok'], !empty($answer['unsure'])] === [$ok, $unsure], "the webhook answers $say");
+    }
+    $check(!empty(Connections::test('alerts', ['alert_webhook' => 'https://example.com/hook'])['unsure']) && array_unique($asked) === ["GET $hook"], 'another webhook is unknown and not touched');
+
+    // The heartbeat's answer is kept, good and bad.
+    $paywarr = new class([]) extends Paywarr
+    {
+        public function config($key)
+        {
+            return $key === 'heartbeat_url' ? 'https://example.com/beat' : null;
+        }
+
+        public function healthProblems(array $retry, ?iterable $active = null, ?int $now = null): array
+        {
+            return [];
+        }
+    };
+    foreach ([true, false] as $up) {
+        $paywarr->reportHealth([], [], fn () => $up ?: throw new RuntimeException('HTTP 500'));
+        $check(Connections::health()['heartbeat']['ok'] === $up, 'the heartbeat');
+    }
+
+    // The shop's own settings.
+    $put = fn (string $key, mixed $value) => Setting::updateOrCreate(['key' => $key, 'settingable_type' => null], ['value' => $value, 'type' => is_bool($value) ? 'boolean' : 'string']);
+    $check($row('mail')['state'] === 'look', 'mail that is off');
+    $put('mail_disable', false);
+    $put('mail_host', '127.0.0.1');
+    $put('mail_port', '1');
+    $check($row('mail')['state'] === 'unknown', 'mail nobody has tried');
+    Probes::mail();
+    $check($row('mail')['state'] === 'error', 'a mail server that is away');
+    $put('mail_host', 'mail.example.com');
+    $check($row('mail')['state'] === 'unknown' && $row('mail:arrives')['state'] === 'unknown', 'mail with a new server');
+    foreach (['' => 'look', 'terms' => 'look', 'https://example.com/terms' => 'good'] as $terms => $is) {
+        $put('tos', $terms);
+        $check($row('terms')['state'] === $is, "terms: $terms");
+    }
+    $put('registration_disabled', true);
+    $check($row('door')['state'] === 'look' && $step('New customers can come in')['state'] === 'look', 'a closed door');
+    User::whereNotNull('role_id')->get()->each->update(['tfa_secret' => 'x']);
+    $check($row('staff:two-step')['state'] === 'good', 'staff with two steps');
+    User::findOrFail($owner->id)->update(['tfa_secret' => null]);
+    $check($row('staff:two-step')['state'] === 'look', 'one without');
+    foreach ([[null, 'unknown'], [time() - 60, 'good'], [time() - 31 * 86400, 'look']] as [$at, $is]) {
+        $at === null || Paywarr::storePut('backup-made', ['at' => $at]);
+        $check($row('backup')['state'] === $is, "backup: $is");
+    }
+    $check($row('backup:database')['state'] === 'unknown' && !isset(Paywarr::backupData()['data']['backup-made']), 'the database is unknown');
+
+    // Put off: for one person, until tomorrow, and back at once when it changes.
+    $find = function (string $title) use ($fresh): ?array {
+        $fresh();
+
+        return array_column(Queue::items(), null, 'title')[$title] ?? null;
+    };
+    $put('tos', '');
+    $item = $find('Terms');
+    $count = Queue::count();
+    $check(Queue::putOff($item['key']) && $find('Terms') === null && Queue::count() === $count - 1, 'it is put off');
+    $check($row('terms')['state'] === 'look', 'Health still has it');
+    $check(!Queue::putOff(str_repeat('a', 32)), 'something that is not there');
+    $second = User::forceCreate(['first_name' => 'Second', 'last_name' => 'Owner', 'email' => 'second-owner@example.com', 'password' => 'x', 'role_id' => $owner->role_id]);
+    Auth::login($second);
+    $check($find('Terms') !== null, 'a colleague still has it');
+    Auth::login($owner);
+    $put('tos', 'not a link');
+    $check($find('Terms') !== null, 'it comes back when it changes');
+    $put('tos', '');
+    $check($find('Terms') === null, 'the first is still put off');
+    $fresh();
+    Queue::takeBack($item['key']);
+    $check($find('Terms') !== null, 'it is taken back');
+    Queue::putOff($item['key']);
+    DB::table('properties')->where('model_type', Prefs::TYPE)->where('model_id', $owner->id)->update(['value' => json_encode(['later' => [$item['key'] => time() - 1]])]);
+    $check($find('Terms') !== null, 'tomorrow it is back');
+
+    // Only what a person may open.
+    Auth::login(User::where('email', 'desk@example.com')->firstOrFail());
+    $fresh();
+    $check(Standing::ready() === [], 'the ticket desk is shown no steps');
+} finally {
+    DB::rollBack();
+    SettingsProvider::flushCache();
+}
+echo 'only-asked-and-read';

@@ -7,6 +7,8 @@ use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Html;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -58,7 +60,14 @@ class PaywarrChecks extends Page implements HasTable
 
     public function content(Schema $schema): Schema
     {
-        return $schema->components([EmbeddedTable::make()]);
+        $steps = Standing::ready();
+        $good = count(array_filter($steps, fn (array $step) => $step['state'] === 'good'));
+
+        return $schema->components([
+            Section::make(__('Ready to sell'))->description(__(':good of :all are confirmed.', ['good' => $good, 'all' => count($steps)]))->visible($steps !== [])
+                ->schema([Html::make(new HtmlString(view()->file(__DIR__ . '/../../resources/views/admin/ready.blade.php', ['steps' => $steps])->render()))]),
+            EmbeddedTable::make(),
+        ]);
     }
 
     protected function getHeaderActions(): array

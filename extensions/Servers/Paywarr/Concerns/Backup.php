@@ -17,6 +17,9 @@ trait Backup
         $rows ??= \App\Models\Property::where('model_type', 'paywarr')->where('model_id', 0)->pluck('value', 'key')->all();
         $data = [];
         foreach ($rows as $key => $value) {
+            if ($key === 'backup-made') {
+                continue; // About the file, not in it.
+            }
             if (self::isAdmissionBackupKey((string) $key)) {
                 continue; // Only the full Paymenter database backup contains admission data.
             }

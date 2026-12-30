@@ -1546,6 +1546,7 @@ class Paywarr extends Server
                 $this->sampleArrOperations();
                 Admin\StatsConnections::settle();
                 Connections::checkAll();
+                Admin\Probes::run();
                 Admin\Standing::look();
                 $this->renewShared();
                 $this->collectDaily();

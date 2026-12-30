@@ -1,6 +1,6 @@
 <?php
 
-namespace Paymenter\Extensions\Others\PaywarrConsole;
+namespace Paymenter\Extensions\Servers\Paywarr\Admin;
 
 use Closure;
 use Illuminate\Mail\Mailer;
@@ -12,6 +12,8 @@ use Throwable;
 /** Tries a mail server with values that are not saved, the way Laravel itself connects to it. */
 final class MailServer
 {
+    public const KEYS = ['mail_host', 'mail_port', 'mail_username', 'mail_password'];
+
     /** provider => [name, about, server, port] */
     public const PROVIDERS = [
         'gmail' => ['Gmail or Google Workspace', 'Needs an app password', 'smtp.gmail.com', '587'],

@@ -124,7 +124,16 @@ Integration Center read it, and none of them works out a state of its own.
 
 - Unknown is grey. It is never counted as working, sends no alert, and is not in the number in the menu.
 - Reading the list asks no service. The hourly run and opening Checks look at the media servers and the setup (`Standing::look()`); connections are asked
-  hourly and by *Test*. Payment methods are only asked by *Test*, so they are unknown when that is over two hours ago.
+  hourly and by *Test*.
+- `Admin\Probes` asks the payment methods and the mail server hourly and by *Test*. It signs in and reads; it makes, changes and sends nothing. Stripe, PayPal,
+  Mollie, MoneroPay, BTCPay Server and Paywarr's crypto gateway are asked. Another extension's payment method is asked only by *Test*, and PayPal IPN cannot be
+  asked, so those are unknown otherwise. A key for tests is *Look*, not *Works*. An answer says nothing any more once the settings it was given with change.
+- Mail, terms, new customers, products, staff without two-step sign-in and the age of Paywarr's own backup are rows too. Whether mail arrives and whether the database
+  is backed up stay unknown: nothing Paywarr can read knows. A webhook at Discord is looked up without posting; another one, and the heartbeat, say how the last
+  sending went.
+- *Ready to sell*, at the top of Checks, is `Standing::ready()`: six steps made from the same rows. Unknown does not count as confirmed.
+- *Put off* in Needs action hides one thing until six the next morning, for that person only. It comes back at once when its state, number or text changes. Health and
+  colleagues still see it.
 - A row belongs to a page, and only people who may open that page see it.
 - A new check is a row in one of `Standing`'s sources, or a finding of `Paywarr::adminHealth()` with its `part`, never code on a page.
   `tests/console/standing.php` checks every state, and that all places agree.
