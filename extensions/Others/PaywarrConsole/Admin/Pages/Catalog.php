@@ -237,7 +237,7 @@ class Catalog extends Page
         }
         $drafts = [];
         foreach (['products' => CreateProduct::class, 'options' => CreateConfigOption::class] as $kind => $page) {
-            foreach ($see[$kind] ? $page::drafts() : [] as $draft) {
+            foreach ($see[$kind] ? $page::drafts($page::getResource()::getSlug()) : [] as $draft) {
                 $drafts[] = $draft + ['url' => $page::getResource()::getUrl('create', ['draft' => $draft['id']])];
             }
         }
