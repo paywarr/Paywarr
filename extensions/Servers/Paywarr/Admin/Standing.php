@@ -187,11 +187,21 @@ final class Standing
             // The newer of a test by hand and the look at the media servers.
             [$test, $look] = [$asked["server:$server->id"] ?? null, $seen[$server->id] ?? null];
             $own = $server->extension === 'Paywarr';
-            $rows[] = self::asked("server:$server->id", 'media', $server->name, ($test['at'] ?? 0) >= ($look['at'] ?? 0) ? $test ?? $look : $look, $own || ExtensionHelper::hasFunction($server, 'testConfig'), $now,
+            $rows[] = self::asked("server:$server->id", 'media', $server->name, ($test['at'] ?? 0) >= ($look['at'] ?? 0) ? $test ?? $look : $look, $own || self::testable($server), $now,
                 self::link("server:$server->id"), $own ? Pages\PaywarrStatus::class : ServerResource::class);
         }
 
         return $rows;
+    }
+
+    /** Whether it can be asked at all. One whose extension is no longer installed cannot, and must not take the menu down with it. */
+    public static function testable(Server|Gateway $record): bool
+    {
+        try {
+            return ExtensionHelper::hasFunction($record, 'testConfig');
+        } catch (Throwable) {
+            return false;
+        }
     }
 
     private static function connections(int $now): array
@@ -218,7 +228,7 @@ final class Standing
         foreach (Gateway::with('settings')->get() as $gateway) {
             if ($gateway->enabled) {
                 $rows[] = self::asked("gateway:$gateway->id", 'payments', $gateway->name, $asked["gateway:$gateway->id"] ?? null,
-                    $gateway->extension === 'PaywarrBTCPay' || ExtensionHelper::hasFunction($gateway, 'testConfig'), $now, self::link("gateway:$gateway->id"), GatewayResource::class);
+                    $gateway->extension === 'PaywarrBTCPay' || self::testable($gateway), $now, self::link("gateway:$gateway->id"), GatewayResource::class);
             }
         }
 

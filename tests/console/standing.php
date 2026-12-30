@@ -45,6 +45,11 @@ try {
     Paywarr::storePut('connection-health', []);
     Cache::flush();
 
+    // A server whose extension was removed: unknown, and the menu of every page still opens.
+    $gone = Server::forceCreate(['name' => 'Gone', 'extension' => 'NotInstalledAnyMore', 'type' => 'server', 'enabled' => true]);
+    $check($state("server:$gone->id") === 'unknown' && Standing::down() === 0 && Directory::all() !== [], 'a server without its extension takes nothing down');
+    $gone->delete();
+
     // Nobody has asked: not good, not down, not in the menu.
     foreach ([$id, 'run', 'retries', 'part:products'] as $row) {
         $check($state($row) === 'unknown', "$row is unknown before anything was asked");

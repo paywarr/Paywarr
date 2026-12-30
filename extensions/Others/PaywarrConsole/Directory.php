@@ -53,7 +53,7 @@ final class Directory
         if (GatewayResource::canViewAny()) {
             foreach (Gateway::with('settings')->get() as $gateway) {
                 $items[] = self::item('gateway:' . $gateway->id, $gateway->extension, $gateway->name, 'payments', $gateway->enabled ? 'on' : 'off', Map::fromCenter(GatewayResource::getUrl('edit', ['record' => $gateway])), [
-                    'test' => $gateway->extension === 'PaywarrBTCPay' || ExtensionHelper::hasFunction($gateway, 'testConfig'), 'note' => self::network($gateway)]);
+                    'test' => $gateway->extension === 'PaywarrBTCPay' || Standing::testable($gateway), 'note' => self::network($gateway)]);
             }
         }
         if (ServerResource::canViewAny()) {
@@ -62,7 +62,7 @@ final class Directory
                 $set = $server->extension === 'Paywarr' ? $server->settings->pluck('value', 'key') : collect();
                 $type = $server->extension === 'Paywarr' ? Paywarr::serverType($set->all()) : '';
                 $items[] = self::item('server:' . $server->id, $server->extension, $server->name, 'delivery', 'on', Map::fromCenter(ServerResource::getUrl('edit', ['record' => $server])), [
-                    'test' => ExtensionHelper::hasFunction($server, 'testConfig'), 'icon' => 'ri-server-line', 'uses' => $products[$server->id] ?? 0,
+                    'test' => Standing::testable($server), 'icon' => 'ri-server-line', 'uses' => $products[$server->id] ?? 0,
                     'about' => $server->extension === 'Paywarr' ? implode(' · ', array_filter([self::MEDIA[$type] ?? __('Media server'), (string) preg_replace('~^https?://|/$~', '', (string) ($set['host'] ?? ''))])) : null]);
             }
         }
