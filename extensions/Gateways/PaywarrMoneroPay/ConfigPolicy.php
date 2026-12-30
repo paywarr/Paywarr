@@ -44,6 +44,11 @@ final class ConfigPolicy
     {
         try { return self::endpoint($url,$network); }
         catch (RuntimeException $e) {
+            // An address on the own network is the administrator's to choose; this machine and cloud metadata are not.
+            $host=strtolower((string)parse_url($url,PHP_URL_HOST));
+            $number=preg_match('/(\A|\.)[0-9][^.]*\.?\z/',$host)===1;
+            if (preg_match('/(\A|\.)localhost\.?\z/',$host)||
+                ($number&&!filter_var($host,FILTER_VALIDATE_IP,FILTER_FLAG_IPV4|FILTER_FLAG_NO_RES_RANGE))) { throw $e; }
             if ($network==='stagenet'&&strlen($url)<=512&&filter_var($url,FILTER_VALIDATE_URL)&&
                 preg_match('~\Ahttp://[a-zA-Z0-9.-]+:[0-9]{1,5}/?\z~',$url)) { return rtrim($url,'/'); }
             throw $e;
