@@ -13,7 +13,8 @@
         @if($product['features'])<ul class="nv-has">@foreach($product['features'] as $feature)<li><x-ri-check-line aria-hidden="true" />{{ $feature }}</li>@endforeach</ul>@endif
         <p class="nv-acts">
             @if($product['available'])<a class="nv-btn" href="{{ $product['buy'] }}" wire:navigate>{{ __('product.add_to_cart') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
-            @unless(theme('direct_checkout', false) && $product['available'])<a class="nv-btn is-quiet" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endunless
+            @if($product['waitlist'])<a class="nv-btn" href="{{ $product['url'] }}" wire:navigate>{{ $product['waitlist'] }}<span class="sr-only"> {{ $product['name'] }}</span></a>
+            @elseif(!theme('direct_checkout', false) || !$product['available'])<a class="nv-btn is-quiet" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
         </p>
     </div></div>
 </article>

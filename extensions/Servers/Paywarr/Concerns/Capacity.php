@@ -303,6 +303,12 @@ trait Capacity
         return $product->stock === 0 && in_array((int) $product->id, self::storeGet('capacity_managed', []), true);
     }
 
+    /** The words of the button to the waiting list, on a product's card; null while the product takes no names. */
+    public static function waitlistWord(Product $product): ?string
+    {
+        return self::waitlistTakes($product) ? self::t('Join the waiting list') : null;
+    }
+
     /** Whether any product takes names for the waiting list now. */
     public static function waitlistOpen(): bool
     {

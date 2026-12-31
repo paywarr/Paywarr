@@ -70,7 +70,7 @@
                             </a>
                             @else
                             <a href="{{ route('products.show', ['category' => $product->category, 'product' => $product->slug]) }}" wire:navigate class="grow">
-                                <x-button.primary>{{ __('common.button.view') }}</x-button.primary>
+                                <x-button.primary>{{ $product->stock === 0 && is_callable(['Paymenter\Extensions\Servers\Paywarr\Paywarr', 'waitlistWord']) ? (\Paymenter\Extensions\Servers\Paywarr\Paywarr::waitlistWord($product) ?? __('common.button.view')) : __('common.button.view') }}</x-button.primary>
                             </a>
                             @if ($product->stock !== 0 && $product->price()->available)
                             <a href="{{ route('products.checkout', ['category' => $category, 'product' => $product->slug]) }}" wire:navigate

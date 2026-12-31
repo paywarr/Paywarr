@@ -27,7 +27,8 @@
         <div class="cr-row">
             @if($yours)<a class="cr-btn cr-go" href="{{ $yours['url'] }}" wire:navigate>{{ __('common.button.view') }}<span class="sr-only"> {{ $yours['title'] }}</span></a>@endif
             @if($product['available'])<a @class(['cr-btn', 'cr-go' => !$yours]) href="{{ $product['buy'] }}" wire:navigate>{{ __('product.add_to_cart') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
-            @if(!$product['available'] || !theme('direct_checkout', false))<a class="cr-link" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
+            @if($product['waitlist'])<a @class(['cr-btn', 'cr-go' => !$yours]) href="{{ $product['url'] }}" wire:navigate>{{ $product['waitlist'] }}<span class="sr-only"> {{ $product['name'] }}</span></a>
+            @elseif(!$product['available'] || !theme('direct_checkout', false))<a class="cr-link" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
         </div>
     </article>
     @endforeach

@@ -17,7 +17,8 @@
         <div class="pw-offer-go">
             @if($yours)<a class="{{ $main }}" href="{{ $yours['url'] }}" wire:navigate>{{ __('common.button.view') }}<span class="sr-only"> {{ $yours['title'] }}</span></a>@endif
             @if($product['available'])<a class="{{ $yours ? $quiet : $main }}" href="{{ $product['buy'] }}" wire:navigate>{{ __('product.add_to_cart') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
-            @if(!$product['available'] || !theme('direct_checkout', false))<a class="{{ $link }}" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
+            @if($product['waitlist'])<a class="{{ $yours ? $quiet : $main }}" href="{{ $product['url'] }}" wire:navigate>{{ $product['waitlist'] }}<span class="sr-only"> {{ $product['name'] }}</span></a>
+            @elseif(!$product['available'] || !theme('direct_checkout', false))<a class="{{ $link }}" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
         </div>
     </div>
 </article>

@@ -21,7 +21,8 @@
         @if($product['features'])<ul class="jd-has">@foreach(array_diff($product['features'], array_column($product['amounts'], 'text')) as $feature)<li><x-ri-check-line aria-hidden="true" />{{ $feature }}</li>@endforeach</ul>@endif
         <p class="jd-acts">
             @if($product['available'])<a class="jd-btn" href="{{ $product['buy'] }}" wire:navigate>{{ __('product.add_to_cart') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
-            @unless(theme('direct_checkout', false) && $product['available'])<a class="jd-btn is-alt" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endunless
+            @if($product['waitlist'])<a class="jd-btn" href="{{ $product['url'] }}" wire:navigate>{{ $product['waitlist'] }}<span class="sr-only"> {{ $product['name'] }}</span></a>
+            @elseif(!theme('direct_checkout', false) || !$product['available'])<a class="jd-btn is-alt" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
         </p>
     </div></div>
 </article>
