@@ -24,7 +24,7 @@ final class StatsConnections
     private const KEEP = 30 * 86400;
 
     /**
-     * What Paywarr Stats still has of its own. 'same': the shop has exactly this, so taking it away changes nothing.
+     * What Paywarr Stats still has of its own. 'same': the shop has exactly this, or it is half an address that is never used, so taking it away changes nothing.
      *
      * @return array<string, array{url: string, key: string, same: bool}> by service: tracearr, silo
      */
@@ -36,7 +36,7 @@ final class StatsConnections
             [$url, $key] = [trim((string) ($own["{$kind}_url"] ?? '')), trim((string) ($own["{$kind}_api_key"] ?? ''))];
             if ($url !== '' || $key !== '') {
                 $shop = $kind === 'silo' ? self::silos() : self::tracearrs();
-                $left[$kind] = ['url' => $url, 'key' => $key, 'same' => count($shop) === 1 && [self::at($shop[0][0]), $shop[0][1]] === [self::at($url), $key]];
+                $left[$kind] = ['url' => $url, 'key' => $key, 'same' => $url === '' || $key === '' || count($shop) === 1 && [self::at($shop[0][0]), $shop[0][1]] === [self::at($url), $key]];
             }
         }
 

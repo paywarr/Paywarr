@@ -385,7 +385,7 @@ trait Discord
         $granted = $this->syncDiscordRoles($discordId, $wanted, $this->grantedRoles($user));
         $user->properties()->updateOrCreate(
             ['key' => self::PROP_DISCORD_ROLES],
-            ['name' => 'Discord roles given by Wizarr', 'value' => implode(',', $granted)],
+            ['name' => 'Discord roles given by Paywarr', 'value' => implode(',', $granted)],
         );
     }
 

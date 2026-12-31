@@ -83,7 +83,7 @@ class PaywarrStats extends Extension
                 'type' => 'password',
                 'required' => false,
                 'encrypted' => true,
-                'description' => 'Tracearr -> Settings -> Data & API -> API -> Generate key (starts with "trr_pub_"). Needs the Paywarr (Wizarr) server extension for the customers\' media server users.',
+                'description' => 'Tracearr -> Settings -> Data & API -> API -> Generate key (starts with "trr_pub_").',
             ],
             [
                 'name' => 'silo_url',
@@ -145,17 +145,21 @@ class PaywarrStats extends Extension
         return $value;
     }
 
-    /** Tracearr's address and key: these settings, or else Paywarr's (on a Wizarr server). */
+    /** Whether it has an address of its own. Half of one never worked, and must not keep the shop's away. */
+    private function own(string $kind): bool
+    {
+        return trim((string) $this->localSetting("{$kind}_url")) !== '' && trim((string) $this->localSetting("{$kind}_api_key")) !== '';
+    }
+
+    /** The address and key: its own, or else the shop's. Always both from the same place. */
     public function config($key)
     {
         $value = $this->localSetting($key);
-        if (in_array($key, ['tracearr_url', 'tracearr_api_key'], true)
-            && trim((string) $this->localSetting('tracearr_url')) === ''
-            && trim((string) $this->localSetting('tracearr_api_key')) === '') {
+        if (in_array($key, ['tracearr_url', 'tracearr_api_key'], true) && !$this->own('tracearr')) {
             return self::paywarrTracearr()[$key] ?? $value;
         }
         // Silo: its own address and key, else Paywarr's Silo server (both from the same place).
-        if (in_array($key, ['silo_url', 'silo_api_key'], true) && trim((string) $this->localSetting('silo_url')) === '' && trim((string) $this->localSetting('silo_api_key')) === '') {
+        if (in_array($key, ['silo_url', 'silo_api_key'], true) && !$this->own('silo')) {
             return self::paywarrSilo()[$key] ?? $value;
         }
 
@@ -221,7 +225,7 @@ class PaywarrStats extends Extension
             return $this->silos;
         }
         $this->silos = [];
-        if (trim((string) $this->localSetting('silo_url')) !== '' || trim((string) $this->localSetting('silo_api_key')) !== '') {
+        if ($this->own('silo')) {
             return $this->silos;
         }
         $all = self::paywarr('silos')?->silos() ?? [];
@@ -2446,7 +2450,7 @@ class PaywarrStats extends Extension
     {
         $paywarr = self::paywarrTracearr();
         $tautulli = $this->watchKind() === 'tautulli';
-        if (isset($paywarr['sources']) && ($tautulli || trim((string) $this->localSetting('tracearr_url')) === '')) {
+        if (isset($paywarr['sources']) && ($tautulli || !$this->own('tracearr'))) {
             return $this->client ??= new PlaySources(array_map(fn (array $one) => $tautulli ? new TautulliClient(...$one) : new TracearrClient(...$one), $paywarr['sources']));
         }
         if ($tautulli) {
@@ -2459,9 +2463,8 @@ class PaywarrStats extends Extension
     /** 'tracearr', 'tautulli', or null when neither is set up. */
     private function watchKind(): ?string
     {
-        $own = trim((string) $this->localSetting('tracearr_url')) !== '' && trim((string) $this->localSetting('tracearr_api_key')) !== '';
         $paywarr = self::paywarrTracearr();
-        if (!$own && ($paywarr['play_source'] ?? '') === 'tautulli') {
+        if (!$this->own('tracearr') && ($paywarr['play_source'] ?? '') === 'tautulli') {
             return trim((string) ($paywarr['tautulli_url'] ?? '')) !== '' && trim((string) ($paywarr['tautulli_api_key'] ?? '')) !== '' ? 'tautulli' : null;
         }
 

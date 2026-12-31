@@ -3614,8 +3614,8 @@
     "Tracearr: Paywarr Stats uses the connection to :host that the shop already has.": "Tracearr: Paywarr Stats bruger den forbindelse til :host, som butikken allerede har.",
     "Tracearr: :host becomes a connection. The rest of the shop reads it too: streams, stream limits, new titles and sharing.": "Tracearr: :host bliver en forbindelse. Resten af butikken læser den også: streams, streamgrænser, nye titler og deling.",
     "There is nothing to put back.": "Der er intet at lægge tilbage.",
-    "Only for Plex behind Wizarr: reads who the server is shared with. A Plex media server is read with its own connection.": "Kun til Plex bag Wizarr: læser, hvem serveren er delt med. En Plex-medieserver læses med sin egen forbindelse.",
-    "Only when Plex is behind Wizarr. A Plex server under Servers is read with the connection it has; what is filled in here is then only its reserve.": "Kun når Plex er bag Wizarr. En Plex-server under Servere læses med den forbindelse, den har. Det, der står her, er så kun en reserve.",
+    "Only for a Plex server that is not under Servers: reads who the server is shared with. A Plex media server is read with its own connection.": "Kun til en Plex-server, der ikke står under Servere: læser, hvem serveren er delt med. En Plex-medieserver læses med sin egen forbindelse.",
+    "Only for a Plex server that is not under Servers. A Plex server under Servers is read with the connection it has; what is filled in here is then only its reserve.": "Kun til en Plex-server, der ikke står under Servere. En Plex-server under Servere læses med den forbindelse, den har. Det, der står her, er så kun en reserve.",
     "Reads who has a share on :servers, with the connection under Servers. Nothing has to be entered here.": "Læser, hvem der har en deling på :servers, med forbindelsen under Servere. Der skal ikke indtastes noget her.",
     ":server could not be read": ":server kunne ikke læses",
     ":server answers": ":server svarer",
@@ -3881,6 +3881,5 @@
     "Put off by you": "Udsat af dig",
     "Your colleagues still see these, and so does Health.": "Dine kolleger ser dem stadig, og det gør Sundhed også.",
     "Back :when": "Tilbage :when",
-    "Take back": "Hent tilbage",
-    "It has an address or a key of its own for Tracearr, but not both. Fill in the other one in its settings, or empty both.": "Den har sin egen adresse eller nøgle til Tracearr, men ikke begge. Udfyld den, der mangler, i dens indstillinger, eller tøm begge."
+    "Take back": "Hent tilbage"
 }
