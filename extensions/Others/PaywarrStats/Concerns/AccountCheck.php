@@ -78,7 +78,7 @@ trait AccountCheck
                     $users[] = rawurldecode($username) . ' (' . (rawurldecode($type) ?: '?') . ')';
                 }
             }
-            $backend = ($this->settingsArray($server->settings ?? null)['backend'] ?? 'wizarr') === 'silo' ? 'Silo' : 'Wizarr';
+            $backend = ($this->settingsArray($server->settings ?? null)['backend'] ?? 'wizarr') === 'silo' ? 'Silo' : 'Paywarr';
             $add($counts && $users ? 'ok' : ($counts ? 'fail' : 'info'), sprintf('Subscription #%s "%s" (%s, server "%s", %s): %s',
                 $service->id ?? '?', $service->product?->name ?? '?', $service->status, $server->name ?? '?', $backend,
                 $users ? implode(', ', $users) : 'no media server user noted yet'

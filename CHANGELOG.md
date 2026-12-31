@@ -31,6 +31,8 @@ Paywarr continues its existing version series. Earlier releases remain available
 - **A product that stands alone has a card of its own.** In all six designs a group with one product shows its picture as a logo beside the name, what it gives as a list, and price, access,
   media server, screens, people, trial and a needed Discord membership beside the button. All of it comes from the product's own settings. The red dot in Crimson is gone from single products.
 - **Checks:** the line about Paywarr Stats' own address has its *Move* button on it. *Go there* only opened the page it was already on.
+- **Paywarr Stats:** a Tracearr or Silo key left behind without its address (or the other way round) no longer keeps the shop's own connection away. It is ignored, and
+  removed within the hour; it is no longer a task under Needs action. Texts in the admin no longer mention Wizarr; a shop that still uses it works as before.
 
 ## 2.30.0
 

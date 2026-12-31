@@ -213,3 +213,25 @@ test('admin console: every text is in Danish too', function () {
         }
     }
 });
+
+test('What staff and customers read does not name Wizarr', function () {
+    $root = dirname(__DIR__, 2);
+    $seen = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator("$root/extensions", FilesystemIterator::SKIP_DOTS)) as $file) {
+        if (str_ends_with($file->getPathname(), '.json')) {
+            foreach (json_decode((string) file_get_contents($file->getPathname()), true) ?: [] as $key => $text) {
+                if (is_string($text) && str_contains("$key $text", 'Wizarr')) {
+                    $seen[] = $key;
+                }
+            }
+        } elseif ($file->getExtension() === 'php') {
+            foreach (token_get_all((string) file_get_contents($file->getPathname())) as $token) {
+                // A sentence, not the name of a class or a file.
+                if (is_array($token) && in_array($token[0], [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE, T_INLINE_HTML], true) && preg_match('/Wizarr\b(?!\.php|\\\\)/', $token[1]) && !str_contains($token[1], 'settings moved from')) {
+                    $seen[] = basename($file->getPathname()) . ':' . $token[2] . ' ' . substr($token[1], 0, 80);
+                }
+            }
+        }
+    }
+    same([], $seen, 'Wizarr is named');
+});

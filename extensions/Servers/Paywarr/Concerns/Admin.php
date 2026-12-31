@@ -1004,7 +1004,7 @@ trait Admin
         }
         $known = array_map(fn ($server) => (int) $server['id'], $this->client()->servers());
         if (array_diff($ids, $known)) {
-            throw new DisplayException('A chosen media server no longer exists in Wizarr.');
+            throw new DisplayException('A chosen media server no longer exists.');
         }
         $this->setProperty($service, self::PROP_SERVERS, 'Media servers', implode(',', $ids));
         $this->upgradeServer($service, $settings, ExtensionHelper::getServiceProperties($service));
