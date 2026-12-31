@@ -7,6 +7,9 @@ Paywarr continues its existing version series. Earlier releases remain available
 - **Paywarr Console has a new menu:** ten areas (Overview, Customers, Sales, Money, Media, Communication, Experience, Insights, Settings, System) with 47 items instead
   of 82. Pages that belong together are tabs of one item. Every page, address, shortcut and right is as before, search finds pages by their older words too, and the
   classic admin is not changed ([where everything is](docs/admin-console.md#where-everything-is)).
+- **Small faults in the admin:** Access methods says whether free access is in use and whether the waiting list takes names, not always "Open". Server status fits the
+  page: when it was checked, how long it took and the error are under the status. Checks says in plain words which subscriptions could not be stopped. Two headings match
+  their menu names in the classic admin, and a connection without an address no longer shows empty parentheses.
 
 ## 2.30.0
 

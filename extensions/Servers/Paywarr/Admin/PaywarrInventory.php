@@ -84,11 +84,13 @@ class PaywarrInventory
         return new Paywarr(ExtensionHelper::settingsToArray(Server::findOrFail($backend['server_id'])->settings));
     }
 
-    /** A label for a backend: "Wizarr (wizarr.example.com)" or "Silo (silo.example.com)". */
+    /** A label for a backend: "Silo (silo.example.com)", or only "Silo" without an address. */
     public static function label(array $backend): string
     {
         $kind = ['silo' => 'Silo', 'own' => ucfirst((string) ($backend['servers'][0]['type'] ?? 'media server'))][$backend['kind']] ?? 'Media connection';
 
-        return $kind . ' (' . (parse_url($backend['host'], PHP_URL_HOST) ?: $backend['host']) . ')';
+        $host = parse_url((string) $backend['host'], PHP_URL_HOST) ?: trim((string) $backend['host']);
+
+        return $host === '' ? $kind : "$kind ($host)";
     }
 }

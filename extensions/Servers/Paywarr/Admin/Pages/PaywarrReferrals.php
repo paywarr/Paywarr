@@ -30,7 +30,7 @@ class PaywarrReferrals extends Page implements HasTable
 
     protected static ?string $navigationLabel = 'Invite a friend';
 
-    protected static ?string $title = 'Invite a friend: who brings the most';
+    protected static ?string $title = 'Invite a friend';
 
     protected static ?string $slug = 'paywarr-referrals';
 

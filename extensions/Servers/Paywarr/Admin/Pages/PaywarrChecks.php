@@ -46,22 +46,20 @@ class PaywarrChecks extends Page implements HasTable
     public function content(Schema $schema): Schema
     {
         return $schema->components([
-            Section::make('Action Center — subscription retries')->schema([
+            Section::make('Subscriptions that could not be stopped')->schema([
                 Text::make(function (): string {
                     $summary = RetryObservation::summarize(Paywarr::retryPendingSummary(), time());
                     $message = match ($summary['state']) {
-                        'attention' => 'Failed access operations require attention.',
-                        'stale' => 'Last observation is stale; current status is unknown.',
-                        'observed_clear' => 'No failures recorded in the last completed run.',
-                        default => __('No valid completed retry observation. Current status is unknown.'),
+                        'attention' => __('Some customers still have access after their subscription was paused or cancelled, because the media server did not accept the change. Paywarr tries again every hour. Check below that every media server answers.'),
+                        'stale' => __('Unknown: the hourly run has not reported for over two hours. Check that the scheduler is running.'),
+                        'observed_clear' => __('Nothing failed in the last hourly run.'),
+                        default => __('Unknown: the hourly run has not reported yet.'),
                     };
                     if ($summary['finished_at'] === null) {
                         return $message;
                     }
 
-                    return $message . ' · Last completed: ' . date('Y-m-d H:i:s', $summary['finished_at'])
-                        . ' · Retried: ' . $summary['retried'] . ' · Failed: ' . $summary['failed']
-                        . '. Only suspension and termination retries are covered.';
+                    return $message . ' ' . __('Last run: :time. Stopped on a new try: :done. Still failing: :failed.', ['time' => date('Y-m-d H:i:s', $summary['finished_at']), 'done' => $summary['retried'], 'failed' => $summary['failed']]);
                 }),
             ]),
             EmbeddedTable::make(),

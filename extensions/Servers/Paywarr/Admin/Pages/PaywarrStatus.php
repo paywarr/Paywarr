@@ -84,15 +84,14 @@ class PaywarrStatus extends Page implements HasTable
             ->records(fn () => $this->rows())
             ->paginated(false)
             ->columns([
-                TextColumn::make('backend')->label('Connection')->description(fn (array $record) => $record['paymenter']),
-                TextColumn::make('name')->label('Media server')->description(fn (array $record) => $record['url'])->placeholder('—'),
+                TextColumn::make('backend')->label('Connection')->description(fn (array $record) => $record['paymenter'])->wrap(),
+                TextColumn::make('name')->label('Media server')->description(fn (array $record) => $record['url'])->placeholder('—')->wrap(),
                 TextColumn::make('type')->badge()->color('gray')->formatStateUsing(fn (?string $state) => ucfirst((string) $state))->placeholder('—'),
-                TextColumn::make('state')->label('Status')->badge()
-                    ->color(fn (string $state) => match ($state) { 'Online' => 'success', 'Not verified', 'No media server reported' => 'warning', default => 'danger' }),
+                TextColumn::make('state')->label('Status')->badge()->wrap()
+                    ->color(fn (string $state) => match ($state) { 'Online' => 'success', 'Not verified', 'No media server reported' => 'warning', default => 'danger' })
+                    ->description(fn (array $record) => implode(' · ', array_filter([$record['error'] ?? null, $record['checked_at'] === null ? null : __('Checked :time', ['time' => date('Y-m-d H:i:s', (int) $record['checked_at'])]), $record['ms'] === null ? null : $record['ms'] . ' ms']))),
                 TextColumn::make('users')->label('Users')->placeholder('—'),
                 TextColumn::make('libraries')->label('Libraries')->placeholder('—'),
-                TextColumn::make('checked_at')->label('Last checked')->formatStateUsing(fn ($state) => $state === null ? '' : date('Y-m-d H:i:s', (int) $state))->placeholder('—'),
-                TextColumn::make('ms')->label('Inventory check')->formatStateUsing(fn ($state) => $state === null ? '' : $state . ' ms')->placeholder('—'),
             ])
             ->recordActions([
                 Action::make('testConnection')->label('Test connection')->icon('ri-pulse-line')
@@ -122,7 +121,7 @@ class PaywarrStatus extends Page implements HasTable
         foreach (PaywarrInventory::get() as $backend) {
             $common = ['backend' => PaywarrInventory::label($backend), 'paymenter' => 'Paymenter: ' . implode(', ', $backend['paymenter']), 'ms' => $backend['ms'], 'server_id' => $backend['server_id'], 'checked_at' => $backend['checked_at'] ?? null];
             if (!$backend['ok']) {
-                $rows[$backend['key']] = $common + ['name' => null, 'type' => $backend['kind'], 'url' => '', 'state' => 'Not answering: ' . mb_strimwidth($backend['error'], 0, 80, '…'), 'users' => null, 'libraries' => null];
+                $rows[$backend['key']] = $common + ['name' => null, 'type' => $backend['kind'], 'url' => '', 'state' => 'Not answering', 'error' => mb_strimwidth($backend['error'], 0, 160, '…'), 'users' => null, 'libraries' => null];
 
                 continue;
             }

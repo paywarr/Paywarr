@@ -297,6 +297,18 @@ trait Capacity
         return $this->sendMail($entry['email'], $parts['title'], $this->mailLayout($parts['title'], $this->paragraphs($parts['text']), [$parts['button'], $url]), $entry['user'], 'essential', 'waitlist');
     }
 
+    /** Whether a visitor meets the waiting list on this product: sold out because the servers are full. */
+    private static function waitlistTakes(Product $product): bool
+    {
+        return $product->stock === 0 && in_array((int) $product->id, self::storeGet('capacity_managed', []), true);
+    }
+
+    /** Whether any product takes names for the waiting list now. */
+    public static function waitlistOpen(): bool
+    {
+        return Product::whereIn('id', self::storeGet('capacity_managed', []))->where('stock', 0)->exists();
+    }
+
     /** POST /paywarr/waitlist: joins the list for a sold-out product. */
     public function waitlistJoin()
     {
@@ -325,7 +337,7 @@ trait Capacity
             if (is_string($product)) {
                 $product = Product::where('slug', $product)->first();
             }
-            if (!$product instanceof Product || $product->stock !== 0 || !in_array((int) $product->id, self::storeGet('capacity_managed', []), true)) {
+            if (!$product instanceof Product || !self::waitlistTakes($product)) {
                 return [];
             }
         } catch (Throwable $e) {
