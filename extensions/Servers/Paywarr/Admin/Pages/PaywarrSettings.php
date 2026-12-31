@@ -117,7 +117,40 @@ class PaywarrSettings extends Page
         return $byName;
     }
 
+    /** The settings that are rules, not a connection: those Paywarr Console shows among all settings. @return array<string, array> */
+    public static function ruleFields(): array
+    {
+        $rules = array_diff(Paywarr::globalKeys(), Paywarr::SETTING_TABS['Connections'], Paywarr::secretKeys(), ...array_column(Connections::types(), 'keys'));
+
+        return array_intersect_key(self::fields(), array_flip($rules));
+    }
+
+    /** @return array<string, mixed> */
+    public static function ruleValues(): array
+    {
+        return array_intersect_key(self::values(), self::ruleFields());
+    }
+
+    public static function saveRules(array $state): void
+    {
+        abort_unless(self::canAccess(), 403);
+        Paywarr::updateGlobalSettings(array_intersect_key($state, self::ruleFields()));
+        Cache::forget('wizarr:coming-on');
+    }
+
     public function mount(): void
+    {
+        $all = 'Paymenter\\Extensions\\Others\\PaywarrConsole\\Admin\\Pages\\Setup';
+        if (self::center() !== null && class_exists($all)) {
+            $this->redirect($all::getUrl());
+
+            return;
+        }
+        $this->form->fill(self::values());
+    }
+
+    /** What is saved, as the form shows it. @return array<string, mixed> */
+    private static function values(): array
     {
         Paywarr::migrateSettings();
         $values = Paywarr::storedSettings() ?? [];
@@ -140,7 +173,8 @@ class PaywarrSettings extends Page
             }
             $fill[$name] = $value;
         }
-        $this->form->fill($fill);
+
+        return $fill;
     }
 
     public function getSubheading(): ?string

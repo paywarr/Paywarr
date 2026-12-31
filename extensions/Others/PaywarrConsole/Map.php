@@ -113,8 +113,7 @@ final class Map
         ]],
         'settings' => ['Settings', 'ri-equalizer-line', [
             'All settings' => [
-                self::N . 'Setup' => ['Shop settings', 'configuration general'],
-                self::W . 'Settings' => ['Membership settings', 'paywarr reminders loyalty discord'],
+                self::N . 'Setup' => ['All settings', 'shop settings membership configuration general paywarr reminders loyalty discord smtp'],
                 self::R . 'GatewayResource' => ['Payment methods', 'gateways stripe paypal bitcoin monero'],
                 self::R . 'CurrencyResource' => ['Currencies', ''],
                 self::R . 'TaxRateResource' => ['Taxes', 'vat'],
@@ -145,7 +144,8 @@ final class Map
     /** Not in the navigation, and where its function is instead. */
     public const ELSEWHERE = [
         self::C . 'Dashboard' => 'Dashboard; the old one is in the classic admin',
-        self::C . 'Settings' => 'Shop settings (the same form)',
+        self::C . 'Settings' => 'All settings (saved the same way)',
+        self::W . 'Settings' => 'All settings (saved the same way); the connections are in the Integration Center',
         self::C . 'Updates' => 'Updates; native platform management is available in the classic admin',
         self::C . 'Extension' => 'Not in the console: Paymenter\'s marketplace. The classic admin still has it',
         self::W . 'Overview' => 'The navigation itself',
