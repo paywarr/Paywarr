@@ -171,6 +171,14 @@ try {
     $count = Queue::count();
     $check(Queue::putOff($item['key']) && $find('Terms') === null && Queue::count() === $count - 1, 'it is put off');
     $check($row('terms')['state'] === 'look', 'Health still has it');
+    $put('timezone', 'Europe/Copenhagen');
+    $fresh();
+    Queue::takeBack($item['key']);
+    Queue::putOff($item['key']);
+    $fresh();
+    $check(preg_match('/Comes back \w+ 06:00/', Livewire\Livewire::test(Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Waiting::class)->html()) === 1, 'it says when, in the shop\'s own time');
+    $put('timezone', 'UTC');
+    $fresh();
     $check(!Queue::putOff(str_repeat('a', 32)), 'something that is not there');
     $second = User::forceCreate(['first_name' => 'Second', 'last_name' => 'Owner', 'email' => 'second-owner@example.com', 'password' => 'x', 'role_id' => $owner->role_id]);
     Auth::login($second);
