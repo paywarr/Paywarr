@@ -106,7 +106,7 @@ bash /opt/paywarr/install.sh /opt/paymenter
 
 Back up `/app/var` and your uploads first (and MariaDB, if you use it): the way back to an earlier version is that backup.
 
-**From 2.29.0 or earlier with MariaDB or without Docker:** 2.30.0 does not start before you confirm the backup. Read [Before you update](CHANGELOG.md#before-you-update).
+**From 2.29.1 or earlier with MariaDB or without Docker:** 2.30.0 does not start before you confirm the backup. Read [Before you update](CHANGELOG.md#before-you-update).
 
 ## Versions
 
