@@ -178,7 +178,7 @@ class PaywarrCustomers extends Page implements HasTable
         return (bool) Auth::user()?->hasPermission('admin.services.view');
     }
 
-    private static function canChange(): bool
+    public static function canChange(): bool
     {
         return (bool) Auth::user()?->hasPermission('admin.services.update');
     }
@@ -666,6 +666,14 @@ class PaywarrCustomers extends Page implements HasTable
     /** Runs $fn with Paywarr set up for the subscription's server, and tells how it went. */
     private function run(Service $record, callable $fn): void
     {
+        self::carryOut($record, $fn);
+        unset($this->summaries[$record->id]);
+    }
+
+    /** Does one thing with a subscription's access, says how it went and writes it in the customer's log. */
+    public static function carryOut(Service $record, callable $fn): void
+    {
+        abort_unless(self::canChange(), 403);
         try {
             $message = $fn((new Paywarr([]))->forService($record));
             Notification::make()->title('Done')->body($message)->success()->send();
@@ -676,7 +684,6 @@ class PaywarrCustomers extends Page implements HasTable
             report($e);
             Notification::make()->title('Not done')->body($e->getMessage())->danger()->send();
         }
-        unset($this->summaries[$record->id]);
         PaywarrInventory::forget();
         Cache::forget('paywarr:admin:problems');
     }

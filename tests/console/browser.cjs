@@ -414,6 +414,13 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       assert.equal(await page.locator('[data-ready] li').count(), 6, 'six steps to a sale');
     });
 
+    await step('the staff list says who signs in with a password only, and opens the account', async () => {
+      await open('/admin/staff');
+      const desk = page.locator('.c-staff li', { hasText: 'desk@example.com' });
+      await desk.getByText('Password only').waitFor();
+      await desk.locator('a').click();
+      await page.waitForURL(/\/admin\/.*users\/\d+/);
+    });
     await step('Seasons: from the Integration Center to one page where effects are chosen, planned, seen and saved', async () => {
       for (const [width, height] of [[1440, 900], [390, 844]]) {
         await page.setViewportSize({ width, height });

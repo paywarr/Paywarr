@@ -28,6 +28,11 @@ Paywarr continues its existing version series. Earlier releases remain available
   are tried every hour, without making or sending anything. Terms, new customers, staff without two-step sign-in, the age of Paywarr's backup, the alert webhook and
   the heartbeat are there too. What nothing can confirm stays Unknown. *Put off* in Needs action hides one thing until tomorrow, for you only
   ([how](docs/admin-console.md#one-list-of-how-it-is-doing)). The MoneroPay test now asks the network customers pay on, not always the test network.
+- **A guide for payment methods, and a way to try one first.** The key is tried before it is saved, and a new method can be for staff only until it is opened to customers.
+  A key for tests cannot be opened to them. Methods a shop has now, and what a new one starts as, are not changed
+  ([how](docs/admin-console.md#a-payment-method-tried-before-customers-see-it)).
+- **Media access on the customer page, and a staff list.** A customer's page shows the access to each media server and can send a new invitation or a password link.
+  *Settings, Team, Staff* shows who can sign in and who uses a password only ([how](docs/admin-console.md#a-customers-access-and-who-can-sign-in)).
 - **A product that stands alone has a card of its own.** In all six designs a group with one product shows its picture as a logo beside the name, what it gives as a list, and price, access,
   media server, screens, people, trial and a needed Discord membership beside the button. All of it comes from the product's own settings. The red dot in Crimson is gone from single products.
 - **Checks:** the line about Paywarr Stats' own address has its *Move* button on it. *Go there* only opened the page it was already on.

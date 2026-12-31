@@ -17,6 +17,7 @@ use App\Models\Server;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings;
+use Paymenter\Extensions\Servers\Paywarr\StaffGateways;
 use Paymenter\Extensions\Servers\Paywarr\ActionCenter\RetryObservation;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
@@ -251,7 +252,9 @@ final class Standing
         foreach (Gateway::with('settings')->get() as $gateway) {
             if ($gateway->enabled) {
                 $answer = $asked["gateway:$gateway->id"] ?? null;
-                $rows[] = self::asked("gateway:$gateway->id", 'payments', $gateway->name, self::about($answer, Probes::marks($gateway)), Probes::testable($gateway), $now, self::link("gateway:$gateway->id"), GatewayResource::class);
+                $row = self::asked("gateway:$gateway->id", 'payments', $gateway->name, self::about($answer, Probes::marks($gateway)), Probes::testable($gateway), $now, self::link("gateway:$gateway->id"), GatewayResource::class);
+                $rows[] = $row['state'] === 'error' || !StaffGateways::has($gateway->extension) ? $row
+                    : ['state' => 'look', 'says' => __('Only staff can pay with it. Open it to customers when you have tried it.')] + $row;
             }
         }
 
@@ -368,7 +371,7 @@ final class Standing
 
         return [
             self::row('staff:two-step', 'running', __('Two-step sign-in for staff'), $open ? 'look' : 'good', $open ? __(':open of :all staff members sign in with a password only.', ['open' => $open, 'all' => $staff->count()]) : __('Every staff member uses it.'),
-                $now, UserResource::getUrl(), RoleResource::class), // Who may see it is who may see the team, not everyone who helps customers.
+                $now, self::link('staff'), RoleResource::class), // Who may see it is who may see the team, not everyone who helps customers.
             self::row('backup', 'running', __('Paywarr\'s own backup'), match (true) { $made === null => 'unknown', $old => 'look', default => 'good' }, match (true) {
                 $made === null => __('No download has been seen yet.'),
                 $old => __('The last one was downloaded over 30 days ago. Download a new one and keep it outside the server.'),
@@ -418,6 +421,7 @@ final class Standing
             'product' => route('filament.admin.resources.products.edit', ['record' => $id]),
             'option' => route('filament.admin.resources.config-options.edit', ['record' => $id]),
             'connection' => app()->bound('paywarr.console') && app('paywarr.console')() ? $connection::getUrl(['connection' => str_replace(':', '-', $id)]) : Pages\PaywarrSettings::getUrl(),
+            'staff' => app()->bound('paywarr.console') && app('paywarr.console')() ? url('admin/staff') : UserResource::getUrl(),
             'page' => url('admin/' . $id),
             'setting' => app()->bound('paywarr.console') && app('paywarr.console')() ? url("admin/setup?setting=$id") : url('admin/settings'),
             'new-product' => route('filament.admin.resources.products.create'),

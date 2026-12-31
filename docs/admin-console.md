@@ -159,7 +159,7 @@ view of what is there: every page keeps its class, its address, its saving and i
 | Communication | **Messages:** Write to customers, Sent, Recipients. **Email templates:** Automatic mail, Notification texts, Mail design. **What's new. Status page. Help page** |
 | Experience | **Theme Studio. Seasons. Christmas calendar:** Calendar, Rewards, Winners. **Movie nights. Challenges. Cards and votes:** Event cards, Votes |
 | Insights | **The shop** (PaywarrInsights). **Monthly reports. Viewing:** per customer, per server, Rankings and trends. **Satisfaction** |
-| Settings | **All settings:** [one page](#all-settings), Payment methods, Currencies, Taxes. **Integrations. Team** (roles). **API and sign-in:** API keys, Sign-in clients. **Customer fields. Extensions** |
+| Settings | **All settings:** [one page](#all-settings), Payment methods, Currencies, Taxes. **Integrations. Team** (staff, roles). **API and sign-in:** API keys, Sign-in clients. **Customer fields. Extensions** |
 | System | **Health:** Checks, Scheduled jobs, Failed jobs. **Logs:** Audit, Mail, Error, HTTP. **Updates. Backup. About** |
 
 A new page goes in `Map::GOALS`, in an item that exists if one fits. `tests/cases/admin-console.php` fails when a Paywarr page has no
@@ -208,6 +208,29 @@ does not work says why in the words of [the one list](#one-list-of-how-it-is-doi
 - A new Discord connection also asks for its rules (who may enter, what happens when somebody leaves). Afterwards they are in *All settings*.
 - Payment opens Paymenter's own page for a new payment method; there is no guide for it yet.
 - Until the first media server exists, Paymenter does not load the media server extension's pages. The console leaves out what leads to them.
+
+## A payment method, tried before customers see it
+
+*New payment method* asks for the provider, its own settings, who can pay with it, and then shows everything on one page. The fields come from the gateway itself, so a
+gateway Paywarr has never heard of has the same guide.
+
+- Stripe, PayPal, Mollie and other gateways with a test of their own are tried with what is typed, before anything is saved. BTCPay Server and Monero are tested once saved.
+- **Customers, at once** is the default, as in Paymenter. **Only staff** shows it to people who may change payment methods, and to nobody else, until *Open to customers* is
+  pressed. A purchase made that way is an ordinary one: the product is delivered.
+- A key for tests is never offered to customers by the guide, and *Open to customers* refuses it, and a key the provider refuses.
+- *Only staff* on a method customers already use is refused while somebody has saved a card or an agreement with it.
+- Checks shows a method for staff only as *Look*, and can open it, also in the classic admin and with the console turned off.
+- `StaffGateways` keeps which ones; `tools/paymenter-gateway-options.sh` makes both of Paymenter's lists ask it. If the list cannot be read the page fails rather than
+  showing a test to customers. It is not part of a Paywarr backup. The classic admin's own form, and changing the key of a method that is open, work as before; the
+  console warns when that puts a key for tests in front of customers.
+
+## A customer's access, and who can sign in
+
+- **The customer page** shows each media server the customer has access to: the user there, or how the invitation is doing. A new invitation and a link to choose a new
+  password are sent from there, by who may change subscriptions, and are written in the customer's log. The rest (libraries, moving server, resetting a user) stays in
+  Account setup, one link away. It shows what the shop has stored; it does not ask the media server, so when somebody was last seen there is not shown.
+- **Settings, Team, Staff** lists everyone with a role, when they last used the shop, and whether they sign in with a password only. It holds names and mail
+  addresses, so it needs both the right to see roles and the right to see accounts. Each person turns two-step sign-in on themselves.
 
 ## The Integration Center
 

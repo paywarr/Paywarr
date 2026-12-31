@@ -11,14 +11,17 @@ namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
  */
 trait Backup
 {
+    /** About the file itself, and who may pay with what now: an old answer would open a test to customers. */
+    private const NOT_IN_BACKUP = ['backup-made', 'staff-gateways'];
+
     /** Everything Paywarr keeps, without secrets: ['paywarr' => version, 'made' => time, 'data' => [key => value]]. */
     public static function backupData(?array $rows = null, ?string $version = null): array
     {
         $rows ??= \App\Models\Property::where('model_type', 'paywarr')->where('model_id', 0)->pluck('value', 'key')->all();
         $data = [];
         foreach ($rows as $key => $value) {
-            if ($key === 'backup-made') {
-                continue; // About the file, not in it.
+            if (in_array($key, self::NOT_IN_BACKUP, true)) {
+                continue;
             }
             if (self::isAdmissionBackupKey((string) $key)) {
                 continue; // Only the full Paymenter database backup contains admission data.
@@ -53,7 +56,7 @@ trait Backup
         $count = \Illuminate\Support\Facades\DB::transaction(function () use ($backup): int {
             $count = 0;
             foreach ($backup['data'] as $key => $value) {
-                if (!is_string($key) || !preg_match('/^[a-z0-9_:-]{1,100}$/i', $key)) {
+                if (!is_string($key) || in_array($key, self::NOT_IN_BACKUP, true) || !preg_match('/^[a-z0-9_:-]{1,100}$/i', $key)) {
                     continue;
                 }
                 if ($key === 'settings' && is_array($value)) {

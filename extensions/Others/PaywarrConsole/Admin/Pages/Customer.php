@@ -3,11 +3,14 @@
 namespace Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages;
 
 use App\Admin\Resources\UserResource;
+use App\Models\Service;
 use App\Models\User;
 use Filament\Pages\Page;
 use Livewire\Attributes\Locked;
 use Paymenter\Extensions\Others\PaywarrConsole\InConsole;
 use Paymenter\Extensions\Others\PaywarrConsole\Person;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrCustomers;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 /** Everything about one customer on one page. */
 class Customer extends Page
@@ -40,6 +43,35 @@ class Customer extends Page
 
     protected function getViewData(): array
     {
-        return Person::of(Person::counted(User::whereKey($this->id))->firstOrFail());
+        $user = Person::counted(User::whereKey($this->id))->firstOrFail();
+
+        return Person::of($user) + ['media' => Person::media($user)];
+    }
+
+    /** A new invitation where there is no user yet; the old link stops working. */
+    public function invite(int $service): void
+    {
+        $this->access($service, function (Paywarr $paywarr, Service $service) {
+            $links = $paywarr->adminNewInvitation($service, true);
+
+            return __('A new invitation was mailed to the customer.') . ' ' . implode(', ', $links);
+        });
+    }
+
+    /** A link where the customer chooses a new password on the media server. */
+    public function password(int $service): void
+    {
+        $this->access($service, function (Paywarr $paywarr, Service $service) {
+            $paywarr->adminPasswordReset($service, true);
+
+            return __('A link to choose a new password was mailed to the customer.');
+        });
+    }
+
+    private function access(int $id, callable $do): void
+    {
+        abort_unless(static::canAccess() && PaywarrCustomers::canAccess() && PaywarrCustomers::canChange(), 403);
+        $service = Service::where('user_id', $this->id)->where('status', Service::STATUS_ACTIVE)->whereHas('product.server', fn ($q) => $q->where('extension', 'Paywarr'))->findOrFail($id);
+        PaywarrCustomers::carryOut($service, fn (Paywarr $paywarr) => $do($paywarr, $service));
     }
 }
