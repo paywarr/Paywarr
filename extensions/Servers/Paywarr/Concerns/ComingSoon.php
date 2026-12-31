@@ -138,7 +138,7 @@ trait ComingSoon
         foreach ($byDay as $day => $items) {
             $ts = strtotime($day);
             try {
-                $date = \Carbon\Carbon::createFromTimestamp($ts)->locale(app()->getLocale())->translatedFormat(self::t('l, M j'));
+                $date = \Carbon\Carbon::createFromTimestamp($ts, date_default_timezone_get())->locale(app()->getLocale())->translatedFormat(self::t('l, M j'));
             } catch (Throwable $e) {
                 $date = date('l, M j', $ts);
             }

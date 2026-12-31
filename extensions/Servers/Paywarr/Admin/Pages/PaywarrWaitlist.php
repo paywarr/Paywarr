@@ -6,7 +6,9 @@ use App\Models\Product;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\EmbeddedTable;
+use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -45,7 +47,39 @@ class PaywarrWaitlist extends Page implements HasTable
 
     public function content(Schema $schema): Schema
     {
-        return $schema->components([EmbeddedTable::make()]);
+        return $schema->components([$this->seats(), EmbeddedTable::make()]);
+    }
+
+    /** What decides when the list opens: the maximum of each media server, and how close it is. */
+    private function seats(): Section
+    {
+        $rows = PaywarrCapacity::rows();
+        $silent = count(array_diff_key(Paywarr::capacityLimits(), $rows));
+        $entries = [];
+        foreach (array_values($rows) as $n => $row) {
+            $products = implode(', ', $row['products']);
+            [$says, $color] = match (true) {
+                $row['max'] === null => [__('No maximum'), 'gray'],
+                $row['free'] === 0 => [__('Full: :used of :max', ['used' => $row['used'], 'max' => $row['max']]), 'danger'],
+                default => [__(':used of :max in use, :free free', ['used' => $row['used'], 'max' => $row['max'], 'free' => $row['free']]), $row['free'] <= 3 ? 'warning' : 'success'],
+            };
+            $entries[] = TextEntry::make("seats_$n")->label($row['name'])->state($says)->badge()->color($color)->helperText(match (true) {
+                $products === '' => __('No product gives access to it.'),
+                $row['max'] === null => __('Never full, so it closes no sale: :products', ['products' => $products]),
+                $row['free'] === 0 => __('Sold out, and takes names: :products', ['products' => $products]),
+                default => __('Products: :products', ['products' => $products]),
+            });
+        }
+        if ($silent > 0) {
+            $entries[] = TextEntry::make('seats_silent')->label(__('Does not answer'))->state(__('Unknown'))->badge()->color('gray')
+                ->helperText(trans_choice('{1} One media server with a maximum cannot be counted right now.|[2,*] :count media servers with a maximum cannot be counted right now.', $silent));
+        }
+
+        return Section::make(__('When the list opens'))
+            ->description(__('A product is sold out when one of its media servers is full. Users, unused invitations and unpaid orders all count. Checked every 5 minutes.'))
+            ->headerActions([Action::make('capacity')->label(__('Set maximum'))->icon('ri-group-line')->color('gray')->url(PaywarrCapacity::getUrl())])
+            ->schema($entries ?: [TextEntry::make('seats_none')->hiddenLabel()->state(__('No media server can be counted right now.'))])
+            ->columns(['md' => 2, 'xl' => 3]);
     }
 
     public function table(Table $table): Table

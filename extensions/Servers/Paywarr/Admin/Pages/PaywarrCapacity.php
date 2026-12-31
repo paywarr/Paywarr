@@ -51,7 +51,8 @@ class PaywarrCapacity extends Page implements HasTable
         return $schema->components([EmbeddedTable::make()]);
     }
 
-    private static function rows(): array
+    /** One row per media server that answers. The waiting list shows the same. */
+    public static function rows(): array
     {
         return (new Paywarr([]))->capacityRows(PaywarrInventory::get(),
             Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with(['settings', 'server'])->get(),

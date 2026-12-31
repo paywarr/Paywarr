@@ -235,3 +235,14 @@ test('What staff and customers read does not name Wizarr', function () {
     }
     same([], $seen, 'Wizarr is named');
 });
+
+test('A clock or a date made from a timestamp is in the shop\'s time zone', function () {
+    $seen = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(dirname(__DIR__, 2) . '/extensions', FilesystemIterator::SKIP_DOTS)) as $file) {
+        // Carbon reads a timestamp as UTC unless told otherwise. "5 minutes ago" is the same everywhere.
+        if ($file->getExtension() === 'php' && preg_match_all('/createFromTimestamp\((?:[^(),]|\((?:[^()]|\([^()]*\))*\))+\)(?!->(?:diffForHumans|timezone|setTimezone)\b).{0,60}/', (string) file_get_contents($file->getPathname()), $found)) {
+            array_push($seen, ...array_map(fn (string $one) => $file->getBasename() . ': ' . $one, $found[0]));
+        }
+    }
+    same([], $seen, 'shown in UTC');
+});

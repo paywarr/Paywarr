@@ -171,6 +171,14 @@ try {
     $count = Queue::count();
     $check(Queue::putOff($item['key']) && $find('Terms') === null && Queue::count() === $count - 1, 'it is put off');
     $check($row('terms')['state'] === 'look', 'Health still has it');
+    $put('timezone', 'Europe/Copenhagen');
+    $fresh();
+    Queue::takeBack($item['key']);
+    Queue::putOff($item['key']);
+    $fresh();
+    $check(preg_match('/Comes back \w+ 06:00/', Livewire\Livewire::test(Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Waiting::class)->html()) === 1, 'it says when, in the shop\'s own time');
+    $put('timezone', 'UTC');
+    $fresh();
     $check(!Queue::putOff(str_repeat('a', 32)), 'something that is not there');
     $second = User::forceCreate(['first_name' => 'Second', 'last_name' => 'Owner', 'email' => 'second-owner@example.com', 'password' => 'x', 'role_id' => $owner->role_id]);
     Auth::login($second);
@@ -186,6 +194,18 @@ try {
     Queue::putOff($item['key']);
     DB::table('properties')->where('model_type', Prefs::TYPE)->where('model_id', $owner->id)->update(['value' => json_encode(['later' => [$item['key'] => time() - 1]])]);
     $check($find('Terms') !== null, 'tomorrow it is back');
+
+    // The waiting list says what opens it: each server's maximum, one without, and one that cannot be counted.
+    $server = App\Models\Server::where('extension', 'Paywarr')->firstOrFail();
+    $seats = fn (int $users, int $id, string $name) => ['id' => $id, 'name' => $name, 'type' => 'plex', 'users' => $users];
+    Illuminate\Support\Facades\Cache::put('paywarr:admin:inventory', [['ok' => true, 'key' => 'own|a', 'host' => 'http://a.test', 'kind' => 'wizarr', 'server_id' => $server->id, 'paymenter' => [$server->id => $server->name],
+        'servers' => [$seats(20, 1, 'Living room'), $seats(14, 2, 'Basement'), $seats(3, 3, 'Attic')], 'invitations' => [], 'users' => []]], 3600);
+    Paymenter\Extensions\Servers\Paywarr\Paywarr::storePut('capacity', ['own|a|1' => 20, 'own|a|2' => 20, 'gone|x|9' => 20]);
+    $page = html_entity_decode(strip_tags(Livewire\Livewire::test(Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrWaitlist::class)->html()));
+    foreach (['Full: 20 of 20', '14 of 20 in use, 6 free', 'No maximum', 'One media server with a maximum cannot be counted'] as $says) {
+        $check(str_contains($page, $says), "the waiting list says: $says");
+    }
+    Illuminate\Support\Facades\Cache::forget('paywarr:admin:inventory');
 
     // Only what a person may open.
     Auth::login(User::where('email', 'desk@example.com')->firstOrFail());

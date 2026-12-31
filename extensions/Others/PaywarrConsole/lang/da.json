@@ -3880,6 +3880,17 @@
     "Put off": "Udsæt",
     "Put off by you": "Udsat af dig",
     "Your colleagues still see these, and so does Health.": "Dine kolleger ser dem stadig, og det gør Sundhed også.",
-    "Back :when": "Tilbage :when",
-    "Take back": "Hent tilbage"
+    "Comes back :when": "Kommer tilbage :when",
+    "Take back": "Hent tilbage",
+    ":used of :max in use, :free free": ":used af :max i brug, :free ledige",
+    "Full: :used of :max": "Fuld: :used af :max",
+    "No product gives access to it.": "Intet produkt giver adgang til den.",
+    "Never full, so it closes no sale: :products": "Bliver aldrig fuld og stopper derfor intet salg: :products",
+    "Sold out, and takes names: :products": "Udsolgt og tager imod navne: :products",
+    "Products: :products": "Produkter: :products",
+    "When the list opens": "Hvornår listen åbner",
+    "A product is sold out when one of its media servers is full. Users, unused invitations and unpaid orders all count. Checked every 5 minutes.": "Et produkt er udsolgt, når en af dets medieservere er fuld. Brugere, ubrugte invitationer og ubetalte ordrer tæller alle med. Tjekkes hvert 5. minut.",
+    "{1} One media server with a maximum cannot be counted right now.|[2,*] :count media servers with a maximum cannot be counted right now.": "{1} Én medieserver med et maksimum kan ikke tælles lige nu.|[2,*] :count medieservere med et maksimum kan ikke tælles lige nu.",
+    "No media server can be counted right now.": "Ingen medieserver kan tælles lige nu.",
+    "Does not answer": "Svarer ikke"
 }
