@@ -109,6 +109,7 @@ elif [ "$what" = console ] || [ "$what" = setup ]; then
     test "$(artisan tinker --execute='require "/tmp/console/reuse.php";' | tail -n 1)" = one-place-for-each
     test "$(artisan tinker --execute='require "/tmp/console/settings.php";' | tail -n 1)" = only-what-was-changed
     test "$(artisan tinker --execute='require "/tmp/console/guides.php";' | tail -n 1)" = from-nothing-to-ready
+    test "$(artisan tinker --execute='require "/tmp/console/checks.php";' | tail -n 1)" = only-asked-and-read
     node "$ROOT/tests/console/browser.cjs"
   fi
 else

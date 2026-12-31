@@ -2,15 +2,21 @@
 
 namespace Paymenter\Extensions\Servers\Paywarr\Admin;
 
+use App\Admin\Pages\Settings;
 use App\Admin\Resources\FailedJobResource;
 use App\Admin\Resources\GatewayResource;
+use App\Admin\Resources\ProductResource;
+use App\Admin\Resources\RoleResource;
 use App\Admin\Resources\ServerResource;
+use App\Admin\Resources\UserResource;
 use App\Helpers\ExtensionHelper;
 use App\Models\FailedJob;
 use App\Models\Gateway;
 use App\Models\Product;
 use App\Models\Server;
+use App\Models\User;
 use Illuminate\Support\Facades\Cache;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings;
 use Paymenter\Extensions\Servers\Paywarr\ActionCenter\RetryObservation;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
@@ -36,6 +42,9 @@ final class Standing
     /** An answer older than this says nothing about now. */
     public const OLD = 7200;
 
+    /** A payment method's states, best first. Unknown is not good, but it is not a fault either. */
+    private const PAYS = ['good', 'unknown', 'look', 'error'];
+
     private const FOUND = 'paywarr:standing:found';
 
     /** What adminHealth() goes through: part => [area, name, what it says when nothing is wrong]. */
@@ -60,12 +69,13 @@ final class Standing
         $now ??= time();
         $rows = [];
         // One source that cannot be read is unknown by itself, and hides none of the others.
-        foreach (['media' => self::servers(...), 'connections' => self::connections(...), 'payments' => self::gateways(...), 'running' => self::running(...), 'shop' => self::found(...)] as $area => $source) {
+        foreach (['media' => self::servers(...), 'connections' => self::connections(...), 'payments' => self::gateways(...), 'running' => self::running(...), 'shop' => self::found(...), 'sale' => self::sale(...), 'safety' => self::safety(...)] as $area => $source) {
             try {
                 array_push($rows, ...$source($now));
             } catch (Throwable $e) {
                 report($e);
-                $rows[] = self::row("$area:unread", $area, __(self::AREAS[$area]), 'unknown', __('Could not be read. The details are in the error log.'), null, null, Pages\PaywarrChecks::class);
+                $in = ['sale' => 'shop', 'safety' => 'running'][$area] ?? $area;
+                $rows[] = self::row("$area:unread", $in, __(self::AREAS[$in]), 'unknown', __('Could not be read. The details are in the error log.'), null, null, Pages\PaywarrChecks::class);
             }
         }
         $order = array_flip(self::STATES);
@@ -167,7 +177,7 @@ final class Standing
     private static function asked(string $id, string $area, string $name, ?array $answer, bool $testable, int $now, ?string $url, string $page): array
     {
         $at = $answer['at'] ?? null;
-        $state = self::aged(match (true) { !empty($answer['unsure']) => 'unknown', empty($answer['ok']) => 'error', default => 'good' }, $at, $now);
+        $state = self::aged(match (true) { !empty($answer['unsure']) => 'unknown', empty($answer['ok']) => 'error', !empty($answer['look']) => 'look', default => 'good' }, $at, $now);
         $says = match (true) {
             $answer === null && !$testable => __('Paywarr cannot test this one.'),
             $answer === null => __('Not tested yet.'),
@@ -176,6 +186,12 @@ final class Standing
         };
 
         return self::row($id, $area, $name, $state, $says, $at, $url, $page);
+    }
+
+    /** An answer given with other settings says nothing about these. */
+    private static function about(?array $answer, string $mark): ?array
+    {
+        return isset($answer['of']) && $answer['of'] !== $mark ? null : $answer;
     }
 
     private static function servers(int $now): array
@@ -233,8 +249,8 @@ final class Standing
         $asked = Connections::health();
         foreach (Gateway::with('settings')->get() as $gateway) {
             if ($gateway->enabled) {
-                $rows[] = self::asked("gateway:$gateway->id", 'payments', $gateway->name, $asked["gateway:$gateway->id"] ?? null,
-                    $gateway->extension === 'PaywarrBTCPay' || self::testable($gateway), $now, self::link("gateway:$gateway->id"), GatewayResource::class);
+                $answer = $asked["gateway:$gateway->id"] ?? null;
+                $rows[] = self::asked("gateway:$gateway->id", 'payments', $gateway->name, self::about($answer, Probes::marks($gateway)), Probes::testable($gateway), $now, self::link("gateway:$gateway->id"), GatewayResource::class);
             }
         }
 
@@ -310,6 +326,85 @@ final class Standing
         return $rows;
     }
 
+    /** What a customer meets on the way to buying. */
+    private static function sale(int $now): array
+    {
+        $settings = Settings::class;
+        $rows = [];
+        $shown = Product::where('hidden', false)->whereHas('plans')->count();
+        $rows[] = self::row('sale:product', 'shop', __('Something to buy'), $shown ? 'good' : 'look', $shown ? trans_choice('{1} One product can be seen in the shop.|[2,*] :count products can be seen in the shop.', $shown) : __('The shop shows no product with a price.'),
+            $now, ProductResource::getUrl(), ProductResource::class);
+
+        $off = (bool) config('settings.mail_disable', true);
+        $rows[] = $off || blank(config('settings.mail_host'))
+            ? self::row('mail', 'shop', __('Mail'), 'look', $off ? __('Mail is turned off: no invoice, invitation or answer is sent.') : __('Something is still missing in its settings.'), $now, self::link('setting:mail_host'), $settings)
+            : self::asked('mail', 'shop', __('Mail'), self::about(Connections::health()['mail'] ?? null, Probes::mailMark()), true, $now, self::link('setting:mail_host'), $settings);
+        $rows[] = self::row('mail:arrives', 'shop', __('Mail arriving'), 'unknown', __('Paywarr sees that mail is handed over, not whether it arrives. Send yourself a test now and then.'), null, null, $settings);
+
+        $terms = trim((string) config('settings.tos'));
+        $rows[] = self::row('terms', 'shop', __('Terms'), match (true) { $terms === '', !filter_var($terms, FILTER_VALIDATE_URL) => 'look', default => 'good' },
+            match (true) { $terms === '' => __('Customers are shown no terms when they buy.'), !filter_var($terms, FILTER_VALIDATE_URL) => __('The link to them is not a web address.'), default => __('Customers are shown a link to them.') }, $now, self::link('setting:tos'), $settings);
+
+        $door = AdmissionSettings::read();
+        $closed = (bool) config('settings.registration_disabled');
+        $rows[] = self::row('door', 'shop', __('New customers'), $closed || ($door['mode'] === 'application' && !$door['open']) ? 'look' : 'good', match (true) {
+            $closed => __('Nobody can make an account: it is turned off in the settings.'),
+            $door['mode'] === 'application' => $door['open'] ? __('They can apply, and you decide.') : __('They have to apply, and applications are closed.'),
+            $door['mode'] === 'public' => __('Anyone can make an account.'),
+            default => __('They come in with an invitation.'),
+        }, $now, $closed ? self::link('setting:registration_disabled') : self::link('page:paywarr-shop-access'), Pages\PaywarrChecks::class);
+
+        return $rows;
+    }
+
+    /** What nobody notices before it is needed. */
+    private static function safety(int $now): array
+    {
+        $staff = User::whereNotNull('role_id')->get(['id', 'tfa_secret']);
+        $open = $staff->filter(fn (User $user) => blank($user->getRawOriginal('tfa_secret')))->count();
+        $made = Paywarr::storeGet('backup-made')['at'] ?? null;
+        $old = $made !== null && $now - $made > 30 * 86400;
+
+        return [
+            self::row('staff:two-step', 'running', __('Two-step sign-in for staff'), $open ? 'look' : 'good', $open ? __(':open of :all staff members sign in with a password only.', ['open' => $open, 'all' => $staff->count()]) : __('Every staff member uses it.'),
+                $now, UserResource::getUrl(), RoleResource::class), // Who may see it is who may see the team, not everyone who helps customers.
+            self::row('backup', 'running', __('Paywarr\'s own backup'), match (true) { $made === null => 'unknown', $old => 'look', default => 'good' }, match (true) {
+                $made === null => __('No download has been seen yet.'),
+                $old => __('The last one was downloaded over 30 days ago. Download a new one and keep it outside the server.'),
+                default => __('Downloaded in the last 30 days.'),
+            }, $made, self::link('page:paywarr-backup'), Pages\PaywarrBackup::class),
+            self::row('backup:database', 'running', __('Backup of the database'), 'unknown', __('It is made outside the shop, so Paywarr cannot see it. Customers, subscriptions and invoices are only there.'), null, null, Pages\PaywarrBackup::class),
+        ];
+    }
+
+    /**
+     * Whether a customer can buy, from the rows above and nothing else. A step whose page this person may not open is left out.
+     *
+     * @return list<array{name: string, state: string, says: string, url: ?string}>
+     */
+    public static function ready(): array
+    {
+        $all = self::kept();
+        $of = fn (string $prefix) => array_values(array_filter($all, fn (array $row) => str_starts_with($row['id'], $prefix)));
+        $steps = [];
+        $add = function (string $name, ?array $row, string $page, string $none = '', ?string $url = null) use (&$steps) {
+            if ($page::canAccess()) {
+                $steps[] = ['name' => __($name), 'state' => $row['state'] ?? ($none === '' ? 'unknown' : 'look'), 'says' => $row ? ($none === '' ? '' : $row['name'] . ': ') . $row['says'] : __($none === '' ? 'Could not be read. The details are in the error log.' : $none), 'url' => $row['url'] ?? $url];
+            }
+        };
+        $add('There is something to buy', $of('sale:product')[0] ?? null, ProductResource::class);
+        // One method that works is enough to pay, so the best one counts. A server is not: each has its own customers.
+        $ways = $of('gateway:');
+        usort($ways, fn ($a, $b) => array_search($a['state'], self::PAYS, true) <=> array_search($b['state'], self::PAYS, true));
+        $add('Customers can pay', $ways[0] ?? ($of('payments:unread')[0] ?? null), GatewayResource::class, 'No payment method is turned on.', GatewayResource::getUrl());
+        $add('Mail can be sent', self::find('mail'), Settings::class);
+        $add('Customers get access', $of('server:')[0] ?? ($of('media:unread')[0] ?? null), Pages\PaywarrStatus::class, 'No media server is connected.', ServerResource::getUrl());
+        $add('New customers can come in', $of('door')[0] ?? null, Pages\PaywarrChecks::class);
+        $add('The terms can be read', $of('terms')[0] ?? null, Settings::class);
+
+        return $steps;
+    }
+
     /** Where something is put right. */
     private static function link(string $where): ?string
     {
@@ -323,6 +418,7 @@ final class Standing
             'option' => route('filament.admin.resources.config-options.edit', ['record' => $id]),
             'connection' => app()->bound('paywarr.console') && app('paywarr.console')() ? $connection::getUrl(['connection' => str_replace(':', '-', $id)]) : Pages\PaywarrSettings::getUrl(),
             'page' => url('admin/' . $id),
+            'setting' => app()->bound('paywarr.console') && app('paywarr.console')() ? url("admin/setup?setting=$id") : url('admin/settings'),
             'new-product' => route('filament.admin.resources.products.create'),
             default => null,
         };

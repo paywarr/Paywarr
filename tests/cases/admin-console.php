@@ -147,7 +147,7 @@ function consoleViews(): array
 test('admin console: every text is in Danish too', function () {
     $texts = [];
     $files = [...consoleViews(), ...glob(consoleDir() . '*.php'), ...glob(consoleDir() . '*/*.php'), ...glob(consoleDir() . 'Admin/Pages/*.php')];
-    array_push($files, dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Standing.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Pages/PaywarrChecks.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/StatsConnections.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Pages/PaywarrPlex.php');
+    array_push($files, dirname(consoleDir(), 2) . '/Servers/Paywarr/resources/views/admin/ready.blade.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Standing.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Pages/PaywarrChecks.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/StatsConnections.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Pages/PaywarrPlex.php');
     foreach (array_unique($files) as $file) {
         preg_match_all("/(?:__|trans_choice)\\(\\(?(?:string\\) )?'((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($file), $found);
         array_push($texts, ...array_map('stripslashes', $found[1]));
@@ -172,7 +172,7 @@ test('admin console: every text is in Danish too', function () {
         array_push($texts, $type['name'], $type['about']);
     }
     // What a test of a connection or a media server answers, and the words of the guided pages.
-    foreach (['Connections', 'MediaServers'] as $class) {
+    foreach (['Connections', 'MediaServers', 'Admin/Probes', 'Admin/MailServer'] as $class) {
         preg_match_all("/(?:'text' => |[a-z]Exception\\(|=> |\\? |: )'((?:[^'\\\\]|\\\\.)* (?:[^'\\\\]|\\\\.)*\\.)'/", (string) file_get_contents(dirname(consoleDir(), 2) . "/Servers/Paywarr/$class.php"), $found);
         ok(count($found[1]) > 3, "$class has answers");
         array_push($texts, ...array_map('stripslashes', $found[1]));
@@ -183,6 +183,10 @@ test('admin console: every text is in Danish too', function () {
         preg_match_all("/^ +'([A-Z][^']*)' => \\['ri-[a-z0-9-]+', '([^']+)'/m", $code, $steps);
         array_push($texts, ...array_map('stripslashes', $labels[1]), ...$steps[1], ...$steps[2]);
     }
+    $ready = (string) file_get_contents(dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Standing.php');
+    preg_match_all("/\\\$add\\('([^']+)'.*?(?:, '([A-Z][^']*\\.)'.*)?\\);/", $ready, $found);
+    ok(count($found[1]) === 6, 'six steps to a sale');
+    array_push($texts, ...$found[1], ...array_filter($found[2]));
     // What a product is, what its settings mean and what an option can control.
     foreach (ProductKinds::ALL as $kind) {
         array_push($texts, $kind['name'], $kind['about'], $kind['plan'][0]);

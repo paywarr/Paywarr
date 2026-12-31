@@ -12,7 +12,7 @@ use App\Models\Product;
 use App\Models\Server;
 use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Route;
-use Paymenter\Extensions\Gateways\PaywarrBTCPay\Diagnostics;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Probes;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Standing;
 use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
@@ -53,7 +53,7 @@ final class Directory
         if (GatewayResource::canViewAny()) {
             foreach (Gateway::with('settings')->get() as $gateway) {
                 $items[] = self::item('gateway:' . $gateway->id, $gateway->extension, $gateway->name, 'payments', $gateway->enabled ? 'on' : 'off', Map::fromCenter(GatewayResource::getUrl('edit', ['record' => $gateway])), [
-                    'test' => $gateway->extension === 'PaywarrBTCPay' || Standing::testable($gateway), 'note' => self::network($gateway)]);
+                    'test' => Probes::testable($gateway), 'note' => self::network($gateway)]);
             }
         }
         if (ServerResource::canViewAny()) {
@@ -212,17 +212,9 @@ final class Directory
             } else {
                 $gateway = Gateway::findOrFail($key);
                 abort_unless(GatewayResource::canEdit($gateway), 403);
-                if ($gateway->extension === 'PaywarrBTCPay') {
-                    $mode = (string) $gateway->settings->firstWhere('key', 'checkout_mode')?->value;
-                    $result = Diagnostics::check($gateway, $mode === 'live' ? 'live' : 'test')['connection'];
+                $answer = Probes::gateway($gateway);
 
-                    $answer = ['ok' => $result === 'ok', 'text' => $result === 'ok' ? __('BTCPay Server answers and the store is right.') : match ($result) { 'transport' => __('BTCPay Server cannot be reached. Check its address and that it is running.'), 'not_found' => __('BTCPay Server answers, but not with this store. Check the store ID.'), 'unauthorized', 'forbidden' => __('BTCPay Server refuses the key. Check the API key and its permissions.'), default => __('BTCPay Server does not answer as expected (:reason).', ['reason' => str_replace('_', ' ', $result)]) }];
-                    self::remember($id, $answer + ['with' => []]);
-
-                    return $answer;
-                }
-                /** @var bool|string $answer Extensions answer true or say what is wrong. */
-                $answer = ExtensionHelper::testConfig($gateway, ExtensionHelper::settingsToArray($gateway->settings));
+                return ['ok' => $answer['ok'], 'text' => __($answer['text'], $answer['with'])];
             }
 
             self::remember($id, ['ok' => $answer === true, 'text' => $answer === true ? 'It answers.' : (string) $answer, 'with' => []]);

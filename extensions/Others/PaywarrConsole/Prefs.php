@@ -21,9 +21,9 @@ final class Prefs
     /** The most one person may store; far more than a dozen dashboards. */
     private const LIMIT = 50000;
 
-    private const START = ['shell' => null, 'theme' => 'system', 'density' => null, 'effects' => 'full', 'accent' => null, 'language' => null, 'advanced' => false, 'stars' => [], 'board' => null, 'boards' => []];
+    private const START = ['shell' => null, 'theme' => 'system', 'density' => null, 'effects' => 'full', 'accent' => null, 'language' => null, 'advanced' => false, 'stars' => [], 'later' => [], 'board' => null, 'boards' => []];
 
-    /** @return array{shell: ?string, theme: string, density: ?string, effects: string, accent: ?string, language: ?string, advanced: bool, stars: list<array{u: string, t: string}>, board: ?string, boards: array<string, list<array{w: string, s: int}>>} */
+    /** @return array{shell: ?string, theme: string, density: ?string, effects: string, accent: ?string, language: ?string, advanced: bool, stars: list<array{u: string, t: string}>, later: array<string, int>, board: ?string, boards: array<string, list<array{w: string, s: int}>>} */
     public static function all(): array
     {
         $attributes = request()->attributes;
@@ -103,10 +103,19 @@ final class Prefs
             'accent' => $value === null || $value === '' ? null : (Shell::color((string) $value) ?? throw new InvalidArgumentException('Not a color.')),
             'language' => $one([null, ...array_keys(Words::LANGUAGES)]),
             'stars' => self::stars($value),
+            'later' => self::later($value),
             'board' => $value === null ? null : Board::name($value),
             'boards' => Board::boards($value),
             default => throw new InvalidArgumentException('Unknown setting.'),
         };
+    }
+
+    /** What this person put off, and until when. What has come back is forgotten. @return array<string, int> */
+    private static function later(mixed $value): array
+    {
+        $now = time();
+
+        return array_slice(array_filter(is_array($value) ? $value : [], fn ($until, $key) => is_int($until) && $until > $now && $until < $now + 2 * 86400 && preg_match('/^[0-9a-f]{32}$/', (string) $key), ARRAY_FILTER_USE_BOTH), -200, null, true);
     }
 
     private static function stars(mixed $value): array

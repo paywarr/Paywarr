@@ -277,6 +277,15 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       }
       assert.equal((await page.request.get(base + '/admin/integrations/nothing')).status(), 404);
     });
+    await step('a new payment method asks for what the chosen provider needs', async () => {
+      await open('/admin/gateways/create');
+      await page.locator('.fi-select-input-btn:visible').first().click();
+      await page.getByRole('option', { name: 'Mollie' }).click();
+      await page.locator('[id$=".name"]').fill('Cards');
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await page.locator('[id$=".settings.api_key"]').waitFor();
+    });
+
     await step('a role sees and opens only its own', async () => {
       const desk = await signIn('desk');
       await desk.goto(base + '/admin/today');
@@ -390,6 +399,21 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       page.context().off('page', popped);
       assert.deepEqual(lost, [], 'no name of a page or a group is opened as an address');
     });
+    await step('one thing is put off for one person, and taken back; Health says whether the shop is ready to sell', async () => {
+      await open('/admin/waiting');
+      const put = page.locator('.c-off');
+      const before = await put.count();
+      assert.ok(before > 0, 'something can be put off');
+      await put.first().click();
+      await page.locator('[data-when=put-off]').waitFor();
+      assert.equal(await put.count(), before - 1, 'one less waits');
+      await page.getByRole('button', { name: /^Take back/ }).first().click();
+      await page.locator('[data-when=put-off]').waitFor({ state: 'detached' });
+      assert.equal(await put.count(), before, 'it waits again');
+      await open('/admin/paywarr-checks');
+      assert.equal(await page.locator('[data-ready] li').count(), 6, 'six steps to a sale');
+    });
+
     await step('Seasons: from the Integration Center to one page where effects are chosen, planned, seen and saved', async () => {
       for (const [width, height] of [[1440, 900], [390, 844]]) {
         await page.setViewportSize({ width, height });

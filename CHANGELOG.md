@@ -24,6 +24,12 @@ Paywarr continues its existing version series. Earlier releases remain available
 - **Small faults in the admin:** Access methods says whether free access is in use and whether the waiting list takes names, not always "Open". Server status fits the
   page: when it was checked, how long it took and the error are under the status. Checks says in plain words which subscriptions could not be stopped. Two headings match
   their menu names in the classic admin, and a connection without an address no longer shows empty parentheses.
+- **Checks look at more, and say whether the shop is ready to sell.** Keys for Stripe, PayPal, Mollie, MoneroPay and BTCPay Server and the sign-in to the mail server
+  are tried every hour, without making or sending anything. Terms, new customers, staff without two-step sign-in, the age of Paywarr's backup, the alert webhook and
+  the heartbeat are there too. What nothing can confirm stays Unknown. *Put off* in Needs action hides one thing until tomorrow, for you only
+  ([how](docs/admin-console.md#one-list-of-how-it-is-doing)). The MoneroPay test now asks the network customers pay on, not always the test network.
+- **A product that stands alone has a card of its own.** In all six designs a group with one product shows its picture as a logo beside the name, what it gives as a list, and price, access,
+  media server, screens, people, trial and a needed Discord membership beside the button. All of it comes from the product's own settings. The red dot in Crimson is gone from single products.
 
 ## 2.30.0
 

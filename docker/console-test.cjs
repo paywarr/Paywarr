@@ -32,6 +32,13 @@ const shell = process.env.PAYWARR_SHELL;
     assert.equal(await open('/admin/products/create'), shell === 'console' ? '/admin/compose/products' : '/admin/products/create');
     await is(shell);
     if (shell === 'console') {
+      // Choosing the provider of a payment method refreshes Paymenter's own form, which the guide has split into steps.
+      await open('/admin/gateways/create');
+      await page.locator('.fi-select-input-btn:visible').first().click();
+      await page.getByRole('option', { name: 'Mollie' }).click();
+      await page.locator('[id$=".name"]').fill('Cards');
+      await page.getByRole('button', { name: 'Next', exact: true }).click();
+      await page.locator('[id$=".settings.api_key"]').waitFor();
       await open('/admin?shell=classic');
       await is('classic');
       // The choice is the person's: still there after signing in again, also for a page of the console's own.

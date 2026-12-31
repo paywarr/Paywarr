@@ -42,7 +42,7 @@
         @foreach($shelves as $shelf)
         <div x-show="on === {{ $loop->index }}" @unless($loop->first) x-cloak @endunless>
             @if($shelf['description'])<div class="pd-prose">{!! $shelf['description'] !!}</div>@endif
-            <div class="pd-plans">@foreach($shelf['products'] as $product)<x-plan data-pw-product :product="$product" />@endforeach</div>
+            @if(count($shelf['products']) === 1)<x-offer class="pd-card" :product="$shelf['products'][0]" :level="3" main="pd-btn is-main" quiet="pd-btn" link="pd-link" />@else<div class="pd-plans">@foreach($shelf['products'] as $product)<x-plan data-pw-product :product="$product" />@endforeach</div>@endif
             @if($shelf['groups'])<ul class="pd-card pd-rows">@foreach($shelf['groups'] as $group)<li><a class="pd-row-link" href="{{ $group['url'] }}" wire:navigate><span class="pd-grow"><b>{{ $group['name'] }}</b><small>{{ strip_tags($group['description']) }}</small></span><x-ri-arrow-right-s-line aria-hidden="true" /></a></li>@endforeach</ul>@endif
         </div>
         @endforeach

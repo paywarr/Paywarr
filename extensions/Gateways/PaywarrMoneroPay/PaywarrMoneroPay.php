@@ -38,7 +38,9 @@ final class PaywarrMoneroPay extends Gateway
     }
     public function testConfig()
     {
-        try { return MoneroPayClient::configured()->healthy() && WalletRpc::configured()->status()['wallet_matches']; } catch (\Throwable) { return false; }
+        // The network customers would pay on; without one, the test network.
+        $network=LivePolicy::network($this->config)??'stagenet';
+        try { return MoneroPayClient::configured($network)->healthy() && WalletRpc::configured($network)->status()['wallet_matches']; } catch (\Throwable) { return false; }
     }
     public function pay(Invoice $invoice,$total)
     {

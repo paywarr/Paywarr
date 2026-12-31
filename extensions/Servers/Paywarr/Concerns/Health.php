@@ -31,6 +31,7 @@ use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
 use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Throwable;
+use Paymenter\Extensions\Servers\Paywarr\Connections;
 use Paymenter\Extensions\Servers\Paywarr\DiscordClient;
 use Paymenter\Extensions\Servers\Paywarr\DiscordException;
 use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
@@ -239,7 +240,7 @@ trait Health
 
             if ($posted !== null && $webhook !== '') {
                 // No pings: a customer's name in a message must not mention anyone.
-                $send('post', $webhook, ['content' => $posted, 'username' => 'Paywarr', 'allowed_mentions' => ['parse' => []]]);
+                $this->answeredAlert('alerts', fn () => $send('post', $webhook, ['content' => $posted, 'username' => 'Paywarr', 'allowed_mentions' => ['parse' => []]]), 'The last alert arrived.', 'The last alert could not be delivered. Check the webhook.');
                 if ($problems) {
                     Cache::put('wizarr:alert', ['digest' => $digest, 'at' => $now], 2 * self::ALERT_REPEAT_SECONDS);
                 } else {
@@ -253,7 +254,7 @@ trait Health
         $heartbeat = trim((string) $this->config('heartbeat_url'));
         if ($heartbeat !== '') {
             try {
-                $send('get', $heartbeat, []);
+                $this->answeredAlert('heartbeat', fn () => $send('get', $heartbeat, []), 'It answers.', 'The monitor did not answer the last time it was opened. Check the address.');
             } catch (Throwable $e) {
                 Log::warning('Paywarr: heartbeat URL did not answer (' . get_class($e) . ').');
             }
@@ -299,6 +300,22 @@ trait Health
         }
 
         return $posted;
+    }
+
+    /** Sends, and keeps how it went for the list of how the shop is doing. What was wrong is still thrown. */
+    private function answeredAlert(string $id, callable $send, string $good, string $bad): void
+    {
+        $ok = false;
+        try {
+            $send();
+            $ok = true;
+        } finally {
+            try {
+                Connections::remember($id, ['ok' => $ok, 'text' => $ok ? $good : $bad, 'with' => []]);
+            } catch (Throwable $e) {
+                report($e); // Not kept, but it was sent: it must not be sent again for that.
+            }
+        }
     }
 
     /** Posts to the alert webhook or opens the heartbeat URL. */
