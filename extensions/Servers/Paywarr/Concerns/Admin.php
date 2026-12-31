@@ -1196,9 +1196,9 @@ trait Admin
             report($e);
             $moved = null;
         }
-        if ($moved !== null && $moved['at'] > time() - 30 * 86400) {
+        if ($moved !== null && $moved['at'] > time() - 30 * 86400 && config('settings.theme') === \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::SUCCESSOR) { // Another design was chosen since: nothing to look over.
             $add('warning', 'The shop has a new design: Paywarr Default',
-                'It replaces ' . \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::RETIRED_DESIGNS[$moved['from']][0] . ', which is retired. Texts, logo, pictures, layout and accent came along; other colors did not. Look the shop over. ' . (\Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::installed($moved['from']) ? 'The old design can still be chosen under Settings → Theme until it is removed. ' : 'The old design is no longer part of Paywarr. ') . 'This note goes away 30 days after the change.', 'page:settings');
+                'It replaces ' . \Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::RETIRED_DESIGNS[$moved['from']][0] . ', which is retired. Texts, logo, pictures, layout and accent came along; other colors did not. Look the shop over. ' . (\Paymenter\Extensions\Servers\Paywarr\Security\ThemeCheck::installed($moved['from']) ? 'The old design can still be chosen under Settings → Theme until it is removed. ' : 'The old design is no longer part of Paywarr. ') . 'This note goes away 30 days after the change, or when another design is chosen.', 'page:settings');
         }
         if ($missingTheme !== null) {
             $add('error', 'The theme "' . $missingTheme . '" is not installed',
