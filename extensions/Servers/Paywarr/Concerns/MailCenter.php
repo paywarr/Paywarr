@@ -92,7 +92,7 @@ trait MailCenter
                 'make' => fn ($v) => [(string) ($v['_count'] ?? '') === '1' ? self::t('A new episode of your show') : self::t('New episodes of your shows'),
                     (($v['name'] ?? '') !== '' ? self::t('Hi :name,', $v) . "\n\n" : '') . self::t('New on the server since last time:', $v) . "\n\n" . ($v['list'] ?? ''), self::t('Start watching')]],
             'waitlist' => ['name' => 'A seat is free (waiting list)', 'kind' => 'essential', 'vars' => ['product' => 'Plus', 'hours' => '48'],
-                'about' => 'To the next on the waiting list when a full media server gets a free seat (Capacity).',
+                'about' => 'To the next on the waiting list when a sold-out product has a free seat.',
                 'make' => fn ($v) => [self::t('A seat is free for you'), self::t('Good news: a seat is free on :product. Order soon: the shop is open to everyone again, and after :hours hours we tell the next on the waiting list.', $v), self::t('Order now')]],
             'party_invite' => ['name' => 'Movie night invitation', 'kind' => 'events', 'vars' => ['title' => 'Dune', 'date' => 'Dec 5, 20:00', 'about' => ''],
                 'about' => 'When you plan a movie night with "Announce". {about}: your text for the night.',

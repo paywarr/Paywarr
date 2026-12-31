@@ -43,7 +43,7 @@ class PaywarrCapacity extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return 'Seats in use = users + unused invitations + unpaid orders. Give a server a maximum and Paywarr keeps the stock of its products at the free seats (checked every 5 minutes): full means "out of stock" in the shop, with a waiting list. Without a maximum nothing changes.';
+        return 'Seats in use = users + unused invitations + unpaid orders. Give a server a maximum and Paywarr keeps the stock of its products at the free seats (checked every 5 minutes): full means "out of stock" in the shop, with a waiting list. Without a maximum each product\'s own In stock counts.';
     }
 
     public function content(Schema $schema): Schema
@@ -81,7 +81,7 @@ class PaywarrCapacity extends Page implements HasTable
                 Action::make('max')->label('Set maximum')->icon('ri-pencil-line')
                     ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.products.update'))
                     ->fillForm(fn (array $record) => ['max' => $record['max']])
-                    ->schema([TextInput::make('max')->label('Maximum users')->numeric()->minValue(0)->helperText('Empty: no maximum (the stock goes back to unlimited).')])
+                    ->schema([TextInput::make('max')->label('Maximum users')->numeric()->minValue(0)->helperText('Replaces In stock on its products, now and every 5 minutes. Empty: no maximum (the stock goes back to unlimited).')])
                     ->modalSubmitActionLabel('Save')
                     ->action(function (array $record, array $data) {
                         Paywarr::setCapacity($record['key'], ($data['max'] ?? '') === '' || $data['max'] === null ? null : (int) $data['max']);

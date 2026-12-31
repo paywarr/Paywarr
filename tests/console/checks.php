@@ -216,7 +216,53 @@ try {
     $plan->stock = 0;
     $check($card() === 'Join the waiting list', 'a full server: the way to the list');
     Paywarr::storePut('capacity_managed', []);
-    $check($card() === null, 'sold out by hand: no list');
+    $check($card() === 'Join the waiting list', 'its own stock is 0: the same way');
+    // Its own number, without any maximum: nobody is mailed while it is 0, one for one seat, nobody while it is kept out of the shop.
+    Paywarr::storePut('capacity', []);
+    Paywarr::storePut('waitlist', []);
+    Mail::fake();
+    Setting::updateOrCreate(['key' => 'mail_disable', 'settingable_type' => null], ['value' => false, 'type' => 'boolean']);
+    $fresh();
+    Paywarr::joinWaitlist($plan->id, 'first@example.com');
+    Paywarr::joinWaitlist($plan->id, 'second@example.com', null, time() + 5);
+    $mailed = function (?int $stock, bool $hidden = false) use ($plan): int {
+        $plan->forceFill(['stock' => $stock, 'hidden' => $hidden])->save();
+        (new Paywarr([]))->runCapacity();
+
+        return count(array_filter(Paywarr::waitlist(), fn (array $one) => $one['mailed'] !== null));
+    };
+    $check($mailed(0) === 0, 'still sold out');
+    $check($mailed(5, true) === 0, 'not in the shop');
+    $check($mailed(1) === 1 && $mailed(1) === 1, 'one seat: one person, once');
+    $check($mailed(null) === 2, 'no limit: everyone');
+    $check($plan->fresh()->stock === null, 'the shop\'s own number is never changed');
+    // The form is refused unless the product is sold out and in the shop: nobody can have the shop mail an address of their choice.
+    $join = function (?int $stock, bool $hidden) use ($plan): int {
+        Paywarr::storePut('waitlist', []);
+        $plan->forceFill(['stock' => $stock, 'hidden' => $hidden])->save();
+        Illuminate\Support\Facades\RateLimiter::clear('wizarr-waitlist:' . request()->ip());
+        request()->merge(['product' => $plan->id]);
+        (new Paywarr([]))->waitlistJoin();
+
+        return count(Paywarr::waitlist());
+    };
+    $check($join(null, false) === 0 && $join(4, false) === 0 && $join(0, true) === 0, 'nothing to wait for: not on the list');
+    $check($join(0, false) === 1, 'sold out: on the list');
+    // A media server that stops answering: sold out stays sold out, and nobody is mailed. Without a maximum any more, it opens.
+    $backend = (new Paywarr(App\Helpers\ExtensionHelper::settingsToArray($plan->server->settings)))->backendKey();
+    Paywarr::storePut('capacity', ["$backend|1" => 20]);
+    Paywarr::storePut('capacity_managed', [$plan->id]);
+    (new Paywarr([]))->runCapacity([]);
+    $check($plan->fresh()->stock === 0 && Paywarr::stockIsManaged($plan->id) && array_column(Paywarr::waitlist(), 'mailed') === [null], 'no answer is not a free seat');
+    Paywarr::storePut('capacity', []);
+    (new Paywarr([]))->runCapacity([]);
+    $check($plan->fresh()->stock === null && !Paywarr::stockIsManaged($plan->id), 'the maximum is taken away');
+    // The product's page says who fills the number in.
+    $edit = fn () => html_entity_decode(Livewire\Livewire::test(Paymenter\Extensions\Others\PaywarrConsole\Guided\EditProduct::class, ['record' => $plan->getRouteKey()])->html());
+    $check(str_contains($edit(), 'How many more can be sold.') && !str_contains($edit(), 'Filled in by Paywarr'), 'its own number');
+    Paywarr::storePut('capacity_managed', [$plan->id]);
+    $check(str_contains($edit(), 'Filled in by Paywarr'), 'the maximum of its media server');
+    Paywarr::storePut('capacity_managed', []);
 
     // Only what a person may open.
     Auth::login(User::where('email', 'desk@example.com')->firstOrFail());

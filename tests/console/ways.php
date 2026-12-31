@@ -30,7 +30,12 @@ try {
     $product = Product::firstOrFail();
     $store->invoke(null, 'capacity_managed', []);
     Product::whereKey($product->id)->update(['stock' => 0]);
-    $check(Paywarr::waitlistOpen() === false, 'sold out by hand: no waiting list');
+    $check(Paywarr::waitlistOpen() === true, 'sold out by its own stock: open');
+    Product::whereKey($product->id)->update(['hidden' => true]);
+    $check(Paywarr::waitlistOpen() === false, 'not in the shop: closed');
+    Product::whereKey($product->id)->update(['hidden' => false, 'server_id' => null]);
+    $check(Paywarr::waitlistOpen() === false, 'not on a media server: closed');
+    Product::whereKey($product->id)->update(['server_id' => $product->server_id]);
     $store->invoke(null, 'capacity_managed', [(int) $product->id]);
     $check(Paywarr::waitlistOpen() === true, 'sold out because the servers are full: open');
     Product::whereKey($product->id)->update(['stock' => 2]);

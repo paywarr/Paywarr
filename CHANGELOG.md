@@ -37,7 +37,9 @@ Paywarr continues its existing version series. Earlier releases remain available
   media server, screens, people, trial and a needed Discord membership beside the button. All of it comes from the product's own settings. The red dot in Crimson is gone from single products.
 - **Checks:** the line about Paywarr Stats' own address has its *Move* button on it. *Go there* only opened the page it was already on.
 - **Shop:** a sold-out product that takes names has a *Join the waiting list* button on the front page and in the product list, in every design.
-- **Waiting list:** shows each media server's maximum, how many seats are in use, and which products sell out when it is full.
+- **Waiting list:** shows each media server's maximum, how many seats are in use, and which products sell out when it is full. It also opens when *In stock* on a
+  product reaches 0, so the number is needed in one place only. A product set to 0 to stop its sale takes names too; keep it out of the shop to avoid that. A media server
+  that does not answer no longer makes its products unlimited, and the form takes names only while a product is sold out.
 - **Needs action:** something put off says when it comes back in the shop's own time zone, not in UTC. The days on *Coming soon* and the start of a busy
   period in Insights could be a day early for the same reason.
 - **Paywarr Stats:** a Tracearr or Silo key left behind without its address (or the other way round) no longer keeps the shop's own connection away. It is ignored, and

@@ -325,7 +325,7 @@ year. Until that invoice is paid they can press **Keep paying monthly**.
 
 ## Waiting list
 
-When a product is sold out (Paywarr → Capacity), its page shows **Sold out right
+When a product is sold out (its media server is full, or its stock is 0), its page shows **Sold out right
 now** with **Join the waiting list** (an email for visitors). When seats open,
 as many as there are free seats get "A seat is free"; the shop is open to
 everyone then, so it is first come. 48 hours later, if a seat is still free,
