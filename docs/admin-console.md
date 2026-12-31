@@ -112,23 +112,32 @@ Paymenter's own and those of other extensions. A page needs none of its own.
 
 ## Where everything is
 
-Every place keeps its own access rule. A test fails when a Paywarr page has no
-place; pages from other extensions appear under Integrations by themselves.
+Ten areas, each with a few menu items. An item with several pages shows them as tabs above the page. The menu is a
+view of what is there: every page keeps its class, its address, its saving and its own access rule.
 
-| Area | Places (existing page) |
+- **Rights:** an item opens the first of its pages this person may open. A tab, an item or an area is there only when there
+  is such a page. The number at an item is that of its pages together, in the color of the most urgent.
+- **Another extension's pages** come under Settings → Extensions as tabs, by themselves.
+- **On a phone** the bar has the first four areas a person has, from: Overview, Customers, Money, Media, then the rest.
+  *All* lists every item, and search finds every page, also by its older words.
+
+| Area | Items, and their tabs |
 | --- | --- |
-| Dashboard | Today (new) |
-| Customers | Customers (new), Subscriptions (ServiceResource), Cancellations (ServiceCancellationResource), At risk (PaywarrAtRisk), Free access (PaywarrFree), Moved to paid (PaywarrPaid), Price changes (PaywarrPrices), All accounts (UserResource), Customer fields (CustomPropertyResource) |
-| Catalog | Catalog Studio (new), Products (ProductResource), Categories (CategoryResource), Options (ConfigOptionResource), Coupons (CouponResource), Discount codes (PaywarrCodes), Campaigns (PaywarrCampaigns), Referrals (PaywarrReferrals) |
-| Money | Overview (new), Invoices (InvoiceResource), Payments (InvoiceTransactionResource), Credit notes (AdjustmentNoteResource), Orders (OrderResource), Payment methods (GatewayResource), Currencies (CurrencyResource), Taxes (TaxRateResource) |
-| Access | Access methods (new), Applications and seats (PaywarrShopAccess), Invitations (PaywarrInvitations), Waiting list (PaywarrWaitlist), Account setup (PaywarrCustomers), Server users (PaywarrUsers), Streams and sharing (PaywarrSharing), Plex shares (PaywarrPlex) |
-| Communication | Write to customers (PaywarrMessages), Automatic mail (PaywarrMails), Sent (PaywarrMailSent), Recipients (PaywarrMailRecipients), What's new (PaywarrWhatsNew), Notification texts (NotificationTemplateResource), Mail design (PaywarrMailDesign) |
-| Experiences | Movie nights (PaywarrParties), Challenges (PaywarrChallenges), Seasons with effects, schedule and settings (SeasonsEffects), Event cards (SeasonsEventCards), Votes (SeasonsVotes), Christmas calendar (SeasonsCalendar), Christmas rewards (SeasonsRewards), Christmas winners (SeasonsWinners) |
-| Design | Theme Studio (ThemeStudio) |
-| Insights | Insights (PaywarrInsights), Monthly reports (PaywarrReports), Satisfaction (PaywarrSatisfaction), Most wanted (PaywarrWishes), Per customer (StatsCustomers), Per server (StatsServers), Rankings and trends (StatsTrends) |
-| Support | Tickets (TicketResource), Help page (PaywarrHelp), Status page (PaywarrNotices) |
-| Integrations | Integration Center (new), All servers (ServerResource), Libraries (PaywarrLibraries), Capacity (PaywarrCapacity), Server status (PaywarrStatus) |
-| System | Shop settings (new), Membership settings (PaywarrSettings), Team roles (RoleResource), API keys (ApiResource), Sign-in clients (OauthClientResource), Checks (PaywarrChecks), Media operations (PaywarrMediaOperations), Scheduled jobs (CronStats), Failed jobs (FailedJobResource), Audit log (AuditResource), Mail log (EmailLogResource), Error log (ErrorLogResource), HTTP log (HttpLogResource), Extension records (ExtensionResource), Paywarr updates (PaywarrUpdates), Platform updates (Updates), Backup (PaywarrBackup), About (new) |
+| Overview | **Dashboard** (Today) |
+| Customers | **Customers:** Customers, All accounts (UserResource), At risk. **Subscriptions:** Subscriptions (ServiceResource), Cancellations. **Access:** Access methods, Applications and seats (PaywarrShopAccess), Invitations, Waiting list. **Free access:** Free access, Moved to paid. **Support** (TicketResource) |
+| Sales | **Catalog:** Catalog Studio, Products, Categories, Options. **Discount codes:** Coupons, Discount codes. **Campaigns. Referrals. Price changes** |
+| Money | **Overview. Invoices. Payments. Orders. Credit notes** |
+| Media | **Servers:** Server status, All servers (ServerResource), Capacity, Libraries. **Accounts:** Account setup (PaywarrCustomers), Server users, Plex shares. **Streams and sharing. Media operations. Most wanted** |
+| Communication | **Messages:** Write to customers, Sent, Recipients. **Email templates:** Automatic mail, Notification texts, Mail design. **What's new. Status page. Help page** |
+| Experience | **Theme Studio. Seasons. Christmas calendar:** Calendar, Rewards, Winners. **Movie nights. Challenges. Cards and votes:** Event cards, Votes |
+| Insights | **The shop** (PaywarrInsights). **Monthly reports. Viewing:** per customer, per server, Rankings and trends. **Satisfaction** |
+| Settings | **All settings:** Shop settings, Membership settings, Payment methods, Currencies, Taxes. **Integrations. Team** (roles). **API and sign-in:** API keys, Sign-in clients. **Customer fields. Extensions** |
+| System | **Health:** Checks, Scheduled jobs, Failed jobs. **Logs:** Audit, Mail, Error, HTTP. **Updates. Backup. About** |
+
+A new page goes in `Map::GOALS`, in an item that exists if one fits. `tests/cases/admin-console.php` fails when a Paywarr page has no
+place. `tests/console/rights.php` signs in with each permission alone and compares the menu with what every page answers itself.
+Sizes of text, corners and the menu's colors are tokens at the top of `console.css` (`--c-t1` to `--c-t8`, `--c-r`, `--c-r-l`, `--c-round`,
+`--n-rail`, `--n-places`, `--n-nav-*`); a new rule uses them, and a test refuses the written-out values.
 
 Pages without a menu item: the old dashboard (classic admin), Paymenter's Settings
 (the same form is under Shop settings), the marketplace (classic admin only) and the

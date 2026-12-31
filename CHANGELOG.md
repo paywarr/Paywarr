@@ -2,6 +2,12 @@
 
 Paywarr continues its existing version series. Earlier releases remain available on GitHub and in [the historical changelog](docs/legacy-changelog.md). The one-off 1.0.0 release remains available as a historical version; 2.29.0 follows 2.28.0 and supersedes it and 1.0.0.
 
+## Unreleased
+
+- **Paywarr Console has a new menu:** ten areas (Overview, Customers, Sales, Money, Media, Communication, Experience, Insights, Settings, System) with 47 items instead
+  of 82. Pages that belong together are tabs of one item. Every page, address, shortcut and right is as before, search finds pages by their older words too, and the
+  classic admin is not changed ([where everything is](docs/admin-console.md#where-everything-is)).
+
 ## 2.30.0
 
 New designs, a new administration, a visual design editor and much more for shops with media servers. The admin stays as it is until you

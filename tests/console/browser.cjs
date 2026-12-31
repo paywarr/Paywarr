@@ -55,13 +55,56 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       assert.equal(new URL(page.url()).pathname, '/admin/today');
       await shot(page, 'today');
       const all = await places(page);
-      assert.ok(all.length > 60, `only ${all.length} places`);
+      assert.ok(all.length > 75, `only ${all.length} places`);
       for (const url of all) {
         const answer = await page.goto(base + url);
         assert.equal(answer.status(), 200, url);
         assert.equal(await page.locator('.c-shell').count(), 1, `${url} is outside the console`);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${url} is too wide`);
       }
+    });
+    await step('ten areas, their items, and an item\'s pages as tabs', async () => {
+      await open('/admin');
+      const areas = await page.locator('.c-rail li a').evaluateAll((all) => all.map((a) => a.href));
+      assert.equal(areas.length, 10);
+      const met = new Set();
+      for (const area of areas) {
+        await page.goto(area);
+        assert.equal(await page.locator('.c-rail a[aria-current]').getAttribute('href'), area, area);
+        const items = await page.locator('.c-places a').evaluateAll((all) => all.map((a) => a.href));
+        for (const item of items.length ? items : [area]) {
+          await page.goto(item);
+          if (items.length) assert.equal(await page.locator('.c-places a[aria-current=page]').getAttribute('href'), item, item);
+          const tabs = await page.locator('.c-tabs a').evaluateAll((all) => all.map((a) => a.href));
+          assert.notEqual(tabs.length, 1, `${item}: one tab is no choice`);
+          for (const tab of tabs.length ? tabs : [item]) {
+            assert.ok(!met.has(tab), `${tab} is there twice`);
+            met.add(tab);
+            if (!tabs.length) continue;
+            await page.goto(tab);
+            assert.equal(await page.locator('.c-tabs a[aria-current=page]').getAttribute('href'), tab, tab);
+            assert.equal(await page.locator('.c-places a[aria-current]').getAttribute('href'), item, `${tab} leaves its item`);
+          }
+        }
+      }
+      // The search knows every page, the menu leads to every page.
+      assert.deepEqual([...met].map((url) => new URL(url).pathname).sort(), (await places(page)).filter((url) => !url.endsWith('/create')).sort());
+      // A phone on its side: the open area is in view, though it is far down.
+      await page.setViewportSize({ width: 812, height: 375 });
+      await open('/admin/currencies');
+      const spot = await page.locator('.c-rail a[aria-current]').boundingBox();
+      assert.ok(spot.y >= 0 && spot.y + spot.height <= 375, JSON.stringify(spot));
+      await page.setViewportSize({ width: 1440, height: 900 });
+      // With the keyboard, without a reload; and a record is in its item, without the tabs.
+      await open('/admin/services/services');
+      await page.evaluate(() => { window.before = true; });
+      await page.locator('.c-tabs a').last().focus();
+      await page.keyboard.press('Enter');
+      await page.waitForURL('**/service-cancellations');
+      assert.ok(await page.evaluate(() => window.before));
+      await open('/admin/compose/coupons');
+      assert.equal(await page.locator('.c-tabs').count(), 0);
+      assert.match(await page.locator('.c-places a[aria-current=true]').getAttribute('href'), /\/admin\/coupons$/);
     });
     await step('a dashboard is arranged, kept, exported and imported', async () => {
       await open('/admin/today');
@@ -159,7 +202,7 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       await dark.locator('.c-me > button').last().click();
       await dark.locator('[data-c-theme=light]').click();
       await dark.keyboard.press('Escape');
-      for (const place of ['tickets', 'today', 'customers', 'integrations', 'today']) {
+      for (const place of ['money', 'today', 'customers', 'catalog', 'today']) {
         await dark.locator(`.c-rail a[href$="/admin/${place}"]`).click();
         await dark.waitForURL(`**/admin/${place}`);
         await dark.waitForFunction(() => document.activeElement?.id === 'fi-main-content');
@@ -229,7 +272,7 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
         for (const card of cards) {
           assert.equal((await page.goto(card)).status(), 200, card);
           if (/\/(paywarr-seasons-effects|theme-studio)$/.test(card)) continue; // These have one page of their own, in the place it belongs.
-          assert.match(await page.locator('.c-rail a.is-on').getAttribute('href'), /\/admin\/integrations$/, `${card} leaves Integrations`);
+          assert.match(await page.locator('.c-places a.is-on').getAttribute('href'), /\/admin\/integrations$/, `${card} leaves Integrations`);
         }
       }
       assert.equal((await page.request.get(base + '/admin/integrations/nothing')).status(), 404);
@@ -353,6 +396,8 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
         await phone.goto(base + url);
         assert.ok(await wide() <= 1, `${url} is too wide at 390`);
         const wrong = await phone.evaluate(async () => {
+          const row = document.querySelector('.c-tabs'), tab = row?.querySelector('[aria-current]')?.getBoundingClientRect();
+          if (tab && (tab.left < -1 || tab.right > innerWidth + 1 || tab.height < 43.5)) return [`the open tab: ${JSON.stringify(tab)}`];
           const main = document.querySelector('main'), seen = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && e.getBoundingClientRect().width > 1, name = (e) => `${e.className} "${(e.textContent || e.placeholder || '').trim().slice(0, 30)}"`;
           const small = [...main.querySelectorAll('.fi-btn, .fi-tabs-item, .c-button')].filter(seen).filter((e) => e.getBoundingClientRect().height < 43.5).map((e) => 'hard to touch: ' + name(e));
           const zooms = [...main.querySelectorAll('input:not([type=checkbox], [type=radio], [type=color], [type=range], [type=file], [type=hidden]), select, textarea')].filter(seen).filter((e) => parseFloat(getComputedStyle(e).fontSize) < 16).map((e) => 'an iPhone zooms in on: ' + name(e));

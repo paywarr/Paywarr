@@ -25,9 +25,11 @@ function consoleDir(): string
 test('admin console: every admin page has one place, or a stated reason', function () {
     $root = dirname(__DIR__, 2) . '/extensions/';
     $placed = [];
+    same(['today', 'customers', 'sales', 'money', 'media', 'communication', 'experience', 'insights', 'settings', 'system'], array_keys(Map::GOALS), 'ten areas');
     foreach (Map::GOALS as $goal => [$label, $icon, $sections]) {
         ok($label !== '' && str_starts_with($icon, 'ri-'), "$goal has a name and an icon");
-        foreach ($sections as $pages) {
+        foreach ($sections as $item => $pages) {
+            ok($item !== '' && $pages !== [], "$goal: a menu item has a name and a page");
             foreach ($pages as $class => $entry) {
                 ok(!isset($placed[$class]), "$class is in one place only");
                 ok(count($entry) === 2, "$class has a label and search words");
@@ -58,6 +60,22 @@ test('admin console: one Email templates group opens Paywarr mail, native templa
     $groups = Map::GOALS['communication'][2];
     $pages = array_map(fn (string $class) => substr($class, strrpos($class, '\\') + 1), array_keys($groups['Email templates']));
     same(['PaywarrMails', 'NotificationTemplateResource', 'PaywarrMailDesign'], $pages, 'existing template and design pages share one section');
+});
+
+test('admin console: the menu takes its sizes and colors from the tokens', function () {
+    $css = (string) file_get_contents(dirname(__DIR__, 2) . '/public/paywarr-console/console.css');
+    preg_match_all('/^\.c-tabs\b.*$/m', $css, $rules);
+    ok(count($rules[0]) > 4, 'the tabs have rules');
+    foreach ($rules[0] as $rule) {
+        ok(!preg_match('/#[0-9a-f]{3,8}\b|rgb|font-size: ?\d|border-radius: ?\d|transition: [^;]*\d+m?s/i', $rule), "from tokens only: $rule");
+    }
+    foreach (['font-size: (?:12|13|14|16|18|20|24|30)px', 'border-radius: (?:24|99)px[;}]'] as $written) {
+        ok(!preg_match("/$written/", $css), "$written has a token");
+    }
+    preg_match_all('/var\((--(?:c-t\d|c-r-l|c-round|n-rail|n-places|n-nav[a-z-]*))\)/', $css, $used);
+    foreach (array_unique($used[1]) as $token) {
+        ok(str_contains($css, "$token: "), "$token has a value");
+    }
 });
 
 test('admin console: access stays with the pages, and nothing is folded', function () {
@@ -134,7 +152,7 @@ test('admin console: every text is in Danish too', function () {
     }
     // The tables whose words are translated where they are shown.
     foreach (Map::GOALS as [$label, , $sections]) {
-        array_push($texts, $label, ...array_filter(array_keys($sections)), ...array_filter(array_merge(...array_map(fn ($pages) => array_column($pages, 0), array_values($sections)))));
+        array_push($texts, $label, ...array_keys($sections), ...array_filter(array_merge(...array_map(fn ($pages) => array_column($pages, 0), array_values($sections)))));
     }
     array_push($texts, ...array_values(Columns::WHY));
     foreach (Guide::THINGS as [, , $heading, $steps]) {

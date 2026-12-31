@@ -195,6 +195,19 @@ By decision D1, phase 5 (Customer Experience) now comes before phases 0–1.
 
 Next: try the Dev image with real media services and a real iPhone, then #270 (a BTCPay test that failed once). A stable release needs its own review and approval.
 
+### Admin redesign (stage 1 approved 2026-12-30)
+
+Eight stages, each its own pull request and approval: 1 menu, rights and tokens; 2 one source for status; 3 a connection is entered once;
+4 settings in one place; 5 guides and first start; 6 new checks; 7 payment guide; 8 customer page, staff list and clean-up.
+
+| Stage 1 | Done | Accepted when |
+| --- | --- | --- |
+| Menu | Ten areas, 47 items, all 82 pages with their class, address and saving | "ten areas" in `tests/console/browser.cjs`, `tests/cases/admin-console.php` |
+| Rights | Tabs, items and areas follow each page's own `canAccess()` | `tests/console/rights.php`: each permission alone, none and all |
+| Tokens | Text sizes, corners and the menu's colors, same values as before | `tests/cases/admin-console.php` |
+
+Stages 2 to 8 are not started. Pages that later stages merge (settings, payment methods, currencies, taxes) are tabs until then.
+
 ### Evidence: real server and sandbox (updated 2026-12-21)
 
 | Evidence | Covers | Does not cover |

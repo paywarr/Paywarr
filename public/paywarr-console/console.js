@@ -189,14 +189,21 @@
     document.addEventListener('change', (e) => { if (e.target.matches?.('.fi-input-wrp select')) cutValues(e.target.closest('.fi-input-wrp')) });
     // Tabs, filters and tables that go on past the edge fade out there.
     const strip = (t) => { t.classList.toggle('is-cut', t.scrollWidth > t.clientWidth + 4 && t.scrollLeft + t.clientWidth < t.scrollWidth - 4) };
-    const strips = () => document.querySelectorAll('.c-body :is(.fi-tabs, .c-chips, .fi-ta-content-ctn)').forEach(strip);
-    document.addEventListener('scroll', (e) => { if (e.target.matches?.('.fi-tabs, .c-chips, .fi-ta-content-ctn')) strip(e.target) }, { capture: true, passive: true });
+    const strips = () => document.querySelectorAll('.c-body :is(.fi-tabs, .c-tabs, .c-chips, .fi-ta-content-ctn)').forEach(strip);
+    document.addEventListener('scroll', (e) => { if (e.target.matches?.('.fi-tabs, .c-tabs, .c-chips, .fi-ta-content-ctn')) strip(e.target) }, { capture: true, passive: true });
     // Measured again when a size changes; that is also how something hidden, in a tab or a dialog, is met when it shows.
     let soon;
     const sizes = new ResizeObserver(() => { cancelAnimationFrame(soon); soon = requestAnimationFrame(fit) });
     const fit = () => { wideTables(); longTexts(); cutValues(); strips(); document.querySelectorAll(`#fi-main-content, ${LONG}, .fi-input-wrp select`).forEach((n) => sizes.observe(n)) };
     document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(() => { quietCells(); fit() })));
-    const start = () => { quietCells(); fit(); kept = null; dress(); drawStars() };
+    // The open tab and area are in view, also the last of many on a small screen.
+    const openTab = () => {
+        for (const row of document.querySelectorAll('.c-tabs, .c-rail')) {
+            const here = $('[aria-current]', row)?.getBoundingClientRect(), all = row.getBoundingClientRect();
+            if (here) row.scrollBy({ left: here.left + here.width / 2 - all.left - all.width / 2, top: here.top + here.height / 2 - all.top - all.height / 2, behavior: 'instant' });
+        }
+    };
+    const start = () => { openTab(); quietCells(); fit(); kept = null; dress(); drawStars() };
     // A page change without a reload: a screen reader hears the new page, and Tab goes on from there.
     let first = true;
     document.addEventListener('livewire:navigating', (e) => e.detail?.onSwap?.(dress)); // Before the new page is drawn.

@@ -11,7 +11,7 @@ It is in the Docker image, and `install.sh` copies it into Paymenter. Then:
 1. Admin → Extensions → **Install Extension** → Paywarr Seasons → **Install**.
 2. Open it, turn on **Enabled** and save.
 3. Everything else is on one page, **Seasons**: Paywarr Console →
-   Experiences → Seasons, or *Settings* on Seasons in the Integration Center.
+   Experience → Seasons, or *Settings* on Seasons in the Integration Center.
    In the classic admin: Paywarr: Mail and offers → Seasons.
 
 ## The page Seasons

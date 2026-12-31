@@ -7,8 +7,8 @@ use Filament\Resources\Resource;
 use Throwable;
 
 /**
- * Where everything is: goals, their sections and every admin page in them. A page not named here (another
- * extension's, or a new one) is still shown, under Integrations. Access is always the page's own.
+ * Where everything is: ten areas, their menu items and every admin page in them. A page not named here (another
+ * extension's, or a new one) is still shown, under Settings, Extensions. Access is always the page's own.
  */
 final class Map
 {
@@ -19,67 +19,127 @@ final class Map
     private const E = 'Paymenter\\Extensions\\Others\\PaywarrSeasons\\Admin\\Pages\\Seasons';
     private const N = __NAMESPACE__ . '\\Admin\\Pages\\';
 
-    /** goal => [label, icon, [section => [class => [label or null, words to find it by]]]] */
+    /** area => [label, icon, [menu item => [class => [the page's name, or null for its own, words to find it by]]]]. An item with several pages shows them as tabs. */
     public const GOALS = [
-        'today' => ['Dashboard', 'ri-dashboard-3-line', ['' => [self::N . 'Today' => [null, 'today home overview start']]]],
-        'customers' => ['Customers', 'ri-user-3-line', [
-            '' => [self::N . 'Customers' => [null, 'people users clients'], self::R . 'ServiceResource' => ['Subscriptions', 'services renewals'],
-                self::R . 'ServiceCancellationResource' => ['Cancellations', 'churn leaving']],
-            'Retention' => [self::W . 'AtRisk' => ['At risk', 'churn'],
-                self::W . 'Free' => ['Free access', 'complimentary gift'], self::W . 'Paid' => ['Moved to paid', 'trial conversion'], self::W . 'Prices' => ['Price changes', 'increase']],
-            'Records' => [self::R . 'UserResource' => ['All accounts', 'users staff credits impersonate'], self::R . 'CustomPropertyResource' => ['Customer fields', 'custom properties']],
+        'today' => ['Overview', 'ri-dashboard-3-line', [
+            'Dashboard' => [self::N . 'Today' => [null, 'today home overview start']],
         ]],
-        'catalog' => ['Catalog', 'ri-stack-line', [
-            '' => [self::N . 'Catalog' => [null, 'products categories options sets shop order']],
-            'Lists' => [self::R . 'ProductResource' => ['Products', 'plans pricing'], self::R . 'CategoryResource' => ['Categories', 'groups'],
-                self::R . 'ConfigOptionResource' => ['Options', 'custom config options extras variables']],
-            'Offers' => [self::R . 'CouponResource' => ['Coupons', 'discount'], self::W . 'Codes' => ['Discount codes', 'coupon gift'], self::W . 'Campaigns' => ['Campaigns', 'promotion'], self::W . 'Referrals' => ['Referrals', 'invite a friend']],
+        'customers' => ['Customers', 'ri-user-3-line', [
+            'Customers' => [
+                self::N . 'Customers' => [null, 'people users clients'],
+                self::R . 'UserResource' => ['All accounts', 'users staff credits impersonate'],
+                self::W . 'AtRisk' => ['At risk', 'churn'],
+            ],
+            'Subscriptions' => [self::R . 'ServiceResource' => ['Subscriptions', 'services renewals'], self::R . 'ServiceCancellationResource' => ['Cancellations', 'churn leaving']],
+            'Access' => [
+                self::N . 'Access' => ['Access methods', 'ways in overview applications seats'],
+                self::W . 'ShopAccess' => ['Applications and seats', 'shop access premium portal texts'],
+                self::W . 'Invitations' => ['Invitations', 'links codes'],
+                self::W . 'Waitlist' => ['Waiting list', 'queue'],
+            ],
+            'Free access' => [self::W . 'Free' => ['Free access', 'complimentary gift'], self::W . 'Paid' => ['Moved to paid', 'trial conversion']],
+            'Support' => [self::R . 'TicketResource' => ['Tickets', 'helpdesk replies']],
+        ]],
+        'sales' => ['Sales', 'ri-store-2-line', [
+            'Catalog' => [
+                self::N . 'Catalog' => [null, 'products categories options sets shop order'],
+                self::R . 'ProductResource' => ['Products', 'plans pricing'],
+                self::R . 'CategoryResource' => ['Categories', 'groups'],
+                self::R . 'ConfigOptionResource' => ['Options', 'custom config options extras variables'],
+            ],
+            'Discount codes' => [self::R . 'CouponResource' => ['Coupons', 'discount'], self::W . 'Codes' => ['Discount codes', 'coupon gift']],
+            'Campaigns' => [self::W . 'Campaigns' => ['Campaigns', 'promotion']],
+            'Referrals' => [self::W . 'Referrals' => ['Referrals', 'invite a friend']],
+            'Price changes' => [self::W . 'Prices' => ['Price changes', 'increase']],
         ]],
         'money' => ['Money', 'ri-wallet-3-line', [
-            '' => [self::N . 'Money' => ['Overview', 'finance revenue cash outstanding'], self::R . 'InvoiceResource' => ['Invoices', 'bills'], self::R . 'InvoiceTransactions\\InvoiceTransactionResource' => ['Payments', 'transactions refunds'],
-                self::R . 'AdjustmentNoteResource' => ['Credit notes', 'adjustment'], self::R . 'OrderResource' => ['Orders', 'purchases']],
-            'Setup' => [self::R . 'GatewayResource' => ['Payment methods', 'gateways stripe paypal bitcoin monero'], self::R . 'CurrencyResource' => ['Currencies', ''], self::R . 'TaxRateResource' => ['Taxes', 'vat']],
+            'Overview' => [self::N . 'Money' => ['Overview', 'finance revenue cash outstanding']],
+            'Invoices' => [self::R . 'InvoiceResource' => ['Invoices', 'bills']],
+            'Payments' => [self::R . 'InvoiceTransactions\\InvoiceTransactionResource' => ['Payments', 'transactions refunds']],
+            'Orders' => [self::R . 'OrderResource' => ['Orders', 'purchases']],
+            'Credit notes' => [self::R . 'AdjustmentNoteResource' => ['Credit notes', 'adjustment']],
         ]],
-        'access' => ['Access', 'ri-key-2-line', [
-            '' => [self::N . 'Access' => ['Access methods', 'ways in overview applications seats'], self::W . 'ShopAccess' => ['Applications and seats', 'shop access premium portal texts'], self::W . 'Invitations' => ['Invitations', 'links codes'],
-                self::W . 'Waitlist' => ['Waiting list', 'queue']],
-            'Media accounts' => [self::W . 'Customers' => ['Account setup', 'provisioning media wizarr invitation status plex'], self::W . 'Users' => ['Server users', 'media accounts'], self::W . 'Sharing' => ['Streams and sharing', 'limits'], self::W . 'Plex' => ['Plex shares', 'audit']],
+        'media' => ['Media', 'ri-film-line', [
+            'Servers' => [
+                self::W . 'Status' => ['Server status', 'online connections answers'],
+                self::R . 'ServerResource' => ['All servers', 'service media jellyfin plex emby silo panel'],
+                self::W . 'Capacity' => ['Capacity', 'seats limits'],
+                self::W . 'Libraries' => ['Libraries', 'products'],
+            ],
+            'Accounts' => [
+                self::W . 'Customers' => ['Account setup', 'provisioning media wizarr invitation status plex'],
+                self::W . 'Users' => ['Server users', 'media accounts'],
+                self::W . 'Plex' => ['Plex shares', 'audit'],
+            ],
+            'Streams and sharing' => [self::W . 'Sharing' => ['Streams and sharing', 'limits']],
+            'Media operations' => [self::W . 'MediaOperations' => ['Media operations', 'requests downloads sonarr radarr prowlarr uptime kuma subtitles indexers']],
+            'Most wanted' => [self::W . 'Wishes' => ['Most wanted', 'requests']],
         ]],
         'communication' => ['Communication', 'ri-megaphone-line', [
-            '' => [self::W . 'Messages' => ['Write to customers', 'message broadcast'], self::W . 'MailSent' => ['Sent', 'history'],
-                self::W . 'MailRecipients' => ['Recipients', 'newsletter'], self::W . 'WhatsNew' => ["What's new", 'news']],
-            'Email templates' => [self::W . 'Mails' => ['Automatic mail', 'reminders welcome'], self::R . 'NotificationTemplateResource' => ['Notification texts', 'templates notification email'], self::W . 'MailDesign' => ['Mail design', '']],
+            'Messages' => [
+                self::W . 'Messages' => ['Write to customers', 'message broadcast'],
+                self::W . 'MailSent' => ['Sent', 'history'],
+                self::W . 'MailRecipients' => ['Recipients', 'newsletter'],
+            ],
+            'Email templates' => [
+                self::W . 'Mails' => ['Automatic mail', 'reminders welcome'],
+                self::R . 'NotificationTemplateResource' => ['Notification texts', 'templates notification email'],
+                self::W . 'MailDesign' => ['Mail design', ''],
+            ],
+            "What's new" => [self::W . 'WhatsNew' => ["What's new", 'news']],
+            'Status page' => [self::W . 'Notices' => ['Status page', 'incident maintenance']],
+            'Help page' => [self::W . 'Help' => ['Help page', 'guides faq']],
         ]],
-        'experiences' => ['Experiences', 'ri-sparkling-2-line', [
-            '' => [self::W . 'Parties' => ['Movie nights', 'events'], self::W . 'Challenges' => ['Challenges', '']],
-            'Media Center' => [self::W . 'MediaOperations' => ['Media operations', 'requests downloads sonarr radarr prowlarr uptime kuma subtitles indexers']],
-            'Through the year' => [self::E . 'Effects' => ['Seasons', 'effects snow seasonal halloween easter schedule'], self::E . 'EventCards' => ['Event cards', ''], self::E . 'Votes' => ['Votes', 'poll']],
-            'Christmas' => [self::E . 'Calendar' => ['Christmas calendar', 'advent'], self::E . 'Rewards' => ['Christmas rewards', ''], self::E . 'Winners' => ['Christmas winners', '']],
-        ]],
-        'design' => ['Design', 'ri-palette-line', [
-            '' => ['Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio' => ['Theme Studio', 'design appearance theme colors eclipse meridian nova ember jade crimson']],
+        'experience' => ['Experience', 'ri-sparkling-2-line', [
+            'Theme Studio' => [
+                'Paymenter\\Extensions\\Others\\PaywarrThemeStudio\\Admin\\Pages\\ThemeStudio' => ['Theme Studio', 'design appearance theme colors eclipse meridian nova ember jade crimson'],
+            ],
+            'Seasons' => [self::E . 'Effects' => ['Seasons', 'effects snow seasonal halloween easter schedule']],
+            'Christmas calendar' => [self::E . 'Calendar' => ['Christmas calendar', 'advent'], self::E . 'Rewards' => ['Christmas rewards', ''], self::E . 'Winners' => ['Christmas winners', '']],
+            'Movie nights' => [self::W . 'Parties' => ['Movie nights', 'events']],
+            'Challenges' => [self::W . 'Challenges' => ['Challenges', '']],
+            'Cards and votes' => [self::E . 'EventCards' => ['Event cards', ''], self::E . 'Votes' => ['Votes', 'poll']],
         ]],
         'insights' => ['Insights', 'ri-line-chart-line', [
-            '' => [self::W . 'Insights' => ['Insights', 'income revenue retention statistics figures trends'], self::W . 'Reports' => ['Monthly reports', 'revenue'], self::W . 'Satisfaction' => ['Satisfaction', 'nps feedback'], self::W . 'Wishes' => ['Most wanted', 'requests']],
-            'Viewing' => [self::T . 'Customers' => ['Viewing per customer', 'playback stats'], self::T . 'Servers' => ['Viewing per server', 'playback stats'], self::T . 'Trends' => ['Rankings and trends', 'popular']],
+            'The shop' => [self::W . 'Insights' => ['Insights', 'income revenue retention statistics figures trends']],
+            'Monthly reports' => [self::W . 'Reports' => ['Monthly reports', 'revenue']],
+            'Viewing' => [
+                self::T . 'Customers' => ['Viewing per customer', 'playback stats'],
+                self::T . 'Servers' => ['Viewing per server', 'playback stats'],
+                self::T . 'Trends' => ['Rankings and trends', 'popular'],
+            ],
+            'Satisfaction' => [self::W . 'Satisfaction' => ['Satisfaction', 'nps feedback']],
         ]],
-        'support' => ['Support', 'ri-customer-service-2-line', [
-            '' => [self::R . 'TicketResource' => ['Tickets', 'helpdesk replies'], self::W . 'Help' => ['Help page', 'guides faq'], self::W . 'Notices' => ['Status page', 'incident maintenance']],
+        'settings' => ['Settings', 'ri-equalizer-line', [
+            'All settings' => [
+                self::N . 'Setup' => ['Shop settings', 'configuration general'],
+                self::W . 'Settings' => ['Membership settings', 'paywarr reminders loyalty discord'],
+                self::R . 'GatewayResource' => ['Payment methods', 'gateways stripe paypal bitcoin monero'],
+                self::R . 'CurrencyResource' => ['Currencies', ''],
+                self::R . 'TaxRateResource' => ['Taxes', 'vat'],
+            ],
+            'Integrations' => [self::N . 'Integrations' => ['Integration Center', 'connect btcpay monero discord silo plugins sonarr radarr lidarr prowlarr bazarr uptime kuma seerr tracearr tautulli']],
+            'Team' => [self::R . 'RoleResource' => ['Team roles', 'permissions staff']],
+            'API and sign-in' => [self::R . 'ApiResource' => ['API keys', 'token'], self::R . 'OauthClientResource' => ['Sign-in clients', 'oauth']],
+            'Customer fields' => [self::R . 'CustomPropertyResource' => ['Customer fields', 'custom properties']],
+            'Extensions' => [self::R . 'ExtensionResource' => ['Extension records', 'modules install advanced']],
         ]],
-        'integrations' => ['Integrations', 'ri-plug-2-line', [
-            '' => [self::N . 'Integrations' => ['Integration Center', 'connect btcpay monero discord silo plugins sonarr radarr lidarr prowlarr bazarr uptime kuma seerr tracearr tautulli']],
-            'Media servers' => [self::R . 'ServerResource' => ['All servers', 'service media jellyfin plex emby silo panel'], self::W . 'Libraries' => ['Libraries', 'products'], self::W . 'Capacity' => ['Capacity', 'seats limits'],
-                self::W . 'Status' => ['Server status', 'online connections answers']],
-        ]],
-        'system' => ['System', 'ri-equalizer-line', [
-            '' => [self::N . 'Setup' => ['Shop settings', 'configuration general'], self::W . 'Settings' => ['Membership settings', 'paywarr reminders loyalty discord'], self::R . 'RoleResource' => ['Team roles', 'permissions staff'],
-                self::R . 'ApiResource' => ['API keys', 'token'], self::R . 'OauthClientResource' => ['Sign-in clients', 'oauth']],
-            'Health' => [self::W . 'Checks' => ['Checks', 'problems setup'],
-                self::C . 'CronStats' => ['Scheduled jobs', 'cron'], self::R . 'FailedJobResource' => ['Failed jobs', 'queue']],
-            'Logs' => [self::R . 'Audits\\AuditResource' => ['Audit log', 'history changes'], self::R . 'EmailLogResource' => ['Mail log', 'emails'], self::R . 'ErrorLogResource' => ['Error log', 'debug'], self::R . 'HttpLogResource' => ['HTTP log', 'debug']],
-            'Maintenance' => [self::R . 'ExtensionResource' => ['Extension records', 'modules install advanced'], self::W . 'Updates' => ['Updates', 'paywarr paymenter channel compatibility version'], self::W . 'Backup' => ['Backup', 'restore export'], self::N . 'About' => ['About', 'version licence credits']],
+        'system' => ['System', 'ri-pulse-line', [
+            'Health' => [self::W . 'Checks' => ['Checks', 'problems setup'], self::C . 'CronStats' => ['Scheduled jobs', 'cron'], self::R . 'FailedJobResource' => ['Failed jobs', 'queue']],
+            'Logs' => [
+                self::R . 'Audits\\AuditResource' => ['Audit log', 'history changes'],
+                self::R . 'EmailLogResource' => ['Mail log', 'emails'],
+                self::R . 'ErrorLogResource' => ['Error log', 'debug'],
+                self::R . 'HttpLogResource' => ['HTTP log', 'debug'],
+            ],
+            'Updates' => [self::W . 'Updates' => ['Updates', 'paywarr paymenter channel compatibility version']],
+            'Backup' => [self::W . 'Backup' => ['Backup', 'restore export']],
+            'About' => [self::N . 'About' => ['About', 'version licence credits']],
         ]],
     ];
+
+    /** These stand apart, at the end of the menu. */
+    public const LOW = ['settings', 'system'];
 
     /** Not in the navigation, and where its function is instead. */
     public const ELSEWHERE = [
@@ -96,28 +156,30 @@ final class Map
         'App\\Admin\\Clusters\\Services' => 'Groups pages only',
     ];
 
-    /** @return array<string, array{label: string, icon: string, sections: array<string, list<array>>}> goals this person may open */
+    /** @return array<string, array{label: string, icon: string, items: array<string, array{label: string, url: string, badge: ?string, tone: string, pages: list<array>}>}> what this person may open */
     public static function goals(): array
     {
         $attributes = request()->attributes;
         if ($attributes->has('paywarr.console.map')) {
             return $attributes->get('paywarr.console.map');
         }
+        $all = self::GOALS;
+        foreach (self::unplaced() as $class) {
+            $all['settings'][2]['Extensions'][$class] = [null, 'extension module'];
+        }
         $goals = [];
-        foreach (self::GOALS as $id => [$label, $icon, $sections]) {
-            foreach ($sections as $section => $pages) {
+        foreach ($all as $id => [$label, $icon, $items]) {
+            foreach ($items as $item => $pages) {
+                $open = [];
                 foreach ($pages as $class => [$name, $words]) {
                     if ($place = self::place($class, $name, $words)) {
-                        $goals[$id] ??= ['label' => __($label), 'icon' => $icon, 'sections' => []];
-                        $goals[$id]['sections'][$section === '' ? '' : __($section)][] = $place;
+                        $open[] = $place;
                     }
                 }
-            }
-        }
-        foreach (self::unplaced() as $class) {
-            if ($place = self::place($class, null, 'extension module')) {
-                $goals['integrations'] ??= ['label' => __('Integrations'), 'icon' => 'ri-plug-2-line', 'sections' => []];
-                $goals['integrations']['sections'][__('Added by modules')][] = $place;
+                if ($open) {
+                    $goals[$id] ??= ['label' => __($label), 'icon' => $icon, 'items' => []];
+                    $goals[$id]['items'][$item] = ['label' => __($item), 'url' => $open[0]['url'], 'pages' => $open] + self::badge($open);
+                }
             }
         }
         $attributes->set('paywarr.console.map', $goals);
@@ -125,12 +187,32 @@ final class Map
         return $goals;
     }
 
+    /** One number for a menu item: the pages' own, added up, in the color of the most urgent. @return array{badge: ?string, tone: string} */
+    private static function badge(array $pages): array
+    {
+        $with = array_values(array_filter($pages, fn ($page) => $page['badge'] !== null));
+        if (!$with) {
+            return ['badge' => null, 'tone' => 'gray'];
+        }
+        $tones = array_column($with, 'tone');
+        $tone = current(array_intersect(['danger', 'warning'], $tones)) ?: $tones[0];
+        $numbers = array_column($with, 'badge');
+
+        return ['badge' => count($with) > 1 && array_filter($numbers, 'ctype_digit') === $numbers ? (string) array_sum($numbers) : (string) $numbers[0], 'tone' => $tone];
+    }
+
+    /** The areas of the bar on a phone: the first four of these this person has. @return list<string> */
+    public static function bar(): array
+    {
+        return array_slice(array_values(array_unique(array_intersect(['today', 'customers', 'money', 'media', ...array_keys(self::GOALS)], array_keys(self::goals())))), 0, 4);
+    }
+
     /** Panel pages no goal names: nothing an extension adds may disappear. @return list<class-string> */
     public static function unplaced(): array
     {
         $known = array_keys(self::ELSEWHERE);
-        foreach (self::GOALS as [, , $sections]) {
-            foreach ($sections as $pages) {
+        foreach (self::GOALS as [, , $items]) {
+            foreach ($items as $pages) {
                 array_push($known, ...array_keys($pages));
             }
         }
@@ -139,7 +221,7 @@ final class Map
         return array_values(array_diff([...$panel->getResources(), ...$panel->getPages()], $known));
     }
 
-    /** An address opened from the Integration Center: the console stays under Integrations. */
+    /** An address opened from the Integration Center: the console stays at Integrations. */
     public static function fromCenter(string $url): string
     {
         return $url . (str_contains($url, '?') ? '&' : '?') . 'from=integrations';
@@ -150,11 +232,11 @@ final class Map
         return request()->query('from') === 'integrations' && Admin\Pages\Integrations::canAccess();
     }
 
-    /** The goal and page open now: [goal id, place] or [null, null]. */
+    /** What is open now: [area, menu item, page, whether it is that page itself and not something in it], or four times nothing. */
     public static function current(): array
     {
-        if (self::isFromCenter() && ($center = self::goals()['integrations']['sections'][''][0] ?? null)) {
-            return ['integrations', $center];
+        if (self::isFromCenter() && ($center = self::goals()['settings']['items']['Integrations'] ?? null)) {
+            return ['settings', 'Integrations', $center['pages'][0], false];
         }
         $request = \Filament\Support\original_request();
         $route = (string) $request->route()?->getName();
@@ -162,13 +244,13 @@ final class Map
         if (($thing = $request->route('thing')) && is_string($thing) && isset(Guide::THINGS[$thing])) {
             $route = Guide::THINGS[$thing][0]::getResource()::getRouteBaseName(Filament::getPanel('admin')) . '.';
         }
-        $best = [null, null];
+        $best = [null, null, null, false];
         $length = 0;
         foreach (self::goals() as $id => $goal) {
-            foreach ($goal['sections'] as $places) {
-                foreach ($places as $place) {
-                    if (($route === $place['route'] || str_starts_with($route, $place['route'] . '.')) && strlen($place['route']) > $length) {
-                        [$best, $length] = [[$id, $place], strlen($place['route'])];
+            foreach ($goal['items'] as $item => ['pages' => $pages]) {
+                foreach ($pages as $page) {
+                    if (($route === $page['route'] || str_starts_with($route, $page['route'] . '.')) && strlen($page['route']) > $length) {
+                        [$best, $length] = [[$id, $item, $page, in_array($route, [$page['route'], $page['route'] . '.index'], true)], strlen($page['route'])];
                     }
                 }
             }
@@ -188,8 +270,8 @@ final class Map
         }
         $resource = method_exists($page, 'getResource') ? $page::getResource() : null;
         $own = $resource ? $resource::getTitleCasePluralModelLabel() : $page::getNavigationLabel();
-        foreach (self::GOALS as [, , $sections]) {
-            foreach ($sections as $pages) {
+        foreach (self::GOALS as [, , $items]) {
+            foreach ($items as $pages) {
                 $name = $pages[$resource ?? $page::class][0] ?? null;
                 if ($name !== null && strcasecmp($own, $heading) === 0) {
                     return __($name);
