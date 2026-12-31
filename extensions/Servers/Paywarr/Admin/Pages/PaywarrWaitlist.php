@@ -42,7 +42,7 @@ class PaywarrWaitlist extends Page implements HasTable
 
     public function getSubheading(): ?string
     {
-        return 'When a product is sold out (Capacity), visitors can join this list. When seats open, as many as there are free seats get a mail, in turn; ' . Paywarr::WAITLIST_HOLD_HOURS . ' hours later, if a seat is still free, the next. The shop is open to everyone then, so it is first come. Those who order leave the list by themselves.';
+        return 'When a product is sold out, visitors can join this list. When there are seats again, as many as there are free seats get a mail, in turn; ' . Paywarr::WAITLIST_HOLD_HOURS . ' hours later, if a seat is still free, the next. The shop is open to everyone then, so it is first come. Those who order leave the list by themselves.';
     }
 
     public function content(Schema $schema): Schema
@@ -65,10 +65,17 @@ class PaywarrWaitlist extends Page implements HasTable
             };
             $entries[] = TextEntry::make("seats_$n")->label($row['name'])->state($says)->badge()->color($color)->helperText(match (true) {
                 $products === '' => __('No product gives access to it.'),
-                $row['max'] === null => __('Never full, so it closes no sale: :products', ['products' => $products]),
+                $row['max'] === null => __('Sold by each product\'s own In stock: :products', ['products' => $products]),
                 $row['free'] === 0 => __('Sold out, and takes names: :products', ['products' => $products]),
                 default => __('Products: :products', ['products' => $products]),
             });
+        }
+        foreach (Product::whereNotNull('stock')->whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->orderBy('name')->get() as $product) {
+            if (!Paywarr::stockIsManaged((int) $product->id)) {
+                $entries[] = TextEntry::make("stock_$product->id")->label($product->name)->badge()
+                    ->state($product->stock > 0 ? __(':count in stock', ['count' => $product->stock]) : __('Sold out'))->color(match (true) { $product->stock <= 0 => 'danger', $product->stock <= 3 => 'warning', default => 'success' })
+                    ->helperText($product->hidden ? __('Not in the shop.') : __('The number is on the product.'));
+            }
         }
         if ($silent > 0) {
             $entries[] = TextEntry::make('seats_silent')->label(__('Does not answer'))->state(__('Unknown'))->badge()->color('gray')
@@ -76,7 +83,7 @@ class PaywarrWaitlist extends Page implements HasTable
         }
 
         return Section::make(__('When the list opens'))
-            ->description(__('A product is sold out when one of its media servers is full. Users, unused invitations and unpaid orders all count. Checked every 5 minutes.'))
+            ->description(__('A product is sold out when one of its media servers is full, or when its own In stock is 0. One of the two is enough. A maximum counts users, unused invitations and unpaid orders.'))
             ->headerActions([Action::make('capacity')->label(__('Set maximum'))->icon('ri-group-line')->color('gray')->url(PaywarrCapacity::getUrl())])
             ->schema($entries ?: [TextEntry::make('seats_none')->hiddenLabel()->state(__('No media server can be counted right now.'))])
             ->columns(['md' => 2, 'xl' => 3]);
@@ -101,7 +108,7 @@ class PaywarrWaitlist extends Page implements HasTable
             ])
             ->recordActions([
                 Action::make('mail')->label('Offer a seat now')->icon('ri-mail-send-line')->requiresConfirmation()
-                    ->modalDescription('Mails them that a seat is free, even if the product is still full. Raise the maximum under Capacity first, or they can\'t order.')
+                    ->modalDescription('Mails them that a seat is free, even if the product is still full. Make a seat first (In stock on the product, or the maximum of its media server), or they can\'t order.')
                     ->visible(fn () => (bool) Auth::user()?->hasPermission('admin.services.update'))
                     ->action(function (array $record) {
                         $all = Paywarr::waitlist();
@@ -122,6 +129,6 @@ class PaywarrWaitlist extends Page implements HasTable
                     }),
             ])
             ->emptyStateHeading('Nobody is waiting')
-            ->emptyStateDescription('The list opens on a product\'s page when it is sold out (Capacity).');
+            ->emptyStateDescription('The list opens on a product\'s page when it is sold out.');
     }
 }

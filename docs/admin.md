@@ -411,8 +411,13 @@ users + unused invitations + unpaid orders. **Set maximum** gives a server a
 number of seats; Paywarr then keeps the Paymenter stock of the products on it
 at the free seats (every 5 minutes, and right after you save), so a full server
 shows "out of stock" in the shop. A product on several servers gets the fewest
-free. Removing the maximum makes the stock unlimited again. Products without a
-maximum are left alone.
+free. Removing the maximum makes the stock unlimited again. Without a maximum,
+**In stock** on each product counts instead: how many more can be sold. Use one of
+the two. A maximum fits a server that people also reach without buying; In stock
+is enough when everyone buys in the shop.
+
+The waiting list opens when a product is sold out either way. To stop a sale
+without a list, keep the product out of the shop.
 
 **Paywarr → Waiting list** (Customers): who waits for which product, and who was
 mailed. **Offer a seat now** mails one by hand; **Remove** takes them off.

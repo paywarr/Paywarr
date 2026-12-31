@@ -216,7 +216,32 @@ try {
     $plan->stock = 0;
     $check($card() === 'Join the waiting list', 'a full server: the way to the list');
     Paywarr::storePut('capacity_managed', []);
-    $check($card() === null, 'sold out by hand: no list');
+    $check($card() === 'Join the waiting list', 'its own stock is 0: the same way');
+    // Its own number, without any maximum: nobody is mailed while it is 0, one for one seat, nobody while it is kept out of the shop.
+    Paywarr::storePut('capacity', []);
+    Paywarr::storePut('waitlist', []);
+    Mail::fake();
+    Setting::updateOrCreate(['key' => 'mail_disable', 'settingable_type' => null], ['value' => false, 'type' => 'boolean']);
+    $fresh();
+    Paywarr::joinWaitlist($plan->id, 'first@example.com');
+    Paywarr::joinWaitlist($plan->id, 'second@example.com', null, time() + 5);
+    $mailed = function (?int $stock, bool $hidden = false) use ($plan): int {
+        $plan->forceFill(['stock' => $stock, 'hidden' => $hidden])->save();
+        (new Paywarr([]))->runCapacity();
+
+        return count(array_filter(Paywarr::waitlist(), fn (array $one) => $one['mailed'] !== null));
+    };
+    $check($mailed(0) === 0, 'still sold out');
+    $check($mailed(5, true) === 0, 'not in the shop');
+    $check($mailed(1) === 1 && $mailed(1) === 1, 'one seat: one person, once');
+    $check($mailed(null) === 2, 'no limit: everyone');
+    $check($plan->fresh()->stock === null, 'the shop\'s own number is never changed');
+    // The product's page says who fills the number in.
+    $edit = fn () => html_entity_decode(Livewire\Livewire::test(Paymenter\Extensions\Others\PaywarrConsole\Guided\EditProduct::class, ['record' => $plan->getRouteKey()])->html());
+    $check(str_contains($edit(), 'How many more can be sold.') && !str_contains($edit(), 'Filled in by Paywarr'), 'its own number');
+    Paywarr::storePut('capacity_managed', [$plan->id]);
+    $check(str_contains($edit(), 'Filled in by Paywarr'), 'the maximum of its media server');
+    Paywarr::storePut('capacity_managed', []);
 
     // Only what a person may open.
     Auth::login(User::where('email', 'desk@example.com')->firstOrFail());
