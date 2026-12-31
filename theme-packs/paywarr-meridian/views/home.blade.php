@@ -83,6 +83,7 @@
                         <a class="mr-button {{ $product['popular'] ? '' : 'is-ghost' }}" href="{{ $product['buy'] }}" wire:navigate>{{ __($h . 'choose') }}<span class="sr-only"> {{ $product['name'] }}</span></a>
                         @else
                         <span class="mr-muted">{{ __($h . 'sold_out') }}</span>
+                        @if($product['waitlist'])<a class="mr-button is-ghost" href="{{ $product['url'] }}" wire:navigate>{{ $product['waitlist'] }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
                         @endif
                     </div>
                 </article>

@@ -60,6 +60,7 @@ return function ($product, $category, ?array $store = null): array {
         [...array_values($facts), ...array_map('ucfirst', $info['types'] ?? [])],
         'strcasecmp',
     ));
+    $paywarr = 'Paymenter\\Extensions\\Servers\\Paywarr\\Paywarr';
     $image = $product->image ?: ($category->image ?? null);
     $image = $image ? Storage::url($image) : (require __DIR__ . '/picture.php')('art_product');
 
@@ -81,6 +82,8 @@ return function ($product, $category, ?array $store = null): array {
         'trial' => (int) ($info['trial_days'] ?? 0),
         'available' => $product->stock !== 0 && $plan !== null,
         'stock' => $product->stock,
+        // Sold out, but its page takes names: the words of the button that leads there.
+        'waitlist' => $product->stock === 0 && is_callable([$paywarr, 'waitlistWord']) ? $paywarr::waitlistWord($product) : null,
         'url' => route('products.show', ['category' => $category, 'product' => $product->slug]),
         'buy' => route('products.checkout', ['category' => $category, 'product' => $product->slug]),
     ];

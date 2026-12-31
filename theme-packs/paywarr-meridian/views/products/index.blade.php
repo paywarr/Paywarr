@@ -40,7 +40,8 @@
                 @else
                 <span class="mr-muted">{{ __('paywarr-theme::home.sold_out') }}</span>
                 @endif
-                @unless($product['available'] && theme('direct_checkout', false))<a class="mr-text-link" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}</a>@endunless
+                @if($product['waitlist'])<a class="mr-button is-ghost" href="{{ $product['url'] }}" wire:navigate>{{ $product['waitlist'] }}<span class="sr-only"> {{ $product['name'] }}</span></a>
+                @elseif(!$product['available'] || !theme('direct_checkout', false))<a class="mr-text-link" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}</a>@endif
             </div>
         </article>
         @endforeach

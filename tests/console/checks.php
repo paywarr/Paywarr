@@ -207,6 +207,17 @@ try {
     }
     Illuminate\Support\Facades\Cache::forget('paywarr:admin:inventory');
 
+    // The button on a product's card: only while its page takes names.
+    $plan = App\Models\Product::whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->with('category')->firstOrFail();
+    $card = fn () => (require base_path('themes/paywarr/data/product.php'))($plan, $plan->category)['waitlist'];
+    Paywarr::storePut('capacity_managed', [$plan->id]);
+    $plan->stock = 3;
+    $check($card() === null, 'nothing to wait for while there are seats');
+    $plan->stock = 0;
+    $check($card() === 'Join the waiting list', 'a full server: the way to the list');
+    Paywarr::storePut('capacity_managed', []);
+    $check($card() === null, 'sold out by hand: no list');
+
     // Only what a person may open.
     Auth::login(User::where('email', 'desk@example.com')->firstOrFail());
     $fresh();

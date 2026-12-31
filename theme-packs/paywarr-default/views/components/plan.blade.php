@@ -10,6 +10,7 @@
     @if($product['features'])<ul class="pd-has">@foreach($product['features'] as $feature)<li><x-ri-check-line aria-hidden="true" />{{ $feature }}</li>@endforeach</ul>@endif
     <div class="pd-plan-foot">
         @if($product['available'])<a class="pd-btn {{ $product['popular'] ? 'is-main' : '' }}" href="{{ $product['buy'] }}" wire:navigate>{{ __($h . 'choose') }}<span class="sr-only"> {{ $product['name'] }}</span></a>
-        @else<span class="pd-soft">{{ __($h . 'sold_out') }}</span>@endif
+        @else<span class="pd-soft">{{ __($h . 'sold_out') }}</span>
+        @if($product['waitlist'])<a class="pd-btn" href="{{ $product['url'] }}" wire:navigate>{{ $product['waitlist'] }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif @endif
     </div>
 </article>
