@@ -74,12 +74,16 @@ Paywarr, and the Docker image has it already.
      Silo works too.
 2. **Install it in Paymenter:** Admin → Extensions → **Available Extensions** →
    Paywarr Stats → **Install**.
-3. **Set it up:** open it, fill in **Tracearr URL (internal)** (e.g.
-   `http://192.168.1.10:3000`) and **Tracearr API key**, and/or **Silo URL
-   (internal)** (Silo's own port, e.g. `http://192.168.1.10:8090`) and **Silo
-   API key**. Turn on **Enabled** and save. Tracearr (or Tautulli) set in
-   Paywarr, or a Silo server in Paywarr? Then those fields can stay empty here:
-   Paywarr's are used.
+3. **Connect the source in Paywarr, not here:** Tracearr or Tautulli as a
+   connection (Paywarr → Settings → Connections, or the Integration Center), and
+   each Silo server under Servers. Paywarr Stats reads them all, several Silo
+   servers included. Then open Paywarr Stats, turn on **Enabled** and save.
+
+**From before:** a shop that filled in an address and key for Tracearr or Silo
+in Paywarr Stats itself keeps them, and they still win. Health → Checks has
+**Move Paywarr Stats' addresses**: it says what changes first, and can be put
+back for 30 days. What is exactly the same as in the shop is removed by itself.
+A Silo is only moved when the shop has a Silo server with a key.
 
 **My stats** then appears in the client area menu and in the top bar, next to
 Home and Shop, for customers with a Paywarr subscription.

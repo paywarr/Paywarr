@@ -20,9 +20,13 @@ final class PlaybackSessions
 
     private const POSITION_TOLERANCE_MS = 15000;
 
-    public static function tracearr(array $rows, ?PlaySource $source = null, ?SiloClient $silo = null, string $mapping = ''): array
+    public static function tracearr(array $rows, ?PlaySource $source = null, ?SiloClient $silo = null, string $mapping = '', array $silos = []): array
     {
-        if ($source !== null && $silo !== null) {
+        // Several Silo servers: each answers for the one in Tracearr that is certain to be it.
+        foreach ($source !== null ? array_filter($silos, fn ($one) => $one['linked']) : [] as $one) {
+            $rows = ($one['names'][0] ?? '') === '' ? $rows : self::excludeVerifiedExpirations($rows, $source, $one['client'], $one['names'][0]);
+        }
+        if ($source !== null && $silo !== null && !$silos) {
             $rows = self::excludeVerifiedExpirations($rows, $source, $silo, $mapping);
         }
 

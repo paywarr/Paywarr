@@ -179,7 +179,8 @@ what is wrong; a tick lets you go on without a test, for a service that is down.
 **Several of the same.** Seerr, Sonarr, Radarr, Lidarr, Prowlarr, Bazarr, Tracearr, Tautulli and Uptime Kuma can each be connected more than once, such as a
 Sonarr for 1080p and one for 4K. Each connection has its own name, address, key, settings, test, health and switch, can
 be duplicated, and is deleted only after what uses it is named. One is the default; a media server or a product can use
-another. Discord, the Plex share audit, staff alerts and the uptime monitor are one per shop.
+another. Discord, staff alerts and the uptime monitor are one per shop. The Plex share audit reads the Plex media servers; it has a connection of
+its own only for a Plex behind Wizarr.
 
 **Media servers** are set up in one go: type, connection, libraries, accounts, limits, requests, products, summary. Only
 what the chosen type can do is shown, and libraries and groups come from the server. What is chosen there is what new

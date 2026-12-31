@@ -11,6 +11,10 @@ Paywarr continues its existing version series. Earlier releases remain available
   Unknown. What was never tested, cannot be tested or was last answered over two hours ago is Unknown, and no longer looks right. When the hourly run stops, that is
   shown as a fault. Needs action lists everything that waits; before, it stopped at three conversations and three invoices
   ([how](docs/admin-console.md#one-list-of-how-it-is-doing)).
+- **Each service is entered in one place.** Paywarr Stats reads every Silo server under Servers, not only one, and has no fields of its own for Tracearr and Silo in a
+  new shop. A shop that filled them in keeps them until *Move Paywarr Stats' addresses* under Checks is used, which says what changes and can be put back for 30 days
+  ([how](docs/stats.md)). *Plex shares* reads the Plex servers under Servers with the connection they have, several at once, and says when a connection is not the
+  owner's instead of showing that nobody has a share ([how](docs/admin.md#plex-share-audit)). Only Plex behind Wizarr needs an address and token of its own.
 - **Small faults in the admin:** Access methods says whether free access is in use and whether the waiting list takes names, not always "Open". Server status fits the
   page: when it was checked, how long it took and the error are under the status. Checks says in plain words which subscriptions could not be stopped. Two headings match
   their menu names in the classic admin, and a connection without an address no longer shows empty parentheses.

@@ -6,11 +6,15 @@ PORT="${PORT:-8767}"
 
 python3 tracearr_stub.py "$PORT" &
 STUB_PID=$!
-trap 'kill "$STUB_PID" 2>/dev/null || true' EXIT
+# A second Silo, with accounts and titles of the same numbers.
+python3 tracearr_stub.py "$((PORT + 1000))" &
+SECOND_PID=$!
+trap 'kill "$STUB_PID" "$SECOND_PID" 2>/dev/null || true' EXIT
 
 for _ in $(seq 1 50); do
-  curl -s --noproxy '*' -o /dev/null -X POST "http://127.0.0.1:$PORT/_test/reset" && break
+  curl -s --noproxy '*' -o /dev/null -X POST "http://127.0.0.1:$PORT/_test/reset" \
+    && curl -s --noproxy '*' -o /dev/null -X POST "http://127.0.0.1:$((PORT + 1000))/_test/reset" && break
   sleep 0.1
 done
 
-php run.php "$PORT"
+php run.php "$PORT" "$((PORT + 1000))"

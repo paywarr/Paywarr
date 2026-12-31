@@ -168,10 +168,16 @@ user ID, the selected connection and the changed fields.
 Set up Plex subscriptions in **Admin → Servers** by choosing **Plex** under **Connection type**.
 The optional audit compares Plex shares with Paywarr subscriptions. Open
 **Plex share audit** (at `/admin/paywarr-plex` before it appears in the menu),
-use **Sign in with Plex**, then choose a reachable server under **Find Plex**.
-For manual setup, enter **Plex audit URL** and **Plex audit token** in
-**Paywarr → Settings → Connections** (Integration Center in Paywarr Console). The audit page can test its connection
-and change the saved server.
+which reads each of those servers with the connection it already has. Nothing is entered
+twice. The connection must be the owner's: Plex answers any other account with an empty
+list, and the page says so instead of showing that nobody has a share. A server that
+cannot be read is named, and the others are still shown.
+
+Only when Plex is behind Wizarr, so there is no Plex server under Servers: use
+**Sign in with Plex** and **Find Plex** on the page, or enter **Plex audit URL** and
+**Plex audit token** in **Paywarr → Settings → Connections** (Integration Center in
+Paywarr Console). In a shop that has both, these are only the reserve for a server
+whose own connection could not read the shares.
 
 | Shown | Means |
 |---|---|

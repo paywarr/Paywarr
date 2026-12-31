@@ -26,6 +26,16 @@ final class PlaybackCheck
             && ($mapping === '' || $server === '' || strcasecmp($server, $mapping) === 0);
     }
 
+    /** Several Silo servers, each asked itself: whether one of them is where this stream from Tracearr plays. */
+    public static function covered(array $stream, array $silos): bool
+    {
+        $server = strtolower(trim((string) ($stream['server_name'] ?? '')));
+
+        // One in Tracearr that is not certain to be none of them could be shown twice.
+        return strtolower((string) ($stream['server_type'] ?? '')) === 'silo'
+            && ($server === '' || in_array($server, array_merge(...array_column($silos, 'names')), true) || array_filter($silos, fn ($silo) => $silo['watched'] && !$silo['linked']));
+    }
+
     /** The names of an account's media server, lower case: those Paywarr knows, else the one on the subscription. */
     public static function servers(array $account): array
     {

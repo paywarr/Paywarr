@@ -147,7 +147,7 @@ function consoleViews(): array
 test('admin console: every text is in Danish too', function () {
     $texts = [];
     $files = [...consoleViews(), ...glob(consoleDir() . '*.php'), ...glob(consoleDir() . '*/*.php'), ...glob(consoleDir() . 'Admin/Pages/*.php')];
-    array_push($files, dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Standing.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Pages/PaywarrChecks.php');
+    array_push($files, dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Standing.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Pages/PaywarrChecks.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/StatsConnections.php', dirname(consoleDir(), 2) . '/Servers/Paywarr/Admin/Pages/PaywarrPlex.php');
     foreach (array_unique($files) as $file) {
         preg_match_all("/(?:__|trans_choice)\\(\\(?(?:string\\) )?'((?:[^'\\\\]|\\\\.)*)'/", (string) file_get_contents($file), $found);
         array_push($texts, ...array_map('stripslashes', $found[1]));

@@ -14,6 +14,7 @@ require __DIR__ . '/../../extensions/Servers/Paywarr/TautulliClient.php';
 require __DIR__ . '/../../extensions/Servers/Paywarr/PlaySources.php';
 require __DIR__ . '/../../extensions/Servers/Paywarr/DailyFigures.php';
 require __DIR__ . '/../../extensions/Servers/Paywarr/SiloClient.php';
+require __DIR__ . '/../../extensions/Servers/Paywarr/SiloSources.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/AdminOverview.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/BusinessOverview.php';
 require __DIR__ . '/../../extensions/Others/PaywarrStats/PeopleStats.php';
@@ -2059,7 +2060,7 @@ test('Silo: Paywarr\'s Silo server is used when Paywarr Stats has no address and
 function paywarrSettings(?array $settings): void
 {
     if (!class_exists('Paymenter\Extensions\Servers\Paywarr\Paywarr')) {
-        eval('namespace Paymenter\Extensions\Servers\Paywarr; class Paywarr { public static ?array $settings = null; public static function globalSettings(): ?array { return self::$settings; } }');
+        eval('namespace Paymenter\Extensions\Servers\Paywarr; class Paywarr { public static ?array $settings = null; public static function globalSettings(): ?array { return self::$settings; } public static array $silos = []; public function silos(): array { return self::$silos; } public function serverNames($service, $suffix, $properties): array { return array_values(array_filter([strtolower($properties[\'wizarr_server\' . $suffix] ?? \'\')])); } }');
     }
     \Paymenter\Extensions\Servers\Paywarr\Paywarr::$settings = $settings;
     (new ReflectionProperty(PaywarrStats::class, 'paywarrTracearr'))->setValue(null, null);
@@ -2366,6 +2367,104 @@ test('a Tautulli per Plex server: read as one, and a person is asked for where t
     same($one()->userStats($id), $both->userStats("3~$id"), 'and so are the totals');
     same('image/png', $both->poster('3~tautulli:42')['type'] ?? null, 'a poster comes from its own');
     ok(PaywarrStats::isPosterPath('3~tautulli:42') && !PaywarrStats::isPosterPath('3~silo:1'), 'only posters are served');
+});
+
+/* ---------- several Silo servers ---------- */
+
+/** Two Silo servers, North (2) and South (5); both number their accounts and titles from 1. */
+function twoSilos(array $north = [], array $south = [], array $config = []): PaywarrStats
+{
+    global $STUB, $argv;
+    $second = 'http://127.0.0.1:' . $argv[2];
+    $at = $STUB;
+    overviewFixture();
+    try {
+        $STUB = $second;
+        stub('/_test/reset');
+        stub('/_test/set', ['silo' => [
+            'summary' => ['7' => ['7' => ['plays' => 1, 'watched_seconds' => 60], '30' => ['plays' => 1, 'watched_seconds' => 60], '365' => ['plays' => 1, 'watched_seconds' => 60]]],
+            'history' => ['7' => [siloPlay('7', 'mov-1', 'Southern Film', gmdate('Y-m-d\TH:i:s.000\Z', time() - 86400), ['completed' => true])]],
+            'items' => ['mov-1' => ['type' => 'movie', 'title' => 'Southern Film', 'genres' => ['Western'], 'poster_url' => '/img/south.jpg']],
+            'sessions' => [['session_id' => 's1', 'user_id' => '7', 'username' => 'ole', 'media_item_id' => 'mov-1', 'media_title' => 'Southern Film', 'video_decision' => 'direct']],
+            'top' => ['titles' => [['media_item_id' => 'mov-1', 'title' => 'Southern Film', 'media_type' => 'movie', 'plays' => 1, 'total_seconds' => 60]], 'profiles' => [['user_id' => '7', 'username' => 'ole', 'plays' => 1, 'total_seconds' => 60]]],
+            'accounts' => [['id' => '7', 'username' => 'ole', 'role' => 'user']],
+        ]]);
+    } finally {
+        $STUB = $at;
+    }
+    foreach (['North', 'South'] as $i => $name) {
+        \App\Models\Service::$rows[$i]->properties = new \App\Models\PropertyList(['wizarr_users:1' => '7:' . ['mette', 'ole'][$i] . ':silo', 'wizarr_server:1' => $name]);
+    }
+    paywarrSettings(['tracearr_url' => $STUB, 'tracearr_api_key' => 'trr_pub_test']);
+    \Paymenter\Extensions\Servers\Paywarr\Paywarr::$silos = [
+        2 => $north + ['name' => 'North', 'url' => $STUB . '/silo', 'key' => 'sa_full', 'names' => ['north'], 'watched' => false, 'linked' => false],
+        5 => $south + ['name' => 'South', 'url' => $second . '/silo', 'key' => 'sa_full', 'names' => ['south'], 'watched' => false, 'linked' => false],
+    ];
+
+    return new PaywarrStats($config);
+}
+
+$onSilo = fn (string $server, string $name) => ['type' => 'silo', 'username' => $name, 'id' => '7', 'server' => $server];
+
+test('several Silo: every one is read, and account 7 on one is never account 7 on the other', function () use ($onSilo) {
+    $ext = twoSilos();
+    $titles = fn (array $stats) => array_map(fn ($p) => $p['show'] ?: $p['title'], $stats['recent']);
+    same(['Glass Harbor', 'Arrival Point', 'Half Film'], $titles($ext->statsFor([$onSilo('North', 'mette')])), 'North');
+    $south = $ext->statsFor([$onSilo('South', 'ole')]);
+    same(['Southern Film'], $titles($south), 'South');
+    same(['Western' => 1], $south['genres'], 'the title is looked up where it was watched');
+    same(['silo:5~mov-1'], $south['posters'], 'and so is its poster');
+    same(41, $ext->statsFor([$onSilo('North', 'mette'), $onSilo('South', 'ole')])['windows']['all_time']['plays'], 'one customer on both: added up');
+    same('no_data', $ext->statsFor([$onSilo('Elsewhere', 'x')])['state'], 'a server that is not certain shows nobody\'s plays');
+    same(['Southern Film'], array_column($ext->playbackFor([$onSilo('South', 'ole')])['streams'], 'title'), 'playing now on South');
+    same(['Glass Harbor'], array_column($ext->playbackFor([$onSilo('North', 'mette')])['streams'], 'title'), 'playing now on North');
+    same(['Southern Film'], array_column($ext->historyFor([$onSilo('South', 'ole')])['plays'], 'title'), 'history');
+});
+
+test('several Silo: the admin sees both, each with its own customers', function () {
+    $overview = twoSilos()->overview();
+    same([], $overview['errors'], 'both answer');
+    $live = array_column($overview['streams'], null, 'title');
+    same(['North', 'mette@example.com'], [$live['Glass Harbor']['server'], $live['Glass Harbor']['customer']['email']], 'North, Mette');
+    same(['South', 'ole@example.com'], [$live['Southern Film']['server'], $live['Southern Film']['customer']['email']], 'South, Ole');
+    $servers = array_column($overview['servers'], null, 'name');
+    same([3, 1, 1, 1], [$servers['North']['users'], $servers['North']['customers'], $servers['South']['users'], $servers['South']['customers']], 'users of each');
+    ok(!isset($servers['Silo']), 'no third server');
+    ok(in_array('silo:5~mov-1', $overview['posters'], true), 'South\'s poster');
+    $ext = twoSilos();
+    $owners = $ext->accountOwners(\App\Models\Service::$rows);
+    same(['mette@example.com', 'ole@example.com'], [$owners['silo|7']['who'], $owners['silo|5~7']['who']], 'whose an account is');
+});
+
+test('several Silo: one that is down is said by name, and hides nothing of the other', function () use ($onSilo) {
+    $ext = twoSilos(south: ['url' => 'http://127.0.0.1:9']);
+    $both = $ext->playbackFor([$onSilo('North', 'mette'), $onSilo('South', 'ole')]);
+    same([['Glass Harbor'], ['South']], [array_column($both['streams'], 'title'), $both['missing']], 'playing now');
+    same([], $ext->playbackFor([$onSilo('North', 'mette')])['missing'], 'a customer of North is not told about South');
+    $stats = $ext->statsFor([$onSilo('North', 'mette'), $onSilo('South', 'ole')]);
+    same([40, ['South']], [$stats['windows']['all_time']['plays'], array_column($stats['missing'], 'source')], 'North\'s numbers, and South is missing');
+    $overview = $ext->overview();
+    ok($overview["errors"] && !array_filter($overview["errors"], fn ($e) => !str_starts_with($e, "South: ")), 'the admin sees which: ' . json_encode($overview['errors']));
+    same('unknown', array_column($overview['servers'], null, 'name')['South']['status'], 'not up');
+});
+
+test('several Silo: a wrong key on one is a fault of that one, and no key is ever shown', function () use ($onSilo) {
+    $ext = twoSilos(south: ['key' => 'sa_secret_wrong']);
+    same(['South'], $ext->playbackFor([$onSilo('North', 'mette'), $onSilo('South', 'ole')])['missing'], 'South refuses');
+    ok(!str_contains(json_encode($ext->overview()), 'sa_secret'), 'no key in what the admin gets');
+});
+
+test('several Silo: one that Tracearr watches comes from Tracearr, the other from itself, and nothing twice', function () use ($onSilo) {
+    $ext = twoSilos(north: ['watched' => true, 'linked' => true, 'names' => ['big silo']]);
+    $servers = state()['servers'];
+    $servers[] = ['server_id' => 'tn', 'server_name' => 'Big Silo', 'server_type' => 'silo', 'status' => 'up'];
+    stub('/_test/set', ['servers' => $servers, 'streams' => [['server_type' => 'silo', 'server_name' => 'Big Silo', 'server_id' => 'tn', 'username' => 'mette', 'media_title' => 'Seen by Tracearr too', 'state' => 'playing']]]);
+    $overview = $ext->overview();
+    ok(!in_array('Seen by Tracearr too', array_column($overview['streams'], 'title'), true), 'Silo\'s own answer is used');
+    $names = array_column($overview['servers'], 'name');
+    ok(in_array('North', $names, true) && !in_array('Big Silo', $names, true), 'one server, by its name in the shop');
+    same('ok', $ext->statsFor([$onSilo('South', 'ole')])['state'], 'South is asked itself');
+    ok(!array_filter(state()['requests'], fn ($r) => str_contains($r['path'], 'watch-summary')), 'North\'s plays are not read twice');
 });
 
 /* ---------- summary ---------- */

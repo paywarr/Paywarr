@@ -103,6 +103,18 @@ class PlexClient
         return $rows;
     }
 
+    /** Whether the token's account owns the server with $machine. */
+    public function owns(string $machine): bool
+    {
+        foreach ($this->json($this->plexTv . '/api/v2/resources', 'plex.tv') as $resource) {
+            if (is_array($resource) && ($resource['clientIdentifier'] ?? null) === $machine) {
+                return !empty($resource['owned']);
+            }
+        }
+
+        return false;
+    }
+
     /** Removes one share (the person keeps their Plex account). */
     public function unshare(string $shareId): void
     {

@@ -87,9 +87,7 @@ trait History
      */
     public function historyFor(array $accounts, int $max = self::HISTORY_MAX_PLAYS): array
     {
-        $viaTracearr = $this->tracearrHasSilo();
-        $silo = $viaTracearr ? [] : $this->siloAccounts($accounts);
-        $others = $viaTracearr ? $accounts : array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
+        [$silo, $others] = $this->splitAccounts($accounts);
         $plays = [];
         $missing = [];
         $since = null;
@@ -123,10 +121,10 @@ trait History
                 return $list;
             });
         }
-        if ($silo && $this->siloDirect()) {
-            $read('Silo', function () use ($silo, $reach, $max): array {
+        foreach ($this->configured('silo') ? $this->perSilo($silo) : [] as $name => $on) {
+            $read($name, function () use ($on, $reach, $max): array {
                 $list = [];
-                foreach (array_filter(array_column($silo, 'id'), 'ctype_digit') as $id) {
+                foreach (array_filter(array_column($on, 'id'), self::isSiloId(...)) as $id) {
                     $raw = $this->silo()->history((string) $id, $max);
                     $reach($raw);
                     foreach ($raw as $play) {

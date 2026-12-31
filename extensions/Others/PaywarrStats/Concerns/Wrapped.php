@@ -50,9 +50,7 @@ trait Wrapped
             $plays = [];
             $from = null; // the latest day a list that was cut reaches back to
             // Silo through Tracearr when it watches Silo (3.3+), else Silo itself.
-            $viaTracearr = $this->tracearrHasSilo();
-            $silo = $viaTracearr ? [] : $this->siloAccounts($accounts);
-            $others = $viaTracearr ? $accounts : array_values(array_filter($accounts, fn ($account) => $account['type'] !== 'silo'));
+            [$silo, $others] = $this->splitAccounts($accounts);
             if ($others && $this->watchConfigured()) {
                 foreach ($this->matchIdentities($others, $this->client()->users(), $this->tracearrServerNames(...)) as $id) {
                     $history = $this->client()->userHistory($id, 3000);
@@ -62,16 +60,16 @@ trait Wrapped
                     }
                 }
             }
-            if ($silo && $this->siloDirect()) {
+            if ($silo && $this->configured('silo')) {
                 foreach ($silo as $account) {
-                    if (ctype_digit((string) $account['id'])) {
+                    if (self::isSiloId($account['id'])) {
                         $history = $this->silo()->history((string) $account['id'], 2000);
                         $from = max($from, PlaySources::reach($history, 2000));
                         foreach ($history as $play) {
                             if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
                                 continue;
                             }
-                            $plays[] = $this->peopleSiloPlay($play, ['who' => null, 'server' => 'Silo']);
+                            $plays[] = $this->peopleSiloPlay($play, ['who' => null, 'server' => $account['on'] ?? 'Silo']);
                         }
                     }
                 }
@@ -409,18 +407,18 @@ JS;
                     $plays[] = $this->peopleTracearrPlay($play, $owners, $hints);
                 }
             }
-            if ($this->siloDirect()) {
-                foreach ($this->silo()->accounts() as $account) {
+            foreach ($this->directSilos() as $name => $silo) {
+                foreach ($silo->accounts() as $account) {
                     if (($account['role'] ?? '') === 'admin') {
                         continue;
                     }
-                    $history = $this->silo()->history((string) $account['id'], 2000);
+                    $history = $silo->history((string) $account['id'], 2000);
                     $from = max($from, PlaySources::reach($history, 2000));
                     foreach ($history as $play) {
                         if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
                             continue;
                         }
-                        $plays[] = $this->peopleSiloPlay($play, ['who' => $owners['silo|' . $account['id']]['who'] ?? null, 'server' => 'Silo']);
+                        $plays[] = $this->peopleSiloPlay($play, ['who' => $owners['silo|' . $account['id']]['who'] ?? null, 'server' => $name]);
                     }
                 }
             }

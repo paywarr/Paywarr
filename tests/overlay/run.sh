@@ -106,6 +106,7 @@ elif [ "$what" = console ] || [ "$what" = setup ]; then
     test "$(artisan tinker --execute='require "/tmp/console/rights.php";' | tail -n 1)" = rights-agree
     test "$(artisan tinker --execute='require "/tmp/console/ways.php";' | tail -n 1)" = ways-agree
     test "$(artisan tinker --execute='require "/tmp/console/standing.php";' | tail -n 1)" = standing-agrees
+    test "$(artisan tinker --execute='require "/tmp/console/reuse.php";' | tail -n 1)" = one-place-for-each
     node "$ROOT/tests/console/browser.cjs"
   fi
 else

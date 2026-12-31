@@ -51,7 +51,11 @@ grep -F '"admin.paywarr_stats.view":"View viewing data (Paywarr Stats)"' <<<"$of
   || { echo "The permission is not offered under Roles: $offered" >&2; exit 1; }
 
 export BASE CONTAINER="$NAME"
-node "$(dirname "$0")/access.cjs"
+node "$(dirname "$0")/access.cjs" || {
+  echo "What Paymenter logged:" >&2
+  docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "\.ERROR" | cut -c1-600 | sort -u -k3 | sed -n '1,5p' >&2 || true
+  exit 1
+}
 
 if docker exec "$NAME" sh -c 'cat /app/storage/logs/*.log 2>/dev/null' | grep "\.ERROR" | grep -v "Connection refused\|could not be reached\|Could not reach" | sed -n '1,5p' | grep .; then
   echo "Errors in Paymenter's log (above)." >&2

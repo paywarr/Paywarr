@@ -600,6 +600,8 @@ class Handler(BaseHTTPRequestHandler):
             return True
         if path == "/plextv/api/v2/user":
             self.send_json(200, {"username": "plex-owner"})
+        elif path == "/plextv/api/v2/resources":
+            self.send_json(200, [{"clientIdentifier": p["machine"], "provides": "server", "owned": p.get("owned", True)}])
         elif path == f"/plextv/api/v2/servers/{p['machine']}":
             self.send_json(200, {"librarySections": [{"id": 101, "title": "Movies"}, {"id": 202, "title": "Shows"}]})
         elif path == f"/plextv/api/servers/{p['machine']}/shared_servers" and method == "POST":
