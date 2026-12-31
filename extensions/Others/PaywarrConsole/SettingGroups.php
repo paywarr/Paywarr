@@ -129,14 +129,15 @@ final class SettingGroups
             'oauth_github' => ['Sign in with GitHub', ''],
             'oauth_github_client_id' => ['GitHub: Client ID', ''],
             'oauth_github_client_secret' => ['GitHub: Client Secret', ''],
-            'oauth_discord' => ['Sign in with Discord', ''],
-            'oauth_discord_client_id' => ['Discord sign-in: Client ID', ''],
-            'oauth_discord_client_secret' => ['Discord sign-in: Client Secret', ''],
         ]],
-        'discord' => ['Discord rules', 'ri-discord-line', 'What being in your Discord decides. The bot and the channels are connected under Integrations.', [
+        'discord' => ['Discord rules', 'ri-discord-line', 'What being in your Discord decides. Signing in with Discord, the bot and the channels are connected under Integrations.', [
             'discord_gate_shop' => ['Only members of your Discord can see the shop', ''],
             'discord_suspend_leavers' => ['Suspend when the customer leaves the Discord', ''],
             'discord_grace_hours' => ['Time to come back (hours)', ''],
+            // Paymenter's own sign-in: only here while a shop still has it on (Setup::theirs()).
+            'oauth_discord' => ['The older Discord sign-in, only for existing accounts', ''],
+            'oauth_discord_client_id' => ['The older Discord sign-in: Client ID', ''],
+            'oauth_discord_client_secret' => ['The older Discord sign-in: Client Secret', ''],
         ]],
         'operations' => ['Daily run and clean-up', 'ri-brush-line', 'When the daily work is done, and what is tidied away.', [
             'cronjob_time' => ['Daily run at', 'cron'],
