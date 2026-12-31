@@ -887,3 +887,5 @@ body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-actions:not(:has
     body[data-paywarr-theme="paywarr-meridian"] .pw-entry .pw-entry-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: min(66vh, 44rem); }
     [data-mr-effects]:not([data-mr-effects="off"]) .pw-entry .pw-entry-actions:has(> *) { align-content: center; justify-self: center; width: min(100% - 80px, 500px); aspect-ratio: 1; padding: 40px 74px; border: 5px solid var(--mr-gold-1); border-radius: 50%; box-shadow: 0 0 0 30px hsl(var(--color-background)), 0 0 0 31px hsl(var(--color-base) / .13), 0 0 0 64px hsl(var(--color-background)), 0 0 0 65px hsl(var(--color-base) / .08); }
 }
+/* One product alone: common/views/components/offer. */
+.mr-one { margin-top: 28px; border: 1px solid hsl(var(--color-neutral)); border-radius: 6px; background: hsl(var(--color-background-secondary)); } .mr-shelf-head + .mr-one { margin-top: 20px; }

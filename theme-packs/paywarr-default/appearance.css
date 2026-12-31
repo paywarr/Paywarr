@@ -169,3 +169,5 @@ i.is-next { background: repeating-linear-gradient(-55deg, color-mix(in oklab, va
 .pd-side .pw-count { margin-inline-start: auto; } .pd-dock a { position: relative; } .pd-dock .pw-count { position: absolute; top: 5px; inset-inline-start: calc(50% + 5px); margin: 0; }
 [data-pd-side="icons"] .pd-side .pw-count { position: absolute; top: 2px; inset-inline-end: 2px; }
 @media (min-width: 768px) and (max-width: 1180px) { .pd-side .pw-count { position: absolute; top: 2px; inset-inline-end: 2px; } }
+/* One product alone: common/views/components/offer. */
+.pw-offer { --pw-line: var(--pd-line); --pw-side: var(--pd-well); }

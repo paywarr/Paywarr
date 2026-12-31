@@ -291,3 +291,5 @@ body[data-paywarr-theme="paywarr-ember"] .pw-crypto__signal { background: var(--
 
 /* The number at Tickets stands on its icon. */
 .em-places .pw-count { position: absolute; top: 5px; inset-inline-start: calc(50% + 5px); margin: 0; }
+/* One product alone: common/views/components/offer. */
+.pw-offer { --pw-line: var(--em-line); }

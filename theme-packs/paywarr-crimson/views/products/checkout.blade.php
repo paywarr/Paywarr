@@ -8,7 +8,7 @@
             @if($product->description)<div class="cr-prose">{!! $product->description !!}</div>@endif
         </section>
         <aside class="cr-pane cr-d2 cr-thread cr-buy" aria-labelledby="cr-total">
-            <x-thumb :src="$picture" />
+            <x-thumb :src="$picture" class="cr-logo" />
             <h2 class="cr-h" id="cr-total">{{ __('product.order_summary') }}</h2>
             @include('parts.checkout.totals')
             @include('parts.checkout.submit')
