@@ -15,6 +15,14 @@
       "digest": "sha256:3e37c1c21ee97c6b9d6755a19bcad1c7d912501506ddbffc81fc9cefb942e6d6",
       "run_id": "52547008996",
       "checked_at": "2026-12-29T15:22:44Z"
+    },
+    "v1.6.3": {
+      "version": "v1.6.3",
+      "revision": "a9d5a3b2a73f185a9b6dc7ad3167358affc63c36",
+      "result": "success",
+      "digest": "sha256:c68d15ff11591ca028790fa22d4bd6e945c992cdfdf6b440f8e9371706624ba9",
+      "run_id": "52981973621",
+      "checked_at": "2026-12-31T15:02:19Z"
     }
   }
 }
