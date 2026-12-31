@@ -9,7 +9,9 @@ use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
 use InvalidArgumentException;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrChecks;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrShopAccess;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Standing;
 use Throwable;
 
 /** Dashboard Studio: the parts a dashboard can have, the starting dashboards, and the rules for a person's own. */
@@ -19,7 +21,8 @@ final class Board
     public const PARTS = [
         'money' => ['Money line', 'What came in, against the period before, and what is on its way', 8, 6, Resources\InvoiceTransactions\InvoiceTransactionResource::class],
         'figures' => ['Key figures', 'Expected, monthly and unpaid amounts', 4, 3, Resources\InvoiceResource::class],
-        'queue' => ['Waits for you', 'Tickets, applications, late payments and problems', 5, 4, null],
+        'queue' => ['Needs action', 'Tickets, applications, late payments and problems', 7, 4, null],
+        'state' => ['How the shop is doing', 'Servers, connections, payments and jobs: what works, what does not and what is unknown', 5, 4, PaywarrChecks::class],
         'coming' => ['Two weeks ahead', 'Subscriptions that renew, day by day', 7, 5, Resources\ServiceResource::class],
         'growth' => ['New customers', 'Accounts created each day', 6, 4, Resources\UserResource::class],
         'standing' => ['Subscriptions by status', 'Active, waiting, suspended and cancelled', 6, 3, Resources\ServiceResource::class],
@@ -34,7 +37,7 @@ final class Board
 
     /** Dashboards everyone can start from. */
     public const STARTS = [
-        'Overview' => [['money', 8], ['figures', 4], ['queue', 5], ['coming', 7], ['activity', 7], ['standing', 5]],
+        'Overview' => [['money', 8], ['figures', 4], ['queue', 7], ['state', 5], ['coming', 7], ['standing', 5], ['activity', 12]],
         'Finance' => [['money', 8], ['figures', 4], ['late', 7], ['methods', 5], ['sellers', 6], ['orders', 6]],
         'Support' => [['queue', 6], ['tickets', 6], ['access', 6], ['activity', 6]],
         'Growth' => [['growth', 7], ['standing', 5], ['sellers', 6], ['coming', 6], ['orders', 12]],
@@ -151,7 +154,8 @@ final class Board
             'money' => self::money($now, $days, $services),
             'figures' => ['expected' => $services ? Figures::sum(Figures::renewals($now, $now->addDays((int) ceil($days / 2))->endOfDay())) : null, 'span' => (int) ceil($days / 2),
                 'monthly' => $services ? Figures::monthly() : null, 'active' => $services ? Resources\ServiceResource::getEloquentQuery()->where('status', Service::STATUS_ACTIVE)->count() : 0, 'outstanding' => Figures::outstanding()],
-            'queue' => ['queue' => Queue::items()],
+            'queue' => ['queue' => array_slice(Queue::items(), 0, 5), 'waiting' => Queue::count()],
+            'state' => ['areas' => Standing::areas()],
             'coming' => ['coming' => self::coming($now)],
             'growth' => ['days' => self::perDay(Resources\UserResource::getEloquentQuery(), $now, $days)],
             'standing' => ['states' => array_replace(['active' => 0, 'pending' => 0, 'suspended' => 0, 'cancelled' => 0], Resources\ServiceResource::getEloquentQuery()->reorder()->selectRaw('status, count(*) as total')->groupBy('status')->toBase()->pluck('total', 'status')->map(fn ($n) => (int) $n)->all())],

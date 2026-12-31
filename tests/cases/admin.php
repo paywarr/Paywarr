@@ -596,7 +596,8 @@ test('admin: the health check finds what is wrong in the setup', function () {
     same([], array_filter(array_column(ext()->adminHealth($inventory, [(object) ['id' => 8, 'name' => 'Only the invite', 'settings' => ['host' => 'x', 'public_url' => 'y', 'discord_invite_url' => 'https://discord.gg/x']]], [], []), 'what'), fn ($w) => str_contains($w, 'Discord')), 'the invite link alone is fine');
     same('error', $rows[0]['level'], 'errors first');
     $down = ext()->adminInventory([(object) ['id' => 9, 'name' => 'Old', 'settings' => ['host' => 'http://127.0.0.1:1/', 'api_key' => 'x']]], []);
-    ok(str_contains(ext()->adminHealth($down, [], [], [])[0]['what'], 'does not answer'), 'a Wizarr that does not answer');
+    ok($down[0]['ok'] === false && $down[0]['error'] !== '', 'a Wizarr that does not answer says why');
+    same([], array_filter(array_column(ext()->adminHealth($down, [], [], []), 'part'), fn ($part) => $part === 'verified'), 'its own row in the list says so (Admin\\Standing), not a second one');
 });
 
 /* ---------- messages, status, anniversary, monthly report, clean-up, extra users ---------- */
@@ -1037,9 +1038,8 @@ test('Docker: the health check reads the front page (500 is unhealthy, maintenan
 
 test('checks: an unconfigured connection identifies the server and opens its settings', function () {
     $inventory = ext()->adminInventory([(object) ['id' => 17, 'name' => 'Media', 'settings' => []]], []);
-    $row = ext()->adminHealth($inventory, [], [], [])[0];
-    same('Server "Media" needs a connection', $row['what'], 'no empty address or false outage');
-    same('server:17', $row['where'], 'go directly to the affected server');
+    same([17 => 'Media'], $inventory[0]['paymenter'], 'the affected server');
+    ok($inventory[0]['ok'] === false && $inventory[0]['error'] !== '' && trim((string) $inventory[0]['host']) === '', 'without an address, which its row says (PaywarrInventory::answers())');
 });
 
 

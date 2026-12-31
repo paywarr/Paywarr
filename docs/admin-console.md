@@ -110,6 +110,25 @@ Paymenter's own and those of other extensions. A page needs none of its own.
 
 `tests/console/browser.cjs` opens every place at 390 and 320 px and measures this.
 
+## One list of how it is doing
+
+`Admin\Standing` in the Paywarr extension is the only place that says how something is doing. The dashboard, Needs action, Health → Checks and the
+Integration Center read it, and none of them works out a state of its own.
+
+| State | When |
+| --- | --- |
+| Works | The last answer was good and is under two hours old |
+| Look | It works, but something in the setup should be seen to |
+| Fix | It does not work |
+| Unknown | Never asked, cannot be asked, the test could not finish, or the answer is over two hours old |
+
+- Unknown is grey. It is never counted as working, sends no alert, and is not in the number in the menu.
+- Reading the list asks no service. The hourly run and opening Checks look at the media servers and the setup (`Standing::look()`); connections are asked
+  hourly and by *Test*. Payment methods are only asked by *Test*, so they are unknown when that is over two hours ago.
+- A row belongs to a page, and only people who may open that page see it.
+- A new check is a row in one of `Standing`'s sources, or a finding of `Paywarr::adminHealth()` with its `part`, never code on a page.
+  `tests/console/standing.php` checks every state, and that all places agree.
+
 ## Where everything is
 
 Ten areas, each with a few menu items. An item with several pages shows them as tabs above the page. The menu is a
@@ -123,7 +142,7 @@ view of what is there: every page keeps its class, its address, its saving and i
 
 | Area | Items, and their tabs |
 | --- | --- |
-| Overview | **Dashboard** (Today) |
+| Overview | **Dashboard** (Today). **Needs action** (Waiting): everything that waits, where the dashboard shows the first five |
 | Customers | **Customers:** Customers, All accounts (UserResource), At risk. **Subscriptions:** Subscriptions (ServiceResource), Cancellations. **Access:** Access methods, Applications and seats (PaywarrShopAccess), Invitations, Waiting list. **Free access:** Free access, Moved to paid. **Support** (TicketResource) |
 | Sales | **Catalog:** Catalog Studio, Products, Categories, Options. **Discount codes:** Coupons, Discount codes. **Campaigns. Referrals. Price changes** |
 | Money | **Overview. Invoices. Payments. Orders. Credit notes** |

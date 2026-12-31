@@ -108,7 +108,7 @@ class Connection extends Page
         $this->data = ['name' => $connection['name'] ?? $this->suggested(), 'values' => $values, 'default' => $connection !== null && Connections::isDefault($connection),
             'server' => $this->ids($uses, 'server'), 'product' => $this->ids($uses, 'product')];
         $this->form->fill($this->data);
-        $this->answer = $this->saved === null ? null : (Connections::health()[$this->saved] ?? null);
+        $this->answer = $this->saved === null ? null : Connections::fresh($this->saved);
     }
 
     /** @return list<string> */
@@ -373,8 +373,9 @@ class Connection extends Page
         [$tone, $title] = match (true) {
             !$connection['on'] => ['calm', __('Turned off')],
             !$connection['ready'] => ['warn', __('Not finished')],
-            $about['test'] === null => ['good', __('On')],
+            $about['test'] === null => ['calm', __('On')],
             $this->answer === null => ['calm', __('Asking…')],
+            !empty($this->answer['unsure']) => ['calm', __('Unknown')],
             default => $this->answer['ok'] ? ['good', __('Works')] : ['bad', __('No answer')],
         };
         $lines = [];

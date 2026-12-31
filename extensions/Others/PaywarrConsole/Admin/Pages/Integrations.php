@@ -82,6 +82,6 @@ class Integrations extends Page
         $items = collect(Directory::all());
 
         return ['items' => $items->when($this->group !== 'all', fn ($all) => $all->where('group', $this->group))->groupBy('group'), 'counts' => $items->countBy('group'),
-            'on' => $items->where('state', 'on')->count(), 'attention' => $items->filter(Directory::needsLook(...))->count(), 'off' => $items->where('state', 'off')->count()];
+            'on' => $items->where('state', 'on')->count(), 'attention' => $items->filter(Directory::needsLook(...))->count(), 'unknown' => $items->where('state', 'on')->where('standing.state', 'unknown')->count(), 'off' => $items->where('state', 'off')->count()];
     }
 }

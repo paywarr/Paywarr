@@ -1,0 +1,4 @@
+@php use Paymenter\Extensions\Servers\Paywarr\Admin\Standing; @endphp
+<div class="c-panel c-standing"><h2>{{ __('How the shop is doing') }}</h2>
+    <ul>@foreach ($areas as $area => ['state' => $state, 'rows' => $rows])<li><div><strong>{{ __(Standing::AREAS[$area]) }}</strong><p>{{ match ($state) { 'good' => __('Everything is in order'), 'unknown' => trans_choice('{1} One thing is unknown|[2,*] :count things are unknown', count($rows)), default => implode(', ', array_column($rows, 'name')) } }}</p></div><b class="c-word" data-tone="{{ Standing::WORDS[$state][1] }}">{{ __(Standing::WORDS[$state][0]) }}</b></li>@endforeach</ul>
+    <p class="c-links"><a class="c-button" href="{{ \Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrChecks::getUrl() }}" wire:navigate>{{ __('Open Health') }}</a></p></div>
