@@ -104,6 +104,16 @@ try {
     $check($state('found:products:0') === 'none' && $state('part:products') === 'unknown', 'an old look is unknown');
 
     // Every finding of the setup has a part Standing knows.
+    // The note about the new design is only for a shop that still has it.
+    App\Models\Setting::updateOrCreate(['key' => 'paywarr_retired_theme', 'settingable_type' => null], ['value' => json_encode(['from' => 'paywarr', 'at' => time()]), 'type' => 'string']);
+    $theme = config('settings.theme');
+    $noted = function (string $design): bool {
+        config(['settings.theme' => $design]);
+
+        return str_contains(json_encode((new Paywarr([]))->adminHealth([], [], [], [])), 'The shop has a new design');
+    };
+    $check($noted('paywarr-default') && !$noted('paywarr-crimson'), 'the note about the new design');
+    config(['settings.theme' => $theme]);
     $all = (new Paywarr([]))->adminHealth([], Server::where('extension', 'Paywarr')->with('settings')->get(), [], []);
     Product::whereNotNull('server_id')->update(['server_id' => $server->id]);
     $parts = array_keys((new ReflectionClassConstant(Standing::class, 'PARTS'))->getValue());
