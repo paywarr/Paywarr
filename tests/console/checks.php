@@ -236,6 +236,26 @@ try {
     $check($mailed(1) === 1 && $mailed(1) === 1, 'one seat: one person, once');
     $check($mailed(null) === 2, 'no limit: everyone');
     $check($plan->fresh()->stock === null, 'the shop\'s own number is never changed');
+    // The form is refused unless the product is sold out and in the shop: nobody can have the shop mail an address of their choice.
+    $join = function (?int $stock, bool $hidden) use ($plan): int {
+        Paywarr::storePut('waitlist', []);
+        $plan->forceFill(['stock' => $stock, 'hidden' => $hidden])->save();
+        request()->merge(['product' => $plan->id]);
+        (new Paywarr([]))->waitlistJoin();
+
+        return count(Paywarr::waitlist());
+    };
+    $check($join(null, false) === 0 && $join(4, false) === 0 && $join(0, true) === 0, 'nothing to wait for: not on the list');
+    $check($join(0, false) === 1, 'sold out: on the list');
+    // A media server that stops answering: sold out stays sold out, and nobody is mailed. Without a maximum any more, it opens.
+    $backend = (new Paywarr(App\Helpers\ExtensionHelper::settingsToArray($plan->server->settings)))->backendKey();
+    Paywarr::storePut('capacity', ["$backend|1" => 20]);
+    Paywarr::storePut('capacity_managed', [$plan->id]);
+    (new Paywarr([]))->runCapacity([]);
+    $check($plan->fresh()->stock === 0 && Paywarr::stockIsManaged($plan->id) && array_column(Paywarr::waitlist(), 'mailed') === [null], 'no answer is not a free seat');
+    Paywarr::storePut('capacity', []);
+    (new Paywarr([]))->runCapacity([]);
+    $check($plan->fresh()->stock === null && !Paywarr::stockIsManaged($plan->id), 'the maximum is taken away');
     // The product's page says who fills the number in.
     $edit = fn () => html_entity_decode(Livewire\Livewire::test(Paymenter\Extensions\Others\PaywarrConsole\Guided\EditProduct::class, ['record' => $plan->getRouteKey()])->html());
     $check(str_contains($edit(), 'How many more can be sold.') && !str_contains($edit(), 'Filled in by Paywarr'), 'its own number');

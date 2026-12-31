@@ -150,7 +150,9 @@ trait Capacity
         }
         $free = self::productFreeSeats($rows);
         $managed = self::storeGet('capacity_managed', []);
-        foreach (array_unique([...array_keys($free), ...$managed]) as $productId) {
+        // A media server that does not answer is unknown, not without a maximum: its products stay as they are until it is counted again.
+        $silent = self::silentProducts(array_values(array_diff($managed, array_keys($free))), $rows);
+        foreach (array_diff(array_unique([...array_keys($free), ...$managed]), $silent) as $productId) {
             try {
                 $product = Product::find($productId);
                 if (!$product) {
@@ -165,10 +167,27 @@ trait Capacity
                 Log::warning('Paywarr: stock of product ' . $productId . ' not set: ' . $e->getMessage());
             }
         }
-        self::storePut('capacity_managed', array_map('intval', array_keys($free)));
+        self::storePut('capacity_managed', array_map('intval', [...array_keys($free), ...$silent]));
         $this->runWaitlist($free + self::ownStock(), $now);
 
         return $free;
+    }
+
+    /** Which of these products are on a connection that has a maximum but gave no answer. */
+    private static function silentProducts(array $ids, array $rows): array
+    {
+        $has = fn (array $keys, string $backend) => array_filter($keys, fn ($key) => str_starts_with((string) $key, "$backend|")) !== [];
+        $silent = [];
+        foreach ($ids === [] ? [] : Product::whereIn('id', $ids)->with('server.settings')->get() as $product) {
+            if ($product->server?->extension === 'Paywarr') {
+                $backend = (new self(self::serverSettings($product->server)))->backendKey();
+                if ($has(array_keys(self::capacityLimits()), $backend) && !$has(array_keys($rows), $backend)) {
+                    $silent[] = (int) $product->id;
+                }
+            }
+        }
+
+        return $silent;
     }
 
     /** Whether the maximum of a media server fills in this product's stock. */
@@ -182,7 +201,7 @@ trait Capacity
     {
         $ids = array_values(array_unique(array_filter(array_column(self::waitlist(), 'product'), fn ($id) => !self::stockIsManaged((int) $id))));
 
-        return $ids === [] ? [] : Product::whereIn('id', $ids)->get()->mapWithKeys(fn (Product $product) => [$product->id => $product->hidden ? 0 : $product->stock ?? PHP_INT_MAX])->all();
+        return $ids === [] ? [] : Product::whereIn('id', $ids)->whereHas('server', fn ($q) => $q->where('extension', 'Paywarr'))->get()->mapWithKeys(fn (Product $product) => [$product->id => $product->hidden ? 0 : $product->stock ?? PHP_INT_MAX])->all();
     }
 
     private static function wizarrProducts(): iterable
@@ -344,6 +363,10 @@ trait Capacity
         }
         if (class_exists(RateLimiter::class)) {
             RateLimiter::hit($key, 3600);
+        }
+        // Only while the page has the form: otherwise the next run would mail any address typed here.
+        if ($product->hidden || !self::waitlistTakes($product)) {
+            return back();
         }
         $place = self::joinWaitlist((int) $product->id, $email, Auth::id());
 
