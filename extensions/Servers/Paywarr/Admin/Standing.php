@@ -235,10 +235,11 @@ final class Standing
                 : self::row("connection:$id", 'connections', $connection['name'], 'look', __('Something is still missing in its settings.'), $now, self::link("connection:$id"), Pages\PaywarrSettings::class);
         }
         if ($left = array_filter(StatsConnections::left(), fn (array $one) => !$one['same'])) {
-            $rows[] = self::row('stats:own', 'connections', 'Paywarr Stats', 'look', isset($left['silo']) && !in_array('silo', StatsConnections::movable(), true)
-                ? __('It has an address of its own for Silo, and the shop has no Silo server with a key. Add the server under Servers.')
-                : __('It has an address of its own for :services, which wins over the one in the shop. Checks can move it.', ['services' => implode(' + ', array_map('ucfirst', array_keys($left)))]),
-                $now, isset($left['silo']) && !in_array('silo', StatsConnections::movable(), true) ? self::link('page:servers') : self::link('page:paywarr-checks'), Pages\PaywarrChecks::class);
+            [$says, $where] = match (true) {
+                isset($left['silo']) && !in_array('silo', StatsConnections::movable(), true) => [__('It has an address of its own for Silo, and the shop has no Silo server with a key. Add the server under Servers.'), 'page:servers'],
+                default => [__('It has an address of its own for :services, which wins over the one in the shop. Checks can move it.', ['services' => implode(' + ', array_map('ucfirst', array_keys($left)))]), 'page:paywarr-checks'],
+            };
+            $rows[] = self::row('stats:own', 'connections', 'Paywarr Stats', 'look', $says, $now, self::link($where), Pages\PaywarrChecks::class);
         }
 
         return $rows;

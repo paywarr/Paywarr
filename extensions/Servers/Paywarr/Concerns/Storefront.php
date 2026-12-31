@@ -20,7 +20,7 @@ use Throwable;
  */
 trait Storefront
 {
-    /** [product id => ['types', 'streams', 'trial_days', 'requests', 'extra_users', 'popular']]. */
+    /** [product id => ['types', 'streams', 'trial_days', 'requests', 'extra_users', 'discord', 'popular']]. */
     public function storefront(): array
     {
         try {
@@ -76,6 +76,7 @@ trait Storefront
                 'trial_days' => max(0, (int) ($s['trial_days'] ?? 0)),
                 'requests' => !empty($s['seerr_included']) && !in_array((string) $s['seerr_included'], ['0', 'false', 'off'], true),
                 'extra_users' => max(0, (int) ($s['extra_users_max'] ?? 0)),
+                'discord' => !empty($s['require_discord']) && !in_array((string) $s['require_discord'], ['0', 'false', 'off'], true),
                 'popular' => false,
             ];
         }

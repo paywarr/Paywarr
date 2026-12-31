@@ -698,7 +698,7 @@ test('account check: settings, the noted users, Tracearr and the page, and it as
     $lines = checkLines(stats(), 1);
     same(['Settings', 'Subscriptions', 'Media servers', 'My stats', 'Playback history'], array_keys($lines), 'includes the completed-playback sample');
     same('ok Tracearr: set up (' . parse_url($STUB, PHP_URL_HOST) . ':' . parse_url($STUB, PHP_URL_PORT) . ')', $lines['Settings'][0], 'where it points: the host, not the whole address');
-    same(['ok Subscription #41 "Gold" (active, server "Home", Wizarr): mette (jellyfin)', 'info Subscription #41 "Gold" (cancelled, server "Home", Wizarr): no media server user noted yet'],
+    same(['ok Subscription #41 "Gold" (active, server "Home", Paywarr): mette (jellyfin)', 'info Subscription #41 "Gold" (cancelled, server "Home", Paywarr): no media server user noted yet'],
         $lines['Subscriptions'], 'the users Paywarr noted; a cancelled one only noted');
     same(['ok Tracearr: found (1 user)'], $lines['Media servers'], 'found in Tracearr');
     ok(str_starts_with($lines['My stats'][0], 'ok My stats: 40 plays'), 'the page, read afresh: ' . $lines['My stats'][0]);
@@ -2069,8 +2069,10 @@ function paywarrSettings(?array $settings): void
 test('Tracearr: never mix a local URL or token with shop credentials', function () {
     paywarrSettings(['tracearr_url' => 'https://shop.example', 'tracearr_api_key' => 'shop-key']);
     try {
-        same(null, (new PaywarrStats(['tracearr_url' => 'https://local.example']))->config('tracearr_api_key'), 'no shop key to local server');
-        same(null, (new PaywarrStats(['tracearr_api_key' => 'local-key']))->config('tracearr_url'), 'no local key to shop server');
+        $pair = fn (array $own) => [($stats = new PaywarrStats($own))->config('tracearr_url'), $stats->config('tracearr_api_key')];
+        same(['https://shop.example', 'shop-key'], $pair(['tracearr_url' => 'https://local.example']), 'no shop key to local server: the shop\'s server too');
+        same(['https://shop.example', 'shop-key'], $pair(['tracearr_api_key' => 'local-key']), 'no local key to shop server: the shop\'s key too');
+        same(['https://local.example', 'local-key'], $pair(['tracearr_url' => 'https://local.example', 'tracearr_api_key' => 'local-key']), 'its own, both');
         same('shop-key', (new PaywarrStats([]))->config('tracearr_api_key'), 'both empty inherit');
     } finally {
         paywarrSettings(null);
@@ -2105,6 +2107,10 @@ test('Tautulli: used when Paywarr\'s "Watch data from" says Tautulli and Paywarr
     same('no_data', $own->statsFor([['type' => 'plex', 'username' => 'mette']])['state'], 'its own Tracearr first');
     paywarrSettings(['tracearr_url' => $STUB, 'tracearr_api_key' => 'trr_pub_test']);
     same($STUB, (new PaywarrStats([]))->config('tracearr_url'), 'Paywarr on Tracearr: its Tracearr, as before');
+    foreach ([['tracearr_api_key' => 'left-behind'], ['tracearr_url' => 'http://127.0.0.1:1']] as $half) {
+        $stats = new PaywarrStats($half);
+        same([$STUB, 'trr_pub_test'], [$stats->config('tracearr_url'), $stats->config('tracearr_api_key')], 'half an address of its own: the shop\'s, both of them');
+    }
     paywarrSettings(null);
 });
 

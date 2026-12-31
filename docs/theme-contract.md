@@ -141,6 +141,7 @@ settings stay in the document and nothing is drawn.
 | `data/calendar.php` | The customer's subscriptions on one line of days: used, left, what comes next, when each stops without a payment, and what to pay until a day. Of any trade. Read from Paymenter's own dates and settings |
 | `data/timeline.php` | The arithmetic behind it, for any rows with days |
 | `data/days.php` | The customer's days with something on them: paid, to be paid again, a new period, ends or stops, from a day to a day. `data/due.php` is the arithmetic behind it |
+| `data/product.php` | One product: price, and from its own settings `facts` (access, media server, screens, people, trial, Discord), `points` and `words` (the description's list and text), `watch` (where it is watched). `components/offer` draws a product that is alone in its group; the design gives its card and button classes |
 | `data/compare.php` | What differs between the products of a page, drawn by `parts/shop/compare`; empty when nothing does |
 | `<x-scrub>` | A drawing that is read point by point, along a line, in rows (`cols`) or in a circle (`round`). One native slider lies over it, so pointer, touch, arrow keys and screen readers all work, and there is a table |
 | `<x-state>` | What to say instead of a figure that is not there: loading, empty, old, away, partial, none, unsupported. Never a zero |

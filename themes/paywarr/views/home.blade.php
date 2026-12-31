@@ -101,7 +101,7 @@
                             @else
                             <span class="pw-price-soldout">{{ __($h . 'sold_out') }}</span>
                             @endif
-                            <a class="pw-price-more" href="{{ $product['url'] }}" wire:navigate>{{ __($h . 'details') }}</a>
+                            <a class="pw-price-more" href="{{ $product['url'] }}" wire:navigate>{{ $product['waitlist'] ?? __($h . 'details') }}</a>
                         </div>
                     </div>
                 </article>

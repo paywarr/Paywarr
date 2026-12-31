@@ -119,3 +119,14 @@ test('the shared stylesheets in public/ are built from the ones here', function 
         ok(is_file($root . 'public/paywarr/' . $entry['file']), $entry['file'] . ' is there');
     }
 });
+test('one product alone: every design shows it with the shared card, in the shop and on the front page', function () {
+    $packs = dirname(__DIR__, 2) . '/theme-packs/';
+    foreach (['default', 'meridian', 'nova', 'ember', 'jade', 'crimson'] as $name) {
+        foreach ($name === 'crimson' ? ['components/plans'] : ['home', 'products/index'] as $view) {
+            ok(preg_match('/=== 1\)\s*<x-offer /', (string) file_get_contents($packs . "paywarr-$name/views/$view.blade.php")) === 1, "$name: $view");
+        }
+    }
+    foreach (['offer', 'facts'] as $part) {
+        ok(!preg_match('/plex|silo|jellyfin|emby/i', (string) file_get_contents($packs . "common/views/components/$part.blade.php")), "$part names no media server");
+    }
+});

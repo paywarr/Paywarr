@@ -201,11 +201,8 @@ body.wh-v2[data-paywarr-theme="paywarr-crimson"] .cr-pl-h .cr-nm { font-size: 1.
 .cr-df.cr-no { background: none; color: var(--cr-mute); padding: 0; font-weight: 500; }
 .cr-plan .cr-btn { margin-top: 18px; z-index: 2; }
 .cr-plan:not(:has(input:checked)) .cr-btn { color: var(--cr-soft); }
-.cr-plans.cr-one { grid-template-columns: minmax(0,1fr)!important; }
-.cr-plans.cr-one .cr-plan { grid-template-rows: none; grid-template-columns: minmax(0,1fr) minmax(0,1.1fr); gap: 0 clamp(28px,5vw,88px); grid-auto-flow: dense; }
-.cr-plans.cr-one .cr-plan>:not(.cr-cap) { grid-column: 1; }
-.cr-plans.cr-one .cr-cap { grid-column: 2; }
-.cr-plans.cr-one .cr-tx+.cr-cap { border-top: 0; }
+.cr-thumb.cr-logo { width: auto; height: auto; max-width: min(168px, 100%); max-height: 88px; object-fit: contain; box-shadow: 0 0 0 1px #ffffff14; } .cr-buy > .cr-logo { margin-bottom: 0; }
+.pw-offer { --pw-line: #ffffff14; --pw-side: var(--cr-well); margin-block: 8px 30px; } .cr-h2 + .pw-offer, .cr-under + .pw-offer { margin-top: 24px; } body.wh-v2[data-paywarr-theme="paywarr-crimson"] .pw-offer header :is(h2, h3) { font-size: calc(clamp(1.5rem,2.2vw,2rem)*var(--cr-type)); font-stretch: var(--cr-wide); letter-spacing: -.02em; } .pw-offer-h { display: flex; align-items: center; gap: 16px 22px; flex-wrap: wrap; } .pw-facts { --pw-line: #ffffff14; } .cr-prod .pw-offer-on { --pw-line: #ffffff14; margin-top: 22px; }
 .cr-prod { display: grid; grid-template-columns: minmax(0,1.42fr) minmax(320px,.8fr); gap: 20px; align-items: start; }
 .cr-prod>.cr-pane { padding: clamp(18px,2vw,30px); }
 body.wh-v2[data-paywarr-theme="paywarr-crimson"] .cr-p-n { font-size: calc(clamp(2.25rem,5vw,4.5rem)*var(--cr-type)); letter-spacing: -.03em; line-height: 1.02; overflow-wrap: anywhere; }
@@ -277,7 +274,9 @@ body.wh-v2[data-paywarr-theme="paywarr-crimson"] .cr-pile .cr-face h2 { font-siz
     .cr-half, .cr-prod, .cr-qa, .cr-hero { grid-template-columns: minmax(0,1fr); }
     .cr-desk { max-width: 560px; width: 100%; }
 }
+@media (min-width: 861px) { .cr-pl-h .cr-mk { display: none; } } /* The lifted card says it; on a phone the mark opens the card. */
 @media (max-width: 860px) {
+    .cr-pl-h .cr-mk, .cr-plan:has(input:checked) .cr-mk { width: 11px; height: 11px; margin-inline: 4px; border: solid var(--cr-soft); border-width: 0 2px 2px 0; border-radius: 0; background: none; box-shadow: none; rotate: 45deg; } .cr-plan:has(input:checked) .cr-mk { rotate: 225deg; }
     .cr-plans { display: block; padding-bottom: 0; }
     .cr-plans { padding-block: 0; }
     .cr-plan:has(input:checked) { translate: none; }
@@ -367,7 +366,7 @@ body.wh-v2[data-paywarr-theme="paywarr-crimson"] .cr-pile .cr-face h2 { font-siz
 .cr-main .pw-progress { gap: 8px; }
 
 section.cr-pane, .cr-sec > .cr-pane:not(.cr-bill) { padding: var(--cr-pad); } .cr-tabs svg { width: 21px; height: 21px; } .cr-tabs a > span:not(.sr-only) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.2; } .cr-tabs em { position: absolute; top: 10px; left: calc(50% + 9px); width: 8px; height: 8px; border-radius: 50%; background: var(--cr-accent); box-shadow: 0 0 0 2px var(--cr-surface); } .cr-shell .cr-tabs a:focus-visible { outline-offset: -4px; }
-.cr-plan:not(:has(input:checked)) .cr-go { background: var(--cr-key); box-shadow: inset 0 1px 0 #ffffff21, inset 0 0 0 1px #ffffff17; } .cr-plan .cr-link { margin-top: 18px; position: relative; z-index: 2; } .cr-plan .cr-thumb { margin-bottom: 14px; } .cr-h2 + .cr-plans { margin-top: 24px; } .cr-plans.cr-one .cr-plan:not(:has(.cr-cap)) { grid-template-columns: minmax(0, 1fr); } .cr-pile .cr-face .cr-hd .cr-num { font-size: 1.75rem; color: var(--cr-text); } .cr-pile .cr-lay:hover span { color: var(--cr-text); }
+.cr-plan:not(:has(input:checked)) .cr-go { background: var(--cr-key); box-shadow: inset 0 1px 0 #ffffff21, inset 0 0 0 1px #ffffff17; } .cr-plan .cr-link { margin-top: 18px; position: relative; z-index: 2; } .cr-plan .cr-thumb { margin-bottom: 14px; } .cr-h2 + .cr-plans { margin-top: 24px; } .cr-pile .cr-face .cr-hd .cr-num { font-size: 1.75rem; color: var(--cr-text); } .cr-pile .cr-lay:hover span { color: var(--cr-text); }
 .cr-unit .cr-well { align-self: start; } .cr-has { display: grid; gap: 8px; align-content: start; padding-top: 14px; } .cr-has:empty { padding: 0; } .cr-has li { display: flex; gap: 10px; line-height: 1.4; } .cr-has svg { width: 17px; height: 17px; margin-top: 3px; color: var(--cr-soft); }
 
 /* What is started fills the top of Home; the greeting stands on it. Without it the page begins with the slabs. */

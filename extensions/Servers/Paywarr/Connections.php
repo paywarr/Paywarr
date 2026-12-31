@@ -107,7 +107,7 @@ final class Connections
 
                     return ['text' => 'The bot answers and is in :server.', 'with' => ['server' => $guilds[$guild]], 'options' => $options];
                 }],
-            'plex' => ['name' => 'Plex share audit', 'icon' => 'ri-share-forward-line', 'group' => 'watching', 'several' => false, 'about' => 'Only for Plex behind Wizarr: reads who the server is shared with. A Plex media server is read with its own connection.',
+            'plex' => ['name' => 'Plex share audit', 'icon' => 'ri-share-forward-line', 'group' => 'watching', 'several' => false, 'about' => 'Only for a Plex server that is not under Servers: reads who the server is shared with. A Plex media server is read with its own connection.',
                 'keys' => ['plex_url', 'plex_token'], 'needs' => ['plex_url', 'plex_token'],
                 'test' => function (array $v): array {
                     $info = (new Paywarr([]))->plex($v['plex_url'], $v['plex_token'])->test();

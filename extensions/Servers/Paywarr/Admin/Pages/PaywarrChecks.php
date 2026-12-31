@@ -92,17 +92,7 @@ class PaywarrChecks extends Page implements HasTable
                     'productsUrl' => ProductResource::canViewAny() ? ProductResource::getUrl() : null,
                     'invitationsUrl' => PaywarrInvitations::canAccess() ? PaywarrInvitations::getUrl() : null,
                 ])),
-            Action::make('moveStats')->label('Move Paywarr Stats\' addresses')->icon('ri-links-line')->color('warning')
-                ->visible(fn () => StatsConnections::may() && StatsConnections::movable() !== [])
-                ->requiresConfirmation()->modalHeading('One place for each address')
-                ->modalDescription(fn () => new HtmlString(implode('<br>', array_map(e(...), [...StatsConnections::plan(), __('The address can be put back here for 30 days. A new connection then stays.')]))))
-                ->modalSubmitActionLabel('Move')
-                ->action(function (): void {
-                    abort_unless(StatsConnections::may(), 403);
-                    StatsConnections::move();
-                    Notification::make()->title(__('Moved. Paywarr Stats has no address of its own any more.'))->success()->send();
-                    $this->resetTable();
-                }),
+            $this->moveStats(),
             Action::make('undoStats')->label('Put Paywarr Stats\' addresses back')->icon('ri-arrow-go-back-line')->color('gray')
                 ->visible(fn () => StatsConnections::may() && StatsConnections::canUndo())
                 ->requiresConfirmation()
@@ -119,6 +109,22 @@ class PaywarrChecks extends Page implements HasTable
                 $this->resetTable();
             }),
         ];
+    }
+
+    /** On top of the page, and on the row that asks for it. */
+    private function moveStats(): Action
+    {
+        return Action::make('moveStats')->label('Move Paywarr Stats\' addresses')->icon('ri-links-line')->color('warning')
+            ->visible(fn () => StatsConnections::may() && StatsConnections::movable() !== [])
+            ->requiresConfirmation()->modalHeading('One place for each address')
+            ->modalDescription(fn () => new HtmlString(implode('<br>', array_map(e(...), [...StatsConnections::plan(), __('The address can be put back here for 30 days. A new connection then stays.')]))))
+            ->modalSubmitActionLabel('Move')
+            ->action(function (): void {
+                abort_unless(StatsConnections::may(), 403);
+                StatsConnections::move();
+                Notification::make()->title(__('Moved. Paywarr Stats has no address of its own any more.'))->success()->send();
+                $this->resetTable();
+            });
     }
 
     public function table(Table $table): Table
@@ -149,7 +155,9 @@ class PaywarrChecks extends Page implements HasTable
                     }),
                 Action::make('fix')->label('Go there')->icon('ri-arrow-right-line')
                     ->url(fn (array $record) => $record['url'])
-                    ->visible(fn (array $record) => $record['url'] !== null && $record['state'] !== 'good'),
+                    // A link to this very page would do nothing.
+                    ->visible(fn (array $record) => $record['url'] !== null && $record['state'] !== 'good' && !str_ends_with($record['url'], '/' . static::$slug)),
+                $this->moveStats()->visible(fn (array $record) => $record['id'] === 'stats:own' && StatsConnections::may() && StatsConnections::movable() !== []),
             ]);
     }
 }

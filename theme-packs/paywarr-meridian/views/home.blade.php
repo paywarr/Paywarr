@@ -64,6 +64,9 @@
             @if(count($shelves) > 1 || $shelf['description'])
             <header class="mr-shelf-head"><h3>{{ $shelf['name'] }}</h3>@if($shelf['description'])<div class="mr-prose">{!! $shelf['description'] !!}</div>@endif</header>
             @endif
+            @if(count($shelf['products']) === 1)
+            <x-offer class="mr-one" :product="$shelf['products'][0]" :level="4" main="mr-button" quiet="mr-button is-ghost" link="mr-text-link" />
+            @else
             <div class="mr-compare">
                 @foreach($shelf['products'] as $product)
                 <article class="mr-option mr-rise {{ $product['popular'] ? 'is-popular' : '' }}" style="--i: {{ $loop->index + 1 }}" data-pw-product x-data x-on:pointermove="const r = $el.getBoundingClientRect(); $el.style.setProperty('--mx', ($event.clientX - r.left) + 'px'); $el.style.setProperty('--my', ($event.clientY - r.top) + 'px'); $el.style.setProperty('--tx', (($event.clientX - r.left) / r.width - .5).toFixed(3)); $el.style.setProperty('--ty', (($event.clientY - r.top) / r.height - .5).toFixed(3))" x-on:pointerleave="$el.style.setProperty('--tx', 0); $el.style.setProperty('--ty', 0)">
@@ -80,11 +83,13 @@
                         <a class="mr-button {{ $product['popular'] ? '' : 'is-ghost' }}" href="{{ $product['buy'] }}" wire:navigate>{{ __($h . 'choose') }}<span class="sr-only"> {{ $product['name'] }}</span></a>
                         @else
                         <span class="mr-muted">{{ __($h . 'sold_out') }}</span>
+                        @if($product['waitlist'])<a class="mr-button is-ghost" href="{{ $product['url'] }}" wire:navigate>{{ $product['waitlist'] }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
                         @endif
                     </div>
                 </article>
                 @endforeach
             </div>
+            @endif
             @if($shelf['groups'])
             <div class="mr-rows">
                 @foreach($shelf['groups'] as $group)

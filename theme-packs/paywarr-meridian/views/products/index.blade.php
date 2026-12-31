@@ -18,6 +18,9 @@
         @endforeach
     </div>
     @endif
+    @if(count($products) === 1)
+    <x-offer class="mr-one" :product="$card($products[0], $category)" :level="2" main="mr-button" quiet="mr-button is-ghost" link="mr-text-link" />
+    @else
     <div class="mr-compare">
         @foreach($products as $item)
         @php($product = $card($item, $category))
@@ -37,10 +40,12 @@
                 @else
                 <span class="mr-muted">{{ __('paywarr-theme::home.sold_out') }}</span>
                 @endif
-                @unless($product['available'] && theme('direct_checkout', false))<a class="mr-text-link" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}</a>@endunless
+                @if($product['waitlist'])<a class="mr-button is-ghost" href="{{ $product['url'] }}" wire:navigate>{{ $product['waitlist'] }}<span class="sr-only"> {{ $product['name'] }}</span></a>
+                @elseif(!$product['available'] || !theme('direct_checkout', false))<a class="mr-text-link" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}</a>@endif
             </div>
         </article>
         @endforeach
     </div>
+    @endif
     @include('parts.shop.compare')
 </div>

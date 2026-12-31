@@ -17,6 +17,7 @@
         <a class="em-btn is-wide" href="{{ $product['buy'] }}" wire:navigate>{{ __('product.add_to_cart') }}<span class="sr-only"> {{ $product['name'] }}</span></a>
         @else
         <p class="em-st" data-tone="warning">{{ __('product.out_of_stock', ['product' => $product['name']]) }}</p>
+        @if($product['waitlist'])<a class="em-btn is-wide" href="{{ $product['url'] }}" wire:navigate>{{ $product['waitlist'] }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
         @endif
         <a class="em-go" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}<span class="sr-only"> {{ $product['name'] }}</span></a>
     </section>

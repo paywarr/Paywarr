@@ -40,7 +40,7 @@
             <section class="em-shelf" style="--em-n: {{ max(1, min(4, count($shelf['products']))) }}">
                 <header><h2>{{ count($shelves) > 1 || $shelf['description'] ? $shelf['name'] : __($o . 'plans_title') }}</h2>
                 @if($shelf['description'])<div class="em-prose">{!! $shelf['description'] !!}</div>@endif</header>
-                @if($shelf['products'])<div class="em-plans">@foreach($shelf['products'] as $product)<x-plan data-pw-product :product="$product" style="--em-k: {{ min($loop->index, 8) }}" />@endforeach</div>@endif
+                @if(count($shelf['products']) === 1)<x-offer class="em-card" :product="$shelf['products'][0]" :level="3" main="em-btn" quiet="em-btn is-quiet" link="em-go" />@elseif($shelf['products'])<div class="em-plans">@foreach($shelf['products'] as $product)<x-plan data-pw-product :product="$product" style="--em-k: {{ min($loop->index, 8) }}" />@endforeach</div>@endif
                 @foreach($shelf['groups'] as $group)
                 <a class="em-card em-tile" href="{{ $group['url'] }}" wire:navigate><span><b>{{ $group['name'] }}</b><small>{{ strip_tags($group['description']) }}</small></span><x-ri-arrow-right-line aria-hidden="true" /></a>
                 @endforeach

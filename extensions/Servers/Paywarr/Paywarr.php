@@ -711,7 +711,7 @@ class Paywarr extends Server
                 'validation' => 'nullable|url:http,https',
                 'required' => false,
                 'placeholder' => 'http://192.168.1.10:32400',
-                'description' => 'Only when Plex is behind Wizarr. A Plex server under Servers is read with the connection it has; what is filled in here is then only its reserve.',
+                'description' => 'Only for a Plex server that is not under Servers. A Plex server under Servers is read with the connection it has; what is filled in here is then only its reserve.',
             ],
             [
                 'name' => 'plex_token',
