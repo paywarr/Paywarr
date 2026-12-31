@@ -48,6 +48,16 @@ try {
     Standing::forget();
     $check($fields() === ['tracearr_url', 'tracearr_api_key'], 'what is filled in can still be seen');
     $check(Standing::find('stats:own')['state'] === 'look' && !str_contains(json_encode(Standing::all()), 'trr_pub_secret'), 'said, without the key');
+    Filament\Facades\Filament::setCurrentPanel(Filament\Facades\Filament::getPanel('admin'));
+    Illuminate\Support\Facades\Auth::setUser(App\Models\User::where('email', 'smoke@example.com')->firstOrFail());
+    $page = Livewire\Livewire::test(Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrChecks::class);
+    preg_match_all('/mount\w*Action\([^"]*moveStats[^"]*/', html_entity_decode($page->html(), ENT_NOQUOTES), $moves);
+    $check(str_contains(implode(' ', $moves[0]), 'stats:own'), 'the row itself can move it: ' . json_encode($moves[0]));
+    $own(['tracearr_url' => 'http://tracearr.test:3000', 'tracearr_api_key' => null]);
+    Standing::forget();
+    $check(str_ends_with((string) Standing::find('stats:own')['url'], '/extensions'), 'half an address leads to where the rest is filled in');
+    Standing::forget();
+    $own(['tracearr_url' => 'http://tracearr.test:3000', 'tracearr_api_key' => 'trr_pub_secret']);
     StatsConnections::settle();
     $check(isset(StatsConnections::left()['tracearr']), 'nothing moves by itself when it would change something');
     $check(!str_contains(implode(StatsConnections::plan()), 'trr_pub_secret') && str_contains(implode(StatsConnections::plan()), 'tracearr.test:3000'), 'the plan names the address, never the key');
