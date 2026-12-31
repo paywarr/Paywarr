@@ -181,6 +181,25 @@ the console's own search (Ctrl K) finds settings too. `/admin/setup?setting=mail
 - With Theme Studio on, the group Design leads there, as Paymenter's own page does.
 - A setting this page does not know (from a newer Paymenter) is under Advanced with its own name. The groups are in `SettingGroups.php`.
 
+## Getting started
+
+`/admin/start` (a tab of *All settings*) lists what a new shop needs, in order: the basics, a media server, the first product,
+payment, mail and, if wanted, Discord. The dashboard shows the same list until everything is there or the shop has its first
+subscription. Nothing is ticked off by hand: each line is read from what exists (`FirstStart.php`), a line that is set up but
+does not work says why in the words of [the one list](#one-list-of-how-it-is-doing), and a person sees only what they may set up.
+
+- **One frame for every guide** (`Steps.php`): steps, *Back*, and everything on one page before the last button. The media server,
+  the product, a connection, the shop and mail all use it, and each saves the way its page always has.
+- **The shop and mail guides** (`/admin/start/shop`, `/admin/start/mail`) are the settings page with another face: its fields, its
+  rights and its Save, so only what was changed is written. They can be used again at any time from *All settings*.
+- **Mail is tried before it is saved.** The guide signs in to the server with what is typed and can send one test mail. A refused
+  password, an unreachable server and a failed secure connection are told apart; the server's own words are not repeated. A saved
+  password goes only to the server it was saved for.
+- **A guide that is left** can be kept as a draft, seen only by the person who made it. Keys and passwords are not kept.
+- A new Discord connection also asks for its rules (who may enter, what happens when somebody leaves). Afterwards they are in *All settings*.
+- Payment opens Paymenter's own page for a new payment method; there is no guide for it yet.
+- Until the first media server exists, Paymenter does not load the media server extension's pages. The console leaves out what leads to them.
+
 ## The Integration Center
 
 It reads Paymenter's own records and Paywarr's settings; there is no new list to

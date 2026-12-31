@@ -5,6 +5,7 @@ namespace Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages;
 use Filament\Pages\Page;
 use Livewire\Attributes\Url;
 use Paymenter\Extensions\Others\PaywarrConsole\InConsole;
+use Paymenter\Extensions\Others\PaywarrConsole\Map;
 use Paymenter\Extensions\Others\PaywarrConsole\Queue;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrChecks;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Standing;
@@ -43,7 +44,7 @@ class Waiting extends Page
     protected function getViewData(): array
     {
         $all = collect(Queue::items());
-        $checks = class_exists(PaywarrChecks::class) && PaywarrChecks::canAccess();
+        $checks = Map::reaches(PaywarrChecks::class);
 
         return ['total' => Queue::count(), 'counts' => $all->groupBy('kind')->map->sum('n'),
             'groups' => $all->when($this->kind !== 'all', fn ($items) => $items->where('kind', $this->kind))->groupBy('when'),

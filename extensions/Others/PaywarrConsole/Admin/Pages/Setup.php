@@ -52,9 +52,9 @@ class Setup extends Settings
     public string $group = '';
 
     /** Only these are saved now; null outside saving. */
-    private ?array $changing = null;
+    protected ?array $changing = null;
 
-    private ?array $saved = null;
+    private ?array $secrets = null;
 
     public static function canAccess(): bool
     {
@@ -66,7 +66,7 @@ class Setup extends Settings
         return class_exists(PaywarrSettings::class) && PaywarrSettings::canAccess();
     }
 
-    private static function mayChange(string $form): bool
+    protected static function mayChange(string $form): bool
     {
         return $form === 'ours' ? self::maySeeOurs() : parent::canAccess() && (bool) auth()->user()?->hasPermission('admin.settings.update');
     }
@@ -80,7 +80,7 @@ class Setup extends Settings
         $this->group = in_array($asked, $groups, true) ? $asked : ($groups[0] ?? '');
     }
 
-    private function load(): void
+    protected function load(): void
     {
         $data = [];
         foreach (self::theirs() as $name => $setting) {
@@ -93,12 +93,12 @@ class Setup extends Settings
     }
 
     /** Paymenter's settings by name, for who may see them. @return array<string, array> */
-    private static function theirs(): array
+    protected static function theirs(): array
     {
         return parent::canAccess() ? array_column(array_merge(...array_values(Paymenter::settings())), null, 'name') : [];
     }
 
-    private static function isSecret(array $setting): bool
+    protected static function isSecret(array $setting): bool
     {
         return ($setting['type'] ?? '') === 'password' || !empty($setting['encrypted']);
     }
@@ -137,7 +137,7 @@ class Setup extends Settings
         return array_replace(array_intersect_key(array_flip($order), $settings), $settings);
     }
 
-    private function input(string $form, string $name, array $setting): mixed
+    protected function input(string $form, string $name, array $setting): mixed
     {
         $input = FilamentInput::convert($setting);
         if (!$input instanceof Field) {
@@ -165,7 +165,7 @@ class Setup extends Settings
                     ->action(function () use ($name): void {
                         Gate::authorize('has-permission', 'admin.settings.update');
                         Setting::whereNull('settingable_type')->where('key', $name)->first()?->update(['value' => null]);
-                        $this->saved = null;
+                        $this->secrets = null;
                         Notification::make()->title('Removed')->success()->send();
                     }));
         }
@@ -179,12 +179,12 @@ class Setup extends Settings
     }
 
     /** Whether Paymenter has a value for this secret. */
-    private function isSaved(string $name): bool
+    protected function isSaved(string $name): bool
     {
-        $this->saved ??= Setting::whereNull('settingable_type')->whereIn('key', array_keys(array_filter(self::theirs(), self::isSecret(...))))->get()
+        $this->secrets ??= Setting::whereNull('settingable_type')->whereIn('key', array_keys(array_filter(self::theirs(), self::isSecret(...))))->get()
             ->filter(fn (Setting $setting) => filled($setting->value))->pluck('key')->all();
 
-        return in_array($name, $this->saved, true);
+        return in_array($name, $this->secrets, true);
     }
 
     /** The groups this person sees. @return array<string, array{label: string, icon: string, about: string}> */
@@ -241,7 +241,7 @@ class Setup extends Settings
             foreach ($form === 'data' ? array_keys(array_filter(self::theirs(), self::isSecret(...))) : [] as $secret) {
                 $this->data[$secret] = null;
             }
-            $this->saved = null;
+            $this->secrets = null;
             $this->loaded[$form] = $this->marks($form);
             $this->dispatch('c-settings-kept', form: $form);
         }

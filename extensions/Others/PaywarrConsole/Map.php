@@ -114,6 +114,7 @@ final class Map
         'settings' => ['Settings', 'ri-equalizer-line', [
             'All settings' => [
                 self::N . 'Setup' => ['All settings', 'shop settings membership configuration general paywarr reminders loyalty discord smtp'],
+                self::N . 'Start' => ['Getting started', 'first start set up new shop guide wizard'],
                 self::R . 'GatewayResource' => ['Payment methods', 'gateways stripe paypal bitcoin monero'],
                 self::R . 'CurrencyResource' => ['Currencies', ''],
                 self::R . 'TaxRateResource' => ['Taxes', 'vat'],
@@ -151,6 +152,7 @@ final class Map
         self::W . 'Overview' => 'The navigation itself',
         self::N . 'Customer' => 'Customers',
         self::N . 'Connection' => 'Integration Center',
+        self::N . 'Walkthrough' => 'Getting started',
         self::N . 'Compose' => 'Opens from each list and record',
         'App\\Admin\\Clusters\\Extensions' => 'Groups pages only',
         'App\\Admin\\Clusters\\InvoiceCluster' => 'Groups pages only',
@@ -299,6 +301,14 @@ final class Map
         }
 
         return $makes;
+    }
+
+    /** Whether a page is there and open to this person. An extension's pages only exist while it is on, a server's while there is one. */
+    public static function reaches(string $page): bool
+    {
+        $panel = Filament::getPanel('admin');
+
+        return class_exists($page) && in_array($page, [...$panel->getPages(), ...$panel->getResources()], true) && $page::canAccess();
     }
 
     private static function place(string $class, ?string $name, string $words): ?array

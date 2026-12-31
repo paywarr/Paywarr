@@ -47,12 +47,12 @@ final class Queue
                 $unread = true;
             }
         };
-        $may = fn (string $class) => fn () => class_exists($class) && $class::canAccess();
+        $may = fn (string $class) => fn () => Map::reaches($class);
 
         // The state of the shop, from the one list. What is unknown waits for nobody and is said on Health.
         $add(1, fn () => class_exists(Standing::class), fn () => array_map(fn ($row) => ['order' => $row['state'] === 'error' ? 1 : 8, 'when' => $row['state'] === 'error' ? 'now' : 'later', 'kind' => in_array($row['area'], ['media', 'payments'], true) ? ['media' => 'media', 'payments' => 'money'][$row['area']] : 'system',
             'tone' => $row['state'] === 'error' ? 'bad' : 'warn', 'icon' => preg_match('/^(server|connection|gateway):/', $row['id']) ? 'ri-plug-2-line' : 'ri-pulse-line',
-            'title' => $row['state'] === 'error' && preg_match('/^(server|connection|gateway):/', $row['id']) ? __(':name does not answer as it should', ['name' => $row['name']]) : $row['name'], 'text' => $row['says'], 'url' => $row['url'] ?? Paywarr\PaywarrChecks::getUrl(), 'action' => __('Look at it')],
+            'title' => $row['state'] === 'error' && preg_match('/^(server|connection|gateway):/', $row['id']) ? __(':name does not answer as it should', ['name' => $row['name']]) : $row['name'], 'text' => $row['says'], 'url' => $row['url'] ?? url('admin/paywarr-checks'), 'action' => __('Look at it')],
             array_filter(Standing::rows(), fn ($row) => in_array($row['state'], ['error', 'look'], true))));
         $add(3, $may(Resources\TicketResource::class), fn () => self::named(Resources\TicketResource::getEloquentQuery()->where('status', 'open')->with('user')->oldest('updated_at'), fn (Ticket $ticket) => ['tone' => 'ask', 'icon' => 'ri-chat-3-line',
             'title' => $ticket->subject, 'text' => __(':name is waiting since :when', ['name' => $ticket->user->name ?? __('A customer'), 'when' => $ticket->updated_at->diffForHumans()]), 'url' => Resources\TicketResource::getUrl('edit', ['record' => $ticket]), 'action' => __('Reply')],
