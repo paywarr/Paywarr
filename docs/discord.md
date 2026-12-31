@@ -41,8 +41,9 @@ Discord server can buy it.
 5. Find the server ID: Discord → Settings → Advanced → turn on
    **Developer Mode**. Right-click the server → **Copy Server ID**.
 6. Create an invite link to the server that never expires.
-7. In Paymenter: **Admin → Paywarr → Settings → Discord**. Fill in the five
-   Discord fields and press **Test Connection**. It now also checks that the
+7. In Paywarr Console: **Integration Center → Discord community**. In the classic
+   admin: **Admin → Paywarr → Settings → Discord**. Fill in the five Discord
+   fields and press **Test Connection**. It now also checks that the
    bot is in your server.
 8. Tick **Require Discord membership** on the product.
 
@@ -100,7 +101,9 @@ can insert it.
   redirect address (`/wizarr/discord/callback`).
 - If you have also turned on Paymenter's own **Discord login** (Settings →
   Social Login), turn it off. It doesn't create accounts and doesn't know about
-  the connection, so there would be two different Discord buttons.
+  the connection, so there would be two different Discord buttons. With Paywarr
+  Console it is under All settings → Discord rules while it is on, and not shown
+  once it is off; the classic admin always has it.
 
 ## Shop for Discord members only
 

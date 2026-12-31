@@ -38,7 +38,13 @@ try {
     auth()->login($person(['*']));
     $index = Setup::index();
     $names = array_map(fn (array $one) => substr($one['id'], strpos($one['id'], '.') + 1), $index);
-    $paymenter = array_column(array_merge(...array_values(App\Classes\Settings::settings())), 'name');
+    // Paymenter's own Discord sign-in is left out while it is off (Discord is under Integrations), and shown while it is on.
+    $older = ['oauth_discord', 'oauth_discord_client_id', 'oauth_discord_client_secret'];
+    $check(array_intersect($older, $names) === [], 'Discord has two places');
+    config(['settings.oauth_discord' => true]);
+    $check(count(array_filter(Setup::index(), fn (array $one) => in_array(substr($one['id'], 5), $older, true) && $one['group'] === 'discord')) === 3, 'the older Discord sign-in cannot be turned off');
+    config(['settings.oauth_discord' => false]);
+    $paymenter = array_diff(array_column(array_merge(...array_values(App\Classes\Settings::settings())), 'name'), $older);
     $check(array_diff($paymenter, $names) === [], 'settings of Paymenter are missing: ' . implode(', ', array_diff($paymenter, $names)));
     $rules = array_diff(array_merge(...array_values(array_diff_key(Paywarr::SETTING_TABS, ['Connections' => 0]))), Paywarr::secretKeys());
     $gone = array_diff($rules, $names, ...array_column(Paymenter\Extensions\Servers\Paywarr\Connections::types(), 'keys'));
@@ -70,6 +76,17 @@ try {
         $check($changed === [$name], "$id wrote " . (implode(', ', $changed) ?: 'nothing'));
         $form === 'ours' && $check(Paywarr::globalSettings()[$name] == $value, "$id is not kept");
     }
+
+    // A shop that has the older Discord sign-in on turns it off here, and then it is gone from the page.
+    Setting::updateOrCreate(['key' => 'oauth_discord', 'settingable_type' => null], ['value' => true, 'type' => 'boolean']);
+    App\Providers\SettingsProvider::flushCache();
+    App\Providers\SettingsProvider::getSettings();
+    $page = Livewire::test(Setup::class);
+    $check(str_contains($page->html(), 'data-c-field="data.oauth_discord"'), 'the older Discord sign-in is on and not shown');
+    $fine($page->set('data.oauth_discord', false)->call('save'), 'refused');
+    App\Providers\SettingsProvider::flushCache();
+    App\Providers\SettingsProvider::getSettings();
+    $check(!config('settings.oauth_discord') && !str_contains(Livewire::test(Setup::class)->html(), 'data-c-field="data.oauth_discord"'), 'the older Discord sign-in is not off');
 
     // What was empty before stops nobody, but a key that the new choice needs is asked for.
     $page = Livewire::test(Setup::class)->set('data.captcha', 'turnstile')->call('save');

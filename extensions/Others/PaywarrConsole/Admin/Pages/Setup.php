@@ -95,7 +95,10 @@ class Setup extends Settings
     /** Paymenter's settings by name, for who may see them. @return array<string, array> */
     protected static function theirs(): array
     {
-        return parent::canAccess() ? array_column(array_merge(...array_values(Paymenter::settings())), null, 'name') : [];
+        $settings = parent::canAccess() ? array_column(array_merge(...array_values(Paymenter::settings())), null, 'name') : [];
+
+        // Discord is connected in one place, the Integration Center. Paymenter's own sign-in is shown only while it is on, so it can be turned off.
+        return config('settings.oauth_discord') ? $settings : array_diff_key($settings, array_flip(['oauth_discord', 'oauth_discord_client_id', 'oauth_discord_client_secret']));
     }
 
     protected static function isSecret(array $setting): bool
