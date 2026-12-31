@@ -240,6 +240,7 @@ try {
     $join = function (?int $stock, bool $hidden) use ($plan): int {
         Paywarr::storePut('waitlist', []);
         $plan->forceFill(['stock' => $stock, 'hidden' => $hidden])->save();
+        Illuminate\Support\Facades\RateLimiter::clear('wizarr-waitlist:' . request()->ip());
         request()->merge(['product' => $plan->id]);
         (new Paywarr([]))->waitlistJoin();
 
