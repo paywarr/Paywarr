@@ -9,6 +9,11 @@ Paywarr continues its existing version series. Earlier releases remain available
   drawn from zero, so a change of 2% is seen. New in Insights: income by product with share and change, how people paid in the period, customers who came and left by month, and who
   watches much less than before. Viewing can show 30 days or 8 weeks and sets the media servers side by side. Nothing new is stored, and rights, filters, CSV files and widgets are as before
   ([how](docs/insights.md)).
+- **My stats is built around what was on.** The period comes first: its time, the title watched most with its poster, and how it compares with the period before. *Your evenings* draws each day as
+  a column and each play as a block at the time it was on, series and movies in their own colors; the day that is read lists its plays. Below are the titles as posters, as large as the time they got:
+  press one and only its evenings stay lit. New too: the longest day, the twelve last months with the title that filled each, and the show that is nearly through. Twelve months are drawn by week.
+  What was there before still is, all time now after the period, and *Last watched* is the first under *Recently watched*. It looks the same in every design, in the design's own colors. Nothing new is stored
+  ([how](docs/stats.md)).
 - **Charts have colors of their own.** Every design has four chart colors, chosen to be told apart also by the color blind, and a shop can change them in Theme Studio or under
   Settings → Theme. A shop with its own accent keeps it in the charts. My stats and Stats overview use them; there a fifth server and on is striped. Insights, Viewing and the
   Overview share one set in light and in dark, and the Overview's lines are now straight from day to day

@@ -899,7 +899,10 @@ class PaywarrStats extends Extension
     public function poster($number)
     {
         try {
-            $image = $this->posterFor($this->statsForUser(Auth::user()), (int) $number, (string) request()->query('v', ''));
+            $key = (string) request()->query('v', '');
+            $image = $this->posterFor($this->statsForUser(Auth::user()), (int) $number, $key)
+                // A title of the period, further back than "Recently watched": from the history that was read, by its fingerprint only.
+                ?? ($key !== '' ? $this->posterFor(['posters' => array_values(Cache::get($this->historyKey(Auth::user()))['posters'] ?? [])], 0, $key) : null);
         } catch (Throwable $e) {
             $image = null;
         }
@@ -1855,7 +1858,18 @@ class PaywarrStats extends Extension
         };
         $bar = fn (float $share) => '<span class="ps-bar"><span style="width:' . max(2, min(100, (int) round($share * 100))) . '%"></span></span>';
 
-        // Hero: all time
+        // The last days in short, when the period's part does not have them.
+        $html .= $period !== '' ? $period : '<div class="ps-periods">';
+        foreach ($period !== '' ? [] : ['last_7' => [self::t('Last 7 days'), 7], 'last_30' => [self::t('Last 30 days'), 30]] as $key => [$label, $daysInPeriod]) {
+            $window = $stats['windows'][$key];
+            $html .= '<div class="ps-card"><div class="ps-label">' . $e($label) . '</div>'
+                . '<div class="ps-value">' . $e($this->duration($window['watch_time_ms'])) . '</div>'
+                . '<div class="ps-muted">' . $e($window['plays'] === 1 ? self::t('1 play') : self::t(':count plays', ['count' => $window['plays']]))
+                . ($window['watch_time_ms'] >= $daysInPeriod * 60000 ? ' · ' . $e(self::t(':time a day', ['time' => $this->duration(intdiv($window['watch_time_ms'], $daysInPeriod))])) : '') . '</div></div>';
+        }
+        $html .= $period !== '' ? '' : '</div>';
+
+        // All time: after the period
         $all = $stats['windows']['all_time'];
         $insights = $stats['insights'];
         $chips = [
@@ -1869,45 +1883,25 @@ class PaywarrStats extends Extension
                 ? self::t('Longest streak since :date: :count days', ['count' => $insights['longest_streak'], 'date' => date(self::t('M j, Y'), strtotime($insights['streak_from']))])
                 : self::t('Longest streak: :count days', ['count' => $insights['longest_streak']]);
         }
-        $last = $stats['recent'][0] ?? null;
-        $html .= '<section class="ps-hero">'
-            . ($last && $last['poster'] > 0 ? '<img class="ps-hero-bg" alt="" src="' . $e($this->posterSrc($posterBase, $stats, $last['poster'])) . '" onerror="this.remove()">' : '')
-            . '<div class="ps-hero-main"><div class="ps-label">' . $e(($stats['all_time'] ?? 'all') === 'year' ? self::t('Last 12 months') : self::t('All time')) . '</div>'
-            . '<div class="ps-big">' . $e($this->duration($all['watch_time_ms'])) . '</div>'
+        $html .= '<section class="ps-marks"><div class="ps-all"><div class="ps-label">' . $e(($stats['all_time'] ?? 'all') === 'year' ? self::t('Last 12 months') : self::t('All time')) . '</div>'
+            . '<div class="ps-value">' . $e($this->duration($all['watch_time_ms'])) . '</div>'
             . ($all['watch_time_ms'] >= 86400000 ? '<div class="ps-muted">' . $e(self::t('That is :count days of watching', ['count' => number_format($all['watch_time_ms'] / 86400000, 1, self::t('.'), '')])) . '</div>' : '')
-            . '<div class="ps-chips">' . implode('', array_map(fn ($c) => '<span class="ps-chip">' . $e($c) . '</span>', $chips)) . '</div>'
-            . (!empty($stats['from_plays']) ? '<div class="ps-muted ps-tiny">' . $e(self::t('Some of these numbers are counted from your latest plays only.')) . '</div>' : '')
+            . '<div class="ps-muted ps-small">' . implode(', ', array_map($e, $chips)) . '</div>'
+            . (!empty($stats['from_plays']) ? '<div class="ps-muted ps-small">' . $e(self::t('Some of these numbers are counted from your latest plays only.')) . '</div>' : '')
             . '</div>';
-        if ($last) {
-            $lastTitle = $last['show'] !== '' ? $last['show'] : $last['title'] . ($last['year'] ? ' (' . $last['year'] . ')' : '');
-            $lastSub = $last['show'] !== '' ? ($last['season'] !== null && $last['episode'] !== null ? sprintf('S%02dE%02d', $last['season'], $last['episode']) . ' · ' : '') . $last['title'] : '';
-            $when = ($ts = strtotime($last['started_at'])) ? date(self::t('M j, Y'), $ts) : '';
-            $html .= '<div class="ps-spot">' . $poster($last['poster'], $lastTitle, 'ps-spot-cover')
-                . '<div class="ps-grow"><div class="ps-label">' . $e(self::t('Last watched')) . '</div>'
-                . '<div class="ps-title ps-clamp">' . $e($lastTitle) . '</div>'
-                . ($lastSub !== '' ? '<div class="ps-muted ps-small ps-clip">' . $e($lastSub) . '</div>' : '')
-                . '<div class="ps-muted ps-tiny">' . $e(implode(' · ', array_filter([$last['server'], $when]))) . '</div>'
-                . ($last['percent'] !== null && $last['percent'] < 95 ? $bar($last['percent'] / 100) : '') . '</div></div>';
-        }
-        $html .= '</section>';
-
-        $html .= $period;
-
-        // The last days in short, when the period's part does not have them.
-        $html .= '<div class="ps-periods">';
-        foreach ($period !== '' ? [] : ['last_7' => [self::t('Last 7 days'), 7], 'last_30' => [self::t('Last 30 days'), 30]] as $key => [$label, $daysInPeriod]) {
-            $window = $stats['windows'][$key];
-            $html .= '<div class="ps-card"><div class="ps-label">' . $e($label) . '</div>'
-                . '<div class="ps-value">' . $e($this->duration($window['watch_time_ms'])) . '</div>'
-                . '<div class="ps-muted">' . $e($window['plays'] === 1 ? self::t('1 play') : self::t(':count plays', ['count' => $window['plays']]))
-                . ($window['watch_time_ms'] >= $daysInPeriod * 60000 ? ' · ' . $e(self::t(':time a day', ['time' => $this->duration(intdiv($window['watch_time_ms'], $daysInPeriod))])) : '') . '</div></div>';
-        }
         if ($insights['current_streak'] > 0) {
-            $html .= '<div class="ps-card"><div class="ps-label">' . $e(self::t('Streak')) . '</div>'
+            $html .= '<div><div class="ps-label">' . $e(self::t('Streak')) . '</div>'
                 . '<div class="ps-value">' . $e($insights['current_streak'] === 1 ? self::t('1 day') : self::t(':count days', ['count' => $insights['current_streak']])) . '</div>'
                 . '<div class="ps-muted">' . $e(self::t('in a row with something watched')) . '</div></div>';
         }
-        $html .= '</div>';
+        // The show with fewest episodes left, past the middle; only where a source knows how many there are.
+        $near = array_filter($stats['shows'], fn ($show) => $show['episodes'] && $show['watched'] < $show['episodes'] && $show['watched'] * 2 >= $show['episodes']);
+        usort($near, fn ($a, $b) => $b['watched'] / $b['episodes'] <=> $a['watched'] / $a['episodes']);
+        if ($near) {
+            $html .= '<div><div class="ps-label">' . $e(self::t('Nearly through')) . '</div><div class="ps-value">' . $e($near[0]['title']) . '</div>'
+                . '<div class="ps-muted">' . $e(self::t(':watched of :total episodes', ['watched' => $near[0]['watched'], 'total' => $near[0]['episodes']])) . '</div>' . $bar($near[0]['watched'] / $near[0]['episodes']) . '</div>';
+        }
+        $html .= '</section>';
 
         // Recently watched
         if ($stats['recent']) {
@@ -2386,22 +2380,11 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-small{font-size:.85rem}#paywarr-stats .ps-tiny{font-size:.75rem;color:hsl(var(--color-muted, var(--color-base)))}'
             . '#paywarr-stats .ps-card{background:hsl(var(--color-background-secondary));border:1px solid hsl(var(--color-neutral));border-radius:1rem;padding:1.15rem 1.3rem}'
             . '#paywarr-stats .ps-note{margin:0}'
-            . '#paywarr-stats .ps-hero{position:relative;overflow:hidden;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,22rem);gap:1.5rem;align-items:center;'
-            . 'border-radius:1.25rem;padding:1.6rem 1.75rem;border:1px solid hsl(var(--color-neutral));'
-            . 'background:linear-gradient(135deg,hsl(var(--color-primary) / .22),hsl(var(--color-background-secondary)) 65%)}'
-            . '#paywarr-stats .ps-hero-bg{position:absolute;inset:-3rem;width:calc(100% + 6rem);height:calc(100% + 6rem);object-fit:cover;filter:blur(40px) saturate(1.4);opacity:.35;z-index:-1}'
-            . '#paywarr-stats .ps-hero::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,hsl(var(--color-background-secondary) / .85),hsl(var(--color-background-secondary) / .35))}'
-            . '#paywarr-stats .ps-spot{display:flex;gap:1rem;align-items:center;padding:.8rem;border-radius:1rem;background:hsl(var(--color-background) / .5);border:1px solid hsl(var(--color-neutral));backdrop-filter:blur(8px)}'
-            . '#paywarr-stats .ps-spot .ps-bar{margin-top:.55rem}'
-            . '#paywarr-stats .ps-spot-cover{position:relative;flex:none;display:block;width:4.6rem;aspect-ratio:2/3;overflow:hidden;border-radius:.6rem;box-shadow:0 8px 22px rgb(0 0 0 / .35);background:linear-gradient(160deg,hsl(var(--color-primary) / .35),hsl(var(--color-neutral)))}'
-            . '#paywarr-stats .ps-spot-cover img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}'
             . '#paywarr-stats .ps-clamp{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
             . '#paywarr-stats .ps-ico{display:inline-block;width:1.15em;height:1.15em;margin-right:.45rem;vertical-align:-.2em;fill:none;stroke:hsl(var(--color-primary));stroke-width:2;stroke-linecap:round;stroke-linejoin:round}'
             . '#paywarr-stats .ps-label{font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:hsl(var(--color-muted, var(--color-base)))}'
             . '#paywarr-stats .ps-big{font-size:clamp(2.2rem,6vw,3.4rem);font-weight:800;line-height:1.1;margin:.3rem 0}'
             . '#paywarr-stats .ps-value{font-size:1.55rem;font-weight:700;margin:.3rem 0}'
-            . '#paywarr-stats .ps-chips{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1rem}'
-            . '#paywarr-stats .ps-chip{padding:.35rem .8rem;border-radius:9999px;font-size:.85rem;background:hsl(var(--color-background) / .55);border:1px solid hsl(var(--color-neutral))}'
             . '#paywarr-stats .ps-periods{display:grid;grid-template-columns:repeat(auto-fit,minmax(13rem,1fr));gap:1rem;margin-top:1rem}'
             . '#paywarr-stats .ps-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr));gap:1rem;margin-top:1rem}'
             . '#paywarr-stats .ps-grid h2+*{margin-top:0}#paywarr-stats .ps-grid section h2:not(:first-child){margin-top:1.4rem}'
@@ -2430,8 +2413,7 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-progress span{display:block;height:100%;background:hsl(var(--color-primary))}'
             . '#paywarr-stats .ps-clip{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
             . '#paywarr-stats .ps-foot{margin-top:2rem}'
-            . '@media (max-width:760px){#paywarr-stats .ps-hero{grid-template-columns:1fr}}'
-            . '@media (max-width:640px){#paywarr-stats .ps-posters{grid-template-columns:repeat(auto-fill,minmax(6.25rem,1fr));gap:.75rem}#paywarr-stats .ps-hero{padding:1.3rem}}';
+            . '@media (max-width:640px){#paywarr-stats .ps-posters{grid-template-columns:repeat(auto-fill,minmax(6.25rem,1fr));gap:.75rem}}';
     }
 
     /** "12 h 5 min", "45 min" (translated). */

@@ -11,12 +11,17 @@ Plex) collects what is watched on your Plex, Jellyfin and Emby servers, and
 [Silo](https://github.com/Silo-Server/silo-server) records it itself; Paywarr
 Stats shows each customer their own part of it:
 
-- Watch time of all time, with movies and episodes watched and their current and longest streak
-- **A period**: 7, 30 or 90 days, or 12 months, beside the one before it; one server or all. Each day (or week) can be
-  read with the pointer, a finger or the arrow keys. Under it: movies, series, genres, devices, how much plays as it is
-  or is converted, the hours of the week, and a year day by day. Every day, title and device opens the plays behind it.
+- **A period**: 7, 30 or 90 days, or 12 months, beside the one before it; one server or all. First its watch time, the
+  title watched most and the longest day. Then every play at the time it was on, a column for each day (12 months: bars
+  for each week), series and movies apart. Each day can be read with the pointer, a finger or the arrow keys, and as a
+  table. The titles are posters as large as the time they got; pressing one leaves only its plays lit
+- Under it: genres, devices, how much plays as it is or is converted, the hours of the week, the title that filled each
+  of the last twelve months, and a year day by day. Every day, title and device opens the plays behind it.
   A part the source gives no figures for is left out. Days that were not read are left open, never counted as nothing,
-  and such a period is not compared. In Theme Studio (**My stats**) you choose the parts and their order
+  and such a period is not compared. In Theme Studio (**My stats**) you choose the parts and their order; movies and
+  series are always the posters, before the other parts
+- Watch time of all time, with movies and episodes watched, their current and longest streak, and the show they have
+  nearly seen all of
 - Their shows, with posters and how far they are ("14 of 18 episodes")
 - What they watched recently, with posters: each show or movie once, with
   episode, date and how much of it

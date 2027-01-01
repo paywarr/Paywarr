@@ -53,7 +53,9 @@ trait Period
         $chosen = function_exists('theme') ? theme('stats_parts', []) : [];
         $chosen = array_intersect(is_string($chosen) ? (array) json_decode($chosen, true) : (array) $chosen, self::PERIOD_PARTS);
         $data = ['parts' => array_values($chosen ?: self::PERIOD_PARTS), 'mine' => $history === null ? null : MyStats::of($history, $query), 'base' => rtrim(route('extensions.paywarr-stats'), '/'),
-            'empty' => $history !== null && !$history['plays'], 't' => self::t(...), 'duration' => $this->duration(...)];
+            'empty' => $history !== null && !$history['plays'], 't' => self::t(...), 'duration' => $this->duration(...),
+            // The address of a title's picture, by its fingerprint (posterFor); '' when it has none.
+            'poster' => fn (?string $id): string => $id !== null && ($path = $history['posters'][$id] ?? '') !== '' ? rtrim(route('extensions.paywarr-stats'), '/') . '/poster/0?v=' . self::posterKey($path) : ''];
 
         return (view()->exists('customer.stats-period') ? view('customer.stats-period', $data) : view()->file(dirname(__DIR__) . '/resources/views/period.blade.php', $data))->render();
     }

@@ -5,6 +5,7 @@ namespace Paymenter\Extensions\Others\PaywarrStats\Concerns;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
+use Paymenter\Extensions\Others\PaywarrStats\MyStats;
 use Throwable;
 
 /**
@@ -74,7 +75,7 @@ trait History
 
     private function historyKey($user, ?array $accounts = null): string
     {
-        return 'paywarr-stats:history:v3:' . $user->id . ':' . $this->viewingScope($accounts ?? $this->currentMediaAccounts($user));
+        return 'paywarr-stats:history:v4:' . $user->id . ':' . $this->viewingScope($accounts ?? $this->currentMediaAccounts($user));
     }
 
     /**
@@ -83,14 +84,24 @@ trait History
      * nothing read and a source down, its error is thrown. 'since': when the
      * plays are whole from, or null when all of them were read ('cut').
      *
-     * @return array{plays: array<int, array>, missing: string[], cut: bool, max: int, since: ?int, at: int}
+     * @return array{plays: array<int, array>, posters: array<string, string>, missing: string[], cut: bool, max: int, since: ?int, at: int}
      */
     public function historyFor(array $accounts, int $max = self::HISTORY_MAX_PLAYS): array
     {
         [$silo, $others] = $this->splitAccounts($accounts);
         $plays = [];
+        $posters = [];
         $missing = [];
         $since = null;
+        // One picture for each title: its latest play's.
+        $row = function (array $play, mixed $genres = null) use (&$posters): array {
+            $row = $this->historyRow($play, $genres);
+            if (($play['poster_path'] ?? '') !== '') {
+                $posters[MyStats::title($row)] ??= $play['poster_path'];
+            }
+
+            return $row;
+        };
         // An account with more plays than are read is whole only from its oldest one read.
         $reach = function (array $raw) use (&$since, $max): void {
             if (count($raw) >= $max) {
@@ -108,13 +119,13 @@ trait History
             }
         };
         if ($others && $this->watchConfigured()) {
-            $read($this->watchName(), function () use ($others, $reach, $max): array {
+            $read($this->watchName(), function () use ($others, $reach, $max, $row): array {
                 $list = [];
                 foreach ($this->matchIdentities($others, $this->client()->users(), $this->tracearrServerNames(...)) as $id) {
                     $raw = $this->client()->userHistory($id, $max);
                     $reach($raw);
                     foreach ($this->normalizeTracearr($this->ownPlays($id, $raw)) as $play) {
-                        $list[] = $this->historyRow($this->play($play), $play['genres'] ?? null);
+                        $list[] = $row($this->play($play), $play['genres'] ?? null);
                     }
                 }
 
@@ -122,7 +133,7 @@ trait History
             });
         }
         foreach ($this->configured('silo') ? $this->perSilo($silo) : [] as $name => $on) {
-            $read($name, function () use ($on, $reach, $max): array {
+            $read($name, function () use ($on, $reach, $max, $row): array {
                 $list = [];
                 foreach (array_filter(array_column($on, 'id'), self::isSiloId(...)) as $id) {
                     $raw = $this->silo()->history((string) $id, $max);
@@ -131,7 +142,7 @@ trait History
                         if (\Paymenter\Extensions\Others\PaywarrStats\PlaybackSessions::expiredWithoutPlayback($play)) {
                             continue;
                         }
-                        $list[] = $this->historyRow($this->siloPlay($play));
+                        $list[] = $row($this->siloPlay($play));
                     }
                 }
 
@@ -143,7 +154,7 @@ trait History
         }
         usort($plays, fn ($a, $b) => $b['at'] <=> $a['at']);
 
-        return ['plays' => $plays, 'missing' => $missing, 'cut' => $since !== null, 'max' => $max, 'since' => $since, 'at' => time()];
+        return ['plays' => $plays, 'posters' => $posters, 'missing' => $missing, 'cut' => $since !== null, 'max' => $max, 'since' => $since, 'at' => time()];
     }
 
     /** What the history keeps of a play: no poster paths, and no ID but the title's own. $genres: null when the source does not say. */

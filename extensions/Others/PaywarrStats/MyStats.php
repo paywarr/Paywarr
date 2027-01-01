@@ -46,6 +46,10 @@ final class MyStats
             'from' => $from, 'to' => $now, 'since' => $since, 'further' => ($history['max'] ?? PaywarrStats::HISTORY_ALL_PLAYS) < PaywarrStats::HISTORY_ALL_PLAYS, 'whole' => $whole, 'missing' => $history['missing'], 'at' => $history['at'] ?? $now,
             'total' => self::sum($in), 'before' => $compared ? self::sum($before) : null,
             'chart' => self::chart($in, $compared ? $before : null, $days, $day, $since),
+            'kinds' => self::kinds($in), 'best' => self::best($in), 'top' => self::top($in),
+            // More than a quarter of a year has no room for each day: the chart has the weeks.
+            'reel' => $days > 90 ? null : self::reel($in, $days, $day, $since),
+            'months' => self::months($plays, $now, $since), 'posters' => $history['posters'] ?? [],
             'movies' => self::titles($in, 'movie'), 'series' => self::titles($in, 'episode'),
             'genres' => self::genres($in),
             'devices' => self::count($in, fn ($play) => $play['device'] !== '' ? [$play['device']] : []),
@@ -63,9 +67,89 @@ final class MyStats
     }
 
     /** The movie or show a play is of: its ID where there is one. */
-    private static function title(array $play): string
+    public static function title(array $play): string
     {
         return ($play['key'] ?? '') !== '' ? $play['key'] : $play['type'] . '|' . mb_strtolower($play['show'] !== '' ? $play['show'] : $play['title']) . '|' . $play['year'];
+    }
+
+    /** Time by what it was. @return array{episode: int, movie: int, other: int} */
+    private static function kinds(array $plays): array
+    {
+        $kinds = ['episode' => 0, 'movie' => 0, 'other' => 0];
+        foreach ($plays as $play) {
+            $kinds[$play['type']] += $play['ms'];
+        }
+
+        return $kinds;
+    }
+
+    /** The day with the most watched. @return array{at: int, ms: int}|null */
+    private static function best(array $plays): ?array
+    {
+        $days = [];
+        foreach ($plays as $play) {
+            $days[date('Y-m-d', $play['at'])] = ($days[date('Y-m-d', $play['at'])] ?? 0) + $play['ms'];
+        }
+        $most = $days ? max($days) : 0;
+
+        return $most > 0 ? ['at' => (int) strtotime((string) array_search($most, $days, true)), 'ms' => $most] : null;
+    }
+
+    /** The title with the most time, and on how many days. @return array{id: string, title: string, days: int, ms: int}|null */
+    private static function top(array $plays): ?array
+    {
+        $list = [];
+        foreach ($plays as $play) {
+            $id = self::title($play);
+            $list[$id] ??= ['id' => $id, 'title' => $play['show'] !== '' ? $play['show'] : $play['title'], 'days' => [], 'ms' => 0];
+            $list[$id]['days'][date('Y-m-d', $play['at'])] = true;
+            $list[$id]['ms'] += $play['ms'];
+        }
+        usort($list, fn ($a, $b) => [$b['ms'], $a['title']] <=> [$a['ms'], $b['title']]);
+
+        return $list && $list[0]['ms'] > 0 ? ['days' => count($list[0]['days'])] + $list[0] : null;
+    }
+
+    /**
+     * Each day with its plays at the time they began. 'from' is the first hour drawn: noon or later
+     * when nothing began before. ms is null for a day before what was read.
+     *
+     * @return array{from: int, days: array<int, array{at: int, ms: ?int, plays: array}>}
+     */
+    private static function reel(array $plays, int $days, callable $day, ?int $since): array
+    {
+        $byDay = [];
+        $first = 15;
+        foreach ($plays as $play) {
+            $byDay[date('Y-m-d', $play['at'])][] = ['id' => self::title($play)] + $play;
+            $first = min($first, (int) date('G', $play['at']));
+        }
+        $list = [];
+        for ($back = $days - 1; $back >= 0; $back--) {
+            $own = $byDay[date('Y-m-d', $day($back))] ?? [];
+            usort($own, fn ($a, $b) => $a['at'] <=> $b['at']);
+            $list[] = ['at' => $day($back), 'ms' => $since !== null && $day($back - 1) <= $since ? null : (int) array_sum(array_column($own, 'ms')), 'plays' => $own];
+        }
+
+        return ['from' => intdiv($first, 3) * 3, 'days' => $list];
+    }
+
+    /**
+     * The last twelve months, this one so far: time, and the title with the most of it. ms is null for a month not read whole.
+     *
+     * @return array<int, array{at: int, ms: ?int, top: ?array}>
+     */
+    private static function months(array $plays, int $now, ?int $since): array
+    {
+        $months = [];
+        for ($back = 11; $back >= 0; $back--) {
+            $from = (int) strtotime(date('Y-m-01', $now) . " -$back months");
+            $part = self::between($plays, $from, (int) strtotime(date('Y-m-01', $from) . ' +1 month'));
+            $known = $since === null || $since <= $from;
+            $months[] = ['at' => $from, 'ms' => $known ? (int) array_sum(array_column($part, 'ms')) : null, 'top' => $known ? self::top($part) : null];
+        }
+
+        return $months;
     }
 
     /**
@@ -81,7 +165,7 @@ final class MyStats
             $start = min($days, $end + $each) - 1;
             $part = self::between($in, $day($start), $day($end - 1));
             $points[] = ['from' => $day($start), 'to' => $day($end),
-                'ms' => $since !== null && $day($end - 1) <= $since ? null : (int) array_sum(array_column($part, 'ms')), 'plays' => count($part),
+                'ms' => $since !== null && $day($end - 1) <= $since ? null : (int) array_sum(array_column($part, 'ms')), 'kinds' => self::kinds($part), 'plays' => count($part),
                 'before' => $before === null ? null : (int) array_sum(array_column(self::between($before, $day($start + $days), $day($end + $days - 1)), 'ms'))];
         }
 
@@ -102,7 +186,7 @@ final class MyStats
                 continue;
             }
             $key = self::title($play);
-            $list[$key] ??= ['title' => $play['show'] !== '' ? $play['show'] : $play['title'], 'year' => $play['show'] !== '' ? null : $play['year'], 'plays' => 0, 'ms' => 0, 'episodes' => [], 'last' => 0];
+            $list[$key] ??= ['id' => $key, 'title' => $play['show'] !== '' ? $play['show'] : $play['title'], 'year' => $play['show'] !== '' ? null : $play['year'], 'plays' => 0, 'ms' => 0, 'episodes' => [], 'last' => 0];
             $list[$key]['plays']++;
             $list[$key]['ms'] += $play['ms'];
             $list[$key]['last'] = max($list[$key]['last'], $play['at']);
