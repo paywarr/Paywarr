@@ -1297,3 +1297,17 @@ test('updates: Docker version metadata identifies prerelease channel without tre
     same('stable', $W::updateChannel('2.28.0'), 'stable');
     same([], $W::newerSections("## 3.0.0\n- stable\n", '2.28.0-dev.60d7e4f2996c'), 'dev does not advertise stable updates');
 });
+
+test('friend pass: what is switched off is not called a matter of paying', function () {
+    $says = function (array $config): string {
+        try {
+            ext($config)->givePass(null, 'friend@example.com', 'Friend');
+        } catch (DisplayException $e) {
+            return $e->getMessage();
+        }
+
+        return '';
+    };
+    same('Friend passes are not available right now.', $says([]), 'off');
+    same('Friend passes are for paying customers.', $says(['friend_pass' => '1']), 'on, without a paid subscription');
+});
