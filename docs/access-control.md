@@ -27,6 +27,8 @@ Open **Paywarr → Access → Shop access** at `/admin/paywarr-shop-access`. Use
 
 The Tests workflow runs `tests/access-control/integration/run.sh` with `DB=sqlite` and `DB=mariadb`. It mounts the candidate extension in disposable Paymenter containers, exercises real HTTP routes, native sessions, stale decisions, protected settings, invitation redemption, a captured mail transport, revocation and public rollback. The SQLite job additionally runs Playwright with `PORTAL_BROWSER=1`. Chromium checks the desktop review page, mobile application and invitation forms, native login, closing applications, direct invitations, redemption and revocation. Screenshots are saved in the `shop-access-preview` workflow artifact with disposable identities and empty code fields.
 
+**Several at once:** tick applications under **Applications & invitations**, or use **Select all on this page**, then **Approve and invite** or **Decline**. Each goes through the same steps as one by hand: its own version check, place, audit event and mail. The run stops when no places are free, a mail cannot be sent, 30 were sent within a minute or 20 seconds have passed; whoever was not reached stays ticked.
+
 Before production, check external SMTP and CAPTCHA delivery, actual OAuth/Discord providers, the deployed themes, real upgrade and restore procedures, billing webhooks, and data retention. The fixture does not certify external services. Separate product previews and automatic deletion remain outside this draft.
 
 ## Phase 6 — review corrections and data retention

@@ -9,10 +9,14 @@ use Filament\Facades\Filament;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Livewire;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Customer;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Staff;
 use Paymenter\Extensions\Others\PaywarrConsole\Person;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrShopAccess;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
 
 $check = fn (bool $true, string $what) => $true ?: throw new RuntimeException("$what.");
@@ -79,6 +83,51 @@ try {
     $as(['*']);
     User::where('email', 'desk@example.com')->firstOrFail()->forceFill(['tfa_secret' => 'JBSWY3DPEHPK3PXP'])->saveQuietly();
     $shows(Livewire::test(Staff::class), ['desk@example.com', 'Two-step sign-in', 'Password only'], ['mia@example.com', 'JBSWY3DPEHPK3PXP']);
+
+    // Several applications decided at once: each as by hand, and whoever is not reached stays ticked.
+    $limit = 'paywarr-admission-mail:' . $owner->id;
+    RateLimiter::clear($limit);
+    config(['settings.mail_disable' => false, 'mail.default' => 'smtp', 'app.url' => 'https://shop.example.com']);
+    $post = new class { public array $to = []; public string $fails = '';
+        public function raw($text, $write) { $mail = new Illuminate\Mail\Message(new Symfony\Component\Mime\Email); $write($mail); $to = $mail->getSymfonyMessage()->getTo()[0]->getAddress();
+            return $to === $this->fails ? throw new RuntimeException('down') : $this->to[] = $to; } };
+    Mail::swap($post);
+    $store = new AdmissionStore;
+    $asks = function (int $from, int $to) use ($store): void {
+        for ($i = $from; $i <= $to; $i++) {
+            $store->create(AdmissionWorkflow::apply('application', true, "ask$i@example.com", [], time()));
+        }
+    };
+    $is = fn (int $i) => $store->find("ask$i@example.com")['state'];
+    $asks(1, 4);
+    $page = Livewire::test(PaywarrShopAccess::class)->call('inspectAddress', 'ask1@example.com');
+    $check(str_contains(json_encode($page->effects), 'scrollIntoView'), 'the details come into view');
+    $page->call('pickAll');
+    $check(count($page->get('picked')) === 4, 'every application on the page');
+    $store->replace($two = $store->find('ask2@example.com'), AdmissionWorkflow::decline($two, $owner->id, time()));
+    $post->fails = 'ask3@example.com';
+    $page->call('decidePicked', 'approve');
+    $check([$is(4), $is(3), $is(2), $is(1)] === ['invited', 'invited', 'declined', 'pending'] && $post->to === ['ask4@example.com'] && $page->get('picked') === ['1:ask2@example.com', '1:ask1@example.com'], 'a mail that fails stops the rest');
+    $post->fails = '';
+    $page->call('decidePicked', 'approve');
+    $check($is(1) === 'invited' && $page->get('picked') === [], 'the rest, pressed again');
+    $asks(5, 7);
+    $page->set('picked', ['1:ask5@example.com', '1:ask2@example.com', '1:ask6@example.com'])->call('decidePicked', 'decline');
+    $check([$is(5), $is(6), $is(7), $is(2)] === ['declined', 'declined', 'pending', 'declined'] && end($post->to) === 'ask6@example.com', 'only the ticked, and not one that changed');
+    DB::table('paywarr_admission_pools')->where('pool', 'ordinary')->update(['capacity' => 1]);
+    $page->call('pickAll')->call('decidePicked', 'approve');
+    $check($is(7) === 'pending' && $page->get('picked') === ['1:ask7@example.com'], 'no place is free');
+    DB::table('paywarr_admission_pools')->where('pool', 'ordinary')->update(['capacity' => null]);
+    RateLimiter::clear($limit);
+    foreach (range(1, 30) as $ignored) {
+        RateLimiter::hit($limit, 60);
+    }
+    $page->call('decidePicked', 'approve');
+    $check($is(7) === 'pending' && count($page->get('picked')) === 1, 'not more than 30 a minute');
+    RateLimiter::clear($limit);
+    $as(['admin.users.viewAny']);
+    $page = Livewire::test(PaywarrShopAccess::class)->set('picked', ['1:ask7@example.com'])->call('decidePicked', 'approve');
+    $check($is(7) === 'pending' && !str_contains($page->html(), 'type="checkbox" value='), 'who may only look decides nothing');
 } finally {
     DB::rollBack();
 }
