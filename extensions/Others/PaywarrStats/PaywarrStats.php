@@ -2034,11 +2034,20 @@ class PaywarrStats extends Extension
     {
         $e = fn ($value) => htmlspecialchars((string) $value, ENT_QUOTES, 'UTF-8');
         $html = '<div id="paywarr-stats" class="container mt-14"><style>' . $this->css() . $this->adminCss() . '</style>'
-            . '<header class="ps-head"><h1>' . $e(self::t('Stats overview')) . '</h1>'
-            . '<p class="ps-muted">' . $e(self::t('Everyone on your servers, from Silo and Tracearr, and your subscriptions in Paymenter. Only Paymenter staff can see this page.')) . '</p></header>';
+            . '<header class="ps-head"><h1>';
+        $about = $e(self::t('Everyone on your servers, from Silo and Tracearr, and your subscriptions in Paymenter. Only Paymenter staff can see this page.'));
         if ($overview === null) {
-            return $html . '<p class="ps-card ps-note">' . $e(self::t('The overview can\'t be loaded right now. The reason is in Paymenter\'s log.')) . '</p></div>';
+            return $html . $e(self::t('Stats overview')) . '</h1><p class="ps-muted">' . $about . '</p></header>' . '<p class="ps-card ps-note">' . $e(self::t('The overview can\'t be loaded right now. The reason is in Paymenter\'s log.')) . '</p></div>';
         }
+        // Opens with what is going on now, then the last 30 days in one line and one chart.
+        $streams = $overview['streams'];
+        $plays = array_sum(array_map(array_sum(...), $overview['days']));
+        $watch = array_sum(array_column($overview['people'], 'watch_ms'));
+        $watching = count(array_filter($overview['people'], fn ($p) => empty($p['unknown']) && $p['plays'] > 0));
+        // A source that did not answer, or none at all, is unknown: then the page only says what it is.
+        $known = !$overview['errors'] && ($overview['servers'] ?? []) !== [];
+        $html .= !$known ? $e(self::t('Stats overview')) . '</h1><p class="ps-muted">' . $about . '</p></header>' : $e(match (count($streams)) { 0 => rtrim(self::t('Nobody is watching right now.'), '.'), 1 => self::t('1 stream right now'), default => self::t(':count streams right now', ['count' => count($streams)]) }) . '</h1><p class="ps-muted">'
+            . $e(self::t(':plays plays and :time in the last 30 days. :watching of :paying customers watched something.', ['plays' => number_format($plays, 0, self::t('.'), self::t(',')), 'time' => $this->duration($watch), 'watching' => $watching, 'paying' => $overview['paying']])) . '</p></header>';
         foreach ($overview['errors'] as $error) {
             $html .= '<p class="ps-card ps-note ps-warn">' . $e($error) . '</p>';
         }
@@ -2091,6 +2100,51 @@ class PaywarrStats extends Extension
         }
         $colour = fn (string $name) => $colours[$name] ?? 'hsl(var(--color-base) / .5)';
 
+        // Plays per day, per server
+        $max = 1;
+        $totals = [];
+        foreach ($overview['days'] as $perServer) {
+            $max = max($max, array_sum($perServer));
+            foreach ($perServer as $name => $n) {
+                $totals[$name] = ($totals[$name] ?? 0) + $n;
+            }
+        }
+        $html .= $section('when-you-watch', self::t('Plays per day')) . '<div class="ps-card ps-daily-card"><div class="ps-days ps-picker" style="--ps-days:' . count($overview['days']) . '" role="radiogroup" aria-label="' . $e(self::t('Plays per day')) . '">';
+        $dailyRows = '';
+        foreach ($overview['days'] as $day => $perServer) {
+            $sum = array_sum($perServer);
+            $tip = date(self::t('M j, Y'), strtotime($day)) . ': ' . $sum . ($perServer ? ' (' . implode(', ', array_map(fn ($name, $n) => $n . ' ' . ($name !== '' ? $name : '?'), array_keys($perServer), $perServer)) . ')' : '');
+            $breakdown = implode(', ', array_map(fn ($name, $n) => $n . ' ' . ($name !== '' ? $name : '?'), array_keys($perServer), $perServer));
+            $dailyRows .= '<tr><th scope="row">' . $e(date(self::t('M j, Y'), strtotime($day))) . '</th><td>' . $sum . '</td><td>' . $e($breakdown ?: '—') . '</td></tr>';
+            $html .= '<label class="ps-col" title="' . $e($tip) . '"><input type="radio" name="ps-plays" aria-label="' . $e($tip) . '"'
+                . ($day === array_key_last($overview['days']) ? ' checked' : '') . '><span class="ps-tiny ps-n">' . ($sum > 0 ? $sum : '&nbsp;') . '</span><span class="ps-colbar ps-stack">';
+            foreach ($perServer as $name => $n) {
+                $html .= '<span style="height:' . round(100 * $n / $max, 2) . '%;background:' . $colour((string) $name) . '"></span>';
+            }
+            $html .= '</span></label><span class="ps-day-detail ps-small">' . $e($tip) . '</span>';
+        }
+        // Three dates under the bars, so they never run into each other on a phone.
+        $dates = array_keys($overview['days']);
+        $html .= '</div><div class="ps-axis ps-tiny">';
+        foreach ($dates ? array_unique([$dates[0], $dates[intdiv(count($dates), 2)], end($dates)]) : [] as $day) {
+            $html .= '<span>' . $e(date(self::t('j/n'), strtotime($day))) . '</span>';
+        }
+        $html .= '</div>';
+        if ($totals) {
+            arsort($totals);
+            $html .= '<div class="ps-legend ps-small"><span class="ps-muted">' . $e(self::t('Most in a day: :count', ['count' => $max])) . '</span>';
+            foreach ($totals as $name => $n) {
+                $html .= '<span><span class="ps-dot" style="background:' . $colour((string) $name) . '"></span>' . $e(($name !== '' ? $name : '?') . ': ' . $n) . '</span>';
+            }
+            $html .= '</div>';
+        }
+        if ($dailyRows !== '') {
+            $html .= '<details class="ps-day-details"><summary>' . $e(self::t('View by date')) . '</summary><table><thead><tr><th scope="col">'
+                . $e(self::t('Date')) . '</th><th scope="col">' . $e(self::t('Plays')) . '</th><th scope="col">' . $e(self::t('Servers'))
+                . '</th></tr></thead><tbody>' . $dailyRows . '</tbody></table></details>';
+        }
+        $html .= '</div>';
+
         $html .= '<div class="ps-widget-toolbar" hidden><button type="button" data-edit-widgets aria-pressed="false">'
             . $e(self::t('Edit widgets')) . '</button><button type="button" data-reset-widgets hidden>'
             . $e(self::t('Reset widget layout')) . '</button></div><div class="ps-periods ps-four" data-stats-widgets="' . $viewerId . '">';
@@ -2109,14 +2163,7 @@ class PaywarrStats extends Extension
         }
 
         // Watching
-        $streams = $overview['streams'];
         $converting = count(array_filter($streams, fn ($s) => $s['transcode']));
-        $plays = 0;
-        foreach ($overview['days'] as $perServer) {
-            $plays += array_sum($perServer);
-        }
-        $watch = array_sum(array_column($overview['people'], 'watch_ms'));
-        $watching = count(array_filter($overview['people'], fn ($p) => empty($p['unknown']) && $p['plays'] > 0));
         $live = array_count_values(array_filter(array_column($streams, 'server')));
         uksort($live, fn ($a, $b) => [$live[$b], $a] <=> [$live[$a], $b]); // most first, then by name
         $perServer = implode(', ', array_map(fn ($name, $n) => $n . ' ' . $name, array_keys($live), $live));
@@ -2128,6 +2175,32 @@ class PaywarrStats extends Extension
         ], true);
 
         $html .= '</div><script>' . file_get_contents(__DIR__ . '/resources/admin-widgets.js') . '</script>';
+
+        // Now playing
+        // With nobody watching the heading has said so.
+        if ($streams) {
+            $html .= $section('now-playing', self::t('Streaming now')) . '<div class="ps-shows">';
+            foreach ($streams as $stream) {
+                $method = match ($stream['playback'] ?? ($stream['transcode'] ? 'transcode' : 'unknown')) {
+                    'transcode' => '<span class="ps-badge ps-badge-warn">' . $e(self::t('Converting')) . '</span>',
+                    'remux' => '<span class="ps-badge">' . $e(self::t('Remux')) . '</span>',
+                    'stream' => '<span class="ps-badge">' . $e(self::t('Direct Stream')) . '</span>',
+                    'direct' => '<span class="ps-badge ps-badge-ok">' . $e(self::t('Direct Play')) . '</span>',
+                    default => '<span class="ps-badge">' . $e(self::t('Playback method unknown')) . '</span>',
+                };
+                $buffering = !empty($stream['buffering']);
+                $html .= '<div class="ps-card ps-show ps-stream">' . ($stream['server'] !== '' ? '<span class="ps-server">' . $this->icon('where-you-watch') . $e($stream['server']) . '</span>' : '')
+                    . $poster($stream['poster'], $stream['title'], 'ps-thumb')
+                    . '<div class="ps-grow">' . $customer($stream['customer'])
+                    . '<div class="ps-small ps-clip ps-gap">' . ($buffering ? '<span class="ps-badge ps-badge-warn">' . $e(self::t('Buffering')) . '</span> '
+                        : ($stream['paused'] ? '<span class="ps-badge">' . $e(self::t('Paused')) . '</span> ' : '▶ ')) . $e($stream['title']) . '</div>'
+                    . ($stream['sub'] !== '' ? '<div class="ps-muted ps-tiny ps-clip">' . $e($stream['sub']) . '</div>' : '')
+                    . '<div class="ps-muted ps-tiny ps-clip">' . $method . ' ' . $e($stream['device']) . '</div>'
+                    . $this->streamDiagnostics($stream, $e)
+                    . ($stream['progress'] !== null ? $bar($stream['progress'] / 100) : '') . '</div></div>';
+            }
+            $html .= '</div>';
+        }
 
         // Subscriptions per server (Paymenter)
         if ($business !== null && $business['servers']) {
@@ -2206,79 +2279,6 @@ class PaywarrStats extends Extension
             }
         }
 
-        // Now playing
-        $html .= $section('now-playing', self::t('Streaming now'));
-        if (!$streams) {
-            $html .= '<p class="ps-card ps-note ps-muted">' . $e(self::t('Nobody is watching right now.')) . '</p>';
-        } else {
-            $html .= '<div class="ps-shows">';
-            foreach ($streams as $stream) {
-                $method = match ($stream['playback'] ?? ($stream['transcode'] ? 'transcode' : 'unknown')) {
-                    'transcode' => '<span class="ps-badge ps-badge-warn">' . $e(self::t('Converting')) . '</span>',
-                    'remux' => '<span class="ps-badge">' . $e(self::t('Remux')) . '</span>',
-                    'stream' => '<span class="ps-badge">' . $e(self::t('Direct Stream')) . '</span>',
-                    'direct' => '<span class="ps-badge ps-badge-ok">' . $e(self::t('Direct Play')) . '</span>',
-                    default => '<span class="ps-badge">' . $e(self::t('Playback method unknown')) . '</span>',
-                };
-                $buffering = !empty($stream['buffering']);
-                $html .= '<div class="ps-card ps-show ps-stream">' . ($stream['server'] !== '' ? '<span class="ps-server">' . $this->icon('where-you-watch') . $e($stream['server']) . '</span>' : '')
-                    . $poster($stream['poster'], $stream['title'], 'ps-thumb')
-                    . '<div class="ps-grow">' . $customer($stream['customer'])
-                    . '<div class="ps-small ps-clip ps-gap">' . ($buffering ? '<span class="ps-badge ps-badge-warn">' . $e(self::t('Buffering')) . '</span> '
-                        : ($stream['paused'] ? '<span class="ps-badge">' . $e(self::t('Paused')) . '</span> ' : '▶ ')) . $e($stream['title']) . '</div>'
-                    . ($stream['sub'] !== '' ? '<div class="ps-muted ps-tiny ps-clip">' . $e($stream['sub']) . '</div>' : '')
-                    . '<div class="ps-muted ps-tiny ps-clip">' . $method . ' ' . $e($stream['device']) . '</div>'
-                    . $this->streamDiagnostics($stream, $e)
-                    . ($stream['progress'] !== null ? $bar($stream['progress'] / 100) : '') . '</div></div>';
-            }
-            $html .= '</div>';
-        }
-
-        // Plays per day, per server
-        $max = 1;
-        $totals = [];
-        foreach ($overview['days'] as $perServer) {
-            $max = max($max, array_sum($perServer));
-            foreach ($perServer as $name => $n) {
-                $totals[$name] = ($totals[$name] ?? 0) + $n;
-            }
-        }
-        $html .= $section('when-you-watch', self::t('Plays per day')) . '<div class="ps-card ps-daily-card"><div class="ps-days ps-picker" style="--ps-days:' . count($overview['days']) . '" role="radiogroup" aria-label="' . $e(self::t('Plays per day')) . '">';
-        $dailyRows = '';
-        foreach ($overview['days'] as $day => $perServer) {
-            $sum = array_sum($perServer);
-            $tip = date(self::t('M j, Y'), strtotime($day)) . ': ' . $sum . ($perServer ? ' (' . implode(', ', array_map(fn ($name, $n) => $n . ' ' . ($name !== '' ? $name : '?'), array_keys($perServer), $perServer)) . ')' : '');
-            $breakdown = implode(', ', array_map(fn ($name, $n) => $n . ' ' . ($name !== '' ? $name : '?'), array_keys($perServer), $perServer));
-            $dailyRows .= '<tr><th scope="row">' . $e(date(self::t('M j, Y'), strtotime($day))) . '</th><td>' . $sum . '</td><td>' . $e($breakdown ?: '—') . '</td></tr>';
-            $html .= '<label class="ps-col" title="' . $e($tip) . '"><input type="radio" name="ps-plays" aria-label="' . $e($tip) . '"'
-                . ($day === array_key_last($overview['days']) ? ' checked' : '') . '><span class="ps-tiny ps-n">' . ($sum > 0 ? $sum : '&nbsp;') . '</span><span class="ps-colbar ps-stack">';
-            foreach ($perServer as $name => $n) {
-                $html .= '<span style="height:' . round(100 * $n / $max, 2) . '%;background:' . $colour((string) $name) . '"></span>';
-            }
-            $html .= '</span></label><span class="ps-day-detail ps-small">' . $e($tip) . '</span>';
-        }
-        // Three dates under the bars, so they never run into each other on a phone.
-        $dates = array_keys($overview['days']);
-        $html .= '</div><div class="ps-axis ps-tiny">';
-        foreach ($dates ? array_unique([$dates[0], $dates[intdiv(count($dates), 2)], end($dates)]) : [] as $day) {
-            $html .= '<span>' . $e(date(self::t('j/n'), strtotime($day))) . '</span>';
-        }
-        $html .= '</div>';
-        if ($totals) {
-            arsort($totals);
-            $html .= '<div class="ps-legend ps-small">';
-            foreach ($totals as $name => $n) {
-                $html .= '<span><span class="ps-dot" style="background:' . $colour((string) $name) . '"></span>' . $e(($name !== '' ? $name : '?') . ': ' . $n) . '</span>';
-            }
-            $html .= '</div>';
-        }
-        if ($dailyRows !== '') {
-            $html .= '<details class="ps-day-details"><summary>' . $e(self::t('View by date')) . '</summary><table><thead><tr><th scope="col">'
-                . $e(self::t('Date')) . '</th><th scope="col">' . $e(self::t('Plays')) . '</th><th scope="col">' . $e(self::t('Servers'))
-                . '</th></tr></thead><tbody>' . $dailyRows . '</tbody></table></details>';
-        }
-        $html .= '</div>';
-
         // Top titles, with who watched them and where
         if ($overview['titles']) {
             $html .= $section('favourite-genres', self::t('Most watched, last 30 days')) . '<div class="ps-posters">';
@@ -2297,7 +2297,7 @@ class PaywarrStats extends Extension
         // Most active: everyone on the servers
         if ($overview['people']) {
             $top = max(1, $overview['people'][0]['watch_ms']);
-            $html .= $section('your-shows', self::t('Most active, last 30 days')) . '<div class="ps-card ps-table">';
+            $html .= $section('your-shows', self::t('Most active, last 30 days')) . '<div class="ps-card ps-table ps-pairs">';
             foreach (array_slice($overview['people'], 0, 25) as $person) {
                 $html .= '<div class="ps-row"><div class="ps-grow">' . $customer($person) . '</div>'
                     . '<div class="ps-amount"><div class="ps-title">' . $e($this->duration($person['watch_ms'])) . '</div><div class="ps-tiny">'
@@ -2307,7 +2307,7 @@ class PaywarrStats extends Extension
             $html .= '</div>';
         }
 
-        return $html . '<p class="ps-muted ps-tiny ps-foot">' . $e(self::t('Updated :time. Kept for a minute.', ['time' => date('H:i', $overview['at'])])) . '</p></div>';
+        return $html . '<p class="ps-muted ps-small ps-foot">' . $e($known ? self::t('Stats overview') . '. ' : '') . ($known ? $about . ' ' : '') . $e(self::t('Updated :time. Kept for a minute.', ['time' => date('H:i', $overview['at'])])) . '</p></div>';
     }
 
     private function adminCss(): string
@@ -2323,15 +2323,15 @@ class PaywarrStats extends Extension
             . '@media(max-width:350px){#paywarr-stats .ps-four{grid-template-columns:minmax(0,1fr)}#paywarr-stats .ps-four [data-widget]{grid-column:auto}}'
             . '@media(min-width:950px){#paywarr-stats .ps-four{grid-template-columns:repeat(4,minmax(0,1fr))}#paywarr-stats .ps-four [data-widget-size="full"]{grid-column:span 4}}'
             . '#paywarr-stats .ps-warn{border-color:hsl(var(--color-primary));margin-bottom:1rem}'
-            . '#paywarr-stats .ps-badge{display:inline-block;padding:.05rem .45rem;border-radius:9999px;font-size:.7rem;font-weight:600;border:1px solid currentColor}'
+            . '#paywarr-stats .ps-badge{display:inline-block;padding:.05rem .45rem;border-radius:9999px;font-size:.78rem;font-weight:600;border:1px solid currentColor}'
             . '#paywarr-stats .ps-badge-ok{color:hsl(var(--color-success,142 60% 50%))}#paywarr-stats .ps-badge-warn{color:hsl(var(--color-primary))}'
             . '#paywarr-stats .ps-gap{margin-top:.35rem}'
             . '#paywarr-stats .ps-stream{position:relative;padding-top:2.3rem}'
             . '#paywarr-stats .ps-server{position:absolute;top:.6rem;left:.8rem;right:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;font-weight:700;letter-spacing:.02em;color:hsl(var(--color-primary))}'
             . '#paywarr-stats .ps-server .ps-ico{width:1em;height:1em;margin-right:.3rem}'
-            . '#paywarr-stats .ps-days{--ps-height:9rem}'
+            . '#paywarr-stats .ps-days{--ps-height:clamp(11rem,22vw,17rem)}#paywarr-stats .ps-daily-card{padding:1.5rem;margin-bottom:1.25rem}#paywarr-stats .ps-label{text-transform:none;letter-spacing:0;font-size:.9rem}#paywarr-stats .ps-tab tr:last-child td{border-bottom:0}#paywarr-stats .ps-head h1{text-wrap:balance;line-height:1.2;margin-bottom:.4rem}'
             . '#paywarr-stats .ps-days .ps-col{min-width:0}#paywarr-stats .ps-days .ps-colbar{max-width:none}'
-            . '#paywarr-stats .ps-daily-card{container-type:inline-size;min-width:0}#paywarr-stats .ps-days .ps-n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+            . '#paywarr-stats .ps-pairs{columns:1}@media(min-width:950px){#paywarr-stats .ps-pairs{columns:2;column-gap:2.5rem}}#paywarr-stats .ps-pairs .ps-row{break-inside:avoid}#paywarr-stats .ps-daily-card{container-type:inline-size;min-width:0}#paywarr-stats .ps-days .ps-n{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
             . '@media(max-width:1000px){#paywarr-stats .ps-days .ps-n{display:none}}@container(max-width:960px){#paywarr-stats .ps-days .ps-n{display:none}}'
             . '#paywarr-stats .ps-day-details{margin-top:1rem;border-top:1px solid hsl(var(--color-neutral));padding-top:.75rem}#paywarr-stats .ps-day-details summary{cursor:pointer;min-height:44px;padding:.7rem 0;font-weight:600}'
             . '#paywarr-stats .ps-day-details table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:.8rem}#paywarr-stats .ps-day-details :is(th,td){text-align:left;padding:.55rem .3rem;overflow-wrap:anywhere;border-bottom:1px solid hsl(var(--color-neutral))}#paywarr-stats .ps-day-details th:first-child{width:33%}#paywarr-stats .ps-day-details :is(th,td):nth-child(2){width:18%;text-align:right}'
@@ -2343,7 +2343,7 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-amount{width:min(40%,14rem);text-align:right}#paywarr-stats .ps-amount .ps-bar{margin-top:.4rem}'
             . '#paywarr-stats .ps-scroll{overflow-x:auto}'
             . '#paywarr-stats .ps-tab{width:100%;border-collapse:collapse;font-size:.9rem}'
-            . '#paywarr-stats .ps-tab th{text-align:left;font-size:.7rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;opacity:.6;padding:.7rem .6rem .5rem;white-space:nowrap}'
+            . '#paywarr-stats .ps-tab th{text-align:left;font-size:.85rem;font-weight:600;opacity:.75;padding:.7rem .6rem .5rem;white-space:nowrap}'
             . '#paywarr-stats .ps-tab td{padding:.65rem .6rem;border-top:1px solid hsl(var(--color-neutral));white-space:nowrap}'
             . '#paywarr-stats .ps-tab th:not(:first-child),#paywarr-stats .ps-tab td:not(:first-child){text-align:right}'
             . '#paywarr-stats .ps-dot{display:inline-block;width:.6rem;height:.6rem;border-radius:9999px;margin-right:.4rem;vertical-align:middle}'

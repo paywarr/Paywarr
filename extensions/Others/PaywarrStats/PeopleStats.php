@@ -87,6 +87,41 @@ class PeopleStats
         return $age < 0 || $age >= 56 * self::DAY ? null : $this->now - (intdiv($age, 7 * self::DAY) + 1) * 7 * self::DAY;
     }
 
+    /**
+     * Watch time, plays and viewers in $bars stretches of $size days up to now, oldest first, and in as many before them. A
+     * stretch the plays do not reach is null. Compared only when all plays of both periods were read.
+     *
+     * @return array{bars: list<array{start: int, now: ?array, before: ?array, partial: bool}>, now: array, before: ?array}
+     */
+    public function series(int $bars, int $size, ?callable $only = null): array
+    {
+        $length = $size * self::DAY;
+        $sums = $people = $all = [];
+        foreach ($only ? array_filter($this->plays, $only) : $this->plays as $play) {
+            $age = $this->now - $play['started'];
+            $back = intdiv(max(0, $age), $length);
+            if ($age < 0 || $back >= 2 * $bars) {
+                continue;
+            }
+            $period = intdiv($back, $bars);
+            foreach ([$back, "all$period"] as $in) {
+                $sums[$in]['ms'] = ($sums[$in]['ms'] ?? 0) + $play['ms'];
+                $sums[$in]['plays'] = ($sums[$in]['plays'] ?? 0) + 1;
+                $people[$in][self::person($play)] = true;
+            }
+        }
+        $of = fn ($in) => ($sums[$in] ?? ['ms' => 0, 'plays' => 0]) + ['viewers' => count($people[$in] ?? [])];
+        $read = fn (int $back) => $this->from === null || $this->from < $this->now - $back * $length;
+        // 60 days are read, so nothing longer than 30 can be set against what was before it.
+        $compared = 2 * $bars * $size <= 60 && ($this->from === null || $this->from <= $this->now - 2 * $bars * $length);
+        for ($back = $bars - 1; $back >= 0; $back--) {
+            $start = $this->now - ($back + 1) * $length;
+            $all[] = ['start' => $start, 'now' => $read($back) ? $of($back) : null, 'before' => $compared ? $of($back + $bars) : null, 'partial' => $read($back) && $this->from !== null && $start < $this->from];
+        }
+
+        return ['bars' => $all, 'now' => $of('all0'), 'before' => $compared ? $of('all1') : null];
+    }
+
     private function playsOf($id): array
     {
         return array_values(array_filter($this->plays, fn ($play) => $play['who'] !== null && (string) $play['who'] === (string) $id));
@@ -408,6 +443,7 @@ class PeopleStats
         return [
             'top' => array_values(array_slice($top, 0, 10, true)),
             'less' => array_values(array_slice($less, 0, 15, true)),
+            'less_count' => count($less),
             'more' => array_values(array_slice($more, 0, 10, true)),
             'compared' => $this->compares(),
             'weeks' => $weeks,

@@ -33,6 +33,9 @@ final class DailyFigures
     /** Not kept: the shop's payments go back to its first day. */
     public const LIVE = ['received'];
 
+    /** Counted when the day is over, so a period of them ends yesterday. */
+    public const WHOLE = ['hours', 'plays', 'asked'];
+
     public const YEARS = [1, 2, 5];
 
     /** Minutes between two looks at the screens in use. */

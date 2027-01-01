@@ -2,19 +2,21 @@
 
 namespace Paymenter\Extensions\Others\PaywarrStats\Admin\Pages;
 
-use Filament\Infolists\Components\TextEntry;
+use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Html;
-use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
-use Illuminate\Support\HtmlString;
+use Livewire\Attributes\Url;
 use Paymenter\Extensions\Others\PaywarrStats\Admin\StatsPage;
+use Paymenter\Extensions\Others\PaywarrStats\PaywarrStats;
+use Paymenter\Extensions\Others\PaywarrStats\PeopleStats;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Report;
+use Paymenter\Extensions\Servers\Paywarr\Chart;
 
 /**
  * Rankings and trends: who watches most, who watches much less than before
- * (they may be about to stop), who watches more, plays per week, and new and
- * cancelled subscriptions per month.
+ * (they may be about to stop), who watches more, everyone's viewing over time,
+ * and new and cancelled subscriptions per month.
  */
 class StatsTrends extends Page
 {
@@ -37,64 +39,70 @@ class StatsTrends extends Page
         return [$this->overviewAction(), $this->refreshAction()];
     }
 
+    #[Url]
+    public string $figure = 'ms';
+
+    #[Url]
+    public string $days = '30';
+
+    public function show(string $figure): void
+    {
+        $this->figure = $figure;
+    }
+
+    public function period(int $days): void
+    {
+        $this->days = (string) $days;
+    }
+
+    public function getHeading(): string
+    {
+        return self::said($this->stats()->series(30, 1))[0];
+    }
+
+    public function getSubheading(): ?string
+    {
+        return self::said($this->stats()->series(30, 1))[1];
+    }
+
     public function content(Schema $schema): Schema
     {
-        $t = $this->stats()->trends($this->people()['subscriptions']);
-        $link = fn (array $row) => new HtmlString('<a href="' . e(StatsCustomers::getUrl(['customer' => $row['id']])) . '" style="text-decoration:underline">' . e($row['name']) . '</a>');
-        $weekLabels = array_map(fn ($start) => date('M j', $start), array_keys($t['weeks']));
-        $partial = array_keys(array_filter($t['weeks'], fn ($week) => !empty($week['partial'])));
-        $weeksNote = $partial ? ' (incomplete before ' . date('M j', (int) $this->people()['from']) . ')' : '';
-        $notCompared = 'Can\'t compare: not all plays of the 30 days before could be read';
-        $monthLabels = array_map(fn ($month) => date('M', strtotime($month . '-01')), array_keys($t['months']));
+        return $schema->components([Html::make(fn () => Report::page(__DIR__ . '/../../resources/views/admin/trends.blade.php', $this->shown()))]);
+    }
 
-        return $schema->components([
-            Section::make()->columns(['default' => 2, 'lg' => 4])->schema([
-                TextEntry::make('paying')->label('Paying customers')->state((string) $t['paying']),
-                TextEntry::make('watching')->label('Watched in 30 days')->state(__(':count of :all', ['count' => $t['watching'], 'all' => $t['paying']])),
-                TextEntry::make('idle')->label('Nothing in 14 days')->state((string) $t['idle_14'])->color($t['idle_14'] ? 'warning' : null),
-                TextEntry::make('less')->label('Watching half or less than before')->state($t['compared'] ? (string) count($t['less']) : '—')->color($t['less'] ? 'danger' : null),
-            ]),
-            Grid::make(['default' => 1, 'lg' => 2])->schema([
-                Section::make('Watching less')->description('Paying customers who watched an hour or more in the 30 days before, and half or less in the last 30. They may be about to stop.')->schema([
-                    Html::make(self::list($t['less'], [
-                        'Customer' => $link,
-                        'Before' => fn ($r) => self::duration($r['ms_before']),
-                        'Now' => fn ($r) => self::duration($r['ms_30']),
-                        'Last watched' => fn ($r) => self::ago($r['last']),
-                    ], $t['compared'] ? 'Nobody: everyone watches about as much as before' : $notCompared)),
-                ]),
-                Section::make('Top viewers')->description('Watch time, last 30 days')->schema([
-                    Html::make(self::list($t['top'], [
-                        'Customer' => $link,
-                        'Plays' => fn ($r) => $r['plays_30'],
-                        'Time' => fn ($r) => self::duration($r['ms_30']),
-                        'Than before' => fn ($r) => $r['compared'] ? self::trendText($r['trend']) : '—',
-                    ], 'Nothing watched in 30 days')),
-                ]),
-            ]),
-            Grid::make(['default' => 1, 'lg' => 2])->schema([
-                Section::make('Plays per week')->description('The last 8 weeks, everyone together' . $weeksNote)->schema([
-                    Html::make(self::bars(array_column($t['weeks'], 'plays'), $weekLabels)),
-                ]),
-                Section::make('Viewers per week')->description('People who watched something that week' . $weeksNote)->schema([
-                    Html::make(self::bars(array_column($t['weeks'], 'viewers'), $weekLabels, 'viewers')),
-                ]),
-            ]),
-            Grid::make(['default' => 1, 'lg' => 2])->schema([
-                Section::make('New subscriptions per month')->schema([
-                    Html::make(self::bars(array_column($t['months'], 'new'), $monthLabels, 'new')),
-                ]),
-                Section::make('Cancelled per month')->schema([
-                    Html::make(self::bars(array_column($t['months'], 'cancelled'), $monthLabels, 'cancelled')),
-                ]),
-            ]),
-            Section::make('Watching more')->description('An hour or more in the last 30 days, and at least twice as much as before')->schema([
-                Html::make(self::list($t['more'], [
-                    'Customer' => $link,
-                    'Before' => fn ($r) => self::duration($r['ms_before']),
-                    'Now' => fn ($r) => self::duration($r['ms_30']),
-                ], $t['compared'] ? 'Nobody yet' : $notCompared)),
-            ]),
-        ]);
+    private function shown(): array
+    {
+        $t = $this->stats()->trends($this->people()['subscriptions']);
+        $weeks = $this->days === '56';
+        $series = $weeks ? $this->stats()->series(8, 7) : $this->stats()->series(30, 1);
+        $names = ['ms' => __('Watch time'), 'plays' => __('Plays'), 'viewers' => __('Viewers')];
+        $figure = isset($names[$this->figure]) ? $this->figure : 'ms';
+        $tabs = [];
+        foreach ($names as $key => $name) {
+            $tabs[$key] = ['label' => $name, 'value' => self::figure($key, $series['now'][$key]), 'change' => $series['before'] ? PeopleStats::trend($series['before'][$key], $series['now'][$key]) : null];
+        }
+        $net = array_sum(array_column($t['months'], 'new')) - array_sum(array_column($t['months'], 'cancelled'));
+
+        return ['t' => $t, 'days' => $weeks ? '56' : '30', 'periods' => self::periods(), 'figure' => $figure, 'tabs' => $tabs, 'chart' => self::seriesChart($series, $figure), 'name' => $names[$figure], 'from' => $this->readFrom(),
+            'means' => match ($figure) { 'ms' => __('Time played by everyone together.'), 'plays' => __('Plays of at least two minutes, or marked as watched.'), default => __('People who watched something. One person on several servers counts once when they are a customer.') },
+            'net' => match (true) { $net > 0 => __(':count more subscriptions in 12 months', ['count' => $net]), $net < 0 => __(':count fewer subscriptions in 12 months', ['count' => -$net]), default => __('As many subscriptions began as were cancelled') },
+            'months' => Chart::plot(array_map(fn (string $month, array $row) => ['at' => ucfirst(CarbonImmutable::parse($month . '-01')->translatedFormat('F Y')), 'tick' => CarbonImmutable::parse($month . '-01')->translatedFormat('M'), 'value' => $row['new'], 'down' => $row['cancelled']],
+                array_keys($t['months']), $t['months']), fn (?float $value) => number_format((float) $value))];
+    }
+
+    /** Who watches half or less, for Insights. @return array{compared: bool, count: int, rows: list<array>} */
+    public static function watchingLess(): array
+    {
+        $t = (new PaywarrStats([]))->peopleStats()->trends([]);
+
+        return ['compared' => $t['compared'], 'count' => $t['less_count'], 'rows' => array_map(self::lessRow(...), $t['less'])];
+    }
+
+    public static function lessRow(array $row): array
+    {
+        $weeks = array_column($row['weeks'], 'ms');
+
+        return ['name' => $row['name'], 'url' => StatsCustomers::getUrl(['customer' => $row['id']]), 'before' => self::duration($row['ms_before']), 'now' => self::duration($row['ms_30']), 'trend' => $row['trend'], 'last' => self::ago($row['last']),
+            'line' => Chart::line($weeks, Chart::top($weeks)), 'n' => count($weeks)];
     }
 }

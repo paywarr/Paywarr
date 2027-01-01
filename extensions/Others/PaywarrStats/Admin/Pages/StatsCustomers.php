@@ -18,6 +18,7 @@ use Filament\Tables\Table;
 use Illuminate\Support\HtmlString;
 use Livewire\Attributes\Url;
 use Paymenter\Extensions\Others\PaywarrStats\Admin\StatsPage;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Report;
 use Throwable;
 
 /**
@@ -45,6 +46,9 @@ class StatsCustomers extends Page implements HasTable
     /** The customer card: the Paymenter user ID. */
     #[Url]
     public ?int $customer = null;
+
+    #[Url]
+    public string $days = '30';
 
     /**
      * The account check's steps, shown on the card right after "Check
@@ -90,6 +94,24 @@ class StatsCustomers extends Page implements HasTable
     public function content(Schema $schema): Schema
     {
         return $schema->components($this->customer ? $this->card() : [EmbeddedTable::make()]);
+    }
+
+    /** One customer's: their name is the heading, so how they watch is the sentence under it. */
+    public function getSubheading(): ?string
+    {
+        $card = $this->customer ? $this->stats()->customer($this->customer) : null;
+
+        return $card ? implode('. ', self::said($this->ofCustomer(30, 1))) : $this->readFrom();
+    }
+
+    private function ofCustomer(int $bars, int $size): array
+    {
+        return $this->stats()->series($bars, $size, fn (array $play) => (string) $play['who'] === (string) $this->customer);
+    }
+
+    public function period(int $days): void
+    {
+        $this->days = (string) $days;
     }
 
     /* ---------------- the table ---------------- */
@@ -228,24 +250,13 @@ class StatsCustomers extends Page implements HasTable
 
         return [
             ...$check,
+            Html::make(fn () => Report::page(__DIR__ . '/../../resources/views/admin/customer.blade.php', ['c' => $c, 'days' => $this->days === '56' ? '56' : '30', 'periods' => self::periods(),
+                'chart' => self::seriesChart($this->days === '56' ? $this->ofCustomer(8, 7) : $this->ofCustomer(30, 1), 'ms')])),
             Section::make('Customer')->columns(4)->schema([
                 TextEntry::make('email')->label('Email')->state($c['email']),
                 TextEntry::make('discord')->label('Discord')->state($c['discord'] ?? 'Not connected'),
                 TextEntry::make('subscription')->label('Subscription')->state((implode(', ', $c['products']) ?: '—') . ' · ' . ($c['trial'] ? 'Trial' : ucfirst($c['status']))),
                 TextEntry::make('since')->label('Customer since')->state($c['since'] ? date('M j, Y', $c['since']) . ' (' . max(1, (int) round((time() - $c['since']) / (30 * 86400))) . ' months)' : '—'),
-            ]),
-            Section::make('Viewing')->description('Watch time over the last 30 days against the 30 days before.')->columns(4)->schema([
-                TextEntry::make('plays')->label('Plays, 30 days')->state($c['plays_30'] . ' (before: ' . $c['plays_before'] . ')'),
-                TextEntry::make('time')->label('Watch time, 30 days')->state(self::duration($c['ms_30']) . ' (before: ' . self::duration($c['ms_before']) . ')'),
-                TextEntry::make('trend')->label('Than before')->badge()->state($c['ms_30'] === 0 && $c['ms_before'] === 0 ? 'Nothing watched' : (empty($c['compared']) ? '—' : self::trendText($c['trend'])))
-                    ->color($c['trend'] === null ? 'gray' : ($c['trend'] <= -50 ? 'danger' : ($c['trend'] < 0 ? 'warning' : 'success'))),
-                TextEntry::make('last')->label('Last watched')->state(self::ago($c['last'])),
-                TextEntry::make('kinds')->label('Movies and episodes, 60 days')->state($c['movies'] . ' movies, ' . $c['episodes'] . ' episodes'),
-                TextEntry::make('servers')->label('Watches on')->state(implode(', ', $c['servers_watched']) ?: '—'),
-                TextEntry::make('genres')->label('Genres')->state(implode(', ', array_keys($c['genres'])) ?: '—')->columnSpan(2),
-            ]),
-            Section::make('Watch time per week')->description(__('Hours, the last 8 weeks') . (array_filter(array_column($c['weeks'], 'partial')) ? ' (' . __('the first are incomplete') . ')' : ''))->schema([
-                Html::make(self::bars(array_map(fn ($week) => round($week['ms'] / 3600000, 1), $c['weeks']), array_map(fn ($start) => date('M j', $start), array_keys($c['weeks'])), 'hours')),
             ]),
             Grid::make(['default' => 1, 'lg' => 2])->schema([
                 Section::make('When they watch')->description('Plays per hour of the day, 60 days')->schema([

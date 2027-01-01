@@ -1336,6 +1336,38 @@ test('overview: most watched titles, both sources together, with who watched the
     same([], array_values(array_filter(state()['requests'], fn ($r) => in_array($r['path'], ['/top-media', 'v1:/activity'], true) || str_ends_with($r['path'], '/stats'))), 'one history instead of top lists, activity and a call per user');
 });
 
+test('overview: opens with what is going on now, then the chart, then the widgets', function () {
+    overviewFixture();
+    $ext = overviewStats();
+    $overview = $ext->overview();
+    $html = $ext->adminHtml($overview);
+    ok(str_contains($html, '<h1>' . count($overview['streams']) . ' streams right now</h1>'), 'the heading');
+    $places = array_map(fn ($part) => strpos($html, $part), ['</h1>', 'ps-daily-card"', 'data-stats-widgets', 'class="ps-shows"', 'Media servers</h2>']);
+    $sorted = $places;
+    sort($sorted);
+    same($sorted, $places, 'in this order');
+    ok(!in_array(false, $places, true), 'all there');
+    ok(str_contains($ext->adminHtml(['streams' => []] + $overview), '<h1>Nobody is watching right now</h1>'), 'nobody');
+    foreach ([['errors' => ['Silo did not answer']], ['servers' => []]] as $unknown) {
+        $html = $ext->adminHtml($unknown + ['streams' => []] + $overview);
+        ok(str_contains($html, '<h1>Stats overview</h1>') && !str_contains($html, 'Nobody is watching'), 'what is not known is not said to be nobody');
+    }
+});
+
+test('viewing over time: stretches up to now, compared only when both periods were read', function () {
+    $now = time();
+    $plays = [aPlay(1, 'North', 'A', 60, 0), aPlay(1, 'South', 'A', 60, 0), aPlay(2, 'North', 'B', 30, 3), aPlay(1, 'North', 'A', 60, 40)];
+    $people = new \Paymenter\Extensions\Others\PaywarrStats\PeopleStats($plays, [], $now);
+    $month = $people->series(30, 1);
+    same([30, 3, 2, 1], [count($month['bars']), $month['now']['plays'], $month['now']['viewers'], $month['before']['plays']], 'a person on two servers is one');
+    same([2, 1, 0], [$month['bars'][29]['now']['plays'], $month['bars'][26]['now']['plays'], $month['bars'][0]['now']['plays']], 'on their day');
+    same(array_sum(array_map(fn ($bar) => $bar['now']['ms'], $month['bars'])), $month['now']['ms'], 'the bars add up to the figure');
+    same(1, $people->series(30, 1, fn ($play) => $play['server'] === 'South')['now']['plays'], 'one server');
+    same([null, 8], [$people->series(8, 7)['before'], count($people->series(8, 7)['bars'])], 'eight weeks have nothing read before them');
+    $cut = (new \Paymenter\Extensions\Others\PaywarrStats\PeopleStats($plays, [], $now, $now - 10 * 86400 - 3600))->series(30, 1);
+    same([null, null, true, false], [$cut['before'], $cut['bars'][0]['now'], $cut['bars'][19]['partial'], $cut['bars'][20]['partial']], 'what was not read is not a zero');
+});
+
 test('overview: dense daily play counts retain exact accessible dates and per-server counts', function () {
     overviewFixture();
     $ext = overviewStats();
