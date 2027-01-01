@@ -51,3 +51,15 @@ What customers see of their own watching is in Theme Studio.
 The busy hours come from the plays of the last 30 days, at most 3,000, and the page says so when there are more. Hours with fewer than five people are hidden.
 
 Charts are made by `Chart::plot()` (`extensions/Servers/Paywarr/Chart.php`) and shown with `Report::part('chart', …)` (`Admin/Report.php`, views in `resources/views/admin/parts`), here and under Viewing. Lines are straight from day to day and broken where a day was not counted. Bars begin at zero; a line that stays high begins just under its lowest value, because a change of 2% can't be seen from zero. Use these parts for every new chart in the admin.
+
+## Explore
+
+**Insights → Explore** shows the same figures together, each as a small chart. Point at a day in one of them, with the
+mouse, a finger or the arrow keys, and every chart says what it was that day (12 months: that week). A figure that was
+not counted that day says so. Press a figure's name to open it on Insights. Each chart can be read as a table.
+
+Under them are the ten customers whose viewing moved most, those who watch less first (Paywarr Stats, for those who may
+see it), when the servers are busy, and **Income by product**: what was received each day, stacked by product. Four
+colors at most; from the fifth product the smallest are together as *Other*. The stacks add up to *Received*.
+
+A person sees only the figures whose own page they may open, as on Insights.

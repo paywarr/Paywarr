@@ -88,9 +88,26 @@ class Chart
             'counted' => count(array_filter($group, fn ($value) => $value !== null)), 'days' => count($group)], array_values(array_filter($groups)));
     }
 
+    /** What a stacked bar is filled with: its parts from below, with a hair of the card between them. */
+    public static function stack(array $parts): string
+    {
+        $at = 0;
+        $stops = [];
+        foreach ($parts as [$place, , $share]) {
+            $color = $place === 'rest' ? 'var(--i-soft)' : 'var(--i-' . ($place === 1 ? 'chart' : $place) . ')';
+            $stops[] = $color . ' ' . ($at ? "calc($at% + 1px)" : '0') . ' ' . ($at + $share >= 99.9 ? '100%' : 'calc(' . ($at = round($at + $share, 2)) . '% - 1px)');
+            if (!str_ends_with(end($stops), ' 100%')) {
+                $stops[] = "var(--i-card) calc($at% - 1px) calc($at% + 1px)";
+            }
+        }
+
+        return 'linear-gradient(to top,' . implode(',', $stops) . ')';
+    }
+
     /**
      * A chart for parts/chart.blade.php. A point: at (said in full), tick (under the chart), value (null: not counted), and when
-     * there is one before, down (drawn below zero), note, and key (what a click opens).
+     * there is one before, down (drawn below zero), note, key (what a click opens, and its first day), to (its last),
+     * and parts (what a bar is stacked of, from below: place, name, share of the bar, what it says).
      *
      * @param  list<array<string, mixed>>  $points
      * @param  Closure(?float): string  $say
@@ -117,7 +134,7 @@ class Chart
 
         return ['form' => $line ? 'line' : 'bars', 'n' => $n, 'gaps' => $gaps, 'below' => $below, 'compared' => array_filter($before, fn ($value) => $value !== null) !== [],
             'points' => array_map(fn (array $point) => ['at' => $point['at'], 'say' => $say($point['value']), 'before' => isset($point['before']) ? $say($point['before']) : null,
-                'down' => isset($point['down']) ? $say($point['down']) : null, 'note' => $point['note'] ?? null, 'part' => isset($point['note']) && !isset($point['down']), 'key' => $point['key'] ?? null,
+                'down' => isset($point['down']) ? $say($point['down']) : null, 'note' => $point['note'] ?? null, 'part' => isset($point['note']) && !isset($point['down']), 'key' => $point['key'] ?? null, 'to' => $point['to'] ?? null, 'parts' => $point['parts'] ?? null,
                 'y' => $point['value'] === null ? null : self::down($point['value'], $top, $bottom), 'was' => isset($point['before']) ? self::down($point['before'], $top, $bottom) : null,
                 'low' => isset($point['down']) ? round(100 * $point['down'] / $top, 2) : null], $points),
             'line' => $line ? self::line($values, $top, false, $bottom) : '', 'area' => $line && $bottom == 0 ? self::line($values, $top, true) : '',

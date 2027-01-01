@@ -127,6 +127,14 @@ test('charts: a year in weeks leaves no day out, and a week that lacks days says
     same([[[0, 0]], null, 50.0, 100.0, true], [$plot['gaps'], $plot['points'][0]['y'], $plot['points'][1]['y'], $plot['points'][1]['low'], $plot['below']], 'a gap is no bar; below zero has the same scale');
 });
 
+test('explore: a stacked bar is its parts, whole from the first to the last', function () {
+    same('linear-gradient(to top,var(--i-chart) 0 100%)', Chart::stack([[1, 'A', 100, '$1']]), 'one product fills it');
+    $fill = Chart::stack([[1, 'A', 50, '$5'], [2, 'B', 30, '$3'], ['rest', 'Other', 20, '$2']]);
+    ok(str_contains($fill, 'var(--i-chart) 0 calc(50% - 1px)') && str_contains($fill, 'var(--i-2) calc(50% + 1px) calc(80% - 1px)') && str_ends_with($fill, 'var(--i-soft) calc(80% + 1px) 100%)'), $fill);
+    $third = 100 / 3;
+    ok(str_ends_with(Chart::stack([[1, 'A', $third, ''], [2, 'B', $third, ''], [3, 'C', $third, '']]), ' 100%)'), 'thirds end at the top too');
+});
+
 test('insights: the heading says the figure and how it moved, never why', function () {
     same(['Income down 5%', '$95 in the last 30 days, $100 in the 30 days before.'], Report::conclusion('Income', '$95', -5, '$100', 30), 'down');
     same(['Active subscriptions up 2%', '51 now, 50 30 days ago.'], Report::conclusion('Active subscriptions', '51', 2, '50', 30, '', true), 'as it stands');

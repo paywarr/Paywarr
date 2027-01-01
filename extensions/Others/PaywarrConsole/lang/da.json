@@ -4053,5 +4053,11 @@
     "before: :value": "før: :value",
     ":movies movies, :episodes episodes": ":movies film, :episodes afsnit",
     "Screens at once, highest": "Flest skærme på én gang",
-    "Requests made": "Ønsker oprettet"
+    "Requests made": "Ønsker oprettet",
+    "Explore": "Udforsk",
+    "Every figure on one timeline. Point at a day to read all of them.": "Alle tal på én tidslinje. Peg på en dag for at læse dem alle.",
+    "Not compared": "Ikke sammenlignet",
+    "Whose viewing moved most": "Hvis forbrug har flyttet sig mest",
+    "The last 30 days against the 30 before, those who watch less first.": "De seneste 30 dage mod de 30 før, dem der ser mindre først.",
+    "Income by product": "Indtægt pr. produkt"
 }

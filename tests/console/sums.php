@@ -46,4 +46,18 @@ foreach (Figures::received($now->subDays(29)->startOfDay(), $now->endOfDay()) as
         }
     }
 }
+// And day by day, as Explore stacks them.
+foreach (Figures::received($now->subDays(29)->startOfDay(), $now->endOfDay()) as $code => $days) {
+    $stacked = [];
+    foreach (Figures::productDays($now->subDays(29)->startOfDay(), $now->endOfDay(), $code) as $part) {
+        foreach ($part['days'] as $day => $sum) {
+            $stacked[$day] = ($stacked[$day] ?? 0) + $sum;
+        }
+    }
+    foreach ($days + $stacked as $day => $_) {
+        if (abs(($days[$day] ?? 0) - ($stacked[$day] ?? 0)) > 0.01) {
+            throw new RuntimeException("products on $day in $code: " . ($stacked[$day] ?? 0) . ' of ' . ($days[$day] ?? 0));
+        }
+    }
+}
 echo 'sums-agree';

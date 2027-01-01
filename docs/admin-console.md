@@ -158,7 +158,7 @@ view of what is there: every page keeps its class, its address, its saving and i
 | Media | **Servers:** Server status, All servers (ServerResource), Capacity, Libraries. **Accounts:** Account setup (PaywarrCustomers), Server users, Plex shares. **Streams and sharing. Media operations. Most wanted** |
 | Communication | **Messages:** Write to customers, Sent, Recipients. **Email templates:** Automatic mail, Notification texts, Mail design. **What's new. Status page. Help page** |
 | Experience | **Theme Studio. Seasons. Christmas calendar:** Calendar, Rewards, Winners. **Movie nights. Challenges. Cards and votes:** Event cards, Votes |
-| Insights | **The shop** (PaywarrInsights). **Monthly reports. Viewing:** per customer, per server, Rankings and trends. **Satisfaction** |
+| Insights | **The shop** (PaywarrInsights). **Explore** (PaywarrExplore). **Monthly reports. Viewing:** per customer, per server, Rankings and trends. **Satisfaction** |
 | Settings | **All settings:** [one page](#all-settings), Payment methods, Currencies, Taxes. **Integrations. Team** (staff, roles). **API and sign-in:** API keys, Sign-in clients. **Customer fields. Extensions** |
 | System | **Health:** Checks, Scheduled jobs, Failed jobs. **Logs:** Audit, Mail, Error, HTTP. **Updates. Backup. About** |
 
