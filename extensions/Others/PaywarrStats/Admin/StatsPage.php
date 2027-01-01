@@ -59,6 +59,9 @@ trait StatsPage
         return SubNavigationPosition::Top;
     }
 
+    /** A bar's color: Paywarr Console's first chart color, in the classic admin the panel's own. */
+    private const BAR = 'var(--pw-chart-1, var(--primary-500, #8b5cf6))';
+
     private const MENU = 'Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\PaywarrMenu';
 
     private static function paywarrMenu(string $method): string|int|null
@@ -219,7 +222,7 @@ trait StatsPage
             $label = ($labels[$i] ?? '') === '' ? '' : (string) __($labels[$i]);
             $bars .= '<div title="' . e($label . ': ' . $value . ' ' . __($unit)) . '" style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:' . ($height + 14) . 'px">'
                 . ($value > 0 ? '<div style="font-size:10px;opacity:.7;line-height:12px;margin-bottom:2px">' . $value . '</div>' : '')
-                . '<div style="width:100%;height:' . $h . 'px;border-radius:3px 3px 0 0;background:' . ($value > 0 ? 'var(--n-iris, #8b5cf6)' : 'rgba(139,92,246,.18)') . '"></div></div>';
+                . '<div style="width:100%;height:' . $h . 'px;border-radius:3px 3px 0 0;background:' . self::BAR . ($value > 0 ? '' : ';opacity:.3') . '"></div></div>';
             $names .= '<div style="flex:1;text-align:center;font-size:10px;opacity:.6;overflow:hidden;white-space:nowrap">' . e($label) . '</div>';
         }
 
@@ -237,7 +240,7 @@ trait StatsPage
         $said = [];
         foreach ($weeks as $start => $week) {
             $said[] = date('M j', $start) . ': ' . self::duration($week['ms']) . ($week['partial'] ? ' (' . __('incomplete') . ')' : '');
-            $bars .= '<i style="width:7px;border-radius:2px 2px 0 0;height:' . ($week['ms'] > 0 ? max(3, (int) round($week['ms'] / $most * 28)) : 2) . 'px;background:var(--n-iris, #8b5cf6);opacity:'
+            $bars .= '<i style="width:7px;border-radius:2px 2px 0 0;height:' . ($week['ms'] > 0 ? max(3, (int) round($week['ms'] / $most * 28)) : 2) . 'px;background:' . self::BAR . ';opacity:'
                 . ($week['ms'] > 0 ? ($week['partial'] ? '.45' : '1') : '.3') . '"></i>';
         }
         $said = e(__('Watch time per week') . '. ' . implode(', ', $said));

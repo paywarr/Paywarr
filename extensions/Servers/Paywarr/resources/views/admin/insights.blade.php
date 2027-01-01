@@ -5,8 +5,8 @@
 @endphp
 <div class="pw-in">
     <style>
-        .pw-in{--i-card:var(--c-paper,var(--studio-panel,#fff));--i-line:color-mix(in srgb,currentColor 14%,transparent);--i-soft:color-mix(in srgb,currentColor 70%,var(--i-card));--i-well:color-mix(in srgb,currentColor 5%,var(--i-card));--i-a:var(--primary-600);--i-good:#0b6b4a;--i-bad:#a92a22;display:grid;gap:1.25rem;font-variant-numeric:tabular-nums}
-        .dark .pw-in{--i-card:var(--c-paper,var(--studio-panel,#18181b));--i-a:var(--primary-400);--i-good:#6fd9ad;--i-bad:#ff9d94}
+        .pw-in{--i-card:var(--c-paper,var(--studio-panel,#fff));--i-line:color-mix(in srgb,currentColor 14%,transparent);--i-soft:color-mix(in srgb,currentColor 70%,var(--i-card));--i-well:color-mix(in srgb,currentColor 5%,var(--i-card));--i-a:var(--primary-600);--i-chart:var(--pw-chart-1,var(--i-a));--i-good:#0b6b4a;--i-bad:#a92a22;display:grid;gap:1.25rem;font-variant-numeric:tabular-nums}
+        .dark .pw-in{--i-card:var(--c-paper,var(--studio-panel,#18181b));--i-a:var(--primary-400);--i-chart:var(--pw-chart-1,var(--i-a));--i-good:#6fd9ad;--i-bad:#ff9d94}
         .pw-in>*,.pw-in .i-two>*{min-width:0}
         .pw-in h2{font-size:1.05rem;font-weight:650;line-height:1.3}
         .pw-in p{margin:0}.pw-in ul,.pw-in ol{margin:0;padding:0;list-style:none}
@@ -33,24 +33,24 @@
         .pw-in .i-pick span{font-size:.85rem;color:var(--i-soft)}.pw-in .i-pick strong{font-size:1.1rem;font-weight:650;overflow-wrap:anywhere}
         .pw-in .i-pick small{display:block;font-size:.78rem;font-weight:400;color:var(--i-soft)}.pw-in .i-pick svg{grid-column:2;grid-row:1/3;width:4.5rem;height:2rem;overflow:visible}
         .pw-in path{fill:none;stroke:var(--i-soft);stroke-width:1.75;vector-effect:non-scaling-stroke;stroke-linejoin:round;stroke-linecap:round}
-        .pw-in [aria-pressed=true] path{stroke:var(--i-a)}
+        .pw-in [aria-pressed=true] path{stroke:var(--i-chart)}
         .pw-in .i-panel{padding:1.25rem 1.5rem}
         .pw-in .i-read{display:flex;flex-wrap:wrap;gap:.1rem 1rem;align-items:baseline;min-height:2.2rem}.pw-in .i-read b{font-size:1.5rem;font-weight:650}
         .pw-in .i-plot{position:relative;height:17rem;margin:1.2rem 0 0 4.75rem;cursor:crosshair;touch-action:pan-y}
         .pw-in .i-plot svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-        .pw-in .i-plot .is-area{fill:color-mix(in srgb,var(--i-a) 11%,transparent);stroke:none}.pw-in .i-plot .is-line{stroke:var(--i-a);stroke-width:2.25}.pw-in .i-plot .is-before{stroke-dasharray:4 5}
+        .pw-in .i-plot .is-area{fill:color-mix(in srgb,var(--i-chart) 11%,transparent);stroke:none}.pw-in .i-plot .is-line{stroke:var(--i-chart);stroke-width:2.25}.pw-in .i-plot .is-before{stroke-dasharray:4 5}
         .pw-in .i-grid{position:absolute;inset-inline:0;border-top:1px solid var(--i-line)}.pw-in .i-grid span{position:absolute;inset-inline-end:100%;margin-inline-end:.6rem;top:-.65rem;font-size:.8rem;color:var(--i-soft);white-space:nowrap}
         .pw-in .i-gap{position:absolute;inset-block:0;background:repeating-linear-gradient(-45deg,var(--i-line) 0 1px,transparent 1px 7px)}
         .pw-in .i-gap b{position:absolute;top:.5rem;left:50%;transform:translateX(-50%);padding:.1rem .5rem;border-radius:.4rem;background:var(--i-card);font-size:.8rem;font-weight:600;white-space:nowrap}
-        .pw-in .i-at{position:absolute;inset-block:0;width:1px;background:currentColor;pointer-events:none}.pw-in .i-at::after{content:"";position:absolute;top:var(--y);left:-5px;width:11px;height:11px;margin-top:-5px;border-radius:50%;background:var(--i-a);box-shadow:0 0 0 3px var(--i-card);display:var(--dot)}
+        .pw-in .i-at{position:absolute;inset-block:0;width:1px;background:currentColor;pointer-events:none}.pw-in .i-at::after{content:"";position:absolute;top:var(--y);left:-5px;width:11px;height:11px;margin-top:-5px;border-radius:50%;background:var(--i-chart);box-shadow:0 0 0 3px var(--i-card);display:var(--dot)}
         .pw-in .i-axis{position:relative;height:1.8rem;margin-left:4.75rem;font-size:.8rem;color:var(--i-soft)}.pw-in .i-axis span{position:absolute;top:.5rem;transform:translateX(-50%);white-space:nowrap}.pw-in .i-axis span:first-child{transform:none}.pw-in .i-axis span:last-child{transform:translateX(-100%)}
         .pw-in .i-means{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.25rem 1.5rem;align-items:center;border-top:1px solid var(--i-line);margin-top:1rem;padding-top:.6rem}.pw-in .i-means p{max-width:70ch}
         .pw-in .is-up{color:var(--i-good)}.pw-in .is-down{color:var(--i-bad)}
         .pw-in .i-two{display:grid;gap:1.25rem;grid-template-columns:repeat(2,minmax(0,1fr))}.pw-in .i-two h2+p{margin:.15rem 0 1rem}
-        .pw-in .i-bars{display:flex;align-items:end;gap:2px;height:8rem;border-bottom:1px solid var(--i-soft);touch-action:pan-y}.pw-in .i-bars i{flex:1;min-width:0;height:100%;display:flex;align-items:end}.pw-in .i-bars i::before{content:"";width:100%;height:calc(var(--h)*100%);border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--i-a) 70%,var(--i-card))}.pw-in .i-bars i.is-on{background:var(--i-line)}
+        .pw-in .i-bars{display:flex;align-items:end;gap:2px;height:8rem;border-bottom:1px solid var(--i-soft);touch-action:pan-y}.pw-in .i-bars i{flex:1;min-width:0;height:100%;display:flex;align-items:end}.pw-in .i-bars i::before{content:"";width:100%;height:calc(var(--h)*100%);border-radius:2px 2px 0 0;background:var(--i-chart)}.pw-in .i-bars i.is-on{background:var(--i-line)}
         .pw-in table{width:100%;border-collapse:collapse;font-size:.92rem}.pw-in th{font-weight:600;color:var(--i-soft);text-align:start}.pw-in th,.pw-in td{padding:.6rem .8rem .6rem 0;border-bottom:1px solid var(--i-line);vertical-align:top}.pw-in tr:last-child>*{border-bottom:0}.pw-in .is-n{text-align:end}.pw-in .i-scroll{overflow-x:auto}
         .pw-in .i-steps li{display:flex;justify-content:space-between;gap:1rem;padding:.5rem 0;border-bottom:1px solid var(--i-line)}.pw-in .i-steps li:last-child{border:0}
-        .pw-in .i-busy{display:grid;grid-template-columns:2.6rem repeat(8,minmax(0,1fr));gap:3px;font-size:.8rem;color:var(--i-soft)}.pw-in .i-busy i{height:1.6rem;border-radius:.3rem;background:color-mix(in srgb,var(--i-a) calc(var(--v)*85% + 8%),var(--i-card))}.pw-in .i-busy i[data-few]{background:repeating-linear-gradient(-45deg,var(--i-line) 0 1px,transparent 1px 5px)}
+        .pw-in .i-busy{display:grid;grid-template-columns:2.6rem repeat(8,minmax(0,1fr));gap:3px;font-size:.8rem;color:var(--i-soft)}.pw-in .i-busy i{height:1.6rem;border-radius:.3rem;background:color-mix(in srgb,var(--i-chart) calc(var(--v)*85% + 8%),var(--i-card))}.pw-in .i-busy i[data-few]{background:repeating-linear-gradient(-45deg,var(--i-line) 0 1px,transparent 1px 5px)}
         @media(max-width:64rem){.pw-in .i-two{grid-template-columns:minmax(0,1fr)}.pw-in .i-main{grid-template-columns:minmax(0,1fr)}.pw-in .i-pick{display:flex;gap:.4rem;overflow-x:auto;border-inline-end:0;border-bottom:1px solid var(--i-line)}.pw-in .i-pick button{flex:0 0 12.5rem}}
         @media(max-width:40rem){.pw-in .i-card{padding:1rem}.pw-in .i-main{padding:0}.pw-in .i-panel{padding:1rem}.pw-in .i-plot,.pw-in .i-axis{margin-left:0}.pw-in .i-plot{height:14rem;margin-top:2rem}.pw-in .i-grid span{inset-inline:0 auto;top:-1.25rem}.pw-in .i-needs li{grid-template-columns:.5rem minmax(0,1fr)}.pw-in .i-needs .i-go{grid-column:2;margin-top:-.6rem}}
     </style>
@@ -78,7 +78,7 @@
             <ul>@foreach ($needs as $item)
                 <li data-tone="{{ $item['tone'] }}"><div><b>{{ $item['title'] }}</b><span class="i-soft">{{ $item['text'] }}</span></div><a class="i-go" href="{{ $item['url'] }}" wire:navigate>{{ $item['action'] }}</a></li>
             @endforeach</ul>
-            @if ($waiting > count($needs))<p class="i-soft"><a class="i-go" href="{{ \Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Waiting::getUrl() }}" wire:navigate>{{ __('See all :count', ['count' => $waiting]) }}</a></p>@endif
+            @if ($waiting > count($needs) && \Illuminate\Support\Facades\Route::has('filament.admin.pages.waiting'))<p class="i-soft"><a class="i-go" href="{{ route('filament.admin.pages.waiting') }}" wire:navigate>{{ __('See all :count', ['count' => $waiting]) }}</a></p>@endif
         </section>
     @endif
 

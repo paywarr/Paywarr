@@ -39,6 +39,10 @@ $colors = [
     'night-inverted' => 'hsl(209, 45%, 14%)',
     'night-background' => 'hsl(211, 44%, 15%)',
     'night-background-secondary' => 'hsl(207, 38%, 28%)',
+    'night-chart-1' => 'hsl(197, 53%, 51%)',
+    'night-chart-2' => 'hsl(20, 68%, 58%)',
+    'night-chart-3' => 'hsl(160, 49%, 44%)',
+    'night-chart-4' => 'hsl(263, 55%, 70%)',
 ];
 $labels = [
     'night-primary' => 'Ice blue (links, focus, what is chosen, northern light)',

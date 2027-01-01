@@ -38,6 +38,10 @@ $colors = [
     'night-inverted' => 'hsl(30, 36%, 11%)',
     'night-background' => 'hsl(24, 7%, 14%)',
     'night-background-secondary' => 'hsl(22, 7%, 22%)',
+    'night-chart-1' => 'hsl(33, 57%, 51%)',
+    'night-chart-2' => 'hsl(219, 57%, 64%)',
+    'night-chart-3' => 'hsl(164, 54%, 40%)',
+    'night-chart-4' => 'hsl(290, 38%, 63%)',
 ];
 $labels = [
     'night-primary' => 'Champagne (buttons, links, what is chosen)',

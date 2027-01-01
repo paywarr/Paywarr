@@ -24,6 +24,10 @@ $colors = [
     'night-inverted' => 'hsl(225, 22%, 6%)',
     'night-background' => 'hsl(225, 22%, 6%)',
     'night-background-secondary' => 'hsl(224, 18%, 9%)',
+    'night-chart-1' => 'hsl(40, 60%, 45%)',
+    'night-chart-2' => 'hsl(229, 70%, 67%)',
+    'night-chart-3' => 'hsl(168, 67%, 37%)',
+    'night-chart-4' => 'hsl(292, 39%, 59%)',
 ];
 foreach ($theme['settings'] as &$field) {
     $field['default'] = $colors[$field['name']] ?? $field['default'];

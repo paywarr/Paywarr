@@ -18,6 +18,10 @@ $dayColors = [
     'night-inverted' => 'hsl(0, 0%, 100%)',
     'night-background' => 'hsl(214, 20%, 94%)',
     'night-background-secondary' => 'hsl(210, 33%, 99%)',
+    'night-chart-1' => 'hsl(228, 69%, 50%)',
+    'night-chart-2' => 'hsl(20, 67%, 49%)',
+    'night-chart-3' => 'hsl(168, 76%, 30%)',
+    'night-chart-4' => 'hsl(40, 83%, 38%)',
 ];
 $nightColors = [
     'dark-primary' => '',
@@ -30,6 +34,10 @@ $nightColors = [
     'dark-inverted' => 'hsl(215, 13%, 7%)',
     'dark-background' => 'hsl(215, 13%, 7%)',
     'dark-background-secondary' => 'hsl(214, 14%, 11%)',
+    'dark-chart-1' => 'hsl(229, 70%, 67%)',
+    'dark-chart-2' => 'hsl(20, 67%, 55%)',
+    'dark-chart-3' => 'hsl(168, 67%, 37%)',
+    'dark-chart-4' => 'hsl(42, 72%, 42%)',
 ];
 $darkFields = [];
 foreach ($theme['settings'] as &$field) {

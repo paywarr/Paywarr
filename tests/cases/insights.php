@@ -6,6 +6,7 @@
 
 declare(strict_types=1);
 
+use Paymenter\Extensions\Servers\Paywarr\Chart;
 use Paymenter\Extensions\Servers\Paywarr\DailyFigures;
 use Paymenter\Extensions\Servers\Paywarr\PlaySources;
 use Paymenter\Extensions\Servers\Paywarr\SeerrClient;
@@ -91,4 +92,17 @@ test('insights: one rule for whether a list of plays was cut, and one for a pric
     same([null, strtotime('2026-12-02T10:00:00'), null], [PlaySources::reach($plays, 3), PlaySources::reach($plays, 2), PlaySources::reach([], 0)], 'fewer than asked for is all of them; else back to the oldest');
     same([10.0, 10.0, 52.14, 30.42, 5.0], array_map(fn ($p) => round(DailyFigures::perMonth(...$p), 2),
         [[10.0, 'month', 1], [120.0, 'year', 1], [12.0, 'week', 1], [1.0, 'day', 1], [15.0, 'month', 3]]), 'a month, a year, a week, a day, a quarter');
+});
+
+test('charts: lines are straight, and broken where a day was not counted', function () {
+    same('M0.5 100L1.5 50M3.5 0h.01', Chart::line([0, 5, null, 10], 10), 'a gap, and a day alone is a dot');
+    same('M0.5 100L0.5 100L1.5 50L1.5 100Z', Chart::line([0, 5], 10, true), 'filled down to zero');
+    same('', Chart::line([null, null], 10), 'nothing counted, nothing drawn');
+    same([1.0, 1.0, 2.5, 50.0, 1000.0], array_map(Chart::top(...), [[], [0, null], [2.1], [42], [501]]), 'a round number above');
+});
+
+test('insights: the page links to a page of Paywarr Console only when it is there', function () {
+    $view = (string) file_get_contents(dirname(__DIR__, 2) . '/extensions/Servers/Paywarr/resources/views/admin/insights.blade.php');
+    ok(!str_contains($view, 'PaywarrConsole\\'), 'the classic admin has none of its pages');
+    same(substr_count($view, "route('filament.admin.pages.waiting')"), substr_count($view, "has('filament.admin.pages.waiting')"), 'asked first');
 });

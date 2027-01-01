@@ -128,6 +128,19 @@ shows the switch. The visitor's choice is one word in a cookie, `pw_mode`, on th
 An empty `dark-primary` is the light accent. The accent, and the text on it, are made light or dark enough to read
 when they are printed (`data/readable.php`), so a shop's own accent works in both.
 
+### Chart colors
+
+`layouts/colors` prints `--color-chart-1` to `--color-chart-4` as HSL triplets, like the other colors, from the fields `night-chart-1` to `-4`
+(and `dark-chart-*`). A design sets its own defaults for them in `theme.php`. What draws a chart writes `hsl(var(--color-chart-1, var(--color-primary)))`
+and never a color of its own:
+
+- One series uses the first color. More take them in this order; the color belongs to the thing it shows, not to its place in a list.
+- A color that cannot be seen on a panel (3:1) is made lighter or darker when it is printed (`data/charts.php`), so changing the panels never stops a design from being published.
+- A shop that changed its accent gets that as the first color until it chooses another.
+- New defaults must be told apart by the color blind side by side. A test checks only that they differ and can be seen.
+
+The admin has the same four as `--pw-chart-1` to `-4`, complete colors, in `console.css`; the classic admin falls back to the panel's own.
+
 ## Places in the menu
 
 `data/places.php` sorts every link a customer has, from Paymenter and from extensions, under the few places people look
