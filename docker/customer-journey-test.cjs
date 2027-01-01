@@ -210,8 +210,13 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
     });
     await step('the pencil at the name is big enough to press', async () => {
       await open(`/services/${service}`);
-      const pencil = await page.locator('[wire\\:click="$set(\'editLabel\', true)"]').boundingBox();
-      assert.ok(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('wire:click')?.includes('editLabel'), [pencil.x + pencil.width / 2, pencil.y + pencil.height + 5]), 'a press just below it counts');
+      const pencil = page.locator('[wire\\:click="$set(\'editLabel\', true)"]');
+      assert.equal(await pencil.evaluate((button) => {
+        button.scrollIntoView({ block: 'center' });
+        const box = button.getBoundingClientRect();
+        const hit = document.elementFromPoint(box.x + box.width / 2, box.bottom + 5);
+        return hit === button ? 'pencil' : `${hit?.tagName}.${hit?.className}`;
+      }), 'pencil', 'a press just below it');
     });
     await step('one word for one thing', async () => {
       await open(`/services/${service}`);
