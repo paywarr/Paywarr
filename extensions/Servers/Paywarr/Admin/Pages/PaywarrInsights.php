@@ -39,9 +39,9 @@ class PaywarrInsights extends Page
     private const SERVERS = 'Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\StatsServers';
 
     /** Who watches less, from the same extension. */
-    private const PEOPLE = 'Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\StatsTrends';
+    protected const PEOPLE = 'Paymenter\\Extensions\\Others\\PaywarrStats\\Admin\\Pages\\StatsTrends';
 
-    private const PERIODS = [30, 90, 365];
+    protected const PERIODS = [30, 90, 365];
 
     /** Any one of them opens the page; each part then asks for its own. */
     private const PERMISSIONS = ['services' => 'admin.services.viewAny', 'invoices' => 'admin.invoice_transactions.viewAny', 'media' => 'admin.servers.viewAny'];
@@ -76,14 +76,14 @@ class PaywarrInsights extends Page
     /** Reading everyone's plays can take a moment, so the page asks for them once it is shown. */
     public bool $people = false;
 
-    private ?array $shown = null;
+    protected ?array $shown = null;
 
     public static function canAccess(): bool
     {
         return array_filter(array_keys(self::PERMISSIONS), self::may(...)) !== [];
     }
 
-    private static function may(string $what): bool
+    protected static function may(string $what): bool
     {
         return (bool) Auth::user()?->hasPermission(self::PERMISSIONS[$what]);
     }
@@ -133,7 +133,7 @@ class PaywarrInsights extends Page
     }
 
     /** What the address says, or the first that is allowed. @return array{figures: array, figure: string, days: int, currency: string, currencies: list<string>, server: string, servers: array<string, string>} */
-    private function chosen(): array
+    protected function chosen(): array
     {
         $figures = self::figures();
         $currencies = array_values(array_unique([Figures::currency(), ...(self::may('services') ? array_keys(Figures::monthly()) : []),
@@ -149,7 +149,7 @@ class PaywarrInsights extends Page
         ];
     }
 
-    private static function text(?float $value, string $kind, string $currency): string
+    protected static function text(?float $value, string $kind, string $currency): string
     {
         return $value === null ? __('Not counted') : match ($kind) {
             'money' => Figures::money($value, $currency),
@@ -220,7 +220,7 @@ class PaywarrInsights extends Page
         return $schema->components([Html::make(fn () => Report::page(__DIR__ . '/../../resources/views/admin/insights.blade.php', $this->data()))]);
     }
 
-    private function data(): array
+    protected function data(): array
     {
         if ($this->shown !== null) {
             return $this->shown;
@@ -261,7 +261,7 @@ class PaywarrInsights extends Page
     }
 
     /** The last days, or as many before them; as "Received" counts them. @return array{CarbonImmutable, CarbonImmutable} */
-    private static function span(int $days, bool $before = false): array
+    protected static function span(int $days, bool $before = false): array
     {
         $to = CarbonImmutable::today()->subDays($before ? $days : 0);
 
@@ -286,32 +286,39 @@ class PaywarrInsights extends Page
 
     private function chart(array $chosen, array $read): array
     {
-        [$label, $means, $how, $kind] = $chosen['figures'][$chosen['figure']];
-        $say = fn (?float $value) => self::text($value, $kind, $chosen['currency']);
+        [$label, $means] = $chosen['figures'][$chosen['figure']];
+
+        return self::plot($chosen, $chosen['figure'], $read, $this->compare) + ['label' => __($label), 'means' => $means, 'opens' => in_array($chosen['figure'], self::OPENS, true), 'more' => self::behind($chosen['figure'])];
+    }
+
+    /** One figure over the period, beside the period before. */
+    protected static function plot(array $chosen, string $figure, array $read, bool $compare): array
+    {
+        [, , $how, $kind] = $chosen['figures'][$figure];
         $size = self::size($how, $chosen['days']);
-        $before = $this->compare ? Chart::group($how, $read['before'], $size) : [];
+        $before = $compare ? Chart::group($how, $read['before'], $size) : [];
         $points = [];
         foreach (Chart::group($how, $read['days'], $size) as $i => $group) {
             $was = $before[$i] ?? null;
             $points[] = ['at' => self::between($group['from'], $group['to']), 'tick' => CarbonImmutable::parse($group['from'])->translatedFormat('j M'), 'value' => $group['value'],
                 // A bar that lacks days is not set against a whole one.
                 'before' => $was && $was['counted'] === $was['days'] && $group['counted'] === $group['days'] ? $was['value'] : null,
-                'note' => $group['counted'] && $group['counted'] < $group['days'] ? __(':counted of :all days counted', ['counted' => $group['counted'], 'all' => $group['days']]) : null, 'key' => $group['from']];
+                'note' => $group['counted'] && $group['counted'] < $group['days'] ? __(':counted of :all days counted', ['counted' => $group['counted'], 'all' => $group['days']]) : null, 'key' => $group['from'], 'to' => $group['to']];
         }
 
-        return Chart::plot($points, $say, $how === 'last') + ['label' => __($label), 'means' => $means, 'opens' => in_array($chosen['figure'], self::OPENS, true), 'more' => self::behind($chosen['figure'])];
+        return Chart::plot($points, fn (?float $value) => self::text($value, $kind, $chosen['currency']), $how === 'last');
     }
 
     /** Figures whose days can be opened: they are made of products or of servers. */
     private const OPENS = ['received', 'hours', 'plays', 'asked'];
 
     /** Days in one bar: a year of days would be a smear. */
-    private static function size(string $how, int $days): int
+    protected static function size(string $how, int $days): int
     {
         return $how !== 'last' && $days > 90 ? 7 : 1;
     }
 
-    private static function between(string $from, string $to): string
+    protected static function between(string $from, string $to): string
     {
         [$from, $to] = [CarbonImmutable::parse($from), CarbonImmutable::parse($to)];
 
@@ -348,7 +355,7 @@ class PaywarrInsights extends Page
         return ['day' => $group['from'], 'title' => self::between($group['from'], $group['to']), 'rows' => $rows];
     }
 
-    private static function product(int $id, string $name): string
+    protected static function product(int $id, string $name): string
     {
         return $id ? $name : __('Not a product: credit, or a line written by hand');
     }
@@ -458,7 +465,7 @@ class PaywarrInsights extends Page
     }
 
     /** "27 of 30 days" when some were not counted, so that a sum is never read as the whole. */
-    private static function part(array $values): ?string
+    protected static function part(array $values): ?string
     {
         $counted = count(array_filter($values, fn ($value) => $value !== null));
 

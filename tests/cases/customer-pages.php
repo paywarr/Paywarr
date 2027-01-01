@@ -130,7 +130,8 @@ test('admin: the sidebar and the dashboard use the same groups, and every Paywar
         $name = basename($file, '.php');
         if ($name !== 'PaywarrOverview') {
             $files[] = 'Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\Pages\\' . $name;
-            ok(str_contains((string) file_get_contents($file), 'use \\Paymenter\\Extensions\\Servers\\Paywarr\\Admin\\InPaywarrMenu;'), $name . ' takes its place from the menu');
+            // Explore has it from the page it extends.
+            ok(preg_match('~use \\\\Paymenter\\\\Extensions\\\\Servers\\\\Paywarr\\\\Admin\\\\InPaywarrMenu;|class \w+ extends PaywarrInsights\b~', (string) file_get_contents($file)) === 1, $name . ' takes its place from the menu');
         }
     }
     same([], array_values(array_diff($files, $listed)), 'pages missing from the menu');

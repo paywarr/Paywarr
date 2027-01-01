@@ -103,6 +103,7 @@ final class Map
         ]],
         'insights' => ['Insights', 'ri-line-chart-line', [
             'The shop' => [self::W . 'Insights' => ['Insights', 'income revenue retention statistics figures trends']],
+            'Explore' => [self::W . 'Explore' => ['Explore', 'compare figures timeline day trends analytics']],
             'Monthly reports' => [self::W . 'Reports' => ['Monthly reports', 'revenue']],
             'Viewing' => [
                 self::T . 'Customers' => ['Viewing per customer', 'playback stats'],

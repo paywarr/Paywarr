@@ -9,6 +9,9 @@ Paywarr continues its existing version series. Earlier releases remain available
   drawn from zero, so a change of 2% is seen. New in Insights: income by product with share and change, how people paid in the period, customers who came and left by month, and who
   watches much less than before. Viewing can show 30 days or 8 weeks and sets the media servers side by side. Nothing new is stored, and rights, filters, CSV files and widgets are as before
   ([how](docs/insights.md)).
+- **Explore puts every figure on one timeline.** A new page under Insights: the figures of the shop and the media servers as small charts beside each other. Point at a day, or use the arrow keys, and all of them
+  say what it was. Below: whose viewing moved most, when the servers are busy, and income stacked by product. It has the figures and the rights of Insights, and stores nothing of its own
+  ([how](docs/insights.md#explore)).
 - **My stats is built around what was on.** The period comes first: its time, the title watched most with its poster, and how it compares with the period before. *Your evenings* draws each day as
   a column and each play as a block at the time it was on, series and movies in their own colors; the day that is read lists its plays. Below are the titles as posters, as large as the time they got:
   press one and only its evenings stay lit. New too: the longest day, the twelve last months with the title that filled each, and the show that is nearly through. Twelve months are drawn by week.

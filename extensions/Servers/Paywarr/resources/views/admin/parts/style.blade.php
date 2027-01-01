@@ -34,7 +34,7 @@
     .pw-in .i-plot .is-area{fill:color-mix(in srgb,var(--i-chart) 11%,transparent);stroke:none}.pw-in .i-plot .is-before{stroke:var(--i-soft);stroke-width:1.75;stroke-dasharray:4 5}
     .pw-in .i-cols{position:absolute;inset:0;display:flex}
     .pw-in .i-cols i{flex:1;min-width:0;position:relative}
-    .pw-in .i-cols i::before{content:"";position:absolute;inset:var(--y) max(8%,.5px) 0;min-height:2px;border-radius:min(4px,.3vw) min(4px,.3vw) 0 0;background:var(--i-chart)}
+    .pw-in .i-cols i::before{content:"";position:absolute;inset:var(--y) max(8%,.5px) 0;min-height:2px;border-radius:min(4px,.3vw) min(4px,.3vw) 0 0;background:var(--fill,var(--i-chart))}
     .pw-in .i-cols i[data-zero]::before{background:var(--i-soft);opacity:.45}
     .pw-in .i-cols i[data-gap]::before{display:none}
     .pw-in .i-cols i[data-part]::before{background:repeating-linear-gradient(-45deg,var(--i-chart) 0 3px,color-mix(in srgb,var(--i-chart) 45%,var(--i-card)) 3px 6px)}
@@ -54,7 +54,10 @@
     .pw-in .i-chart .i-scroll{max-height:24rem;overflow:auto}
     .pw-in .i-drill{border-top:1px solid var(--i-line);padding:1.1rem 0 1.2rem}.pw-in .i-drill ul{max-width:34rem;margin-top:.4rem}
 
+    .pw-in .i-many{display:grid;gap:1.25rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,14.5rem),1fr))}.pw-in .i-many .i-card{padding:1.1rem 1.25rem .5rem;min-width:0}.pw-in .i-many .i-chart{--i-tall:7.5rem;padding-top:0}.pw-in .i-many .i-plot.i-plot{margin-top:1.9rem}.pw-in .i-many .i-axis span:nth-last-child(even){display:none}.pw-in .i-many :is(.i-tip,.i-key){display:none}
+    .pw-in .i-lead{font-size:.92rem}.pw-in .i-lead :is(a,span){color:var(--i-soft)}.pw-in .i-lead a:hover{text-decoration:underline;text-underline-offset:.25em}.pw-in .i-lead strong{display:block;font-size:1.65rem;font-weight:650;line-height:1.25;letter-spacing:-.015em}.pw-in .i-lead span{display:block;min-height:1.5em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .pw-in .i-two{display:grid;gap:1.25rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+    .pw-in .i-two:not(:has(>:nth-child(2))){grid-template-columns:minmax(0,1fr)}
     .pw-in .i-col{display:grid;gap:1.25rem;align-content:start;min-width:0}.pw-in .i-col>*{min-width:0}.pw-in .i-two:has(>.i-col:not(:has(*))){grid-template-columns:minmax(0,1fr)}.pw-in .i-col:not(:has(*)){display:none}
     .pw-in .i-whole{display:flex;gap:2px;height:.9rem;margin:.9rem 0 .6rem}.pw-in .i-whole i{min-width:3px;border-radius:.2rem;background:var(--k)}
     .pw-in .i-dot{display:inline-block;width:.7rem;height:.7rem;border-radius:.2rem;background:var(--k);margin-inline-end:.6rem}

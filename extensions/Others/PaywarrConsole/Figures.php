@@ -137,32 +137,41 @@ final class Figures
      */
     public static function products(CarbonImmutable $from, CarbonImmutable $to, string $code): array
     {
-        return self::kept('products:' . $from->toDateString() . ':' . $to->toDateString() . ':' . $code, function () use ($from, $to, $code) {
+        $products = array_map(fn (array $part) => ['name' => $part['name'], 'total' => array_sum($part['days'])], self::productDays($from, $to, $code));
+        uasort($products, fn ($a, $b) => $b['total'] <=> $a['total']);
+
+        return $products;
+    }
+
+    /** The same by the day of the payment. @return array<int, array{name: string, days: array<string, float>}> */
+    public static function productDays(CarbonImmutable $from, CarbonImmutable $to, string $code): array
+    {
+        return self::kept('product-days:' . $from->toDateString() . ':' . $to->toDateString() . ':' . $code, function () use ($from, $to, $code) {
             $paid = self::payments($from)->where('invoice_transactions.created_at', '<=', $to)->where('invoices.currency_code', $code)
-                ->selectRaw('invoice_transactions.invoice_id as invoice_id, sum(' . self::net() . ') as total')->groupBy('invoice_transactions.invoice_id')->toBase();
-            $lines = DB::table('invoice_items')->joinSub($paid, 'paid', 'paid.invoice_id', '=', 'invoice_items.invoice_id')
+                ->selectRaw('invoice_transactions.invoice_id as invoice_id, date(invoice_transactions.created_at) as day, sum(' . self::net() . ') as total')->groupBy('invoice_transactions.invoice_id', 'day')->toBase();
+            $lines = DB::table('invoice_items')->whereIn('invoice_items.invoice_id', DB::query()->fromSub($paid, 'paid')->select('invoice_id'))
                 ->leftJoin('service_upgrades', fn ($join) => $join->on('service_upgrades.id', '=', 'invoice_items.reference_id')->where('invoice_items.reference_type', ServiceUpgrade::class))
                 ->leftJoin('services', fn ($join) => $join->on('services.id', '=', 'invoice_items.reference_id')->where('invoice_items.reference_type', Service::class))
                 ->leftJoin('products', 'products.id', '=', DB::raw('coalesce(services.product_id, service_upgrades.product_id)'))
                 ->selectRaw('invoice_items.invoice_id as invoice, products.id as id, products.name as name, sum(invoice_items.price * invoice_items.quantity) as price')
                 ->groupBy('invoice_items.invoice_id', 'products.id', 'products.name')->get()->groupBy('invoice');
             $products = [];
-            $add = function (int $id, string $name, float $sum) use (&$products) {
-                $products[$id] = ['name' => $name, 'total' => ($products[$id]['total'] ?? 0) + $sum];
+            $add = function (int $id, string $name, string $day, float $sum) use (&$products) {
+                $products[$id]['name'] = $name;
+                $products[$id]['days'][$day] = ($products[$id]['days'][$day] ?? 0) + $sum;
             };
             foreach ($paid->get() as $payment) {
                 $of = $lines[$payment->invoice_id] ?? collect();
                 $whole = (float) $of->sum('price');
                 if ($whole <= 0) {
-                    $add(0, '', (float) $payment->total);
+                    $add(0, '', (string) $payment->day, (float) $payment->total);
 
                     continue;
                 }
                 foreach ($of as $line) {
-                    $add((int) $line->id, (string) $line->name, $payment->total * $line->price / $whole);
+                    $add((int) $line->id, (string) $line->name, (string) $payment->day, $payment->total * $line->price / $whole);
                 }
             }
-            uasort($products, fn ($a, $b) => $b['total'] <=> $a['total']);
 
             return $products;
         });
