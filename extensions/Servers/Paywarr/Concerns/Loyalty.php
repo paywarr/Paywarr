@@ -164,7 +164,7 @@ trait Loyalty
         if (!empty($properties[self::PROP_PAUSED])) {
             $until = (int) ($properties[self::PROP_PAUSED_UNTIL] ?? 0);
 
-            return '<p style="margin-bottom:1rem">' . $e($until ? self::t(':product is paused until :date.', ['product' => $product, 'date' => date(self::t('M j, Y'), $until)]) : self::t(':product is paused.', ['product' => $product])) . '</p>'
+            return '<p class="pw-c-intro">' . $e($until ? self::t(':product is paused until :date.', ['product' => $product, 'date' => date(self::t('M j, Y'), $until)]) : self::t(':product is paused.', ['product' => $product])) . '</p>'
                 . '<form method="post">' . csrf_field() . '<input type="hidden" name="action" value="resume">'
                 . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . $e(self::t('Resume now')) . '</button></form>';
         }
@@ -179,11 +179,11 @@ trait Loyalty
             $options .= '<option value="' . $days . '"' . ($days === min(14, $rules['max_days']) ? ' selected' : '') . '>' . $e(self::t(':count days', ['count' => $days])) . ' · ' . $e(self::t('until :date', ['date' => date(self::t('M j, Y'), $now + $days * 86400)])) . '</option>';
         }
 
-        return '<p style="margin-bottom:.6rem">' . $e(self::t('Going away, or busy for a while? Pause :product instead of cancelling. Your user and everything you have watched are kept, and your renewal date moves as many days as the pause.', ['product' => $product])) . '</p>'
-            . '<p style="opacity:.7;margin-bottom:1.2rem">' . $e($left === 1 ? self::t('You can pause once more this year.') : self::t('You can pause :count more times this year.', ['count' => $left])) . '</p>'
-            . '<form method="post" style="display:grid;gap:.9rem">' . csrf_field() . '<input type="hidden" name="action" value="pause">'
-            . '<label style="display:grid;gap:.3rem"><span style="font-weight:600">' . $e(self::t('For how long?')) . '</span><select name="days" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2">' . $options . '</select></label>'
-            . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2" style="justify-self:start">' . $e(self::t('Pause')) . '</button></form>';
+        return '<p class="pw-c-say">' . $e(self::t('Going away, or busy for a while? Pause :product instead of cancelling. Your user and everything you have watched are kept, and your renewal date moves as many days as the pause.', ['product' => $product])) . '</p>'
+            . '<p class="pw-c-left">' . $e($left === 1 ? self::t('You can pause once more this year.') : self::t('You can pause :count more times this year.', ['count' => $left])) . '</p>'
+            . '<form method="post" class="pw-c-form">' . csrf_field() . '<input type="hidden" name="action" value="pause">'
+            . '<label class="pw-c-field"><span>' . $e(self::t('For how long?')) . '</span><select name="days" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2">' . $options . '</select></label>'
+            . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . $e(self::t('Pause')) . '</button></form>';
     }
 
     private function pausePageUrl(Service $service): string
@@ -489,18 +489,18 @@ trait Loyalty
         $percent = (int) $this->config('referral_percent');
         $months = max(1, (int) ($this->config('referral_reward_months') ?: 1));
         $joined = count(json_decode((string) ($this->propertyValue($user, self::PROP_REFERRALS) ?? '[]'), true) ?: []);
-        $body = '<p style="margin-bottom:1rem">' . $e(self::t('Give a friend :percent% off their first month. When they have paid, you get :months for free.', ['percent' => $percent, 'months' => $months === 1 ? self::t('1 month') : self::t(':count months', ['count' => $months])])) . '</p>'
-            . '<div style="padding:1rem 1.2rem;border-radius:.9rem;border:1px dashed currentColor;margin-bottom:1rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap">'
-            . '<div><div style="opacity:.7;font-size:.85rem">' . $e(self::t('Your code')) . '</div><div style="font-size:1.6rem;font-weight:800;letter-spacing:.06em">' . $e($code) . '</div></div>'
-            . '<div style="opacity:.8">' . $e($joined === 1 ? self::t('1 friend has joined') : self::t(':count friends have joined', ['count' => $joined])) . '</div></div>'
-            . '<div style="display:flex;gap:.5rem;margin-bottom:.5rem"><input id="paywarr-ref-link" readonly value="' . $e($this->referralUrl($code)) . '" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2" style="flex:1;min-width:0" onclick="this.select()">'
+        $body = '<p class="pw-c-intro">' . $e(self::t('Give a friend :percent% off their first month. When they have paid, you get :months for free.', ['percent' => $percent, 'months' => $months === 1 ? self::t('1 month') : self::t(':count months', ['count' => $months])])) . '</p>'
+            . '<div class="pw-c-code">'
+            . '<div><div class="pw-c-code-name">' . $e(self::t('Your code')) . '</div><div class="pw-c-code-is">' . $e($code) . '</div></div>'
+            . '<div class="pw-c-soft">' . $e($joined === 1 ? self::t('1 friend has joined') : self::t(':count friends have joined', ['count' => $joined])) . '</div></div>'
+            . '<div class="pw-c-link"><input id="paywarr-ref-link" readonly value="' . $e($this->referralUrl($code)) . '" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2" onclick="this.select()">'
             . '<button type="button" class="border border-neutral rounded-lg px-3 py-2" onclick="var i=document.getElementById(\'paywarr-ref-link\');i.select();try{navigator.clipboard.writeText(i.value)}catch(e){document.execCommand(\'copy\')}this.textContent=' . $e(json_encode(self::t('Copied!'))) . '">' . $e(self::t('Copy link')) . '</button></div>'
-            . '<p style="opacity:.75;margin-bottom:1.4rem">' . $e(self::t('Share the link: your friend\'s discount is added in the cart by itself. Or they enter the code under "Coupon". It works once per friend, on a subscription.')) . '</p>'
-            . '<h2 style="font-size:1.2rem;font-weight:700;margin-bottom:.6rem">' . $e(self::t('Send it by email')) . '</h2>'
-            . '<form method="post" style="display:grid;gap:.9rem">' . csrf_field()
-            . '<label style="display:grid;gap:.3rem"><span style="font-weight:600">' . $e(self::t('Their email')) . '</span><input type="email" name="email" required maxlength="190" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2"></label>'
-            . '<label style="display:grid;gap:.3rem"><span style="font-weight:600">' . $e(self::t('Their name (optional)')) . '</span><input type="text" name="name" maxlength="80" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2"></label>'
-            . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2" style="justify-self:start">' . $e(self::t('Send')) . '</button></form>';
+            . '<p class="pw-c-share">' . $e(self::t('Share the link: your friend\'s discount is added in the cart by itself. Or they enter the code under "Coupon". It works once per friend, on a subscription.')) . '</p>'
+            . '<h2 class="pw-c-h">' . $e(self::t('Send it by email')) . '</h2>'
+            . '<form method="post" class="pw-c-form">' . csrf_field()
+            . '<label class="pw-c-field"><span>' . $e(self::t('Their email')) . '</span><input type="email" name="email" required maxlength="190" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2"></label>'
+            . '<label class="pw-c-field"><span>' . $e(self::t('Their name (optional)')) . '</span><input type="text" name="name" maxlength="80" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2"></label>'
+            . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . $e(self::t('Send')) . '</button></form>';
 
         return CustomerPage::show('invite', self::t('Invite a friend'), ['notice' => $notice, 'error' => $error, 'body' => $body], 'wizarr::customer.body');
     }

@@ -1,0 +1,21 @@
+/* The customer pages whose content is made in PHP (customer/body): help, guides, pause, invite a friend, friend pass.
+   One class each, so a design's own rule of two wins. */
+.pw-c-intro { margin-bottom: 1rem; } .pw-c-say { margin-bottom: .6rem; } .pw-c-soft { opacity: .8; }
+.pw-c-left { opacity: .7; margin-bottom: 1.2rem; } .pw-c-share { opacity: .75; margin-bottom: 1.4rem; }
+.pw-c-h { font-size: 1.2rem; font-weight: 700; margin-bottom: .6rem; } .pw-c-h.is-next { margin-top: 1.4rem; } .pw-c-h.is-first { margin-top: .6rem; } .pw-c-h.is-faq { margin-top: 1.2rem; }
+.pw-c-form { display: grid; gap: .9rem; } .pw-c-form.is-pass { gap: .8rem; } .pw-c-form > button { justify-self: start; }
+.pw-c-field { display: grid; gap: .3rem; } .pw-c-field > span { font-weight: 600; }
+.pw-c-code { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 1rem; padding: 1rem 1.2rem; margin-bottom: 1rem; border: 1px dashed currentColor; border-radius: .9rem; }
+.pw-c-code-name { opacity: .7; font-size: .85rem; } .pw-c-code-is { font-size: 1.6rem; font-weight: 800; letter-spacing: .06em; }
+.pw-c-link { display: flex; gap: .5rem; margin-bottom: .5rem; } .pw-c-link > input { flex: 1; min-width: 0; }
+.pw-c-next { padding: .9rem 1.1rem; border-radius: .8rem; }
+.pw-c-pass { display: flex; justify-content: space-between; gap: 1rem; padding: .7rem 1rem; margin-bottom: .4rem; border-radius: .7rem; }
+.pw-c-para { margin: .3rem 0; }
+.pw-c-guide { padding: .9rem 1.1rem; margin-bottom: .7rem; border-radius: .8rem; } .pw-c-guide > h2 { font-weight: 700; margin: 0 0 .3rem; } .pw-c-guide > div { opacity: .9; }
+.pw-c-ask { padding: 1rem 1.2rem; margin-top: 1.4rem; border-radius: .9rem; } .pw-c-ask > :first-child { font-weight: 700; margin-bottom: .3rem; } .pw-c-ask > :last-child { display: flex; flex-wrap: wrap; gap: .6rem; }
+.wh-item { padding: .8rem 1rem; margin-bottom: .5rem; border-radius: .8rem; } .wh-item > summary { cursor: pointer; font-weight: 600; } .wh-item > div { opacity: .85; margin-top: .4rem; }
+#wh-search { width: 100%; margin: .4rem 0 1.2rem; } #wh-none { opacity: .7; }
+.pw-new-device { padding: 1rem 1.2rem; margin: 0 0 1.4rem; border-radius: .9rem; } .pw-new-device > h2 { font-size: 1.2rem; font-weight: 700; margin: 0 0 .3rem; }
+.pw-new-device > p { opacity: .85; margin: 0 0 .8rem; } .pw-new-device > div { display: flex; flex-wrap: wrap; gap: 1.2rem; }
+.pw-qr { margin: 0; text-align: center; } .pw-qr > a { display: inline-block; background: #fff; border-radius: .6rem; padding: .3rem; line-height: 0; }
+.pw-qr > figcaption { margin-top: .4rem; font-size: .9rem; } .pw-qr > figcaption a { text-decoration: underline; }
