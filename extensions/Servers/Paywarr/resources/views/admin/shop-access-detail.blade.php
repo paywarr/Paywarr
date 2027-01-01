@@ -1,6 +1,6 @@
 {{-- The selected customer: record, place and the actions staff may take. Included by the Shop access page. --}}
 @if($detail)
-    <section wire:key="decision-{{ $detail['version'] }}-{{ hash('sha256', $detail['email']) }}">
+    <section data-access-detail wire:key="decision-{{ $detail['version'] }}-{{ hash('sha256', $detail['email']) }}">
         <div class="pa-row"><strong>{{ $detail['email'] }}</strong><span class="pa-state" data-state="{{ $detail['state'] }}">{{ __(ucfirst($detail['state'])) }}</span></div>
         <p>{{ __('Updated') }} {{ date('M j, Y H:i', $detail['updated_at']) }}
             @if($detail['user_id']) {{ __('· Account #') }}{{ $detail['user_id'] }} @endif

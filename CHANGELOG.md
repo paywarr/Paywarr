@@ -37,6 +37,7 @@ Paywarr continues its existing version series. Earlier releases remain available
   media server, screens, people, trial and a needed Discord membership beside the button. All of it comes from the product's own settings. The red dot in Crimson is gone from single products.
 - **Checks:** the line about Paywarr Stats' own address has its *Move* button on it. *Go there* only opened the page it was already on.
 - **Shop:** a sold-out product that takes names has a *Join the waiting list* button on the front page and in the product list, in every design.
+- **Applications and members:** a press on a person brings their details into view. They opened above or below the list, outside the screen on a phone or far down the list.
 - **Needs action on phones:** every row has its button in the same place. The note about the new design *Paywarr Default* goes away when another design is chosen.
 - **Discord is set up in one place.** Paywarr Console no longer shows Paymenter's own Discord sign-in beside the Discord connection in the Integration Center. A shop that has
   it on finds it under All settings, Discord rules, until it is turned off.

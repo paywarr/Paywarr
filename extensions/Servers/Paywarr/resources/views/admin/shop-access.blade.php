@@ -170,7 +170,7 @@
                     </section>
                     <div class="pa-stack">
                         @if($seatDetail)
-                            <section aria-label="{{ __('Selected place') }}" data-seat-detail="{{ $seatDetail->state }}" wire:key="seat-detail-{{ $seatDetail->id }}-{{ $seatDetail->version }}">
+                            <section aria-label="{{ __('Selected place') }}" data-access-detail data-seat-detail="{{ $seatDetail->state }}" wire:key="seat-detail-{{ $seatDetail->id }}-{{ $seatDetail->version }}">
                                 <h2>{{ $seatDetailEmail ?? __('Unused invitation') }}</h2>
                                 <p>{{ __(\Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats::LABELS[$seatDetail->pool] ?? $seatDetail->pool) }} {{ __('place ·') }} {{ __(ucfirst($seatDetail->source)) }} · {{ __(['active' => 'In use', 'reserved' => 'Held', 'review' => 'Payment review', 'released' => 'Ended'][$seatDetail->state] ?? $seatDetail->state) }}</p>
                                 <p>

@@ -283,6 +283,13 @@ class PaywarrShopAccess extends Page
             // A payment not yet granted has no record; the place alone is shown then.
             $this->inspectAddress($email);
         }
+        $this->showDetail();
+    }
+
+    /** The details are above or below a long list: bring them into view, or a press on a row looks like nothing. */
+    private function showDetail(): void
+    {
+        $this->js("document.querySelector('[data-access-detail]')?.scrollIntoView({ block: 'nearest' })");
     }
 
     private function loadCopy(): void
@@ -347,6 +354,7 @@ class PaywarrShopAccess extends Page
             if ($record !== null) {
                 $this->selected = $record['email'];
                 $this->selectedVersion = $record['version'];
+                $this->showDetail();
 
                 return;
             }
