@@ -31,10 +31,12 @@ button at the top of them opens everyone's plays in the client area.
 - **Viewing per customer:** one row per customer (everyone with a Paywarr
   subscription): subscription and media servers, status, plays and watch time
   over the last 30 days, "Than before" (watch time against the 30 days before),
-  last watched, the app they mostly use and on how many devices, paid in total,
+  a small graph of the watch time in each of the last 8 weeks (each customer
+  against their own best week; pale weeks are incomplete), last watched, the app they mostly use and on how many devices, paid in total,
   unpaid invoices, requests and tickets. Search, sort, export to CSV, and filter on status,
   media server, "Nothing in 14 days", "Half or less than before", "More than
   before" and "With unpaid invoices". Click a customer for their card: viewing,
+  the hours per week,
   when they watch (per hour and weekday), most watched titles, apps and devices
   (with how often the server had to transcode), the latest plays, money
   (invoices), requests, Discord and tickets. "Manage in Paywarr" opens the

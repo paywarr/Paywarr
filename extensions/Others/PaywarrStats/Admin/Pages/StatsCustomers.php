@@ -118,6 +118,8 @@ class StatsCustomers extends Page implements HasTable
                     ->state(fn (array $record) => empty($record['compared']) || ($record['ms_30'] === 0 && $record['ms_before'] === 0) ? '—' : self::trendText($record['trend']))
                     ->color(fn (array $record) => $record['trend'] === null ? 'gray' : ($record['trend'] <= -50 ? 'danger' : ($record['trend'] < 0 ? 'warning' : 'success')))
                     ->tooltip('Watch time over the last 30 days against the 30 days before'),
+                TextColumn::make('weeks')->label('Last 8 weeks')->html()->toggleable()
+                    ->state(fn (array $record) => self::weekBars($record['weeks'])),
                 TextColumn::make('last')->label('Last watched')->sortable()
                     ->formatStateUsing(fn ($state) => self::ago($state ? (int) $state : null))->placeholder(__('Never')),
                 TextColumn::make('app')->label('Mostly in')->placeholder('—')
@@ -241,6 +243,9 @@ class StatsCustomers extends Page implements HasTable
                 TextEntry::make('kinds')->label('Movies and episodes, 60 days')->state($c['movies'] . ' movies, ' . $c['episodes'] . ' episodes'),
                 TextEntry::make('servers')->label('Watches on')->state(implode(', ', $c['servers_watched']) ?: '—'),
                 TextEntry::make('genres')->label('Genres')->state(implode(', ', array_keys($c['genres'])) ?: '—')->columnSpan(2),
+            ]),
+            Section::make('Watch time per week')->description(__('Hours, the last 8 weeks') . (array_filter(array_column($c['weeks'], 'partial')) ? ' (' . __('the first are incomplete') . ')' : ''))->schema([
+                Html::make(self::bars(array_map(fn ($week) => round($week['ms'] / 3600000, 1), $c['weeks']), array_map(fn ($start) => date('M j', $start), array_keys($c['weeks'])), 'hours')),
             ]),
             Grid::make(['default' => 1, 'lg' => 2])->schema([
                 Section::make('When they watch')->description('Plays per hour of the day, 60 days')->schema([
