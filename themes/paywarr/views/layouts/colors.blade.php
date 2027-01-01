@@ -8,6 +8,7 @@
     $color = require base_path('themes/paywarr/data/color.php');
     $both = (require base_path('themes/paywarr/data/modes.php'))() !== null;
     $readable = require base_path('themes/paywarr/data/readable.php');
+    $charts = require base_path('themes/paywarr/data/charts.php');
     $schemes = $both ? [':root' => true, '.dark' => false] : [':root, .dark' => (require base_path('themes/paywarr/data/scheme.php'))()];
 @endphp
 <style>
@@ -34,6 +35,9 @@
         --color-inverted: {{ $hsl('night-inverted', '220 15% 8%') }};
         --color-background: {{ $hsl('night-background', '220 15% 8%') }};
         --color-background-secondary: {{ $hsl('night-background-secondary', '215 15% 12%') }};
+        @foreach($charts($prefix) as $i => $chart)
+        --color-chart-{{ $i }}: {{ $chart }};
+        @endforeach
 
         @if($light)
         --color-success: 152 80% 24%;

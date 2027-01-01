@@ -2082,8 +2082,9 @@ class PaywarrStats extends Extension
 
             return $html . ($editable ? '' : '</div>');
         };
-        // One colour per server, the same in every chart and list.
-        $palette = ['hsl(var(--color-primary))', 'hsl(190 80% 55%)', 'hsl(40 95% 60%)', 'hsl(145 60% 50%)', 'hsl(330 75% 65%)', 'hsl(260 60% 70%)'];
+        // One colour per server, the same in every chart and list: the design's four, and striped from the fifth on.
+        $palette = array_map(fn (int $i) => "hsl(var(--color-chart-$i, var(--color-primary)))", [1, 2, 3, 4]);
+        array_push($palette, ...array_map(fn (string $one) => "repeating-linear-gradient(135deg,$one 0 2px,transparent 2px 4px)", $palette));
         $colours = [];
         foreach ($servers as $i => $server) {
             $colours[$server['name']] = $palette[$i % count($palette)];
@@ -2323,7 +2324,7 @@ class PaywarrStats extends Extension
             . '@media(min-width:950px){#paywarr-stats .ps-four{grid-template-columns:repeat(4,minmax(0,1fr))}#paywarr-stats .ps-four [data-widget-size="full"]{grid-column:span 4}}'
             . '#paywarr-stats .ps-warn{border-color:hsl(var(--color-primary));margin-bottom:1rem}'
             . '#paywarr-stats .ps-badge{display:inline-block;padding:.05rem .45rem;border-radius:9999px;font-size:.7rem;font-weight:600;border:1px solid currentColor}'
-            . '#paywarr-stats .ps-badge-ok{color:hsl(142 60% 50%)}#paywarr-stats .ps-badge-warn{color:hsl(var(--color-primary))}'
+            . '#paywarr-stats .ps-badge-ok{color:hsl(var(--color-success,142 60% 50%))}#paywarr-stats .ps-badge-warn{color:hsl(var(--color-primary))}'
             . '#paywarr-stats .ps-gap{margin-top:.35rem}'
             . '#paywarr-stats .ps-stream{position:relative;padding-top:2.3rem}'
             . '#paywarr-stats .ps-server{position:absolute;top:.6rem;left:.8rem;right:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.75rem;font-weight:700;letter-spacing:.02em;color:hsl(var(--color-primary))}'
@@ -2348,7 +2349,7 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-dot{display:inline-block;width:.6rem;height:.6rem;border-radius:9999px;margin-right:.4rem;vertical-align:middle}'
             . '#paywarr-stats .ps-stack{display:flex;flex-direction:column-reverse;justify-content:flex-start;overflow:hidden}'
             . '#paywarr-stats .ps-stack>span{display:block;width:100%;flex:none}'
-            . '#paywarr-stats .ps-stack>span{border-radius:0}#paywarr-stats .ps-n{font-weight:700;opacity:.75;line-height:1}'
+            . '#paywarr-stats .ps-stack>span{border-radius:0}#paywarr-stats .ps-stack>span+span{border-bottom:1px solid hsl(var(--color-background-secondary))}#paywarr-stats .ps-n{font-weight:700;opacity:.75;line-height:1}'
             . '#paywarr-stats .ps-legend{overflow-wrap:anywhere;display:flex;flex-wrap:wrap;gap:.4rem 1.2rem;margin-top:.8rem}'
             . '#paywarr-stats .ps-sub{margin:1.2rem 0 .2rem;font-size:.95rem;font-weight:700}';
     }
@@ -2407,12 +2408,12 @@ class PaywarrStats extends Extension
             . '#paywarr-stats .ps-week{display:flex;align-items:flex-end;gap:.5rem;height:8.5rem;margin-bottom:1.1rem}'
             . '#paywarr-stats .ps-col{flex:1;display:flex;flex-direction:column;align-items:center;gap:.35rem;height:100%}'
             . '#paywarr-stats .ps-colbar{flex:1;width:100%;max-width:2.4rem;display:flex;align-items:flex-end;border-radius:.5rem;background:hsl(var(--color-neutral) / .45)}'
-            . '#paywarr-stats .ps-colbar span{display:block;width:100%;border-radius:.5rem;background:hsl(var(--color-primary))}'
+            . '#paywarr-stats .ps-colbar span{display:block;width:100%;border-radius:.5rem;background:hsl(var(--color-chart-1,var(--color-primary)))}'
             . '#paywarr-stats .ps-line{display:grid;grid-template-columns:minmax(5rem,9rem) 1fr 2.6rem;align-items:center;gap:.75rem;margin:.45rem 0;font-size:.9rem}'
             . '#paywarr-stats .ps-line>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
             . '#paywarr-stats .ps-line .ps-tiny{text-align:right}'
             . '#paywarr-stats .ps-bar{display:block;height:.5rem;border-radius:9999px;background:hsl(var(--color-neutral) / .55);overflow:hidden}'
-            . '#paywarr-stats .ps-bar span{display:block;height:100%;border-radius:9999px;background:hsl(var(--color-primary))}'
+            . '#paywarr-stats .ps-bar span{display:block;height:100%;border-radius:9999px;background:hsl(var(--color-chart-1,var(--color-primary)))}'
             . '#paywarr-stats .ps-shows{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr));gap:1rem}'
             . '#paywarr-stats .ps-show{display:flex;gap:1rem;align-items:center;padding:.8rem}'
             . '#paywarr-stats .ps-show .ps-bar{margin-top:.6rem}#paywarr-stats .ps-grow{flex:1;min-width:0}'

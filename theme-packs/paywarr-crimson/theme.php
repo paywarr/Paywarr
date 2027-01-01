@@ -36,6 +36,10 @@ $colors = [
     'night-inverted' => 'hsl(220, 8%, 7%)',
     'night-background' => 'hsl(220, 8%, 7%)',
     'night-background-secondary' => 'hsl(225, 7%, 11%)',
+    'night-chart-1' => 'hsl(2, 66%, 55%)',
+    'night-chart-2' => 'hsl(221, 61%, 61%)',
+    'night-chart-3' => 'hsl(168, 67%, 37%)',
+    'night-chart-4' => 'hsl(42, 72%, 42%)',
 ];
 $labels = [
     'night-primary' => 'Accent (main button, what is chosen, what is under way)',

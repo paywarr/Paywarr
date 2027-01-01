@@ -45,3 +45,5 @@ What customers see of their own watching is in Theme Studio.
 | Needs a person | That of each page it leads to |
 
 The busy hours come from the plays of the last 30 days, at most 3,000, and the page says so when there are more. Hours with fewer than five people are hidden.
+
+Lines are drawn by `Chart` (`extensions/Servers/Paywarr/Chart.php`): straight from day to day and broken where a day was not counted. Use it for every new line in the admin.

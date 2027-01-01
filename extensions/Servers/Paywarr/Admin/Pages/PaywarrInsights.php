@@ -23,6 +23,7 @@ use Livewire\Attributes\Url;
 use Paymenter\Extensions\Others\PaywarrConsole\Figures;
 use Paymenter\Extensions\Others\PaywarrConsole\Queue;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Csv;
+use Paymenter\Extensions\Servers\Paywarr\Chart;
 use Paymenter\Extensions\Servers\Paywarr\DailyFigures;
 use Paymenter\Extensions\Servers\Paywarr\MediaFlow;
 use Paymenter\Extensions\Servers\Paywarr\Paywarr;
@@ -217,7 +218,7 @@ class PaywarrInsights extends Page
         [$label, $means, $how, $kind] = $chosen['figures'][$chosen['figure']];
         $values = array_values($read['days']);
         $before = $this->compare ? array_values($read['before']) : [];
-        $top = self::top([...$values, ...$before]);
+        $top = Chart::top([...$values, ...$before]);
         $points = $gaps = [];
         foreach (array_keys($read['days']) as $i => $day) {
             $points[] = [CarbonImmutable::parse($day)->translatedFormat('D j M Y'), self::text($values[$i], $kind, $chosen['currency']),
@@ -235,7 +236,7 @@ class PaywarrInsights extends Page
         $marks = array_unique([0, intdiv(count($days), 3), intdiv(2 * count($days), 3), count($days) - 1]);
 
         return ['label' => $label, 'means' => $means, 'how' => $how, 'points' => $points, 'gaps' => $gaps, 'n' => count($points),
-            'line' => self::line($values, $top), 'area' => self::line($values, $top, true), 'before' => $before ? self::line($before, $top) : '',
+            'line' => Chart::line($values, $top), 'area' => Chart::line($values, $top, true), 'before' => $before ? Chart::line($before, $top) : '',
             'counted' => count(array_filter($values, fn ($value) => $value !== null)),
             'scale' => [self::text($top, $kind, $chosen['currency']), self::text($top / 2, $kind, $chosen['currency']), self::text(0, $kind, $chosen['currency'])],
             'axis' => array_map(fn (int $i) => [$i, CarbonImmutable::parse($days[$i])->translatedFormat('j M')], $marks),
@@ -301,23 +302,6 @@ class PaywarrInsights extends Page
         return $rows;
     }
 
-    /** A round number at or above the highest. */
-    private static function top(array $values): float
-    {
-        $max = max([0, ...array_filter($values, fn ($value) => $value !== null)]);
-        if ($max <= 0) {
-            return 1;
-        }
-        $step = 10 ** floor(log10($max));
-        foreach ([1, 2, 2.5, 5, 10] as $times) {
-            if ($max <= $times * $step) {
-                return $times * $step;
-            }
-        }
-
-        return 10 * $step;
-    }
-
     /** "27 of 30 days" when some were not counted, so that a sum is never read as the whole. */
     private static function part(array $values): ?string
     {
@@ -333,27 +317,6 @@ class PaywarrInsights extends Page
             $values = array_map(fn (array $week) => in_array(null, $week, true) ? null : array_sum($week) / count($week), array_chunk($values, 7));
         }
 
-        return ['line' => self::line($values, self::top($values)), 'n' => count($values)];
-    }
-
-    /** An SVG path over a box as wide as there are days and 100 high; broken where a day was not counted. */
-    private static function line(array $values, float $top, bool $area = false): string
-    {
-        $path = '';
-        $part = [];
-        foreach ([...$values, null] as $i => $value) {
-            if ($value !== null) {
-                $part[] = [$i + .5, round(100 * (1 - max(0, $value) / $top), 2)];
-
-                continue;
-            }
-            if ($part) {
-                $points = implode('L', array_map(fn (array $at) => "$at[0] $at[1]", $part));
-                $path .= $area ? 'M' . $part[0][0] . ' 100L' . $points . 'L' . end($part)[0] . ' 100Z' : "M$points" . (count($part) === 1 ? 'h.01' : '');
-            }
-            $part = [];
-        }
-
-        return $path;
+        return ['line' => Chart::line($values, Chart::top($values)), 'n' => count($values)];
     }
 }

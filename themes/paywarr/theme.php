@@ -153,6 +153,10 @@ return [
         ['name' => 'night-inverted', 'label' => 'Inverted - Text Color', 'type' => 'color', 'default' => 'hsl(220, 15%, 8%)'],
         ['name' => 'night-background', 'label' => 'Background - Color', 'type' => 'color', 'default' => 'hsl(220, 15%, 8%)'],
         ['name' => 'night-background-secondary', 'part' => 'card', 'label' => 'Background - Cards and panels', 'type' => 'color', 'default' => 'hsl(215, 15%, 12%)'],
+        ['name' => 'night-chart-1', 'label' => 'Charts: first color', 'type' => 'color', 'default' => 'hsl(218, 70%, 67%)', 'description' => 'Most charts use only this one. It follows an accent of your own until you choose another color here. All four are made lighter or darker when they cannot be seen on a panel.'],
+        ['name' => 'night-chart-2', 'label' => 'Charts: second color', 'type' => 'color', 'default' => 'hsl(20, 67%, 55%)'],
+        ['name' => 'night-chart-3', 'label' => 'Charts: third color', 'type' => 'color', 'default' => 'hsl(168, 67%, 37%)'],
+        ['name' => 'night-chart-4', 'label' => 'Charts: fourth color', 'type' => 'color', 'default' => 'hsl(42, 72%, 42%)'],
     ],
 
     // Text that must stay readable: [text color, background color, lowest contrast].

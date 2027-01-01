@@ -39,6 +39,10 @@ $colors = [
     'night-inverted' => 'hsl(228, 10%, 10%)',
     'night-background' => 'hsl(228, 10%, 10%)',
     'night-background-secondary' => 'hsl(231, 9%, 16%)',
+    'night-chart-1' => 'hsl(168, 67%, 37%)',
+    'night-chart-2' => 'hsl(236, 50%, 69%)',
+    'night-chart-3' => 'hsl(20, 67%, 55%)',
+    'night-chart-4' => 'hsl(207, 55%, 59%)',
 ];
 $labels = [
     'night-primary' => 'Silver for links and focus',

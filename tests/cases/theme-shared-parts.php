@@ -163,3 +163,40 @@ test('words: the designs replace only the English Paymenter ships with, one word
         ok(!preg_match('/\b(Services?|Tickets?|Suspended)\b/i', $word[1]), "$key: {$word[1]}");
     }
 });
+
+test('charts: every design has four colors of its own that are seen on its panels', function () use ($parts) {
+    $readable = require $parts . 'data/readable.php';
+    foreach ([$parts . 'theme.php', ...glob(dirname($parts) . '/../theme-packs/paywarr-*/theme.php')] as $file) {
+        // A pack's theme.php builds on the installed Paywarr theme beside it.
+        $code = str_replace(["dirname(__DIR__) . '/paywarr/", '__DIR__'], ["'" . $parts, "'" . dirname($file) . "'"], (string) file_get_contents($file));
+        $theme = eval('?>' . $code);
+        $field = array_column($theme['settings'], 'default', 'name');
+        foreach (empty($theme['modes']) ? ['night-'] : ['night-', 'dark-'] as $set) {
+            $four = array_map(fn (int $i) => $field[$set . "chart-$i"], [1, 2, 3, 4]);
+            same(4, count(array_unique($four)), "$file $set: four different");
+            foreach ($four as $one) {
+                same($one, $readable($one, $field[$set . 'background-secondary'], 3), "$file: $one is seen as it is");
+            }
+        }
+    }
+});
+test('charts: the first color follows a shop\'s own accent until one is chosen, and is made visible', function () use ($parts) {
+    $charts = require $parts . 'data/charts.php';
+    $was = $GLOBALS['__theme'] ?? [];
+    $of = function (array $saved) use ($charts): array {
+        $GLOBALS['__theme'] = $saved;
+
+        return $charts();
+    };
+    same([1 => '218 70% 67%', '20 67% 55%', '168 67% 37%', '42 72% 42%'], $of([]), 'the design\'s');
+    same('300 60% 60%', $of(['night-primary' => 'hsl(300, 60%, 60%)', 'night-chart-1' => 'hsl(218, 70%, 67%)'])[1], 'an accent of its own; saving the page saves the default too');
+    same('120 60% 50%', $of(['night-primary' => 'hsl(300, 60%, 60%)', 'night-chart-1' => 'hsl(120, 60%, 50%)'])[1], 'a chosen color stays');
+    ok((float) explode(' ', $of(['night-chart-2' => 'hsl(20, 67%, 10%)'])[2])[2] > 10, 'too dark to see: lighter');
+    $GLOBALS['__theme'] = $was;
+});
+test('charts: no page paints a chart with a color of its own', function () {
+    $root = dirname(__DIR__, 2) . '/';
+    foreach (['extensions/Others/PaywarrStats/PaywarrStats.php' => '/background:[^;}]*hsl\(\d/', 'extensions/Others/PaywarrStats/resources/stats.css' => '/hsl\(\d|#[0-9a-f]{6}\b/'] as $file => $own) {
+        same(0, preg_match_all($own, (string) file_get_contents($root . $file)), $file);
+    }
+});

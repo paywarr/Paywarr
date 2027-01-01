@@ -4,6 +4,10 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- **Charts have colors of their own.** Every design has four chart colors, chosen to be told apart also by the color blind, and a shop can change them in Theme Studio or under
+  Settings → Theme. A shop with its own accent keeps it in the charts. My stats and Stats overview use them; there a fifth server and on is striped. Insights, Viewing and the
+  Overview share one set in light and in dark, and the Overview's lines are now straight from day to day
+  ([how](docs/theme-contract.md#chart-colors)).
 - **All settings keeps the group you chose.** An answer from the server that came late could put the group before back and hide the fields.
 - **Small things on the customer pages.** Somebody sent to sign in is told why. A new ticket asks for a message, not a reply, and its button is inside the card. Table headings on a phone are 12 px.
   Help, guides, Pause, Invite a friend and Friend pass have their look in a stylesheet (`extensions/Servers/Paywarr/resources/customer.css`) a design can govern; their subheadings now follow the design.

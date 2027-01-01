@@ -1345,6 +1345,7 @@ test('overview: dense daily play counts retain exact accessible dates and per-se
     $overview['days'][$dates[28]] = ['Silo' => 76];
     $overview['days'][$dates[29]] = ['Silo' => 123];
     $html = $ext->adminHtml($overview);
+    ok(str_contains($html, 'style="background:hsl(var(--color-chart-1, var(--color-primary)))"'), 'a server has the design\'s chart color');
     ok(preg_match('~<details class="ps-day-details">.*?</details>~s', $html, $m) === 1, 'touch and keyboard accessible daily breakdown');
     same(30, substr_count($m[0], '<th scope="row">'), 'all days retained including zero days');
     foreach ([[$dates[27], '15', '13 Silo', '2 Wafflehub Jellyfin'], [$dates[28], '76', '76 Silo'], [$dates[29], '123', '123 Silo']] as $row) {
