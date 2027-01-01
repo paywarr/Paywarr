@@ -330,13 +330,13 @@ async function fillRegistration(page, email) {
       // Paymenter skips its configure step when the product has nothing to choose and adds it to the cart.
       await page.waitForURL(url => url.pathname === '/cart' || url.pathname === `/products/media-access/${slug}/checkout`);
       if (new URL(page.url()).pathname !== '/cart') {
-        await button(page, 'Checkout').click();
+        await button(page, 'Add to cart').click();
         await page.waitForURL(url => url.pathname === '/cart');
       }
       await page.locator('.pw-progress [aria-current=step]').filter({hasText:'Payment'}).waitFor();
       assert.equal(await page.locator('.hub-flow:visible').count(), 0, 'only one checkout progress indicator');
       await snap(page, 'payment-' + slug);
-      await button(page, 'Checkout').click();
+      await button(page, 'Place order').click();
       await page.waitForURL(url => /^\/invoices\/[^/]+$/.test(url.pathname)).catch(async e => {
         // Paymenter reports a refused checkout as a notification on the cart page.
         throw new Error('checkout stayed on the cart: ' + (await page.locator('body').innerText()).slice(0, 1200).replace(/\s+/g, ' '));
