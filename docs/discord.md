@@ -86,6 +86,7 @@ can insert it.
 | Has connected Discord before | Logged in (with two-factor if they have turned it on) |
 | New, Discord email verified and not used in Paymenter | The account is created and logged in, with Discord already connected |
 | The Discord email already exists in Paymenter | Refused: "log in with your password and connect Discord" |
+| New, and the shop is private | Sent to the access page, which says what to do: apply, or register with the code from the mail. Once the code is accepted, Discord can be used to create the account. The text is *Discord login without an account* under Access → Portal texts |
 | No verified email on Discord | Refused |
 | "Disable User Registration" is on in Paymenter | Only existing connected accounts can log in |
 
