@@ -91,7 +91,7 @@ class PaywarrSettings extends Page
             'Anniversary rewards' => ['anniversary_months', 'anniversary_reward', 'anniversary_amount'],
         ],
         'Discord' => [
-            'Community and sign-in' => ['discord_invite_url', 'discord_guild_id', 'discord_client_id', 'discord_client_secret'],
+            'Community and sign-in' => ['discord_invite_url', 'discord_guild_id', 'discord_client_id', 'discord_client_secret', 'sign_in_with'],
             'Bot and announcements' => ['discord_bot_token', 'discord_public_key', 'announce_channel_id'],
             'Membership rules' => ['discord_gate_shop', 'discord_suspend_leavers', 'discord_grace_hours'],
         ],

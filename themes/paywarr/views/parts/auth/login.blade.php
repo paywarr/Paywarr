@@ -1,3 +1,11 @@
+@php($discordOnly = app()->bound('wizarr.signInWith') && app('wizarr.signInWith') === 'discord')
+@if($discordOnly)
+@php(require base_path('themes/paywarr/data/texts.php'))
+{!! hook('auth.login') !!}
+<details class="pw-password-way" wire:ignore.self @if($errors->any()) open @endif>
+<summary style="min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;text-decoration:underline;text-underline-offset:4px">{{ __('paywarr-theme::auth.with_password') }}</summary>
+<div class="flex flex-col gap-2">
+@endif
 <x-form.input name="email" type="email" :label="__('general.input.email')"
     :placeholder="__('general.input.email_placeholder')" wire:model="email" hideRequiredIndicator required autocomplete="email" />
 <x-form.input name="password" type="password" :label="__('general.input.password')"
@@ -14,7 +22,12 @@
 
 <x-button.primary class="w-full" type="submit">{{ __('auth.sign_in') }}</x-button.primary>
 
+@if($discordOnly)
+</div>
+</details>
+@else
 {!! hook('auth.login') !!}
+@endif
 
 @if (config('settings.oauth_github') || config('settings.oauth_google') || config('settings.oauth_discord'))
 <div class="flex flex-col items-center mt-4">

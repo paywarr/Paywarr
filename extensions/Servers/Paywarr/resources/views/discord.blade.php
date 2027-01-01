@@ -2,7 +2,7 @@
 <div class="container mt-14 max-w-2xl">
     <h1 class="text-2xl font-bold">Discord</h1>
     <p class="mt-2 text-base/70">
-        {{ $t('The subscriptions are for members of our Discord. Connect your Discord account here so we can see it\'s you.') }}
+        {{ $asksMembership ? $t('The subscriptions are for members of our Discord. Connect your Discord account here so we can see it\'s you.') : $t('Connect your Discord account to sign in with it.') }}
     </p>
 
     <div class="mt-8 bg-background-secondary border border-neutral rounded-lg p-6 flex flex-col gap-5">
@@ -21,7 +21,8 @@
                     <p class="text-sm text-base/70">{{ $t('Connected as') }}</p>
                     <p class="font-semibold text-lg">{{ $name }}</p>
                 </div>
-                @if ($error)
+                @if (!$asksMembership)
+                @elseif ($error)
                     <span class="rounded-full border border-neutral px-3 py-1 text-sm">{{ $t('Can\'t check Discord right now') }}</span>
                 @elseif ($member)
                     <span class="rounded-full bg-success/20 text-success px-3 py-1 text-sm font-semibold">{{ $t('Member ✓') }}</span>

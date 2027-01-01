@@ -47,8 +47,8 @@ Discord server can buy it.
    bot is in your server.
 8. Tick **Require Discord membership** on the product.
 
-The menu item **Account → Discord** appears once all the Discord fields are
-filled in.
+The menu item **Account → Discord** appears once the Client ID and Client Secret
+are filled in. Membership, roles and messages need all the fields.
 
 ## Customers who leave the Discord
 
@@ -73,6 +73,30 @@ membership after purchase too. Paywarr checks every hour:
 - If Discord can't answer, nothing happens that hour. The reason is in the log.
 
 ## Log in with Discord
+
+**Customers sign in with** (Console: All settings → Sign-in and security; classic
+admin: Paywarr → Settings → Discord) decides which ways there are:
+
+| Choice | New accounts | Login page |
+|---|---|---|
+| Discord, or email and password (default) | Both ways | The form, with the Discord button below |
+| Discord | Only with Discord; a form sent some other way is refused | The Discord button; the form is behind *Sign in with email and password* |
+| Email and password | Only with the form | Only the form |
+
+- With **Discord**, accounts that already exist keep their password, also yours
+  and your team's, so nobody is locked out if Discord is down.
+- With **Email and password**, customers can still connect Discord under Account
+  for roles and membership. Someone whose account was made with Discord gets a
+  password with *Forgot password*.
+- In a private shop the rules for who may make an account stay the same. With an
+  invitation, the email on Discord must be the invited one.
+- The customer does not have to be a member of your Discord server. To require
+  that, tick *Only Discord members can see the shop* (off by default).
+- Only the Client ID and Client Secret are needed (and the redirect address from
+  the setup above), not a server or a bot. Without them it is always email and
+  password.
+- Paymenter's own default theme still shows its form on the login and register
+  pages; signing up with it is refused when the choice is Discord.
 
 When the Discord fields are filled in, the login page shows the button
 **"Log in or create an account with Discord"** below the regular form. The

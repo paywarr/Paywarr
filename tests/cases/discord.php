@@ -191,6 +191,17 @@ test('discord login: the button escapes what it prints and shows the terms when 
     ok(!str_contains(ext()->discordLoginButton('https://x/login', ''), 'terms'), 'no terms line without a terms URL');
 });
 
+test('how customers sign in: both, Discord or email, and never Discord without Discord settings', function () {
+    same('both', ext(discordSettings())->signInWith(), 'both by default');
+    same('discord', ext(discordSettings(['sign_in_with' => 'discord']))->signInWith(), 'Discord');
+    same('email', ext(discordSettings(['sign_in_with' => 'email']))->signInWith(), 'email');
+    same('both', ext(discordSettings(['sign_in_with' => 'x']))->signInWith(), 'an unknown value changes nothing');
+    same('discord', ext(['discord_client_id' => 'c', 'discord_client_secret' => 's', 'sign_in_with' => 'discord'])->signInWith(), 'no server and no bot needed');
+    same('email', ext(['sign_in_with' => 'discord'])->signInWith(), 'nobody is locked out without Discord settings');
+    ok(!str_contains(ext(discordSettings(['sign_in_with' => 'discord']))->discordLoginButton('https://x/login', ''), '>or<'), 'no "or" when Discord stands alone');
+    ok(str_contains(ext(discordSettings())->discordLoginButton('https://x/login', ''), '>or<'), '"or" below the form');
+});
+
 /* ---------- Discord leavers ---------- */
 test('discord leavers: warned first, suspended when the hours are up, opened again on rejoin', function () {
     $service = discordCustomer(90);

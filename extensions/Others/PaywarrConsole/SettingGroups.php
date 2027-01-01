@@ -117,6 +117,7 @@ final class SettingGroups
         ]],
         'login' => ['Sign-in and security', 'ri-lock-line', 'Who can make an account, and how they sign in.', [
             'registration_disabled' => ['Close for new accounts', ''],
+            'sign_in_with' => ['Customers sign in with', 'discord login register password'],
             'mail_must_verify' => ['The mail address must be confirmed before buying', 'verify'],
             'captcha' => ['Protection against robots', 'spam'],
             'captcha_site_key' => ['Robot protection: public key', ''],

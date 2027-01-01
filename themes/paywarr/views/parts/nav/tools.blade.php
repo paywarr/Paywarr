@@ -1,7 +1,10 @@
 <livewire:components.cart />
 
 <div class="items-center hidden md:flex mr-1">
-    @guest<livewire:components.locale-switch />@endguest
+    {{-- Apart: written together, Blade does not see the component. --}}
+    @guest
+        <livewire:components.locale-switch />
+    @endguest
     <x-theme-toggle />
 </div>
 
