@@ -1554,6 +1554,7 @@ class Paywarr extends Server
                 $this->runFreeAccess();
                 $this->runPaidOffers();
                 $this->sendPaidReminders();
+                AccessControl\AdmissionActions::remindInvited();
                 $this->runCampaigns();
                 $this->runChallenges();
                 $this->runFriendPasses();

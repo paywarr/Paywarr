@@ -14,6 +14,7 @@ use Livewire\Livewire;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Customer;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Staff;
 use Paymenter\Extensions\Others\PaywarrConsole\Person;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionActions;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow;
@@ -170,6 +171,17 @@ try {
     $box->pullNotifications();
     $said = $box->notifications->map(fn ($note) => $note->getBody())->implode(' ');
     $check(str_contains($said, '&lt;b&gt;') && !str_contains($said, '<b>'), 'an address is shown as text: ' . $said);
+    // Who was let in and has not used it gets one mail, in the last two days; an address that fails keeps nobody else from it.
+    $post->fails = 'ask4@example.com';
+    $post->to = [];
+    $late = time() + 6 * 86400;
+    $check(AdmissionActions::remindInvited() === 0 && $post->to === [], 'reminded at once');
+    AdmissionActions::remindInvited($late);
+    AdmissionActions::remindInvited($late + 3600);
+    $got = array_count_values($post->to);
+    $check(($got['ask1@example.com'] ?? 0) === 1 && ($got['ask8@example.com'] ?? 0) === 1 && !isset($got['ask4@example.com'], $got['ask2@example.com'], $got['new-person@example.com']), 'the reminders: ' . json_encode($got));
+    $check(AdmissionActions::remindInvited(time() + 8 * 86400) === 0, 'an expired invitation is reminded');
+    $post->to = [];
     $post->fails = '';
     $asks(5, 7);
     $page->set('picked', ['1:ask5@example.com', '1:ask2@example.com', '1:ask6@example.com'])->call('decidePicked', 'decline');
