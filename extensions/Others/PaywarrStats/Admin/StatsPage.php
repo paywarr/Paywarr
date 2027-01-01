@@ -226,6 +226,25 @@ trait StatsPage
         return new HtmlString('<div style="display:flex;gap:3px">' . $bars . '</div><div style="display:flex;gap:3px;margin-top:4px">' . $names . '</div>');
     }
 
+    /** Watch time in each of the last 8 weeks, small enough for a row. The tallest bar is this customer's own best week. */
+    public static function weekBars(array $weeks): HtmlString|string
+    {
+        $most = max(0, ...array_column($weeks, 'ms'));
+        if ($most === 0) {
+            return '—';
+        }
+        $bars = '';
+        $said = [];
+        foreach ($weeks as $start => $week) {
+            $said[] = date('M j', $start) . ': ' . self::duration($week['ms']) . ($week['partial'] ? ' (' . __('incomplete') . ')' : '');
+            $bars .= '<i style="width:7px;border-radius:2px 2px 0 0;height:' . ($week['ms'] > 0 ? max(3, (int) round($week['ms'] / $most * 28)) : 2) . 'px;background:var(--n-iris, #8b5cf6);opacity:'
+                . ($week['ms'] > 0 ? ($week['partial'] ? '.45' : '1') : '.3') . '"></i>';
+        }
+        $said = e(__('Watch time per week') . '. ' . implode(', ', $said));
+
+        return new HtmlString('<span role="img" aria-label="' . $said . '" title="' . $said . '" style="display:inline-flex;align-items:flex-end;gap:3px;height:28px">' . $bars . '</span>');
+    }
+
     /** Hour labels: every third hour, the rest empty. */
     public static function hourLabels(): array
     {

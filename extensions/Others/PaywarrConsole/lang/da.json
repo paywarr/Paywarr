@@ -3944,5 +3944,11 @@
     "See the maximum": "Se maksimum",
     "How many more can be sold. At 0 it is sold out and customers can join the waiting list. Empty: no limit. A maximum on the media server replaces this number.": "Hvor mange flere der kan sælges. Ved 0 er det udsolgt, og kunderne kan skrive sig på ventelisten. Tom: ingen grænse. Et maksimum på medieserveren erstatter tallet.",
     "Replaces In stock on its products, now and every 5 minutes. Empty: no maximum (the stock goes back to unlimited).": "Erstatter lageret på dens produkter, nu og hvert 5. minut. Tom: intet maksimum (lageret bliver ubegrænset igen).",
-    "Seats in use = users + unused invitations + unpaid orders. Give a server a maximum and Paywarr keeps the stock of its products at the free seats (checked every 5 minutes): full means \"out of stock\" in the shop, with a waiting list. Without a maximum each product's own In stock counts.": "Pladser i brug = brugere + ubrugte invitationer + ubetalte ordrer. Giv en server et maksimum, så holder Paywarr lageret af dens produkter på de ledige pladser (tjekkes hvert 5. minut): fuld betyder \"udsolgt\" i butikken med en venteliste. Uden et maksimum gælder lageret på hvert produkt."
+    "Seats in use = users + unused invitations + unpaid orders. Give a server a maximum and Paywarr keeps the stock of its products at the free seats (checked every 5 minutes): full means \"out of stock\" in the shop, with a waiting list. Without a maximum each product's own In stock counts.": "Pladser i brug = brugere + ubrugte invitationer + ubetalte ordrer. Giv en server et maksimum, så holder Paywarr lageret af dens produkter på de ledige pladser (tjekkes hvert 5. minut): fuld betyder \"udsolgt\" i butikken med en venteliste. Uden et maksimum gælder lageret på hvert produkt.",
+    "Last 8 weeks": "Seneste 8 uger",
+    "Watch time per week": "Set tid pr. uge",
+    "Hours, the last 8 weeks": "Timer, de seneste 8 uger",
+    "the first are incomplete": "de første er ufuldstændige",
+    "incomplete": "ufuldstændig",
+    "hours": "timer"
 }

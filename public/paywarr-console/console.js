@@ -216,7 +216,7 @@
     document.addEventListener('input', (e) => { if (e.target.matches('.c-palette-field input')) search(); if (e.target.matches('[data-c-accent]')) tint(e.target.value) /* while the color is being picked */; if (e.target.matches('[data-c-setting]')) { clearTimeout(timer); timer = setTimeout(() => setting(e.target), 160) } });
     document.addEventListener('change', (e) => { if (e.target.matches('[data-c-accent]')) { tint(chosen.accent = e.target.value); keep('accent', e.target.value) } });
     // A table cell without text is still a link in Filament; the rest of its row leads to the same page.
-    const quietCells = () => document.querySelectorAll('.fi-ta-col').forEach((a) => { const empty = !a.textContent.trim() && !a.querySelector('img, svg, button, input, select'); a.toggleAttribute('inert', empty) });
+    const quietCells = () => document.querySelectorAll('.fi-ta-col').forEach((a) => { const empty = !a.textContent.trim() && !a.querySelector('img, [role="img"], svg, button, input, select'); a.toggleAttribute('inert', empty) });
     // A table wider than the screen scrolls with the arrow keys too.
     const wideTables = () => document.querySelectorAll('.fi-ta-content-ctn').forEach((t) => { if (t.scrollWidth > t.clientWidth) t.tabIndex = 0; else t.removeAttribute('tabindex') });
     // On a phone a long explanation shows its first lines and a button for the rest.
