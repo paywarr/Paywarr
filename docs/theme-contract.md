@@ -95,6 +95,7 @@ These parts are written from Paymenter's own views. When `PAYMENTER_VERSION` cha
 | `parts/auth/login`, `parts/auth/passkey` | `auth/login` | Discord only: the passkey is under the password way. Script, routes and limits (6 a minute per address) are Paymenter's |
 | `parts/ticket/form`, `reply`, `errors` | `tickets/create`, `tickets/show` | The message is under the editor, not under the form, and focus goes to the first wrong field. The service list has no label in parentheses |
 | `parts/invoice/totals`, `notes`, `transactions` | `invoices/show` | Nothing |
+| `services/cancel` | `services/cancel` | The choice shows the day access ends and what follows, instead of a list. Fields, rules and the question are Paymenter's |
 | `components/modal` | `components/modal` | A dialog for keyboard and screen readers; the cross has a name |
 
 `docker/customer-journey-test.cjs` opens them in every design.

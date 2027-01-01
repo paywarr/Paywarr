@@ -146,5 +146,6 @@ test('sign-in, tickets, invoices and windows: what Paymenter shows a customer is
     $has('parts/invoice/totals', ['formattedItemsTotal', 'adjustmentNotes', "__('invoices.ledger_adjustments')", "@include('parts.invoice.notes')"]);
     $has('parts/invoice/notes', ["config('settings.notes_client_visible', false)"]);
     $has('parts/invoice/transactions', ['formattedRefundedAmount']);
+    $has('services/cancel', ['wire:model="type"', 'wire:model="reason"', 'wire:click="cancelService"', "'end_of_period'", "'immediate'", 'maxlength="255" required']);
     $has('components/modal', ["'title' => ''", "'closable' => true", "'closeTrigger' => ''", "'open' => false", "'width' => 'max-w-3xl'", 'role="dialog"', 'aria-modal="true"']);
 });

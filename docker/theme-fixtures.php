@@ -114,4 +114,4 @@ $staffInvoice=new Invoice(['user_id'=>$staff->id,'currency_code'=>'USD','status'
 $staffInvoice->send_create_email=false;
 $staffInvoice->save();
 $staffInvoice->items()->create(['price'=>19,'quantity'=>1,'description'=>'Testnet fixture']);
-echo 'theme-content-ready ', $service->getRouteKey(), ' ', $invoice->getRouteKey(), ' ', $ticket->getRouteKey(), ' ', Illuminate\Support\Facades\Password::createToken($user), ' ', $staffInvoice->getRouteKey(), ' ', $credited->getRouteKey();
+echo 'theme-content-ready ', $service->getRouteKey(), ' ', $invoice->getRouteKey(), ' ', $ticket->getRouteKey(), ' ', Illuminate\Support\Facades\Password::createToken($user), ' ', $staffInvoice->getRouteKey(), ' ', $credited->getRouteKey(), ' ', Service::where('user_id', $user->id)->where('status', 'suspended')->firstOrFail()->getRouteKey();

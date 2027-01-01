@@ -88,6 +88,8 @@ theme_suite() {
     fi
     phone_test "$pack" || themes_failed=1
     BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/payment-feedback-test.cjs" || themes_failed=1
+    # It cancels a subscription, which the next design has to be able to do too.
+    artisan tinker --execute='\App\Models\ServiceCancellation::query()->delete();' >/dev/null
     BASE="http://127.0.0.1:$PORT" PAYWARR_PACK="$pack" PAYWARR_THEME_IDS="${content#* }" node "$suite_dir/customer-journey-test.cjs" || themes_failed=1
     # The dashboard in the layouts of the design's fields, with parts moved and left out.
     for layout in single: rail:invoices,summary board:membership,tickets,subscriptions,invoices; do

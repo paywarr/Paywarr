@@ -66,6 +66,8 @@ Paywarr continues its existing version series. Earlier releases remain available
   - An invoice shows its adjustments above the total, and a payment shows what was refunded. With Paymenter's setting for visible notes on, each note is listed too.
   - The payment window, and every other window, can be used with the keyboard and a screen reader: focus goes into it, stays there and comes back, and Escape does what
     the cross does. The question about news by mail no longer lies over it.
+  - *Cancel subscription* says what it is and shows the day access ends, what happens after it, and that cancelling now gives no automatic refund. Cancelling itself
+    works as before.
   - A product that stands alone in a narrow column (Ember) is stacked instead of squeezed.
   - Friend passes that are switched off say so, not that they are for paying customers. *Remember me* follows the customer's language.
 

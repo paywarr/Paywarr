@@ -7,7 +7,7 @@ const { chromium } = require('playwright');
 
 const { BASE: base, PAYWARR_PACK: pack, PAYWARR_THEME_SHOTS: shots, PAYWARR_SCHEME: scheme } = process.env;
 const ids = process.env.PAYWARR_THEME_IDS.split(' ');
-const [invoice, ticket, credited] = [ids[1], ids[2], ids[5]];
+const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], ids[5], ids[6]];
 
 (async () => {
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
@@ -21,7 +21,7 @@ const [invoice, ticket, credited] = [ids[1], ids[2], ids[5]];
     page.on('pageerror', (e) => /^\w{20}$/.test(e.message) || problems.push(`${width}px script: ${e.message}`));
     const open = (url) => page.goto(base + url, { waitUntil: 'networkidle' });
     const step = async (name, run) => {
-      try { await run(); } catch (error) { problems.push(`${width}px ${name}: ${error.message.split('\n').slice(0, 6).join(' ')}`); }
+      try { await run(); } catch (error) { problems.push(`${width}px ${name}: ${error.message.split('\n').slice(0, 14).join(' ')}`); }
       if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, `${pack}-journey-${name.replace(/\W+/g, '-')}-${width}${scheme ? '-' + scheme : ''}.png`) }); }
     };
     const focused = (what) => page.waitForFunction((selector) => document.activeElement?.matches(selector), what);
@@ -119,6 +119,51 @@ const [invoice, ticket, credited] = [ids[1], ids[2], ids[5]];
       await page.keyboard.press('Enter');
       await dialog.waitFor();
       await focused('[role=dialog][aria-modal=true]');
+    });
+    const cancel = page.getByRole('button', { name: 'Cancel subscription' });
+    const asked = page.locator('[role=dialog][aria-modal=true]');
+    await step('cancelling a subscription', async () => {
+      await open(`/services/${service}`);
+      await cancel.click();
+      await asked.waitFor();
+      assert.match(await asked.getAttribute('aria-label'), /^Cancel .+\?$/);
+      // The day it ends is the day Paymenter has, and it is chosen from the start.
+      const period = asked.getByRole('radio', { name: /^On \d+ \w+ \d{4}/ });
+      assert.ok(await period.isChecked(), 'the end of the period is chosen first');
+      const now = asked.getByRole('radio', { name: /^Now/ });
+      await period.focus();
+      await page.keyboard.press('ArrowDown');
+      assert.ok(await now.isChecked(), 'the arrow keys choose');
+      assert.match(await asked.innerText(), /You keep your access until then[\s\S]*not refunded automatically/);
+      // A reason is asked for by Paymenter itself; without one nothing is cancelled.
+      await period.check();
+      page.once('dialog', (ask) => ask.accept());
+      await asked.getByRole('button', { name: 'Cancel subscription' }).click();
+      await asked.getByText(/reason field is required/i).waitFor();
+      await fits();
+    });
+    await step('keeping the subscription', async () => {
+      await asked.getByRole('button', { name: 'Keep subscription' }).click();
+      await asked.waitFor({ state: 'detached' });
+      await page.reload({ waitUntil: 'networkidle' });
+      await cancel.waitFor();
+    });
+    if (width === 1440) await step('cancelled at the end of the period', async () => {
+      await open(`/services/${overdue}`);
+      // The question about news can lie over the button until it is answered.
+      const news = page.locator('#paywarr-ask button[data-on="0"]');
+      if (await news.count()) {
+        await news.click();
+        await page.locator('#paywarr-ask').waitFor({ state: 'detached' });
+      }
+      await cancel.click();
+      await asked.getByRole('radio', { name: /^When the period is over/ }).waitFor();
+      await asked.locator('[name=reason]').fill('Too expensive');
+      page.once('dialog', (ask) => ask.accept());
+      await asked.getByRole('button', { name: 'Cancel subscription' }).click();
+      await asked.waitFor({ state: 'detached' });
+      await page.waitForLoadState('networkidle');
+      assert.equal(await cancel.count(), 0, 'it can only be cancelled once');
     });
     await step('the only product of its group', async () => {
       await open('/');
