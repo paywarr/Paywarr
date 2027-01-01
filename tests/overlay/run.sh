@@ -59,6 +59,12 @@ for _ in $(seq 1 90); do
 done
 [ "$code" = 200 ] || { echo "The front page answered $code." >&2; exit 1; }
 artisan() { docker exec -w /app "$NAME" sh -ec '. /usr/local/bin/paywarr-env; exec su-exec nginx php artisan "$@"' sh "$@"; }
+# A PHP test ends with its own word. When it does not, the log says what it ended with.
+says() {
+  local said
+  said="$(artisan tinker --execute="require \"$2\";")" || true
+  [ "$(tail -n 1 <<< "$said")" = "$1" ] || { echo "FAIL $2:" >&2; tail -n 25 <<< "$said" | cut -c1-600 >&2; return 1; }
+}
 docker exec "$NAME" paywarr-admin Smoke Test smoke@example.com 'Smoke-pass-12345' 1 >/dev/null
 export BASE="http://127.0.0.1:$PORT"
 # The Paywarr theme shows the media server, so it needs one set up in the admin, as a shop would.
@@ -75,10 +81,10 @@ test "$(artisan tinker --execute='
 if [ "$what" = pages ] || [ "$what" = console ]; then
   # Moving a shop from a retired design, in this database; it leaves the settings as they were, and its note that it was done.
   docker cp "$ROOT/tests/overlay/retired-designs.php" "$NAME:/tmp/retired-designs.php" >/dev/null
-  test "$(artisan tinker --execute='require "/tmp/retired-designs.php";' | tail -n 1)" = retired-designs-moved
+  says retired-designs-moved /tmp/retired-designs.php
   # The number at Tickets: once per answered ticket until the customer opens it.
   docker cp "$ROOT/tests/overlay/ticket-replies.php" "$NAME:/tmp/ticket-replies.php" >/dev/null
-  test "$(artisan tinker --execute='require "/tmp/ticket-replies.php";' | tail -n 1)" = ticket-replies-ok
+  says ticket-replies-ok /tmp/ticket-replies.php
 fi
 if [ "$what" = pages ]; then
   node "$ROOT/docker/smoke-test.cjs"
@@ -86,7 +92,7 @@ elif [ "$what" = console ] || [ "$what" = setup ]; then
   source "$ROOT/docker/theme-suite.sh"
   theme_content
   docker cp "$ROOT/tests/console" "$NAME:/tmp/console" >/dev/null
-  test "$(artisan tinker --execute='require "/tmp/console/fixtures.php";' | tail -n 1)" = console-ready
+  says console-ready /tmp/console/fixtures.php
   if [ "$what" = console ]; then
     source "$ROOT/tests/studio/race.sh"
     artisan tinker --execute='require "/pw-source/tests/studio/access.php";' | grep -Fx studio-policy-ok
@@ -102,16 +108,16 @@ elif [ "$what" = console ] || [ "$what" = setup ]; then
     python3 "$ROOT/tests/stub_server.py" 8796 "$gateway" >/dev/null 2>&1 & stub=$!
     STUB="http://$gateway:8796" node "$ROOT/tests/console/setup.cjs"
   else
-    test "$(artisan tinker --execute='require "/tmp/console/sums.php";' | tail -n 1)" = sums-agree
-    test "$(artisan tinker --execute='require "/tmp/console/rights.php";' | tail -n 1)" = rights-agree
-    test "$(artisan tinker --execute='require "/tmp/console/ways.php";' | tail -n 1)" = ways-agree
-    test "$(artisan tinker --execute='require "/tmp/console/standing.php";' | tail -n 1)" = standing-agrees
-    test "$(artisan tinker --execute='require "/tmp/console/reuse.php";' | tail -n 1)" = one-place-for-each
-    test "$(artisan tinker --execute='require "/tmp/console/settings.php";' | tail -n 1)" = only-what-was-changed
-    test "$(artisan tinker --execute='require "/tmp/console/guides.php";' | tail -n 1)" = from-nothing-to-ready
-    test "$(artisan tinker --execute='require "/tmp/console/checks.php";' | tail -n 1)" = only-asked-and-read
-    test "$(artisan tinker --execute='require "/tmp/console/paying.php";' | tail -n 1)" = never-a-test-for-customers
-    test "$(artisan tinker --execute='require "/tmp/console/people.php";' | tail -n 1)" = their-own-access
+    says sums-agree /tmp/console/sums.php
+    says rights-agree /tmp/console/rights.php
+    says ways-agree /tmp/console/ways.php
+    says standing-agrees /tmp/console/standing.php
+    says one-place-for-each /tmp/console/reuse.php
+    says only-what-was-changed /tmp/console/settings.php
+    says from-nothing-to-ready /tmp/console/guides.php
+    says only-asked-and-read /tmp/console/checks.php
+    says never-a-test-for-customers /tmp/console/paying.php
+    says their-own-access /tmp/console/people.php
     node "$ROOT/tests/console/browser.cjs"
   fi
 else
