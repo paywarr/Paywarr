@@ -199,7 +199,6 @@ body.wh-v2[data-paywarr-theme="paywarr-meridian"] { --pw-modal-radius: 4px; --pw
 .mr-native label.flex-col { background: linear-gradient(140deg, hsl(var(--color-primary) / .07), transparent 60%); }
 .wh-v2 > .fixed > .shadow-lg { border-top: 2px solid var(--mr-brass) !important; } .wh-v2 > .fixed > .shadow-lg h2 { font-family: var(--mr-display); font-weight: 500; }
 .pw-subtabs { gap: 4px 22px; margin-bottom: 24px; border-bottom: 1px solid var(--mr-line); } .pw-subtabs a { padding: 10px 0; color: var(--mr-muted); } .pw-subtabs a[aria-current] { color: var(--mr-brass); box-shadow: inset 0 -1px var(--mr-brass); }
-@media (min-width: 1024px) { .pw-subtabs { display: none; } }
 .mr-native > .container > nav, .mr-native > .container > :first-child:has(a[href$="/account"]) { margin-bottom: 8px; }
 
 .wh-v2 .pw-frame form.bg-primary-800 h1 { font-size: 2rem; text-align: center; margin-bottom: 8px; }

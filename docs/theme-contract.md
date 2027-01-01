@@ -185,7 +185,7 @@ gives them, the modals and Paymenter's framed pages one structure; a design sets
 - `--pw-plain-width`, `--pw-plain-padding`, `--pw-plain-title`: the page and its heading.
 - `--pw-modal-radius`: the corners of modals (otherwise the design's own radius).
 - `.pw-subtabs`: the links between the account pages, from `<x-navigation.account-tabs />`. Every design shows them,
-  in its frame for `kind="account"` and on `client/account/index`, where its menu does not.
+  in its frame for `kind="account"` and on `client/account/index`.
 
 ### Drawing one of them yourself
 
