@@ -111,6 +111,13 @@ try {
     $post->fails = '';
     $page->call('decidePicked', 'approve');
     $check($is(1) === 'invited' && $page->get('picked') === [], 'the rest, pressed again');
+    $asks(8, 9);
+    $page->call('inspectAddress', 'ask8@example.com')->call('reviewDecision', 'approve');
+    $check($is(8) === 'invited' && $page->get('selected') === null, 'who is approved is out of the way');
+    $post->fails = 'ask9@example.com';
+    $page->call('inspectAddress', 'ask9@example.com')->call('reviewDecision', 'approve');
+    $check($is(9) === 'invited' && $page->get('selected') === 'ask9@example.com', 'without a mail the person stays, for a new code');
+    $post->fails = '';
     $asks(5, 7);
     $page->set('picked', ['1:ask5@example.com', '1:ask2@example.com', '1:ask6@example.com'])->call('decidePicked', 'decline');
     $check([$is(5), $is(6), $is(7), $is(2)] === ['declined', 'declined', 'pending', 'declined'] && end($post->to) === 'ask6@example.com', 'only the ticked, and not one that changed');

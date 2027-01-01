@@ -482,10 +482,18 @@ class PaywarrShopAccess extends Page
             return;
         }
         $this->address = '';
-        $this->cursors = [];
-        $this->inspectAddress($email);
+        if (in_array($action, ['approve', 'decline'], true)) {
+            // Dealt with: out of the way, and the list stays where it was. Open only while a new code may be needed.
+            $this->picked = array_values(array_diff($this->picked, [$version . ':' . $email]));
+            $this->selected = $this->selectedVersion = null;
+        } else {
+            $this->cursors = [];
+        }
+        if (!$sent || !in_array($action, ['approve', 'decline'], true)) {
+            $this->inspectAddress($email);
+        }
         if ($sent) {
-            Notification::make()->title('Decision saved and email sent')->success()->send();
+            Notification::make()->title('Decision saved and email sent')->body($email)->success()->send();
         } else {
             Notification::make()->title('Decision saved, email not sent')->body(
                 in_array($action, ['invite', 'approve', 'resend'], true)
