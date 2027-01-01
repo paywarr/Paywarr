@@ -8,7 +8,7 @@ return [
     'open_user_menu' => 'Open user menu',
     'badge' => 'Movies and shows, all in one place',
     'title' => 'Welcome to :name',
-    'text' => 'Choose a subscription and your personal invitation arrives by email right away. Create your user and watch on TV, phone and computer.',
+    'text' => 'Choose a subscription. You get access when the payment is confirmed, and watch on TV, phone and computer.',
     'button' => 'See subscriptions',
     'locked_connect' => 'Connect Discord to see subscriptions',
     'locked_login' => 'Log in to see subscriptions',

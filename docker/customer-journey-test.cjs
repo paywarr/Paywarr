@@ -243,6 +243,20 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
       assert.deepEqual(narrow, [], 'a part of the card is too narrow to read');
       await fits();
     });
+    await step('from a plan to the cart', async () => {
+      await open('/products/streaming/standard');
+      await page.locator('main').getByRole('link', { name: 'Choose', exact: true }).first().click();
+      await page.waitForURL(/checkout/);
+      await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
+      await page.waitForURL(/\/cart/);
+      await page.getByRole('button', { name: 'Place order', exact: true }).waitFor();
+      await fits();
+    });
+    await step('every page has its own title', async () => {
+      const titles = [];
+      for (const url of ['/', '/dashboard', '/services', '/invoices', '/tickets']) { await open(url); titles.push((await page.title()).replace(/\s+/g, ' ')); }
+      assert.equal(new Set(titles).size, titles.length, titles.join(' | '));
+    });
     await context.close();
   }));
   // What Paymenter's own pages can do, drawn by the design. Once and last: a new password logs the others out.

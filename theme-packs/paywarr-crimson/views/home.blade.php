@@ -11,13 +11,13 @@
     <section class="cr-wrap cr-hero">
         <div class="cr-txt">
             @if(theme('hero_badge', ''))<p class="cr-soft">{{ theme('hero_badge') }}</p>@endif
-            <h1 data-pw-headline>{!! $own('hero_title', $titleHtml, e(__($o . 'hero_title'))) !!}</h1>
-            <div class="cr-lead">{!! $own('home_page_text', $text, e(__($o . 'hero_text'))) !!}</div>
+            <h1 data-pw-headline>{!! $own('hero_title', $titleHtml, e($sellsWatching ? __('paywarr-theme::home.badge') : __($o . 'hero_title'))) !!}</h1>
+            <div class="cr-lead">{!! $own('home_page_text', $text, $sellsWatching ? $text : e(__($o . 'hero_text'))) !!}</div>
             <div class="cr-row">
                 @if($shopLocked)
                 <a class="cr-btn cr-go" href="{{ $user ? route('extensions.wizarr.discord') : route('login') }}" wire:navigate>{{ __($h . ($user ? 'locked_connect' : 'locked_login')) }}</a>
                 @else
-                <a class="cr-btn cr-go" href="{{ $plansUrl }}">{{ $own('hero_button', $button, __($o . 'hero_button')) }}</a>
+                <a class="cr-btn cr-go" href="{{ $plansUrl }}">{{ $own('hero_button', $button, $sellsWatching ? $button : __($o . 'hero_button')) }}</a>
                 @endif
                 @if($user)
                 <a class="cr-btn" href="{{ route('dashboard') }}" wire:navigate>{{ __($h . 'to_dashboard') }}</a>

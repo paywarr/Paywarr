@@ -2,9 +2,9 @@
 @php($h = 'paywarr-theme::home.')
 @php($o = 'paywarr-theme::overview.')
 {{-- The shop's own words when it has written some; else words that fit any trade. --}}
-@php($titleHtml = theme('hero_title', '') ? $titleHtml : e(__($o . 'front.title', ['name' => config('app.name')])))
-@php($text = theme('home_page_text', '') ? $text : e(__($o . 'front.text')))
-@php($button = theme('hero_button', '') ?: __($o . 'hero_button'))
+@php($titleHtml = theme('hero_title', '') ? $titleHtml : e($sellsWatching ? __('paywarr-theme::home.badge') : __($o . 'front.title', ['name' => config('app.name')])))
+@php($text = theme('home_page_text', '') || $sellsWatching ? $text : e(__($o . 'front.text')))
+@php($button = theme('hero_button', '') || $sellsWatching ? $button : __($o . 'hero_button'))
 @php($badge = theme('hero_badge', ''))
 @php($all = collect($shelves)->flatMap(fn ($shelf) => $shelf['products'])->values())
 @php($art = (require base_path('themes/paywarr/data/picture.php'))('art_front'))

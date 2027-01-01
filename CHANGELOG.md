@@ -4,6 +4,9 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- **The front page says what the shop sells.** A shop with media plans that has written no text of its own says so in every design; other shops keep the neutral words.
+  The buttons say what comes next: *Choose* opens a plan, *Add to cart* fills the cart and *Place order* makes the invoice. Other languages and a shop's own wording stay.
+  The front page, Home, Subscriptions and Support each have their own title in the browser. In Paywarr Default a plan without a picture is not stretched beside one with.
 - **The account pages belong to the design.** Security, Credits, Payment methods and Notifications have one heading and one row of tabs, which Meridian lacked on a
   computer, with what a thing is beside what to do with it. On a phone every notification switch says what it is for. Changing plan shows the plans as choices, cannot
   be sent before another plan is chosen, and says what a cheaper plan gives back instead of a sum below zero. The code from an authenticator app is one field, which a

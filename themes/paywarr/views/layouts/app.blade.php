@@ -2,6 +2,11 @@
 @php($light = (require base_path('themes/paywarr/data/scheme.php'))())
 @php($mode = (require base_path('themes/paywarr/data/modes.php'))())
 @php($look = (require base_path('themes/paywarr/data/look.php'))())
+{{-- Paymenter names some pages in English only, and the front page and Home alike. --}}
+@php(require base_path('themes/paywarr/data/texts.php'))
+@php($title = match (request()->route()?->getName()) {
+    'home' => null, 'dashboard' => __('paywarr-theme::overview.places.home'), 'services', 'services.show' => __('services.services'),
+    'services.upgrade' => __('services.upgrade_service'), 'tickets' => __('ticket.tickets'), 'cart' => __('product.order_summary'), default => $title ?? null })
 <!DOCTYPE html>
 <html class="{{ $light ? '' : 'dark' }}" lang="{{ str_replace('_', '-', app()->getLocale()) }}" @if(in_array(app()->getLocale(), config('app.rtl_locales'))) dir="rtl" @endif>
 

@@ -63,5 +63,8 @@ return function ($categories): array {
     $blocks = array_values(array_intersect((require __DIR__ . '/chosen.php')('home_blocks'), $parts)) ?: $parts;
     $plansUrl = in_array('plans', $blocks, true) || $categories->isEmpty() ? '#subscriptions' : route('category.show', ['category' => $categories->first()->slug]);
 
-    return compact('blocks', 'plansUrl', 'titleHtml', 'badge', 'button', 'text', 'shopLocked', 'types', 'trialDays', 'faq', 'user', 'watch', 'steps', 'mayRegister', 'shelves', 'posters');
+    // Paywarr's products are all about watching; a shop with others keeps the designs' neutral words.
+    $sellsWatching = $store !== [];
+
+    return compact('sellsWatching', 'blocks', 'plansUrl', 'titleHtml', 'badge', 'button', 'text', 'shopLocked', 'types', 'trialDays', 'faq', 'user', 'watch', 'steps', 'mayRegister', 'shelves', 'posters');
 };

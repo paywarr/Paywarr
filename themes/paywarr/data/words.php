@@ -14,6 +14,9 @@ return [
     'navigation.invoices' => ['Invoices', 'Billing'],
     'navigation.tickets' => ['Tickets', 'Support'],
     'invoices.invoices' => ['Invoices', 'Billing'],
+    // A plan's button opens its choices, the button there fills the cart (parts/cart/submit has the last one).
+    'product.add_to_cart' => ['Add to cart', 'Choose'],
+    'product.checkout' => ['Checkout', 'Add to cart'],
     'ticket.tickets' => ['Tickets', 'Support'],
     'ticket.service' => ['Service', 'Subscription'],
     'ticket.select_service' => ['Select Service', 'Select subscription'],
