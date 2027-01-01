@@ -1587,6 +1587,7 @@ class Paywarr extends Server
             $schedule->call(function () {
                 $this->enforceStreamLimits();
                 $this->reportPageErrors();
+                $this->reportApplications();
                 $this->maintenanceTick();
                 $this->monitorStatus();
                 $this->remindWatchParties();
