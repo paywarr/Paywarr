@@ -2,7 +2,7 @@
 @extendsFirst(['customer.frame', 'wizarr::customer.frame'])
 @section('customer')
 @if (!$parties)
-    <p style="opacity:.8">{{ $t('No movie night is planned right now. We tell you when there is one.') }}</p>
+    {{ \Paymenter\Extensions\Servers\Paywarr\CustomerPage::blank($t('No movie night is planned right now. We tell you when there is one.')) }}
 @endif
 @foreach ($parties as $party)
     <div class="bg-background-secondary" style="border-radius:1rem;padding:1.2rem 1.4rem;margin-bottom:1rem">

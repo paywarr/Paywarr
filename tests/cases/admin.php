@@ -240,18 +240,18 @@ test('new link: "Problems? Get a new link" replaces an unused link, at most once
     same(1, count($invitations), 'the old one is gone, one new');
     ok($invitations[0]['code'] !== $old['invite_code'], 'a different code');
     same('https://join.example.com/j/' . $invitations[0]['code'], $url, 'sent to the new link');
-    same(['text:Status=Waiting for you to create your user', 'button:Create your user'], labels(ext()->getActions($service, settings(), $service->propertyArray())), 'no button again within the hour');
+    same(['text:Access=Waiting for you to create your user', 'button:Create your user'], labels(ext()->getActions($service, settings(), $service->propertyArray())), 'no button again within the hour');
     tellsCustomer(fn () => ext()->freshInvitation($service, settings(), $service->propertyArray()), 'once an hour', 'refused within the hour');
 });
 test('new link: a used link without a user (failed Plex share) is replaced by the customer; one with a user only when allowed in admin', function () {
     $service = service();
     $data = ext()->createServer($service, settings(), []);
     stub('/_test/fail-redeem', ['code' => $data['invite_code']]); // the Plex share failed: code spent, no user
-    same(['text:Status=Your user was not created', 'button:Problems? Get a new link'], labels(ext()->getActions($service, settings(), $service->propertyArray())), 'told, with a way out');
+    same(['text:Access=Your user was not created', 'button:Problems? Get a new link'], labels(ext()->getActions($service, settings(), $service->propertyArray())), 'told, with a way out');
     same('failed', ext()->liveBannerState($service, $service->propertyArray())['state'], 'the box says so too, without the used link');
     ext()->freshInvitation($service, settings(), $service->propertyArray());
     same(1, count(array_filter(state()['invitations'], fn ($i) => !$i['used'])), 'the customer got a new link themselves');
-    same(['text:Status=Waiting for you to create your user', 'button:Create your user'], labels(ext()->getActions($service, settings(), $service->propertyArray())), 'and can use it');
+    same(['text:Access=Waiting for you to create your user', 'button:Create your user'], labels(ext()->getActions($service, settings(), $service->propertyArray())), 'and can use it');
 
     // A customer with a user only gets a new link when allowed in admin.
     redeem(array_values(array_filter(state()['invitations'], fn ($i) => !$i['used']))[0]['code'], 'mette');
@@ -272,7 +272,7 @@ test('new link: a used link without a user (failed Plex share) is replaced by th
     same('https://join.example.com/j/' . $pending[0]['code'], $url, 'sent to it');
     ok(empty($service->propertyArray()['wizarr_new_link_allowed']), 'allowed once');
     redeem($pending[0]['code'], 'mette2');
-    same('text:Status=Active', labels(ext()->getActions($service, settings(), $service->propertyArray()))[0], 'the customer gets in');
+    same('text:Access=Active', labels(ext()->getActions($service, settings(), $service->propertyArray()))[0], 'the customer gets in');
 });
 test('admin: a new invitation, mailed or not; never instead of an existing user', function () {
     $service = adminCustomer(false);
@@ -346,7 +346,7 @@ test('admin: re-invite after a new media server: missing users get a new link, p
     same(['https://join.example.com/j/' . $pending[0]['code'], [1]], [$url, $pending[0]['server_ids']], 'a new link to Jellyfin');
     same(null, grantProp($service, 'wizarr_users'), 'the gone user is forgotten');
     same(1, count(\App\Helpers\NotificationHelper::$sent), 'mailed');
-    same(['text:Status=Waiting for you to create your user', 'button:Create your user', 'button:Problems? Get a new link'], labels(ext()->getActions($service, settings(), $service->propertyArray())), 'the customer sees the new link');
+    same(['text:Access=Waiting for you to create your user', 'button:Create your user', 'button:Problems? Get a new link'], labels(ext()->getActions($service, settings(), $service->propertyArray())), 'the customer sees the new link');
 });
 test('admin: re-invite when the media server itself is gone from Wizarr: the product\'s server takes its place', function () {
     $service = adminCustomer(false);
@@ -490,7 +490,7 @@ test('admin: link an existing user to a subscription; never one that belongs to 
     same('old.friend (Jellyfin)', ext()->adminLinkUser($service, (int) $friend['id']), 'linked');
     same($friend['id'] . ':old.friend:jellyfin', grantProp($service, 'wizarr_users'), 'stored as the subscription\'s user');
     same([], array_values(array_filter(state()['invitations'], fn ($i) => !$i['used'])), 'the unused link is withdrawn');
-    same('text:Status=Active', labels(ext()->getActions($service, settings(), $service->propertyArray()))[0], 'the customer is in');
+    same('text:Access=Active', labels(ext()->getActions($service, settings(), $service->propertyArray()))[0], 'the customer is in');
 
     $other = adminCustomer(false);
     $other->id = 5;

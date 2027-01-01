@@ -155,3 +155,11 @@ test('sign-in, tickets, invoices and windows: what Paymenter shows a customer is
     $has('services/cancel', ['wire:model="type"', 'wire:model="reason"', 'wire:click="cancelService"', "'end_of_period'", "'immediate'", 'maxlength="255" required']);
     $has('components/modal', ["'title' => ''", "'closable' => true", "'closeTrigger' => ''", "'open' => false", "'width' => 'max-w-3xl'", 'role="dialog"', 'aria-modal="true"']);
 });
+
+test('words: the designs replace only the English Paymenter ships with, one word for one thing', function () {
+    $words = require __DIR__ . '/../../themes/paywarr/data/words.php';
+    foreach ($words as $key => $word) {
+        ok(preg_match('/^[a-z]+\.[a-z_.]+$/', $key) === 1 && count($word) === 2 && $word[0] !== $word[1], $key);
+        ok(!preg_match('/\b(Services?|Tickets?|Suspended)\b/i', $word[1]), "$key: {$word[1]}");
+    }
+});

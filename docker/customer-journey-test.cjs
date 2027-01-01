@@ -136,7 +136,7 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
         await page.keyboard.press(key);
         assert.ok(await inWindow(), `${key} leaves the window for ${await page.evaluate(() => document.activeElement.outerHTML.slice(0, 120))}`);
       }
-      for (const box of await page.locator('#paywarr-ask, #wizarr-banner').all()) assert.equal(await box.isVisible(), false, 'a box lies over the window');
+      for (const box of await page.locator('#wizarr-banner').all()) assert.equal(await box.isVisible(), false, 'a box lies over the window');
       assert.ok(await page.evaluate(() => !!document.querySelector('main').closest('[inert]')), 'the page behind it can be used');
       // A message while the window is open is over it, as wide as a phone, read aloud, and goes away when pressed.
       await page.evaluate(() => window.Livewire.dispatch('notify', [{ message: 'The payment was refused.', type: 'error' }]));
@@ -191,12 +191,6 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
     });
     if (width === 1440) await step('cancelled at the end of the period', async () => {
       await open(`/services/${overdue}`);
-      // The question about news can lie over the button until it is answered.
-      const news = page.locator('#paywarr-ask button[data-on="0"]');
-      if (await news.count()) {
-        await news.click();
-        await page.locator('#paywarr-ask').waitFor({ state: 'detached' });
-      }
       await cancel.click();
       await asked.getByRole('radio', { name: /^When the period is over/ }).waitFor();
       await asked.locator('[name=reason]').fill('Too expensive');
@@ -205,6 +199,41 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
       await asked.waitFor({ state: 'detached' });
       await page.waitForLoadState('networkidle');
       assert.equal(await cancel.count(), 0, 'it can only be cancelled once');
+    });
+    await step('one word for one thing', async () => {
+      await open(`/services/${service}`);
+      const facts = await page.locator('main').innerText();
+      assert.match(facts, /Subscription:\s*Active/, 'the subscription says how it is');
+      assert.doesNotMatch(facts, /Status:/, 'two different answers are both called Status');
+      for (const url of ['/dashboard', '/services', '/invoices', '/tickets', `/services/${service}`, `/invoices/${invoice}`, `/tickets/${ticket}`]) {
+        await open(url);
+        assert.doesNotMatch(await page.locator('body').innerText(), /\b(Active Services|Services|Suspended)\b/, `${url} has another word for subscriptions`);
+      }
+    });
+    await step('every subscription once', async () => {
+      await open('/services');
+      // By name: a button in the same row ("View", "Manage") says whose it is to a screen reader only, and the notice about a new one links to it too.
+      const links = await page.locator('main a[href*="/services/"]').evaluateAll((all) => all.filter((el) => el.checkVisibility() && /\/services\/\d+$/.test(el.href) && !el.getAttribute('aria-label') && !el.querySelector('.sr-only') && !el.closest('#wizarr-banner')).map((el) => el.href));
+      assert.deepEqual(links.filter((url, at) => links.indexOf(url) !== at), [], 'a subscription stands there twice');
+      // A design may show one as a row with only a button.
+      assert.ok(await page.locator('main a[href*="/services/"]:visible').evaluateAll((all) => all.some((el) => /\/services\/\d+$/.test(el.href) && !el.closest('#wizarr-banner'))), 'no subscription is shown');
+      await fits();
+    });
+    await step('the question about news stays on Home', async () => {
+      await open('/services');
+      assert.equal(await page.locator('#paywarr-ask').count(), 0);
+      await open('/dashboard');
+      const news = page.locator('main #paywarr-ask');
+      if (await news.count()) assert.equal(await news.evaluate((el) => getComputedStyle(el).position), 'static', 'it lies over the page');
+      await fits();
+    });
+    await step('a page with nothing on it leads on', async () => {
+      for (const url of ['/paywarr/challenge', '/paywarr/movie-night', '/paywarr/whats-new', '/paywarr/yearly', '/paywarr/friend-pass']) {
+        await open(url);
+        const on = page.locator('main').getByRole('link', { name: /^(See what you can watch|Your subscriptions|See subscriptions)$/ });
+        assert.equal(await on.count(), 1, `${url} has no way on`);
+      }
+      await fits();
     });
     await step('the only product of its group', async () => {
       await open('/');
@@ -220,5 +249,5 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
     console.error(`${pack}: ${problems.length} problems in the customer's way\n  ${problems.join('\n  ')}`);
     process.exit(1);
   }
-  console.log(`${pack}: signing in, asking for help, invoices and the payment window passed`);
+  console.log(`${pack}: signing in, asking for help, subscriptions, invoices and the payment window passed`);
 })();

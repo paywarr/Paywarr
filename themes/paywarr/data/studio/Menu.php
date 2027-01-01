@@ -261,9 +261,9 @@ final class Menu
             foreach ($screens as $screen) {
                 $css .= '@media ' . Look::SCREENS[$screen] . " {\n" . (isset($theme['menu']['own']) ? "{$theme['menu']['own']} { display: none !important; }\n" : '') . ($theme['menu']['reset'] ?? '') . "\n"
                     . match ($preset) {
-                        'sidebar' => 'body { padding-inline-start: 15.5rem !important; } body:not(#_) #paywarr-ask { left: 16.5rem !important; }',
-                        'collapsible' => 'body { padding-inline-start: 4.75rem !important; } body:not(#_) #paywarr-ask { left: 5.75rem !important; }',
-                        'dock', 'bottom', 'hybrid' => 'body { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)) !important; --pw-dock: 5.5rem; } body:not(#_) :is(#wizarr-banner, #paywarr-ask, .paywarr-seasons-toggle) { bottom: calc(6rem + env(safe-area-inset-bottom)) !important; }',
+                        'sidebar' => 'body { padding-inline-start: 15.5rem !important; }',
+                        'collapsible' => 'body { padding-inline-start: 4.75rem !important; }',
+                        'dock', 'bottom', 'hybrid' => 'body { padding-bottom: calc(5.5rem + env(safe-area-inset-bottom)) !important; --pw-dock: 5.5rem; } body:not(#_) :is(#wizarr-banner, .paywarr-seasons-toggle) { bottom: calc(6rem + env(safe-area-inset-bottom)) !important; }',
                         default => '',
                     } . "\n}\n";
             }

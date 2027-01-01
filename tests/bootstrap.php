@@ -28,6 +28,7 @@ require __DIR__ . '/../extensions/Servers/Paywarr/DiscordClient.php';
 foreach (['ShopAdmission', 'AdmissionWorkflow', 'AdmissionStore', 'AdmissionActions', 'StorefrontAccess', 'AdmissionRegistration', 'AdmissionGuard', 'PoolFull', 'AdmissionSeats', 'AdmissionPayments', 'PremiumAccess'] as $accessControl) {
     require __DIR__ . '/../extensions/Servers/Paywarr/AccessControl/' . $accessControl . '.php';
 }
+require __DIR__ . '/../extensions/Servers/Paywarr/CustomerPage.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/ShopGate.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/MaintenanceGate.php';
 require __DIR__ . '/../extensions/Servers/Paywarr/SeerrException.php';

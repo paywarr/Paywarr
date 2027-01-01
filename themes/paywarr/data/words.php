@@ -1,0 +1,19 @@
+<?php
+
+// One word for one thing: the menu says Subscriptions, Billing and Support, so Paymenter's own English does too.
+// key => [Paymenter's text, ours]. Only the text it ships with is replaced: a shop's own wording and other languages stay.
+return [
+    'services.services' => ['Services', 'Subscriptions'],
+    'services.status' => ['Status', 'Subscription'],
+    'services.statuses.suspended' => ['Suspended', 'Stopped'],
+    'services.no_services' => ['No services found', 'No subscriptions yet'],
+    'services.upgrade_service' => ['Upgrade Service', 'Upgrade subscription'],
+    'dashboard.active_services' => ['Active Services', 'Active subscriptions'],
+    'navigation.services' => ['Services', 'Subscriptions'],
+    'navigation.invoices' => ['Invoices', 'Billing'],
+    'navigation.tickets' => ['Tickets', 'Support'],
+    'invoices.invoices' => ['Invoices', 'Billing'],
+    'ticket.tickets' => ['Tickets', 'Support'],
+    'ticket.service' => ['Service', 'Subscription'],
+    'ticket.select_service' => ['Select Service', 'Select subscription'],
+];

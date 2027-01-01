@@ -170,7 +170,7 @@ trait Loyalty
         }
         $refusal = $this->pauseRefusal($service, ExtensionHelper::settingsToArray($service->product->settings), $now);
         if ($refusal !== null) {
-            return '<p>' . $e($refusal) . '</p>';
+            return (string) CustomerPage::blank($refusal, [self::t('Your subscriptions'), route('services')]);
         }
         $rules = $this->pauseRules();
         $left = $rules['per_year'] - count($this->pausesThisYear($service->user, $now));

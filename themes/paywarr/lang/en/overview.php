@@ -28,9 +28,9 @@ return [
     'plans_title' => 'Plans',
     // For a shop without media plans; the questions in home.php are about watching.
     'faq' => [
-        ['question' => 'When does my plan start?', 'answer' => 'Access follows a confirmed payment. You can see how far it is under Services.'],
-        ['question' => 'Where are my invoices?', 'answer' => 'Under Invoices in your account, paid and unpaid.'],
-        ['question' => 'Can I cancel?', 'answer' => 'Open the plan under Services. If it can be cancelled, you do it there.'],
+        ['question' => 'When does my plan start?', 'answer' => 'Access follows a confirmed payment. You can see how far it is under Subscriptions.'],
+        ['question' => 'Where are my invoices?', 'answer' => 'Under Billing in your account, paid and unpaid.'],
+        ['question' => 'Can I cancel?', 'answer' => 'Open the plan under Subscriptions. If it can be cancelled, you do it there.'],
     ],
     'secure_title' => 'Clear prices',
     // Subscriptions as lanes in time, with a day that can be dragged.
