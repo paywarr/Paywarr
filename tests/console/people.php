@@ -15,6 +15,7 @@ use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Customer;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Staff;
 use Paymenter\Extensions\Others\PaywarrConsole\Person;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionActions;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow;
@@ -120,6 +121,8 @@ try {
     $check(str_contains((string) session('shop_access_notice'), 'awaiting review') && !User::where('email', 'new-person@example.com')->exists(), 'an application that waits lets somebody in');
     $invite = AdmissionWorkflow::invite('application', $apply, 'new-person@example.com', (int) $owner->id, bin2hex(random_bytes(32)), time(), time() + 3600);
     $check((new AdmissionStore)->replace($apply, $invite), 'not invited');
+    // As staff's own invitation does. Without it the place came from the one-time upgrade, which the container's scheduler may have done already.
+    (new AdmissionSeats)->reserveInvitation(AdmissionStore::key('new-person@example.com'), $invite['expires_at'], time());
     $someone = new class { public array $user = ['verified' => true, 'global_name' => 'Someone Else'];
         public function getId() { return '434343'; } public function getEmail() { return 'someone-else@example.com'; } public function getNickname() { return 'else'; } };
     $signIn($someone);
