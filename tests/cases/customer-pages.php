@@ -256,7 +256,7 @@ test('languages: placeholders are filled in, in both languages', function () {
 test('languages: the client area, the box and the Discord button follow the language', function () {
     $service = subscribed(settings());
     $actions = inLocale('da', fn () => labels(ext()->getActions($service, settings(), $service->propertyArray())));
-    same(['text:Status=Aktiv', 'text:Brugernavn=mette', 'button:Nulstil adgangskode', 'button:Åbn mediebiblioteket'], $actions, 'client area');
+    same(['text:Access=Aktiv', 'text:Brugernavn=mette', 'button:Nulstil adgangskode', 'button:Åbn mediebiblioteket'], $actions, 'client area');
     ok(str_contains(inLocale('da', fn () => ext()->bannerHtml(['state' => 'ready', 'key' => 'k'])), 'Din adgang er klar'), 'box');
     ok(str_contains(inLocale('da', fn () => ext()->discordLoginButton('https://x/login', '')), 'Log ind eller opret konto med Discord'), 'button');
 });

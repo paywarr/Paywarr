@@ -107,5 +107,7 @@ return function (?Service $one = null): array {
     return ['rows' => $line['rows'], 'says' => $says, 'today' => -$line['from'], 'days' => $line['days'], 'now' => $line['now'], 'ticks' => $ticks, 'more' => $more,
         // The first one with an end that is not late, and the ones that are.
         'next' => collect($line['rows'])->first(fn (array $row): bool => $row['end'] !== null && !$row['late']),
-        'late' => array_values(array_filter($line['rows'], fn (array $row): bool => $row['late'])), 'grace' => $grace];
+        'late' => array_values(array_filter($line['rows'], fn (array $row): bool => $row['late'])), 'grace' => $grace,
+        // Of a page of services, the ones that are not on the calendar.
+        'rest' => fn (iterable $services) => collect($services)->whereNotIn('id', array_column($rows, 'id'))];
 };

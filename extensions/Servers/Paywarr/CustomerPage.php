@@ -2,7 +2,10 @@
 
 namespace Paymenter\Extensions\Servers\Paywarr;
 
+use App\Models\Service;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
+use Throwable;
 
 /**
  * Draws Paywarr's customer pages. Each has a shared view, and a design may
@@ -16,6 +19,36 @@ final class CustomerPage
     public static function show(string $page, string $title, array $data = [], ?string $shared = null)
     {
         return view('layouts.app', ['slot' => self::html($page, ['title' => $title] + $data, $shared), 'title' => $title]);
+    }
+
+    /** A page with nothing on it: why, and one button to go on with ([label, url]; null: next()). */
+    public static function blank(string $text, ?array $button = null): HtmlString
+    {
+        $button ??= self::next();
+
+        return new HtmlString('<p style="opacity:.8">' . e($text) . '</p>' . ($button ? self::button(...$button) : ''));
+    }
+
+    public static function button(string $label, string $url): string
+    {
+        return '<p style="margin-top:1rem"><a class="bg-primary text-white font-semibold rounded-lg px-4 py-2" style="display:inline-block;text-decoration:none" href="' . e($url) . '">' . e($label) . '</a></p>';
+    }
+
+    /** What the customer can do next: watch, see to a subscription ($setup: their user is not there yet), or choose one. */
+    public static function next(bool $setup = false): array
+    {
+        try {
+            $services = Service::where('user_id', Auth::id())->whereIn('status', ['active', 'suspended', 'pending'])->with('product.server')->get();
+            $runs = $services->contains(fn ($service) => $service->status === 'active' && $service->product?->server?->extension === 'Paywarr');
+
+            return match (true) {
+                $runs && !$setup => [Paywarr::t('See what you can watch'), route('extensions.wizarr.watch')],
+                $services->isNotEmpty() => [Paywarr::t('Your subscriptions'), route('services')],
+                default => [Paywarr::t('See subscriptions'), route('home') . '#subscriptions'],
+            };
+        } catch (Throwable $e) {
+            return []; // the text is enough
+        }
     }
 
     public static function html(string $page, array $data, ?string $shared = null): HtmlString

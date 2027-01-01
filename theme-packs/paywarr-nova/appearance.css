@@ -72,7 +72,7 @@ body[data-paywarr-theme="paywarr-nova"]:not([data-pw-background]) > .ag-backdrop
 .nv-next { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-width: 0; min-height: 62px; padding: 0 8px 0 20px; overflow: hidden; border-radius: var(--nv-r2); background: var(--nv-deep); } .nv-next p { display: grid; min-width: 0; line-height: 1.35; } .nv-next p > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .nv-next small { color: var(--nv-mut); }
 .nv-next::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: linear-gradient(90deg, var(--nv-sea), var(--nv-ice)); transform: scaleX(var(--nv-v, 0)); transform-origin: 0 0; transition: transform .8s var(--nv-ease); } .nv-next.is-due { box-shadow: inset 4px 0 var(--nv-due); }
 /* What other parts of Paywarr keep at the bottom of the window stands on top of the deck */
-body:has(.nv-deck) :is(#wizarr-banner, #paywarr-ask, .paywarr-seasons-toggle) { bottom: calc(var(--nv-deck) + 8px) !important; }
+body:has(.nv-deck) :is(#wizarr-banner, .paywarr-seasons-toggle) { bottom: calc(var(--nv-deck) + 8px) !important; }
 
 /* Buttons and states */
 .nv-btn, .wh-v2 .nv-shell .ag-button, .wh-v2 .nv-shell .bg-primary.text-white:is(button, a) { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 22px; overflow: hidden; border-radius: var(--nv-r2); font: 480 1rem/1.25 var(--nv-font); text-align: center; cursor: pointer; transition: background .2s, box-shadow .2s, transform .2s var(--nv-ease); }

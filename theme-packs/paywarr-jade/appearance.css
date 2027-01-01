@@ -85,7 +85,7 @@ body[data-paywarr-theme="paywarr-jade"]:not([data-pw-background]) > .ag-backdrop
 @media (max-width: 1023px) {
     body[data-paywarr-theme="paywarr-jade"]:has(.jd-tabs) { --jd-deck: calc(66px + env(safe-area-inset-bottom)); } html:has(> body[data-paywarr-theme="paywarr-jade"] .jd-tabs) { scroll-padding-block: 84px 90px; }
     /* What other parts of Paywarr keep at the bottom of the window stands on top of the bar */
-    body:has(.jd-tabs) :is(#wizarr-banner, #paywarr-ask, .paywarr-seasons-toggle) { bottom: calc(var(--jd-deck) + 8px) !important; }
+    body:has(.jd-tabs) :is(#wizarr-banner, .paywarr-seasons-toggle) { bottom: calc(var(--jd-deck) + 8px) !important; }
     /* While something is being written the bar is out of the way of the keyboard. */
     body:has(.jd-main :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea):focus) .jd-tabs, body:has(.jd-main .CodeMirror-focused) .jd-tabs { display: none; }
 }

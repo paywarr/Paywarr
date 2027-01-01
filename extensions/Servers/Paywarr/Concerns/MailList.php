@@ -209,7 +209,7 @@ trait MailList
 
     /**
      * Customers who made their account before the mail list existed are asked
-     * once, in the client area: "News and offers by mail?" Yes / No thanks.
+     * once, on Home: "News and offers by mail?" Yes / No thanks.
      * Not by mail (asking for consent by mail is marketing in itself).
      */
     public function renderMailListAsk(): array
@@ -221,8 +221,7 @@ trait MailList
             }
             // From when accounts get the question at sign-up; older ones are asked here.
             $since = (int) Cache::rememberForever('paywarr:mail-list-since', fn () => self::storeGet('mail_list_since') ?: tap(time(), fn ($t) => self::storePut('mail_list_since', $t)));
-            if (request()->routeIs('cart') || request()->is('admin*')
-                || $this->propertyValue($user, self::PROP_MAIL_LIST) !== null
+            if ($this->propertyValue($user, self::PROP_MAIL_LIST) !== null
                 || ($this->timestampOf($user->created_at ?? null) ?? time()) >= $since) {
                 return [];
             }
@@ -237,27 +236,17 @@ trait MailList
     {
         $e = fn ($v) => e((string) $v);
 
-        return '<div id="paywarr-ask" class="bg-background-secondary" role="dialog" aria-labelledby="paywarr-ask-title" style="position:fixed;left:1rem;bottom:1rem;z-index:60;max-height:calc(100vh - 2rem);max-height:calc(100dvh - 2rem);overflow:auto;max-width:22rem;width:calc(100% - 2rem);box-sizing:border-box;border-radius:1rem;padding:1.1rem 1.2rem;border:1px solid rgba(127,127,127,.3);box-shadow:0 12px 40px rgba(0,0,0,.45)">'
-            . '<div id="paywarr-ask-title" style="font-weight:700;margin-bottom:.3rem">' . $e(self::t('News and offers by mail?')) . '</div>'
+        return '<section id="paywarr-ask" class="bg-background-secondary" aria-labelledby="paywarr-ask-title" style="display:flex;flex-wrap:wrap;gap:.8rem 1.5rem;align-items:center;justify-content:space-between;margin:1.5rem 0;box-sizing:border-box;border-radius:1rem;padding:1.1rem 1.2rem;border:1px solid rgba(127,127,127,.3)">'
+            . '<div style="flex:1 1 16rem"><h2 id="paywarr-ask-title" style="font-size:1rem;font-weight:700;margin:0 0 .3rem">' . $e(self::t('News and offers by mail?')) . '</h2>'
             . '<div role="alert" hidden>' . $e(self::t('Please reload the page and try again.')) . '</div>'
-            . '<div style="font-size:.9rem;opacity:.8;margin-bottom:.8rem">' . $e(self::t('Offers, movie nights and what\'s new on the server. You can stop any time under Account.')) . '</div>'
+            . '<div style="font-size:.9rem;opacity:.8">' . $e(self::t('Offers, movie nights and what\'s new on the server. You can stop any time under Account.')) . '</div></div>'
             . '<div style="display:flex;gap:.5rem;flex-wrap:wrap"><button type="button" data-on="1" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . $e(self::t('Yes please')) . '</button>'
-            . '<button type="button" data-on="0" class="border border-neutral rounded-lg px-4 py-2">' . $e(self::t('No thanks')) . '</button></div></div>'
+            . '<button type="button" data-on="0" class="border border-neutral rounded-lg px-4 py-2">' . $e(self::t('No thanks')) . '</button></div></section>'
             . '<script>(function(){'
             . 'const url=' . json_encode($url) . ',thanks=' . json_encode(self::t('Thank you!')) . ';'
             . <<<'HTML'
 const box = document.getElementById('paywarr-ask');
 if (!box) return;
-// On a phone it stands last in the page, so it covers nothing. "static" also outlives a design's own "bottom".
-const phone = matchMedia('(max-width: 767px)');
-const place = () => {
-    const page = phone.matches && document.querySelector('main');
-    (page || document.body).append(box);
-    Object.assign(box.style, page ? {position: 'static', maxWidth: 'none', width: 'auto', margin: '1rem max(0px,calc((100% - 100vw + 2rem) / 2))', boxShadow: 'none'}
-        : {position: 'fixed', maxWidth: '22rem', width: 'calc(100% - 2rem)', margin: '', boxShadow: '0 12px 40px rgba(0,0,0,.45)'});
-};
-place();
-phone.addEventListener('change', () => box.isConnected && place());
 const buttons = box.querySelectorAll('button[data-on]');
 const error = box.querySelector('[role=alert]');
 buttons.forEach(button => button.addEventListener('click', async () => {

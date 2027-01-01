@@ -115,14 +115,14 @@ test('client area shows the sign-up button while the invitation is unused', func
     $data = ext()->createServer($service, settings(), []);
     $actions = ext()->getActions($service, settings(), $service->propertyArray());
 
-    same(['text:Status=Waiting for you to create your user', 'button:Create your user', 'button:Problems? Get a new link'], labels($actions), 'actions');
+    same(['text:Access=Waiting for you to create your user', 'button:Create your user', 'button:Problems? Get a new link'], labels($actions), 'actions');
     same($data['invite_url'], acts($actions)[1]['url'], 'button target');
 });
 test('client area switches to "active" once redeemed, and then stops calling Wizarr', function () {
     $service = subscribed(settings());
 
     $actions = ext()->getActions($service, settings(), $service->propertyArray());
-    same(['text:Status=Active', 'text:Username=mette', 'button:Reset password', 'button:Open the media library'], labels($actions), 'actions');
+    same(['text:Access=Active', 'text:Username=mette', 'button:Reset password', 'button:Open the media library'], labels($actions), 'actions');
     same('1:mette:jellyfin', grantProp($service, 'wizarr_users'), 'user recorded with its server type');
 
     stub('/_test/clear-requests');
@@ -142,7 +142,7 @@ test('an expired link can be renewed by the customer', function () {
     stub('/_test/expire', ['code' => $old['invite_code']]);
 
     $actions = ext()->getActions($service, settings(), $service->propertyArray());
-    same(['text:Status=Your invitation link has expired', 'button:Get a new invitation link'], labels($actions), 'actions');
+    same(['text:Access=Your invitation link has expired', 'button:Get a new invitation link'], labels($actions), 'actions');
     same('renewInvitation', acts($actions)[1]['function'], 'button calls the extension');
 
     $url = ext()->renewInvitation($service, settings(), $service->propertyArray());

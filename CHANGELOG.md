@@ -4,6 +4,10 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- **Subscriptions are easier to read.** A subscription's page says *Subscription* for whether it runs and *Access* for the media server, which were both called Status.
+  Paywarr Default shows each subscription once. The designs use one word for one thing in English: Subscriptions, Billing and Support; other languages and a shop's own
+  wording stay. An empty page (Challenge, Movie night, What's new, Friend pass, Save with yearly, My devices, My stats, a pause that is not possible) has one button to go on with.
+- **The question about news by mail is a card on Home** and no longer lies over menus and buttons on every page. A closed vote nobody took part in is not shown.
 - **Paywarr Console has a new menu:** ten areas (Overview, Customers, Sales, Money, Media, Communication, Experience, Insights, Settings, System) with 47 items instead
   of 82. Pages that belong together are tabs of one item. Every page, address, shortcut and right is as before, search finds pages by their older words too, and the
   classic admin is not changed ([where everything is](docs/admin-console.md#where-everything-is)).

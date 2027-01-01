@@ -254,6 +254,9 @@ final class Events
         $e = fn ($v) => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
         $options = array_values((array) ($vote['options'] ?? []));
         $open = self::running($vote, $now);
+        if (!$open && !array_sum($counts)) {
+            return ''; // a closed vote nobody took part in says nothing
+        }
         $html = '<section id="pws-vote" class="pws-event pws-vote bg-background-secondary border border-neutral" data-pws-vote="' . $e($vote['id'] ?? '') . '"><span class="pws-event-emoji" aria-hidden="true">🗳️</span><div class="pws-event-body">'
             . '<h2>' . $e($vote['question'] ?? '') . '</h2>'
             . (trim((string) ($vote['text'] ?? '')) !== '' ? '<p>' . nl2br($e($vote['text'])) . '</p>' : '');

@@ -335,7 +335,7 @@ body.wh-v2[data-paywarr-theme="paywarr-crimson"] .cr-pile .cr-face h2 { font-siz
     body.wh-v2[data-paywarr-theme="paywarr-crimson"] { --cr-bar: 58px; } .cr-top .cr-words { display: none; }
     body[data-paywarr-theme="paywarr-crimson"]:has(.cr-tabs) { --cr-dock: calc(64px + env(safe-area-inset-bottom)); } html:has(> body[data-paywarr-theme="paywarr-crimson"] .cr-tabs) { scroll-padding-block: 76px 88px; }
     /* Nothing that floats ends behind the dock, and the dock is out of the way while someone writes. */
-    body:has(.cr-tabs) :is(#wizarr-banner, #paywarr-ask, .paywarr-seasons-toggle) { bottom: calc(var(--cr-dock) + 8px) !important; }
+    body:has(.cr-tabs) :is(#wizarr-banner, .paywarr-seasons-toggle) { bottom: calc(var(--cr-dock) + 8px) !important; }
     body:has(.cr-main :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea):focus) .cr-tabs, body:has(.cr-main .CodeMirror-focused) .cr-tabs { display: none; }
 }
 @media (max-width: 480px) { .cr-top .cr-srv { display: none; } .cr-top .cr-wrap { gap: 8px; } .cr-tools { gap: 0; } .cr-brand a { gap: 8px; font-size: 1rem; font-stretch: 100%; } }

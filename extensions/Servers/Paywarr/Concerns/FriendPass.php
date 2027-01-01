@@ -219,9 +219,9 @@ trait FriendPass
         $e = fn ($v) => e((string) $v);
         $html = '<p style="margin-bottom:1rem">' . $e(self::t('Give a friend a free week on our media server, once a month. They get an invitation by mail; the week starts when they create their user.')) . '</p>';
         if (!$this->passOn()) {
-            $html .= '<p style="opacity:.8">' . $e(self::t('Friend passes are not available right now.')) . '</p>';
+            $html .= CustomerPage::blank(self::t('Friend passes are not available right now.'));
         } elseif (!$this->passService($user)) {
-            $html .= '<p style="opacity:.8">' . $e(self::t('Friend passes are for paying customers.')) . '</p>';
+            $html .= CustomerPage::blank(self::t('Friend passes are for paying customers.'));
         } elseif (($next = self::nextPassAt((int) $user->id)) !== null) {
             $html .= '<p class="bg-background-secondary" style="padding:.9rem 1.1rem;border-radius:.8rem">' . $e(self::t('You can give the next pass on :date.', ['date' => date(self::t('M j, Y'), $next)])) . '</p>';
         } else {

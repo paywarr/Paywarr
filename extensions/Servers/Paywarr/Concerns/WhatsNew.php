@@ -114,7 +114,7 @@ trait WhatsNew
     {
         $e = fn ($v) => e((string) $v);
         if ($published === []) {
-            return '<p style="opacity:.8">' . $e(self::t('Nothing yet. News about the service shows up here.')) . '</p>';
+            return (string) CustomerPage::blank(self::t('Nothing yet. News about the service shows up here.'));
         }
         $html = '<ol class="pw-news" style="list-style:none;margin:0;padding:0;display:grid;gap:.8rem">';
         foreach ($published as $item) {

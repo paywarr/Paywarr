@@ -156,6 +156,7 @@ settings stay in the document and nothing is drawn.
 | Part | What it gives |
 | --- | --- |
 | `data/calendar.php` | The customer's subscriptions on one line of days: used, left, what comes next, when each stops without a payment, and what to pay until a day. Of any trade. Read from Paymenter's own dates and settings |
+| `data/words.php` | Paymenter's English words the designs say otherwise (Services is Subscriptions). Replaced only where the text is still Paymenter's own, and only with a Paywarr design |
 | `data/timeline.php` | The arithmetic behind it, for any rows with days |
 | `data/days.php` | The customer's days with something on them: paid, to be paid again, a new period, ends or stops, from a day to a day. `data/due.php` is the arithmetic behind it |
 | `data/product.php` | One product: price, and from its own settings `facts` (access, media server, screens, people, trial, Discord), `points` and `words` (the description's list and text), `watch` (where it is watched). `components/offer` draws a product that is alone in its group; the design gives its card and button classes |

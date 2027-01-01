@@ -398,6 +398,7 @@ ok(str_contains($form, 'Pick &lt;one&gt;') && str_contains($form, 'value="tok&qu
 ok(str_contains(Events::voteHtml($v, $t, 1, true, '/x', 't'), 'You voted for &quot;Scarf &lt;x&gt;&quot;') && !str_contains(Events::voteHtml($v, $t, 1, true, '/x', 't'), '<form'), 'after voting: thanks, no form, no result yet');
 ok(str_contains(Events::voteHtml($v, $t, null, false, '/x', 't'), 'Customers with an active subscription can vote') && !str_contains(Events::voteHtml($v, $t, null, false, '/x', 't'), '<form'), 'not allowed: says who can');
 $closed = Events::voteHtml($v, $t + 20, 0, true, '/x', 't', [0 => 3, 1 => 1]);
+ok(Events::voteHtml($v, $t + 20, null, true, '/x', 't', []) === '', 'a closed vote nobody took part in is not shown');
 ok(str_contains($closed, '4 vote(s)') && str_contains($closed, 'width:75%') && str_contains($closed, '(your vote)') && !str_contains($closed, '<form'), 'a closed vote: the result, with the customer\'s own vote marked');
 
 // A planned effect and the preview's settings.

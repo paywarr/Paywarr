@@ -97,13 +97,13 @@ trait Gifts
     {
         $code = (string) ($properties[self::PROP_GIFT_CODE] ?? '');
         if ($code === '') {
-            return [$this->statusField(self::t('Your gift code is being made'))];
+            return [$this->statusField(self::t('Your gift code is being made'), self::t('Status'))];
         }
         $used = $this->giftUsed($properties);
         $expires = (int) ($properties[self::PROP_GIFT_EXPIRES] ?? 0);
         $actions = [
             ['type' => 'text', 'label' => self::t('Gift code'), 'text' => $code],
-            $this->statusField($used ? self::t('Used') : ($expires && $expires < time() ? self::t('Expired') : self::t('Not used yet, valid until :date', ['date' => date(self::t('M j, Y'), $expires)]))),
+            $this->statusField($used ? self::t('Used') : ($expires && $expires < time() ? self::t('Expired') : self::t('Not used yet, valid until :date', ['date' => date(self::t('M j, Y'), $expires)])), self::t('Status')),
         ];
         if (($sent = (string) ($properties[self::PROP_GIFT_SENT_TO] ?? '')) !== '') {
             $actions[] = ['type' => 'text', 'label' => self::t('Sent to'), 'text' => $sent];

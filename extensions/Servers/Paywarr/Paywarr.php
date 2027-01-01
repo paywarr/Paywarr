@@ -1314,6 +1314,7 @@ class Paywarr extends Server
         Event::listen('eloquent.deleted: App\Models\Gateway', fn (\App\Models\Gateway $gateway) => StaffGateways::has($gateway->extension) ? StaffGateways::put($gateway->extension, false) : null);
         require __DIR__ . '/routes.php';
         View::addNamespace('wizarr', __DIR__ . '/resources/views');
+        self::designWords();
         if (class_exists(\Livewire\Livewire::class)) {
             \Livewire\Livewire::component('paywarr-shop-application', AccessControl\ShopApplication::class);
         }
@@ -1387,7 +1388,6 @@ class Paywarr extends Server
         self::ensureMailListField();
         Event::listen('footer', fn () => AccessControl\ShopPortal::verificationFooter());
         Event::listen('footer', fn () => $this->renderCheckoutOptIn());
-        Event::listen('footer', fn () => $this->renderMailListAsk());
         // A friend's link: the note, and the code put in the cart (Loyalty).
         Event::listen('footer', fn () => $this->renderReferralNote());
 
@@ -1451,6 +1451,7 @@ class Paywarr extends Server
         // The customer's home: at the top in the Paywarr theme, at the bottom in others (shown once).
         Event::listen('pages.dashboard.paywarr', fn () => $this->renderDashboard());
         Event::listen('pages.dashboard', fn () => $this->renderDashboard());
+        Event::listen('pages.dashboard', fn () => $this->renderMailListAsk());
 
         // "Report a problem", for every customer with a subscription to report from.
         Event::listen('navigation.dashboard', fn () => [
@@ -2163,10 +2164,22 @@ class Paywarr extends Server
         return array_merge($actions, $watch);
     }
 
-    /** "Status: ..." or, with several servers, "Emby: ...". */
+    /** The words of Paywarr's designs over Paymenter's own English ones (themes/paywarr/data/words.php). */
+    public static function designWords(): void
+    {
+        if (!function_exists('config') || !str_starts_with((string) config('settings.theme'), 'paywarr') || !is_file($file = base_path('themes/paywarr/data/words.php'))) {
+            return;
+        }
+        $translator = app('translator');
+        // Asking for the old text also loads its file: lines added to one that is not loaded would be all it has.
+        $translator->addLines(array_map(fn (array $word): string => $word[1], array_filter(require $file,
+            fn (array $word, string $key): bool => $translator->get($key, [], 'en', false) === $word[0], ARRAY_FILTER_USE_BOTH)), 'en');
+    }
+
+    /** "Access: ..." (the subscription's own status is Paymenter's) or, with several servers, "Emby: ...". */
     private function statusField(string $text, string $server = ''): array
     {
-        return ['type' => 'text', 'label' => $server !== '' ? $server : 'Status', 'text' => $text];
+        return ['type' => 'text', 'label' => $server !== '' ? $server : self::t('Access'), 'text' => $text];
     }
 
     private function inviteButton(string $url, string $server = ''): array

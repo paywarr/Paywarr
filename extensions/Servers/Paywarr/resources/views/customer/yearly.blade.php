@@ -16,6 +16,6 @@
         @endif
     </div>
 @empty
-    <p style="opacity:.8">{{ $t('You have no subscription that can switch to yearly right now.') }}</p>
+    {{ \Paymenter\Extensions\Servers\Paywarr\CustomerPage::blank($t('You have no subscription that can switch to yearly right now.')) }}
 @endforelse
 @endsection

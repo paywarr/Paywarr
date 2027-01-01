@@ -2,7 +2,7 @@
 @extendsFirst(['customer.frame', 'wizarr::customer.frame'])
 @section('customer')
 @if (!$challenges)
-    <p style="opacity:.8">{{ $t('No challenge is running right now. We tell you when the next one starts.') }}</p>
+    {{ \Paymenter\Extensions\Servers\Paywarr\CustomerPage::blank($t('No challenge is running right now. We tell you when the next one starts.')) }}
 @endif
 @foreach ($challenges as $c)
     <div class="bg-background-secondary" style="border-radius:1rem;padding:1.2rem 1.4rem;margin-bottom:1rem">

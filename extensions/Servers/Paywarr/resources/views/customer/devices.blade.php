@@ -27,7 +27,7 @@
     @forelse ($services as $service)
         <div style="{{ $line }}"><div style="font-weight:600">{{ $service->product->name ?? '' }}</div><form method="post">@csrf<input type="hidden" name="password" value="{{ (int) $service->id }}"><button type="submit" class="bg-primary text-white font-semibold rounded-lg px-3 py-1">{{ $t('Choose a new password') }}</button></form></div>
     @empty
-        <p style="opacity:.8">{{ $t('No subscription yet.') }}</p>
+        {{ \Paymenter\Extensions\Servers\Paywarr\CustomerPage::blank($t('No subscription yet.')) }}
     @endforelse
 </div>
 @endsection

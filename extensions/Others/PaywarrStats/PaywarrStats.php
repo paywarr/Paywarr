@@ -1809,6 +1809,14 @@ class PaywarrStats extends Extension
         ];
     }
 
+    /** One button to go on with from an empty page; nothing when the numbers only can't be read. */
+    private function nextStep(?string $state): string
+    {
+        $page = \Paymenter\Extensions\Servers\Paywarr\CustomerPage::class;
+
+        return in_array($state, ['no_access', 'no_data'], true) && method_exists($page, 'next') && ($to = $page::next($state === 'no_access')) ? $page::button(...$to) : '';
+    }
+
     /** The page body. Styled with the theme's colour variables, so it fits any theme, light or dark. */
     public function pageHtml(?array $stats, string $posterBase = '/stats/poster/', string $name = '', ?array $year = null,
         string $period = '', string $pageUrl = '/stats'): string
@@ -1828,7 +1836,7 @@ class PaywarrStats extends Extension
                 default => self::t('Your statistics can\'t be loaded right now. Please try again later.'),
             };
 
-            return $html . '<p class="ps-card ps-note">' . $e($message) . '</p>' . ($year !== null && $year['plays'] > 0 ? $this->wrappedHtml($year) : '') . '</div>';
+            return $html . '<p class="ps-card ps-note">' . $e($message) . '</p>' . $this->nextStep($stats['state'] ?? null) . ($year !== null && $year['plays'] > 0 ? $this->wrappedHtml($year) : '') . '</div>';
         }
         foreach ($stats['missing'] ?? [] as $gone) {
             $html .= '<p class="ps-card ps-note">' . $e($gone['at'] !== null
