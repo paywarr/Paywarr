@@ -17,6 +17,17 @@ final class AdmissionActions
         return new AdmissionReview(new AdmissionStore);
     }
 
+    private static function mailKey(): string
+    {
+        return 'paywarr-admission-mail:' . auth()->id();
+    }
+
+    /** This staff member has sent as many decisions as one minute allows. */
+    public static function busy(): bool
+    {
+        return RateLimiter::tooManyAttempts(self::mailKey(), 30);
+    }
+
     /** Returns the mail transport result only after the decision commits. */
     public static function decide(string $action, string $email, ?int $version, int $days = 7): bool
     {
@@ -28,11 +39,10 @@ final class AdmissionActions
         $review->inspect($email);
         // A busy mail queue must never prevent an emergency revocation.
         if ($action !== 'revoke') {
-            $key = 'paywarr-admission-mail:' . auth()->id();
-            if (RateLimiter::tooManyAttempts($key, 30)) {
+            if (self::busy()) {
                 throw new DomainException('Too many decisions.');
             }
-            RateLimiter::hit($key, 60);
+            RateLimiter::hit(self::mailKey(), 60);
         }
         $issued = DB::transaction(function () use ($review, $action, $email, $version, $days): ?array {
             $current = $review->inspect($email);

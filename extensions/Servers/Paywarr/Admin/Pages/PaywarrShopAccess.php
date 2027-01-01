@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Paymenter\Extensions\Servers\Paywarr\Admin\Pages;
 
 use App\Models\User;
+use DomainException;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\Auth;
@@ -19,6 +20,7 @@ use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\OneTimeAccess;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\PoolFull;
 use Throwable;
 
 class PaywarrShopAccess extends Page
@@ -48,6 +50,9 @@ class PaywarrShopAccess extends Page
 
     // Applications & invitations: pending first.
     public string $recordState = 'pending';
+
+    /** Ticked applications on the open page, as "version:email": the version is what was on the screen. */
+    public array $picked = [];
 
     // Members & places: one searchable, paginated list.
     public string $seatSearch = '';
@@ -261,7 +266,7 @@ class PaywarrShopAccess extends Page
             $this->seatPage = 1;
         }
         if ($property === 'recordState') {
-            $this->cursors = [];
+            $this->cursors = $this->picked = [];
         }
     }
 
@@ -283,6 +288,13 @@ class PaywarrShopAccess extends Page
             // A payment not yet granted has no record; the place alone is shown then.
             $this->inspectAddress($email);
         }
+        $this->showDetail();
+    }
+
+    /** The details are above or below a long list: bring them into view, or a press on a row looks like nothing. */
+    private function showDetail(): void
+    {
+        $this->js("document.querySelector('[data-access-detail]')?.scrollIntoView({ block: 'nearest' })");
     }
 
     private function loadCopy(): void
@@ -347,6 +359,7 @@ class PaywarrShopAccess extends Page
             if ($record !== null) {
                 $this->selected = $record['email'];
                 $this->selectedVersion = $record['version'];
+                $this->showDetail();
 
                 return;
             }
@@ -374,7 +387,68 @@ class PaywarrShopAccess extends Page
         } else {
             array_pop($this->cursors);
         }
+        $this->picked = [];
         $this->selected = $this->selectedVersion = null;
+    }
+
+    /** Every application on the open page, or none when all are ticked. */
+    public function pickAll(): void
+    {
+        abort_unless(self::canAccess(), 403);
+        $all = [];
+        foreach ($this->pageOfRecords()['items'] as $item) {
+            if ($item['state'] === 'pending') {
+                $all[] = $item['version'] . ':' . $item['email'];
+            }
+        }
+        $this->picked = array_diff($all, $this->picked) === [] ? [] : $all;
+    }
+
+    /** The same decision for each ticked application, one at a time as by hand. What is not reached stays ticked. */
+    public function decidePicked(string $action): void
+    {
+        abort_unless(self::canAccess() && in_array($action, ['approve', 'decline'], true), 403);
+        $this->validate(['days' => ['required', 'integer', 'min:1', 'max:30'], 'picked' => ['array', 'max:25'], 'picked.*' => ['string', 'max:270', 'regex:/^[1-9]\d{0,9}:/']]);
+        $done = $changed = 0;
+        $stop = null;
+        $until = time() + 20; // Each one sends a mail while the page waits.
+        foreach ($this->picked as $i => $pick) {
+            if (AdmissionActions::busy()) {
+                $stop = __('Only 30 can be sent a minute. Wait a minute and press again.');
+            } elseif (time() >= $until) {
+                $stop = __('The mail server is slow. Press again to go on.');
+            }
+            if ($stop !== null) {
+                break;
+            }
+            [$version, $email] = explode(':', $pick, 2);
+            try {
+                $sent = AdmissionActions::decide($action, $email, (int) $version, $this->days);
+                $done++;
+                if (!$sent) {
+                    $stop = __('The mail to :email could not be sent. Check the mail settings before you go on.', ['email' => e($email)]); // A notification shows HTML.
+                }
+            } catch (PoolFull) {
+                $stop = __('No more places are free.');
+                break;
+            } catch (DomainException) {
+                $changed++;
+            } catch (Throwable $e) {
+                report($e);
+                $stop = __('Something went wrong, so the rest was left as it was.');
+                break;
+            }
+            unset($this->picked[$i]);
+        }
+        $this->picked = array_values($this->picked);
+        $this->cursors = $this->picked === [] ? [] : $this->cursors;
+        $this->selected = $this->selectedVersion = null;
+        $title = $action === 'approve' ? trans_choice('{0} No one was approved|{1} :count approved and invited|[2,*] :count approved and invited', $done)
+            : trans_choice('{0} No one was declined|{1} :count declined|[2,*] :count declined', $done);
+        $note = Notification::make()->title($title)->body(implode(' ', array_filter([$stop,
+            $changed ? trans_choice('{1} One had changed since and was left alone.|[2,*] :count had changed since and were left alone.', $changed) : null,
+            $this->picked ? trans_choice('{1} One is still ticked.|[2,*] :count are still ticked.', count($this->picked)) : null])));
+        ($stop === null && $changed === 0 ? $note->success() : $note->warning()->persistent())->send();
     }
 
     private function pageOfRecords(): array
@@ -408,10 +482,18 @@ class PaywarrShopAccess extends Page
             return;
         }
         $this->address = '';
-        $this->cursors = [];
-        $this->inspectAddress($email);
+        if (in_array($action, ['approve', 'decline'], true)) {
+            // Dealt with: out of the way, and the list stays where it was. Open only while a new code may be needed.
+            $this->picked = array_values(array_diff($this->picked, [$version . ':' . $email]));
+            $this->selected = $this->selectedVersion = null;
+        } else {
+            $this->cursors = [];
+        }
+        if (!$sent || !in_array($action, ['approve', 'decline'], true)) {
+            $this->inspectAddress($email);
+        }
         if ($sent) {
-            Notification::make()->title('Decision saved and email sent')->success()->send();
+            Notification::make()->title('Decision saved and email sent')->body(e($email))->success()->send();
         } else {
             Notification::make()->title('Decision saved, email not sent')->body(
                 in_array($action, ['invite', 'approve', 'resend'], true)

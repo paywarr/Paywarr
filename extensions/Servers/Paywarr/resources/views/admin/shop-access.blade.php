@@ -17,7 +17,11 @@
     .pw-access-admin p,.pw-access-admin small{color:var(--pa-mute)}
     .pw-access-admin .pa-danger,.pw-access-admin [role=alert]{color:var(--pa-alert)}
     .pw-access-admin .pa-list{display:grid;gap:.45rem}
-    .pw-access-admin button.pa-record{display:flex;text-align:start;justify-content:space-between;align-items:center;gap:.45rem;flex-wrap:wrap;font-weight:500;max-width:100%;min-width:0}
+    .pw-access-admin button.pa-record{display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:start;align-items:center;gap:.1rem .45rem;overflow-wrap:anywhere;font-weight:500;max-width:100%;min-width:0}
+    .pw-access-admin .pa-pick{display:flex;align-items:center;gap:.2rem;min-width:0}
+    .pw-access-admin .pa-pick label{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-inline-start:-.6rem;cursor:pointer}
+    .pw-access-admin .pa-pick input{width:1.25rem;height:1.25rem;accent-color:var(--pa-accent)}
+    .pw-access-admin .pa-pick .pa-record{flex:1}
     .pw-access-admin button.pa-link{background:none;border:0;padding:0;min-height:0;color:var(--pa-accent);text-decoration:underline;text-underline-offset:3px}
     .pw-access-admin .pa-seat{display:flex;justify-content:space-between;align-items:center;gap:.45rem;flex-wrap:wrap;padding:.55rem .9rem;border:1px solid var(--pa-line);border-radius:.55rem;min-width:0}
     .pw-access-admin .pa-record[aria-pressed=true]{border-color:var(--pa-accent)}
@@ -84,12 +88,25 @@
                         </div>
                         @error('lookup') <p role="alert">{{ $message }}</p> @enderror
                         @include('wizarr::admin.shop-access-detail')
+                @if($update && ($waiting = collect($records['items'])->where('state', 'pending')->count()))
+                    <div class="pa-row" data-picked="{{ count($picked) }}">
+                        <button type="button" wire:click="pickAll">{{ count($picked) >= $waiting ? __('Select none') : __('Select all on this page') }}</button>
+                        @if($picked)
+                            @if($issue)<button type="button" class="pa-primary" wire:click="decidePicked('approve')" wire:loading.attr="disabled" wire:confirm="{{ trans_choice('{1} Approve one application and email an invitation code?|[2,*] Approve :count applications and email each an invitation code?', count($picked)) }}">{{ __('Approve and invite') }} ({{ count($picked) }})</button>@endif
+                            <button type="button" class="pa-danger" wire:click="decidePicked('decline')" wire:loading.attr="disabled" wire:confirm="{{ trans_choice('{1} Decline one application and notify the applicant?|[2,*] Decline :count applications and notify each applicant?', count($picked)) }}">{{ __('Decline') }} ({{ count($picked) }})</button>
+                            <span role="status" wire:loading wire:target="decidePicked">{{ __('Sending…') }}</span>
+                        @endif
+                    </div>
+                @endif
                 <div class="pa-list" data-record-list>
                     @forelse($records['items'] as $item)
+                        <div class="pa-pick" wire:key="record-{{ $item['version'] }}-{{ $item['email'] }}">
+                        @if($update && $item['state'] === 'pending')<label><input type="checkbox" value="{{ $item['version'] }}:{{ $item['email'] }}" wire:model.live="picked" aria-label="{{ __('Select') }} {{ $item['email'] }}"></label>@endif
                         <button type="button" class="pa-record" wire:click="inspectAddress(@js($item['email']))" aria-pressed="{{ $selected === $item['email'] ? 'true' : 'false' }}">
-                            <span>{{ $item['email'] }}<br><small>{{ date('M j, Y H:i', $item['created_at']) }}</small></span>
+                            <span style="grid-column:1/-1">{{ $item['email'] }}</span><small>{{ date('M j, Y H:i', $item['created_at']) }}</small>
                             <span class="pa-state" data-state="{{ $item['state'] }}">{{ $item['expires_at'] && $item['expires_at'] <= time() ? __('Expired') : __(ucfirst($item['state'])) }}</span>
                         </button>
+                        </div>
                     @empty
                         <p>{{ __('No applications or invitations on this page.') }}</p>
                     @endforelse
@@ -170,7 +187,7 @@
                     </section>
                     <div class="pa-stack">
                         @if($seatDetail)
-                            <section aria-label="{{ __('Selected place') }}" data-seat-detail="{{ $seatDetail->state }}" wire:key="seat-detail-{{ $seatDetail->id }}-{{ $seatDetail->version }}">
+                            <section aria-label="{{ __('Selected place') }}" data-access-detail data-seat-detail="{{ $seatDetail->state }}" wire:key="seat-detail-{{ $seatDetail->id }}-{{ $seatDetail->version }}">
                                 <h2>{{ $seatDetailEmail ?? __('Unused invitation') }}</h2>
                                 <p>{{ __(\Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats::LABELS[$seatDetail->pool] ?? $seatDetail->pool) }} {{ __('place ·') }} {{ __(ucfirst($seatDetail->source)) }} · {{ __(['active' => 'In use', 'reserved' => 'Held', 'review' => 'Payment review', 'released' => 'Ended'][$seatDetail->state] ?? $seatDetail->state) }}</p>
                                 <p>

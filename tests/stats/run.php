@@ -2014,8 +2014,8 @@ test('year in review: the first week of December, each customer once, and one po
             }; }
         };
     }
-    $now = strtotime(date('Y') . '-12-02 11:17');
-    $year = (int) date('Y');
+    $year = 2026; // The year of the plays in the fixture.
+    $now = strtotime($year . '-12-02 11:17');
     $sent = [];
     $notify = function ($service, $title, $text, $button) use (&$sent) { $sent[] = [$service->user->email, $title]; return true; };
     $posts = [];
@@ -2130,7 +2130,7 @@ test('patterns and streaks: the page says which days they are from; with Tautull
     same([gmdate('Y-m-d', $now - 20 * 86400), gmdate('Y-m-d', $now - 600)], [$i['from'], $i['to']], 'patterns: the days of the latest plays');
     same([12, 1, gmdate('Y-m-d', $now - 364 * 86400)], [$i['longest_streak'], $i['current_streak'], $i['streak_from']], 'streaks: a year of daily totals');
     $html = (new PaywarrStats([]))->pageHtml($mine);
-    $range = date('M j', $now - 20 * 86400) . ' – ' . date('M j, Y', $now - 600);
+    $range = date(date('Y', $now - 20 * 86400) === date('Y', $now - 600) ? 'M j' : 'M j, Y', $now - 20 * 86400) . ' – ' . date('M j, Y', $now - 600);
     ok(!str_contains($html, 'Patterns are based on'), 'no profiles: nothing left that counts the latest plays only');
     $two = (new PaywarrStats([]))->pageHtml(['insights' => ['profiles' => ['' => 1, 'Kids' => 1]] + $i] + $mine);
     ok(str_contains($two, 'Patterns are based on your latest 2 plays, ' . $range . '.'), 'who watches, and the days it is from: ' . $range);
