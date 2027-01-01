@@ -19,8 +19,8 @@
             style="z-index:70;top:calc(12px + env(safe-area-inset-top));inset-inline:12px;margin-inline:auto;max-width:28rem">
             <template x-for="notification in $store.notifications.notifications" :key="notification.id">
                 <div x-show="notification.show" x-transition.opacity.duration.200ms x-on:click="$store.notifications.removeNotification(notification.id)"
-                    class="flex items-center gap-3 px-4 py-2 text-base bg-background-secondary border border-neutral rounded-md shadow-lg cursor-pointer"
-                    style="min-height:48px;pointer-events:auto" x-bind:style="{ borderInlineStart: '4px solid hsl(var(--color-' + (notification.type === 'success' ? 'success' : 'error') + '))' }">
+                    class="flex items-center gap-3 text-base bg-background-secondary border border-neutral rounded-md shadow-lg cursor-pointer"
+                    style="min-height:48px;padding:8px 16px;pointer-events:auto" x-bind:style="{ borderInlineStart: '4px solid hsl(var(--color-' + (notification.type === 'success' ? 'success' : 'error') + '))' }">
                     <span class="shrink-0" x-bind:style="{ color: 'hsl(var(--color-' + (notification.type === 'success' ? 'success' : 'error') + '))' }">
                         <x-ri-checkbox-circle-fill x-show="notification.type === 'success'" class="size-5" aria-hidden="true" />
                         <x-ri-error-warning-fill x-show="notification.type !== 'success'" class="size-5" aria-hidden="true" />
