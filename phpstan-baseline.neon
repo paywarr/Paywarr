@@ -174,11 +174,6 @@ parameters:
 			count: 1
 			path: /app/extensions/Servers/Paywarr/Admin/Pages/PaywarrSettings.php
 
-		-
-			message: '#^Offset ''Alerts and clean\-up''\|''Discord''\|''Loyalty''\|''Reminders''\|''Shop'' on array\{Shop\: array\{Storefront\: array\{''showcase'', ''coming_soon'', ''app_icon''\}, ''Requests and support''\: array\{''requests_page_for'', ''more_requests_url'', ''request_refund_days'', ''report_department''\}, ''Subscriptions and refunds''\: array\{''refund_action'', ''streams_over_limit''\}, ''Welcome email''\: array\{''welcome_mail'', ''welcome_text''\}\}, Reminders\: array\{''Invitations and renewals''\: array\{''remind_link'', ''remind_trial'', ''remind_renewal''\}, ''Abandoned carts''\: array\{''cart_reminder_hours'', ''cart_reminder_again…''\}, ''New titles and surveys''\: array\{''new_episodes'', ''news_day'', ''news_mail'', ''survey''\}\}, Loyalty\: array\{''Subscription pauses''\: array\{''pause_per_year'', ''pause_max_days''\}, ''Referral rewards and friend passes''\: array\{''referral_percent'', ''referral_products'', ''referral_reward…'', ''friend_pass''\}, ''Returning customers''\: array\{''winback_days'', ''winback_percent'', ''winback_valid_days''\}, ''Anniversary rewards''\: array\{''anniversary_months'', ''anniversary_reward'', ''anniversary_amount''\}\}, Discord\: array\{''Community and sign\-in''\: array\{''discord_invite_url'', ''discord_guild_id'', ''discord_client_id'', ''discord_client…''\}, ''Bot and announcements''\: array\{''discord_bot_token'', ''discord_public_key'', ''announce_channel_id''\}, ''Membership rules''\: array\{''discord_gate_shop'', ''discord_suspend…'', ''discord_grace_hours''\}\}, ''Alerts and clean\-up''\: array\{''Alerts and heartbeat''\: array\{''alert_webhook'', ''heartbeat_url''\}, ''Unused media accounts''\: array\{''cleanup_disable_days'', ''cleanup_delete_days''\}\}\} on left side of \?\? always exists and is not nullable\.$#'
-			identifier: nullCoalesce.offset
-			count: 1
-			path: /app/extensions/Servers/Paywarr/Admin/Pages/PaywarrSettings.php
 
 		-
 			message: '#^Ternary operator condition is always true\.$#'

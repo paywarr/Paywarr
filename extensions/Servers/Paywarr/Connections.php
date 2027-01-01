@@ -84,8 +84,12 @@ final class Connections
                 'test' => fn (array $v): array => self::watched(new TautulliClient($v['tautulli_url'], $v['tautulli_api_key'], 8))],
             'discord' => ['name' => 'Discord community', 'icon' => 'ri-discord-line', 'group' => 'community', 'several' => false, 'about' => 'Sign-in, roles and announcements for members.',
                 'keys' => ['discord_bot_token', 'discord_guild_id', 'discord_client_id', 'discord_client_secret', 'discord_invite_url', 'announce_channel_id', 'discord_public_key'],
-                'needs' => ['discord_guild_id', 'discord_client_id', 'discord_client_secret', 'discord_bot_token'], 'start' => ['discord_bot_token'], 'more' => ['discord_public_key'],
+                // The bot and the server are only for membership, roles and messages: signing in works without them.
+                'needs' => ['discord_client_id', 'discord_client_secret'], 'start' => ['discord_client_id', 'discord_client_secret', 'discord_bot_token'], 'more' => ['discord_public_key'],
                 'test' => function (array $v): array {
+                    if (trim((string) ($v['discord_bot_token'] ?? '')) === '') {
+                        return ['unsure' => true, 'text' => 'Customers can sign in with Discord. It is tried the first time somebody does. Membership, roles and messages also need the bot.'];
+                    }
                     $discord = new DiscordClient($v['discord_bot_token'], timeout: 8);
                     $guilds = $discord->guilds();
                     $options = ['discord_guild_id' => $guilds];
@@ -513,7 +517,7 @@ final class Connections
             return ['text' => 'There is nothing to test here. It is used the next time something happens.', 'ok' => true, 'unsure' => true] + $answer;
         }
         // Discord finds the server and the channel itself once the bot answers.
-        if (array_filter($about['start'], fn (string $key) => trim((string) ($values[$key] ?? '')) === '') !== []) {
+        if (array_filter(array_intersect($about['start'], $about['needs']), fn (string $key) => trim((string) ($values[$key] ?? '')) === '') !== []) {
             return ['text' => 'Fill in the address and the key first.'] + $answer;
         }
         try {

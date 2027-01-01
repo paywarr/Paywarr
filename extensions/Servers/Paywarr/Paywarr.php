@@ -509,6 +509,18 @@ class Paywarr extends Server
                 'description' => 'Shown to customers who are not members yet.',
             ],
             [
+                'name' => 'sign_in_with',
+                'label' => 'Customers sign in with',
+                'type' => 'select',
+                'default' => 'both',
+                'options' => [
+                    ['value' => 'both', 'label' => 'Discord, or email and password'],
+                    ['value' => 'discord', 'label' => 'Discord'],
+                    ['value' => 'email', 'label' => 'Email and password'],
+                ],
+                'description' => 'How new accounts are made and what the login page shows. With Discord, accounts that exist can still use their password (also you and your team), behind a link on the login page. With email and password, customers can still connect Discord under Account. The customer does not have to be in your Discord server. Needs the Client ID and Client Secret of your Discord application; without them it is always email and password.',
+            ],
+            [
                 'name' => 'discord_gate_shop',
                 'label' => 'Only Discord members can see the shop',
                 'type' => 'checkbox',
@@ -957,6 +969,7 @@ class Paywarr extends Server
                 'label' => 'Discord bot token',
                 'type' => 'password',
                 'required' => false,
+                'description' => 'Only for membership, roles, messages and announcements. Signing in with Discord works without it.',
                 'encrypted' => true,
             ],
             [
@@ -1060,9 +1073,9 @@ class Paywarr extends Server
                 if (!$discord->isMember((string) $this->config('discord_guild_id'), $discord->botUserId())) {
                     return 'The server answered. Invite the Discord bot to your Discord server.';
                 }
-            } elseif ($filled = $this->filledDiscordSettings()) {
+            } elseif (($filled = $this->filledDiscordSettings()) && !($this->discordSignInReady() && count($filled) === 2)) {
                 // Often a browser's password filling put something in a Discord field.
-                return __('The server answered, but some Discord fields are filled in and others not (filled: :fields). Without Discord, empty those fields in the Discord settings (the browser may have filled them in); with Discord, fill in all four.',
+                return __('The server answered, but some Discord fields are filled in and others not (filled: :fields). Without Discord, empty those fields in the Discord settings (the browser may have filled them in); with Discord, fill in all four (or only the Client ID and Client Secret, to sign in with Discord and nothing more).',
                     ['fields' => implode(', ', array_map(fn ($label) => __($label), $filled))]);
             }
 
@@ -1413,6 +1426,8 @@ class Paywarr extends Server
         app('router')->pushMiddlewareToGroup('web', ShopGate::class);
         // Lets a theme hide the product list on the front page (see "For theme authors" in the README).
         app()->bind('wizarr.shopLocked', fn () => ShopGate::locked());
+        // 'both', 'discord' or 'email': which way in the login and register pages show.
+        app()->bind('wizarr.signInWith', fn () => $this->signInWith());
         app()->bind('wizarr.guestLocked', fn () => ShopGate::guestLocked());
         // And every purchase again inside its transaction, whatever the page or theme.
         AccessControl\AdmissionGuard::register();
@@ -1509,11 +1524,11 @@ class Paywarr extends Server
             return $items;
         });
 
-        if ($this->discordConfigured()) {
+        if ($this->discordSignInReady()) {
             // Under the login form, and under the sign-up form (themes that offer the
             // "auth.register" hook; Paymenter's default theme does not).
-            Event::listen('auth.login', fn () => ['view' => $this->discordLoginButton(label: self::t('Log in or create an account with Discord'))]);
-            Event::listen('auth.register', fn () => ['view' => $this->discordLoginButton(label: self::t('Create an account with Discord'))]);
+            Event::listen('auth.login', fn () => ['view' => $this->signInWith() === 'email' ? '' : $this->discordLoginButton(label: self::t('Log in or create an account with Discord'))]);
+            Event::listen('auth.register', fn () => ['view' => $this->signInWith() === 'email' ? '' : $this->discordLoginButton(label: self::t('Create an account with Discord'))]);
 
             Event::listen('navigation.account', fn () => [
                 'name' => 'Discord',

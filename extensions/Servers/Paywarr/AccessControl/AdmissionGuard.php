@@ -14,6 +14,7 @@ use Illuminate\Auth\Events\Verified;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Event;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
 
 /**
  * Admission at the purchase transaction boundary, for every product (not
@@ -43,6 +44,7 @@ final class AdmissionGuard
             return;
         }
         self::$registered = true;
+        User::creating(fn () => ShopGate::$extension?->refuseOtherSignUps());
         User::creating(fn (User $user) => AdmissionRegistration::check($user));
         User::created(fn (User $user) => AdmissionRegistration::bind($user));
         Event::listen(Verified::class, function (Verified $event): void {

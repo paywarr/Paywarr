@@ -1,3 +1,4 @@
+@if(!app()->bound('wizarr.signInWith') || app('wizarr.signInWith') !== 'discord')
 <div class="flex flex-col md:grid md:grid-cols-2 gap-4">
     <x-form.input name="first_name" type="text" :label="__('general.input.first_name')"
         :placeholder="__('general.input.first_name_placeholder')" wire:model="first_name" required />
@@ -27,6 +28,9 @@
 <x-captcha :form="'register'" />
 
 <x-button.primary class="w-full mt-2">{{ __('auth.sign_up') }}</x-button.primary>
+@else
+@error('email')<p role="alert">{{ $message }}</p>@enderror
+@endif
 
 {{-- Paywarr: lets extensions add sign-up options, as "auth.login" does on the login page. --}}
 {!! hook('auth.register') !!}

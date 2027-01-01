@@ -58,7 +58,7 @@ final class Quick
         return Action::make('add-' . $type)->label(__('Connect :name', ['name' => __($about['name'])]))->icon('ri-add-line')->slideOver()->modalWidth('lg')->visible(fn () => Connection::canAccess())
             ->modalHeading(__('Connect :name', ['name' => __($about['name'])]))->modalDescription(__($about['about']))->modalSubmitActionLabel(__('Test and save'))
             ->schema([TextInput::make('name')->label('Name')->required()->maxLength(60)->default(__($about['name'])),
-                ...array_map(fn (string $key, array $field) => FilamentInput::convert(['name' => $key, 'required' => true] + $field), array_keys($fields), $fields)])
+                ...array_map(fn (string $key, array $field) => FilamentInput::convert(['name' => $key, 'required' => in_array($key, $about['needs'], true)] + $field), array_keys($fields), $fields)])
             ->action(function (array $data, Set $set) use ($type, $then): void {
                 abort_unless(Connection::canAccess(), 403);
                 $values = array_diff_key($data, ['name' => 1]);

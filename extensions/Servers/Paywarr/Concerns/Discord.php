@@ -28,6 +28,7 @@ use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionCopy;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionGuard;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionRegistration;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
@@ -119,14 +120,14 @@ trait Discord
     /** GET /paywarr/discord - the customer's Discord status page. */
     public function discordPage()
     {
-        abort_unless($this->discordConfigured(), 404);
+        abort_unless($this->discordSignInReady(), 404);
 
         $user = Auth::user();
         $discordId = $this->propertyValue($user, self::PROP_DISCORD_ID);
         $member = null;
         $error = false;
 
-        if ($discordId) {
+        if ($discordId && $this->discordConfigured()) {
             try {
                 $member = $this->discord()->isMember((string) $this->config('discord_guild_id'), $discordId);
                 // "I have joined - check again" must open the shop straight away.
@@ -146,6 +147,7 @@ trait Discord
             'name' => $this->propertyValue($user, self::PROP_DISCORD_NAME),
             'member' => $member,
             'error' => $error,
+            'asksMembership' => $this->discordConfigured(),
             'inviteUrl' => trim((string) $this->config('discord_invite_url')),
         ], 'wizarr::discord');
     }
@@ -153,7 +155,7 @@ trait Discord
     /** GET /paywarr/discord/connect - off to Discord to log in. */
     public function discordConnect()
     {
-        abort_unless($this->discordConfigured(), 404);
+        abort_unless($this->discordSignInReady(), 404);
 
         Session::put('wizarr.discord.intent', 'link');
 
@@ -164,7 +166,7 @@ trait Discord
     /** GET /wizarr/discord/callback - back from Discord. */
     public function discordCallback()
     {
-        abort_unless($this->discordConfigured(), 404);
+        abort_unless($this->discordSignInReady(), 404);
         $intent = Session::pull('wizarr.discord.intent', 'link');
 
         try {
@@ -574,10 +576,32 @@ trait Discord
 
     /* ---------------- Log ind med Discord ---------------- */
 
+    /** How customers get in: 'both', 'discord' or 'email'. Never Discord without a working Discord. */
+    public function signInWith(): string
+    {
+        $with = $this->config('sign_in_with');
+
+        return !$this->discordSignInReady() ? 'email' : (in_array($with, ['discord', 'email'], true) ? $with : 'both');
+    }
+
+    /** With "Discord" only the Discord login makes accounts for guests, whatever page or theme sent the form. */
+    public function refuseOtherSignUps(): void
+    {
+        if (!$this->creatingFromDiscord && $this->signInWith() === 'discord' && !Auth::check() && !app()->runningInConsole()
+            && !AdmissionGuard::apiKeyAllows(['admin.users.create'])) {
+            throw ValidationException::withMessages(['email' => self::t('New accounts are made with Discord here.')]);
+        }
+    }
+
+    private bool $creatingFromDiscord = false;
+
     /** GET /paywarr/discord/login (guests): off to Discord, asking for the e-mail too. */
     public function discordLogin()
     {
-        abort_unless($this->discordConfigured(), 404);
+        abort_unless($this->discordSignInReady(), 404);
+        if ($this->signInWith() === 'email') {
+            return $this->backToLogin(self::t('Log in with your email and password.'));
+        }
         Session::put('wizarr.discord.intent', 'login');
 
         return $this->discordOAuth()->setScopes(['identify', 'email'])->redirect();
@@ -643,6 +667,7 @@ trait Discord
                 return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionCopy::texts()['discord_unknown'] ?: AdmissionRegistration::MESSAGE);
             }
             try {
+                $this->creatingFromDiscord = true;
                 $user = User::create([
                     'first_name' => $first,
                     'last_name' => $last,
@@ -652,6 +677,8 @@ trait Discord
                 ]);
             } catch (ValidationException) {
                 return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionCopy::texts()['discord_unknown'] ?: AdmissionRegistration::MESSAGE);
+            } finally {
+                $this->creatingFromDiscord = false;
             }
             // Discord has verified the address; asking again would only add a step.
             $user->forceFill(['email_verified_at' => now()])->save();
@@ -708,8 +735,8 @@ trait Discord
             : '';
 
         return '<div id="wizarr-discord-login" style="margin-top:1rem">'
-            . '<div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1rem;font-size:.8rem;color:hsl(var(--color-muted))">'
-            . '<span style="flex:1;height:1px;background:hsl(var(--color-neutral))"></span>' . $e(self::t('or')) . '<span style="flex:1;height:1px;background:hsl(var(--color-neutral))"></span></div>'
+            . ($this->signInWith() === 'discord' ? '' : '<div style="display:flex;align-items:center;gap:.75rem;margin-bottom:1rem;font-size:.8rem;color:hsl(var(--color-muted))">'
+            . '<span style="flex:1;height:1px;background:hsl(var(--color-neutral))"></span>' . $e(self::t('or')) . '<span style="flex:1;height:1px;background:hsl(var(--color-neutral))"></span></div>')
             . '<a href="' . $e($url) . '" style="box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:.5rem;width:100%;padding:.625rem 1rem;'
             . 'border-radius:.375rem;background:#4752C4;color:#fff;font-weight:600;font-size:.875rem;text-decoration:none">'
             . '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.79 19.79 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.74 19.74 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 0 0-.041-.106 13.1 13.1 0 0 1-1.872-.892.077.077 0 0 1-.008-.128c.126-.094.252-.192.372-.291a.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.099.246.198.373.292a.077.077 0 0 1-.006.127 12.3 12.3 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.84 19.84 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.157 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.157-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.157 2.418z"/></svg>'
@@ -733,6 +760,12 @@ trait Discord
     }
 
     private const DISCORD_SETTINGS = ['discord_guild_id', 'discord_client_id', 'discord_client_secret', 'discord_bot_token'];
+
+    /** Signing in needs only the Discord application: no server of your own, no bot and no membership. */
+    public function discordSignInReady(): bool
+    {
+        return trim((string) $this->config('discord_client_id')) !== '' && trim((string) $this->config('discord_client_secret')) !== '';
+    }
 
     /** All settings Discord needs are filled in. Reads $settings, or this server's own. */
     private function discordConfigured(?array $settings = null): bool
