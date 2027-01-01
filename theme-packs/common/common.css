@@ -112,3 +112,34 @@ body:has(#wizarr-banner:not([hidden], .is-in-page)) { padding-bottom: 9rem; }
 @media (max-width: 767px), (pointer: coarse) {
     body.wh-v2 :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea, .CodeMirror) { font-size: max(16px, 1rem); }
 }
+
+/* Account and its other pages: what it is at the side, what to do with it beside. A design gives the card (components/frame). */
+.pw-sets.pw-sets { display: block; padding: 0 clamp(18px, 3vw, 36px); }
+.pw-set { display: grid; grid-template-columns: minmax(0, 17rem) minmax(0, 1fr); gap: 20px clamp(28px, 5vw, 72px); padding-block: clamp(26px, 3vw, 36px); }
+.pw-set + .pw-set { border-top: 1px solid hsl(var(--color-neutral)); }
+.pw-set > header > h2 { font-size: 1.1rem; font-weight: 600; line-height: 1.3; } .pw-set > header > p, .pw-set-none, .pw-set-row small { color: hsl(var(--color-muted)); font-size: .92rem; line-height: 1.5; } .pw-set > header > p { margin-top: 6px; }
+.pw-set-form { display: grid; gap: 18px; max-width: 27rem; } .pw-set-form fieldset { margin: 0; } .wh-v2 > .fixed .pw-set-form, .pw-frame form.pw-set-form:has(> h1) { max-width: none; } .pw-set-pair { display: grid; grid-template-columns: minmax(0, 1fr) 8rem; gap: 14px; align-items: start; }
+.pw-set-row { display: flex; align-items: center; gap: 16px; min-height: 60px; padding-block: 10px; } .pw-set-row + .pw-set-row { border-top: 1px solid hsl(var(--color-neutral) / .7); } .pw-set > div > .pw-set-row:first-child { padding-top: 0; }
+.pw-set-row > div, .pw-set-row > b { flex: 1; } .pw-set-row b { font-weight: 550; overflow-wrap: anywhere; } .pw-set-row small { display: block; } .pw-set-row > :last-child { flex: none; } .pw-set-row > .pw-set-state:first-child { flex: 1; }
+a.pw-set-row:hover b { text-decoration: underline; text-underline-offset: 4px; }
+.pw-set-state { display: flex; align-items: center; gap: 9px; font-size: .95rem; } .pw-set-state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: hsl(var(--color-muted)); } .pw-set-state[data-on]::before { background: hsl(150 62% 42%); } .pw-set-state[data-bad]::before, .pw-set-wrong::before { background: hsl(var(--color-error, 0 72% 51%)); }
+.pw-set-wrong { color: hsl(var(--color-error, 0 72% 51%)); } .pw-set-act { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.pw-set-sum { font-size: clamp(2rem, 4vw, 2.75rem); font-weight: 600; line-height: 1.1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; } .pw-set-sum small { font-size: 1rem; font-weight: 400; letter-spacing: 0; }
+.pw-set-qr { display: grid; justify-items: center; gap: 12px; margin-block: 20px; text-align: center; } .pw-set-qr img { padding: 10px; background: #fff; border-radius: 10px; } .pw-set-qr code { overflow-wrap: anywhere; }
+.pw-set-switches { display: grid; grid-template-columns: minmax(0, 1fr) 6rem 6rem; min-height: 52px; } .pw-set-switches > span { display: grid; justify-items: center; text-align: center; } .pw-set-switches > span > i { display: none; } .pw-set-switches[aria-hidden] { min-height: 0; padding-bottom: 10px; color: hsl(var(--color-muted)); font-size: .92rem; }
+.pw-code { font-size: 1.6rem !important; letter-spacing: .4em; text-align: center; font-variant-numeric: tabular-nums; }
+.pw-back { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; color: hsl(var(--color-muted)); } .pw-back svg { width: 18px; height: 18px; } .pw-back:hover { color: hsl(var(--color-base)); }
+/* Paymenter's lists lose the browser's arrow. */
+.wh-v2 main .pw-set-form select { appearance: auto; }
+/* Another plan: the plans as choices, the sum beside them. */
+.pw-swap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem); gap: clamp(20px, 3vw, 40px); align-items: start; }
+.pw-swap-plans { display: grid; gap: 12px; } .pw-swap-plans > legend { margin-bottom: 12px; font-size: 1.1rem; font-weight: 600; }
+.pw-swap-plan { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 20px 22px; border: 1px solid hsl(var(--color-neutral)); border-radius: var(--wh-radius, 12px); background: hsl(var(--color-background-secondary)); cursor: pointer; }
+.pw-swap-plan:hover { border-color: hsl(var(--color-base) / .4); } .pw-swap-plan:has(:checked) { border-color: hsl(var(--color-primary)); box-shadow: inset 0 0 0 1px hsl(var(--color-primary)); } .pw-swap-plan:has(:focus-visible) { outline: 2px solid hsl(var(--color-primary)); outline-offset: 3px; }
+.pw-swap-plan > input { width: 20px; height: 20px; accent-color: hsl(var(--color-primary)); } .pw-swap-plan b { font-size: 1.08rem; font-weight: 600; } .pw-swap-plan > span { display: flex; flex-wrap: wrap; gap: 0 10px; align-items: baseline; } .pw-swap-plan em { color: hsl(var(--color-muted)); font-size: .9rem; font-style: normal; } .pw-swap-plan strong { font-weight: 600; font-variant-numeric: tabular-nums; } .pw-swap-plan > .prose { grid-column: 2 / -1; max-width: 60ch; color: hsl(var(--color-muted)); font-size: .95rem; }
+.pw-swap-sum { position: sticky; top: 90px; display: grid; gap: 16px; padding: 22px; border: 1px solid hsl(var(--color-neutral)); border-radius: var(--wh-radius, 12px); background: hsl(var(--color-background-secondary)); } .pw-swap-sum dl > div { display: flex; justify-content: space-between; gap: 16px; padding-block: 8px; } .pw-swap-sum dt, .pw-swap-sum > p { color: hsl(var(--color-muted)); font-size: .95rem; } .pw-swap-sum dd { text-align: end; } .pw-swap-sum .pw-swap-total { margin-top: 8px; padding-top: 16px; border-top: 1px solid hsl(var(--color-neutral)); } .pw-swap-total dd { font-size: 1.3rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+@media (max-width: 900px) { .pw-set, .pw-swap { grid-template-columns: minmax(0, 1fr); } .pw-swap-sum { position: static; } }
+@media (max-width: 600px) {
+    .pw-set-switches { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding-block: 16px; } .pw-set-switches[aria-hidden] { display: none; } .pw-set-switches > b { grid-column: 1 / -1; } .pw-set-switches > span { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .pw-set-switches > span > i { display: inline; color: hsl(var(--color-muted)); font-size: .92rem; font-style: normal; }
+    .pw-set-form .ag-button { width: 100% !important; } .pw-swap-plan { grid-template-columns: auto minmax(0, 1fr); } .pw-swap-plan strong { grid-column: 2; }
+}

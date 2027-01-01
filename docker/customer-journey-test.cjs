@@ -1,6 +1,7 @@
 // What a customer needs to get through signing in, asking for help and paying, in one design (PAYWARR_PACK): messages where something
 // is missing, the passkey, what an invoice's total is made of, and a payment window that works with the keyboard alone.
 const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -244,10 +245,116 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
     });
     await context.close();
   }));
+  // What Paymenter's own pages can do, drawn by the design. Once and last: a new password logs the others out.
+  const words = 'Smoke-pass-12345';
+  const signIn = async (password) => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+    await context.route((url) => url.origin !== new URL(base).origin, (route) => route.abort());
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    page.on('pageerror', (e) => /^\w{20}$/.test(e.message) || problems.push(`account script: ${e.message}`));
+    await page.goto(`${base}/login`, { waitUntil: 'networkidle' });
+    await page.fill('input[type=email]', 'customer@example.com');
+    await page.fill('#password', password);
+    await page.locator('#login button[type=submit]').click();
+    await page.waitForURL((url) => url.pathname !== '/login');
+    return page;
+  };
+  const step = async (name, run) => { try { await run(); } catch (error) { problems.push(`account, ${name}: ${error.message.split('\n').slice(0, 8).join(' ')}`); } };
+  const page = await signIn(words);
+  const open = (url) => page.goto(base + url, { waitUntil: 'networkidle' });
+  const confirm = (name) => page.locator('.fixed').getByRole('button', { name, exact: true }).click();
+  await step('one heading and one menu on every page', async () => {
+    for (const url of ['/account', '/account/security', '/account/credits', '/account/payment-methods', '/account/notifications']) {
+      await open(url);
+      assert.equal(await page.locator('h1:visible').count(), 1, `headings on ${url}`);
+      assert.equal(await page.locator('.pw-subtabs a[aria-current=page]:visible').count(), 1, `the menu says where you are on ${url}`);
+    }
+  });
+  await step('changing plan', async () => {
+    await open(`/services/${service}/upgrade`);
+    const go = page.locator('.pw-swap-sum button');
+    assert.ok(await go.isDisabled(), 'the plan the customer has cannot be bought again');
+    await page.locator('.pw-swap-plan input').nth(1).check();
+    await page.waitForFunction(() => !document.querySelector('.pw-swap-sum button').disabled);
+    const sum = await page.locator('.pw-swap-sum').innerText();
+    assert.match(sum, /You get back/, 'a cheaper plan gives something back');
+    assert.doesNotMatch(sum, /-\d/, 'a sum below zero');
+  });
+  await step('notifications', async () => {
+    await open('/account/notifications');
+    const box = page.getByLabel(/^Mail: /).first();
+    const was = await box.isChecked();
+    await box.evaluate((el) => el.click());
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByText('preferences updated', { exact: false }).first().waitFor();
+    await open('/account/notifications');
+    assert.equal(await box.isChecked(), !was, 'the choice was not saved');
+  });
+  await step('a saved card', async () => {
+    await open('/account/payment-methods');
+    await page.getByRole('button', { name: 'Remove: Visa **** 4242' }).click();
+    await confirm('Yes, Remove');
+    await page.getByRole('button', { name: 'Remove: Visa **** 4242' }).waitFor({ state: 'detached' });
+  });
+  await step('logging out another device', async () => {
+    const other = await signIn(words);
+    await open('/account/security');
+    const rows = page.getByRole('button', { name: /^Log out: / });
+    const before = await rows.count();
+    await rows.first().click();
+    await page.waitForFunction((n) => document.querySelectorAll('[aria-label^="Log out: "]').length < n, before);
+    await other.context().close();
+  });
+  await step('a new password', async () => {
+    const change = async (from, to) => {
+      await open('/account/security');
+      for (const [field, value] of [['#current_password', from], ['#password', to], ['#password_confirmation', to]]) await page.fill(field, value);
+      await page.getByRole('button', { name: 'Change password' }).click();
+    };
+    await change('not-my-password-1', 'Other-pass-12345');
+    await page.getByText('password is incorrect').first().waitFor();
+    await change(words, 'Other-pass-12345');
+    await page.waitForFunction(() => document.querySelector('#current_password').value === '');
+    await (await signIn('Other-pass-12345')).context().close();
+    await change('Other-pass-12345', words);
+    await page.waitForFunction(() => document.querySelector('#current_password').value === '');
+  });
+  await step('two-factor', async () => {
+    const code = (secret, ahead = 0) => {
+      const bits = [...secret].map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0')).join('');
+      const time = Buffer.alloc(8);
+      time.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30000) + ahead));
+      const hash = crypto.createHmac('sha1', Buffer.from(bits.match(/.{8}/g).map((b) => parseInt(b, 2)))).update(time).digest();
+      return String((hash.readUInt32BE(hash[19] & 15) & 0x7fffffff) % 1e6).padStart(6, '0');
+    };
+    await open('/account/security');
+    await page.getByRole('button', { name: 'Enable two-factor authentication' }).click();
+    const secret = (await page.locator('.pw-set-qr code').innerText()).trim();
+    await page.fill('#two_factor_code', code(secret));
+    await page.locator('#two_factor_code').press('Enter');
+    await page.getByRole('button', { name: 'Disable two-factor authentication' }).waitFor();
+    const other = await signIn(words);
+    assert.match(other.url(), /2fa/, 'a code is asked for');
+    await other.fill('#code', '000000');
+    await other.locator('#code-error').waitFor();
+    await other.fill('#code', code(secret)); // The sixth digit sends it.
+    await other.waitForURL((url) => !/2fa/.test(url.pathname));
+    await other.context().close();
+    await page.getByRole('button', { name: 'Disable two-factor authentication' }).click();
+    await confirm('Disable two-factor authentication');
+    await page.getByRole('button', { name: 'Enable two-factor authentication' }).waitFor();
+  });
+  await step('adding credit', async () => {
+    await open('/account/credits');
+    await page.fill('#amount', '0.01'); // Too little: an invoice here would wait for the next design.
+    await page.getByRole('button', { name: 'Add credit' }).click();
+    await page.locator('#amount-error').waitFor();
+  });
   await browser.close();
   if (problems.length) {
     console.error(`${pack}: ${problems.length} problems in the customer's way\n  ${problems.join('\n  ')}`);
     process.exit(1);
   }
-  console.log(`${pack}: signing in, asking for help, subscriptions, invoices and the payment window passed`);
+  console.log(`${pack}: signing in, asking for help, subscriptions, invoices, the account pages and the payment window passed`);
 })();

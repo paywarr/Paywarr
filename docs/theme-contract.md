@@ -21,13 +21,14 @@ Read from Paymenter v1.5.9's routes, its default theme and Paywarr's extensions.
 | Catalog | `/products/{category}`, `/products/{category}/{product}` | `products/index`, `products/show` | Own views |
 | Order | `…/checkout`, `/cart` | `products/checkout`, `cart` | Own views around shared forms |
 | Sign-in | `/login`, `/register` | `auth/login`, `auth/register` | Own views around shared forms |
-| Sign-in, less used | `/2fa`, `/password/*`, `/email/verify` | Paymenter's default theme | Its page in the design's frame |
+| Sign-in, less used | `/2fa`, `/email/verify` | `theme-packs/common` (`auth/2fa`, `auth/verify-email`) | One view for every design, in its frame |
+| A new password | `/password/*` | Paymenter's default theme | Its page in the design's frame |
 | Member | `/dashboard`, `/services`, `/services/{id}` | `dashboard/*`, `services/*`, hooks `pages.dashboard.paywarr`, `pages.dashboard`, `paywarr.dashboard.cards` | Own views |
-| Upgrade | `/services/{id}/upgrade` | Paymenter's default theme | Its page in the design's frame |
+| Another plan | `/services/{id}/upgrade` | `theme-packs/common` (`services/upgrade`) | One view for every design, in its frame |
 | Billing | `/invoices`, `/invoices/{id}` | `invoices/*` | Own views around shared payment parts |
 | Support | `/tickets`, `/tickets/create`, `/tickets/{id}` | `tickets/*` | Own views around shared forms |
 | Account | `/account` | `client/account/index` | Own view around the shared form |
-| Account, more | `/account/security`, `credits`, `payment-methods`, `notifications` | Paymenter's default theme | Its page in the design's frame |
+| Account, more | `/account/security`, `credits`, `payment-methods`, `notifications` | `theme-packs/common` (`client/account/*`), built of `.pw-set` | One view for every design, in its frame |
 | Closed shop | `/shop-access` and Premium Access | Paywarr (`wizarr::client.*`) | The design's private navigation, shell and styles |
 | Extensions | Stats, Christmas calendar, requests, help, What's new, MoneroPay, BTCPay | The extension, in the design's layout | The design's shell, colors and `--pw-dash-*` variables |
 | Errors | 404, 500 | Paymenter's default theme | The design's shell and styles |
@@ -185,7 +186,7 @@ gives them, the modals and Paymenter's framed pages one structure; a design sets
 - `--pw-plain-width`, `--pw-plain-padding`, `--pw-plain-title`: the page and its heading.
 - `--pw-modal-radius`: the corners of modals (otherwise the design's own radius).
 - `.pw-subtabs`: the links between the account pages, from `<x-navigation.account-tabs />`. Every design shows them,
-  in its frame for `kind="account"` and on `client/account/index`, where its menu does not.
+  in its frame for `kind="account"` and on `client/account/index`.
 
 ### Drawing one of them yourself
 
