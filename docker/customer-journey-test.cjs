@@ -40,6 +40,30 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
       await page.getByLabel('Remember me').waitFor();
       await fits();
     });
+    const readable = async () => width < 768 && assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('input:not([type=checkbox], [type=radio], [type=range]), select, textarea')]
+      .filter((el) => el.checkVisibility() && parseFloat(getComputedStyle(el).fontSize) < 16).map((el) => el.id || el.name)), [], 'a phone zooms into these fields');
+    const described = (selector) => page.locator(selector).first().evaluate((el) => (el.getAttribute('aria-describedby') || '').split(' ').map((id) => document.getElementById(id)?.innerText || '').join(' | '));
+    await step('creating an account', async () => {
+      await open('/register');
+      const password = page.locator('#password');
+      assert.match(await described('#password'), /At least 8 characters, with letters and numbers/, 'what a password has to be is said first');
+      assert.deepEqual(await page.evaluate(() => ['first_name', 'email', 'password', 'password_confirm'].map((id) => document.getElementById(id).autocomplete)), ['given-name', 'email', 'new-password', 'new-password']);
+      for (const [field, value] of [['#first_name', 'New'], ['#last_name', 'Customer'], ['#email', `new-${width}@example.com`], ['#password', 'short'], ['#password_confirm', 'short']]) await page.fill(field, value);
+      const show = page.locator('button[aria-controls=password]');
+      assert.equal(await show.getAttribute('aria-label'), 'Show password');
+      await show.click();
+      assert.equal(await password.getAttribute('type'), 'text');
+      await password.press('Enter');
+      await page.locator('#password-error').waitFor();
+      await focused('#password');
+      assert.equal(await password.getAttribute('aria-invalid'), 'true');
+      assert.match(await described('#password'), /At least 8 characters.*\|.*at least 8/i);
+      assert.equal(await password.getAttribute('type') === 'text', await show.getAttribute('aria-pressed') === 'true', 'the button says what the field does');
+      const links = page.locator('main a[href$="/login"]');
+      assert.match(await links.last().evaluate((el) => getComputedStyle(el).textDecorationLine), /underline/);
+      await readable();
+      await fits();
+    });
     await open('/login');
     await page.fill('input[type=email]', 'customer@example.com');
     await page.fill('input[type=password]', 'Smoke-pass-12345');
@@ -81,6 +105,15 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
       await page.locator('#ticket-message-error').waitFor({ state: 'detached' });
       assert.equal(await page.locator(editor).getAttribute('aria-invalid'), null);
     });
+    await step('the bell and the password on the account', async () => {
+      await open('/account/security');
+      const bell = page.getByRole('button', { name: /Notifications/ }).first();
+      const box = await bell.boundingBox();
+      assert.ok(box.width >= 40 && box.height >= 40, `the bell is ${box.width} x ${box.height}`);
+      assert.match(await described('#password'), /At least 8 characters/);
+      assert.equal(await page.locator('#current_password').getAttribute('autocomplete'), 'current-password');
+      await readable();
+    });
     await step('what the total is made of', async () => {
       await open(`/invoices/${credited}`);
       const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
@@ -105,6 +138,14 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
       }
       for (const box of await page.locator('#paywarr-ask, #wizarr-banner').all()) assert.equal(await box.isVisible(), false, 'a box lies over the window');
       assert.ok(await page.evaluate(() => !!document.querySelector('main').closest('[inert]')), 'the page behind it can be used');
+      // A message while the window is open is over it, as wide as a phone, read aloud, and goes away when pressed.
+      await page.evaluate(() => window.Livewire.dispatch('notify', [{ message: 'The payment was refused.', type: 'error' }]));
+      const notice = page.locator('[role=status][data-pw-notices] > div');
+      await notice.waitFor();
+      assert.ok(await notice.evaluate((el) => !el.closest('[inert]')), 'the message is held back by the window');
+      if (width < 768) assert.ok((await notice.boundingBox()).width >= width - 30, 'the message is narrow');
+      await notice.click();
+      await notice.waitFor({ state: 'detached' });
       // What a payment provider adds while the window is open can be used.
       assert.ok(await page.evaluate(() => { const added = document.body.appendChild(document.createElement('div')); const inert = added.closest('[inert]'); added.remove(); return !inert; }));
       // Leaving asks first, as the cross does: no keeps the window.

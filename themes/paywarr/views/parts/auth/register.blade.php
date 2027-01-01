@@ -1,15 +1,15 @@
 @if(!app()->bound('wizarr.signInWith') || app('wizarr.signInWith') !== 'discord')
 <div class="flex flex-col md:grid md:grid-cols-2 gap-4">
     <x-form.input name="first_name" type="text" :label="__('general.input.first_name')"
-        :placeholder="__('general.input.first_name_placeholder')" wire:model="first_name" required />
+        :placeholder="__('general.input.first_name_placeholder')" wire:model="first_name" required autocomplete="given-name" />
     <x-form.input name="last_name" type="text" :label="__('general.input.last_name')"
-        :placeholder="__('general.input.last_name_placeholder')" wire:model="last_name" required />
+        :placeholder="__('general.input.last_name_placeholder')" wire:model="last_name" required autocomplete="family-name" />
 
     <x-form.input name="email" type="email" :label="__('general.input.email')"
-        :placeholder="__('general.input.email_placeholder')" required wire:model="email" divClass="col-span-2" />
+        :placeholder="__('general.input.email_placeholder')" required autocomplete="email" wire:model="email" divClass="col-span-2" />
 
     <x-form.input name="password" type="password" :label="__('general.input.password')" :placeholder="__('general.input.password_placeholder')"
-        wire:model="password" required />
+        wire:model="password" required :hint="__('At least 8 characters, with letters and numbers')" />
     <x-form.input name="password_confirm" type="password" :label="__('general.input.password_confirmation')"
         :placeholder="__('general.input.password_confirmation_placeholder')" wire:model="password_confirmation" required />
 
@@ -18,7 +18,7 @@
     @if(config('settings.tos'))
         <x-form.checkbox wire:model="tos" name="tos" required>
             {{ __('product.tos') }}
-            <a href="{{ config('settings.tos') }}" target="_blank" class="text-primary hover:text-primary/80">
+            <a href="{{ config('settings.tos') }}" target="_blank" class="text-primary underline hover:text-primary/80">
                 {{ __('product.tos_link') }}
             </a>
         </x-form.checkbox>
@@ -37,7 +37,7 @@
 
 <div class="text-base text-center rounded-md py-2 mt-6 text-sm">
     {{ __('auth.already_have_account') }}
-    <a class="text-sm text-secondary-500 text-secondary hover:underline" href="{{ route('login') }}" wire:navigate>
+    <a class="text-sm text-secondary-500 text-secondary underline" href="{{ route('login') }}" wire:navigate>
         {{ __('auth.sign_in') }}
     </a>
 </div>

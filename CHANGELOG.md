@@ -66,6 +66,10 @@ Paywarr continues its existing version series. Earlier releases remain available
   - An invoice shows its adjustments above the total, and a payment shows what was refunded. With Paymenter's setting for visible notes on, each note is listed too.
   - The payment window, and every other window, can be used with the keyboard and a screen reader: focus goes into it, stays there and comes back, and Escape does what
     the cross does. The question about news by mail no longer lies over it.
+  - Forms say what is wrong at the field, also to a screen reader, and the cursor goes to the first one. A password can be shown while it is typed, and what it has to be
+    is there from the start. Names, mail addresses and new passwords are filled in by the phone's own password manager.
+  - On a phone, pressing a field no longer zooms the page in Paywarr Default and Meridian. Messages are as wide as the screen, tell success from failure, are read
+    aloud and show over an open payment window. The bell has a name, and links in a sentence are underlined.
   - *Cancel subscription* says what it is and shows the day access ends, what happens after it, and that cancelling now gives no automatic refund. Cancelling itself
     works as before.
   - A product that stands alone in a narrow column (Ember) is stacked instead of squeezed.

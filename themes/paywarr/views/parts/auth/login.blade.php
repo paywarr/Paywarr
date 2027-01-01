@@ -12,7 +12,7 @@
     :placeholder="__('general.input.password_placeholder')" required hideRequiredIndicator wire:model="password" autocomplete="current-password" />
 <div class="flex flex-row">
     <x-form.checkbox name="remember" :label="__('auth.remember_me')" wire:model="remember" />
-    <a class="text-sm text-secondary-500 text-secondary hover:underline ml-auto"
+    <a class="text-sm text-secondary-500 text-secondary underline ml-auto"
         href="{{ route('password.request') }}">
         {{ __('auth.forgot_password') }}
     </a>
@@ -58,12 +58,12 @@
 @endif
 @if(app()->bound('wizarr.guestLocked') && app('wizarr.guestLocked'))
 <div class="text-center rounded-md py-2 mt-6 text-sm">
-    <a class="text-primary hover:underline" href="{{ route('extensions.wizarr.shop-access') }}">Return to shop access</a>
+    <a class="text-primary underline" href="{{ route('extensions.wizarr.shop-access') }}">Return to shop access</a>
 </div>
 @elseif(!config('settings.registration_disabled', false))
 <div class="text-base text-center rounded-md py-2 mt-6 text-sm">
     {{ __('auth.dont_have_account') }}
-    <a class="text-sm text-secondary-500 text-secondary hover:underline" href="{{ route('register') }}"
+    <a class="text-sm text-secondary-500 text-secondary underline" href="{{ route('register') }}"
         wire:navigate>
         {{ __('auth.sign_up') }}
     </a>

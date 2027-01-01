@@ -107,3 +107,8 @@ body:has(#wizarr-banner:not([hidden], .is-in-page)) { padding-bottom: 9rem; }
 
 /* While a window is open (components/modal), a box in the corner does not lie over it. */
 :is(#paywarr-ask, #wizarr-banner):is([inert], [inert] *) { visibility: hidden; }
+
+/* A phone zooms into a field whose text is smaller than this. */
+@media (max-width: 767px), (pointer: coarse) {
+    body.wh-v2 :is(input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea, .CodeMirror) { font-size: max(16px, 1rem); }
+}
