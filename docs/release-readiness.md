@@ -199,7 +199,7 @@ for a part payment, and a gate ajar without numbers when there is no count. All 
 
 | Area | Scope |
 |---|---|
-| Paymenter | 1.6.2 is pinned and **not yet approved for stable**: that takes the owner's word and its own line in `paymenter-compat.json` on the exact digest in `paymenter-candidate.json`. |
+| Paymenter | 1.6.3 is pinned and **not yet approved for stable**: that takes the owner's word and its own line in `paymenter-compat.json` on the exact digest in `paymenter-candidate.json`. |
 | Database | SQLite or MariaDB; matching pre-update database, key and uploads are required for rollback. |
 | Next Experience | The new customer pages, Media operations and Insights are tested against simulated services only ([what was not run](next-experience.md#n10-the-whole-check)). |
 | Media servers | Plex, Jellyfin, Emby and Silo have scenario coverage. Live provisioning, identity, suspension, recovery and revocation need authorized sandbox validation. |
