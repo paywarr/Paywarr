@@ -84,6 +84,13 @@ try {
     User::where('email', 'desk@example.com')->firstOrFail()->forceFill(['tfa_secret' => 'JBSWY3DPEHPK3PXP'])->saveQuietly();
     $shows(Livewire::test(Staff::class), ['desk@example.com', 'Two-step sign-in', 'Password only'], ['mia@example.com', 'JBSWY3DPEHPK3PXP']);
 
+    // Discord in a private shop, without an account: what to do next, and no account is made.
+    DB::table('properties')->updateOrInsert(['key' => AdmissionStore::MODE_KEY, 'model_type' => 'paywarr', 'model_id' => 0], ['name' => 'Shop admission mode', 'value' => '"application"']);
+    $who = new class { public array $user = ['verified' => true, 'global_name' => 'New Person'];
+        public function getId() { return '424242'; } public function getEmail() { return 'new-person@example.com'; } public function getNickname() { return 'new'; } };
+    $went = (new ReflectionMethod(Paywarr::class, 'finishDiscordSignIn'))->invoke(new Paywarr([]), $who);
+    $check(str_ends_with($went->getTargetUrl(), '/shop-access') && str_contains((string) session('shop_access_error'), 'Apply for access')
+        && !User::where('email', 'new-person@example.com')->exists(), 'Discord without an account says what to do: ' . session('shop_access_error'));
     // Several applications decided at once: each as by hand, and whoever is not reached stays ticked.
     $limit = 'paywarr-admission-mail:' . $owner->id;
     RateLimiter::clear($limit);

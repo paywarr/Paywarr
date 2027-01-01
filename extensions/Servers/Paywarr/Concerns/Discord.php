@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionCopy;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionRegistration;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
@@ -639,7 +640,7 @@ trait Discord
         if ($action === 'create') {
             [$first, $last] = $this->namesFromDiscord((string) ($raw['global_name'] ?? '') ?: (string) $account->getNickname());
             if (!AdmissionRegistration::allows($email)) {
-                return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionRegistration::MESSAGE);
+                return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionCopy::texts()['discord_unknown'] ?: AdmissionRegistration::MESSAGE);
             }
             try {
                 $user = User::create([
@@ -650,7 +651,7 @@ trait Discord
                     'password' => Hash::make(Str::random(48)),
                 ]);
             } catch (ValidationException) {
-                return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionRegistration::MESSAGE);
+                return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionCopy::texts()['discord_unknown'] ?: AdmissionRegistration::MESSAGE);
             }
             // Discord has verified the address; asking again would only add a step.
             $user->forceFill(['email_verified_at' => now()])->save();

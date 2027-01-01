@@ -39,6 +39,7 @@ Paywarr continues its existing version series. Earlier releases remain available
 - **Shop:** a sold-out product that takes names has a *Join the waiting list* button on the front page and in the product list, in every design.
 - **Applications and members:** a press on a person brings their details into view. They opened above or below the list, outside the screen on a phone or far down the list.
   Who is approved or declined leaves the page at once; only when the mail could not be sent do they stay open, for a new code.
+- **Signing in with Discord to a private shop** without an account now says what to do, not only that an invitation is required. The text can be changed under *Portal texts*.
 - **Viewing per customer shows the trend:** a small graph of the last 8 weeks for each customer, and the hours per week on the customer's card.
 - **Several applications at once:** tick them, or all on the page, and approve or decline them together. Each gets its own mail and code as before. It stops, and keeps the rest
   ticked, when no places are free or a mail cannot be sent.
