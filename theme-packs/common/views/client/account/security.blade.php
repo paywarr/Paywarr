@@ -16,7 +16,7 @@
                 @if($twoFactorEnabled)
                 <x-button.secondary class="!w-fit" x-on:click="$store.confirmation.confirm({
                     title: {{ Js::from(__('account.two_factor_authentication_disable')) }}, message: {{ Js::from(__('account.two_factor_authentication_disable_description')) }},
-                    confirmText: {{ Js::from(__('account.confirm')) }}, cancelText: {{ Js::from(__('account.cancel')) }}, callback: () => $wire.disableTwoFactor() })">{{ __('account.two_factor_authentication_disable') }}</x-button.secondary>
+                    confirmText: {{ Js::from(__('account.two_factor_authentication_disable')) }}, cancelText: {{ Js::from(__('account.cancel')) }}, callback: () => $wire.disableTwoFactor() })">{{ __('account.two_factor_authentication_disable') }}</x-button.secondary>
                 @else
                 <x-button.primary class="!w-fit" wire:click="enableTwoFactor">{{ __('account.two_factor_authentication_enable') }}</x-button.primary>
                 @endif
@@ -34,8 +34,6 @@
             @endif
         </div>
     </section>
-    {{-- Paymenter before 1.6.3 has no passkeys. --}}
-    @isset($passkeys)
     <section class="pw-set" x-data="passkeyManager">
         <header><h2>{{ __('account.passkeys') }}</h2><p>{{ __('account.passkeys_description') }}</p></header>
         <div>
@@ -62,7 +60,6 @@
             </div>
         </template>
     </section>
-    @endisset
     <section class="pw-set">
         <header><h2>{{ __('Where you are signed in') }}</h2><p>{{ __('Log out a device you do not know, and change your password.') }}</p></header>
         <div>

@@ -13,6 +13,7 @@ final class PaymentFeedbackFixture extends Gateway
 {
     public function getConfig($values=[]) { return []; }
     public function supportsBillingAgreements(): bool { return false; }
+    public function cancelBillingAgreement($agreement): bool { return true; }
     public function canUseGateway($total,$currency,$type,$items=[]): bool { return $type==='invoice'; }
     public function testConfig() { return true; }
     public function pay(Invoice $invoice,$total)

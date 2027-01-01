@@ -4,6 +4,10 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- **The account pages belong to the design.** Security, Credits, Payment methods and Notifications have one heading and one row of tabs, which Meridian lacked on a
+  computer, with what a thing is beside what to do with it. On a phone every notification switch says what it is for. Changing plan shows the plans as choices, cannot
+  be sent before another plan is chosen, and says what a cheaper plan gives back instead of a sum below zero. The code from an authenticator app is one field, which a
+  phone can fill in, and the page about confirming a mail address names the address. What the pages do is Paymenter's own, as before.
 - **Subscriptions are easier to read.** A subscription's page says *Subscription* for whether it runs and *Access* for the media server, which were both called Status.
   Paywarr Default shows each subscription once. The designs use one word for one thing in English: Subscriptions, Billing and Support; other languages and a shop's own
   wording stay. An empty page (Challenge, Movie night, What's new, Friend pass, Save with yearly, My devices, My stats, a pause that is not possible) has one button to go on with.

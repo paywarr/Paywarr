@@ -14,7 +14,7 @@
         <header><h2>{{ __('account.add_credit') }}</h2><p>{{ __('You get an invoice to pay. The credit is added once it is paid.') }}</p></header>
         <form class="pw-set-form" wire:submit.prevent="addCredit">
             <div class="pw-set-pair">
-                <x-form.input x-mask:dynamic="$money($input, '.', '', 2)" name="amount" type="number" :label="__('account.input.amount')" :placeholder="__('account.input.amount_placeholder')" wire:model.live.debounce.250ms="amount" hideRequiredIndicator required />
+                <x-form.input name="amount" type="number" step="0.01" min="0" inputmode="decimal" :label="__('account.input.amount')" :placeholder="__('account.input.amount_placeholder')" wire:model.live.debounce.250ms="amount" hideRequiredIndicator required />
                 <x-form.select name="currency" :label="__('account.input.currency')" wire:model.live="currency" hideRequiredIndicator required>
                     @foreach(\App\Models\Currency::all() as $one)<option value="{{ $one->code }}">{{ $one->code }}</option>@endforeach
                 </x-form.select>
