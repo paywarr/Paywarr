@@ -313,6 +313,18 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       assert.equal(await page.locator('.c-set-hits a').count(), 0);
       await page.locator('[data-c-setting]').fill('');
       await page.locator('.c-set-body').waitFor();
+      // An answer the server was still working on does not bring the group before back.
+      let late;
+      await page.route(/\/update$/, async (route) => { await new Promise((go) => { late = go; }); await route.continue(); }, { times: 1 });
+      const asked = page.waitForResponse(/\/update$/);
+      await page.evaluate(() => { window.Livewire.find(document.querySelector('[data-c-settings]').closest('[wire\\:id]').getAttribute('wire:id')).$refresh(); });
+      await page.locator('[data-c-to-group="subscriptions"]').click();
+      while (!late) await page.waitForTimeout(50);
+      late();
+      await asked;
+      await page.waitForTimeout(500);
+      assert.equal(await page.locator('[data-c-to-group][aria-current]').getAttribute('data-c-to-group'), 'subscriptions', 'a late answer changes the group');
+      assert.ok(await field('ours.pause_max_days').isVisible(), 'a late answer hides the group');
       // One of Paymenter's and one of Paywarr's, in two groups, with one Save.
       const old = [await field('data.company_name').locator('input').inputValue()];
       await page.locator('[data-c-to-group="shop"]').click();

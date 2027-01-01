@@ -64,7 +64,7 @@ body:has(#wizarr-banner:not([hidden], .is-in-page)) { padding-bottom: 9rem; }
     .pw-frame-page > * .px-2 { padding-inline: 0; }
     /* Every column of a table on the phone: less air, and the bell and envelope say which switch is which. */
     .wh-v2 main table :is(th, td).p-4 { padding: 10px 5px; white-space: normal; letter-spacing: 0; }
-    .wh-v2 main table th.p-4 { font-size: .62rem; }
+    .wh-v2 main table th.p-4 { font-size: .75rem; }
     .wh-v2 main table :is(th, td + td).p-4 { white-space: nowrap; overflow-wrap: normal; }
     .pw-frame-page table :is(th, td) { padding-inline: 8px; }
     .pw-frame-page table th + th > div { font-size: 0; }
@@ -143,3 +143,6 @@ a.pw-set-row:hover b { text-decoration: underline; text-underline-offset: 4px; }
     .pw-set-switches { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; padding-block: 16px; } .pw-set-switches[aria-hidden] { display: none; } .pw-set-switches > b { grid-column: 1 / -1; } .pw-set-switches > span { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .pw-set-switches > span > i { display: inline; color: hsl(var(--color-muted)); font-size: .92rem; font-style: normal; }
     .pw-set-form .ag-button { width: 100% !important; } .pw-swap-plan { grid-template-columns: auto minmax(0, 1fr); } .pw-swap-plan strong { grid-column: 2; }
 }
+/* Small links and icon buttons that stand alone: 32 px and up to press, drawn as before. */
+.wh-v2 :is(.pw-dismiss button, .pd-check a, [data-pw-summary] a, [wire\:click="$set('editLabel', true)"], a[href$="/password/request"]) { position: relative; }
+.wh-v2 :is(.pw-dismiss button, .pd-check a, [data-pw-summary] a, [wire\:click="$set('editLabel', true)"], a[href$="/password/request"])::after { content: ""; position: absolute; inset: -8px; }

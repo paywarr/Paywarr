@@ -4,6 +4,9 @@ Paywarr continues its existing version series. Earlier releases remain available
 
 ## Unreleased
 
+- **All settings keeps the group you chose.** An answer from the server that came late could put the group before back and hide the fields.
+- **Small things on the customer pages.** Somebody sent to sign in is told why. A new ticket asks for a message, not a reply, and its button is inside the card. Table headings on a phone are 12 px.
+  Help, guides, Pause, Invite a friend and Friend pass have their look in a stylesheet (`extensions/Servers/Paywarr/resources/customer.css`) a design can govern; their subheadings now follow the design.
 - **The front page says what the shop sells.** A shop with media plans that has written no text of its own says so in every design; other shops keep the neutral words.
   The buttons say what comes next: *Choose* opens a plan, *Add to cart* fills the cart and *Place order* makes the invoice. Other languages and a shop's own wording stay.
   The front page, Home, Subscriptions and Support each have their own title in the browser. In Paywarr Default a plan without a picture is not stretched beside one with.

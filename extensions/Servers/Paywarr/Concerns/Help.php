@@ -139,15 +139,15 @@ trait Help
             }
             $svg = self::qrSvg($url);
             $label = $type === 'all' ? self::t('The guides') : self::t(':server guides', ['server' => self::GUIDE_TYPES[$type]]);
-            $codes .= '<figure class="pw-qr" style="margin:0;text-align:center">'
-                . ($svg !== '' ? '<a href="' . $e($url) . '" aria-label="' . $e($label) . '" style="display:inline-block;background:#fff;border-radius:.6rem;padding:.3rem;line-height:0">' . $svg . '</a>' : '')
-                . '<figcaption style="margin-top:.4rem;font-size:.9rem"><a href="' . $e($url) . '" style="text-decoration:underline">' . $e($label) . '</a></figcaption></figure>';
+            $codes .= '<figure class="pw-qr">'
+                . ($svg !== '' ? '<a href="' . $e($url) . '" aria-label="' . $e($label) . '">' . $svg . '</a>' : '')
+                . '<figcaption><a href="' . $e($url) . '">' . $e($label) . '</a></figcaption></figure>';
         }
 
-        return '<section class="bg-background-secondary pw-new-device" style="border-radius:.9rem;padding:1rem 1.2rem;margin:0 0 1.4rem">'
-            . '<h2 style="font-size:1.2rem;font-weight:700;margin:0 0 .3rem">' . $e(self::t('On a new device')) . '</h2>'
-            . '<p style="opacity:.85;margin:0 0 .8rem">' . $e(self::t('Point your phone\'s camera at the code to open the guide there. The code is only a link to the guide: no user or password.')) . '</p>'
-            . '<div style="display:flex;flex-wrap:wrap;gap:1.2rem">' . $codes . '</div></section>';
+        return '<section class="bg-background-secondary pw-new-device">'
+            . '<h2>' . $e(self::t('On a new device')) . '</h2>'
+            . '<p>' . $e(self::t('Point your phone\'s camera at the code to open the guide there. The code is only a link to the guide: no user or password.')) . '</p>'
+            . '<div>' . $codes . '</div></section>';
     }
 
     /** GET /paywarr/guide/{type}: one media server's guides, for a phone (open to anyone; nothing about the customer). */
@@ -156,11 +156,11 @@ trait Help
         abort_unless(array_key_exists($type, self::GUIDE_TYPES), 404);
         $content = self::helpContent();
         $e = fn ($v) => e((string) $v);
-        $para = fn (string $text) => implode('', array_map(fn ($p) => '<p style="margin:.3rem 0">' . nl2br($e(trim($p))) . '</p>', array_filter(preg_split('/\n\s*\n/', trim($text)))));
+        $para = fn (string $text) => implode('', array_map(fn ($p) => '<p class="pw-c-para">' . nl2br($e(trim($p))) . '</p>', array_filter(preg_split('/\n\s*\n/', trim($text)))));
         $html = '';
         foreach (self::guidesFor($content['guides'], $type) as $guide) {
-            $html .= '<section class="bg-background-secondary" style="border-radius:.8rem;padding:.9rem 1.1rem;margin-bottom:.7rem"><h2 style="font-weight:700;margin:0 0 .3rem">' . $e($guide['title']) . '</h2>'
-                . '<div style="opacity:.9">' . $para((string) $guide['text']) . '</div></section>';
+            $html .= '<section class="bg-background-secondary pw-c-guide"><h2>' . $e($guide['title']) . '</h2>'
+                . '<div>' . $para((string) $guide['text']) . '</div></section>';
         }
         $html = $html ?: '<p>' . $e(self::t('No guide here yet.')) . '</p>';
         $title = $type === 'all' ? self::t('Getting started on your devices') : self::t(':server guides', ['server' => self::GUIDE_TYPES[$type]]);
@@ -176,29 +176,29 @@ trait Help
         Auth::user()?->properties()->updateOrCreate(['key' => 'paywarr_help_seen'], ['name' => 'Help page seen', 'value' => (string) time()]);
         $guides = array_values(array_filter($content['guides'], fn ($g) => !$types || !($g['types'] ?? []) || array_intersect($g['types'], $types)));
         $e = fn ($v) => e((string) $v);
-        $para = fn (string $text) => implode('', array_map(fn ($p) => '<p style="margin:.3rem 0">' . nl2br($e(trim($p))) . '</p>', array_filter(preg_split('/\n\s*\n/', trim($text)))));
-        $item = fn (string $title, string $body, string $kind) => '<details class="wh-item bg-background-secondary" data-text="' . $e(mb_strtolower($title . ' ' . $body)) . '" style="border-radius:.8rem;padding:.8rem 1rem;margin-bottom:.5rem">'
-            . '<summary style="cursor:pointer;font-weight:600">' . $e($title) . '</summary><div style="opacity:.85;margin-top:.4rem">' . $para($body) . '</div></details>';
+        $para = fn (string $text) => implode('', array_map(fn ($p) => '<p class="pw-c-para">' . nl2br($e(trim($p))) . '</p>', array_filter(preg_split('/\n\s*\n/', trim($text)))));
+        $item = fn (string $title, string $body, string $kind) => '<details class="wh-item bg-background-secondary" data-text="' . $e(mb_strtolower($title . ' ' . $body)) . '">'
+            . '<summary>' . $e($title) . '</summary><div>' . $para($body) . '</div></details>';
         $html = ($content['intro'] !== '' ? $para($content['intro']) : '')
             . $this->newDeviceHtml($types)
-            . '<input id="wh-search" type="search" placeholder="' . $e(self::t('Search the help')) . '" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2" style="width:100%;margin:.4rem 0 1.2rem">';
+            . '<input id="wh-search" type="search" placeholder="' . $e(self::t('Search the help')) . '" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2">';
         if ($guides) {
-            $html .= '<h2 class="wh-head" style="font-size:1.2rem;font-weight:700;margin:.6rem 0">' . $e(self::t('Getting started on your devices')) . '</h2>';
+            $html .= '<h2 class="wh-head pw-c-h is-first">' . $e(self::t('Getting started on your devices')) . '</h2>';
             foreach ($guides as $guide) {
                 $html .= $item((string) $guide['title'], (string) $guide['text'], 'guide');
             }
         }
         if ($content['faq']) {
-            $html .= '<h2 class="wh-head" style="font-size:1.2rem;font-weight:700;margin:1.2rem 0 .6rem">' . $e(self::t('Frequently asked questions')) . '</h2>';
+            $html .= '<h2 class="wh-head pw-c-h is-faq">' . $e(self::t('Frequently asked questions')) . '</h2>';
             foreach ($content['faq'] as $faq) {
                 $html .= $item((string) $faq['question'], (string) $faq['answer'], 'faq');
             }
         }
-        $html .= '<p id="wh-none" style="display:none;opacity:.7">' . $e(self::t('Nothing found.')) . '</p>';
+        $html .= '<p id="wh-none" style="display:none">' . $e(self::t('Nothing found.')) . '</p>';
         $report = $this->routeOr('extensions.wizarr.report', '/paywarr/report');
         $tickets = $this->routeOr('tickets.create', '/tickets/create');
-        $html .= '<div class="bg-background-secondary" style="border-radius:.9rem;padding:1rem 1.2rem;margin-top:1.4rem"><div style="font-weight:700;margin-bottom:.3rem">' . $e(self::t('Didn\'t help?')) . '</div>'
-            . '<div style="display:flex;gap:.6rem;flex-wrap:wrap"><a class="bg-primary text-white font-semibold rounded-lg px-4 py-2" href="' . $e($report) . '">' . $e(self::t('Report a problem')) . '</a>'
+        $html .= '<div class="bg-background-secondary pw-c-ask"><div>' . $e(self::t('Didn\'t help?')) . '</div>'
+            . '<div><a class="bg-primary text-white font-semibold rounded-lg px-4 py-2" href="' . $e($report) . '">' . $e(self::t('Report a problem')) . '</a>'
             . '<a class="border border-neutral rounded-lg px-4 py-2" href="' . $e($tickets) . '">' . $e(self::t('Write to us')) . '</a></div></div>'
             . '<script>(function(){var s=document.getElementById("wh-search");if(!s)return;s.addEventListener("input",function(){var q=s.value.trim().toLowerCase(),n=0;'
             . 'document.querySelectorAll(".wh-item").forEach(function(i){var hit=!q||i.dataset.text.indexOf(q)>=0;i.style.display=hit?"":"none";if(hit)n++;if(q&&hit)i.open=true;});'

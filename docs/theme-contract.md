@@ -196,7 +196,7 @@ is used. `views/customer/frame.blade.php` changes the heading, notices and width
 
 The view gets the data in the comment at the top of the shared view (`extensions/Servers/Paywarr/resources/views/customer/`),
 with `$title`, `$notice`, `$error`, and `$t()` for texts. Where the shared page is still made in PHP it also gets `$body`, ready
-to print. Keep every form's method, fields and `@csrf`. Who may open a page and what an answer does is decided before the
+to print, with its look (`extensions/Servers/Paywarr/resources/customer.css`): a design's rule of two classes wins over it. Keep every form's method, fields and `@csrf`. Who may open a page and what an answer does is decided before the
 view, never in it.
 
 | Made of | Pages |

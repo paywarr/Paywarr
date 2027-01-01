@@ -217,22 +217,22 @@ trait FriendPass
             }
         }
         $e = fn ($v) => e((string) $v);
-        $html = '<p style="margin-bottom:1rem">' . $e(self::t('Give a friend a free week on our media server, once a month. They get an invitation by mail; the week starts when they create their user.')) . '</p>';
+        $html = '<p class="pw-c-intro">' . $e(self::t('Give a friend a free week on our media server, once a month. They get an invitation by mail; the week starts when they create their user.')) . '</p>';
         if (!$this->passOn()) {
             $html .= CustomerPage::blank(self::t('Friend passes are not available right now.'));
         } elseif (!$this->passService($user)) {
             $html .= CustomerPage::blank(self::t('Friend passes are for paying customers.'));
         } elseif (($next = self::nextPassAt((int) $user->id)) !== null) {
-            $html .= '<p class="bg-background-secondary" style="padding:.9rem 1.1rem;border-radius:.8rem">' . $e(self::t('You can give the next pass on :date.', ['date' => date(self::t('M j, Y'), $next)])) . '</p>';
+            $html .= '<p class="bg-background-secondary pw-c-next">' . $e(self::t('You can give the next pass on :date.', ['date' => date(self::t('M j, Y'), $next)])) . '</p>';
         } else {
-            $html .= '<form method="post" style="display:grid;gap:.8rem">' . csrf_field()
-                . '<label style="display:grid;gap:.3rem"><span style="font-weight:600">' . $e(self::t('Your friend\'s name')) . '</span><input name="name" maxlength="60" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2"></label>'
-                . '<label style="display:grid;gap:.3rem"><span style="font-weight:600">' . $e(self::t('Their mail address')) . '</span><input name="email" type="email" required class="bg-background-secondary border border-neutral rounded-lg px-3 py-2"></label>'
-                . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2" style="justify-self:start">' . $e(self::t('Give a week')) . '</button></form>';
+            $html .= '<form method="post" class="pw-c-form is-pass">' . csrf_field()
+                . '<label class="pw-c-field"><span>' . $e(self::t('Your friend\'s name')) . '</span><input name="name" maxlength="60" class="bg-background-secondary border border-neutral rounded-lg px-3 py-2"></label>'
+                . '<label class="pw-c-field"><span>' . $e(self::t('Their mail address')) . '</span><input name="email" type="email" required class="bg-background-secondary border border-neutral rounded-lg px-3 py-2"></label>'
+                . '<button type="submit" class="bg-primary text-white font-semibold rounded-lg px-4 py-2">' . $e(self::t('Give a week')) . '</button></form>';
         }
         $mine = array_filter(self::friendPasses(), fn ($p) => $p['by'] === (int) $user->id);
         if ($mine) {
-            $html .= '<h2 style="font-size:1.2rem;font-weight:700;margin:1.4rem 0 .6rem">' . $e(self::t('Your passes')) . '</h2>';
+            $html .= '<h2 class="pw-c-h is-next">' . $e(self::t('Your passes')) . '</h2>';
             foreach (array_reverse($mine) as $p) {
                 $state = match (true) {
                     $p['outcome'] === 'bought' => self::t('Became a customer 🎉'),
@@ -241,8 +241,8 @@ trait FriendPass
                     (bool) $p['claimed'] => self::t('Watching until :date', ['date' => date(self::t('M j'), $p['ends'])]),
                     default => self::t('Invitation sent'),
                 };
-                $html .= '<div class="bg-background-secondary" style="display:flex;justify-content:space-between;gap:1rem;padding:.7rem 1rem;border-radius:.7rem;margin-bottom:.4rem">'
-                    . '<span>' . $e($p['name'] !== '' ? $p['name'] . ' (' . $p['email'] . ')' : $p['email']) . '</span><span style="opacity:.8">' . $e($state) . '</span></div>';
+                $html .= '<div class="bg-background-secondary pw-c-pass">'
+                    . '<span>' . $e($p['name'] !== '' ? $p['name'] . ' (' . $p['email'] . ')' : $p['email']) . '</span><span class="pw-c-soft">' . $e($state) . '</span></div>';
             }
         }
 

@@ -108,9 +108,15 @@
     const settings = () => { try { return JSON.parse(page().dataset.cSettings) } catch { return [] } };
     const field = (id) => [...page().querySelectorAll('[data-c-field]')].find((f) => f.dataset.cField === id);
     const address = (query) => history.replaceState(history.state, '', location.pathname + query);
+    let onGroup = null;
+    const showGroup = () => {
+        if (!onGroup || !page()) return;
+        page().querySelectorAll('[data-c-group]').forEach((part) => part.classList.toggle('is-on', part.dataset.cGroup === onGroup));
+        page().querySelectorAll('[data-c-to-group]').forEach((a) => a.dataset.cToGroup === onGroup ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+    };
     const group = (id) => {
-        page().querySelectorAll('[data-c-group]').forEach((part) => part.classList.toggle('is-on', part.dataset.cGroup === id));
-        page().querySelectorAll('[data-c-to-group]').forEach((a) => { a.toggleAttribute('aria-current', false); if (a.dataset.cToGroup === id) { a.setAttribute('aria-current', 'page'); a.scrollIntoView({ block: 'nearest', inline: 'nearest' }) } });
+        onGroup = id; showGroup();
+        $(`[data-c-to-group="${id}"]`)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         wired()?.$set('group', id, false);
     };
     const closeSearch = () => { $('[data-c-setting]').value = ''; $('[data-c-set-found]').hidden = true; $('.c-set-body').hidden = false };
@@ -154,7 +160,7 @@
     };
     let watch, begin;
     const startSettings = () => {
-        clearInterval(watch); clearTimeout(begin); base = {};
+        clearInterval(watch); clearTimeout(begin); base = {}; onGroup = null;
         if (!page()) return;
         const asked = new URLSearchParams(location.search).get('setting');
         const nav = $('.c-set-nav'), now = $('[aria-current]', nav);
@@ -252,7 +258,7 @@
     let soon;
     const sizes = new ResizeObserver(() => { cancelAnimationFrame(soon); soon = requestAnimationFrame(fit) });
     const fit = () => { wideTables(); longTexts(); cutValues(); strips(); document.querySelectorAll(`#fi-main-content, ${LONG}, .fi-input-wrp select`).forEach((n) => sizes.observe(n)) };
-    document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(() => { quietCells(); fit() })));
+    document.addEventListener('livewire:initialized', () => window.Livewire.hook('morphed', () => queueMicrotask(() => { quietCells(); fit(); showGroup() })));
     // The open tab and area are in view, also the last of many on a small screen.
     const openTab = () => {
         for (const row of document.querySelectorAll('.c-tabs, .c-rail')) {
