@@ -14,6 +14,7 @@ use Livewire\Livewire;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Customer;
 use Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Staff;
 use Paymenter\Extensions\Others\PaywarrConsole\Person;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionWorkflow;
 use Paymenter\Extensions\Servers\Paywarr\Admin\Pages\PaywarrShopAccess;
@@ -91,6 +92,32 @@ try {
     $went = (new ReflectionMethod(Paywarr::class, 'finishDiscordSignIn'))->invoke(new Paywarr([]), $who);
     $check(str_ends_with($went->getTargetUrl(), '/shop-access') && str_contains((string) session('shop_access_error'), 'Apply for access')
         && !User::where('email', 'new-person@example.com')->exists(), 'Discord without an account says what to do: ' . session('shop_access_error'));
+    // Applications open: to the form with the address Discord verified, then what the decision is, and in without a code once approved.
+    request()->setLaravelSession(app('session')->driver());
+    auth()->logout();
+    session()->forget(['shop_access_error', 'shop_access_notice']);
+    $signIn = fn ($person) => (new ReflectionMethod(Paywarr::class, 'finishDiscordSignIn'))->invoke(new Paywarr([]), $person);
+    $form = json_decode((string) DB::table('properties')->where('key', AdmissionSettings::FORM)->value('value'), true);
+    DB::table('properties')->updateOrInsert(['key' => AdmissionSettings::FORM, 'model_type' => 'paywarr', 'model_id' => 0], ['name' => 'Shop application form', 'value' => json_encode(['open' => true, 'questions' => [], 'version' => ($form['version'] ?? 0) + 1])]);
+    $went = $signIn($who);
+    $check(str_ends_with($went->getTargetUrl(), '/shop-access?view=apply') && session('shop_access_discord') === 'new-person@example.com', 'not sent to the application: ' . $went->getTargetUrl());
+    $check(Livewire::test(Paymenter\Extensions\Servers\Paywarr\AccessControl\ShopApplication::class)->get('email') === 'new-person@example.com', 'the address is not filled in');
+    request()->setLaravelSession(app('session')->driver()); // Livewire's test puts another request in place.
+    $apply = AdmissionWorkflow::apply('application', true, 'new-person@example.com', [], time());
+    (new AdmissionStore)->create($apply);
+    $signIn($who);
+    $check(str_contains((string) session('shop_access_notice'), 'awaiting review') && !User::where('email', 'new-person@example.com')->exists(), 'an application that waits lets somebody in');
+    $invite = AdmissionWorkflow::invite('application', $apply, 'new-person@example.com', (int) $owner->id, bin2hex(random_bytes(32)), time(), time() + 3600);
+    $check((new AdmissionStore)->replace($apply, $invite), 'not invited');
+    $someone = new class { public array $user = ['verified' => true, 'global_name' => 'Someone Else'];
+        public function getId() { return '434343'; } public function getEmail() { return 'someone-else@example.com'; } public function getNickname() { return 'else'; } };
+    $signIn($someone);
+    $check(!User::where('email', 'someone-else@example.com')->exists(), 'the invitation of one lets another in');
+    $signIn($who);
+    $made = User::where('email', 'new-person@example.com')->first();
+    $check($made !== null && $made->hasVerifiedEmail() && auth()->id() === $made->id && (new AdmissionStore)->forUser((int) $made->id, $made->email) === 'approved', 'an approved person does not get in with Discord');
+    auth()->login($owner);
+
     // Several applications decided at once: each as by hand, and whoever is not reached stays ticked.
     $limit = 'paywarr-admission-mail:' . $owner->id;
     RateLimiter::clear($limit);

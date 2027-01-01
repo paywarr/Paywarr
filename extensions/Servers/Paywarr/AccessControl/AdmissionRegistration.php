@@ -48,6 +48,31 @@ final class AdmissionRegistration
         }
     }
 
+    /**
+     * For an address a sign-in service has verified (Discord): that proves the mailbox as the mailed code does.
+     * Only an open invitation opens registration, and only for its own address.
+     */
+    public static function startVerified(string $email): bool
+    {
+        try {
+            $store = new AdmissionStore;
+            if (!self::sessionAvailable() || Auth::check() || config('settings.registration_disabled')
+                || !in_array($store->mode(), ['application', 'invite'], true)) {
+                return false;
+            }
+            $email = AdmissionWorkflow::email($email);
+            $record = $store->find($email);
+            if (!self::matches($record, (string) ($record['token_hash'] ?? ''))) {
+                return false;
+            }
+            session()->put(self::SESSION, ['email' => $email, 'digest' => $record['token_hash'], 'until' => time() + 1800]);
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
     /** Only the native registration form collects and validates the address. */
     public static function startPurchase(bool $oneTime = false): bool
     {

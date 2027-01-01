@@ -67,6 +67,7 @@ final class AdmissionCopy
             'status_invite' => ['No decision, invitations only', 'A direct invitation is required.', false],
             'registration_error' => ['Registration denied', 'Registration requires a valid shop invitation.', false],
             'discord_unknown' => ['Discord login without an account', 'There is no account with this Discord login yet. New here? Apply for access with the email address your Discord uses, or use the invitation code from your email. Already a customer? Sign in with your email and password, then connect Discord under Account.', true],
+            'discord_apply' => ['Discord login without an account, applications open', 'There is no account with this Discord login yet. Apply here with the same email address. Once you are approved, press the Discord button again and your account is made, without a code. Already a customer? Sign in with your email and password, then connect Discord under Account.', true],
             'redeem_error' => ['Invitation rejected', 'This code could not be used. Check the email address, expiry and latest invitation.', false],
             'redeem_success' => ['Successful redemption', 'Shop access granted.', false],
             'status_lapsed' => ['Access ended (expired or released)', 'Your shop access has ended. Your services, invoices and support remain available.', false],

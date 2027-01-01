@@ -29,7 +29,8 @@ final class ShopApplication extends Component
         $form = AdmissionSettings::read();
         $this->revision = $form['version'];
         $this->answers = array_fill(0, count($form['questions']), '');
-        $this->email = (string) Auth::user()?->email;
+        // A guest who came from the Discord login (finishDiscordSignIn) has the address filled in.
+        $this->email = (string) (Auth::user()->email ?? session('shop_access_discord'));
     }
 
     public function submit(): void
