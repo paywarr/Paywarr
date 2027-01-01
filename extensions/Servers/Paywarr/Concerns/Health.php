@@ -2,6 +2,7 @@
 
 namespace Paymenter\Extensions\Servers\Paywarr\Concerns;
 
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
 use App\Attributes\ExtensionMeta;
 use App\Classes\Extension\Server;
 use App\Events\Service\Created as ServiceCreated;
@@ -300,6 +301,40 @@ trait Health
         }
 
         return $posted;
+    }
+
+    /**
+     * Runs every minute. New applications for shop access: one post for all since the last, at most every 10 minutes,
+     * with how many wait and never who. Sent from here and not by the form, whose answer must not show what is known.
+     *
+     * @param  callable|null  $send  for tests: fn (string $method, string $url, array $body)
+     */
+    public function reportApplications(?callable $send = null, ?int $now = null): ?string
+    {
+        $now ??= time();
+        $webhook = trim((string) $this->config('alert_webhook'));
+        $store = new AdmissionStore;
+        try {
+            if ($webhook === '' || $store->mode() !== 'application') {
+                return null;
+            }
+            $last = self::storeGet('applications_told', []);
+            // Only whole seconds that are over, so none of the same second is missed.
+            $newest = (int) ($store->recent(null, 1, 'pending')['items'][0]['created_at'] ?? 0);
+            if ($newest <= (int) ($last['newest'] ?? 0) || $newest >= $now || $now - (int) ($last['at'] ?? 0) < 600) {
+                return null;
+            }
+            $count = $store->pendingCount();
+            $posted = '**Paywarr: new application for shop access.** ' . ($count === 1 ? '1 waits' : $count . ' wait') . ' for your answer: ' . rtrim((string) config('app.url'), '/') . '/admin/paywarr-shop-access';
+            $this->answeredAlert('alerts', fn () => ($send ?? $this->alertSender())('post', $webhook, ['content' => $posted, 'username' => 'Paywarr', 'allowed_mentions' => ['parse' => []]]), 'The last alert arrived.', 'The last alert could not be delivered. Check the webhook.');
+            self::storePut('applications_told', ['newest' => $newest, 'at' => $now]);
+
+            return $posted;
+        } catch (Throwable $e) {
+            Log::warning('Paywarr: could not tell about new applications (' . get_class($e) . '), will retry.');
+
+            return null;
+        }
     }
 
     /** Sends, and keeps how it went for the list of how the shop is doing. What was wrong is still thrown. */

@@ -105,6 +105,16 @@ try {
     request()->setLaravelSession(app('session')->driver()); // Livewire's test puts another request in place.
     $apply = AdmissionWorkflow::apply('application', true, 'new-person@example.com', [], time());
     (new AdmissionStore)->create($apply);
+    // Staff are told once, with how many and never who.
+    $ours = Paywarr::globalSettings() ?? [];
+    Paywarr::saveGlobalSettings(['alert_webhook' => 'https://discord.com/api/webhooks/1/abc'] + $ours);
+    $sent = [];
+    $tell = function (int $at, bool $down = false) use (&$sent) { return (new Paywarr([]))->reportApplications(function ($method, $url, $body) use (&$sent, $down) { $down ? throw new RuntimeException('down') : $sent[] = $body['content']; }, $at); };
+    $check($tell(time() + 5, true) === null && $sent === [], 'a post that failed counts as sent');
+    $tell(time() + 5);
+    $tell(time() + 1200);
+    $check(count($sent) === 1 && str_contains($sent[0], '/admin/paywarr-shop-access') && !str_contains($sent[0], '@'), 'staff are told of an application: ' . json_encode($sent));
+    Paywarr::saveGlobalSettings(['alert_webhook' => ''] + $ours);
     $signIn($who);
     $check(str_contains((string) session('shop_access_notice'), 'awaiting review') && !User::where('email', 'new-person@example.com')->exists(), 'an application that waits lets somebody in');
     $invite = AdmissionWorkflow::invite('application', $apply, 'new-person@example.com', (int) $owner->id, bin2hex(random_bytes(32)), time(), time() + 3600);

@@ -66,6 +66,9 @@ mention anyone.
    **Webhooks** → **New Webhook** → **Copy Webhook URL**.
 2. Paste it into **Alerts: Discord webhook** under Paywarr → Settings.
 
+In a private shop the same channel hears about new applications: how many wait
+and a link, never who, and at most one message every 10 minutes.
+
 **The hourly run itself can stop** (the scheduler's cron line is gone, or the
 machine is down), and then nothing above is checked. To hear about that, use
 an uptime monitor such as [Uptime Kuma](https://github.com/louislam/uptime-kuma):
