@@ -87,8 +87,9 @@ body:has(#wizarr-banner:not([hidden], .is-in-page)) { padding-bottom: 9rem; }
 /* The browser draws the tick, so it is readable on every accent. */
 .wh-v2 main .form-checkbox { appearance: auto; accent-color: hsl(var(--color-primary)); }
 /* The only product of its group (components/offer, components/facts). A design gives the card, the buttons, --pw-line and --pw-side. */
-.pw-offer { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .85fr); width: 100%; overflow: hidden; } .wh-v2 .pw-offer { padding: 0; }
-.pw-offer > div { display: grid; gap: 20px; align-content: start; min-width: 0; padding: clamp(20px, 2.4vw, 36px); }
+.pw-offer { container-type: inline-size; width: 100%; overflow: hidden; } .wh-v2 .pw-offer { padding: 0; }
+.pw-offer-in { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .85fr); }
+.pw-offer-in > div { display: grid; gap: 20px; align-content: start; min-width: 0; padding: clamp(20px, 2.4vw, 36px); }
 .pw-offer-buy { background: var(--pw-side, hsl(var(--color-base) / .05)); border-inline-start: 1px solid var(--pw-line, hsl(var(--color-neutral))); }
 .pw-offer header { display: flex; align-items: center; justify-content: flex-start; gap: 14px 22px; flex-wrap: wrap; margin: 0; }
 .wh-v2 .pw-offer header :is(h2, h3, h4) { margin: 0; font-size: clamp(1.5rem, 2.2vw, 2rem); font-weight: 600; line-height: 1.15; overflow-wrap: anywhere; }
@@ -101,4 +102,8 @@ body:has(#wizarr-banner:not([hidden], .is-in-page)) { padding-bottom: 9rem; }
 .pw-facts { display: grid; margin: 0; } .pw-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-top: 1px solid var(--pw-line, hsl(var(--color-neutral))); } .pw-facts dt { opacity: .78; } .pw-facts dd { margin: 0; font-weight: 600; text-align: end; overflow-wrap: anywhere; }
 .pw-facts.is-wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 0 32px; margin-bottom: 18px; }
 .pw-offer-go { display: grid; gap: 6px; } .pw-offer-go a { justify-self: stretch; margin: 0; } .pw-offer-go a:last-child:not(:first-child) { justify-self: center; display: inline-flex; align-items: center; min-height: 44px; }
-@media (max-width: 860px) { .pw-offer { grid-template-columns: minmax(0, 1fr); } .pw-offer-buy { border-inline-start: 0; border-top: 1px solid var(--pw-line, hsl(var(--color-neutral))); } }
+/* Its own width decides, not the screen's: a design may put it in a narrow place on a wide screen. */
+@container (max-width: 760px) { .pw-offer-in { grid-template-columns: minmax(0, 1fr); } .pw-offer-buy { border-inline-start: 0; border-top: 1px solid var(--pw-line, hsl(var(--color-neutral))); } }
+
+/* While a window is open (components/modal), a box in the corner does not lie over it. */
+:is(#paywarr-ask, #wizarr-banner):is([inert], [inert] *) { visibility: hidden; }
