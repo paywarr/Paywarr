@@ -96,6 +96,9 @@ These parts are written from Paymenter's own views. When `PAYMENTER_VERSION` cha
 | `parts/ticket/form`, `reply`, `errors` | `tickets/create`, `tickets/show` | The message is under the editor, not under the form, and focus goes to the first wrong field. The service list has no label in parentheses |
 | `parts/invoice/totals`, `notes`, `transactions` | `invoices/show` | Nothing |
 | `services/cancel` | `services/cancel` | The choice shows the day access ends and what follows, instead of a list. Fields, rules and the question are Paymenter's |
+| `components/form/input`, `textarea`, `select`, `checkbox` | the same | What is wrong is tied to its field. A password can be shown, says what it has to be and names itself to a password manager |
+| `components/notification` | `components/notification` | As wide as a phone, read aloud, over an open window. It also puts the cursor in the first wrong field of a form that was sent |
+| `components/notifications` | `components/notifications` | The bell has a name |
 | `components/modal` | `components/modal` | A dialog for keyboard and screen readers; the cross has a name |
 
 `docker/customer-journey-test.cjs` opens them in every design.

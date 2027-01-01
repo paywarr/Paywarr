@@ -21,7 +21,7 @@
         if (!this.open || !shade || this.held.length) return;
         this.from = document.activeElement;
         this.held = [...document.body.children].filter((el) => el !== shade && !el.inert
-            && !el.matches('script, style, template, iframe, [x-show*=\'$store.confirmation\']')
+            && !el.matches('script, style, template, iframe, [data-pw-notices], [x-show*=\'$store.confirmation\']')
             && !(el.querySelector('iframe') && !el.querySelector('main')));
         this.held.forEach((el) => { el.inert = true; });
         this.$nextTick(() => { if (this.held.length && !shade.contains(document.activeElement)) this.$refs.box.focus({ preventScroll: true }); });

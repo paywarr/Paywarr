@@ -146,6 +146,12 @@ test('sign-in, tickets, invoices and windows: what Paymenter shows a customer is
     $has('parts/invoice/totals', ['formattedItemsTotal', 'adjustmentNotes', "__('invoices.ledger_adjustments')", "@include('parts.invoice.notes')"]);
     $has('parts/invoice/notes', ["config('settings.notes_client_visible', false)"]);
     $has('parts/invoice/transactions', ['formattedRefundedAmount']);
+    foreach (['input', 'textarea', 'select', 'checkbox'] as $field) {
+        $has("components/form/$field", ['aria-invalid="true"', '-error" role="alert"', '@error($name)']);
+    }
+    $has('components/form/input', ["'hideRequiredIndicator' => false", "'dirty' => false", 'wire:dirty.class', "'new-password'", "__('Show password')"]);
+    $has('components/notification', ['$store.notifications.notifications', 'removeNotification(notification.id)', 'role="status"']);
+    $has('components/notifications', ['goToNotification(', 'markAsRead(', "__('navigation.notifications')"]);
     $has('services/cancel', ['wire:model="type"', 'wire:model="reason"', 'wire:click="cancelService"', "'end_of_period'", "'immediate'", 'maxlength="255" required']);
     $has('components/modal', ["'title' => ''", "'closable' => true", "'closeTrigger' => ''", "'open' => false", "'width' => 'max-w-3xl'", 'role="dialog"', 'aria-modal="true"']);
 });
