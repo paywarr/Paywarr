@@ -1,10 +1,11 @@
-<form wire:submit.prevent="save">
+<form wire:submit.prevent="save" x-data="{ sent: false }" x-on:submit="sent = true">
     <label for="editor" class="block text-sm font-medium text-primary-100">
         {{ __('ticket.reply') }}
     </label>
     <div wire:ignore>
         <textarea id="editor"></textarea>
     </div>
+    @include('parts.ticket.errors')
     <label for="attachments" class="block text-sm font-medium text-primary-100 mt-2">
         {{ __('ticket.attachments') }}
     </label>
@@ -83,9 +84,6 @@
             wire:model.live="attachments" x-ref="fileInput"
             @change="selectedFiles = Array.from($event.target.files)" />
     </div>
-    @error('attachments.*')
-    <p class="text-sm text-red-500 mt-1">{{ $message }}</p>
-    @enderror
     <div class="mt-2 flex flex-col sm:flex-row gap-2 justify-end">
         @if (!config('settings.ticket_client_closing_disabled', false) && $ticket->status !== 'closed')
             <x-button.danger type="button" class="sm:!w-fit order-2 sm:order-1"
@@ -99,7 +97,7 @@
                 {{ __('ticket.close_ticket') }}
             </x-button.danger>
         @endif
-        <x-button.primary type="submit" class="sm:!w-fit order-1 sm:order-2" wire:target="save">
+        <x-button.primary type="submit" class="sm:!w-fit order-1 sm:order-2" wire:target="save,attachments" wire:loading.attr="disabled">
             {{ __('ticket.reply') }}
         </x-button.primary>
     </div>

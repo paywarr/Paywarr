@@ -24,14 +24,17 @@
         </option>
     @endforeach
 </x-form.select>
-<div class="col-span-2">
+<div class="col-span-2" x-data="{ sent: false }" x-on:submit="sent = true">
 
     <div class="mt-4">
-        <form wire:submit.prevent="create" wire:ignore>
+        <form wire:submit.prevent="create">
             <label for="editor" class="block text-sm font-medium text-primary-100">
                 {{ __('ticket.reply') }}
             </label>
-            <textarea id="editor" placeholder="Initial message"></textarea>
+            <div wire:ignore>
+                <textarea id="editor" placeholder="{{ __('ticket.initial_message') }}"></textarea>
+            </div>
+            @include('parts.ticket.errors')
 
             <label for="attachments" class="block text-sm font-medium text-primary-100 mt-2">
                 {{ __('ticket.attachments') }}
