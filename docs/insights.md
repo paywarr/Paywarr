@@ -1,6 +1,6 @@
 # Insights
 
-**Insights** (in the console under *Insights*, in the classic admin under *Paywarr: Insights*) shows the shop and its media servers over 30 days, 90 days or 12 months, beside the period before. Every figure leads to the page with its rows. *Export CSV* gives the chosen period day by day, with the figures you may see.
+**Insights** (in the console under *Insights*, in the classic admin under *Paywarr: Insights*) shows the shop and its media servers over 30 days, 90 days or 12 months, beside the period before. The heading says how the chosen figure moved, and never why. Press a figure to see it in the large chart: bars for what comes in day by day (weeks over 12 months), a line for what stands. A bar of *Received*, *Hours watched*, *Plays* or *Requests made* opens to show the products or servers it is made of. *As a table* shows the same numbers as text. Every figure leads to the page with its rows. *Export CSV* gives the chosen period day by day, with the figures you may see.
 
 ## What each figure means
 
@@ -16,6 +16,8 @@
 | Requests made | Titles asked for in Seerr. | When the day is over |
 
 *Who stayed, came and left* compares the customers with an active subscription on the first of a month with those on the next first. It starts with the first whole month after the update; earlier months are not guessed.
+
+*Where the money comes from* shares each payment over its invoice's lines by their price, so the products add up to *Received*. What is no product (credit, a line written by hand) has a row of its own. *Watching much less than before* comes from Paywarr Stats and shows five; the rest are under *Rankings and trends*.
 
 Days are in the shop's time zone. Currencies are never added together.
 
@@ -42,8 +44,10 @@ What customers see of their own watching is in Theme Studio.
 | Recurring, active, expected, who stayed | View Services |
 | Received, outstanding | View Invoice Transactions |
 | Watching and requests | View Servers |
-| Needs a person | That of each page it leads to |
+| Where the money comes from, how people paid | View Invoice Transactions |
+| Watching much less than before | That of Paywarr Stats (*View viewing data* and View Services) |
+| Needs a person | That of each page it leads to. In the console a link with their number; the classic admin lists them here |
 
 The busy hours come from the plays of the last 30 days, at most 3,000, and the page says so when there are more. Hours with fewer than five people are hidden.
 
-Lines are drawn by `Chart` (`extensions/Servers/Paywarr/Chart.php`): straight from day to day and broken where a day was not counted. Use it for every new line in the admin.
+Charts are made by `Chart::plot()` (`extensions/Servers/Paywarr/Chart.php`) and shown with `Report::part('chart', …)` (`Admin/Report.php`, views in `resources/views/admin/parts`), here and under Viewing. Lines are straight from day to day and broken where a day was not counted. Bars begin at zero; a line that stays high begins just under its lowest value, because a change of 2% can't be seen from zero. Use these parts for every new chart in the admin.

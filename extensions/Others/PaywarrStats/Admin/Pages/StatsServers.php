@@ -2,19 +2,16 @@
 
 namespace Paymenter\Extensions\Others\PaywarrStats\Admin\Pages;
 
-use Filament\Infolists\Components\TextEntry;
 use Filament\Pages\Page;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Components\Html;
-use Filament\Schemas\Components\Section;
-use Filament\Schemas\Components\Tabs;
-use Filament\Schemas\Components\Tabs\Tab;
 use Filament\Schemas\Schema;
-use Illuminate\Support\HtmlString;
+use Livewire\Attributes\Url;
 use Paymenter\Extensions\Others\PaywarrStats\Admin\StatsPage;
+use Paymenter\Extensions\Others\PaywarrStats\PeopleStats;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Report;
 
 /**
- * Servers: one tab per media server with its viewers, busiest hours, apps,
+ * Servers: side by side, and for the chosen one its viewing over time, viewers, busiest hours, apps,
  * most watched titles, converted streams and most streams at once, over the
  * last 30 days.
  */
@@ -39,51 +36,75 @@ class StatsServers extends Page
         return [$this->overviewAction(), $this->refreshAction()];
     }
 
-    public function content(Schema $schema): Schema
+    /** The media server shown; the busiest when the address names none. */
+    #[Url]
+    public string $server = '';
+
+    #[Url]
+    public string $days = '30';
+
+    private ?array $servers = null;
+
+    public function show(string $server): void
     {
-        $servers = $this->stats()->servers();
-        if (!$servers) {
-            return $schema->components([Section::make('Nothing watched in the last 30 days')
-                ->description('Plays come from Tracearr (Jellyfin, Emby, Plex) and from Silo, as set up on the Paywarr Stats extension.')]);
-        }
-        $customerUrl = fn ($who) => StatsCustomers::getUrl(['customer' => $who]);
-        $tabs = [];
-        foreach ($servers as $server) {
-            $tabs[] = Tab::make($server['name'])->badge((string) $server['viewers'])->schema([
-                Section::make()->columns(['default' => 2, 'lg' => 6])->schema([
-                    TextEntry::make('type')->label('Kind')->state(ucfirst($server['type'] ?: '?')),
-                    TextEntry::make('viewers')->label('Viewers')->state($server['viewers'] . ' (' . $server['customers'] . ' customers)'),
-                    TextEntry::make('plays')->label('Plays')->state((string) $server['plays']),
-                    TextEntry::make('time')->label('Watch time')->state(self::duration($server['ms'])),
-                    TextEntry::make('peak')->label('Most at once')->state($server['peak']['streams'] . ($server['peak']['at'] ? ' (' . date('M j, H:i', $server['peak']['at']) . ')' : '')),
-                    TextEntry::make('converted')->label('Transcoded')->state($server['transcode_share'] === null ? 'Unknown' : $server['transcode_share'] . '% of plays')
-                        ->tooltip('Converted by the server instead of played as is: more work for the server'),
-                ]),
-                Grid::make(['default' => 1, 'lg' => 2])->schema([
-                    Section::make('Busiest hours')->description('Plays started per hour of the day')->schema([Html::make(self::bars($server['hours'], self::hourLabels()))]),
-                    Section::make('Weekdays')->description('Plays per weekday')->schema([Html::make(self::bars($server['weekdays'], ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']))]),
-                ]),
-                Grid::make(['default' => 1, 'lg' => 3])->schema([
-                    Section::make('Who watches most')->schema([Html::make(self::list($server['top_viewers'], [
-                        'Viewer' => fn ($v) => $v['who'] !== null
-                            ? new HtmlString('<a href="' . e($customerUrl($v['who'])) . '" style="text-decoration:underline">' . e($v['name']) . '</a>')
-                            : new HtmlString(e($v['name']) . ' <span style="opacity:.6;font-size:12px">(no customer)</span>'),
-                        'Time' => fn ($v) => self::duration($v['ms']),
-                    ]))]),
-                    Section::make('Most watched')->schema([Html::make(self::list($server['titles'], [
-                        'Title' => fn ($t) => $t['title'],
-                        'Plays' => fn ($t) => $t['plays'],
-                        'Viewers' => fn ($t) => $t['viewers'],
-                    ]))]),
-                    Section::make('Apps')->schema([Html::make(self::list(array_map(fn ($app, $plays) => ['app' => $app, 'plays' => $plays], array_keys($server['apps']), $server['apps']), [
-                        'App' => fn ($a) => $a['app'],
-                        'Plays' => fn ($a) => $a['plays'],
-                        'Share' => fn ($a) => (int) round($a['plays'] / max(1, $server['plays']) * 100) . '%',
-                    ]))]),
-                ]),
-            ]);
+        $this->server = $server;
+    }
+
+    public function period(int $days): void
+    {
+        $this->days = (string) $days;
+    }
+
+    /** Most watched first. */
+    private function servers(): array
+    {
+        if ($this->servers === null) {
+            $this->servers = $this->stats()->servers();
+            uasort($this->servers, fn ($a, $b) => $b['ms'] <=> $a['ms']);
         }
 
-        return $schema->components([Tabs::make('servers')->tabs($tabs)->persistTabInQueryString()]);
+        return $this->servers;
+    }
+
+    public function getHeading(): string
+    {
+        $servers = $this->servers();
+        $all = array_sum(array_column($servers, 'ms'));
+        if (count($servers) < 2 || $all === 0) {
+            return $servers ? self::said($this->stats()->series(30, 1))[0] : __('Nothing watched in the last 30 days');
+        }
+
+        return __(':server has :share% of the watch time', ['server' => array_key_first($servers), 'share' => (int) round(100 * reset($servers)['ms'] / $all)]);
+    }
+
+    public function getSubheading(): ?string
+    {
+        return $this->servers() ? self::said($this->stats()->series(30, 1))[1] : __('Plays come from Tracearr (Jellyfin, Emby, Plex) and from Silo, as set up on the Paywarr Stats extension.');
+    }
+
+    public function content(Schema $schema): Schema
+    {
+        return $schema->components([Html::make(fn () => Report::page(__DIR__ . '/../../resources/views/admin/servers.blade.php', $this->shown()))]);
+    }
+
+    private function shown(): array
+    {
+        $servers = $this->servers();
+        if (!$servers) {
+            return ['server' => null, 'from' => $this->readFrom()];
+        }
+        $name = isset($servers[$this->server]) ? $this->server : (string) array_key_first($servers);
+        $weeks = $this->days === '56';
+        $tabs = [];
+        foreach ($servers as $key => $server) {
+            $only = fn (array $play) => $play['server'] === (string) $key;
+            $month = $this->stats()->series(30, 1, $only);
+            $tabs[$key] = ['label' => $server['name'], 'value' => self::duration($server['ms']), 'change' => $month['before'] ? PeopleStats::trend($month['before']['ms'], $month['now']['ms']) : null];
+            if ((string) $key === $name) {
+                $series = $weeks ? $this->stats()->series(8, 7, $only) : $month;
+            }
+        }
+
+        return ['server' => $servers[$name], 'servers' => $servers, 'all' => max(1, array_sum(array_column($servers, 'ms'))), 'tabs' => $tabs, 'chart' => self::seriesChart($series, 'ms'), 'days' => $weeks ? '56' : '30', 'periods' => self::periods(), 'from' => $this->readFrom()];
     }
 }

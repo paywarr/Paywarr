@@ -2,6 +2,7 @@
 
 namespace Paymenter\Extensions\Others\PaywarrStats\Admin;
 
+use Carbon\CarbonImmutable;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Pages\Enums\SubNavigationPosition;
@@ -9,6 +10,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\HtmlString;
 use Paymenter\Extensions\Others\PaywarrStats\PaywarrStats;
 use Paymenter\Extensions\Others\PaywarrStats\PeopleStats;
+use Paymenter\Extensions\Servers\Paywarr\Admin\Report;
+use Paymenter\Extensions\Servers\Paywarr\Chart;
 use Throwable;
 
 /**
@@ -144,8 +147,13 @@ trait StatsPage
         return $text;
     }
 
-    /** "As of 14:05 · Tracearr: …" under the heading. */
+    /** "As of 14:05 · Tracearr: …": under the heading, or where the page puts it when its heading has a sentence of its own. */
     public function getSubheading(): ?string
+    {
+        return $this->readFrom();
+    }
+
+    protected function readFrom(): string
     {
         try {
             $data = $this->people();
@@ -205,28 +213,53 @@ trait StatsPage
         return $trend === null ? __('New') : ($trend > 0 ? '+' : '') . $trend . '%';
     }
 
-    /**
-     * Bars for a short series, e.g. plays per hour: $labels under them, the
-     * value on hover. Works in light and dark.
-     */
-    public static function bars(array $values, array $labels, string $unit = 'plays', int $height = 90): HtmlString
+    /** The periods these pages can show: 60 days of plays are read. */
+    private static function periods(): array
+    {
+        return ['30' => __('30 days'), '56' => __('8 weeks')];
+    }
+
+    /** One figure of PeopleStats::series() as a chart: a bar for each 24 hours, or each week. */
+    private static function seriesChart(array $series, string $figure): array
+    {
+        $size = (int) round((($series['bars'][1]['start'] ?? 0) - $series['bars'][0]['start']) / 86400);
+        $at = fn (int $time) => CarbonImmutable::createFromTimestamp($time, date_default_timezone_get());
+
+        // In hours, so that the scale stands on whole ones.
+        $of = fn (?array $sums) => $sums === null ? null : ($figure === 'ms' ? $sums['ms'] / 3600000 : $sums[$figure]);
+
+        return Chart::plot(array_map(fn (array $bar) => [
+            'at' => $size === 1 ? __(':time, and the 24 hours after', ['time' => $at($bar['start'])->translatedFormat('D j M H:i')]) : __('The week from :day', ['day' => $at($bar['start'])->translatedFormat('j M')]),
+            'tick' => $at($bar['start'])->translatedFormat('j M'), 'value' => $of($bar['now']), 'before' => $of($bar['before']), 'note' => $bar['partial'] ? __('incomplete') : null,
+        ], $series['bars']), fn (?float $value) => self::figure($figure, $figure === 'ms' && $value !== null ? round($value * 3600000) : $value));
+    }
+
+    private static function figure(string $figure, ?float $value): string
+    {
+        return $value === null ? __('Not read') : ($figure === 'ms' ? self::duration((int) $value) : number_format($value));
+    }
+
+    /** The heading and the sentence under it, from the watch time. @return array{0: string, 1: string} */
+    private static function said(array $series, string $label = ''): array
+    {
+        return Report::conclusion($label ?: __('Watch time'), self::duration($series['now']['ms']), $series['before'] ? PeopleStats::trend($series['before']['ms'], $series['now']['ms']) : null,
+            $series['before'] ? self::duration($series['before']['ms']) : null, 30, $series['before'] ? __('There was nothing in the :days days before to compare with.', ['days' => 30]) : __('The period before was not read in full, so it is not compared.'));
+    }
+
+    /** Bars for a short series, e.g. plays per hour, in the same look as the large chart. */
+    public static function bars(array $values, array $labels, string $unit = 'plays'): HtmlString
     {
         if (!array_filter($values)) {
-            return new HtmlString('<p style="opacity:.7;font-size:14px">' . e(__('Nothing in this period')) . '</p>');
+            return new HtmlString('<p>' . e(__('Nothing in this period')) . '</p>');
         }
-        $max = max(1, ...array_values($values));
-        $bars = '';
-        $names = '';
+        $points = [];
         foreach (array_values($values) as $i => $value) {
-            $h = $value > 0 ? max(3, (int) round($value / $max * $height)) : 2;
             $label = ($labels[$i] ?? '') === '' ? '' : (string) __($labels[$i]);
-            $bars .= '<div title="' . e($label . ': ' . $value . ' ' . __($unit)) . '" style="flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:' . ($height + 14) . 'px">'
-                . ($value > 0 ? '<div style="font-size:10px;opacity:.7;line-height:12px;margin-bottom:2px">' . $value . '</div>' : '')
-                . '<div style="width:100%;height:' . $h . 'px;border-radius:3px 3px 0 0;background:' . self::BAR . ($value > 0 ? '' : ';opacity:.3') . '"></div></div>';
-            $names .= '<div style="flex:1;text-align:center;font-size:10px;opacity:.6;overflow:hidden;white-space:nowrap">' . e($label) . '</div>';
+            $points[] = ['at' => count($values) === 24 ? sprintf('%02d:00–%02d:00', $i, $i + 1) : $label, 'tick' => $label, 'value' => $value];
         }
 
-        return new HtmlString('<div style="display:flex;gap:3px">' . $bars . '</div><div style="display:flex;gap:3px;margin-top:4px">' . $names . '</div>');
+        return new HtmlString('<div class="pw-in">' . Report::part('chart', ['chart' => Chart::plot($points, fn (?float $value) => number_format((float) $value, fmod((float) $value, 1) ? 1 : 0) . ' ' . __($unit)),
+            'label' => __(ucfirst($unit)), 'head' => [__('When'), __(ucfirst($unit))], 'small' => true]) . '</div>');
     }
 
     /** Watch time in each of the last 8 weeks, small enough for a row. The tallest bar is this customer's own best week. */
@@ -248,10 +281,9 @@ trait StatsPage
         return new HtmlString('<span role="img" aria-label="' . $said . '" title="' . $said . '" style="display:inline-flex;align-items:flex-end;gap:3px;height:28px">' . $bars . '</span>');
     }
 
-    /** Hour labels: every third hour, the rest empty. */
     public static function hourLabels(): array
     {
-        return array_map(fn ($h) => $h % 3 === 0 ? sprintf('%02d', $h) : '', range(0, 23));
+        return array_map(fn ($h) => sprintf('%02d', $h), range(0, 23));
     }
 
     /** A list of rows as a small table: $columns label => fn(row) => string (escaped). */
@@ -262,7 +294,7 @@ trait StatsPage
         }
         $head = '';
         foreach (array_keys($columns) as $i => $label) {
-            $head .= '<th style="text-align:' . ($i === 0 ? 'left' : 'right') . ';font-weight:500;opacity:.6;padding:4px 8px;font-size:12px">' . e(__($label)) . '</th>';
+            $head .= '<th style="text-align:' . ($i === 0 ? 'left' : 'right') . ';font-weight:600;opacity:.75;padding:6px 8px;font-size:13.5px">' . e(__($label)) . '</th>';
         }
         $body = '';
         foreach ($rows as $row) {
@@ -270,7 +302,7 @@ trait StatsPage
             $i = 0;
             foreach ($columns as $render) {
                 $cell = $render($row);
-                $body .= '<td style="padding:6px 8px;font-size:14px;text-align:' . ($i++ === 0 ? 'left' : 'right') . '">' . ($cell instanceof HtmlString ? $cell->toHtml() : e((string) $cell)) . '</td>';
+                $body .= '<td style="padding:8px;font-size:15px;text-align:' . ($i++ === 0 ? 'left' : 'right') . '">' . ($cell instanceof HtmlString ? $cell->toHtml() : e((string) $cell)) . '</td>';
             }
             $body .= '</tr>';
         }

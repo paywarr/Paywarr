@@ -37,4 +37,13 @@ foreach (['open' => [$open, Figures::outstanding()['total']], 'monthly' => [$mon
         throw new RuntimeException("$what: nothing to compare");
     }
 }
+// What each product and each payment method brought in adds up to what was received.
+foreach (Figures::received($now->subDays(29)->startOfDay(), $now->endOfDay()) as $code => $days) {
+    foreach (['products', 'methods'] as $split) {
+        $parts = $split === 'products' ? Figures::products($now->subDays(29)->startOfDay(), $now->endOfDay(), $code) : Figures::methods($now->subDays(29)->startOfDay(), $now->endOfDay(), $code);
+        if (abs(array_sum(array_column($parts, 'total')) - array_sum($days)) > 0.01) {
+            throw new RuntimeException("$split in $code: " . array_sum(array_column($parts, 'total')) . ' of ' . array_sum($days));
+        }
+    }
+}
 echo 'sums-agree';

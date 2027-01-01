@@ -6,6 +6,7 @@
 
 declare(strict_types=1);
 
+use Paymenter\Extensions\Servers\Paywarr\Admin\Report;
 use Paymenter\Extensions\Servers\Paywarr\Chart;
 use Paymenter\Extensions\Servers\Paywarr\DailyFigures;
 use Paymenter\Extensions\Servers\Paywarr\PlaySources;
@@ -101,8 +102,43 @@ test('charts: lines are straight, and broken where a day was not counted', funct
     same([1.0, 1.0, 2.5, 50.0, 1000.0], array_map(Chart::top(...), [[], [0, null], [2.1], [42], [501]]), 'a round number above');
 });
 
+test('charts: a line that stands high is not drawn from zero, bars always are', function () {
+    same([0.0, 5000.0], array_map(floatval(...), Chart::range([900, 2600])), 'near zero: from zero');
+    [$bottom, $top] = Chart::range([2580, 2630, null]);
+    ok($bottom > 2000 && $bottom <= 2580 && $top >= 2630 && $top < 3200, "around the values: $bottom to $top");
+    [$bottom, $top] = Chart::range([200, 200]);
+    ok($bottom <= 200 && $top > 200, "nothing moved: $bottom to $top");
+    same([0, 1.0], Chart::range([null]), 'nothing counted');
+    $bars = Chart::plot([['at' => 'a', 'value' => 2580.0], ['at' => 'b', 'value' => 2630.0]], fn ($value) => (string) $value);
+    same('0', $bars['scale'][2], 'bars begin at zero');
+});
+
+test('charts: a year in weeks leaves no day out, and a week that lacks days says so', function () {
+    $days = [];
+    for ($i = 0; $i < 365; $i++) {
+        $days[date('Y-m-d', strtotime("2026-01-01 12:00 +$i days"))] = 1.0;
+    }
+    $days['2026-12-31'] = null;
+    $weeks = Chart::group('sum', $days, 7);
+    same([52, 8, 7, 364.0], [count($weeks), $weeks[0]['days'], $weeks[1]['days'], array_sum(array_column($weeks, 'value'))], 'the day left over is in the first');
+    same([6, 7, '2026-12-31'], [$weeks[51]['counted'], $weeks[51]['days'], $weeks[51]['to']], 'the last one');
+    same([null, 2.0], array_column(Chart::group('sum', ['2026-01-01' => null, '2026-01-02' => 2.0], 1), 'value'), 'day by day, a gap stays one');
+    $plot = Chart::plot([['at' => 'a', 'value' => null], ['at' => 'b', 'value' => 5.0, 'down' => 10.0]], fn ($value) => $value === null ? 'Not counted' : (string) $value);
+    same([[[0, 0]], null, 50.0, 100.0, true], [$plot['gaps'], $plot['points'][0]['y'], $plot['points'][1]['y'], $plot['points'][1]['low'], $plot['below']], 'a gap is no bar; below zero has the same scale');
+});
+
+test('insights: the heading says the figure and how it moved, never why', function () {
+    same(['Income down 5%', '$95 in the last 30 days, $100 in the 30 days before.'], Report::conclusion('Income', '$95', -5, '$100', 30), 'down');
+    same(['Active subscriptions up 2%', '51 now, 50 30 days ago.'], Report::conclusion('Active subscriptions', '51', 2, '50', 30, '', true), 'as it stands');
+    same(['Plays: 12', '27 of 30'], Report::conclusion('Plays', '12', null, '10', 30, '27 of 30'), 'not compared, and why not');
+    same('Plays unchanged', Report::conclusion('Plays', '12', 0, '12', 30)[0], 'the same');
+});
+
 test('insights: the page links to a page of Paywarr Console only when it is there', function () {
     $view = (string) file_get_contents(dirname(__DIR__, 2) . '/extensions/Servers/Paywarr/resources/views/admin/insights.blade.php');
     ok(!str_contains($view, 'PaywarrConsole\\'), 'the classic admin has none of its pages');
-    same(substr_count($view, "route('filament.admin.pages.waiting')"), substr_count($view, "has('filament.admin.pages.waiting')"), 'asked first');
+    $page = (string) file_get_contents(dirname(__DIR__, 2) . '/extensions/Servers/Paywarr/Admin/Pages/PaywarrInsights.php');
+    same(substr_count($view, "route('filament.admin.pages.waiting')"), substr_count($view, "@if (\$waiting)<a "), 'only with a number');
+    ok(str_contains($page, "'waiting' => Route::has('filament.admin.pages.waiting') ? Queue::count() : 0"), 'and that is none without the page');
+    ok(str_contains($page, "'needs' => Route::has('filament.admin.pages.waiting') ? [] : Queue::items()"), 'the classic admin has the list itself');
 });

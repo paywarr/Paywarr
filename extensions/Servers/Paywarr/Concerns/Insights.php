@@ -164,8 +164,7 @@ trait Insights
         $now ??= time();
         [, , $how, $kind] = DailyFigures::FIGURES[$figure];
         $day = fn (int $back) => date('Y-m-d', strtotime("-$back days", $now));
-        // What is counted when a day is over ends yesterday.
-        $end = in_array($figure, ['hours', 'plays', 'asked'], true) ? 1 : 0;
+        $end = in_array($figure, DailyFigures::WHOLE, true) ? 1 : 0;
         [$start, $to] = [$day($end + $days * 2 - 1), $day($end)];
         if ($figure === 'received') {
             $paid = Figures::received(CarbonImmutable::parse($start), CarbonImmutable::parse($to)->endOfDay())[$source] ?? [];

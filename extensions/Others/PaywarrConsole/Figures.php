@@ -11,6 +11,7 @@ use App\Enums\InvoiceTransactionStatus;
 use App\Models\Currency;
 use App\Models\Invoice;
 use App\Models\Service;
+use App\Models\ServiceUpgrade;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Collection;
@@ -128,12 +129,53 @@ final class Figures
         });
     }
 
-    /** Payment methods by what came in, in the shop's own currency. @return list<array{name: ?string, payments: int, total: float}> */
-    public static function methods(CarbonImmutable $from): array
+    /**
+     * What was received, by product: each payment is shared over its invoice's lines by their price, so the parts always add up
+     * to received(). Lines that are no product (credit, a line written by hand) are 0.
+     *
+     * @return array<int, array{name: string, total: float}> largest first
+     */
+    public static function products(CarbonImmutable $from, CarbonImmutable $to, string $code): array
     {
-        return self::kept('methods:' . $from->toDateString(), fn () => self::payments($from)->leftJoin('extensions', 'extensions.id', '=', 'invoice_transactions.gateway_id')
-            ->where('invoices.currency_code', self::currency())->selectRaw('extensions.name as name, count(*) as payments, sum(' . self::net() . ') as total')
-            ->groupBy('extensions.name')->orderByDesc('total')->limit(6)->toBase()->get()->map(fn ($row) => ['name' => $row->name, 'payments' => (int) $row->payments, 'total' => (float) $row->total])->all());
+        return self::kept('products:' . $from->toDateString() . ':' . $to->toDateString() . ':' . $code, function () use ($from, $to, $code) {
+            $paid = self::payments($from)->where('invoice_transactions.created_at', '<=', $to)->where('invoices.currency_code', $code)
+                ->selectRaw('invoice_transactions.invoice_id as invoice_id, sum(' . self::net() . ') as total')->groupBy('invoice_transactions.invoice_id')->toBase();
+            $lines = DB::table('invoice_items')->joinSub($paid, 'paid', 'paid.invoice_id', '=', 'invoice_items.invoice_id')
+                ->leftJoin('service_upgrades', fn ($join) => $join->on('service_upgrades.id', '=', 'invoice_items.reference_id')->where('invoice_items.reference_type', ServiceUpgrade::class))
+                ->leftJoin('services', fn ($join) => $join->on('services.id', '=', 'invoice_items.reference_id')->where('invoice_items.reference_type', Service::class))
+                ->leftJoin('products', 'products.id', '=', DB::raw('coalesce(services.product_id, service_upgrades.product_id)'))
+                ->selectRaw('invoice_items.invoice_id as invoice, products.id as id, products.name as name, sum(invoice_items.price * invoice_items.quantity) as price')
+                ->groupBy('invoice_items.invoice_id', 'products.id', 'products.name')->get()->groupBy('invoice');
+            $products = [];
+            $add = function (int $id, string $name, float $sum) use (&$products) {
+                $products[$id] = ['name' => $name, 'total' => ($products[$id]['total'] ?? 0) + $sum];
+            };
+            foreach ($paid->get() as $payment) {
+                $of = $lines[$payment->invoice_id] ?? collect();
+                $whole = (float) $of->sum('price');
+                if ($whole <= 0) {
+                    $add(0, '', (float) $payment->total);
+
+                    continue;
+                }
+                foreach ($of as $line) {
+                    $add((int) $line->id, (string) $line->name, $payment->total * $line->price / $whole);
+                }
+            }
+            uasort($products, fn ($a, $b) => $b['total'] <=> $a['total']);
+
+            return $products;
+        });
+    }
+
+    /** Payment methods by what came in: the six largest since then, or all of a period. @return list<array{name: ?string, payments: int, total: float}> */
+    public static function methods(CarbonImmutable $from, ?CarbonImmutable $to = null, ?string $code = null): array
+    {
+        $code ??= self::currency();
+
+        return self::kept('methods:' . $from->toDateString() . ':' . $to?->toDateString() . ':' . $code, fn () => self::payments($from)->leftJoin('extensions', 'extensions.id', '=', 'invoice_transactions.gateway_id')
+            ->where('invoices.currency_code', $code)->when($to, fn ($query) => $query->where('invoice_transactions.created_at', '<=', $to), fn ($query) => $query->limit(6))->selectRaw('extensions.name as name, count(*) as payments, sum(' . self::net() . ') as total')
+            ->groupBy('extensions.name')->orderByDesc('total')->toBase()->get()->map(fn ($row) => ['name' => $row->name, 'payments' => (int) $row->payments, 'total' => (float) $row->total])->all());
     }
 
     /** Unpaid invoices by how late they are; the same amounts as Invoice::remaining. @return array{total: array, buckets: array<string, array{count: int, sums: array}>} */

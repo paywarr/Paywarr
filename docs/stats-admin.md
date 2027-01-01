@@ -35,8 +35,8 @@ button at the top of them opens everyone's plays in the client area.
   against their own best week; pale weeks are incomplete), last watched, the app they mostly use and on how many devices, paid in total,
   unpaid invoices, requests and tickets. Search, sort, export to CSV, and filter on status,
   media server, "Nothing in 14 days", "Half or less than before", "More than
-  before" and "With unpaid invoices". Click a customer for their card: viewing,
-  the hours per week,
+  before" and "With unpaid invoices". Click a customer for their card: watch time
+  over the last 30 days or 8 weeks,
   when they watch (per hour and weekday), most watched titles, apps and devices
   (with how often the server had to transcode), the latest plays, money
   (invoices), requests, Discord and tickets. "Manage in Paywarr" opens the
@@ -48,14 +48,19 @@ button at the top of them opens everyone's plays in the client area.
   identity or native account through the same provider path as **See all**.
   It distinguishes an empty sample from a provider failure and clears this
   customer's cached My stats and See all responses. API keys are redacted.
-- **Viewing per server:** a tab per media server, last 30 days: viewers (and how
+- **Viewing per server:** the media servers beside each other, and for the one you
+  press its watch time over 30 days or 8 weeks, and for the last 30 days: viewers (and how
   many are customers), plays, watch time, the most streams at the same time,
   share transcoded, busiest hours and weekdays, who watches most, most watched
   titles, and apps.
 - **Rankings and trends:** paying customers who watched an hour or more in the
   30 days before and half or less in the last 30 (they may be about to stop),
-  top viewers, who watches more, plays and viewers per week over 8 weeks, and
+  top viewers, who watches more, watch time, plays and viewers over 30 days
+  (beside the 30 before) or 8 weeks, and
   new and cancelled subscriptions per month over a year.
+
+The heading says what stands out. A bar is 24 hours, counted back from now, or
+7 days. *As a table* under a chart shows the same numbers as text.
 
 They read the last 60 days of plays from Tracearr (with app, device, platform
 and whether it was transcoded) and from Silo (with Silo's app name), and
