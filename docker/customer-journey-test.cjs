@@ -212,8 +212,8 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
     });
     await step('every subscription once', async () => {
       await open('/services');
-      // By name: a button in the same row ("View", "Manage") says whose it is to a screen reader only.
-      const links = await page.locator('main a[href*="/services/"]').evaluateAll((all) => all.filter((el) => el.checkVisibility() && /\/services\/\d+$/.test(el.href) && !el.getAttribute('aria-label') && !el.querySelector('.sr-only')).map((el) => el.href));
+      // By name: a button in the same row ("View", "Manage") says whose it is to a screen reader only, and the notice about a new one links to it too.
+      const links = await page.locator('main a[href*="/services/"]').evaluateAll((all) => all.filter((el) => el.checkVisibility() && /\/services\/\d+$/.test(el.href) && !el.getAttribute('aria-label') && !el.querySelector('.sr-only') && !el.closest('#wizarr-banner')).map((el) => el.href));
       assert.deepEqual(links.filter((url, at) => links.indexOf(url) !== at), [], 'a subscription stands there twice');
       assert.ok(links.length > 0, 'no subscription is shown');
       await fits();
