@@ -100,3 +100,9 @@ test('charts: lines are straight, and broken where a day was not counted', funct
     same('', Chart::line([null, null], 10), 'nothing counted, nothing drawn');
     same([1.0, 1.0, 2.5, 50.0, 1000.0], array_map(Chart::top(...), [[], [0, null], [2.1], [42], [501]]), 'a round number above');
 });
+
+test('insights: the page links to a page of Paywarr Console only when it is there', function () {
+    $view = (string) file_get_contents(dirname(__DIR__, 2) . '/extensions/Servers/Paywarr/resources/views/admin/insights.blade.php');
+    ok(!str_contains($view, 'PaywarrConsole\\'), 'the classic admin has none of its pages');
+    same(substr_count($view, "route('filament.admin.pages.waiting')"), substr_count($view, "has('filament.admin.pages.waiting')"), 'asked first');
+});

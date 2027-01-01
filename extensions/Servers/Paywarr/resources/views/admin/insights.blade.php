@@ -78,7 +78,7 @@
             <ul>@foreach ($needs as $item)
                 <li data-tone="{{ $item['tone'] }}"><div><b>{{ $item['title'] }}</b><span class="i-soft">{{ $item['text'] }}</span></div><a class="i-go" href="{{ $item['url'] }}" wire:navigate>{{ $item['action'] }}</a></li>
             @endforeach</ul>
-            @if ($waiting > count($needs))<p class="i-soft"><a class="i-go" href="{{ \Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Waiting::getUrl() }}" wire:navigate>{{ __('See all :count', ['count' => $waiting]) }}</a></p>@endif
+            @if ($waiting > count($needs) && \Illuminate\Support\Facades\Route::has('filament.admin.pages.waiting'))<p class="i-soft"><a class="i-go" href="{{ route('filament.admin.pages.waiting') }}" wire:navigate>{{ __('See all :count', ['count' => $waiting]) }}</a></p>@endif
         </section>
     @endif
 
