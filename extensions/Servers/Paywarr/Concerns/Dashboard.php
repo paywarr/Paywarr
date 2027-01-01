@@ -237,7 +237,7 @@ HTML;
                 $first = $created;
             }
             if ($service->status === 'suspended') {
-                $actions[] = ['⏸️', self::t(':name is paused or suspended.', ['name' => $name]), [self::t('See why'), self::serviceUrl($service)], 'warning'];
+                $actions[] = ['⏸️', self::t(':name is paused or stopped.', ['name' => $name]), [self::t('See why'), self::serviceUrl($service)], 'warning'];
 
                 continue;
             }

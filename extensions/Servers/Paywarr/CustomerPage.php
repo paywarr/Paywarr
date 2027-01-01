@@ -31,7 +31,7 @@ final class CustomerPage
 
     public static function button(string $label, string $url): string
     {
-        return '<p style="margin-top:1rem"><a class="bg-primary text-white font-semibold rounded-lg px-4 py-2" style="display:inline-block;text-decoration:none" href="' . e($url) . '">' . e($label) . '</a></p>';
+        return '<p style="margin-top:1rem"><a class="bg-primary text-white font-semibold rounded-lg px-4 py-2" style="display:inline-flex;align-items:center;text-decoration:none" href="' . e($url) . '">' . e($label) . '</a></p>';
     }
 
     /** What the customer can do next: watch, see to a subscription ($setup: their user is not there yet), or choose one. */
