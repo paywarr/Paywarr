@@ -16,6 +16,7 @@ assert.ok(card, 'shared card styles were found');
 const v2 = read('themes/paywarr/views/layouts/colors.blade.php')
     .match(/<style>([\s\S]*?)<\/style>/)?.[1]
     .replace(/@php[\s\S]*?@endphp|@foreach\(.*\)|@endforeach/g, '')
+    .replace('--color-chart-{{ $i }}: {{ $chart }};', '')
     .replace('{!! $selector !!}', ':root, .dark')
     .replace(/@if\(\$light\)[\s\S]*?@else([\s\S]*?)@endif/g, '$1')
     .replace(/\{\{\s*\$light \? 'light' : 'dark'\s*\}\}/g, 'dark')
