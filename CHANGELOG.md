@@ -39,6 +39,7 @@ Paywarr continues its existing version series. Earlier releases remain available
 - **Shop:** a sold-out product that takes names has a *Join the waiting list* button on the front page and in the product list, in every design.
 - **Applications and members:** a press on a person brings their details into view. They opened above or below the list, outside the screen on a phone or far down the list.
   Who is approved or declined leaves the page at once; only when the mail could not be sent do they stay open, for a new code.
+- **A reminder before an invitation to the shop expires:** one mail in the last two days to whoever was approved and has not used it, so places are not held for nothing.
 - **New applications are told in your Discord channel for staff alerts:** how many wait and a link, never who. At most one message every 10 minutes.
 - **Joining a private shop with Discord is shorter:** somebody new comes straight to the application with their Discord address filled in, and once approved presses the Discord button again and is in, without the code. You still approve everyone.
 - **Choose how customers sign in:** Discord, email and password, or both as until now. With Discord only, new accounts are made with Discord, and accounts that exist can still use their password. Nobody has to be in

@@ -178,6 +178,8 @@ live seat per identity and one invoice per attempt are unique in the database.
 
 **Ordinary pool** (invitations, approvals, retained and restored customers):
 
+- Who has not used an invitation gets one mail in its last two days (not within a
+  day of the invitation). The code is not in it: only a digest of it is kept.
 - Approval or a direct invitation reserves a seat until the code expires; a
   re-sent code keeps it; revoking the invitation releases it. Redemption turns
   exactly that reservation into the grant: a code whose place was released never

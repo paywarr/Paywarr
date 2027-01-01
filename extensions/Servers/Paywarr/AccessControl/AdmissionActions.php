@@ -8,6 +8,8 @@ use App\Models\User;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Paymenter\Extensions\Servers\Paywarr\Paywarr;
+use Throwable;
 
 /** Trusted review operations for the Filament page. */
 final class AdmissionActions
@@ -68,6 +70,48 @@ final class AdmissionActions
         }, 3);
 
         return AdmissionDelivery::send($email, $action, $issued['token'] ?? null, $issued['expires_at'] ?? null);
+    }
+
+    /**
+     * Runs every hour. One mail to whoever was let in and has not used it, in the last two days of the invitation.
+     * Not within a day of the invitation itself; a new code counts as a new invitation.
+     */
+    public static function remindInvited(?int $now = null): int
+    {
+        $now ??= time();
+        $store = new AdmissionStore;
+        $sent = $failed = 0;
+        try {
+            if (!in_array($store->mode(), ['application', 'invite'], true)) {
+                return 0;
+            }
+            $told = array_filter((array) Paywarr::storeGet('invitations_reminded', []), fn ($expires) => $expires > $now);
+            $cursor = null;
+            do {
+                $page = $store->recent($cursor, 100, 'invited');
+                foreach ($page['items'] as $one) {
+                    $key = AdmissionStore::key($one['email']);
+                    if ($one['expires_at'] <= $now || $one['expires_at'] - $now > 2 * 86400 || $now - $one['updated_at'] < 86400 || ($told[$key] ?? 0) === $one['expires_at']) {
+                        continue;
+                    }
+                    if (!AdmissionDelivery::send($one['email'], 'remind', null, $one['expires_at'])) {
+                        if (++$failed >= 10) {
+                            return $sent; // Mail is down, and not one address that refuses. The next hour tries again.
+                        }
+
+                        continue;
+                    }
+                    $told[$key] = $one['expires_at'];
+                    Paywarr::storePut('invitations_reminded', $told);
+                    $sent++;
+                }
+                $cursor = $page['next_cursor'];
+            } while ($cursor !== null);
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return $sent;
     }
 
     /** Explicitly retain a verified existing account by ID after staff preview. */
