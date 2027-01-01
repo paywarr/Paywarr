@@ -51,6 +51,7 @@
         @if($screen === 'apply')
             <a class="pw-entry-back" href="{{ route('extensions.wizarr.shop-access') }}">{{ $copy['buy_back'] }}</a>
             <header><h1 id="entry-heading">{{ $copy['application_heading'] }}</h1></header>
+            @if(session('shop_access_discord') && $copy['discord_apply'] !== '')<p role="status">{{ $copy['discord_apply'] }}</p>@endif
             @livewire('paywarr-shop-application')
             @if($copy['application_next'] !== '')<aside class="pw-entry-next"><h2>{{ $copy['application_next_heading'] }}</h2><p class="pw-entry-copy">{{ $copy['application_next'] }}</p></aside>@endif
         @elseif($screen === 'invitation')

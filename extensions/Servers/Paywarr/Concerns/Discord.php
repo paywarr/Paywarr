@@ -29,7 +29,11 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionCopy;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionGuard;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionOnboarding;
 use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionRegistration;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSeats;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionSettings;
+use Paymenter\Extensions\Servers\Paywarr\AccessControl\AdmissionStore;
 use App\Actions\Auth\Login as LoginAction;
 use Filament\Notifications\Notification as AdminNotification;
 use Laravel\Socialite\Facades\Socialite;
@@ -663,8 +667,8 @@ trait Discord
 
         if ($action === 'create') {
             [$first, $last] = $this->namesFromDiscord((string) ($raw['global_name'] ?? '') ?: (string) $account->getNickname());
-            if (!AdmissionRegistration::allows($email)) {
-                return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionCopy::texts()['discord_unknown'] ?: AdmissionRegistration::MESSAGE);
+            if (!AdmissionRegistration::allows($email) && !AdmissionRegistration::startVerified($email)) {
+                return $this->discordWithoutAccess($email);
             }
             try {
                 $this->creatingFromDiscord = true;
@@ -676,7 +680,7 @@ trait Discord
                     'password' => Hash::make(Str::random(48)),
                 ]);
             } catch (ValidationException) {
-                return redirect()->route('extensions.wizarr.shop-access')->with('shop_access_error', AdmissionCopy::texts()['discord_unknown'] ?: AdmissionRegistration::MESSAGE);
+                return $this->discordWithoutAccess($email);
             } finally {
                 $this->creatingFromDiscord = false;
             }
@@ -699,8 +703,35 @@ trait Discord
             return redirect()->route('2fa');
         }
         (new LoginAction)->execute($user, true);
+        if ($action === 'create') {
+            // Somebody invited has shop access at once; for anyone else this does nothing.
+            (new AdmissionOnboarding(new AdmissionStore))->redeemRegistered();
+        }
 
         return redirect()->intended(route('home'));
+    }
+
+    /** A private shop and nobody let in with this address: to the application with it filled in, or what the decision is. */
+    private function discordWithoutAccess(string $email)
+    {
+        $copy = AdmissionCopy::texts();
+        $to = fn (array $view = []) => redirect()->route('extensions.wizarr.shop-access', $view);
+        $state = null;
+        try {
+            $record = (new AdmissionStore)->find($email);
+            $form = AdmissionSettings::read();
+            if ($record === null && $form['mode'] === 'application' && $form['open'] && (new AdmissionSeats)->hasRoom('ordinary')) {
+                return $to(['view' => 'apply'])->with('shop_access_discord', $email);
+            }
+            $state = ($record['state'] ?? null) === 'invited' && $record['expires_at'] <= time() ? 'expired' : ($record['state'] ?? null);
+        } catch (Throwable) {
+            // The general answer, then.
+        }
+        if ($state === 'pending') {
+            return $to()->with('shop_access_notice', $copy['status_pending']);
+        }
+
+        return $to()->with('shop_access_error', $copy[in_array($state, ['expired', 'declined', 'revoked'], true) ? 'status_' . $state : 'discord_unknown'] ?: AdmissionRegistration::MESSAGE);
     }
 
     /** The existing Paymenter user linked to this Discord account, if any. */

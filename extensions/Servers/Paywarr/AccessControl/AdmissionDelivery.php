@@ -6,6 +6,7 @@ namespace Paymenter\Extensions\Servers\Paywarr\AccessControl;
 
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Mail\Message;
+use Paymenter\Extensions\Servers\Paywarr\ShopGate;
 use Throwable;
 
 /**
@@ -25,6 +26,7 @@ final class AdmissionDelivery
             if (parse_url($site, PHP_URL_SCHEME) !== 'https' || !parse_url($site, PHP_URL_HOST)) {
                 return false;
             }
+            $discord = (ShopGate::$extension?->signInWith() ?? 'email') !== 'email';
             $subject = match ($action) {
                 'decline' => 'Your shop application',
                 'revoke' => 'Shop access updated',
@@ -34,6 +36,7 @@ final class AdmissionDelivery
                 'decline' => 'Your application was not approved.',
                 'revoke' => 'Your shop access or invitation has been withdrawn. You can still manage existing services and invoices.',
                 default => "Visit $site/shop-access. If you have an account, sign in with this email address, verify it if necessary and redeem the code. Otherwise register with this address and code. Your invitation will be redeemed when you verify your email.\n\n"
+                    . ($discord ? "New here, and your Discord uses this email address? Then just press the Discord button on $site/login. You do not need the code.\n\n" : '')
                     . $code . "\n\nExpires " . gmdate('Y-m-d H:i', $expires) . " UTC. This invitation allows shopping only. It does not create a subscription.",
             };
 
