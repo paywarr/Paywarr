@@ -479,6 +479,41 @@ test('my stats: what was not read is open, never zero, and is not compared', fun
     same(1800000, array_column(array_map(fn ($day) => ['date' => date('Y-m-d', $day['at']), 'ms' => $day['ms']], $year), 'ms', 'date')['2026-12-05'], 'today');
 });
 
+test('my stats: each play stands on its day, at its time, and the days add up to the total', function () {
+    $film = ['title' => 'Arrival Point', 'show' => '', 'season' => null, 'episode' => null, 'year' => 2024, 'type' => 'movie', 'key' => 'movie|9', 'ms' => 7200000];
+    $mine = period([played(0, [], 21), played(0, [], 19), played(2, $film, 16), played(40)], ['days' => '30']);
+    $reel = $mine['reel'];
+    same([30, 15, '2026-12-05'], [count($reel['days']), $reel['from'], date('Y-m-d', $reel['days'][29]['at'])], 'a column a day, from three in the afternoon');
+    same([19, 21], array_map(fn ($play) => (int) date('G', $play['at']), $reel['days'][29]['plays']), 'in the order they began');
+    same($mine['total']['ms'], array_sum(array_column($reel['days'], 'ms')), 'nothing left out');
+    same(['episode' => 3600000, 'movie' => 7200000, 'other' => 0], $mine['kinds'], 'time by kind');
+    same([['Arrival Point', 1, 7200000], '2026-12-03'], [[$mine['top']['title'], $mine['top']['days'], $mine['top']['ms']], date('Y-m-d', $mine['best']['at'])], 'most watched, and the longest day');
+    same(6, period([played(0, [], 7)], ['days' => '7'])['reel']['from'], 'a morning play has room');
+    same([90, null], [count(period([played(0)], ['days' => '90'])['reel']['days']), period([played(0)], ['days' => '365'])['reel']], 'a year is drawn in weeks');
+    $cut = period([played(0), played(3)], ['days' => '7'], ['since' => strtotime('2026-12-02 20:00')]);
+    same([null, 1800000], [$cut['reel']['days'][0]['ms'], $cut['reel']['days'][6]['ms']], 'a day before what was read is not a day with nothing');
+    same([null, null], [period([], ['days' => '7'])['top'], period([], ['days' => '7'])['best']], 'nothing watched, nothing most');
+    $weeks = period(array_map(fn ($back) => $back % 3 ? played($back) : played($back, $film), range(0, 300)), ['days' => '365']);
+    foreach ($weeks['chart']['points'] as $point) {
+        same($point['ms'], array_sum($point['kinds']), 'a week is its kinds together');
+    }
+});
+
+test('my stats: twelve months with the title that filled each, and a month not read whole is not known', function () {
+    $mine = period([played(0), played(1, ['key' => 'show|2', 'show' => 'North Pier', 'ms' => 5400000]), played(40)], [], ['since' => strtotime('2026-10-10')]);
+    same([12, '2026-01', '2026-12'], [count($mine['months']), date('Y-m', $mine['months'][0]['at']), date('Y-m', $mine['months'][11]['at'])], 'this one last');
+    same([7200000, 'North Pier'], [$mine['months'][11]['ms'], $mine['months'][11]['top']['title']], 'most time, not most plays');
+    same([0, null, null], [period([played(0)])['months'][10]['ms'], $mine['months'][9]['ms'], $mine['months'][9]['top']], 'nothing, and not known');
+});
+
+test('my stats: the history keeps one picture for each title, and the page gives only its fingerprint', function () {
+    tracearrWithCustomers();
+    $history = stats()->historyFor([['type' => 'jellyfin', 'username' => 'mette', 'server' => 'Jellyfin'], ['type' => 'emby', 'username' => 'mette', 'server' => 'Emby']]);
+    same(['/api/v1/images/proxy?server=s1&url=%2FItems%2Fshow%2FImages%2FPrimary&width=300&height=450&fallback=poster'], array_values($history['posters']), 'only proxy paths');
+    ok(!str_contains(json_encode($history['plays']), 'images/proxy'), 'not in the plays');
+    ok(in_array(array_key_first($history['posters']), array_map(\Paymenter\Extensions\Others\PaywarrStats\MyStats::title(...), $history['plays']), true), 'found by the title\'s own key');
+});
+
 test('my stats: the parts a shop owner can choose are the parts that are drawn', function () {
     $fields = require __DIR__ . '/../../themes/paywarr/data/media-fields.php';
     $field = array_values(array_filter($fields, fn ($field) => $field['name'] === 'stats_parts'))[0];
@@ -922,14 +957,14 @@ test('stats: genres without plays are left out', function () {
     same(['Horror' => 1], stats()->statsFor([['type' => 'jellyfin', 'username' => 'mette', 'id' => '1', 'server' => 'Jellyfin']])['genres'], 'only genres watched');
 });
 
-test('stats: a first, short play reads well: "under 1 min", no "0 min a day", the last thing watched up top', function () {
+test('stats: a first, short play reads well: "under 1 min", no "0 min a day", the last thing watched first in the list', function () {
     $play = ['title' => 'Ember Road', 'show' => '', 'season' => null, 'episode' => null, 'year' => 2025, 'type' => 'movie', 'server' => 'Silo', 'started_at' => '2026-11-14T15:00:00Z', 'percent' => 2, 'watched_ms' => 40000, 'device' => 'Silo Web', 'transcode' => false, 'poster' => 1];
     $short = ['plays' => 1, 'watch_time_ms' => 40000];
     $html = stats()->pageHtml(['state' => 'ok', 'all_time' => 'year', 'windows' => ['last_7' => $short, 'last_30' => $short, 'all_time' => $short], 'genres' => [], 'movies_watched' => 0, 'episodes_watched' => 0,
         'shows' => [], 'recent' => [$play], 'insights' => stats()->insights([$play]), 'posters' => ['x']], '/stats/poster/');
     ok(str_contains($html, '>Under 1 min<') && !str_contains($html, '>0 min<'), 'under 1 min');
     ok(!str_contains($html, 'a day'), 'no daily average of nothing');
-    ok(str_contains($html, 'Last watched') && str_contains($html, 'class="ps-hero-bg"'), 'the last thing watched, poster behind');
+    ok(preg_match('~Recently watched.*?<img[^>]+src="/stats/poster/1\?v=[0-9a-f]{12}"~s', $html) === 1, 'the last thing watched, with its poster');
     same(40000, max(period([played(0, ['ms' => 40000])])['hours'][5]), 'a short play still counts in the patterns');
     ok(str_contains($html, '>1 play<') && !str_contains($html, '1 plays'), 'one play, not "1 plays"');
 });

@@ -3,19 +3,13 @@
     padding-inline: clamp(1rem, 3vw, 2rem);
 }
 #paywarr-stats .ps-personal-head h1 {
-    font-size: clamp(2.35rem, 6vw, 4rem);
-    letter-spacing: -.055em;
-    line-height: 1;
-    margin-bottom: .65rem;
-}
-#paywarr-stats.ps-personal .ps-hero {
-    padding: clamp(1.3rem, 4vw, 3rem);
-    border-color: hsl(var(--color-primary) / .32);
-    background: radial-gradient(ellipse at 90% 0%, hsl(var(--color-primary) / .18), transparent 62%),
-        hsl(var(--color-background-secondary));
+    font-size: clamp(1.6rem, 3vw, 2.1rem);
+    line-height: 1.15;
+    margin-bottom: .4rem;
 }
 #paywarr-stats.ps-personal .ps-big {
-    font-size: clamp(2.55rem, 6.2vw, 4.7rem);
+    font-size: clamp(2.6rem, 8vw, 6rem);
+    line-height: 1;
     letter-spacing: -.055em;
     font-variant-numeric: tabular-nums;
 }
@@ -26,9 +20,6 @@
 #paywarr-stats .ps-period { scroll-margin-top: 6rem; }
 #paywarr-stats .ps-period, #paywarr-stats .ps-wait { margin-top: 1rem; }
 #paywarr-stats .ps-wait { min-height: 22rem; }
-#paywarr-stats .ps-period-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 1.5rem; margin-bottom: 1.25rem; }
-#paywarr-stats .ps-period-top h2 { margin-bottom: .2rem; }
-#paywarr-stats .ps-period-top .ps-value { font-size: clamp(1.8rem, 4vw, 2.5rem); line-height: 1.15; }
 #paywarr-stats .ps-choose { display: grid; gap: .5rem; align-content: start; justify-items: start; min-width: 0; }
 #paywarr-stats .ps-switch {
     display: flex;
@@ -50,18 +41,98 @@
 }
 #paywarr-stats .ps-switch a { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 #paywarr-stats .ps-say { margin-bottom: 1rem; padding-inline-start: .8rem; border-inline-start: 3px solid hsl(var(--color-primary)); }
-#paywarr-stats .ps-bars { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); height: clamp(9rem, 22vw, 14rem); border-bottom: 1px solid hsl(var(--color-neutral)); }
-#paywarr-stats .ps-bars > span { position: relative; margin-inline: clamp(.5px, 8%, 5px); }
-#paywarr-stats .ps-bars i { position: absolute; inset: auto 0 0; height: var(--h); min-height: 2px; border-radius: 4px 4px 0 0; background: hsl(var(--color-chart-1, var(--color-primary))); }
+/* The period: its figure over the picture of what was watched most. */
+#paywarr-stats .ps-now { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1rem 2rem; align-items: end; padding-block: 1rem 1.5rem; }
+#paywarr-stats .ps-now .ps-choose { grid-column: 1 / -1; justify-items: end; }
+#paywarr-stats .ps-now-back { position: absolute; z-index: -1; inset: -2rem 0 0 30%; overflow: hidden; opacity: .42; pointer-events: none;
+    -webkit-mask-image: radial-gradient(ellipse 48% 50% at 52% 50%, #000, transparent); mask-image: radial-gradient(ellipse 48% 50% at 52% 50%, #000, transparent); }
+#paywarr-stats .ps-now-back img { width: 100%; height: 100%; object-fit: cover; filter: blur(42px) saturate(1.2); }
+#paywarr-stats .ps-now h2 { margin: 0; font-size: 1.05rem; font-weight: 500; }
+#paywarr-stats .ps-lead { max-width: 34rem; margin-top: .6rem; font-size: 1.15rem; line-height: 1.5; }
+#paywarr-stats .ps-now-say .ps-muted { margin-top: .4rem; }
+#paywarr-stats .ps-now-art { width: clamp(6rem, 15vw, 11.5rem); margin: 0; text-align: center; font-size: .9rem; }
+#paywarr-stats .ps-now-art figcaption { margin-top: .6rem; }
+#paywarr-stats .ps-art { position: relative; display: block; width: 100%; aspect-ratio: 2 / 3; overflow: hidden; border-radius: .6rem; background: linear-gradient(160deg, hsl(var(--color-primary) / .35), hsl(var(--color-neutral))); }
+#paywarr-stats .ps-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#paywarr-stats .ps-part { min-width: 0; margin-top: 2.75rem; }
+#paywarr-stats .ps-grid > .ps-part { margin-top: 1.5rem; }
+#paywarr-stats .ps-period .ps-grid { column-gap: 2.75rem; }
+#paywarr-stats .ps-part h2 { margin: 0 0 .8rem; font-size: 1.2rem; }
+#paywarr-stats .ps-part-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 1.4rem; margin-bottom: 1rem; }
+#paywarr-stats .ps-part-top h2 { margin: 0; }
+#paywarr-stats .ps-kind-1 { --c: hsl(var(--color-chart-1, var(--color-primary))); }
+#paywarr-stats .ps-kind-2 { --c: hsl(var(--color-chart-2, var(--color-base))); }
+#paywarr-stats .ps-kind-3 { --c: hsl(var(--color-chart-3, var(--color-muted, var(--color-base)))); }
+#paywarr-stats .ps-keys { display: flex; flex-wrap: wrap; gap: .2rem 1.2rem; font-size: .9rem; color: hsl(var(--color-muted, var(--color-base))); }
+#paywarr-stats .ps-keys span::before { display: inline-block; width: .7rem; height: .7rem; margin-inline-end: .5rem; border-radius: .2rem; background: var(--c); content: ""; }
+#paywarr-stats .ps-keys .is-before::before { width: 1rem; height: 2px; margin-block-end: .25rem; border-radius: 0; background: hsl(var(--color-base)); }
+/* Each day a column, each play a block at the time it was on. */
+#paywarr-stats .ps-reel { position: relative; display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); height: 20rem; }
+#paywarr-stats .ps-reel > div:not(.ps-clock) { position: relative; }
+#paywarr-stats .ps-reel i { position: absolute; z-index: 1; left: 50%; width: min(1.5rem, 78%); min-height: 3px; border-radius: min(4px, 25%) / 4px; background: var(--c); box-shadow: 0 0 0 1px hsl(var(--color-background)); transform: translateX(-50%); transition: opacity .2s; }
+#paywarr-stats .ps-reel i.is-dim { opacity: .14; }
+#paywarr-stats .ps-clock { position: absolute; inset: 0; }
+#paywarr-stats .ps-clock span { position: absolute; top: var(--y); inset-inline: -3.6rem 0; border-top: 1px solid hsl(var(--color-neutral)); color: hsl(var(--color-muted, var(--color-base))); font-size: .82rem; line-height: 1; }
+#paywarr-stats .ps-clock span { padding-top: .3rem; }
+#paywarr-stats .ps-beside .pw-scrub-body, #paywarr-stats .ps-beside > .ps-reel { margin-inline-start: 3.6rem; margin-bottom: 1.4rem; }
+#paywarr-stats .ps-reel .pw-needle { box-shadow: none; background: hsl(var(--color-base) / .09); }
+#paywarr-stats .ps-reel .is-open { background: repeating-linear-gradient(135deg, hsl(var(--color-neutral)) 0 1px, transparent 1px 7px); }
+#paywarr-stats .ps-beside .pw-scrub-top { display: block; }
+#paywarr-stats .ps-beside .pw-scrub-says { min-height: 4.6em; }
+#paywarr-stats .ps-evenings { min-height: 19rem; }
+#paywarr-stats .ps-evenings ul { display: grid; gap: .8rem; margin: .6rem 0; padding: 0; list-style: none; }
+#paywarr-stats .ps-evenings li { display: flex; gap: .8rem; align-items: center; min-width: 0; }
+#paywarr-stats .ps-art.is-small { flex: none; width: 2.5rem; border-radius: .35rem; }
+#paywarr-stats .ps-art.is-small .ps-letter { font-size: 1rem; }
+#paywarr-stats .ps-evenings li > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+#paywarr-stats .ps-evenings b { display: block; font-weight: 600; }
+#paywarr-stats .ps-evenings small { color: hsl(var(--color-muted, var(--color-base))); font-size: .85rem; }
+@media (min-width: 1000px) {
+    #paywarr-stats .ps-beside .pw-scrub { display: grid; grid-template-columns: minmax(0, 1fr) 17.5rem; gap: 0 2rem; }
+    #paywarr-stats .ps-beside .pw-scrub-top { grid-area: 1 / 2; padding-inline-start: 1.75rem; border-inline-start: 1px solid hsl(var(--color-neutral)); }
+    #paywarr-stats .ps-beside .pw-scrub-body { grid-area: 1 / 1; align-self: start; }
+    #paywarr-stats .ps-beside .pw-scrub-table { grid-column: 1 / -1; }
+    #paywarr-stats .ps-reel { height: 24rem; }
+}
+@media (max-width: 999px) {
+    #paywarr-stats .ps-beside .pw-scrub { display: flex; flex-direction: column; }
+    #paywarr-stats .ps-beside .pw-scrub-body { order: -1; }
+    #paywarr-stats .ps-evenings { min-height: 10rem; }
+}
+/* Posters as tall as they were watched. */
+#paywarr-stats .ps-shelf { display: flex; gap: 1rem; align-items: flex-end; margin: 0; padding: .3rem 0 .8rem; overflow-x: auto; list-style: none; scroll-snap-type: x proximity; }
+#paywarr-stats .ps-shelf li { flex: none; width: calc(var(--g) * 13rem); min-width: 6.4rem; scroll-snap-align: start; }
+#paywarr-stats .ps-shelf button { display: block; width: 100%; padding: 0; border: 0; border-radius: .6rem; background: none; cursor: pointer; }
+#paywarr-stats .ps-shelf button[aria-pressed="true"] { outline: 3px solid hsl(var(--color-base)); outline-offset: 2px; }
+#paywarr-stats .ps-shelf button:focus-visible { outline: 3px solid hsl(var(--color-primary)); outline-offset: 2px; }
+#paywarr-stats .ps-shelf a { display: grid; align-content: start; min-height: 5.6rem; margin-top: .6rem; }
+#paywarr-stats .ps-shelf b { display: -webkit-box; overflow: hidden; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#paywarr-stats .ps-shelf a:hover b { text-decoration: underline; text-underline-offset: 4px; }
+#paywarr-stats .ps-shelf :is(span, small) { color: hsl(var(--color-muted, var(--color-base))); font-size: .87rem; }
+#paywarr-stats .ps-shelf .ps-letter { color: hsl(var(--color-base)); font-size: 1.6rem; }
+#paywarr-stats .ps-months { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .6rem; margin: 0; padding: 0; list-style: none; text-align: center; }
+#paywarr-stats .ps-months div { display: flex; align-items: flex-end; height: 14rem; }
+#paywarr-stats .ps-months .ps-art { height: calc(var(--h) * 100%); aspect-ratio: auto; }
+#paywarr-stats .ps-months .is-open .ps-art { height: 100%; background: repeating-linear-gradient(135deg, hsl(var(--color-neutral)) 0 1px, transparent 1px 7px); }
+#paywarr-stats .ps-months b { display: block; margin-top: .5rem; font-size: .92rem; font-variant-numeric: tabular-nums; }
+#paywarr-stats .ps-months small { color: hsl(var(--color-muted, var(--color-base))); font-size: .85rem; }
+/* After the period: everything there is. */
+#paywarr-stats .ps-marks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); margin-top: 2.75rem; border-block: 1px solid hsl(var(--color-neutral)); }
+#paywarr-stats .ps-marks > div { min-width: 0; padding: 1.3rem 1.6rem 1.3rem 0; overflow-wrap: anywhere; }
+#paywarr-stats .ps-marks .ps-bar { margin-top: .7rem; }
+#paywarr-stats.ps-personal .ps-label { font-size: .92rem; letter-spacing: 0; text-transform: none; }
+/* Weeks over a year, by what it was. */
+#paywarr-stats .ps-bars { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); height: clamp(12rem, 24vw, 18rem); padding-top: .6rem; border-bottom: 1px solid hsl(var(--color-neutral)); }
+#paywarr-stats .ps-bars > span { position: relative; display: flex; flex-direction: column-reverse; gap: 1px; margin-inline: clamp(.5px, 8%, 5px); }
+#paywarr-stats .ps-bars i { flex: none; height: var(--h); min-height: 2px; background: var(--c); }
+#paywarr-stats .ps-bars i:last-of-type { border-radius: 4px 4px 0 0; }
 #paywarr-stats .ps-bars u { position: absolute; inset: auto -1px var(--h); height: 2px; background: hsl(var(--color-base)); opacity: .55; }
-#paywarr-stats .ps-bars .is-open i { height: 100%; border-radius: 0; background: repeating-linear-gradient(135deg, hsl(var(--color-neutral)) 0 1px, transparent 1px 7px); }
+#paywarr-stats .ps-bars .is-open { background: repeating-linear-gradient(135deg, hsl(var(--color-neutral)) 0 1px, transparent 1px 7px); }
 #paywarr-stats .pw-needle { box-shadow: 0 0 0 2px hsl(var(--color-base)); border-radius: 3px; }
 #paywarr-stats .ps-bars .pw-needle { box-shadow: none; background: hsl(var(--color-base) / .1); }
 /* On a phone the longest reading takes three lines; the bars stay where they are. */
 @media (max-width: 640px) { #paywarr-stats .pw-scrub:has(.has-before) .pw-scrub-says { min-height: 4.6em; } }
-#paywarr-stats .ps-foot-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .3rem 1rem; }
-#paywarr-stats .ps-key { display: inline-flex; align-items: center; gap: .5rem; color: hsl(var(--color-muted, var(--color-base))); font-size: .85rem; }
-#paywarr-stats .ps-key::before { width: 1rem; height: 2px; background: hsl(var(--color-base)); opacity: .55; content: ""; }
+#paywarr-stats .ps-foot-line { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem 1.6rem; }
 #paywarr-stats .ps-more { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 4px; }
 #paywarr-stats .ps-period h2 small { color: hsl(var(--color-muted, var(--color-base))); font-weight: 400; }
 #paywarr-stats .ps-rank { display: grid; margin: 0; padding: 0; list-style: none; }
@@ -78,13 +149,23 @@
 #paywarr-stats .ps-cells .is-open { background: none; box-shadow: inset 0 0 0 1px hsl(var(--color-neutral) / .5); }
 #paywarr-stats .ps-hours { grid-template-columns: repeat(24, minmax(0, 1fr)); grid-auto-rows: 1.5rem; }
 #paywarr-stats .ps-year { grid-template-columns: repeat(53, minmax(0, 1fr)); grid-auto-rows: clamp(.85rem, 1.6vw, 1.15rem); }
-@media (min-width: 1000px) { #paywarr-stats .ps-two { grid-column: span 2; } }
+#paywarr-stats .ps-two { grid-column: 1 / -1; }
 #paywarr-stats .ps-cells .pw-needle { background: none; }
 #paywarr-stats .ps-cells .pw-needle::before, #paywarr-stats .ps-cells .pw-needle::after { content: none; }
 #paywarr-stats .ps-wide { grid-column: 1 / -1; }
 #paywarr-stats .ps-table summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; }
 #paywarr-stats .ps-table table { width: 100%; text-align: start; }
 #paywarr-stats .ps-table td { text-align: end; }
+@media (max-width: 640px) {
+    #paywarr-stats .ps-now { gap: 1rem; align-items: start; }
+    #paywarr-stats .ps-lead { font-size: 1.05rem; }
+    #paywarr-stats .ps-beside .pw-scrub-body, #paywarr-stats .ps-beside > .ps-reel { margin-inline-start: 2.9rem; }
+    #paywarr-stats .ps-clock span { inset-inline-start: -2.9rem; }
+    #paywarr-stats .ps-shelf li { width: calc(var(--g) * 10.5rem); }
+    #paywarr-stats .ps-months { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem .5rem; }
+    #paywarr-stats .ps-months div { height: 8.5rem; }
+}
+@media (prefers-reduced-motion: reduce) { #paywarr-stats .ps-reel i { transition: none; } }
 @media (max-width: 520px) {
     #paywarr-stats .ps-choose, #paywarr-stats .ps-choose .ps-switch { width: 100%; }
     #paywarr-stats .ps-choose .ps-switch:first-child { display: grid; grid-template-columns: repeat(4, auto); }
