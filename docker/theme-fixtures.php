@@ -71,6 +71,12 @@ foreach ([1, 2] as $month) {
     $paid = Invoice::create(['user_id' => $user->id, 'currency_code' => $currency, 'status' => 'paid', 'due_at' => now()->subMonths($month)]);
     $paid->items()->create(['reference_type' => Service::class, 'reference_id' => $service->id, 'price' => 19, 'quantity' => 1, 'description' => $product->name]);
 }
+// One of 19 with 5 given back: a credit note, and the payment it was refunded from.
+$credited = Invoice::create(['user_id' => $user->id, 'currency_code' => $currency, 'status' => 'paid', 'due_at' => now()->subMonths(3)]);
+$credited->items()->create(['reference_type' => Service::class, 'reference_id' => $service->id, 'price' => 19, 'quantity' => 1, 'description' => $product->name]);
+$credited->adjustmentNotes()->create(['type' => App\Enums\AdjustmentNoteType::Credit->value, 'number' => 'CN-FIXTURE-1', 'amount' => -5, 'description' => 'Two days without service',
+    'status' => App\Enums\AdjustmentNoteStatus::Active->value]);
+$credited->transactions()->create(['gateway_id' => $gateway->id, 'amount' => 19, 'refunded_amount' => 5, 'fee' => 0, 'transaction_id' => 'FIXTURE-1', 'status' => App\Enums\InvoiceTransactionStatus::Succeeded]);
 Illuminate\Database\Eloquent\Model::withoutEvents(function () use ($user, $currency) {
     foreach (['Basic' => 'cancelled', 'Standard' => 'suspended'] as $name => $status) {
         $product = Product::where('name', $name)->firstOrFail();
@@ -108,4 +114,4 @@ $staffInvoice=new Invoice(['user_id'=>$staff->id,'currency_code'=>'USD','status'
 $staffInvoice->send_create_email=false;
 $staffInvoice->save();
 $staffInvoice->items()->create(['price'=>19,'quantity'=>1,'description'=>'Testnet fixture']);
-echo 'theme-content-ready ', $service->getRouteKey(), ' ', $invoice->getRouteKey(), ' ', $ticket->getRouteKey(), ' ', Illuminate\Support\Facades\Password::createToken($user), ' ', $staffInvoice->getRouteKey();
+echo 'theme-content-ready ', $service->getRouteKey(), ' ', $invoice->getRouteKey(), ' ', $ticket->getRouteKey(), ' ', Illuminate\Support\Facades\Password::createToken($user), ' ', $staffInvoice->getRouteKey(), ' ', $credited->getRouteKey();
