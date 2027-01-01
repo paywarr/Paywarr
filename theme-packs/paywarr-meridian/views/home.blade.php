@@ -3,9 +3,9 @@
 @php($o = 'paywarr-theme::overview.')
 {{-- Meridian names no trade: its own words stand in until the shop fills in the theme fields. --}}
 @php($badge = theme('hero_badge', '') ?: __($o . 'hero_badge'))
-@php($titleHtml = theme('hero_title', '') ? $titleHtml : e(__($o . 'hero_title')))
-@php($text = theme('home_page_text', '') ? $text : e(__($o . 'hero_text')))
-@php($button = theme('hero_button', '') ?: __($o . 'hero_button'))
+@php($titleHtml = theme('hero_title', '') ? $titleHtml : e($sellsWatching ? __('paywarr-theme::home.badge') : __($o . 'hero_title')))
+@php($text = theme('home_page_text', '') || $sellsWatching ? $text : e(__($o . 'hero_text')))
+@php($button = theme('hero_button', '') || $sellsWatching ? $button : __($o . 'hero_button'))
 @php($all = collect($shelves)->flatMap(fn ($shelf) => $shelf['products']))
 @php($feature = $all->firstWhere('popular', true) ?? $all->values()->get(0))
 <div class="mr-page mr-home">

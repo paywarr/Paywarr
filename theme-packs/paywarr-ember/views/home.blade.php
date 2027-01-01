@@ -2,9 +2,9 @@
 @php($h = 'paywarr-theme::home.')
 @php($o = 'paywarr-theme::overview.')
 {{-- Ember names no trade: neutral words stand in until the shop fills in the theme fields. --}}
-@php($titleHtml = theme('hero_title', '') ? $titleHtml : e(__($o . 'hero_title')))
-@php($text = theme('home_page_text', '') ? $text : e(__($o . 'hero_text')))
-@php($button = theme('hero_button', '') ?: __($o . 'hero_button'))
+@php($titleHtml = theme('hero_title', '') ? $titleHtml : e($sellsWatching ? __('paywarr-theme::home.badge') : __($o . 'hero_title')))
+@php($text = theme('home_page_text', '') || $sellsWatching ? $text : e(__($o . 'hero_text')))
+@php($button = theme('hero_button', '') || $sellsWatching ? $button : __($o . 'hero_button'))
 @php($faq = $types ? $faq : __($o . 'faq'))
 @php($pair = abs((array_search('guide', $blocks, true) ?: 0) - (array_search('faq', $blocks, true) ?: 0)) === 1 && in_array('guide', $blocks, true) && in_array('faq', $blocks, true))
 @php($front = (require base_path('themes/paywarr/data/picture.php'))('art_front'))

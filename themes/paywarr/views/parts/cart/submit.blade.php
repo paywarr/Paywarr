@@ -12,7 +12,8 @@
         <x-button.primary wire:click="checkout" class="h-fit" wire:loading.attr="disabled">
             <x-loading target="checkout" />
             <div wire:loading.remove wire:target="checkout">
-                {{ __('product.checkout') }}
+                {{-- Paymenter has one word for two steps; ours are data/words.php's, in English. --}}
+                {{ __('product.checkout') === 'Add to cart' ? __('Place order') : __('product.checkout') }}
             </div>
         </x-button.primary>
     </div>
