@@ -101,7 +101,7 @@ const [invoice, ticket, credited] = [ids[1], ids[2], ids[5]];
       assert.equal(await dialog.locator('button[aria-label="Close"]').count(), 1, 'its cross has a name');
       for (const key of ['Shift+Tab', ...Array(14).fill('Tab'), 'Shift+Tab']) {
         await page.keyboard.press(key);
-        assert.ok(await inWindow(), `${key} leaves the window`);
+        assert.ok(await inWindow(), `${key} leaves the window for ${await page.evaluate(() => document.activeElement.outerHTML.slice(0, 120))}`);
       }
       for (const box of await page.locator('#paywarr-ask, #wizarr-banner').all()) assert.equal(await box.isVisible(), false, 'a box lies over the window');
       assert.ok(await page.evaluate(() => !!document.querySelector('main').closest('[inert]')), 'the page behind it can be used');

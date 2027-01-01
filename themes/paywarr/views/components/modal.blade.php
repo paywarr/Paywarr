@@ -46,9 +46,12 @@
     tab(event) {
         if (!this.top()) return;
         const box = this.$refs.box, at = document.activeElement;
-        const stops = [...box.querySelectorAll('a[href], button, input, select, textarea, iframe, summary, [tabindex=\'0\']')].filter((el) => !el.disabled && el.checkVisibility());
+        const stops = [...box.querySelectorAll('a[href], button, input, select, textarea, iframe, summary, [tabindex=\'0\']')].filter((el) => !el.disabled && el.tabIndex >= 0 && el.checkVisibility())
+            // Tab stops once in a group of choices: at the chosen one, or at the first.
+            .filter((el, i, all) => el.type !== 'radio' || el === (all.find((other) => other.name === el.name && other.checked) || all.find((other) => other.name === el.name)));
         const end = event.shiftKey ? stops[0] : stops.at(-1);
-        if (at !== document.body && at !== end && !(at === box && event.shiftKey)) return;
+        const last = at === end || (at.type === 'radio' && at.name === end?.name);
+        if (at !== document.body && !last && !(at === box && event.shiftKey)) return;
         event.preventDefault();
         (event.shiftKey ? stops.at(-1) : stops[0])?.focus();
     },
