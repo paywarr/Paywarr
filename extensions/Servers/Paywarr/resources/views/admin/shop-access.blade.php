@@ -17,7 +17,7 @@
     .pw-access-admin p,.pw-access-admin small{color:var(--pa-mute)}
     .pw-access-admin .pa-danger,.pw-access-admin [role=alert]{color:var(--pa-alert)}
     .pw-access-admin .pa-list{display:grid;gap:.45rem}
-    .pw-access-admin button.pa-record{display:flex;text-align:start;justify-content:space-between;align-items:center;gap:.45rem;flex-wrap:wrap;font-weight:500;max-width:100%;min-width:0}
+    .pw-access-admin button.pa-record{display:grid;grid-template-columns:minmax(0,1fr) auto;text-align:start;align-items:center;gap:.1rem .45rem;overflow-wrap:anywhere;font-weight:500;max-width:100%;min-width:0}
     .pw-access-admin .pa-pick{display:flex;align-items:center;gap:.2rem;min-width:0}
     .pw-access-admin .pa-pick label{display:grid;place-items:center;flex:none;width:44px;height:44px;margin-inline-start:-.6rem;cursor:pointer}
     .pw-access-admin .pa-pick input{width:1.25rem;height:1.25rem;accent-color:var(--pa-accent)}
@@ -103,7 +103,7 @@
                         <div class="pa-pick" wire:key="record-{{ $item['version'] }}-{{ $item['email'] }}">
                         @if($update && $item['state'] === 'pending')<label><input type="checkbox" value="{{ $item['version'] }}:{{ $item['email'] }}" wire:model.live="picked" aria-label="{{ __('Select') }} {{ $item['email'] }}"></label>@endif
                         <button type="button" class="pa-record" wire:click="inspectAddress(@js($item['email']))" aria-pressed="{{ $selected === $item['email'] ? 'true' : 'false' }}">
-                            <span>{{ $item['email'] }}<br><small>{{ date('M j, Y H:i', $item['created_at']) }}</small></span>
+                            <span style="grid-column:1/-1">{{ $item['email'] }}</span><small>{{ date('M j, Y H:i', $item['created_at']) }}</small>
                             <span class="pa-state" data-state="{{ $item['state'] }}">{{ $item['expires_at'] && $item['expires_at'] <= time() ? __('Expired') : __(ucfirst($item['state'])) }}</span>
                         </button>
                         </div>
