@@ -23,7 +23,7 @@
 <x-button.primary class="w-full" type="submit">{{ __('auth.sign_in') }}</x-button.primary>
 
 @if($discordOnly)
-@include('parts.auth.passkey')
+@includeWhen(Route::has('passkey.login'), 'parts.auth.passkey')
 </div>
 </details>
 @else
@@ -54,7 +54,7 @@
 </div>
 @endif
 @if(!$discordOnly)
-@include('parts.auth.passkey')
+@includeWhen(Route::has('passkey.login'), 'parts.auth.passkey')
 @endif
 @if(app()->bound('wizarr.guestLocked') && app('wizarr.guestLocked'))
 <div class="text-center rounded-md py-2 mt-6 text-sm">

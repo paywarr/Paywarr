@@ -1,4 +1,4 @@
-{{-- Sign in with a passkey: Paymenter's own (passkeyLogin in its app.js, its routes and its answer). Shown when the browser can.
+{{-- Sign in with a passkey: Paymenter's own (passkeyLogin in its app.js, its routes and its answer). Shown when Paymenter and the browser can.
     Inside the password way in a shop that signs in with Discord; under the other sign-ins when it has any. --}}
 <div x-data="passkeyLogin" x-cloak x-show="supported" class="flex flex-col items-center mt-4">
     @if (!$discordOnly && !config('settings.oauth_github') && !config('settings.oauth_google') && !config('settings.oauth_discord'))

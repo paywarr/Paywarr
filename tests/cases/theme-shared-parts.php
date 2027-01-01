@@ -138,7 +138,7 @@ test('sign-in, tickets, invoices and windows: what Paymenter shows a customer is
             ok(str_contains((string) file_get_contents($views . $view . '.blade.php'), $part), "$view has $part");
         }
     };
-    $has('parts/auth/login', ["@include('parts.auth.passkey')", "__('auth.remember_me')", 'email webauthn']);
+    $has('parts/auth/login', ["@includeWhen(Route::has('passkey.login'), 'parts.auth.passkey')", "__('auth.remember_me')", 'email webauthn']);
     $has('parts/auth/passkey', ['x-data="passkeyLogin"', 'x-on:click="signIn"', "__('auth.sign_in_with_passkey')"]);
     $has('parts/ticket/form', ["@include('parts.ticket.errors')"]);
     $has('parts/ticket/reply', ["@include('parts.ticket.errors')"]);
