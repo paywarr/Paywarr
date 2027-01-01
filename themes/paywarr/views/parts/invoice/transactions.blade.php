@@ -1,3 +1,4 @@
+@php($hasRefunds = $invoice->transactions->contains(fn ($transaction) => $transaction->refunded_amount > 0))
 <div class="mt-4 overflow-x-auto">
     <table class="w-full">
         <thead class="bg-background border border-neutral rounded-lg">
@@ -15,6 +16,11 @@
                 <th scope="col" class="p-4 text-xs font-semibold tracking-wider text-left uppercase">
                     {{ __('invoices.amount') }}
                 </th>
+                @if($hasRefunds)
+                <th scope="col" class="p-4 text-xs font-semibold tracking-wider text-left uppercase">
+                    {{ __('invoices.refunded_amount') }}
+                </th>
+                @endif
                 <th scope="col"
                     class="p-4 text-xs font-semibold tracking-wider text-left uppercase rounded-r-lg">
                     {{ __('invoices.status') }}
@@ -38,6 +44,9 @@
                 </td>
                 <td class="p-4 font-normal whitespace-nowrap">{{ $transaction->formattedAmount }}
                 </td>
+                @if($hasRefunds)
+                <td class="p-4 font-normal whitespace-nowrap">{{ $transaction->refunded_amount > 0 ? $transaction->formattedRefundedAmount : '-' }}</td>
+                @endif
                 <td class="p-4 font-normal whitespace-nowrap">
                     @if($transaction->status == \App\Enums\InvoiceTransactionStatus::Succeeded)
                     <span class="text-green-600 font-semibold">{{

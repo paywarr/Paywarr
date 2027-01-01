@@ -7,11 +7,11 @@
 <div class="flex flex-col gap-2">
 @endif
 <x-form.input name="email" type="email" :label="__('general.input.email')"
-    :placeholder="__('general.input.email_placeholder')" wire:model="email" hideRequiredIndicator required autocomplete="email" />
+    :placeholder="__('general.input.email_placeholder')" wire:model="email" hideRequiredIndicator required autocomplete="email webauthn" />
 <x-form.input name="password" type="password" :label="__('general.input.password')"
     :placeholder="__('general.input.password_placeholder')" required hideRequiredIndicator wire:model="password" autocomplete="current-password" />
 <div class="flex flex-row">
-    <x-form.checkbox name="remember" label="Remember me" wire:model="remember" />
+    <x-form.checkbox name="remember" :label="__('auth.remember_me')" wire:model="remember" />
     <a class="text-sm text-secondary-500 text-secondary hover:underline ml-auto"
         href="{{ route('password.request') }}">
         {{ __('auth.forgot_password') }}
@@ -23,6 +23,7 @@
 <x-button.primary class="w-full" type="submit">{{ __('auth.sign_in') }}</x-button.primary>
 
 @if($discordOnly)
+@includeWhen(Route::has('passkey.login'), 'parts.auth.passkey')
 </div>
 </details>
 @else
@@ -32,11 +33,11 @@
 @if (config('settings.oauth_github') || config('settings.oauth_google') || config('settings.oauth_discord'))
 <div class="flex flex-col items-center mt-4">
     <div class="my-5 flex items-center w-full">
-        <span aria-hidden="true" class="h-0.5 grow rounded bg-primary-700"></span>
-        <span class="rounded-full px-3 py-1 text-xs font-medium bg-primary-700 text-gray-200">
+        <span aria-hidden="true" class="h-0.5 grow rounded bg-neutral"></span>
+        <span class="rounded-full px-3 py-1 text-xs font-medium text-base">
             {{ __('auth.or_sign_in_with') }}
         </span>
-        <span aria-hidden="true" class="h-0.5 grow rounded bg-primary-700"></span>
+        <span aria-hidden="true" class="h-0.5 grow rounded bg-neutral"></span>
     </div>
     <div class="flex flex-row flex-wrap justify-center mt-2 gap-4">
         @foreach (['github', 'google', 'discord'] as $provider)
@@ -51,6 +52,9 @@
         @endforeach
     </div>
 </div>
+@endif
+@if(!$discordOnly)
+@includeWhen(Route::has('passkey.login'), 'parts.auth.passkey')
 @endif
 @if(app()->bound('wizarr.guestLocked') && app('wizarr.guestLocked'))
 <div class="text-center rounded-md py-2 mt-6 text-sm">

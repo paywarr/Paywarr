@@ -130,3 +130,22 @@ test('one product alone: every design shows it with the shared card, in the shop
         ok(!preg_match('/plex|silo|jellyfin|emby/i', (string) file_get_contents($packs . "common/views/components/$part.blade.php")), "$part names no media server");
     }
 });
+
+test('sign-in, tickets, invoices and windows: what Paymenter shows a customer is in our own views too', function () {
+    $views = dirname(__DIR__, 2) . '/themes/paywarr/views/';
+    $has = function (string $view, array $parts) use ($views): void {
+        foreach ($parts as $part) {
+            ok(str_contains((string) file_get_contents($views . $view . '.blade.php'), $part), "$view has $part");
+        }
+    };
+    $has('parts/auth/login', ["@includeWhen(Route::has('passkey.login'), 'parts.auth.passkey')", "__('auth.remember_me')", 'email webauthn']);
+    $has('parts/auth/passkey', ['x-data="passkeyLogin"', 'x-on:click="signIn"', "__('auth.sign_in_with_passkey')"]);
+    $has('parts/ticket/form', ["@include('parts.ticket.errors')"]);
+    $has('parts/ticket/reply', ["@include('parts.ticket.errors')"]);
+    $has('parts/ticket/errors', ["@error('message')", "'attachments', 'attachments.*'"]);
+    $has('parts/invoice/totals', ['formattedItemsTotal', 'adjustmentNotes', "__('invoices.ledger_adjustments')", "@include('parts.invoice.notes')"]);
+    $has('parts/invoice/notes', ["config('settings.notes_client_visible', false)"]);
+    $has('parts/invoice/transactions', ['formattedRefundedAmount']);
+    $has('services/cancel', ['wire:model="type"', 'wire:model="reason"', 'wire:click="cancelService"', "'end_of_period'", "'immediate'", 'maxlength="255" required']);
+    $has('components/modal', ["'title' => ''", "'closable' => true", "'closeTrigger' => ''", "'open' => false", "'width' => 'max-w-3xl'", 'role="dialog"', 'aria-modal="true"']);
+});

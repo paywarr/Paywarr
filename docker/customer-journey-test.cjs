@@ -1,0 +1,183 @@
+// What a customer needs to get through signing in, asking for help and paying, in one design (PAYWARR_PACK): messages where something
+// is missing, the passkey, what an invoice's total is made of, and a payment window that works with the keyboard alone.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const { BASE: base, PAYWARR_PACK: pack, PAYWARR_THEME_SHOTS: shots, PAYWARR_SCHEME: scheme } = process.env;
+const ids = process.env.PAYWARR_THEME_IDS.split(' ');
+const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], ids[5], ids[6]];
+
+(async () => {
+  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
+  const problems = [];
+  // The widths at the same time: most of it is waiting.
+  await Promise.all([1440, 768, 375].map(async (width) => {
+    const context = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: 'reduce', ...(scheme ? { colorScheme: scheme } : {}) });
+    await context.route((url) => url.origin !== new URL(base).origin, (route) => route.abort());
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    page.on('pageerror', (e) => /^\w{20}$/.test(e.message) || problems.push(`${width}px script: ${e.message}`));
+    const open = (url) => page.goto(base + url, { waitUntil: 'networkidle' });
+    const step = async (name, run) => {
+      try { await run(); } catch (error) { problems.push(`${width}px ${name}: ${error.message.split('\n').slice(0, 14).join(' ')}`); }
+      if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.screenshot({ path: path.join(shots, `${pack}-journey-${name.replace(/\W+/g, '-')}-${width}${scheme ? '-' + scheme : ''}.png`) }); }
+    };
+    const focused = (what) => page.waitForFunction((selector) => document.activeElement?.matches(selector), what);
+    const inWindow = () => page.evaluate(() => !!document.activeElement.closest('[role=dialog][aria-modal=true]'));
+    const fits = async () => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'the page is wider than the screen');
+
+    await step('sign in', async () => {
+      await open('/login');
+      assert.equal(await page.locator('[x-data="passkeyLogin"]').count(), 1, 'one passkey sign-in');
+      const passkey = page.getByRole('button', { name: 'Sign in with a passkey' });
+      await passkey.waitFor();
+      const asked = page.waitForRequest((r) => /passkey/i.test(r.url()));
+      await passkey.click();
+      await asked;
+      assert.equal(await page.locator('input[type=email]').getAttribute('autocomplete'), 'email webauthn');
+      await page.getByLabel('Remember me').waitFor();
+      await fits();
+    });
+    await open('/login');
+    await page.fill('input[type=email]', 'customer@example.com');
+    await page.fill('input[type=password]', 'Smoke-pass-12345');
+    await page.click('#login button[type=submit]');
+    await page.waitForURL((url) => url.pathname !== '/login');
+
+    const editor = '.EasyMDEContainer .CodeMirror textarea';
+    const missing = async () => {
+      const message = page.locator('#ticket-message-error');
+      await message.waitFor();
+      assert.match(await message.innerText(), /message/i);
+      assert.equal(await message.getAttribute('role'), 'alert');
+      assert.equal(await page.locator(editor).getAttribute('aria-invalid'), 'true');
+      assert.equal(await page.locator(editor).getAttribute('aria-describedby'), 'ticket-message-error');
+    };
+    await step('new ticket without a message', async () => {
+      await open('/tickets/create');
+      const create = page.locator('form:has(.EasyMDEContainer) button:not([type=button])');
+      await create.click();
+      await missing();
+      await focused('#subject');
+      await page.fill('#subject', 'Help');
+      for (const select of ['#department', '#priority']) if (await page.locator(select).count()) await page.locator(select).selectOption({ index: 1 });
+      await create.click();
+      await focused(editor);
+      await missing();
+      await focused(editor);
+      await fits();
+    });
+    await step('reply without a message', async () => {
+      await open(`/tickets/${ticket}`);
+      const send = page.locator('form:has(.EasyMDEContainer) button[type=submit]');
+      await send.click();
+      await missing();
+      await focused(editor);
+      await page.keyboard.type(`Still waiting ${pack} ${width}`);
+      await send.click();
+      await page.getByText(`Still waiting ${pack} ${width}`).first().waitFor();
+      await page.locator('#ticket-message-error').waitFor({ state: 'detached' });
+      assert.equal(await page.locator(editor).getAttribute('aria-invalid'), null);
+    });
+    await step('what the total is made of', async () => {
+      await open(`/invoices/${credited}`);
+      const text = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+      assert.match(text, /adjustments[^0-9]*-[^0-9]*5[.,]00[^0-9]*total[^0-9]*14[.,]00/i);
+      assert.match(text, /refunded/i);
+      const row = page.locator('tr:has-text("FIXTURE-1")');
+      assert.match(await row.innerText(), /19[.,]00[\s\S]*5[.,]00/);
+    });
+    await step('paying with the keyboard', async () => {
+      await open(`/invoices/${invoice}`);
+      const pay = page.locator('[wire\\:click="openPaymentModal"], [wire\\:click*="PayModal"]').first();
+      await pay.focus();
+      await page.keyboard.press('Enter');
+      const dialog = page.locator('[role=dialog][aria-modal=true]');
+      await dialog.waitFor();
+      await focused('[role=dialog][aria-modal=true]');
+      assert.ok(await dialog.getAttribute('aria-label'), 'the window has a name');
+      assert.equal(await dialog.locator('button[aria-label="Close"]').count(), 1, 'its cross has a name');
+      for (const key of ['Shift+Tab', ...Array(14).fill('Tab'), 'Shift+Tab']) {
+        await page.keyboard.press(key);
+        assert.ok(await inWindow(), `${key} leaves the window for ${await page.evaluate(() => document.activeElement.outerHTML.slice(0, 120))}`);
+      }
+      for (const box of await page.locator('#paywarr-ask, #wizarr-banner').all()) assert.equal(await box.isVisible(), false, 'a box lies over the window');
+      assert.ok(await page.evaluate(() => !!document.querySelector('main').closest('[inert]')), 'the page behind it can be used');
+      // What a payment provider adds while the window is open can be used.
+      assert.ok(await page.evaluate(() => { const added = document.body.appendChild(document.createElement('div')); const inert = added.closest('[inert]'); added.remove(); return !inert; }));
+      // Leaving asks first, as the cross does: no keeps the window.
+      page.once('dialog', (ask) => ask.dismiss());
+      await page.keyboard.press('Escape');
+      assert.ok(await dialog.isVisible(), 'no keeps the window');
+      page.once('dialog', (ask) => ask.accept());
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      await page.waitForFunction(() => !document.querySelector('[inert]'));
+      await focused('[wire\\:click*="Modal"]');
+      await page.keyboard.press('Enter');
+      await dialog.waitFor();
+      await focused('[role=dialog][aria-modal=true]');
+    });
+    const cancel = page.getByRole('button', { name: 'Cancel subscription' });
+    const asked = page.locator('[role=dialog][aria-modal=true]');
+    await step('cancelling a subscription', async () => {
+      await open(`/services/${service}`);
+      await cancel.click();
+      await asked.waitFor();
+      assert.match(await asked.getAttribute('aria-label'), /^Cancel .+\?$/);
+      // The day it ends is the day Paymenter has, and it is chosen from the start.
+      const period = asked.getByRole('radio', { name: /^On \d+ \w+ \d{4}/ });
+      assert.ok(await period.isChecked(), 'the end of the period is chosen first');
+      const now = asked.getByRole('radio', { name: /^Now/ });
+      await period.focus();
+      await page.keyboard.press('ArrowDown');
+      assert.ok(await now.isChecked(), 'the arrow keys choose');
+      assert.match(await asked.innerText(), /You keep your access until then[\s\S]*not refunded automatically/);
+      // A reason is asked for by Paymenter itself; without one nothing is cancelled.
+      await period.check();
+      page.once('dialog', (ask) => ask.accept());
+      await asked.getByRole('button', { name: 'Cancel subscription' }).click();
+      await asked.getByText(/reason field is required/i).waitFor();
+      await fits();
+    });
+    await step('keeping the subscription', async () => {
+      await asked.getByRole('button', { name: 'Keep subscription' }).click();
+      await asked.waitFor({ state: 'detached' });
+      await page.reload({ waitUntil: 'networkidle' });
+      await cancel.waitFor();
+    });
+    if (width === 1440) await step('cancelled at the end of the period', async () => {
+      await open(`/services/${overdue}`);
+      // The question about news can lie over the button until it is answered.
+      const news = page.locator('#paywarr-ask button[data-on="0"]');
+      if (await news.count()) {
+        await news.click();
+        await page.locator('#paywarr-ask').waitFor({ state: 'detached' });
+      }
+      await cancel.click();
+      await asked.getByRole('radio', { name: /^When the period is over/ }).waitFor();
+      await asked.locator('[name=reason]').fill('Too expensive');
+      page.once('dialog', (ask) => ask.accept());
+      await asked.getByRole('button', { name: 'Cancel subscription' }).click();
+      await asked.waitFor({ state: 'detached' });
+      await page.waitForLoadState('networkidle');
+      assert.equal(await cancel.count(), 0, 'it can only be cancelled once');
+    });
+    await step('the only product of its group', async () => {
+      await open('/');
+      const narrow = await page.locator('.pw-offer-what, .pw-offer-buy').evaluateAll((all) => all.map((el) => Math.round(el.getBoundingClientRect().width)).filter((w) => w > 0 && w < 240));
+      assert.ok(await page.locator('.pw-offer').count() > 0, 'no such card');
+      assert.deepEqual(narrow, [], 'a part of the card is too narrow to read');
+      await fits();
+    });
+    await context.close();
+  }));
+  await browser.close();
+  if (problems.length) {
+    console.error(`${pack}: ${problems.length} problems in the customer's way\n  ${problems.join('\n  ')}`);
+    process.exit(1);
+  }
+  console.log(`${pack}: signing in, asking for help, invoices and the payment window passed`);
+})();

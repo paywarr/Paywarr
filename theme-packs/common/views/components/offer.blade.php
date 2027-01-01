@@ -1,6 +1,7 @@
 @props(['product', 'level' => 3, 'main', 'quiet', 'link', 'yours' => null])
 {{-- The only product of its group: what it is, and beside it what it costs and what it gives. "main", "quiet" and "link" are the design's own classes for its buttons; its card comes as class. --}}
 <article data-pw-product {{ $attributes->class('pw-offer') }}>
+<div class="pw-offer-in">
     <div class="pw-offer-what">
         <header>
             @if($product['image'])<img class="pw-offer-logo" src="{{ $product['image'] }}" alt="" loading="lazy" decoding="async">@endif
@@ -21,4 +22,5 @@
             @elseif(!$product['available'] || !theme('direct_checkout', false))<a class="{{ $link }}" href="{{ $product['url'] }}" wire:navigate>{{ __('paywarr-theme::home.details') }}<span class="sr-only"> {{ $product['name'] }}</span></a>@endif
         </div>
     </div>
+</div>
 </article>

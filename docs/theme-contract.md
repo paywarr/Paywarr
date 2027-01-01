@@ -86,6 +86,20 @@ page to its first element.
 
 So a fix in payment or access is made once and reaches every design.
 
+## Kept in step with Paymenter
+
+These parts are written from Paymenter's own views. When `PAYMENTER_VERSION` changes, compare them again. Written for 1.6.3; what differs on purpose:
+
+| Ours | Paymenter's | Differs |
+| --- | --- | --- |
+| `parts/auth/login`, `parts/auth/passkey` | `auth/login` | Discord only: the passkey is under the password way. Script, routes and limits (6 a minute per address) are Paymenter's |
+| `parts/ticket/form`, `reply`, `errors` | `tickets/create`, `tickets/show` | The message is under the editor, not under the form, and focus goes to the first wrong field. The service list has no label in parentheses |
+| `parts/invoice/totals`, `notes`, `transactions` | `invoices/show` | Nothing |
+| `services/cancel` | `services/cancel` | The choice shows the day access ends and what follows, instead of a list. Fields, rules and the question are Paymenter's |
+| `components/modal` | `components/modal` | A dialog for keyboard and screen readers; the cross has a name |
+
+`docker/customer-journey-test.cjs` opens them in every design.
+
 ## Fallback
 
 A view is looked up in the design, then `theme-packs/common/views`, then
@@ -145,6 +159,8 @@ settings stay in the document and nothing is drawn.
 | `data/compare.php` | What differs between the products of a page, drawn by `parts/shop/compare`; empty when nothing does |
 | `<x-scrub>` | A drawing that is read point by point, along a line, in rows (`cols`) or in a circle (`round`). One native slider lies over it, so pointer, touch, arrow keys and screen readers all work, and there is a table |
 | `<x-state>` | What to say instead of a figure that is not there: loading, empty, old, away, partial, none, unsupported. Never a zero |
+| `<x-modal>` | Paymenter's window with the same props, slots and `open`, as a dialog: focus goes in, stays and comes back, Escape presses its cross, and the page behind it is `inert`. What a payment provider adds to the page while it is open stays usable, so it never uses a focus trap |
+| `parts/ticket/errors` | What is missing in a ticket or reply, tied to the editor's own field. The form around it has `sent` |
 | `data/movement.php` | `full`, `calm` or `off`, from the design's own field or a shared `movement` |
 
 ## Media servers
