@@ -426,7 +426,7 @@ class PaywarrShopAccess extends Page
                 $sent = AdmissionActions::decide($action, $email, (int) $version, $this->days);
                 $done++;
                 if (!$sent) {
-                    $stop = __('The mail to :email could not be sent. Check the mail settings before you go on.', ['email' => $email]);
+                    $stop = __('The mail to :email could not be sent. Check the mail settings before you go on.', ['email' => e($email)]); // A notification shows HTML.
                 }
             } catch (PoolFull) {
                 $stop = __('No more places are free.');
@@ -493,7 +493,7 @@ class PaywarrShopAccess extends Page
             $this->inspectAddress($email);
         }
         if ($sent) {
-            Notification::make()->title('Decision saved and email sent')->body($email)->success()->send();
+            Notification::make()->title('Decision saved and email sent')->body(e($email))->success()->send();
         } else {
             Notification::make()->title('Decision saved, email not sent')->body(
                 in_array($action, ['invite', 'approve', 'resend'], true)

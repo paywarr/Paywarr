@@ -117,6 +117,15 @@ try {
     $post->fails = 'ask9@example.com';
     $page->call('inspectAddress', 'ask9@example.com')->call('reviewDecision', 'approve');
     $check($is(9) === 'invited' && $page->get('selected') === 'ask9@example.com', 'without a mail the person stays, for a new code');
+    // The applicant writes the address, and a notification shows HTML.
+    $odd = '"<b>x</b>"@example.com';
+    $store->create(AdmissionWorkflow::apply('application', true, $odd, [], time()));
+    $page->call('inspectAddress', $odd)->call('reviewDecision', 'decline');
+    app(\Filament\Notifications\NotificationMailbox::class)->flush();
+    ($box = new \Filament\Notifications\Livewire\Notifications)->mount();
+    $box->pullNotifications();
+    $said = $box->notifications->map(fn ($note) => $note->getBody())->implode(' ');
+    $check(str_contains($said, '&lt;b&gt;') && !str_contains($said, '<b>'), 'an address is shown as text: ' . $said);
     $post->fails = '';
     $asks(5, 7);
     $page->set('picked', ['1:ask5@example.com', '1:ask2@example.com', '1:ask6@example.com'])->call('decidePicked', 'decline');
