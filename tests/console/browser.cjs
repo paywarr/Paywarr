@@ -315,8 +315,8 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       await page.locator('.c-set-body').waitFor();
       // An answer the server was still working on does not bring the group before back.
       let late;
-      await page.route(/livewire.*update/, async (route) => { await new Promise((go) => { late = go; }); await route.continue(); }, { times: 1 });
-      const asked = page.waitForResponse(/livewire.*update/);
+      await page.route(/\/update$/, async (route) => { await new Promise((go) => { late = go; }); await route.continue(); }, { times: 1 });
+      const asked = page.waitForResponse(/\/update$/);
       await page.evaluate(() => { window.Livewire.find(document.querySelector('[data-c-settings]').closest('[wire\\:id]').getAttribute('wire:id')).$refresh(); });
       await page.locator('[data-c-to-group="subscriptions"]').click();
       while (!late) await page.waitForTimeout(50);
