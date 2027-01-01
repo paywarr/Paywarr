@@ -204,7 +204,7 @@ class PaywarrSettings extends Page
             $components = [Text::make(($center === null ? null : self::RULES_HELP[$label] ?? null) ?? self::TAB_HELP[$label])->color('gray')->columnSpanFull()];
             array_push($components, ...($label === 'Connections'
                 ? $this->connectionSections($fields, $names)
-                : $this->settingsSections($fields, $names, self::GROUPS[$label] ?? [])));
+                : $this->settingsSections($fields, $names, self::GROUPS[$label])));
             $tabs[] = Tab::make($label)->icon(self::ICONS[$label] ?? null)->schema($components);
         }
 
