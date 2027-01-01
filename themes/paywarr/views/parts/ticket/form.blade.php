@@ -1,20 +1,20 @@
-<x-form.input wire:model="subject" label="{{ __('ticket.subject') }}" name="subject" required />
+<x-form.input wire:model="subject" label="{{ __('ticket.subject') }}" name="subject" form="new-ticket" required />
 @if (count($departments) > 0)
-    <x-form.select wire:model="department" label="{{ __('ticket.department') }}" name="department" required>
+    <x-form.select wire:model="department" label="{{ __('ticket.department') }}" name="department" form="new-ticket" required>
         <option value="">{{ __('ticket.select_department') }}</option>
         @foreach ($departments as $department)
             <option value="{{ $department }}">{{ $department }}</option>
         @endforeach
     </x-form.select>
 @endif
-<x-form.select wire:model="priority" label="{{ __('ticket.priority') }}" name="priority" required>
+<x-form.select wire:model="priority" label="{{ __('ticket.priority') }}" name="priority" form="new-ticket" required>
     <option value="">{{ __('ticket.select_priority') }}</option>
     <option value="low" selected>{{ __('ticket.low') }}</option>
     <option value="medium">{{ __('ticket.medium') }}</option>
     <option value="high">{{ __('ticket.high') }}</option>
 </x-form.select>
 <!-- Select the product -->
-<x-form.select wire:model="service" label="{{ __('ticket.service') }}" name="service">
+<x-form.select wire:model="service" label="{{ __('ticket.service') }}" name="service" form="new-ticket">
     <option value="">{{ __('ticket.select_service') }}</option>
     @foreach ($services as $product)
         <option value="{{ $product->id }}">{{ $product->product->name }} ({{ ucfirst($product->status) }})
@@ -27,9 +27,10 @@
 <div class="col-span-2" x-data="{ sent: false }" x-on:submit="sent = true">
 
     <div class="mt-4">
-        <form wire:submit.prevent="create">
+        <form id="new-ticket" novalidate style="display:flow-root" wire:submit.prevent="create">
             <label for="editor" class="block text-sm font-medium text-primary-100">
-                {{ __('ticket.reply') }}
+                {{-- Nothing to reply to yet. --}}
+                {{ __('ticket.reply') === 'Reply' ? __('Message') : __('ticket.reply') }}
             </label>
             <div wire:ignore>
                 <textarea id="editor" placeholder="{{ __('ticket.initial_message') }}"></textarea>

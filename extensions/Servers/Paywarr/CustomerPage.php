@@ -55,6 +55,10 @@ final class CustomerPage
     {
         $data += ['title' => '', 'notice' => '', 'error' => '', 't' => fn (string $text, array $replace = []) => Paywarr::t($text, $replace)];
 
+        if (isset($data['body'])) { // made in PHP: its look goes along, whoever prints it
+            $data['body'] = '<style>' . file_get_contents(__DIR__ . '/resources/customer.css') . '</style>' . $data['body'];
+        }
+
         return new HtmlString(view()->first(['customer.' . $page, $shared ?? 'wizarr::customer.' . $page], $data)->render());
     }
 }

@@ -1,4 +1,7 @@
 @php($discordOnly = app()->bound('wizarr.signInWith') && app('wizarr.signInWith') === 'discord')
+@if(session()->has('url.intended') && !$errors->any())
+<p class="text-sm text-base/80" role="status">{{ __('Sign in to go on to the page you opened.') }}</p>
+@endif
 @if($discordOnly)
 @php(require base_path('themes/paywarr/data/texts.php'))
 {!! hook('auth.login') !!}

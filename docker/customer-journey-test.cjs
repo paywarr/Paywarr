@@ -44,6 +44,11 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
     const readable = async () => width < 768 && assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('input:not([type=checkbox], [type=radio], [type=range]), select, textarea')]
       .filter((el) => el.checkVisibility() && parseFloat(getComputedStyle(el).fontSize) < 16).map((el) => el.id || el.name)), [], 'a phone zooms into these fields');
     const described = (selector) => page.locator(selector).first().evaluate((el) => (el.getAttribute('aria-describedby') || '').split(' ').map((id) => document.getElementById(id)?.innerText || '').join(' | '));
+    await step('sent to sign in', async () => {
+      await open('/invoices');
+      await page.getByText('Sign in to go on to the page you opened.').waitFor();
+      await open('/login');
+    });
     await step('creating an account', async () => {
       await open('/register');
       const password = page.locator('#password');
@@ -82,6 +87,8 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
     };
     await step('new ticket without a message', async () => {
       await open('/tickets/create');
+      await page.locator('label[for="editor"]').getByText('Message', { exact: true }).waitFor();
+      assert.equal(await page.locator('#subject').evaluate((field) => field.form?.id), 'new-ticket', 'the subject belongs to the form');
       const create = page.locator('form:has(.EasyMDEContainer) button:not([type=button])');
       await create.click();
       await missing();
@@ -200,6 +207,11 @@ const [service, invoice, ticket, credited, overdue] = [ids[0], ids[1], ids[2], i
       await asked.waitFor({ state: 'detached' });
       await page.waitForLoadState('networkidle');
       assert.equal(await cancel.count(), 0, 'it can only be cancelled once');
+    });
+    await step('the pencil at the name is big enough to press', async () => {
+      await open(`/services/${service}`);
+      const pencil = await page.locator('[wire\\:click="$set(\'editLabel\', true)"]').boundingBox();
+      assert.ok(await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('wire:click')?.includes('editLabel'), [pencil.x + pencil.width / 2, pencil.y + pencil.height + 5]), 'a press just below it counts');
     });
     await step('one word for one thing', async () => {
       await open(`/services/${service}`);
