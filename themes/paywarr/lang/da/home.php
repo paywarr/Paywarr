@@ -8,7 +8,7 @@ return [
     'open_user_menu' => 'Åbn brugermenuen',
     'badge' => 'Film og serier – samlet ét sted',
     'title' => 'Velkommen til :name',
-    'text' => 'Vælg et abonnement, og du får en personlig invitation på mail med det samme. Opret din bruger, og se med på tv, mobil og computer.',
+    'text' => 'Vælg et abonnement. Du får adgang, når betalingen er bekræftet, og ser med på tv, mobil og computer.',
     'button' => 'Se abonnementer',
     'locked_connect' => 'Forbind Discord for at se abonnementer',
     'locked_login' => 'Log ind for at se abonnementer',
