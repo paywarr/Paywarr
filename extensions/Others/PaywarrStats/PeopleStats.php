@@ -66,6 +66,27 @@ class PeopleStats
         return $previous ? $age >= 30 * self::DAY && $age < 60 * self::DAY : $age >= 0 && $age < 30 * self::DAY;
     }
 
+    /** The last 8 weeks, oldest first: when each began => whether its plays are incomplete. */
+    private function weeks(): array
+    {
+        $weeks = [];
+        for ($i = 8; $i >= 1; $i--) {
+            $start = $this->now - $i * 7 * self::DAY;
+            // A week that begins before the plays are complete has fewer than it had.
+            $weeks[$start] = $this->from !== null && $start < $this->from;
+        }
+
+        return $weeks;
+    }
+
+    /** When the week of a play began, or null outside the 8 weeks. */
+    private function weekOf(array $play): ?int
+    {
+        $age = $this->now - $play['started'];
+
+        return $age < 0 || $age >= 56 * self::DAY ? null : $this->now - (intdiv($age, 7 * self::DAY) + 1) * 7 * self::DAY;
+    }
+
     private function playsOf($id): array
     {
         return array_values(array_filter($this->plays, fn ($play) => $play['who'] !== null && (string) $play['who'] === (string) $id));
@@ -100,7 +121,11 @@ class PeopleStats
         $before = ['plays' => 0, 'ms' => 0];
         $apps = [];
         $devices = [];
+        $weeks = array_map(fn (bool $partial) => ['ms' => 0, 'partial' => $partial], $this->weeks());
         foreach ($plays as $play) {
+            if (($week = $this->weekOf($play)) !== null) {
+                $weeks[$week]['ms'] += $play['ms'];
+            }
             if ($this->within($play)) {
                 $now['plays']++;
                 $now['ms'] += $play['ms'];
@@ -120,6 +145,7 @@ class PeopleStats
             'ms_before' => $before['ms'],
             'trend' => $this->compares() ? self::trend($before['ms'], $now['ms']) : null,
             'compared' => $this->compares(),
+            'weeks' => $weeks,
             'last' => $plays[0]['started'] ?? null,
             'app' => (string) (array_key_first(array_filter($apps, fn ($n, $app) => $app !== '', ARRAY_FILTER_USE_BOTH)) ?? ''),
             'devices' => count($devices),
@@ -345,18 +371,12 @@ class PeopleStats
         $more = !$this->compares() ? [] : array_filter($rows, fn ($row) => $row['ms_30'] >= 3600000 && $row['ms_30'] >= max(1, $row['ms_before']) * 2);
         uasort($more, fn ($a, $b) => ($b['ms_30'] - $b['ms_before']) <=> ($a['ms_30'] - $a['ms_before']));
 
-        $weeks = [];
-        for ($i = 7; $i >= 0; $i--) {
-            $start = $this->now - ($i + 1) * 7 * self::DAY;
-            // A week that begins before the plays are complete has fewer than it had.
-            $weeks[$start] = ['plays' => 0, 'ms' => 0, 'viewers' => [], 'partial' => $this->from !== null && $start < $this->from];
-        }
+        $weeks = array_map(fn (bool $partial) => ['plays' => 0, 'ms' => 0, 'viewers' => [], 'partial' => $partial], $this->weeks());
         foreach ($this->plays as $play) {
-            $age = $this->now - $play['started'];
-            if ($age < 0 || $age >= 56 * self::DAY) {
+            $start = $this->weekOf($play);
+            if ($start === null) {
                 continue;
             }
-            $start = $this->now - (intdiv($age, 7 * self::DAY) + 1) * 7 * self::DAY;
             $weeks[$start]['plays']++;
             $weeks[$start]['ms'] += $play['ms'];
             $weeks[$start]['viewers'][self::person($play)] = true;

@@ -1753,6 +1753,10 @@ test('customers: plays, watch time and the trend against the 30 days before; sho
     same(['Jellyfin Android TV', 2], [$rows[1]['app'], $rows[1]['devices']], 'mostly in the TV app, on two devices');
     same([0, -100, null], [$rows[2]['plays_30'], $rows[2]['trend'], $rows[3]['trend']], 'Idle stopped; Never has nothing to compare');
     same(3, count($rows), 'only customers, not the stranger');
+    same([0, 0, 240, 0, 0, 0, 60, 60], array_map(fn ($week) => intdiv($week['ms'], 60000), array_values($rows[1]['weeks'])), 'minutes in each of 8 weeks, oldest first');
+    same([0], array_values(array_unique(array_column($rows[3]['weeks'], 'ms'))), 'Never: eight empty weeks');
+    $cut = (new \Paymenter\Extensions\Others\PaywarrStats\PeopleStats([aPlay(1, 'Jellyfin', 'A', 60, 2)], [aCustomer(1, 'Ole')], time(), time() - 20 * 86400))->customerRows()[1]['weeks'];
+    same([true, true, true, true, true, true, false, false], array_column($cut, 'partial'), 'weeks before the plays are complete say so');
 });
 
 test('customer card: when, what, apps and devices, latest plays', function () {
