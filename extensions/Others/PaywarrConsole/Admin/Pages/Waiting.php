@@ -51,6 +51,15 @@ class Waiting extends Page
         $this->again();
     }
 
+    public function hide(string $key): void
+    {
+        abort_unless(static::canAccess(), 403);
+        if (Queue::hide($key)) {
+            Notification::make()->title(__('Hidden, only for you. Health still shows it, and you can take it back below.'))->success()->send();
+        }
+        $this->again();
+    }
+
     public function takeBack(string $key): void
     {
         abort_unless(static::canAccess(), 403);
@@ -69,7 +78,7 @@ class Waiting extends Page
         $all = collect(Queue::items());
         $checks = Map::reaches(PaywarrChecks::class);
 
-        return ['later' => array_values(array_filter(Queue::all(), fn (array $item) => $item['until'] !== null)), 'total' => Queue::count(), 'counts' => $all->groupBy('kind')->map->sum('n'),
+        return ['later' => array_values(array_filter(Queue::all(), fn (array $item) => $item['until'] !== null || $item['hidden'])), 'total' => Queue::count(), 'counts' => $all->groupBy('kind')->map->sum('n'),
             'groups' => $all->when($this->kind !== 'all', fn ($items) => $items->where('kind', $this->kind))->groupBy('when'),
             'unknown' => $checks ? Standing::counts()['unknown'] : 0, 'health' => $checks ? PaywarrChecks::getUrl() : null];
     }

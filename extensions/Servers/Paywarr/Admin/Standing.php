@@ -364,13 +364,15 @@ final class Standing
     /** What nobody notices before it is needed. */
     private static function safety(int $now): array
     {
-        $staff = User::whereNotNull('role_id')->get(['id', 'tfa_secret']);
-        $open = $staff->filter(fn (User $user) => blank($user->getRawOriginal('tfa_secret')))->count();
+        $staff = User::whereNotNull('role_id')->select(['id', 'tfa_secret'])->withExists('passkeys')->get();
+        $plain = $staff->filter(fn (User $user) => blank($user->getRawOriginal('tfa_secret')));
+        $open = $plain->count();
+        $keys = $plain->where('passkeys_exists', true)->count(); // Paymenter asks for a second step only with a code from an app: beside a passkey the password still opens the account.
         $made = Paywarr::storeGet('backup-made')['at'] ?? null;
         $old = $made !== null && $now - $made > 30 * 86400;
 
         return [
-            self::row('staff:two-step', 'running', __('Two-step sign-in for staff'), $open ? 'look' : 'good', $open ? __(':open of :all staff members sign in with a password only.', ['open' => $open, 'all' => $staff->count()]) : __('Every staff member uses it.'),
+            self::row('staff:two-step', 'running', __('Two-step sign-in for staff'), $open ? 'look' : 'good', $open ? __(':open of :all staff members can sign in with a password alone.', ['open' => $open, 'all' => $staff->count()]) . ($keys ? ' ' . trans_choice('{1} One of them has a passkey, but the password still works without it.|[2,*] :count of them have a passkey, but the password still works without it.', $keys) : '') : __('Every staff member uses it.'),
                 $now, self::link('staff'), RoleResource::class), // Who may see it is who may see the team, not everyone who helps customers.
             self::row('backup', 'running', __('Paywarr\'s own backup'), match (true) { $made === null => 'unknown', $old => 'look', default => 'good' }, match (true) {
                 $made === null => __('No download has been seen yet.'),

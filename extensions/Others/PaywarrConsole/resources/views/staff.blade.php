@@ -5,7 +5,7 @@
             @php([$edit, $twoStep] = [\App\Admin\Resources\UserResource::canEdit($user), filled($user->getRawOriginal('tfa_secret'))])
             <li><{{ $edit ? 'a' : 'div class=c-row' }} @if ($edit) href="{{ \App\Admin\Resources\UserResource::getUrl('edit', ['record' => $user]) }}" wire:navigate @endif>
                 <strong>{{ $user->name }}</strong><small>{{ $user->role?->name }} · {{ $user->email }}<br>{{ $user->sessions_max_last_activity ? __('Last seen :when', ['when' => \Carbon\Carbon::parse($user->sessions_max_last_activity)->diffForHumans()]) : __('Last seen: unknown') }}</small>
-                <b class="c-word" data-tone="{{ $twoStep ? 'good' : 'warn' }}">{{ $twoStep ? __('Two-step sign-in') : __('Password only') }}</b>
+                <b class="c-word" data-tone="{{ $twoStep ? 'good' : 'warn' }}">{{ $twoStep ? __('Two-step sign-in') : ($user->passkeys_exists ? __('Passkey, or password only') : __('Password only')) }}</b>
             </{{ $edit ? 'a' : 'div' }}></li>
         @endforeach</ul></section>
 </div>

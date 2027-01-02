@@ -41,7 +41,7 @@ What customers see of their own watching is in Theme Studio.
 
 | Part | Permission |
 | --- | --- |
-| Recurring, active, expected, who stayed | View Services |
+| Recurring, active, the 90 day forecast, who stayed | View Services |
 | Received, outstanding | View Invoice Transactions |
 | Watching and requests | View Servers |
 | Where the money comes from, how people paid | View Invoice Transactions |

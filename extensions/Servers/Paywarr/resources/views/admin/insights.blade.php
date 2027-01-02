@@ -93,9 +93,9 @@
         @endif
         @if ($expected)
             <section class="i-card">
-                <h2>{{ __('Expected in the next 30 days') }}</h2>
-                <p class="i-soft">{{ __(':total from subscriptions that renew. Not promised: customers can still leave.', ['total' => $expected['total']]) }}</p>
-                {{ Report::part('chart', ['chart' => $expected['chart'], 'label' => __('Expected in the next 30 days'), 'head' => [__('When'), __('Expected')], 'small' => true]) }}
+                <h2>{{ __('Forecast for the next 90 days') }}</h2>
+                <p class="i-soft">{{ __(':month in the next 30 days and :total in 90, if every subscription renews at today\'s price. A forecast, not a promise: cancelled ones are left out, but others can still leave.', ['month' => $expected['month'], 'total' => $expected['total']]) }}</p>
+                {{ Report::part('chart', ['chart' => $expected['chart'], 'label' => __('Forecast for the next 90 days'), 'head' => [__('When'), __('Expected')], 'small' => true]) }}
             </section>
         @endif
         @if ($watches)

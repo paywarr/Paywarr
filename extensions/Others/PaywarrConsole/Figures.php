@@ -10,8 +10,10 @@ use App\Enums\AdjustmentNoteStatus;
 use App\Enums\InvoiceTransactionStatus;
 use App\Models\Currency;
 use App\Models\Invoice;
+use App\Models\InvoiceTransaction;
 use App\Models\Service;
 use App\Models\ServiceUpgrade;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Support\Collection;
@@ -66,14 +68,42 @@ final class Figures
         });
     }
 
-    /** What active recurring subscriptions renew for, by day. Expected, not promised. @return array<string, array<string, float>> */
+    /** What one customer has paid, ever, counted as received() does. Never kept: it is read right after a payment. @return array<string, array<string, float>> currency => day => sum */
+    public static function paidBy(User $user): array
+    {
+        $days = [];
+        // The caller asked for the right to see invoices, which show their payments too.
+        foreach (InvoiceTransaction::query()->join('invoices', 'invoices.id', '=', 'invoice_transactions.invoice_id')->where('invoices.user_id', $user->id)
+            ->where('invoice_transactions.status', InvoiceTransactionStatus::Succeeded)->where('invoice_transactions.is_credit_transaction', false)
+            ->selectRaw('date(invoice_transactions.created_at) as day, invoices.currency_code as code, sum(' . self::net() . ') as total')->groupBy('day', 'code')->toBase()->get() as $row) {
+            $days[$row->code][(string) $row->day] = (float) $row->total;
+        }
+
+        return $days;
+    }
+
+    /**
+     * What active recurring subscriptions renew for, by day: each one as often as it falls due in the period, at today's price.
+     * Expected, not promised. One that was cancelled does not renew. @return array<string, array<string, float>>
+     */
     public static function renewals(CarbonImmutable $from, CarbonImmutable $to): array
     {
         return self::kept('renewals:' . $from->toDateString() . ':' . $to->toDateString(), function () use ($from, $to) {
             $days = [];
-            self::recurring()->whereBetween('services.expires_at', [$from, $to])->whereDoesntHave('cancellation')
-                ->selectRaw('date(services.expires_at) as day, services.currency_code as code, sum(services.price * services.quantity) as total')->groupBy('day', 'code')->toBase()->get()
-                ->each(function ($row) use (&$days) { $days[$row->code][(string) $row->day] = (float) $row->total; });
+            $rows = self::recurring()->where('services.expires_at', '<=', $to)->whereDoesntHave('cancellation')
+                ->selectRaw('date(services.expires_at) as day, services.currency_code as code, plans.billing_unit as unit, plans.billing_period as period, sum(services.price * services.quantity) as total')
+                ->groupBy('day', 'code', 'unit', 'period')->toBase()->get();
+            foreach ($rows as $row) {
+                // Step by step, as Service::calculateNextDueDate() moves it on.
+                for ($day = CarbonImmutable::parse($row->day); $day <= $to; $day = $day->add($row->unit, (int) $row->period)) {
+                    if ($day >= $from->startOfDay()) {
+                        $days[$row->code][$day->toDateString()] = ($days[$row->code][$day->toDateString()] ?? 0) + (float) $row->total;
+                    }
+                    if ((int) $row->period < 1) {
+                        break;
+                    }
+                }
+            }
 
             return $days;
         });

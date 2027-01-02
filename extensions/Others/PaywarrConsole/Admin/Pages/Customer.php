@@ -26,6 +26,10 @@ class Customer extends Page
     #[Locked]
     public int $id = 0;
 
+    /** How much of the story is shown. */
+    #[Locked]
+    public int $story = 30;
+
     public static function shouldRegisterNavigation(): bool
     {
         return false;
@@ -45,7 +49,12 @@ class Customer extends Page
     {
         $user = Person::counted(User::whereKey($this->id))->firstOrFail();
 
-        return Person::of($user) + ['media' => Person::media($user)];
+        return Person::of($user, $this->story) + ['media' => Person::media($user)];
+    }
+
+    public function older(): void
+    {
+        $this->story += 30;
     }
 
     /** A new invitation where there is no user yet; the old link stops working. */

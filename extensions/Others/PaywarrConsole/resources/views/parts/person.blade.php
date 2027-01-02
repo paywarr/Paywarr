@@ -34,5 +34,6 @@
         <ul class="c-rows">@forelse ($tickets->take($full ? 20 : 3) as $ticket)<li><a href="{{ \App\Admin\Resources\TicketResource::getUrl('edit', ['record' => $ticket]) }}" wire:navigate><strong>{{ $ticket->subject }}</strong><small>{{ $ticket->updated_at->diffForHumans() }}</small><b class="c-word" data-tone="{{ $ticket->status === 'open' ? 'warn' : 'calm' }}">{{ __(ucfirst($ticket->status)) }}</b></a></li>@empty<li class="c-empty"><p>{{ __('No conversations yet.') }}</p></li>@endforelse</ul></section>
 @endif
 @if ($full)
-    <section class="c-block c-story"><h2>{{ __('Story so far') }}</h2><ol>@foreach ($events as [$when, $icon, $text])<li><x-filament::icon :icon="$icon" /><span>{{ $text }}</span><time datetime="{{ $when?->toIso8601String() }}">{{ $when?->translatedFormat('j M Y') }}</time></li>@endforeach</ol></section>
+    <section class="c-block c-story"><h2>{{ __('Story so far') }}</h2><ol>@foreach ($events as [$when, $icon, $text])<li><x-filament::icon :icon="$icon" /><span>{{ $text }}</span><time datetime="{{ $when?->toIso8601String() }}">{{ $when?->translatedFormat('j M Y') }}</time></li>@endforeach</ol>
+        @if ($older)<p class="c-links"><button type="button" class="c-button" wire:click="older" wire:loading.attr="disabled">{{ __('Show older') }}</button></p>@endif</section>
 @endif

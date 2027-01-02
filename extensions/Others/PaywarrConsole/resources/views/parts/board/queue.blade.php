@@ -1,3 +1,3 @@
 <div class="c-tasks"><h2>{{ __('Needs action') }} <b>{{ $waiting }}</b></h2>
     <ol>@forelse ($queue as $item)@include('paywarr-console::parts.task')@empty<li class="c-empty"><x-filament::icon icon="ri-checkbox-circle-line" /><div><strong>{{ __('All clear') }}</strong><p>{{ __('No late payments, open questions or failed jobs.') }}</p></div></li>@endforelse</ol>
-    @if ($waiting > count($queue))<p class="c-links"><a class="c-button" href="{{ \Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Waiting::getUrl() }}" wire:navigate>{{ __('See all :count', ['count' => $waiting]) }}</a></p>@endif</div>
+    @if ($queue)<p class="c-links"><a class="c-button" href="{{ \Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Waiting::getUrl() }}" wire:navigate>{{ $waiting > count($queue) ? __('See all :count', ['count' => $waiting]) : __('Put off or hide') }}</a></p>@endif</div>

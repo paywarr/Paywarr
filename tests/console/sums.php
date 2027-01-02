@@ -60,4 +60,42 @@ foreach (Figures::received($now->subDays(29)->startOfDay(), $now->endOfDay()) as
         }
     }
 }
+// Renewals, as often as each falls due: worked out one by one with Paymenter's own step.
+Illuminate\Support\Facades\DB::beginTransaction();
+try {
+    $one = Service::where('status', 'active')->with('plan')->whereHas('plan', fn ($q) => $q->where('type', 'recurring'))->firstOrFail();
+    foreach ([['week', 1, 3], ['month', 1, -2], ['month', 1, 31], ['year', 1, 20], ['day', 10, 0]] as $i => [$unit, $period, $in]) {
+        $plan = $one->plan->replicate()->forceFill(['billing_unit' => $unit, 'billing_period' => $period]);
+        $plan->saveQuietly();
+        $one->replicate()->forceFill(['plan_id' => $plan->id, 'price' => 10 + $i, 'expires_at' => $now->addDays($in)])->saveQuietly();
+    }
+    $left = $one->replicate()->forceFill(['price' => 1000, 'expires_at' => $now->addDays(4)]);
+    $left->saveQuietly();
+    App\Models\ServiceCancellation::withoutEvents(fn () => App\Models\ServiceCancellation::create(['service_id' => $left->id, 'reason' => 'x', 'type' => 'end_of_period']));
+    $to = $now->addDays(89)->endOfDay();
+    $own = [];
+    foreach (Service::where('status', 'active')->whereNotNull('expires_at')->whereDoesntHave('cancellation')->with('plan')->get() as $service) {
+        while ($service->plan?->type === 'recurring' && $service->expires_at <= $to) {
+            if ($service->expires_at >= $now->startOfDay()) {
+                $own[$service->currency_code][$service->expires_at->toDateString()] = ($own[$service->currency_code][$service->expires_at->toDateString()] ?? 0) + $service->price * $service->quantity;
+            }
+            $service->expires_at = $service->calculateNextDueDate();
+        }
+    }
+    Cache::flush();
+    $ahead = Figures::renewals($now, $to);
+    foreach ($own + $ahead as $code => $_) {
+        foreach (($own[$code] ?? []) + ($ahead[$code] ?? []) as $day => $_) {
+            if (abs(($own[$code][$day] ?? 0) - ($ahead[$code][$day] ?? 0)) > 0.004) {
+                throw new RuntimeException("renewals on $day in $code: one by one " . ($own[$code][$day] ?? 0) . ', the console ' . ($ahead[$code][$day] ?? 0));
+            }
+        }
+    }
+    if (array_sum($ahead[$one->currency_code]) < 10 * 12) {
+        throw new RuntimeException('a weekly subscription renews more than once');
+    }
+} finally {
+    Illuminate\Support\Facades\DB::rollBack();
+    Cache::flush();
+}
 echo 'sums-agree';
