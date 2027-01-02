@@ -21,6 +21,12 @@ Paywarr continues its existing version series. Earlier releases remain available
   Settings → Theme. A shop with its own accent keeps it in the charts. My stats and Stats overview use them; there a fifth server and on is striped. Insights, Viewing and the
   Overview share one set in light and in dark, and the Overview's lines are now straight from day to day
   ([how](docs/theme-contract.md#chart-colors)).
+- **A customer's page counts what was really paid.** *Paid so far* and the months beside it are the payments themselves: every one of them, credit on the account once, a part of an open
+  invoice too, refunds off. *Owes* counts every open invoice, not the newest fifty. *Story so far* now also has payments, failed payments, cancellations, changes of access and what staff
+  changed, each for staff who may see it, and *Show older* goes on ([how](docs/admin-console.md#a-customers-page)).
+- **The forecast is 90 days and counts every renewal.** A subscription that renews each month is in it three times, not once. The dashboard's expected money is counted the same way.
+- **Advice can be hidden for good.** *Don't remind me* in Needs action does it for you alone; what is wrong can only be put off. The list of staff now says who has a passkey, and that their
+  password still works without it. On a phone the first task's button stands under its text.
 - **Insights opens in the classic admin** also when more than five things wait for a person.
 - **All settings keeps the group you chose.** An answer from the server that came late could put the group before back and hide the fields.
 - **Small things on the customer pages.** Somebody sent to sign in is told why. A new ticket asks for a message, not a reply, and its button is inside the card. Table headings on a phone are 12 px.

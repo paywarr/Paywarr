@@ -134,9 +134,18 @@ Integration Center read it, and none of them works out a state of its own.
 - *Ready to sell*, at the top of Checks, is `Standing::ready()`: six steps made from the same rows. Unknown does not count as confirmed.
 - *Put off* in Needs action hides one thing until six the next morning, for that person only. It comes back at once when its state, number or text changes. Health and
   colleagues still see it.
+- *Don't remind me* hides a *Look* for good, for that person only, until they take it back or its text changes. Something to *Fix* can only be put off.
+- A passkey is no second step: Paymenter still signs that person in with the password alone, so the staff row says so and stays *Look*.
 - A row belongs to a page, and only people who may open that page see it.
 - A new check is a row in one of `Standing`'s sources, or a finding of `Paywarr::adminHealth()` with its `part`, never code on a page.
   `tests/console/standing.php` checks every state, and that all places agree.
+
+## A customer's page
+
+- *Paid so far* and *Paid, month by month* are the payments themselves (`Figures::paidBy()`), counted as *Received*: refunds off, account credit not counted twice, by the day of the payment.
+- *Story so far* (`Person::story()`) is put together from what is stored already: subscriptions, invoices, payments, cancellations, tickets, the audit log and Paywarr's log for the
+  customer (its newest 40 lines). Each source needs the right to its own page. The audit log gives the names of the fields that were changed, never their values, except a subscription's
+  status. Discord keeps no log of its own, so it is there only where Paywarr's log mentions it.
 
 ## Where everything is
 
@@ -390,7 +399,7 @@ Not checked: a real screen reader, Safari on a real Mac or iPhone, and real staf
   the console tests before it is approved; the classic admin is the fallback.
 - A guided page inherits Paymenter's page. Should a version not have it, that kind of record
   is created and edited on Paymenter's own page again.
-- Expected renewals are an estimate: they leave out cancellations, not failed payments or
+- Expected renewals are an estimate: each subscription as often as it falls due in the period, at today's price. They leave out cancellations, not failed payments or
   coupons that end.
 
 ## Roadmap

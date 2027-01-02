@@ -28,6 +28,6 @@ class Staff extends Page
 
     protected function getViewData(): array
     {
-        return ['people' => UserResource::getEloquentQuery()->reorder()->whereNotNull('role_id')->with('role')->withMax('sessions', 'last_activity')->orderBy('first_name')->orderBy('id')->get()];
+        return ['people' => UserResource::getEloquentQuery()->reorder()->whereNotNull('role_id')->with('role')->withExists('passkeys')->withMax('sessions', 'last_activity')->orderBy('first_name')->orderBy('id')->get()];
     }
 }

@@ -153,7 +153,10 @@ try {
     User::whereNotNull('role_id')->get()->each->update(['tfa_secret' => 'x']);
     $check($row('staff:two-step')['state'] === 'good', 'staff with two steps');
     User::findOrFail($owner->id)->update(['tfa_secret' => null]);
-    $check($row('staff:two-step')['state'] === 'look', 'one without');
+    $check($row('staff:two-step')['state'] === 'look' && !str_contains($row('staff:two-step')['says'], 'passkey'), 'one without');
+    // A passkey is said, but it is no second step: Paymenter still lets the password in alone.
+    DB::table('passkeys')->insert(['user_id' => $owner->id, 'name' => 'Phone', 'credential_id' => 'x', 'credential' => '{}', 'created_at' => now(), 'updated_at' => now()]);
+    $check($row('staff:two-step')['state'] === 'look' && str_contains($row('staff:two-step')['says'], 'One of them has a passkey'), 'one with a passkey: ' . $row('staff:two-step')['says']);
     foreach ([[null, 'unknown'], [time() - 60, 'good'], [time() - 31 * 86400, 'look']] as [$at, $is]) {
         $at === null || Paywarr::storePut('backup-made', ['at' => $at]);
         $check($row('backup')['state'] === $is, "backup: $is");
@@ -194,6 +197,27 @@ try {
     Queue::putOff($item['key']);
     DB::table('properties')->where('model_type', Prefs::TYPE)->where('model_id', $owner->id)->update(['value' => json_encode(['later' => [$item['key'] => time() - 1]])]);
     $check($find('Terms') !== null, 'tomorrow it is back');
+
+    // Hidden for good: only advice, for one person, and back when it says something else.
+    $check(Queue::hide($item['key']) && $find('Terms') === null, 'it is hidden');
+    $check($row('terms')['state'] === 'look', 'Health still has what is hidden');
+    Carbon\Carbon::setTestNow(now()->addYear());
+    $check($find('Terms') === null, 'and a year later');
+    Carbon\Carbon::setTestNow();
+    $check(str_contains(Livewire\Livewire::test(Paymenter\Extensions\Others\PaywarrConsole\Admin\Pages\Waiting::class)->html(), 'Hidden until you take it back'), 'the page says so');
+    Auth::login($second);
+    $check($find('Terms') !== null, 'a colleague still sees what is hidden');
+    Auth::login($owner);
+    $put('tos', 'not a link');
+    $check($find('Terms') !== null, 'another advice is shown');
+    $put('tos', '');
+    $fresh();
+    Queue::takeBack($item['key']);
+    $check($find('Terms') !== null, 'what was hidden is taken back');
+    DB::table('failed_jobs')->insert(['uuid' => 'hide', 'connection' => 'x', 'queue' => 'x', 'payload' => '{}', 'exception' => 'x', 'failed_at' => now()]);
+    $fresh();
+    $wrong = array_values(array_filter(Queue::items(), fn ($one) => $one['order'] === 1));
+    $check($wrong !== [] && !Queue::hide($wrong[0]['key']) && in_array($wrong[0]['key'], array_column(Queue::items(), 'key'), true), 'what is wrong cannot be hidden');
 
     // The waiting list says what opens it: each server's maximum, one without, and one that cannot be counted.
     $server = App\Models\Server::where('extension', 'Paywarr')->firstOrFail();

@@ -414,15 +414,16 @@ class PaywarrInsights extends Page
         }
     }
 
-    /** What active subscriptions renew for in the next 30 days. */
+    /** What active subscriptions renew for in the next 90 days, in nine bars of ten days. */
     private static function expected(string $currency): array
     {
         $from = CarbonImmutable::today();
-        $sums = Figures::renewals($from, $from->addDays(29)->endOfDay())[$currency] ?? [];
-        $days = array_map('floatval', array_replace(array_fill_keys(DailyFigures::days($from->toDateString(), $from->addDays(29)->toDateString()), 0), $sums));
+        $sums = Figures::renewals($from, $from->addDays(89)->endOfDay())[$currency] ?? [];
+        $days = array_map('floatval', array_replace(array_fill_keys(DailyFigures::days($from->toDateString(), $from->addDays(89)->toDateString()), 0), $sums));
+        $say = fn (string $day) => CarbonImmutable::parse($day)->translatedFormat('j M');
 
-        return ['total' => Figures::money(array_sum($days), $currency), 'chart' => Chart::plot(array_map(fn (string $day, float $sum) => ['at' => CarbonImmutable::parse($day)->translatedFormat('l j F'),
-            'tick' => CarbonImmutable::parse($day)->translatedFormat('j M'), 'value' => $sum], array_keys($days), $days), fn (?float $sum) => Figures::money((float) $sum, $currency))];
+        return ['total' => Figures::money(array_sum($days), $currency), 'month' => Figures::money(array_sum(array_slice($days, 0, 30)), $currency), 'chart' => Chart::plot(array_map(fn (array $part) => ['at' => $say($part['from']) . ' – ' . $say($part['to']),
+            'tick' => $say($part['from']), 'value' => $part['value']], Chart::group('sum', $days, 10)), fn (?float $sum) => Figures::money((float) $sum, $currency))];
     }
 
     /** Customers month by month, at most the last twelve that were counted. */

@@ -413,7 +413,7 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
     });
     await step('one thing is put off for one person, and taken back; Health says whether the shop is ready to sell', async () => {
       await open('/admin/waiting');
-      const put = page.locator('.c-off');
+      const put = page.locator('.c-off', { hasText: 'Put off' });
       const before = await put.count();
       assert.ok(before > 0, 'something can be put off');
       await put.first().click();
@@ -422,6 +422,10 @@ const calls = 'document.querySelector(".c-palette").closest("[wire\\\\:id]").get
       await page.getByRole('button', { name: /^Take back/ }).first().click();
       await page.locator('[data-when=put-off]').waitFor({ state: 'detached' });
       assert.equal(await put.count(), before, 'it waits again');
+      await page.getByRole('button', { name: /^Don't remind me/ }).first().click();
+      await page.locator('[data-when=put-off]').getByText('Hidden until you take it back').waitFor();
+      await page.getByRole('button', { name: /^Take back/ }).first().click();
+      await page.locator('[data-when=put-off]').waitFor({ state: 'detached' });
       await open('/admin/paywarr-checks');
       assert.equal(await page.locator('[data-ready] li').count(), 6, 'six steps to a sale');
     });

@@ -59,6 +59,61 @@ try {
     $services[0]->forceFill(['status' => 'suspended'])->saveQuietly();
     $check(Person::media($one)[0]['can'] === null, 'a suspended one can be changed');
 
+    $one->forceFill(['created_at' => now()->subYear()])->saveQuietly();
+    // What was paid is the payments: credit once, a part of an open invoice too, refunds off, in the month of the payment, and every invoice.
+    $code = Paymenter\Extensions\Others\PaywarrConsole\Figures::currency();
+    $bill = function (string $status, array $payments, int $ago = 0) use ($one, $code): App\Models\Invoice {
+        $invoice = App\Models\Invoice::withoutEvents(fn () => App\Models\Invoice::create(['user_id' => $one->id, 'currency_code' => $code, 'status' => $status, 'due_at' => now()->addDay()]));
+        $invoice->forceFill(['created_at' => now()->subMonthsNoOverflow($ago)])->saveQuietly();
+        $invoice->items()->create(['price' => 10, 'quantity' => 1, 'description' => 'Plan']);
+        foreach ($payments as $payment) {
+            App\Models\InvoiceTransaction::withoutEvents(fn () => App\Models\InvoiceTransaction::forceCreate($payment + ['invoice_id' => $invoice->id, 'amount' => 10, 'status' => 'succeeded', 'is_credit_transaction' => false]));
+        }
+
+        return $invoice;
+    };
+    $bill('paid', [[]], 2); // Written two months ago, paid today: the account is topped up.
+    $bill('paid', [['is_credit_transaction' => true]]); // And the credit is spent.
+    $bill('pending', [['amount' => 4], ['amount' => 3, 'status' => 'failed'], ['amount' => 2, 'status' => 'processing']]);
+    $bill('paid', [['refunded_amount' => 2.5]]);
+    $sums = Person::of($one);
+    $month = now()->format('Y-m');
+    $check(abs($sums['paid'][$code] - 21.5) < .001 && abs($sums['rhythm'][$month] - 21.5) < .001 && abs(array_sum($sums['rhythm']) - 21.5) < .001, 'paid so far: ' . json_encode([$sums['paid'], $sums['rhythm']]));
+    $check(abs($sums['owes'][$code] - 6) < .001, 'owes: ' . json_encode($sums['owes']));
+    for ($i = 0; $i < 60; $i++) {
+        $bill('paid', [['amount' => 1]]);
+    }
+    $check(abs(Person::of($one)['paid'][$code] - 81.5) < .001 && Person::of($one)['events'] === [], 'more than fifty invoices');
+
+    // The story: each source for who may see it, and nothing left out without saying so.
+    config(['audit.console' => true]);
+    $services[0]->update(['status' => 'active']);
+    Auth::setUser($one);
+    $one->update(['last_name' => 'Self']);
+    $as(['*']);
+    $one->update(['first_name' => 'Maria']);
+    config(['audit.console' => false]);
+    App\Models\ServiceCancellation::withoutEvents(fn () => App\Models\ServiceCancellation::create(['service_id' => $services[0]->id, 'reason' => 'x', 'type' => 'end_of_period']));
+    Paywarr::logAdmin($one, $services[0]->id, 'New invitation', 'desk@example.com');
+    $told = fn (int $story = 500) => array_column(Person::of($one->fresh(), $story)['events'], 2);
+    $has = function (array $may, array $yes, array $no) use ($as, $told, $check): void {
+        $as($may);
+        $all = implode("\n", $told());
+        foreach ([...array_fill_keys($yes, true), ...array_fill_keys($no, false)] as $text => $there) {
+            $check(str_contains($all, $text) === $there, "the story, $text for " . implode(' and ', $may) . ": $all");
+        }
+    };
+    $sources = ['A payment of', 'Used ', 'of it refunded since', 'Cancellation of', 'changed User', 'Suspended to Active', 'New invitation (desk@example.com)', 'Invoice ', 'Started '];
+    $has(['*'], [...$sources, 'failed', 'on its way', 'first name'], ['last name', 'Maria', 'Self']);
+    $has(['admin.users.viewAny', 'admin.users.view'], ['Created an account'], $sources);
+    $has(['admin.users.viewAny', 'admin.users.view', 'admin.invoices.viewAny'], ['Invoice '], ['A payment of', 'changed User', 'Started ']);
+    $has(['admin.users.viewAny', 'admin.users.view', 'admin.audits.viewAny'], ['changed User'], ['Suspended to Active']);
+    $as(['*']);
+    $check(count($told(30)) === 30 && Person::of($one, 30)['older'] && !Person::of($one, 500)['older'] && $told(30) === array_slice($told(), 0, 30), 'the newest thirty, and that there are more');
+    $page = Livewire::test(Customer::class, ['person' => $one->id]);
+    $shows($page, ['Show older'], ['Created an account']);
+    $shows($page->call('older')->call('older')->call('older')->call('older')->call('older')->call('older'), ['Created an account'], ['Show older']);
+
     // Another customer's subscription, sent by the browser.
     $refused = function (callable $do) {
         try {
@@ -85,7 +140,9 @@ try {
     }
     $as(['*']);
     User::where('email', 'desk@example.com')->firstOrFail()->forceFill(['tfa_secret' => 'JBSWY3DPEHPK3PXP'])->saveQuietly();
-    $shows(Livewire::test(Staff::class), ['desk@example.com', 'Two-step sign-in', 'Password only'], ['mia@example.com', 'JBSWY3DPEHPK3PXP']);
+    $shows(Livewire::test(Staff::class), ['desk@example.com', 'Two-step sign-in', 'Password only'], ['mia@example.com', 'JBSWY3DPEHPK3PXP', 'Passkey']);
+    DB::table('passkeys')->insert(['user_id' => $owner->id, 'name' => 'Phone', 'credential_id' => 'x', 'credential' => '{}', 'created_at' => now(), 'updated_at' => now()]);
+    $shows(Livewire::test(Staff::class), ['Passkey, or password only'], []);
 
     // Discord in a private shop, without an account: what to do next, and no account is made.
     DB::table('properties')->updateOrInsert(['key' => AdmissionStore::MODE_KEY, 'model_type' => 'paywarr', 'model_id' => 0], ['name' => 'Shop admission mode', 'value' => '"application"']);

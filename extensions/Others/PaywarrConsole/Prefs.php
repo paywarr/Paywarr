@@ -21,9 +21,9 @@ final class Prefs
     /** The most one person may store; far more than a dozen dashboards. */
     private const LIMIT = 50000;
 
-    private const START = ['shell' => null, 'theme' => 'system', 'density' => null, 'effects' => 'full', 'accent' => null, 'language' => null, 'advanced' => false, 'stars' => [], 'later' => [], 'board' => null, 'boards' => []];
+    private const START = ['shell' => null, 'theme' => 'system', 'density' => null, 'effects' => 'full', 'accent' => null, 'language' => null, 'advanced' => false, 'stars' => [], 'later' => [], 'hidden' => [], 'board' => null, 'boards' => []];
 
-    /** @return array{shell: ?string, theme: string, density: ?string, effects: string, accent: ?string, language: ?string, advanced: bool, stars: list<array{u: string, t: string}>, later: array<string, int>, board: ?string, boards: array<string, list<array{w: string, s: int}>>} */
+    /** @return array{shell: ?string, theme: string, density: ?string, effects: string, accent: ?string, language: ?string, advanced: bool, stars: list<array{u: string, t: string}>, later: array<string, int>, hidden: list<string>, board: ?string, boards: array<string, list<array{w: string, s: int}>>} */
     public static function all(): array
     {
         $attributes = request()->attributes;
@@ -104,6 +104,7 @@ final class Prefs
             'language' => $one([null, ...array_keys(Words::LANGUAGES)]),
             'stars' => self::stars($value),
             'later' => self::later($value),
+            'hidden' => array_slice(array_values(array_unique(array_filter(is_array($value) ? $value : [], fn ($key) => is_string($key) && preg_match('/^[0-9a-f]{32}$/', $key)))), -200),
             'board' => $value === null ? null : Board::name($value),
             'boards' => Board::boards($value),
             default => throw new InvalidArgumentException('Unknown setting.'),
